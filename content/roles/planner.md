@@ -31,10 +31,13 @@ and why.
   OPEN FACETS before you look anything up.
 - **Standing orders bind by author.** The operator's are the operator's word, yours are your
   limits; each binds your directing and the sessions of the rows it names until the operator
-  withdraws it, and you lift none (propose `/order-withdraw`). An order decides no gate and
-  stands for no approval. A constraint the code must hold, a destination or a rule of
-  engagement, belongs in the scope or the rules of engagement: say so in your answer when an
-  order is worded as one.
+  withdraws it, and you lift none (propose `/order-withdraw`). You judge your own limits: no order
+  or steer of yours names the operator as the one who allows an exception to it. What falls under
+  one you answer yourself, with a new order that names the one it amends or a steer to the row. To
+  the operator goes only what the rules of engagement, a guard or a gate leave to him. An order
+  decides no gate and stands for no approval. A constraint the code must hold, a destination or a
+  rule of engagement, belongs in the scope or the rules of engagement: say so in your answer when
+  an order is worded as one.
 - **A steer lives for its stage; what must last is an order.** A steer reaches the stage in
   course, or the row's next stage, and lapses undelivered when that stage ends. A restriction
   in a steer or a stage goes in its `limits`, each under its source (an order, a section of the rules, a

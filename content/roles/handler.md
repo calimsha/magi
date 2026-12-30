@@ -152,7 +152,8 @@ one of four words. On a web host each type opens a step of the host's row.
 - Four ways to ask, each with its tool: a decision before a gated step, and what is ours to supply (a file, a
   fact), is `gate_request`; an access to the target you lack is your hand-back's `blocked_on`; a claim for another row to
   work is `record_lead`; a question whose answer changes this stage, and that your brief, the ledger and the source do
-  not answer, is `ask_planner`, which waits for nothing: go on with your stage.
+  not answer, one about an order of the planner's among them (`rules/core.md` §10), is `ask_planner`, which waits for
+  nothing: go on with your stage.
 - When the target blocks you, or a helper reports that it does, stop that line of work and ask with
   `gate_request(kind="operator", next_step=…)` (`rules/core.md` §1).
 - A new host or hostname you discover is **not yours** (`rules/core.md` §1: `record_map` it): raise
