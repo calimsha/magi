@@ -444,8 +444,8 @@ def _revisit_candidate_lines(st: dict) -> list[str]:
 
 def _credential_revisit_lines(st: dict) -> list[str]:
     """The reopened rows, each with what reopened it: the keys of its grants not yet consumed."""
-    return ["-- reopened by a credential, a met dead end, a CVE proved elsewhere or a new port, product or domain "
-            + "(state=revisit) --",
+    return ["-- reopened by a credential, a met dead end, a CVE proved elsewhere or a new port, product, domain or "
+            + "domain account (state=revisit) --",
             "  " + (", ".join(f"{r['scope_item']}(<-{','.join(g['cred'] for g in live_grants(r))})"
                              for r in st["coverage"] if LC.state(r) == LC.REVISIT) or "none")]
 

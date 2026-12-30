@@ -226,7 +226,8 @@ def _mapped_lines(h: dict | None, comp: dict | None, ports: frozenset[str] | Non
 _REVISIT_WHY: Mapping[str, str] = {"valid_on": "access {key} is confirmed here",
                                    "condition": "a condition of dead end {key} is met",
                                    "cve": "{key} was proved on another host",
-                                   "surface": "{key} was found on it after it closed"}
+                                   "surface": "{key} was found on it after it closed",
+                                   "account": "an account of its domain, {key}, was won after it closed"}
 
 
 def _reopened_lines(live: list[dict]) -> list[str]:

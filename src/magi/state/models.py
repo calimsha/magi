@@ -71,7 +71,7 @@ GateStatus = Literal["approved", "denied"]
 GateRowStatus = Literal["pending", GateStatus]
 RuleAction = Literal["allow", "deny"]                # the operator's rule for a destination (`scope.rule`)
 GrantBy = Literal["operator", "policy"]              # who approved a row's attempt-ceiling gate (`coverage.set`)
-RevisitReason = Literal["valid_on", "condition", "cve", "surface"]   # what reopened a closed row (`coverage.revisit`)
+RevisitReason = Literal["valid_on", "condition", "cve", "surface", "account"]   # what reopened a closed row (`coverage.revisit`)
 GrantReason = Literal[RevisitReason, GrantBy]
 Origin = Literal["inventory"]                        # a row promoted from the inventory; no other origin is recorded
 CleanupKind = Literal["held-capability", "state-change", "c2-session", "artifact"]
@@ -2752,7 +2752,7 @@ def parse_recorded(row: dict) -> Any:
 
 # The version this MAGI writes on each event: a new kind, field or value and a changed shape bump it, and an event above
 # it is refused on read
-EVENT_VERSION = 158
+EVENT_VERSION = 159
 # The oldest version this MAGI reads: a ledger with an event below it is refused at open, so no model or fold keeps a
 # shape that only an older one recorded (ADR-0006)
 EVENT_FLOOR = 156

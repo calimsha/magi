@@ -19,6 +19,7 @@ from fixtures.ledger_seed import (
     knobs,
     lead_rows,
     mk,
+    on_a_line,
     provided,
     ret,
     row,
@@ -33,8 +34,10 @@ from magi.ingest import ingest
 from magi.skills import checklists as CL
 from magi.state import facets as FC
 from magi.state import helpers as HS
+from magi.state import lifecycle as LC
 from magi.state import models as M
 from magi.state import obligations as OB
+from magi.state.views import spawn as SP
 
 ROW, OTHER, SHUT = "10.0.0.5", "10.0.0.6", "10.0.0.7"
 TCP = decl("tcp-scan", closes={"fact": "tcp-scan", "shape": "one-of", "values": ["all", "partial"]})
@@ -510,16 +513,19 @@ NEW = {"port": (_maps(ports=["80/tcp:http"]), _maps(ports=["443/tcp:https"]), "s
                    "apache 2.4.49"),
        "domain": (_maps(ports=["88/tcp:kerberos-sec", "389/tcp:ldap"]), _maps(facts=["domain=corp.local"]), "surface",
                   "corp.local"),
-       "credential": (_valid("loot/old.pw"), _valid("loot/new.pw"), "valid_on", "loot/new.pw")}   # one user's two passwords
+       "credential": (_valid("loot/old.pw"), _valid("loot/new.pw"), "valid_on", "loot/new.pw"),   # one user's two passwords
+       "domain-account": (_maps(ports=["88/tcp:kerberos-sec", "389/tcp:ldap"], facts=["domain=corp.local"]),
+                          {**_valid("loot/ada.pw"), "username": "CORP\\ada", "valid_on": [OTHER]}, "account",
+                          "corp.local/ada")}
 
 
 @pytest.mark.parametrize("per", NEW)
-def test_a_closed_host_reopens_once_on_a_port_a_product_a_domain_or_a_credential_no_step_of_it_was_ever_about(tmp_path, per):
+def test_a_closed_host_reopens_once_on_a_port_a_product_a_domain_a_credential_or_an_account_no_step_of_it_was_ever_about(tmp_path, per):
     """The record is a neighbour's, so no row of the host is taking work when the scan reads it."""
     first, later, reason, key = NEW[per]
     s = seed(mk(tmp_path), ROW, OTHER)
     c = Coord(s, corpus(tmp_path, {"host": [decl("of-it", per=per)]}, live=["host"]))
-    s.apply(_maps())
+    s.apply_many([_maps(), _maps(host=OTHER)])
     s.apply(first)
     scan(c)
     _shuts(s, ROW)
@@ -785,6 +791,64 @@ def test_the_narrowed_scan_follows_an_account_of_the_domain_wherever_it_works(tm
     _cred(s, identity={"name": "bob"})
     scan(c)
     assert _states(s, ROW) == {f"dom/collect {DOM}": FC.WITHDRAWN}
+
+
+def _closed_controller(tmp_path):
+    """The shipped content, and ROW a controller that closed with its step about CORP\\bob."""
+    s = _domain(tmp_path)
+    c = Coord(s, CONTENT)
+    _cred(s, username="CORP\\bob", valid_on=[OTHER])
+    scan(c)
+    _shuts(s, ROW)
+    return s, c
+
+
+def _paths(s) -> set[str]:
+    """The accounts whose paths ROW holds an open step about."""
+    return {k for k, state in _of(s, "ad-methodology/acl-edges").items() if state == FC.OPEN}
+
+
+def test_a_closed_controller_reopens_once_for_the_accounts_of_its_domain_won_on_a_member_and_asks_the_paths_of_each(tmp_path):
+    s, c = _closed_controller(tmp_path)
+    _cred(s, cred="evidence/bob.hash", username=f"Bob@{DOM}", valid_on=[OTHER])
+    _cred(s, cred="evidence/eve.pw", username="SALES\\eve", valid_on=[OTHER])
+    scan(c)
+    assert _reopened(s) == [] and row(s, ROW)["state"] == "covered"      # an account it had a step about, and another domain's
+    for name in ("ada", "cy"):
+        _cred(s, cred=f"evidence/{name}.pw", username=f"CORP\\{name}", valid_on=[OTHER])
+    scan(c)
+    assert _reopened(s) == [(ROW, "account", f"{DOM}/ada")]
+    assert _paths(s) == {f"{DOM}/{name}" for name in ("bob", "ada", "cy")}
+    assert on_a_line(SP.spawn_brief(*s.snapshot(), ROW, "handler"), f"{DOM}/ada", "won after it closed")
+    _shuts(s, ROW)
+    scan(c)
+    assert len(_reopened(s)) == 1 and row(s, ROW)["state"] == "covered" and s.verify()
+
+
+@pytest.mark.parametrize(("works_on", "reason"), (
+    ([[OTHER, ROW]], "valid_on"), ([[OTHER], [ROW]], "account"), ([[ROW], [OTHER]], "valid_on"),
+), ids=("one pass", "the member first", "the controller first"))
+def test_an_account_that_works_on_a_member_and_on_the_closed_controller_reopens_it_once(tmp_path, works_on, reason):
+    s, c = _closed_controller(tmp_path)
+    for hosts in works_on:
+        _cred(s, cred="evidence/ada.pw", username="CORP\\ada", valid_on=hosts)
+        scan(c)
+    assert [why for _, why, _ in _reopened(s)] == [reason] and f"{DOM}/ada" in _paths(s)
+    assert _of(s, "internal-methodology/valid-on") == {"evidence/ada.pw": FC.OPEN}
+    _shuts(s, ROW)
+    scan(c)
+    assert len(_reopened(s)) == 1 and row(s, ROW)["state"] == "covered"
+
+
+@pytest.mark.parametrize("word", (LC.keep_closed_event(ROW), LC.defer_event(ROW, "out of hours")),
+                         ids=("kept closed", "set aside"))
+def test_an_account_won_later_reopens_no_controller_the_operator_closed_or_set_aside(tmp_path, word):
+    s, c = _closed_controller(tmp_path)
+    s.apply(word, actor="operator")
+    state = row(s, ROW)["state"]
+    _cred(s, cred="evidence/ada.pw", username="CORP\\ada", valid_on=[OTHER])
+    scan(c)
+    assert _reopened(s) == [] and row(s, ROW)["state"] == state
 
 
 # ------------------------------------------------------------------------------- the certificate and the name of a host

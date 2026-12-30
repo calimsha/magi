@@ -5,8 +5,8 @@ the ledger. One whose words changed is opened again and keeps its state. One tha
 no longer holds, is withdrawn. A row's events are recorded in one transaction.
 
 A closed host row is read too, because its leads' rows and its neighbours learn more of the host later. A port, product,
-domain or credential that none of its steps was about reopens it, once for each (`_reopening`). A step new to the
-content about a known subject reopens nothing.
+domain, credential or account of a domain it controls that none of its steps was about reopens it, once for each
+(`_reopening`). A step new to the content about a known subject reopens nothing.
 
 A row is told of its new facets by a steer of the harness's own (`opening`). There is none before the row's first
 handler or while the row waits for its scout, whose brief lists them, and none for a step the harness's own run settles.
@@ -309,7 +309,7 @@ PER: Mapping[M.FacetPer, Per] = {
     "credential": Per("host", _credentials, reopens="valid_on"),
     "domain": Per("host", lambda st, mp, si, row, d, hosts, _: [Subject(x, x) for x in _domains(st, mp, si, hosts)],
                   reopens="surface"),
-    "domain-account": Per("host", _domain_accounts),
+    "domain-account": Per("host", _domain_accounts, reopens="account"),
     "cve": Per("host", _cves),
     "deadend": Per("row", _dead_ends),
     "goal": Per("row", _goals),

@@ -22,7 +22,7 @@ The first stage of a lead's row is the lead itself: its claim, its place and wha
 
 What the operator does to a host's row (hold, close, set aside, reopen) applies to the rows of its leads as well, except those already closed with an outcome, which he names one by one.
 
-A closed host row reopens by itself when something new bears on it: a port, product, domain or credential that none of its steps was about, a dead end whose condition is now met, or a vulnerability of one of its products that was proved on another host ([`roles.md`](roles.md#the-cve-helper)). It does not reopen when the operator closed it or set it aside.
+A closed host row reopens by itself when something new bears on it: a port, product, domain, credential or account of a domain it controls that none of its steps was about, a dead end whose condition is now met, or a vulnerability of one of its products that was proved on another host ([`roles.md`](roles.md#the-cve-helper)). It does not reopen when the operator closed it or set it aside.
 
 When the scope entry of a host names its source code, the audit helps the live test. The brief of each of its rows lists the accepted findings of that repository, to be shown on the running application.
 

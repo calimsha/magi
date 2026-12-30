@@ -22,7 +22,7 @@ What a row must settle is recorded as *facets* on it: questions that each end wi
 
 When the ledger or the content has changed, the coordinator compares the checklists with the rows. It opens a step once for each subject: once for each port, for instance, for each account gained or for each type of business object the map names. A step whose condition no longer holds is withdrawn. Steps about a host belong to the host's own row, whichever of its rows found the port or gained the account ([`tracks.md`](tracks.md#a-hosts-rows)).
 
-A step about a row as a whole opens with its phase. Recon opens at once, foothold at the first attempt, post-exploitation when a first account is gained, and any other phase at the first hand-back that states a verdict. A host row that was closed is reopened when a step would open about a port, product, domain or credential that is new to it.
+A step about a row as a whole opens with its phase. Recon opens at once, foothold at the first attempt, post-exploitation when a first account is gained, and any other phase at the first hand-back that states a verdict. A host row that was closed is reopened when a step would open about a port, product, domain or credential that is new to it, or about a new account of a domain it controls.
 
 A step closes as its checklist says: by an answer with its evidence, by a record in the ledger, by an attempt, or by the result of a pipeline.
 
