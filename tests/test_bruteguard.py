@@ -286,6 +286,64 @@ def test_a_refused_kind_a_denial_and_a_role_without_gates_win_over_the_brief(tmp
     assert "holds no gate" in refused_text(scout("exec", command=line))
 
 
+BCRYPT, MD5 = WEB.partition(":")[2].strip(), "5f4dcc3b5aa765d61d8327deb882cf99"
+
+
+@pytest.mark.security
+@pytest.mark.parametrize("command", [
+    "H=$(ls loot/*.tgs | head -1); hashcat -m 13100 $H rockyou.txt",      # what a listing gives, a glob, a loop over one
+    "hashcat -m 13100 loot/*.tgs rockyou.txt", "for f in loot/*.tgs; do hashcat -m 13100 $f rockyou.txt; done",
+    "john --wordlist=rockyou.txt loot/*.tgs",
+    'hashcat -m 3200 "$HASH" rockyou.txt', f'hashcat -m 3200 "{BCRYPT}" rockyou.txt',       # the shell takes `$2b` for a variable
+    f"grep admin dump.sql > {MD5}.txt; hashcat -m 0 {MD5}.txt rockyou.txt",                 # a file the line itself makes
+    "hashcat -m 0 empty.txt rockyou.txt",
+])
+def test_an_input_nobody_can_read_as_a_hash_is_not_cracked_by_the_briefs_list(tmp_path, command):
+    """G1. The brief's list decides on hashes that are known: those of a file of the pod, or one the line spells out."""
+    ctx, call = _named(tmp_path, "rockyou.txt")
+    _files(ctx, loot__a_tgs=TICKET.format("svc_web", 1), empty_txt="\n")
+    said = refused_text(call("exec", command=command))
+    assert "is no file of the pod yet" in said or "last resort the operator decides" in said
+    assert cast(DirPod, ctx.exec).ran == []
+
+
+@pytest.mark.parametrize("given", [f"-m 3200 '{BCRYPT}'", f"-m 0 {MD5}", f"-m 10 {MD5}:salt", f"-m 22000 '{WPA.strip()}'",
+                                   f"-m 13100 '{TICKET.format('svc_web', 1).strip()}'"])
+def test_a_hash_spelled_out_on_the_line_is_cracked_by_the_briefs_list(tmp_path, given):
+    _ctx, call = _named(tmp_path, "rockyou.txt")
+    assert "refused" not in tool_text(call("exec", command=f"hashcat {given} rockyou.txt")).lower()
+
+
+@pytest.mark.security
+@pytest.mark.parametrize("target, text", [("web.txt", WEB), ("a.txt", TICKET.format("svc_web", 1)), ("loot/*.tgs", WEB)])
+def test_where_a_denied_input_cannot_be_told_the_briefs_list_decides_nothing(tmp_path, monkeypatch, target, text):
+    """G1, G2. The denied file is gone, was read from another directory, or the pod does not answer the second look: what the
+    operator denied may be any other file, so each crack of the row asks him."""
+    ctx, call = _named(tmp_path, "rockyou.txt")
+    pod = cast(DirPod, ctx.exec)
+    _files(ctx, copy_txt=text, other__wpa_hc22000=WPA, **({} if "*" in target else {target.replace(".", "_"): text}))
+    tool_text(call("gate_request", kind="crack", target=target, tried="read the config", next_step=f"a mask over {target}"))
+    [g] = _crack_gates(ctx)
+    ctx.store.apply({"kind": "gate.decide", "scope_item": "h1", "next_step": g["next_step"], "status": "denied"}, actor="operator")
+    line, away = "hashcat copy.txt rockyou.txt", "cd other && hashcat -m 22000 ../copy.txt ../rockyou.txt"
+    asks, denied = "last resort the operator decides", "the operator denied cracking"
+    for command in (line, away):
+        assert (asks if "*" in target else denied) in refused_text(call("exec", command=command)), command
+    sh = pod.sh
+
+    def second(script, **kw):
+        if target in kw.get("args", ()):
+            raise ExecError("the pod does not answer")
+        return sh(script, **kw)
+    monkeypatch.setattr(pod, "sh", second)
+    assert asks in refused_text(call("exec", command=line))
+    monkeypatch.setattr(pod, "sh", sh)
+    (pod.ws / target).unlink(missing_ok=True)
+    for command in (line, away, "hashcat -m 22000 wpa.hc22000 rockyou.txt"):
+        assert asks in refused_text(call("exec", command=command)), command
+    assert pod.ran == []
+
+
 def test_the_wait_on_a_crack_the_harness_stopped_says_so(tmp_path, monkeypatch):
     (tmp_path / "pod").mkdir()
     pod = local_pod(monkeypatch, tmp_path / "pod")

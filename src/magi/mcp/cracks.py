@@ -18,6 +18,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from magi.config import tables
 from magi.exec.extract.resolve import by_list, slots
+from magi.exec.extract.shell import literal_text, unquote
 from magi.exec.extract.trace import word_values
 from magi.exec.extract.walk import Invoked
 from magi.exec.service import POD_FAILURES
@@ -30,7 +31,9 @@ READ_MAX = 4 * 1024 * 1024        # bytes read of a hash file; a larger list is 
 WORDS_MAX = 4096                  # bytes read of a word list, to tell one that holds default passwords alone
 SHOWN = 5                         # accounts a refusal names
 _ENDS = re.compile(r"(?:\.(?:txt|lst|list|dic|dict|wordlist))?(?:\.tar)?(?:\.(?:gz|bz2|xz|zst|zip|7z))?$", re.IGNORECASE)
-_LITERAL = re.compile(r"[$*]|[0-9A-Fa-f]{16}")       # what a hash given on the line holds near its start, and a file's name does not
+# a hash whole, as its own form tells it from a file's name: a crypt string, a capture's line or hex digits, with the fields
+# before and after it (`user:hash:salt`)
+_FORM = re.compile(r"(?:[^\s/:]*:)*(?:\$[\w.-]+\$\S+|WPA\*\S+|(?:\*|0x)?[0-9A-Fa-f]{16,}(?::\S*)?)")
 # $1 the directory, $2 what parts the answers, $3 the bytes digested, then for each file how many bytes are shown and its name
 _READ = r"""cd -- "$1" 2>/dev/null; m=$2; d=$3; shift 3
 while [ $# -gt 1 ]; do n=$1; f=$2; shift 2; case $f in "~/"*) f=$HOME/${f#"~/"};; esac; echo "$m"; [ -f "$f" ] || continue
@@ -68,6 +71,7 @@ class Named(NamedTuple):
     inputs: tuple[str, ...]
     lists: tuple[str, ...]
     rules: tuple[str, ...]
+    written: frozenset[str]          # those of `inputs` that are a hash, spelled out on the line
 
 
 @dataclass(frozen=True)
@@ -76,7 +80,7 @@ class Attack:
     named: Named
     hashes: tuple[Hash, ...]
     lists: tuple[Wordlist, ...]
-    absent: str                      # an input that is neither a file of the pod nor a hash, "" for none
+    absent: str                      # an input that neither a file of the pod nor a hash on the line explains, "" for none
 
     @cached_property
     def generated(self) -> list[Hash]:
@@ -117,8 +121,16 @@ def named(i: Invoked) -> Named:
 
     def part(of: str) -> tuple[str, ...]:
         return tuple(value(a.value) if a.value is not None else a.option for a in read if a.slot is not None and a.slot.part == of)
-    lists = part("words")
-    return Named(i.invocation.name, bool(lists) and by_list(i.invocation.name, i.args, i.env), part("hash"), lists, part("rules"))
+    lists, inputs = part("words"), part("hash")
+    # a variable's value is spelled out on the line where it stands for its own text, and a word where the shell leaves it as it is
+    spelled = {unquote(w.text) for w in i.command.words if literal_text(w.text)}
+    return Named(i.invocation.name, bool(lists) and by_list(i.invocation.name, i.args, i.env), inputs, lists, part("rules"),
+                 hashes(x for x in inputs if x in spelled or literal_text(x)))
+
+
+def hashes(inputs: Iterable[str]) -> frozenset[str]:
+    """Those of `inputs` that are a hash by their own form."""
+    return frozenset(x for x in inputs if _FORM.fullmatch(x))
 
 
 def whose(line: str) -> Hash:
@@ -135,12 +147,13 @@ def whose(line: str) -> Hash:
     return Hash(line)
 
 
-def look(ctx, text, crack: Named) -> Attack | None:
-    """`crack` of the call's text `text` as the files of the pod it runs in say it; None when the pod cannot be asked."""
+def look(ctx, text, crack: Named, at: str) -> Attack | None:
+    """`crack` of the call's text `text` as the files of the pod it runs in say it, a relative path from directory `at`; None
+    when the pod cannot be asked."""
     mark = f"__MAGI_{secrets.token_hex(8)}__"
     asked = [(READ_MAX, x) for x in crack.inputs] + [(WORDS_MAX, x) for x in crack.lists]
     try:
-        code, out, _ = text.shell.ex.sh(_READ, args=[text.ends or ".", mark, str(READ_MAX), *(str(w) for a in asked for w in a)])
+        code, out, _ = text.shell.ex.sh(_READ, args=[at or ".", mark, str(READ_MAX), *(str(w) for a in asked for w in a)])
     except POD_FAILURES as e:        # neither a value nor the error's text is logged: either may be a credential
         log.warning("brute-force guard: the pod could not be asked for the files of a crack (%s)", type(e).__name__)
         return None
@@ -154,7 +167,7 @@ def look(ctx, text, crack: Named) -> Attack | None:
                   for name, f in zip(crack.lists, files[len(held):], strict=True))
     lines = [x.strip() for name, f in held for x in ([name] if f is None else f[1].splitlines()) if x.strip()]
     return Attack(crack, tuple(dict.fromkeys(map(whose, lines))), lists,
-                  next((name for name, f in held if f is None and _LITERAL.search(name) is None), ""))
+                  next((name for name, f in held if name not in crack.written and (f is None or not f[1].strip())), ""))
 
 
 def shown(hashes: Sequence[Hash]) -> str:

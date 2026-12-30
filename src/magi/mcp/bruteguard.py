@@ -100,7 +100,8 @@ class Reading(NamedTuple):
     decisions: Mapping[str, GA.Decision]      # by crack target, where one stands on the row
     pending: Collection[Found]                # the cracks a pending crack gate names a target of
     attacks: Mapping[Found, CK.Attack] = {}   # the cracks as the pod's files say them, where it answered
-    barred: frozenset[str] = frozenset()              # the hashes of the inputs that the operator denied on the row (`cracks.Hash.key`)
+    # the hashes of the inputs that the operator denied on the row (`cracks.Hash.key`); None where one of these cannot be told
+    barred: frozenset[str] | None = frozenset()
 
 
 @dataclass(frozen=True)
@@ -145,14 +146,23 @@ def crack_gate(ctx, target: str, tried: str, step: str) -> dict:
                    ask=GT.CRACK, target=target, tried=tried)
 
 
+def _barred(ctx, text: CallText) -> frozenset[str] | None:
+    """`Reading.barred`. A relative path the operator denied is read from where every line starts, not from where this one
+    goes."""
+    if not (no := _denied(ctx)):
+        return frozenset()
+    got = CK.look(ctx, text, CK.Named("", False, tuple(no), (), (), CK.hashes(no)), "")
+    return None if got is None or got.absent else frozenset(h.key for h in got.hashes)
+
+
 def read(ctx, text: CallText) -> Reading | None:
     """What the guard decides `text` by, the pod asked before the pin; None when it holds no guessing or cracking."""
     if not (held := found(text.line, ctx)):
         return None
     row = _row(ctx)
     cracks = [f for f in held if f.kind == "crack" and f.targets and not any(t in _STDIN for t in f.targets)]
-    attacks = {f: a for f in cracks if f.crack is not None and (a := CK.look(ctx, text, f.crack)) is not None}
-    barred = CK.look(ctx, text, CK.Named("", False, tuple(no), (), ())) if cracks and (no := _denied(ctx)) else None
+    attacks = {f: a for f in cracks if f.crack is not None and (a := CK.look(ctx, text, f.crack, text.ends)) is not None}
+    barred = _barred(ctx, text) if cracks else frozenset()
     with ctx.store.pinned():
         owed = ([o for o in OB.owed_by(ctx.store, ctx.scope_item) if o.check in BRUTE_CHECKS]
                 if ctx.scope_item and any(f.kind == "online" for f in held) else [])
@@ -161,8 +171,7 @@ def read(ctx, text: CallText) -> Reading | None:
         history = ctx.store.projected(GT.HISTORY)
         return Reading(held, owed, {t: word.status for f in cracks for t in f.targets
                                     if (word := GA.stands(history, GT.CRACK, t, row)) is not None},
-                       [f for f in cracks if GA.crack_pending(ctx.store.state, row, f.targets)], attacks,
-                       frozenset(h.key for h in barred.hashes) if barred is not None else frozenset())
+                       [f for f in cracks if GA.crack_pending(ctx.store.state, row, f.targets)], attacks, barred)
 
 
 def decided(ctx, got: Reading | None) -> Ruling:
@@ -212,12 +221,12 @@ def _crack_refusal(ctx, got: Reading, f: Found) -> str:
     if (a := got.attacks.get(f)) is not None:
         if a.generated and a.named.by_list and not a.defaults:
             return CK.generated_refusal(a)
-        if a.defaults or a.of(lists):
+        if got.barred is not None and (a.defaults or a.of(lists)):
             if not got.barred.isdisjoint(h.key for h in a.hashes):       # denied as another file or as the hash itself
                 return _DENIED.format("/".join(f.targets))
             return "" if not a.absent else (
-                f"refused: {a.absent} is no file of the pod yet, so nothing says whose hash it holds. Write it in a call of its own, "
-                "then start the crack.")
+                f"refused: {a.absent} is no file of the pod yet or an empty one, so nothing says whose hash it holds. Write it in a call of its own, "
+                "then start the crack with its name in full.")
     if f in got.pending:
         return (f"refused: offline cracking ({f.tool}) waits for the operator — a crack gate is open for it "
                 "(rules/core.md §2).")
