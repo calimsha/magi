@@ -54,6 +54,7 @@ coordinator/stages.py coverage.set
 coordinator/stages.py guardrail.add
 coordinator/stages.py handler.return
 coordinator/stages.py hop
+coordinator/stages.py listener.release
 coordinator/startup.py coverage.set
 coordinator/targets.py coverage.decompose
 coordinator/targets.py coverage.seed
