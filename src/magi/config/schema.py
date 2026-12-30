@@ -139,6 +139,9 @@ class Provider(_S):
     """What the harness knows of a model provider beyond the bindings on it."""
     rate_limit: Literal["account", "model"] | None = _key(
         "whose allowance a rate limit spends: the account's, shared by all its models, or each model's own", label="Rate limit counts for")
+    max_sessions: PosInt | None = _key(
+        "how many sessions of a run may be on it at once: on all its models together, or on each where the rate limit counts for the "
+        "model (unset: no limit)", label="Most sessions at once")
 
 
 class Runtime(_S):

@@ -82,9 +82,11 @@ def test_every_section_reads_as_data_with_its_form_its_version_and_the_section_l
     runners, providers = c.get("/api/settings/runners").json()["page"]["children"][0]["colls"]
     assert [e["path"][-1] for e in runners["entries"]] == ["pi"] and runners["label"] == "runner"
     assert sorted(runners["entries"][0]["users"]) == sorted(cfg["bindings"])
-    (limit,) = providers["new"]["fields"]
+    limit, most = providers["new"]["fields"]
     assert (providers["label"], providers["entries"]) == ("provider", [])                             # none declared in the frozen file
     assert (limit["key"], limit["control"]["choices"], limit["default"]) == ("rate_limit", ["account", "model"], "account")
+    assert (most["key"], most["control"]["label"], most["control"]["kind"], most["control"]["min"], most["default"]) == (
+        "max_sessions", "Most sessions at once", "int", 1, None)
 
 
 def test_a_page_opens_on_what_the_whole_file_sets_away_from_its_defaults(tmp_path, harness_yaml):
@@ -217,8 +219,9 @@ def test_collection_entries_are_added_by_name_and_deleted_only_when_confirmed_an
     assert r.status_code == 200
     assert load_yaml(harness_yaml)["pods"]["egress_profiles"]["htb"] == {"extras": ["package_mirrors", "registries"]}
     r = write(c, "runners/add", {"in": ["runtime", "providers"], "name": "opencode-go",
-                                 "fields": {"rate_limit": "model"}})                                 # the file's first provider
-    assert r.status_code == 200 and load_yaml(harness_yaml)["runtime"]["providers"] == {"opencode-go": {"rate_limit": "model"}}
+                                 "fields": {"rate_limit": "model", "max_sessions": 6}})              # the file's first provider
+    assert r.status_code == 200 and load_yaml(harness_yaml)["runtime"]["providers"] == {
+        "opencode-go": {"rate_limit": "model", "max_sessions": 6}}
     assert write(c, "exec/add", {"in": ["exec"], "name": "x"}).status_code == 404       # no such collection
     assert write(c, "bindings/add", {"in": [], "name": "x"}).status_code == 400
     assert write(c, "bindings/add", {"in": ["bindings"], "name": "x", "fields": {"_v": "1"}}).status_code == 400

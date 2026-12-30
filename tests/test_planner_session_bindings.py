@@ -1,15 +1,16 @@
-"""The planner's session over a chain of bindings (one budget and deadline a wake) and the redaction of a directive's
-journal entry."""
+"""The planner's session over a chain of bindings (one budget and deadline a wake, a full provider) and the redaction of
+a directive's journal entry."""
 import asyncio
 
 from fixtures import planner_session as PS
 from fixtures.assistant import ScriptedRt, called
 from fixtures.coordinator import SI, lab
-from fixtures.ledger_seed import seed
-from fixtures.planner_session import _shadowed, _turn, _turns
+from fixtures.ledger_seed import seed, turned
+from fixtures.planner_session import _planner, _shadowed, _turn, _turns
 from fixtures.runtime import fake_hub  # noqa: F401  (autouse: an in-memory hub serves the tools)
 from fixtures.tuned import tuned
 
+from magi.coordinator import turns as TU
 from magi.runtime.base import PromptResult, Usage
 
 seeded = PS.seeded  # the shared fixture of fixtures.planner_session, named here for pytest
@@ -48,6 +49,33 @@ def test_a_wake_has_one_tool_call_budget_and_one_deadline_for_all_its_sessions(s
     tuned("runtime.worker_run.PLANNER_TURN_S", 60_000)
     _turn(late, d, st)
     assert [b for b, _ in late.calls] == ["opus", "mistral-large"] and _turns(st)[-1]["answered"] is False
+
+
+def test_the_planners_conversation_stays_on_its_binding_though_that_is_full_and_a_fresh_session_takes_the_next(seeded):
+    """A turn counts as a session of its binding while it runs."""
+    d, st = seeded
+    counted: list[dict[str, int]] = []
+
+    def answer(_ctx, _text, _emit) -> str:
+        counted.append(dict(planner.capacity.inflight))
+        return "Read."
+    rt = ScriptedRt({"opus": answer, "mistral-large": answer})
+    rt.cfg["runtime"]["providers"] = {"anthropic": {"max_sessions": 1}}
+    planner = _planner(rt, d)
+
+    def wakes(step: str) -> None:
+        st.apply({"kind": "gate.open", "scope_item": SI, "gate_kind": "state-change", "next_step": step})
+        wake = TU.pending(st)
+        assert wake is not None
+        turned(planner, st, wake)
+    wakes("write marker")
+    planner.capacity.reserve("sonnet")                  # another session on its provider
+    wakes("write another")
+    st.apply({"kind": "picture.reset"}, actor="operator")
+    wakes("write a third")
+    assert rt.calls == [("opus", None), ("opus", "sess-1"), ("mistral-large", None)]
+    assert counted == [{"opus": 1}, {"sonnet": 1, "opus": 1}, {"sonnet": 1, "mistral-large": 1}]
+    assert planner.capacity.inflight == {"sonnet": 1}
 
 
 def test_on_a_secret_gated_type_a_directives_journal_entry_is_redacted_before_it_is_cut_and_the_digest_shows_the_record(tmp_path):

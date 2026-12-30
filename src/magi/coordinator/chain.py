@@ -137,7 +137,8 @@ class ChainWalk:
     def __init__(self, capacity: Capacity, role: str, say: Callable[[dict[str, Any]], object], *,
                  scope_item: str | None = None, exclude_families: AbstractSet[str] = frozenset(),
                  tried: AbstractSet[str] = frozenset(), refused: set[str] | None = None,
-                 avoided: set[str] | None = None, stopped: str | None = None, cls: str | None = None):
+                 avoided: set[str] | None = None, stopped: str | None = None, cls: str | None = None,
+                 on: str | None = None):
         self.role = role
         self.scope_item = scope_item
         # the picks' stage class (`policy.stage_class`; default: the role's, with no stage): its `by_class` chain, if
@@ -148,6 +149,7 @@ class ChainWalk:
         self.refused = set() if refused is None else refused     # every binding of a family that refused this work
         self.avoided = set() if avoided is None else avoided     # those of empty turns, and those the caller avoids
         self.stopped = stopped                         # the newest stopped session's magi calls
+        self.on = on                                   # the binding of the conversation the work goes on in, if any
         self.capacity = capacity                       # the run's capacity the walk picks from
         self._say = say                                # takes each hop of the walk (`fallback_event`)
         self._last: tuple[str, str] | None = None      # (binding, why) of the failure the next pick moves away from
@@ -165,7 +167,7 @@ class ChainWalk:
     def pick(self, *, stuck: bool = False) -> P.BindingChoice | None:
         """The chain's next usable binding, None when there is none. A pick after a failure says its hop."""
         bc = self.capacity.pick(self.role, tried=self.spent, exclude_families=self.exclude_families, stuck=stuck,
-                                cls=self.cls)
+                                cls=self.cls, on=self.on)
         if bc is not None and self._last is not None:
             frm, why = self._last
             self._say(fallback_event(self.role, frm, bc.name, why, scope_item=self.scope_item))

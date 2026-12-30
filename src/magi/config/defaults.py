@@ -162,8 +162,9 @@ ROLE: dict[str, Any] = {# a turn with no event of its session's (text, thought, 
                         # read for the reviewer only: the drafts one session of a row's review holds (0 is the default)
                         "max_drafts_per_session": 5}
 BINDING: dict[str, Any] = {"billing": "api"}
-# whose allowance a provider's rate limit spends: `account` (all its models share one) or `model` (each has its own)
-PROVIDER: dict[str, Any] = {"rate_limit": "account"}
+# whose allowance a provider's rate limit spends, `account` (all its models share one) or `model` (each has its own), and
+# how many of a run's sessions may spend one at once (None: no limit)
+PROVIDER: dict[str, Any] = {"rate_limit": "account", "max_sessions": None}
 PODS: dict[str, Any] = {"wrapper_timeout_seconds": 900, "ready_timeout_seconds": 600,
                         # the exact hosts a cve helper's commands reach besides scope
                         "advisory_hosts": ["nvd.nist.gov", "services.nvd.nist.gov", "www.cisa.gov", "cve.org",

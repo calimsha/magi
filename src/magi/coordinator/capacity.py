@@ -1,6 +1,6 @@
-"""Which bindings a pick may use at this moment: what cools, which runners are down, what the conformance checks found
-and what each model can do. `Capacity.pick` is the one binding pick that reads all of it. docs/architecture/sessions.md
-tells the cool-downs and the binding health.
+"""Which bindings a pick may use at this moment: what cools, what is full, which runners are down, what the conformance
+checks found and what each model can do. `Capacity.pick` is the one binding pick that reads all of it.
+docs/architecture/sessions.md tells the cool-downs, the full providers and the binding health.
 
 - A cool-down of a provider or a model is kept in the runners' records, which other processes read and write. One this
   process starts is in force here at once and saved at the next `flush`. One that another process started, or that the
@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import asyncio
 import time
+from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from collections.abc import Set as AbstractSet
 
@@ -47,7 +48,7 @@ class Capacity:
         self._conform_seen: list[str] = []                 # the conform notices last logged
         self._unsaved: set[str] = set()                    # keys of the cool-downs this process started or extended, not yet saved
         self._save_problems: set[str] = set()              # save failures already logged
-        self._cooled_picks: set[tuple[str, str]] = set()   # (role, binding) logged as picked while every candidate cools
+        self._forced_picks: set[tuple[str, str]] = set()   # (role, binding) logged as picked while no candidate was free
         self._lacking_seen: set[tuple[str, str]] = set()   # (role, binding) logged as passed over for a capability it lacks
         self._wanted: set[str] = set()                     # probe-due bindings a pick needed: their heal probe runs next
         self.probing: set[str] = set()                     # the bindings whose heal probe runs or is not saved yet
@@ -160,7 +161,7 @@ class Capacity:
             if c.until <= now:
                 del self.cooling[key]
                 self._unsaved.discard(key)
-                self._cooled_picks.clear()
+                self._forced_picks.clear()
                 self._log(f"  {c.what} cooled down ({c.cause}) — {self._covered(c)} available again")
         mono = time.monotonic()
         for b, until in list(self.runner_cooldown.items()):
@@ -195,7 +196,7 @@ class Capacity:
             return old
         self.cooling[new.key] = new
         self._unsaved.add(new.key)
-        self._cooled_picks.clear()
+        self._forced_picks.clear()
         if not live or old is None or old.cause != new.cause or new.until - old.until >= 60:
             self._log(f"  {new.what} cooling {secs:.0f}s ({cause}" + (f": {new.note[:120]}" if new.note else "")
                       + f") — {self._covered(new)} passed over until " + utc_stamp(new.until))
@@ -216,7 +217,7 @@ class Capacity:
             if key not in self.cooling or self.cooling[key].until <= now:
                 self._log(f"  {c.what} cooling ({c.cause}, recorded in its runner) until {utc_stamp(c.until)}")
         if merged.keys() != self.cooling.keys():
-            self._cooled_picks.clear()
+            self._forced_picks.clear()
         self.cooling = merged
 
     async def flush(self) -> None:
@@ -297,14 +298,14 @@ class Capacity:
     def _want(self, role: str, bc: P.BindingChoice | None, *, tried: AbstractSet[str], stuck: bool,
               cls: str | None) -> None:
         """Note the probe-due bindings that `role`'s pick considered up to its choice `bc`: all of its chain when it
-        found none, or only a cooling one."""
+        found none, or none that was free."""
         due = self.probe_due()
         if not due:
             return
         for name in P.pick_order(self.cfg, role, stuck=stuck, cls=cls):
             if name in due and name not in tried:
                 self._wanted.add(name)
-            if bc is not None and name == bc.name and not bc.cooling:
+            if bc is not None and name == bc.name and not (bc.cooling or bc.full):
                 break
 
     def heal_wanted(self) -> list[str]:
@@ -339,22 +340,35 @@ class Capacity:
     # ---------------------------------------------------------------- picks and slots
 
     def pick(self, role: str, *, tried: AbstractSet[str] = frozenset(), exclude_families: AbstractSet[str] = frozenset(),
-             stuck: bool = False, cls: str | None = None) -> P.BindingChoice | None:
-        """`policy.pick_binding` with what this process knows of the bindings. Where every usable one cools, the first
-        is taken: a cool-down is a delay. The bindings it wanted whose heal probe is due are probed next."""
+             stuck: bool = False, cls: str | None = None, on: str | None = None) -> P.BindingChoice | None:
+        """`policy.pick_binding` with what this process knows of the bindings. Where every usable one is full or cools,
+        one is taken all the same: either is a delay. `on` holds the conversation the work goes on in, so it never counts
+        as full. The bindings it wanted whose heal probe is due are probed next."""
         bc = P.pick_binding(self.cfg, role, exclude_families=exclude_families, tried=tried, stuck=stuck,
-                            cooled=self.avoid(), unfit=self.unfit(), cls=cls,
+                            cooled=self.avoid(), full=self.full() - {on}, unfit=self.unfit(), cls=cls,
                             caps=self.capabilities)
         self._want(role, bc, tried=tried, stuck=stuck, cls=cls)
         for name in P.pick_order(self.cfg, role, stuck=stuck, cls=cls):
             if (role, name) not in self._lacking_seen and (lacks := P.lacking(self.cfg, role, name, self.capabilities)):
                 self._lacking_seen.add((role, name))
                 self._log(f"  {role}: {name} passed over — it lacks {', '.join(lacks)} (roles.{role}.needs)")
-        if bc is not None and bc.cooling and (role, bc.name) not in self._cooled_picks:
-            self._cooled_picks.add((role, bc.name))
-            self._log(f"  {role}: every usable binding of its chain is cooling down — {bc.name} is used anyway "
-                      "(first cooled wins)")
+        if bc is not None and (bc.cooling or bc.full) and (role, bc.name) not in self._forced_picks:
+            self._forced_picks.add((role, bc.name))
+            state, first = ("cooling down", "cooled") if bc.cooling else ("full or cooling down", "full")
+            self._log(f"  {role}: every usable binding of its chain is {state} — {bc.name} is used anyway "
+                      f"(first {first} wins)")
         return bc
+
+    def full(self) -> set[str]:
+        """The bindings that run the most sessions the operator allows (`runtime.providers.<provider>.max_sessions`),
+        counted over all that spend one allowance: a model's own (`health.limited_model`), else the provider's."""
+        def allowance(b: str) -> str:
+            return health.limited_model(self.cfg, b) or health.provider_of(self.cfg, b)
+        running = Counter[str]()
+        for b, n in self.inflight.items():
+            running[allowance(b)] += n
+        return {b for b in self.cfg["bindings"]
+                if (most := health.declared(self.cfg, b, "max_sessions")) is not None and running[allowance(b)] >= most}
 
     def reserve(self, binding: str) -> None:
         """Count a session on `binding`."""

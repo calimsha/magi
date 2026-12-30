@@ -139,6 +139,25 @@ runtime:
 
 [Provider cool-downs](architecture/sessions.md#provider-cool-downs) has the times.
 
+A run puts its sessions on the first binding of their chains, and those often lead to one provider. If it refuses calls
+once many sessions run on it, say how many it may have at once:
+
+```yaml
+runtime:
+  providers:
+    PROVIDER: {rate_limit: model, max_sessions: 6}
+```
+
+With `rate_limit: model` the number holds for each model of the provider, otherwise for all of them together. A session
+that finds the provider full starts on the next binding of its chain, and once a session there has ended the provider is
+picked again. Take the most sessions that ran without a refused call; without a number there is no limit. The sessions
+that move cost what the next binding costs.
+
+The number never stops work. When every binding of a chain is full, the first of them takes one more session, and a
+session that goes on with its conversation stays where it is. How many targets are worked at once is still for
+`budgets.max_concurrent_handlers` to say. Each run counts its own sessions: a second run, or another program on the same
+account, is not seen, so leave room for it.
+
 ## What a run costs
 
 **Set a ceiling.** None is set by default. `uv run magi config set-budget max_cost_usd 20` sets one, in US dollars, for

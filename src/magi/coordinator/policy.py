@@ -110,14 +110,15 @@ def author_families(cfg: dict, authors: Iterable[str | None]) -> set[str]:
 @dataclass(frozen=True)
 class BindingChoice:
     """A pick: the binding chosen from a role's chain. It is `cooling` when a cool-down of its provider, its model or
-    its runner covers it."""
+    its runner covers it, and else `full` when it runs the most sessions it may."""
     name: str
     kind: Literal["primary", "fallback", "stuck-escalation"]
     cooling: bool = False
+    full: bool = False
 
     @property
     def reason(self) -> str:
-        return self.kind + (" (cooling down)" if self.cooling else "")
+        return self.kind + (" (cooling down)" if self.cooling else " (full)" if self.full else "")
 
 
 # ---------------------------------------------------------------- stage classes
@@ -203,11 +204,12 @@ def conform_skips(cfg: dict, role: str, name: str, unfit: Mapping[str, str], cls
 
 
 def pick_binding(cfg: dict, role: str, *, exclude_families: AbstractSet[str] = frozenset(), tried: AbstractSet[str] = frozenset(),
-                 stuck: bool = False, cooled: AbstractSet[str] = frozenset(),
+                 stuck: bool = False, cooled: AbstractSet[str] = frozenset(), full: AbstractSet[str] = frozenset(),
                  unfit: Mapping[str, str] | None = None, cls: str | None = None,
                  caps: Mapping[str, Mapping[str, object]] | None = None) -> BindingChoice | None:
     """The next usable binding of `role`'s chain for class `cls`, or of its escalation chain first when `stuck`. When
-    every candidate of the role's chain is cooling down, the first of them is returned rather than nothing."""
+    every candidate of the role's chain is `full` or `cooled`, the first full one is returned, else the first cooled one,
+    rather than nothing."""
     def usable(name: str) -> bool:
         return (name not in tried and not conform_skips(cfg, role, name, unfit or {}, cls)
                 and cfg["bindings"][name].get("family", name) not in exclude_families
@@ -215,19 +217,22 @@ def pick_binding(cfg: dict, role: str, *, exclude_families: AbstractSet[str] = f
 
     if stuck:
         for name in escalation(cfg, role):
-            if usable(name) and name not in cooled:
+            if usable(name) and name not in cooled and name not in full:
                 return BindingChoice(name, "stuck-escalation")
-    fallback: BindingChoice | None = None
+    crowded: BindingChoice | None = None
+    cooling: BindingChoice | None = None
     first = primary(cfg, role, cls)
     for name in binding_chain(cfg, role, cls):
         if not usable(name):
             continue
         kind = "primary" if name == first else "fallback"
         if name in cooled:
-            fallback = fallback or BindingChoice(name, kind, cooling=True)
-            continue
-        return BindingChoice(name, kind)
-    return fallback
+            cooling = cooling or BindingChoice(name, kind, cooling=True)
+        elif name in full:
+            crowded = crowded or BindingChoice(name, kind, full=True)
+        else:
+            return BindingChoice(name, kind)
+    return crowded or cooling
 
 
 def pick_order(cfg: dict, role: str, *, stuck: bool = False, cls: str | None = None) -> list[str]:
