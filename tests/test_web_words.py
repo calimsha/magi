@@ -10,7 +10,7 @@ from magi import web
 from magi.config import schema
 from magi.config.control import parts
 from magi.config.defaults import PlannerDirective
-from magi.coordinator import gate_kinds
+from magi.coordinator import directives, gate_kinds
 from magi.engagement import briefmarks, layout, profile, threads
 from magi.engagement import models as E
 from magi.engagement.render import model
@@ -35,7 +35,7 @@ from magi.state import (
 )
 from magi.state import models as M
 from magi.state.views import access as by_account
-from magi.web import chain_graph
+from magi.web import assistant, chain_graph
 from magi.web.tabs import findings, targets
 from magi.wrapperflags import POD_CAPS
 
@@ -129,6 +129,8 @@ VOCABULARIES: dict[str, Iterable[str]] = {
     "planner_directs": get_args(PlannerDirective),
     "directive-argument": {p for name in get_args(PlannerDirective)
                            for p in inspect.signature(getattr(PlannerTools, name)).parameters if p != "self"},
+    "did": (*directives.DID, assistant.DID_UNNAMED),
+    "did-many": (*directives.DID, assistant.DID_UNNAMED),
     "run-header": REST,
     "run-end": get_args(M.RunEndWhy),
     "goal-standing": get_args(goals.Standing),

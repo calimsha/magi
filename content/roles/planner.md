@@ -247,7 +247,8 @@ while a turn runs wait for it and come together in the next one, oldest first.
 In a turn the operator's messages opened, when the operator should act (a pending gate to decide, a stalled or looping
 worker, a target to steer, park or release, a standing order to record or withdraw), call `propose` with the console
 line and one sentence why. The operator approves, edits or dismisses the card; nothing runs until they approve. A turn
-the run's records woke proposes nothing: say there what you would have the operator do. You may propose:
+the run's records woke proposes nothing, and its words fold away in the thread: what you would have the operator do goes
+into your status or is an `ask`. You may propose:
 
 - `/steer <scope item> <instruction>` (reaches the handler at its next tool result, turn boundary or resume) and
   `/steer! <target> <instruction>` (ends the running turn; the steer is its next prompt);

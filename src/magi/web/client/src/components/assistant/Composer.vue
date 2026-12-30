@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The input of the Planner tab. A line that starts with `/` is a typed command, any other text a message to the
 // planner. It completes commands, their arguments and `@` mentions.
-import { Send } from '@lucide/vue'
+import { ArrowUp } from '@lucide/vue'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { Button } from '@/components/ui/button'
 import { candidatesOf, type Candidate } from '@/lib/actions'
@@ -130,6 +130,7 @@ function submit() {
   if (!t || props.busy) return
   open.value = false
   emit('send', t)
+  input.value?.focus()
 }
 
 function onKeydown(e: KeyboardEvent) {
@@ -193,15 +194,15 @@ defineExpose({ focus: () => input.value?.focus({ preventScroll: true }) })
     <p v-if="note" class="mb-2 rounded-md border border-border bg-muted/50 px-3 py-2 text-xs text-muted-foreground" role="note">
       {{ note }}
     </p>
-    <div class="flex items-end gap-2 rounded-lg border border-input bg-card p-2 transition-colors focus-within:border-ring">
+    <div class="flex items-end gap-2 rounded-3xl border border-input bg-card py-2 pr-2 pl-4 transition-colors focus-within:border-ring">
       <textarea
         ref="input"
         v-model="text"
         rows="1"
         required
-        :aria-label="`Ask ${to}, or type a / command`"
-        :placeholder="`Ask ${to}, or type / for a command (/help lists them) · @ mentions a target or finding · Shift+Enter breaks the line`"
-        class="max-h-60 min-h-9 flex-1 resize-none bg-transparent px-2 py-1.5 text-sm outline-none placeholder:text-faint"
+        :aria-label="`Answer, ask, or tell ${to} something; a line that starts with / runs a command, @ names a target or a finding`"
+        :placeholder="`Answer, ask, or tell ${to} something`"
+        class="max-h-60 min-h-9 min-w-0 flex-1 resize-none bg-transparent py-1.5 text-base outline-none placeholder:truncate placeholder:text-faint sm:text-[15px]"
         @input="onInput"
         @keydown="onKeydown"
         @keyup="track"
@@ -209,7 +210,7 @@ defineExpose({ focus: () => input.value?.focus({ preventScroll: true }) })
         @focus="onFocus"
         @blur="onBlur"
       />
-      <Button type="submit" class="h-9 gap-1.5 px-4 font-semibold" :disabled="busy || !text.trim()"><Send class="size-3.5" /> Send</Button>
+      <Button type="submit" size="icon-lg" class="rounded-full" aria-label="Send" title="Send (Enter; Shift+Enter breaks the line)" :disabled="busy || !text.trim()"><ArrowUp class="size-5" /></Button>
     </div>
   </form>
 </template>

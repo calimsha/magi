@@ -1,6 +1,7 @@
 """The planner's thread as the Planner tab reads it (`GET …/threads/planner`, `…/planner/<id>`): its newest lines
-and those before them, what one line holds of a command, a turn and a decided ask with its repeats, what stands
-whole while the operator or a writer has it open, and when an unchanged thread is answered `304`."""
+and those before them, what one line holds of a command, a turn and a decided ask with its repeats, the turns that said
+nothing to the operator folded into one line, what stands whole while the operator or a writer has it open, and when an
+unchanged thread is answered `304`."""
 import threading
 
 import pytest
@@ -45,7 +46,7 @@ def test_the_thread_opens_at_its_newest_thirty_lines_and_goes_back_from_a_line_w
     c, d = web
     ids = [TH.post(d, "operator", f"message {i}")["id"] for i in range(70)]
     first = _read(c)
-    assert [m["id"] for m in first["messages"]] == ids[40:] and (first["earlier"], first["earlier_open"]) == (40, 0)
+    assert [m["id"] for m in first["messages"]] == ids[40:] and (first["earlier"], first["earlier_asks"]) == (40, 0)
     back = _read(c, before=ids[40], limit=30)
     assert [m["id"] for m in back["messages"]] == ids[10:] and back["earlier"] == 10
     later = TH.post(d, "operator", "one more")["id"]
@@ -57,8 +58,8 @@ def test_the_thread_opens_at_its_newest_thirty_lines_and_goes_back_from_a_line_w
 def test_a_command_is_one_line_with_its_result_and_a_picture_rewritten_is_said_of_its_turn(web):
     c, d = web
     ran, _result = TH.record_command(d, "/hold 10.0.0.5", "10.0.0.5 is no target\nof this run", ok=False)
-    turn = _turn(d, "## Where it stands\n\n**The API** answers without a session; it is next, and more follows.", picture=True,
-                 read=["#1 gate: a", "#2 gate: b"], directives=[{"line": "queue 10.0.0.5"}, {"line": "refused stage", "name": "stage", "refused": True},
+    turn = _turn(d, "## Where it stands\n\n**The API** answers without a session; it is next, and more follows.", picture=True, cause="said",
+                 read=["#1 gate: a", "#2 gate: b"], directives=[{"line": "queue 10.0.0.5", "did": "queue"}, {"line": "an older one"}, {"line": "refused stage", "name": "stage", "refused": True},
                              {"line": "shadow rank F-1", "name": "rank", "trial": True}],
                  proposals=[{**TH.opened({"slug": "hold", "args": {"target": SI}}), "state": "dismissed"}])
     TH.post(d, "change", "The planner rewrote its picture (#9)", seq=9, change="picture")
@@ -66,30 +67,52 @@ def test_a_command_is_one_line_with_its_result_and_a_picture_rewritten_is_said_o
     command, planner, change = _read(c)["messages"]
     assert (command["id"], command["name"], command["ok"], command["result"]) == (
         ran["id"], "/hold 10.0.0.5", False, "10.0.0.5 is no target of this run")
-    assert (planner["name"], planner["reads"], planner["directs"], planner["aside"], planner["picture"], planner["cards"]) == (
-        "The API answers without a session", 2, 1, 2, True, {"dismissed": 1})
-    assert "html" not in planner and (change["id"], change["change"]) == (order["id"], "order")
+    assert (planner["name"], planner["reads"], planner["did"], planner["aside"], planner["picture"]) == (
+        "The API answers without a session", 2, {"queue": 1, "other": 1}, 2, True)
+    assert "<strong>The API</strong>" in planner["html"] and (change["id"], change["change"]) == (order["id"], "order")
     whole = c.get(f"{THREAD}/{ran['id']}").json()["messages"]
     assert [(m["role"], m["text"]) for m in whole] == [("command", "/hold 10.0.0.5"), ("result", "10.0.0.5 is no target\nof this run")]
     [turned] = c.get(f"{THREAD}/{turn['id']}").json()["messages"]
     assert "<strong>The API</strong>" in turned["html"] and [x["line"] for x in turned["directives"]] == [
-        "queue 10.0.0.5", "refused stage", "shadow rank F-1"]
+        "queue 10.0.0.5", "an older one", "refused stage", "shadow rank F-1"]
+
+
+def test_turns_that_said_nothing_to_the_operator_are_one_line_between_what_he_reads(web):
+    """The line keeps the id of its first turn as the run goes on, so a page that starts there keeps its place, and holds
+    the newest thirty. What a turn put to the operator, and a turn that answers him, stands in the conversation whole."""
+    c, d = web
+    asked = TH.post(d, "operator", "how far is the shop?\nand the wiki?")
+    quiet = [_turn(d, f"Read {i}.", cause="handback", directives=[{"line": "S-1", "did": "steer"}]) for i in range(32)]
+    TH.update(d, TH.PLANNER, quiet[-1]["id"], error="no answer: a rate limit", text="")
+    answer = _turn(d, "The shop is **ours**.", cause="said", said=[asked["id"]])
+    carded = _turn(d, "Hold it?", proposals=[{**TH.opened({"slug": "hold", "args": {"target": SI}}), "state": "approved"}])
+    last = _turn(d, "Nothing new.")
+    mine, worked, said, card, after = _read(c)["messages"]
+    assert (mine["text"], mine["role"]) == ("how far is the shop?\nand the wiki?", "operator")
+    assert (worked["id"], worked["role"], worked["count"], worked["failures"]) == (quiet[0]["id"], "worked", 32, 1)
+    assert [x["id"] for x in worked["turns"]] == [r["id"] for r in quiet[2:]] and worked["turns"][0]["did"] == {"steer": 1}
+    assert (said["id"], card["id"], card["proposals"][0]["state"], after["count"]) == (answer["id"], carded["id"], "approved", 1)
+    assert "<strong>ours</strong>" in said["html"] and "html" not in worked["turns"][0]
+    more = _turn(d, "Read again.")
+    [grown] = _read(c, before=last["id"])["messages"]
+    assert (grown["id"], [x["id"] for x in grown["turns"]]) == (last["id"], [last["id"], more["id"]])
+    assert [m["id"] for m in _read(c, before=quiet[9]["id"], limit=1)["messages"]] == [m["id"] for m in _read(c)["messages"]][1:]
 
 
 def test_what_a_planner_on_trial_would_have_directed_reads_by_name_and_is_left_out_where_the_planner_directs(web):
     c, d = web
     held = {"line": "shadow steer {…", "name": "steer", "trial": True, "args": {
         "row": "10.0.0.5", "text": "try the API", "refs": [], "limits": [{"text": "no scan", "source": "O-1"}]}}
-    worded = {"line": "refused to nobody: shadow of a doubt"}                    # the ledger's words of one that took effect
-    turn = _turn(d, "", directives=[{"line": "O-2 recorded"}, held, {
+    worded = {"line": "refused to nobody: shadow of a doubt", "did": "steer"}    # the ledger's words of one that took effect
+    turn = _turn(d, "", cause="said", directives=[{"line": "O-2 recorded", "did": "order"}, held, {
         "line": "shadow refused rank", "name": "rank", "refused": True, "trial": True}, worded])
 
     def read() -> tuple[dict, list[dict]]:
         return _read(c)["messages"][0], c.get(f"{THREAD}/{turn['id']}").json()["messages"][0]["directives"]
     in_shadow(harness_path())
     line, [took, steer, refused, also] = read()
-    assert (line["name"], line["directs"], line["aside"]) == ("O-2 recorded", 2, 2)
-    assert took == {"line": "O-2 recorded", "name": "", "refused": False, "trial": False, "says": []}
+    assert (line["name"], line["did"], line["aside"]) == ("O-2 recorded", {"order": 1, "steer": 1}, 2)
+    assert took == {"line": "O-2 recorded", "name": "", "did": "order", "refused": False, "trial": False, "says": []}
     assert (steer["name"], steer["trial"], steer["line"]) == ("steer", True, held["line"]) and steer["says"] == [
         {"name": "row", "value": "10.0.0.5"}, {"name": "text", "value": "try the API"},
         {"name": "limits", "value": [{"text": "no scan", "source": "O-1"}]}]
@@ -106,7 +129,7 @@ def test_what_a_planner_on_trial_would_have_directed_reads_by_name_and_is_left_o
     with saved_anew(harness_path()) as doc:
         doc["coordinator"]["planner_session"] = "direct"
     line, directives = read()
-    assert (line["directs"], line["aside"], directives) == (2, 0, [took, also])
+    assert (line["did"], line["aside"], directives) == ({"order": 1, "steer": 1}, 0, [took, also])
     TH.update(d, TH.PLANNER, writing["id"], state="pending")
     assert streamed() == ["O-3 recorded"]
 
@@ -136,6 +159,11 @@ def test_a_turn_that_read_a_pending_ask_stands_whole_until_the_last_ask_it_read_
     first, second = _ask(d, 1), _ask(d, 2, "delete marker")
     read, one, two = _read(c)["messages"]
     assert (read["whole"], one["read_by"], two["read_by"]) == (True, [turn["id"]], [turn["id"]]) and "approve it" in read["html"]
+    first_card = _read(c)["messages"][1]["proposals"][0]["id"]
+    with TH.approving(d):
+        TH.claim(d, TH.PLANNER, first_card)
+        TH.settle(d, TH.PLANNER, first_card, ok=True, result="recorded", decided="")
+    assert [(m["whole"], m["asks"]) for m in _read(c)["messages"]] == [(True, False), (True, False), (True, True)]    # answered
     TH.settle_posting(d, 1, "approved")
     read, one, two = _read(c)["messages"]
     assert (read["whole"], one["read_by"], two["read_by"]) == (True, [], [turn["id"]])
@@ -159,9 +187,9 @@ def test_a_turn_with_an_open_card_or_in_flight_stands_whole_and_a_line_before_th
     assert (page["owed"], c.get(THREAD, headers=tag).json()["owed"]) == (False, True)      # the turn's writer is gone
     for i in range(30):
         TH.post(d, "operator", f"message {i}")
-    assert (_read(c)["earlier"], _read(c)["earlier_open"]) == (4, 1)
+    assert (_read(c)["earlier"], _read(c)["earlier_asks"]) == (4, 1)
     TH.dismiss(d, TH.PLANNER, card["id"])
-    assert _read(c)["earlier_open"] == 0
+    assert _read(c)["earlier_asks"] == 0
 
 
 def test_an_unchanged_thread_is_answered_304_but_while_a_cards_approval_runs(web):
@@ -177,4 +205,4 @@ def test_an_unchanged_thread_is_answered_304_but_while_a_cards_approval_runs(web
         running = c.get(THREAD, headers=tag)
     assert "ETag" not in running.headers and running.json()["messages"][0]["proposals"][0]["state"] == "running"
     ended = c.get(THREAD)
-    assert ended.json()["messages"][0]["cards"] == {"refused": 1} and "ETag" in ended.headers
+    assert [p["state"] for p in ended.json()["messages"][0]["proposals"]] == ["refused"] and "ETag" in ended.headers

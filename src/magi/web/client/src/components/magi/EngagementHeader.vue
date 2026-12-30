@@ -66,8 +66,8 @@ async function archived() {
 
 <template>
   <header class="sticky top-0 z-20 border-b border-border bg-background/95 backdrop-blur">
-    <div class="mx-auto flex h-13 max-w-7xl items-center gap-3 px-6 lg:px-10">
-      <div class="flex min-w-0 flex-1 items-center gap-4">
+    <div class="mx-auto flex h-13 max-w-7xl items-center gap-3 overflow-x-auto px-6 max-sm:px-4 lg:px-10">
+      <div class="flex min-w-0 flex-1 items-center gap-4 max-sm:min-w-56">
         <div class="min-w-0 truncate">
           <RouterLink to="/" class="mr-1.5 text-xs text-muted-foreground hover:text-foreground">{{ eng.type }} /</RouterLink>
           <h1 class="display inline text-xl leading-7 font-semibold" :title="eng.slug">{{ eng.slug }}</h1>

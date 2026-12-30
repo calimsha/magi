@@ -253,7 +253,8 @@ rulings stay. So does a stage, unless a hand-back had named one of its own befor
 
 #### Talking to it
 
-The Planner page shows the thread. Write a message there and the planner answers in its next turn, ahead of the run's
+The Planner page is a conversation. Over it the planner says how far the run is and what comes next, and **Details** says
+why and what holds it up. Write a message and the planner answers in its next turn, ahead of the run's
 own records. While a run is live the answer may direct it. With no run it answers all the same, and keeps what it would
 direct for the next run. It may also propose commands as cards, which run only when you approve them. A line that opens
 with `/` runs as a command at once. With the session `off` no message is answered.
@@ -262,8 +263,10 @@ A turn that answers your messages has its own budget: 12 tool calls, however man
 spend. The turns of the run itself count in the run's cost ceiling and take 24 tool calls at most, unless
 `roles.planner.max_tool_calls` says otherwise. `queue` and `stage` are not counted. Either kind ends after 600 seconds.
 
-Each turn is one line that opens in place: what woke it, its answer, what it directed and what was refused. While the
-session is on, the gates that wait for you are posted in the thread too, with buttons to answer them. An answer that
+Under each answer a line says what the planner did for it, such as "Changed 2 plans", and opens onto all it directed, what
+was refused and what it read. The turns the run woke are no messages: "The planner worked 6 times" opens onto them. While
+the session is on, the gates that wait for you are posted there too, with buttons to answer them, and a button over the
+input leads to one that is out of view. An answer that
 takes a text, or a gate that may hold a secret, is given in Needs you.
 
 On `direct`, with `steer` allowed, the planner answers a handler's question as well, up to three a session.
@@ -971,14 +974,15 @@ An engagement has a page of its own with these tabs:
 | Tab | What it holds |
 |---|---|
 | **Overview** | the run, why it ended and its phase, what waits for you, the workers at work and the goals with what you can do to each, the worst findings, the newest journal lines |
-| **Targets** | under **Targets** each target with its state, stage, questions and commands; under **All hosts** the hosts of an inventory |
+| **Targets** | under **Targets** the plan, the standing orders with their withdrawal, and each target with its state, stage, questions and commands; under **All hosts** the hosts of an inventory |
 | **Findings** | findings, leads, dead ends and the report, each a list that opens beside itself |
-| **Planner** | the plan, the standing orders with their withdrawal, the planner's thread, and the input for messages and commands |
+| **Planner** | where the run stands, the conversation with the planner, its cards and the gates that wait for you, and the input for messages and commands |
 | **Activity** | the live log, the sessions, the pod's jobs, the workers' calls, what the pod asked of the web where a gateway stands before it, and the raw events |
 | **Intel** | the paths into each goal, the credentials, where each account got in, was refused or was not tried, the artifacts and what the run still has to clean up |
 | **Settings** | the engagement's own settings, and whether the run has applied them |
 
-In the input of the Planner tab `/help` lists the commands and `@` mentions a target or a finding.
+In the input of the Planner tab `/help` lists the commands and `@` mentions a target or a finding. Enter sends, Shift+Enter
+breaks the line.
 
 The pictures show an invented engagement. A target opens beside the list, with its state, what can be done to it now and
 its work:

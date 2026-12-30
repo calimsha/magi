@@ -515,6 +515,26 @@ _BUILT: dict[D.PlannerDirective, Directive] = {
     "wrap_up": Directive(_ends("wrap_up"), WRAP_UP, interrupts=True),
     "promote": Directive(build_promote, PROMOTE, refusal=refuse_promote)}
 TABLE: dict[str, Directive] = {**_BUILT}        # looked up by a called tool's name, a string that may be no directive
+# what an event of the planner's did, by its kind; `did` tells those whose kind stands for several apart
+_DID = {"coverage.queue": "queue", "coverage.tracks": "open_surface", "lead.add": "lead", "facet.rule": "rule", "facet.rank": "rank",
+        "deadend.condition": "condition", "deadend.meet": "meets", "goal.set": "goal", "goal.withdraw": "goal", "goal.met": "goal_met",
+        "goal.records": "goal_records", "order.add": "order"}
+CARDED = "card"             # what a directive that became a card did: it waits for the operator
+DID = tuple(dict.fromkeys((*_DID.values(), "steer", "interrupt", "keep", "amend", "replace", "retire", "wrap_up", "ask", IV.GATE_KIND, CARDED)))
+
+
+def did(event: Mapping[str, Any]) -> str:
+    """What the planner's `event` did, one of `DID`: the word the pages tell it by."""
+    kind = event["kind"]
+    if kind in ("coverage.stage", "handler.end"):
+        return str(event["how"])
+    if kind == "steer":
+        return "interrupt" if event.get("interrupt") else "steer"
+    if kind == "gate.open":
+        return IV.GATE_KIND if event["gate_kind"] == IV.GATE_KIND else "ask"
+    return _DID[kind]
+
+
 ONE_PER_TURN = "this turn interrupted a running session already: one interruption per turn"
 
 

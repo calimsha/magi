@@ -61,7 +61,7 @@ async function dismiss() {
 </script>
 
 <template>
-  <div class="rounded-lg border border-border bg-muted/40 p-3 text-sm" :data-state="shown.state">
+  <div :class="cn('rounded-xl border bg-card p-4 text-sm', shown.state === 'open' ? 'border-primary/40' : 'border-border')" :data-state="shown.state">
     <div class="flex flex-wrap items-center gap-2">
       <span class="text-xs font-medium text-muted-foreground">Proposed</span>
       <b class="font-semibold">{{ shown.label }}</b>

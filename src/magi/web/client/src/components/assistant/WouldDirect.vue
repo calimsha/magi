@@ -5,7 +5,7 @@ import { computed } from 'vue'
 import NamedValues from '@/components/assistant/NamedValues.vue'
 import { Chip } from '@/components/ui/list'
 import type { Directive } from '@/lib/assistant'
-import { choice } from '@/lib/words'
+import { choice, word } from '@/lib/words'
 
 const props = defineProps<{ directives: Directive[] }>()
 const groups = computed(() =>
@@ -18,11 +18,11 @@ const groups = computed(() =>
 
 <template>
   <div>
-    <div v-for="g in groups" :key="g.head" class="mt-3 rounded-md border border-border bg-muted/30 px-3 py-2 text-sm">
+    <div v-for="g in groups" :key="g.head" class="mt-3 rounded-md first:mt-0 border border-border bg-muted/30 px-3 py-2 text-sm">
       <div class="mb-1 text-xs font-medium text-muted-foreground">{{ g.head }}</div>
       <ul class="space-y-2.5">
         <li v-for="(d, i) in g.of" :key="i" :class="!d.name && 'text-[13px] wrap-anywhere text-muted-foreground'">
-          <template v-if="!d.name">{{ d.line }}</template>
+          <template v-if="!d.name"><b class="font-medium text-foreground">{{ word('did', d.did) }}</b> {{ d.line }}</template>
           <template v-else>
             <p class="flex flex-wrap items-center gap-2">
               <b class="font-semibold">{{ choice('planner_directs', d.name).label }}</b>

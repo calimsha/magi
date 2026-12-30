@@ -44,6 +44,7 @@ from magi.state import requests as RQ
 from magi.state.lines import short
 from magi.state.store import Head
 from magi.state.text import short_name
+from magi.state.wakes import SAID as SAID_CAUSE
 
 from . import audit as AU
 from .render import md
@@ -51,7 +52,7 @@ from .render import md
 log = logging.getLogger(__name__)
 
 MENTIONS_MAX = 50
-LINES = 30                  # the lines the thread opens with
+LINES = 30                  # the lines the thread opens with, and the turns one line of the planner's work holds
 NAMED = 200                 # characters a line keeps of a message, a command, its result, an order or a gate's step
 _HEADING = re.compile(r"^#.*$", re.MULTILINE)
 PLANNER_OFF = ("the planner's session is off: no model answers in its thread (harness.yaml's "
@@ -59,6 +60,7 @@ PLANNER_OFF = ("the planner's session is off: no model answers in its thread (ha
 POLL_S = 0.1                # how often a stream looks at its thread's files while the record it follows is in flight
 KEEPALIVE_S = 15.0          # a stream's comment after this long without an event; its record's writer is asked then
 FIRST_S = 20.0              # the answer route's wait for the record of the turn that takes the messages; the page asks again
+DID_UNNAMED = "other"       # what a directive did whose record does not name it
 OUTSIDE = "outside"         # who answers: a process outside a run
 RUN = "run"                 # … or the live run
 
@@ -109,8 +111,8 @@ def directives_of(rec: dict[str, Any], direct: bool) -> list[dict[str, Any]]:
 
 
 def directive_model(d: dict[str, Any]) -> dict[str, Any]:
-    """A directive as the client shows it."""
-    return {"line": d["line"], "name": d.get("name") or "", "refused": bool(d.get("refused")), "trial": bool(d.get("trial")),
+    """A directive as the client shows it. `name` is that of one that took no effect, `did` what any other did."""
+    return {"line": d["line"], "name": d.get("name") or "", "did": "" if d.get("name") else d.get("did") or DID_UNNAMED, "refused": bool(d.get("refused")), "trial": bool(d.get("trial")),
             "says": [{"name": k, "value": v} for k, v in (d.get("args") or {}).items() if v not in (None, "", [], False)]}
 
 
@@ -156,28 +158,41 @@ def _cards(rec: dict[str, Any]) -> list[dict[str, Any]]:
     return [p for p in rec.get("proposals") or [] if isinstance(p, dict)]
 
 
+def _asks(rec: dict[str, Any]) -> bool:
+    """Whether `rec` waits for the operator. An approved card of a gate's posting is his answer to it, which the next pass
+    applies."""
+    states = {p.get("state") for p in _cards(rec)}
+    if rec.get("role") == "gate":
+        return not rec.get("decided") and "approved" not in states
+    return not states.isdisjoint(("open", "running"))
+
+
 def _open(rec: dict[str, Any]) -> bool:
     """Whether `rec` still waits for the operator or for its writer."""
-    if rec.get("role") == "gate":
-        return not rec.get("decided")
-    return rec.get("state") == "pending" or any(p.get("state") in ("open", "running") for p in _cards(rec))
+    return _asks(rec) or rec.get("state") == "pending" or (rec.get("role") == "gate" and not rec.get("decided"))
+
+
+def _spoken(rec: dict[str, Any]) -> bool:
+    """Whether `rec` is a message of the conversation: the operator's, the turn that answered him, or one that put a
+    card to him."""
+    return rec.get("role") == "operator" or (rec.get("role") == "planner" and (rec.get("cause") == SAID_CAUSE or bool(_cards(rec))))
 
 
 def _turn_line(rec: dict[str, Any], text: str, direct: bool) -> dict[str, Any]:
-    """A planner's turn as a line. `directs` counts the directives that took effect, `aside` those refused or only
-    journaled."""
+    """A planner's turn as a line. `did` counts the directives that took effect or became a card, by what they did,
+    `aside` those refused or only journaled."""
     named = directives_of(rec, direct)
-    took = [x["line"] for x in named if not (x.get("refused") or x.get("trial"))]
-    said = _HEADING.sub("", text).strip() or text or str(rec.get("error") or "") or next(iter(took), "")
+    took = [x for x in named if not (x.get("refused") or x.get("trial"))]
+    said = _HEADING.sub("", text).strip() or text or str(rec.get("error") or "") or next((x["line"] for x in took), "")
     return {"name": short_name(said), "cause": rec.get("cause"), "reads": len(rec.get("read") or []),
-            "directs": len(took), "aside": len(named) - len(took), "picture": bool(rec.get("picture")),
-            "cards": Counter(str(p.get("state")) for p in _cards(rec)), "failed": bool(rec.get("error"))}
+            "did": Counter(str(x.get("did") or DID_UNNAMED) for x in took), "aside": len(named) - len(took),
+            "picture": bool(rec.get("picture")), "failed": bool(rec.get("error"))}
 
 
 def _line(rec: dict[str, Any], *, whole: bool, waiting: bool, direct: bool) -> dict[str, Any]:
-    """A thread record as a line, with all of `message_model` when `whole`."""
+    """A thread record as a line, with all of `message_model` when `whole` or a message of the conversation."""
     role, text = rec.get("role"), str(rec.get("text") or "")
-    out: dict[str, Any] = {"id": rec["id"], "role": role, "ts": rec.get("ts"), "whole": whole, "name": short(text, NAMED)}
+    out: dict[str, Any] = {"id": rec["id"], "role": role, "ts": rec.get("ts"), "whole": whole, "asks": _asks(rec), "name": short(text, NAMED)}
     if role == "planner":
         out |= _turn_line(rec, text, direct)
     elif role == "gate":
@@ -188,12 +203,30 @@ def _line(rec: dict[str, Any], *, whole: bool, waiting: bool, direct: bool) -> d
         out["change"] = rec.get("change")
     elif role == "operator":
         out["waiting"] = waiting
-    return message_model(rec, direct) | out if whole else out
+    return message_model(rec, direct) | out if whole or _spoken(rec) else out
+
+
+def _worked(lines: dict[int, dict[str, Any]], recs: list[dict[str, Any]]) -> dict[int, dict[str, Any]]:
+    """`lines` with each run of turns that said nothing to the operator folded into one, under the id and the position of
+    its first: how many turns it holds, how many failed, and the newest LINES of them."""
+    out: dict[int, dict[str, Any]] = {}
+    run: dict[str, Any] | None = None
+    for i, line in sorted(lines.items()):
+        if line["role"] != "planner" or line["whole"] or _spoken(recs[i]):
+            run, out[i] = None, line
+            continue
+        if run is None:
+            run = out[i] = {"id": line["id"], "role": "worked", "whole": False, "asks": False, "name": "", "count": 0, "failures": 0, "turns": []}
+        run["ts"], run["turns"] = line["ts"], [*run["turns"], line][-LINES:]
+        run["count"] += 1
+        run["failures"] += line["failed"]
+    return out
 
 
 def _lines(recs: list[dict[str, Any]], direct: bool) -> dict[int, dict[str, Any]]:
     """The thread's records as lines, by the position of their record. A command's result and a rewritten picture get no
-    line of their own, and a decided ask folds the asks of the same step decided before it (`repeats`)."""
+    line of their own, a decided ask folds the asks of the same step decided before it (`repeats`), and the turns that
+    said nothing to the operator fold into one line (`_worked`)."""
     waiting = {r["id"] for r in TH.waiting(recs)}
     pending = {r.get("seq"): i for i, r in enumerate(recs) if r.get("role") == "gate" and _open(r)}
     lines: dict[int, dict[str, Any]] = {}
@@ -216,7 +249,7 @@ def _lines(recs: list[dict[str, Any]], direct: bool) -> dict[int, dict[str, Any]
                 decided[key] = i
     for at, mid in read_by:
         lines[at]["read_by"].append(mid)
-    return lines
+    return _worked(lines, recs)
 
 
 def thread_version(ctx, t: str, s: str, tid: str) -> str:
@@ -226,8 +259,8 @@ def thread_version(ctx, t: str, s: str, tid: str) -> str:
 
 
 def thread_model(ctx, t: str, s: str, tid: str, before: str = "", limit: int = 0) -> dict[str, Any]:
-    """The thread as lines, oldest first, from the `limit` lines before record `before`, or its newest LINES. `owed`: a
-    message waits and no turn is live. `running`: an approval runs, whose end the files may never tell."""
+    """The thread as lines, oldest first, from the `limit` lines before record `before`, or its newest LINES.
+    `earlier_asks`: how many of the lines before these wait for the operator. `owed`: a message waits and no turn is live. `running`: an approval runs, whose end the files may never tell."""
     d, why = thread_dir(ctx, t, s, tid), session_off(ctx)
     recs = _records(d, tid)
     lines = _lines(recs, directing(ctx))
@@ -235,7 +268,7 @@ def thread_model(ctx, t: str, s: str, tid: str, before: str = "", limit: int = 0
     start = max(0, len(lines) - LINES if at is None else sum(i < at for i in lines) - limit)
     shown = list(lines.values())
     return {"id": tid, "takes": not why, "why": why, "messages": shown[start:], "earlier": start,
-            "earlier_open": sum(x["whole"] for x in shown[:start]),
+            "earlier_asks": sum(x["asks"] for x in shown[:start]),
             "owed": bool(PT.owed(recs)) and not turn_live(d),
             "running": any(p.get("state") == "running" for r in recs for p in _cards(r))}
 

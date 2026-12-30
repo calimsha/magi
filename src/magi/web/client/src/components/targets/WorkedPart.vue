@@ -4,6 +4,7 @@
 import { computed, watch } from 'vue'
 import { useRouter, type RouteLocationRaw } from 'vue-router'
 import Action from '@/components/action/Action.vue'
+import PlanPanel from '@/components/plan/PlanPanel.vue'
 import TargetPane from '@/components/targets/TargetPane.vue'
 import { FIELD, Groups, SearchBar, Split, type LineGroup } from '@/components/ui/list'
 import { notNow } from '@/lib/actions'
@@ -94,6 +95,7 @@ const back = computed<RouteLocationRaw>(() => ({ path: targetPath(eng), query: f
       <p v-if="m" class="max-w-[80ch] text-sm font-semibold">{{ sentence }}</p>
       <p v-else-if="!read.error.value" class="text-sm text-muted-foreground">Loading…</p>
       <p class="mt-1 max-w-[80ch] text-[13px] text-muted-foreground">What the run works, and how far each is.</p>
+      <PlanPanel class="mt-3" />
       <SearchBar v-if="m?.of" v-model="text" noun="target" find="Host, CIDR or lead" :total="m.total" :of="m.of" :filtered="filtered" @clear="filter.clear()">
         <select aria-label="State" :class="FIELD" @change="filter.set({ state: ($event.target as HTMLSelectElement).value })">
           <option value="" :selected="!filter.value('state')">Any state</option>

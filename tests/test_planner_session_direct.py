@@ -42,7 +42,7 @@ QUEUED = ("queue", {"rows": [OTHER, SI], "reason": "the second host is unworked"
 
 
 def test_under_direct_a_directive_the_setting_does_not_apply_is_journaled_and_the_thread_heads_each_line(tmp_path):
-    """The client heads an applied line "Directed" and marks a journaled one as on trial."""
+    """The client words an applied line by what it `did` and marks a journaled one as on trial."""
     d, st = _ledger(tmp_path)
     seed(st, SI, OTHER)
     seen: list[str] = []
@@ -52,7 +52,7 @@ def test_under_direct_a_directive_the_setting_does_not_apply_is_journaled_and_th
     assert line.startswith("shadow steer") and TU.SHADOWED in seen[1] and st.log.events(0, ["steer"]) == []
     (rec,) = _turn_records(d)
     applied, shadowed = rec["directives"]
-    assert applied.keys() == {"line"} and applied["line"].startswith(f"planner queue: {OTHER}, {SI};")
+    assert applied.keys() == {"line", "did"} and applied["did"] == "queue" and applied["line"].startswith(f"planner queue: {OTHER}, {SI};")
     assert (shadowed["line"], shadowed["name"], shadowed["trial"]) == (line, "steer", True)
     assert shadowed["args"].items() >= steer[1].items()
     assert (_turns(st)[0]["directives"], _turns(st)[0]["applied"]) == (2, 1)

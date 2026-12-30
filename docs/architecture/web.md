@@ -58,9 +58,13 @@ Two other streams open only while a page shows them: the engagement's live log, 
 
 ## The planner's thread
 
-What the thread holds and who answers a message is told in [`operator.md`](operator.md#the-planners-thread). The Planner tab reads and writes it through routes of its own.
+What the thread holds and who answers a message is told in [`operator.md`](operator.md#the-planners-thread). The Planner tab reads and writes it through routes of its own, and shows it as a conversation: the operator's messages on the right, the planner's answers on the left, the newest at the end above the input.
 
-The server returns the thread as lines, the newest thirty at first, and one record whole when its line is opened. What waits for the operator is never cut: an ask not decided, a turn in flight, a turn with an open card, and a turn that read an ask still pending. The read is tagged by the state of the thread's files, except while a card's approval runs, since the next read is what ends the card of an approval whose process died.
+The server returns the thread as lines, the newest thirty at first. What was said comes whole: the operator's messages, the turns that answered them and the turns that put a card to him. So does what is not settled: an ask not decided, a turn in flight and a turn that read an ask still pending. Any other record is a short line, and is read whole when it is opened. Turns that said nothing to the operator are no messages. A run of them between two others is one line that says how many they were and holds the newest thirty. The read is tagged by the state of the thread's files, except while a card's approval runs, since the next read is what ends the card of an approval whose process died.
+
+What waits for the operator's decision stands at its place in time. While such a card is out of view, a button over the input says so and leads to it, back through earlier lines where they hold it. The view stays where he reads when something arrives, and follows the end only while he is there. `#line-<id>` in the address opens the thread at a record, and the turn it names.
+
+Under an answer one line counts what the turn did and read, by the kind of its directives (`did` of its record), and opens onto the turn's directives, look-ups and records. Over the conversation stands the planner's status ([`sessions.md`](sessions.md#the-planners-session)), a fragment of its own that is drawn as text, never as markup.
 
 A card reads as the action it runs: its name and what it does as the registry words them, then the arguments its line shows, each by its name on the form, with the line folded under them. A directive that only the journal holds, under `shadow`, reads the same way; where the planner directs, the thread leaves such directives out.
 
@@ -70,7 +74,7 @@ A message sent is answered at once with its record. While it waits and no turn i
 
 An empty message is refused with 400. A message the planner cannot take, because its session is off or its role names no binding, is refused with 409. Approving and dismissing a card have a route each, and an approval sends only the card's identity ([`operator.md`](operator.md#proposals)).
 
-*In the code:* `web/api/console.py` (`thread_routes`, `line_routes`), `web/assistant.py` (`thread_model`, `thread_version`, `record_model`, `proposal_model`, `directive_model`, `send_message`, `answer_waiting`, `follow_message`, `approve_card`, `dismiss_card`), `web/console.py` (`run_typed`), `client/src/lib/assistant.ts`, `client/src/views/assistant/AssistantView.vue`.
+*In the code:* `web/api/console.py` (`thread_routes`, `line_routes`), `web/assistant.py` (`thread_model`, `thread_version`, `record_model`, `proposal_model`, `directive_model`, `send_message`, `answer_waiting`, `follow_message`, `approve_card`, `dismiss_card`), `web/console.py` (`run_typed`), `client/src/lib/assistant.ts`, `web/tabs/planner.py` (`frag_status`), `coordinator/directives.py` (`did`), `client/src/views/assistant/AssistantView.vue`.
 
 ## Actions
 
@@ -82,7 +86,7 @@ A control is drawn from the type of its value alone: a tick for a flag, a pick a
 
 An action is offered at a single kind of place, which the registry works out: the most specific thing its arguments name. A ruling stands on its facet, an answer on its gate's card, the word that turns a past decision round on that decision's line, the end of a session on the session at work, and the rest on the target. A ruling on a goal stands on that goal, and what is the whole engagement's, such as a new goal or a standing order, is on no target. A new command therefore appears where it belongs without a change of the client.
 
-A target's pane shows what it stands at, the cards of the gates that wait, then one row of buttons with the actions possible now. A button opens its form under the row, with what it does, when, and what takes it back, so that the form's own button is the confirmation; one form is open at a time. What is not possible now is one closed line, each action with the registry's reason. Its history, with the steers, starts, decisions and ids, is one closed fold at the end. The panes of a finding, a lead, a dead end, a host and a cleanup item have the same row. A list, the engagement's header and the standing orders of the Planner tab open the form as a sheet.
+A target's pane shows what it stands at, the cards of the gates that wait, then one row of buttons with the actions possible now. A button opens its form under the row, with what it does, when, and what takes it back, so that the form's own button is the confirmation; one form is open at a time. What is not possible now is one closed line, each action with the registry's reason. Its history, with the steers, starts, decisions and ids, is one closed fold at the end. The panes of a finding, a lead, a dead end, a host and a cleanup item have the same row. A list, the engagement's header and the standing orders open the form as a sheet.
 
 The Overview draws the same row for each session at work, for each goal and for the engagement whole. The header's Start and Stop run at once with no option, and the button beside them opens their options as a form. What can be done to the pod stands behind one button that says its state.
 

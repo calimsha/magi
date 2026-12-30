@@ -1,22 +1,25 @@
 <script setup lang="ts">
-// The Planner tab: the plan, the planner's thread and the input. A `/` line runs at once, even while the planner takes
-// no messages. What the planner proposes runs only once the operator approves its card.
+// The Planner tab: the conversation with the planner, over it where the run stands, under it the input. A `/` line runs
+// at once, even while the planner takes no messages. What the planner proposes runs only once the operator approves its
+// card. `#line-<id>` in the address opens the conversation at that record.
+import { ArrowDown, ArrowUp } from '@lucide/vue'
 import { useResizeObserver } from '@vueuse/core'
 import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import Composer from '@/components/assistant/Composer.vue'
+import RunStatus from '@/components/assistant/RunStatus.vue'
 import ThreadLine from '@/components/assistant/ThreadLine.vue'
-import PlanPanel from '@/components/plan/PlanPanel.vue'
+import { Button } from '@/components/ui/button'
 import { say } from '@/lib/act'
 import { ApiError } from '@/lib/api'
-import { answerWaiting, loadThread, reason, recall, remember, routeOf, runTyped, sendMessage, type ThreadLine as Line } from '@/lib/assistant'
+import { answerWaiting, loadThread, moment, reason, recall, remember, routeOf, runTyped, sendMessage, type ThreadLine as Line } from '@/lib/assistant'
 import { useEngagement } from '@/lib/engagement'
-import { plural } from '@/lib/format'
 import { useResource } from '@/lib/live'
 import { refreshShell } from '@/lib/shell'
 
 const { eng, frame, signals } = useEngagement()
 const router = useRouter()
+const route = useRoute()
 
 const MORE = 30 // the lines a press of "Earlier" brings
 const refused = ref('') // why no turn can start, though the thread takes messages
@@ -24,9 +27,13 @@ const sending = ref(false)
 const draft = ref('')
 const composer = useTemplateRef<InstanceType<typeof Composer>>('composer')
 
+/** The record the address names. */
+const named = () => /^#line-([0-9a-f]+)$/.exec(route.hash)?.[1] ?? ''
+const aim = ref(named())
+
 // a read of the thread starts at the first line on show, `from`, and brings `more` lines before it
-let from = ''
-let more = 0
+let from = aim.value
+let more = from ? MORE : 0
 const thread = useResource(() => loadThread(eng, from, more))
 const t = computed(() => thread.data.value)
 const lines = computed(() => t.value?.messages ?? [])
@@ -35,15 +42,28 @@ const lines = computed(() => t.value?.messages ?? [])
 const draftKey = `magi-draft:${eng.type}/${eng.slug}`
 watch(draft, (v) => remember(draftKey, v.startsWith('/') ? '' : v))
 
-// the thread keeps its end in view as it grows, until the operator scrolls up or opens a line
+// the conversation keeps its end in view as it grows, until the operator scrolls up or opens a line
 const box = useTemplateRef<HTMLElement>('box')
 const list = useTemplateRef<HTMLElement>('list')
-let stick = true
+let stick = !aim.value
 let top = 0
+const atEnd = ref(true)
+const above = ref(0) // the cards that wait for his decision and stand above the view, and those below it
+const below = ref(0)
+function look() {
+  const el = box.value
+  if (!el) return
+  atEnd.value = el.scrollTop + el.clientHeight >= el.scrollHeight - 40
+  const view = el.getBoundingClientRect()
+  const cards = [...el.querySelectorAll('[data-asks]')].map((c) => c.getBoundingClientRect())
+  above.value = cards.filter((c) => c.bottom < view.top + 48).length + (t.value?.earlier_asks ?? 0)
+  below.value = cards.filter((c) => c.top > view.bottom - 48).length
+}
 function onScroll() {
   const el = box.value
   if (!el) return
-  if (el.scrollTop + el.clientHeight >= el.scrollHeight - 40) stick = true
+  look()
+  if (atEnd.value) stick = true
   else if (el.scrollTop < top) stick = false // a scroll down is `follow`, or the operator on the way back to the end
   top = el.scrollTop
 }
@@ -53,9 +73,45 @@ function toggled(open: boolean) {
 }
 function follow() {
   if (stick && box.value) box.value.scrollTop = box.value.scrollHeight
+  look()
 }
 useResizeObserver(box, follow)
 useResizeObserver(list, follow)
+
+watch(lines, () => void nextTick(look))
+
+function toEnd() {
+  stick = true
+  follow()
+  composer.value?.focus()
+}
+
+/** Brings record `id` into view and opens it, reading back to it where it stands before the lines on show. */
+async function goTo(id: string) {
+  aim.value = id
+  stick = false
+  await nextTick()
+  const at = lines.value.find((l) => l.id === id || l.turns?.some((x) => x.id === id) || l.repeats?.some((x) => x.id === id))
+  if (!at) return
+  const line = document.getElementById(`line-${at.id}`)
+  line?.scrollIntoView({ block: 'center' })
+  line?.focus({ preventScroll: true })
+}
+
+/** Shows the nearest card that waits for him, earlier lines read until they hold it. */
+async function toCard() {
+  stick = false
+  for (let n = -1; !lines.value.some((l) => l.asks) && t.value?.earlier_asks && n !== t.value.earlier; ) {
+    n = t.value.earlier
+    await earlier()
+  }
+  await nextTick()
+  const view = box.value!.getBoundingClientRect()
+  const cards = [...box.value!.querySelectorAll<HTMLElement>('[data-asks]')]
+  const card = cards.filter((c) => c.getBoundingClientRect().bottom < view.top + 48).at(-1) ?? cards.find((c) => c.getBoundingClientRect().top > view.bottom - 48) ?? cards[0]
+  card?.scrollIntoView({ block: 'center' })
+  card?.focus({ preventScroll: true })
+}
 
 // a line that came after the page opened and answers the operator, a turn on his messages or a command, opens by itself
 const seen = new Set<string>()
@@ -64,12 +120,12 @@ const fresh = (l: Line) => young.has(l.id) && (l.cause === 'said' || l.role === 
 
 let gen = 0 // goes up when what made an answer impossible may have changed
 let blocked = -1 // the generation whose answer was refused, in which none is asked again
-let below = 0 // how far the end of the thread was below the scroll position at the last read
+let under = 0 // how far the end of the conversation was below the scroll position at the last read
 watch(
   thread.data,
   (now, was) => {
     if (!now) return
-    below = (box.value?.scrollHeight ?? 0) - (box.value?.scrollTop ?? 0)
+    under = (box.value?.scrollHeight ?? 0) - (box.value?.scrollTop ?? 0)
     // the lines that "Earlier" brought stand before the first one of the last read, and are not young
     if (was) now.messages.slice(now.messages.findIndex((l) => l.id === from) + 1).forEach((l) => seen.has(l.id) || young.add(l.id))
     now.messages.forEach((l) => seen.add(l.id))
@@ -80,16 +136,20 @@ watch(
   { flush: 'sync' },
 )
 
-/** Brings earlier lines without moving those on show, and focuses the last one brought. */
+/** Brings earlier lines without moving those on show, and focuses the last one brought. What it brings is old, so it is
+ * not announced (`quiet`). */
+const quiet = ref(false)
 async function earlier() {
   const first = from
   stick = false
+  quiet.value = true
   more = MORE
   const read = thread.reload()
   more = 0
   await read
   await nextTick()
-  if (box.value) box.value.scrollTop = box.value.scrollHeight - below
+  if (box.value) box.value.scrollTop = box.value.scrollHeight - under
+  quiet.value = false
   const at = lines.value.findIndex((l) => l.id === first)
   if (at > 0) document.getElementById(`line-${lines.value[at - 1]!.id}`)?.focus({ preventScroll: true })
 }
@@ -123,6 +183,7 @@ async function send(text: string) {
     }
     stick = true
     await thread.reload()
+    composer.value?.focus()
   } catch (e) {
     say(`${typed ? 'Command' : 'Message'} failed: ${reason(e)}`, true)
   } finally {
@@ -173,50 +234,95 @@ function edit(line: string) {
   composer.value?.focus()
 }
 
+/** Whether a line opens a new moment: the first one, one of another day, or one an hour after the line before it. */
+const opens = (i: number) => {
+  const [was, now] = [lines.value[i - 1]?.ts, lines.value[i]?.ts]
+  return !!now && (!was || was.slice(0, 10) !== now.slice(0, 10) || Date.parse(now) - Date.parse(was) > 3_600_000)
+}
+
+// the address names a record: the first read starts there, and one named later is gone to from where he is
+watch(
+  () => t.value !== null,
+  async (read) => {
+    more = 0
+    if (read && aim.value) await goTo(aim.value)
+  },
+)
+watch(
+  () => route.hash,
+  async () => {
+    const id = named()
+    if (!id) return
+    from = id
+    more = MORE
+    await thread.reload()
+    more = 0
+    await goTo(id)
+  },
+)
+
 onMounted(() => {
   draft.value = recall(draftKey)
-  composer.value?.focus()
+  if (!aim.value) composer.value?.focus()
 })
 </script>
 
 <template>
-  <section class="flex h-[calc(100dvh-var(--frame))] min-h-96 flex-col" aria-label="The planner">
-    <div class="mx-auto flex max-h-1/2 w-full max-w-7xl shrink-0 flex-col px-6 pt-4 lg:px-10">
-      <PlanPanel class="overflow-y-auto" />
-    </div>
+  <section class="flex h-[calc(100dvh-var(--frame))] min-h-96 flex-col" aria-label="The conversation with the planner">
+    <RunStatus />
 
-    <div ref="box" tabindex="0" class="relative min-h-0 flex-1 overflow-y-auto outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring" role="log" aria-label="The planner's thread" @scroll.passive="onScroll">
-      <div ref="list" class="mx-auto w-full max-w-7xl px-6 py-3 lg:px-10">
-        <p v-if="thread.error.value" class="mb-2 text-sm text-bad">The thread could not be read: {{ thread.error.value }}</p>
+    <div
+      ref="box"
+      tabindex="0"
+      class="relative min-h-0 flex-1 overflow-y-auto outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+      role="log"
+      :aria-live="quiet ? 'off' : 'polite'"
+      aria-label="The conversation"
+      @scroll.passive="onScroll"
+    >
+      <div ref="list" class="mx-auto flex min-h-full w-full max-w-[760px] flex-col justify-end px-4 pt-4 pb-12 sm:px-0">
+        <p v-if="thread.error.value" class="mb-4 text-sm text-bad">The conversation could not be read: {{ thread.error.value }}</p>
         <p v-if="!t" class="text-sm text-muted-foreground"><template v-if="!thread.error.value">Loading…</template></p>
-        <p v-else-if="!lines.length" class="text-sm text-muted-foreground">
-          {{ t.takes ? 'Nothing yet: ask the planner below, or it writes here as the run wakes it.' : 'Nothing yet: the planner writes here as the run wakes it.' }}
-        </p>
-        <div v-else class="rounded-lg border border-border bg-card">
+        <div v-else-if="!lines.length" class="my-auto text-center text-sm text-muted-foreground">
+          <p class="text-base text-foreground">Nothing said yet</p>
+          <p class="mt-1">{{ t.takes ? 'Ask the planner how the run goes, or tell it what you know.' : 'The planner takes no message now.' }}</p>
+          <p class="mt-1">A line that starts with / runs a command, and @ names a target or a finding.</p>
+        </div>
+        <template v-else>
           <button
             v-if="t.earlier"
             type="button"
-            class="block min-h-9 w-full border-b border-border px-3 text-left text-[13px] text-primary hover:underline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+            class="mx-auto mb-4 min-h-9 rounded-md px-3 text-[13px] text-primary hover:underline focus-visible:outline-2 focus-visible:outline-ring"
             @click="earlier"
           >
-            Earlier: {{ plural(t.earlier, 'line') }}<template v-if="t.earlier_open">, {{ t.earlier_open }} of them not settled</template>
+            Show what was before
           </button>
-          <ThreadLine
-            v-for="l in lines"
-            :key="l.id"
-            :eng="eng"
-            :line="l"
-            :fresh="fresh(l)"
-            @toggled="toggled"
-            @decided="(r) => decided(r.claimed)"
-            @edit="edit"
-            @reload="thread.reload"
-          />
-        </div>
+          <template v-for="(l, i) in lines" :key="l.id">
+            <p v-if="opens(i)" class="mb-4 text-center text-xs text-faint" aria-live="off">{{ moment(l.ts!) }}</p>
+            <ThreadLine
+              :eng="eng"
+              :line="l"
+              :fresh="fresh(l)"
+              :aim="aim"
+              class="mb-5"
+              @toggled="toggled"
+              @decided="(r) => decided(r.claimed)"
+              @edit="edit"
+              @reload="thread.reload"
+              @show="goTo"
+            />
+          </template>
+        </template>
       </div>
     </div>
 
-    <div class="mx-auto w-full max-w-7xl shrink-0 px-6 pt-2 pb-4 lg:px-10">
+    <div class="relative mx-auto w-full max-w-[760px] shrink-0 px-4 pt-1 pb-4 sm:px-0">
+      <div class="absolute inset-x-0 bottom-full z-10 mb-2 flex justify-center gap-2 px-4" aria-live="polite">
+        <Button v-if="above || below" size="sm" class="h-9 rounded-full shadow-lg sm:h-8" @click="toCard">
+          <component :is="above ? ArrowUp : ArrowDown" /> {{ above + below === 1 ? 'A decision waits for you' : `${above + below} decisions wait for you` }}
+        </Button>
+        <Button v-if="!atEnd" size="sm" variant="outline" class="h-9 rounded-full shadow-lg sm:h-8" @click="toEnd"><ArrowDown /> Newest</Button>
+      </div>
       <Composer
         ref="composer"
         v-model="draft"

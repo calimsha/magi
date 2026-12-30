@@ -41,6 +41,7 @@ from ..tabs import activity as activity_tab
 from ..tabs import console as console_tab
 from ..tabs import findings as findings_tab
 from ..tabs import intel as intel_tab
+from ..tabs import planner as planner_tab
 from ..tabs import settings as settings_tab
 from ..tabs import targets as targets_tab
 from ..urls import API
@@ -56,7 +57,8 @@ BUILDERS = {"console": console_tab.build, "targets": targets_tab.build, "finding
 # tab → what its model is built from for a request, None where that has no version
 READS = {"console": console_tab.reads, "targets": targets_tab.reads, "findings": findings_tab.reads, "activity": activity_tab.reads,
          "intel": intel_tab.reads}
-FRAGMENTS = {**targets_tab.FRAGMENTS, **findings_tab.FRAGMENTS, **activity_tab.FRAGMENTS, **intel_tab.FRAGMENTS, **settings_tab.FRAGMENTS}
+FRAGMENTS = {**targets_tab.FRAGMENTS, **findings_tab.FRAGMENTS, **activity_tab.FRAGMENTS, **intel_tab.FRAGMENTS, **planner_tab.FRAGMENTS,
+             **settings_tab.FRAGMENTS}
 # the fragments an archived engagement answers
 ARCHIVED_FRAGMENTS = frozenset({"counts", "host", "lead", "dead_end", "chain", "chain_nodes", "hops", "hop", "component", "account",
                                 "notes", "events", "event", "exchange"})

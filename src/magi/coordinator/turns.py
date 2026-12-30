@@ -239,6 +239,7 @@ def _hooks(store: EventStore, eff: Effective, came: _Came, log: Log, said: Answe
 
     def applied(ctx: WorkerContext, d: DR.Directive, args: dict[str, Any]) -> str:
         event = d.build(args, store, eff.cfg)
+        did = DR.did(event)
         asked = K.KINDS[event["kind"]].cls == K.CONTROL or event["kind"] in DR.ASKED_KINDS
         if asked:
             event = RQ.request([event], run=live_run_id(store.dir, coordinator_status(store.dir)))
@@ -247,7 +248,7 @@ def _hooks(store: EventStore, eff: Effective, came: _Came, log: Log, said: Answe
             [delta] = store.apply_many([event], actor=DR.ACTOR, basis=lambda head: RQ.answers(head, event)).deltas
         except Superseded:
             raise ToolRefused(DR.STALE.format(of=event["of"], row=event["scope_item"])) from None
-        said.add("directives", {"line": delta})
+        said.add("directives", {"line": delta, "did": did})
         note = ASKED if asked else d.note(args, store.state, eff.eng) if d.note is not None else None
         return f"{delta}\n{note}" if note else delta
 
@@ -267,7 +268,7 @@ def _hooks(store: EventStore, eff: Effective, came: _Came, log: Log, said: Answe
         ctx.live()
         stored = _stored(said, made, str(args.get("reason") or ""), card)
         line = card.said(args)
-        said.add("directives", {"line": line})
+        said.add("directives", {"line": line, "did": DR.CARDED})
         return f"{line}: the operator's approval runs {stored['line']}"
 
     def journaled(ctx: WorkerContext, name: str, args: dict[str, Any]) -> str:

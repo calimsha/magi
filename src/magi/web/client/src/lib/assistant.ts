@@ -1,6 +1,7 @@
 // The planner's thread, the typed line with its completion, and the pod's terminal and desktop entries.
 import type { Candidate, Given } from './actions'
 import { engPath, get, post, type EngRef, type Redirect } from './api'
+import { plural } from './format'
 import { eventSource } from './sse'
 import type { ArgSpec, Availability, Covered, GateOption, Json } from './types'
 import { word } from './words'
@@ -36,7 +37,8 @@ export interface Proposal extends Pick<Availability, 'label' | 'summary' | 'afte
 /** A directive a planner's turn named. */
 export interface Directive {
   line: string
-  name: string // '' for one that took effect, which `line` alone tells
+  name: string // '' for one that took effect or became a card, which `did` and `line` tell
+  did: string // what such a one did
   refused: boolean
   trial: boolean // the settings only journal it
   says: Named[]
@@ -70,33 +72,31 @@ export interface Message {
   decided?: string | null
 }
 
-/** A record of the thread in a few words. The fields that follow `waiting` are each of a single role. */
-export interface ThreadLine {
+/** A record of the thread in a few words, or a run of the turns that said nothing to the operator (`worked`). What was
+ * said to him or by him, and what is `whole`, holds the whole record too. The fields that follow `waiting` are each of a
+ * single role. */
+export interface ThreadLine extends Partial<Omit<Message, 'id' | 'role' | 'ts'>> {
   id: string
-  role: Message['role']
+  role: Message['role'] | 'worked'
   ts: string | null
   name: string
-  /** It waits for the operator, it read an ask that does, or it is still being written. Such a line holds the whole
-   * record too and is never folded. */
-  whole: boolean
+  whole: boolean // it waits for the operator, it read an ask that does, or it is still being written
+  asks: boolean // it waits for the operator
   waiting?: boolean // an operator's message that no turn has taken
-  // a typed command
-  ok?: boolean // it did all it was asked
+  // a typed command, whose `ok` says that it did all it was asked
   result?: string
   from_card?: boolean // a card's approval ran it
   // a planner's turn
-  cause?: string | null
   reads?: number // the records it read
-  directs?: number // its directives that took effect
+  did?: Record<string, number> // its directives that took effect or became a card, by what they did
   aside?: number // its directives that were refused or only journaled
-  cards?: Partial<Record<CardState, number>>
   picture?: boolean // it rewrote the planner's picture
   failed?: boolean
+  // a run of turns that said nothing to the operator
+  count?: number
+  failures?: number // how many of them gave no answer
+  turns?: ThreadLine[] // the newest of them, oldest first
   // an ask
-  target?: string | null
-  kind?: string | null
-  ask?: string | null
-  decided?: string | null
   repeats?: ThreadLine[] // the asks of the same step that were decided before it
   read_by?: string[] // while it is pending, the ids of the turns that read it
   // an order recorded or withdrawn, or the picture reset
@@ -109,7 +109,7 @@ export interface Thread {
   why: string // why it takes none, '' while it takes one
   messages: ThreadLine[]
   earlier: number // the lines before these
-  earlier_open: number // how many of those are `whole`
+  earlier_asks: number // how many of those wait for the operator
   owed: boolean // a message waits for a turn, and no turn is live
 }
 
@@ -153,6 +153,40 @@ export const sendMessage = (eng: EngRef, text: string) => post<Sent>(`${threadPa
 /** Has the waiting messages answered. Without a live run that answers, the request returns once a turn has taken them,
  * or without a record after a time. */
 export const answerWaiting = (eng: EngRef) => post<Sent>(`${threadPath(eng)}/answer`)
+
+/** What the directives of a turn did, such as `Changed 2 plans`. Two of one wording are counted together. */
+export function didWords(did: Record<string, number> = {}): string[] {
+  const by = new Map<string, { n: number; one: string }>()
+  for (const [k, n] of Object.entries(did)) {
+    const many = word('did-many', k)
+    by.set(many, { n: (by.get(many)?.n ?? 0) + n, one: word('did', k) })
+  }
+  return [...by].map(([many, { n, one }]) => (n === 1 ? one : many.replace('{n}', `${n}`)))
+}
+
+/** What a turn did and read, in a few words. */
+export const turnWords = (l: ThreadLine): string[] => [
+  ...didWords(l.did),
+  ...(l.aside ? [`${l.aside} not applied`] : []),
+  ...(l.reads ? [`Read ${plural(l.reads, 'record')}`] : []),
+  ...(l.picture ? ['Updated its notes'] : []),
+]
+
+/** What the planner last told of the run: where it is, what comes next, why, and what holds it up. */
+export interface PlannerStatus {
+  where: string
+  next: string
+  why?: string
+  holds?: string
+  ts: string
+}
+
+/** The moment of a record as the conversation says it, such as `Today 18:05`. */
+export function moment(ts: string, now = new Date().toISOString()): string {
+  const day = ts.slice(0, 10)
+  if (day === now.slice(0, 10)) return `Today ${ts.slice(11, 16)}`
+  return `${Number(day.slice(8))} ${new Date(`${day}T00:00:00Z`).toLocaleString('en-GB', { month: 'short', timeZone: 'UTC' })} ${ts.slice(11, 16)}`
+}
 
 export function turnCause(m: Pick<Message, 'cause' | 'outside'>): string {
   const why = word('turn-cause', m.cause ?? '')

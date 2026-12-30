@@ -1,157 +1,121 @@
 <script setup lang="ts">
-// One line of the thread, which opens in place onto its record. A line that waits for the operator or is still written
-// stands open, and stays open once it is settled.
-import { ChevronRight } from '@lucide/vue'
-import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from 'vue'
-import MessageItem from '@/components/assistant/MessageItem.vue'
-import { Chip, type ChipText } from '@/components/ui/list'
+// One line of the conversation, drawn by its role: the operator's messages and commands on the right, the planner's
+// words on the left, what waits for his decision as a card, and everything else as a quiet line that opens in place.
+import { computed, ref, shallowRef, watch } from 'vue'
+import GatePosting from '@/components/assistant/GatePosting.vue'
+import LiveAnswer from '@/components/assistant/LiveAnswer.vue'
+import QuietLine from '@/components/assistant/QuietLine.vue'
+import Turn from '@/components/assistant/Turn.vue'
+import { Chip } from '@/components/ui/list'
 import type { EngRef } from '@/lib/api'
-import { loadRecord, reason, type CardState, type Decision, type Message, type ThreadLine } from '@/lib/assistant'
+import { loadRecord, moment, reason, type Decision, type Message, type ThreadLine } from '@/lib/assistant'
 import { plural } from '@/lib/format'
-import { gateTitle, word } from '@/lib/words'
+import { gateTitle } from '@/lib/words'
 
-/** `fresh`: it answers what the operator just sent, so it starts open. */
-const props = defineProps<{ eng: EngRef; line: ThreadLine; fresh?: boolean }>()
-const emit = defineEmits<{ toggled: [open: boolean]; decided: [r: Decision]; edit: [line: string]; reload: [] }>()
+/** `fresh`: it answers what the operator just sent, so all of it shows. `aim`: the id of the record a link names. */
+const props = defineProps<{ eng: EngRef; line: ThreadLine; fresh?: boolean; aim?: string }>()
+const emit = defineEmits<{ toggled: [open: boolean]; decided: [r: Decision]; edit: [line: string]; reload: []; show: [id: string] }>()
 
-const row = useTemplateRef<HTMLElement>('row')
-const open = ref(props.line.whole || !!props.fresh)
+const l = computed(() => props.line)
+const message = computed(() => props.line as ThreadLine & Message)
+const open = ref(!!props.fresh || props.line.id === props.aim || !!props.line.turns?.some((t) => t.id === props.aim))
+watch(open, (now) => emit('toggled', now))
+watch(
+  () => props.aim,
+  (id) => (open.value ||= !!id && (props.line.id === id || !!props.line.turns?.some((t) => t.id === id))),
+)
+
+// the records of a command or of a decided ask, read as it opens
 const records = shallowRef<Message[]>([])
 const failure = ref('')
-
-async function load() {
-  try {
-    records.value = await loadRecord(props.eng, props.line.id)
-    failure.value = ''
-  } catch (e) {
-    failure.value = reason(e)
-  }
-}
 watch(
-  () => props.line,
-  (line, was) => {
-    if (line.whole) {
-      records.value = [line as ThreadLine & Message]
-      open.value = true
-    } else if (open.value && (!was || was.whole)) void load()
+  [open, () => props.line.whole],
+  async ([now]) => {
+    if (!now || props.line.whole || !['command', 'gate'].includes(props.line.role)) return
+    try {
+      records.value = await loadRecord(props.eng, props.line.id)
+      failure.value = ''
+    } catch (e) {
+      failure.value = reason(e)
+    }
   },
   { immediate: true },
 )
+const result = computed(() => records.value.find((r) => r.role === 'result')?.text ?? props.line.result ?? '')
 
-async function toggle() {
-  open.value = !open.value
-  emit('toggled', open.value)
-  if (!open.value || records.value.length) return
-  await load()
-  await nextTick()
-  row.value?.scrollIntoView({ block: 'nearest' })
-}
+const typed = computed(() => records.value.find((r) => r.role === 'command')?.text ?? props.line.name)
 
-function goTo(id: string) {
-  const line = document.getElementById(`line-${id}`)
-  line?.scrollIntoView()
-  line?.focus({ preventScroll: true })
-}
-
-const WHO: Record<ThreadLine['role'], string> = {
-  operator: 'You',
-  command: 'You ran',
-  result: 'Result',
-  planner: 'Planner',
-  gate: 'Ask',
-  change: 'Changed',
-}
-const CARD: Record<CardState, ChipText['tone']> = { open: 'you', running: 'warn', approved: 'ok', dismissed: 'muted', refused: 'bad' }
-
-const isAsk = computed(() => props.line.role === 'gate')
-const title = computed(() => {
-  const l = props.line
-  if (isAsk.value) return gateTitle({ kind: l.kind ?? '', ask: l.ask })
-  return l.name || (l.whole ? 'Reading…' : 'No answer in words')
+const about = computed(() => (l.value.target === 'coordinator' ? 'the whole run' : l.value.target))
+const asked = computed(() => {
+  const { kind, ask, repeats, decided, name } = l.value
+  const times = repeats?.length ? ` ${repeats.length + 1} times` : ''
+  return [`${gateTitle({ kind: kind ?? '', ask })}, asked${times} for ${about.value}: ${decided}`, name]
 })
-const about = computed(() => {
-  const l = props.line
-  if (!isAsk.value) return l.result ?? ''
-  return [l.target === 'coordinator' ? 'the whole run' : l.target, l.whole ? '' : l.name].filter(Boolean).join(' · ')
+const worked = computed(() => {
+  const { count = 0, failures = 0 } = l.value
+  return [`The planner worked ${plural(count, 'time')}`, ...(failures ? [`${failures} without an answer`] : [])]
 })
-const chips = computed<ChipText[]>(() => {
-  const l = props.line
-  const out: (ChipText | false | undefined)[] = [
-    l.waiting && { text: 'waits for the next turn', tone: 'warn' },
-    l.from_card && { text: 'from a card', tone: 'muted' },
-    l.ok !== undefined && (l.ok ? { text: 'done', tone: 'ok' } : { text: 'not done', tone: 'bad' }),
-    !!l.reads && { text: `read ${plural(l.reads, 'record')}`, tone: 'muted' },
-    !!l.directs && { text: plural(l.directs, 'direction'), tone: 'ok' },
-    !!l.aside && { text: `${l.aside} not applied`, tone: 'muted' },
-    l.picture && { text: 'updated its notes', tone: 'muted' },
-    ...Object.entries(l.cards ?? {}).map(([s, n]): ChipText => ({ text: `${plural(n, 'card')} ${word('proposal', s).toLowerCase()}`, tone: CARD[s as CardState] })),
-    l.failed && { text: 'no answer', tone: 'bad' },
-    !!l.repeats?.length && { text: `asked ${l.repeats.length + 1} times`, tone: 'muted' },
-    isAsk.value && (l.decided ? { text: l.decided, tone: l.decided === 'approved' ? 'ok' : 'muted' } : { text: 'not decided', tone: 'you' }),
-  ]
-  return out.filter((c): c is ChipText => !!c)
-})
-const when = computed(() => props.line.ts?.slice(5, 16).replace('T', ' ') ?? '')
+const said = computed(() => (l.value.role === 'operator' || (l.value.role === 'command' && !l.value.from_card) ? 'You' : 'The planner'))
 </script>
 
 <template>
-  <article
-    :id="`line-${line.id}`"
-    ref="row"
-    tabindex="-1"
-    :data-role="line.role"
-    :class="['border-t border-border outline-none first:border-t-0', line.whole && isAsk && 'shadow-[inset_3px_0_0_var(--primary)]']"
-  >
-    <component
-      :is="line.whole ? 'div' : 'button'"
-      :type="line.whole ? undefined : 'button'"
-      :aria-expanded="line.whole ? undefined : open"
-      :class="[
-        'grid min-h-10 w-full grid-cols-[14px_84px_64px_minmax(0,1fr)_auto] items-center gap-x-2.5 px-3 py-1 text-left text-sm',
-        !line.whole && 'hover:bg-muted/55 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
-      ]"
-      v-on="line.whole ? {} : { click: toggle }"
-    >
-      <ChevronRight v-if="!line.whole" :class="['size-3.5 text-muted-foreground', open && 'rotate-90']" />
-      <span v-else />
-      <span class="text-xs text-muted-foreground tabular-nums" :title="line.ts ?? undefined">{{ when }}</span>
-      <span class="text-[13px] text-muted-foreground">{{ WHO[line.role] }}</span>
-      <span class="flex min-w-0 items-baseline gap-2">
-        <span
-          :class="[
-            isAsk ? 'max-w-[45%] shrink-0 truncate font-medium' : about ? 'max-w-[60%] shrink-0 truncate' : 'min-w-0 truncate',
-            line.role === 'command' && 'font-mono text-[13px]',
-          ]"
-          :title="title"
-          >{{ title }}</span
-        >
-        <span v-if="about" class="min-w-0 truncate text-[13px] text-muted-foreground" :title="about">{{ about }}</span>
-      </span>
-      <span v-if="chips.length" class="flex max-w-[420px] flex-wrap justify-end gap-x-1.5 gap-y-1">
-        <Chip v-for="c in chips" :key="c.text" :tone="c.tone">{{ c.text }}</Chip>
-      </span>
-    </component>
-    <div v-if="open" class="space-y-3 pt-1 pr-3 pb-4 pl-[50px]">
-      <p v-if="failure" class="text-sm text-bad">{{ failure }}</p>
-      <p v-else-if="!records.length" class="text-sm text-muted-foreground">Loading…</p>
-      <MessageItem
-        v-for="m in records"
-        :key="m.id"
-        :eng="eng"
-        :message="m"
-        @decided="$emit('decided', $event)"
-        @edit="$emit('edit', $event)"
-        @reload="$emit('reload')"
-      />
-      <button v-for="id in line.read_by" :key="id" type="button" class="block text-[13px] text-primary hover:underline" @click="goTo(id)">
-        The planner's reading of this ask
-      </button>
-      <section v-if="line.repeats?.length">
-        <h3 class="mb-1 text-xs font-semibold text-muted-foreground">Asked before, in the same words</h3>
-        <div class="rounded-md border border-border">
-          <ThreadLine v-for="l in line.repeats" :key="l.id" :eng="eng" :line="l" @toggled="$emit('toggled', $event)" />
-        </div>
-      </section>
+  <article :id="`line-${line.id}`" tabindex="-1" :data-role="line.role" :data-asks="line.asks || undefined" class="scroll-my-4 outline-none" :aria-label="`${said}, ${moment(line.ts ?? '')}`">
+    <div v-if="line.role === 'operator'" class="ml-auto w-fit max-w-[85%] sm:max-w-[75%]" :title="line.ts ?? undefined">
+      <p class="rounded-2xl bg-accent px-4 py-2 text-[15px] leading-relaxed wrap-anywhere whitespace-pre-wrap text-foreground">{{ line.text }}</p>
+      <p v-if="line.waiting" class="mt-1 text-right text-[13px] text-warn">Waits for the next turn</p>
     </div>
+
+    <QuietLine v-else-if="line.role === 'command' && line.from_card" v-model:open="open" :at="line.ts" :words="[`Ran ${line.name} from a card`]" :bad="!line.ok">
+      <p :class="['text-[13px] wrap-anywhere whitespace-pre-wrap', !line.ok && 'text-bad']">{{ result }}</p>
+    </QuietLine>
+    <div v-else-if="line.role === 'command'" :title="line.ts ?? undefined">
+      <p class="ml-auto w-fit max-w-[85%] rounded-2xl bg-accent px-4 py-2 font-mono text-[13px] leading-relaxed wrap-anywhere whitespace-pre-wrap text-foreground sm:max-w-[75%]">{{ typed }}</p>
+      <div class="mt-2 text-sm">
+        <Chip v-if="!line.ok" tone="bad" class="mb-1">Not done</Chip>
+        <p :class="['leading-relaxed wrap-anywhere whitespace-pre-wrap', line.ok ? 'text-foreground/90' : 'text-bad']">{{ result }}</p>
+        <p v-if="failure" class="text-bad">{{ failure }}</p>
+        <button v-if="!open && (line.result?.endsWith('…') || line.name.endsWith('…'))" type="button" class="mt-1 text-[13px] text-primary hover:underline max-sm:min-h-9" @click="open = true">Show all</button>
+      </div>
+    </div>
+
+    <LiveAnswer
+      v-else-if="line.state === 'pending'"
+      :eng="eng"
+      :message="message"
+      @decided="emit('decided', $event)"
+      @edit="emit('edit', $event)"
+      @reload="emit('reload')"
+    />
+    <Turn v-else-if="line.role === 'planner'" :eng="eng" :line="line" :aim="aim" @toggled="emit('toggled', $event)" @decided="emit('decided', $event)" @edit="emit('edit', $event)" />
+
+    <Turn v-else-if="line.role === 'worked' && line.count === 1" :eng="eng" :line="line.turns![0]!" :aim="aim" @toggled="emit('toggled', $event)" />
+    <QuietLine v-else-if="line.role === 'worked'" v-model:open="open" :words="worked" :at="line.ts">
+      <p v-if="line.count! > line.turns!.length" class="mb-2 text-[13px] text-muted-foreground">The newest {{ line.turns!.length }}</p>
+      <ol class="space-y-2">
+        <li v-for="t in line.turns" :id="`line-${t.id}-turn`" :key="t.id"><Turn :eng="eng" :line="t" :aim="aim" @toggled="emit('toggled', $event)" /></li>
+      </ol>
+    </QuietLine>
+
+    <template v-else-if="line.role === 'gate'">
+      <section v-if="line.whole" :class="['rounded-xl border bg-card p-4', line.asks ? 'border-primary/40' : 'border-border']" :aria-label="gateTitle({ kind: line.kind ?? '', ask: line.ask })">
+        <h3 class="mb-1.5 text-[13px] font-semibold text-primary">{{ gateTitle({ kind: line.kind ?? '', ask: line.ask }) }}<span class="font-normal text-muted-foreground">, {{ about }}</span></h3>
+        <GatePosting :eng="eng" :message="message" @decided="emit('decided', $event)" />
+        <button v-if="line.read_by?.length" type="button" class="mt-3 block text-[13px] text-primary hover:underline max-sm:min-h-9" @click="emit('show', line.read_by.at(-1)!)">
+          What the planner made of it
+        </button>
+      </section>
+      <QuietLine v-else v-model:open="open" :words="asked" :at="line.ts">
+        <p v-if="failure" class="text-sm text-bad">{{ failure }}</p>
+        <GatePosting v-for="m in records" :key="m.id" :eng="eng" :message="m" @decided="emit('decided', $event)" />
+        <div v-if="line.repeats?.length" class="mt-3 space-y-2">
+          <h4 class="text-xs font-semibold text-muted-foreground">Asked before, in the same words</h4>
+          <ThreadLine v-for="r in line.repeats" :key="r.id" :eng="eng" :line="r" @toggled="emit('toggled', $event)" />
+        </div>
+      </QuietLine>
+    </template>
+
+    <p v-else class="text-[13px] wrap-anywhere text-faint" aria-live="off">
+      <span v-if="line.ts" class="mr-2 tabular-nums">{{ line.ts.slice(11, 16) }}</span>{{ line.name }}
+    </p>
   </article>
 </template>
