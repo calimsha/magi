@@ -978,8 +978,9 @@ def _decide_access(c: Coordinator, g: dict) -> Effect:
         from .accounts import reached  # accounts imports startup, which imports this module
         return Effect(reached(c, g) if g["status"] == "approved" else ())
     return Effect(told=True, outcome="The access is there." if g["status"] == "approved" else (
-        "Not provided: a missing credential, account or access is the target's to yield. Record what would open it as "
-        "a lead and work on. What is ours (a file, a fact, a decision) is asked with "
+        "Not provided: the access is the target's to yield, and asking for it again is refused. Record what needs it as "
+        "a dead end whose `unless` says what would bring it (`waits: client` when the client alone can), and go on with "
+        "what does without it. What is ours (a file, a fact, a decision) is asked with "
         'gate_request(kind="operator").'))
 
 

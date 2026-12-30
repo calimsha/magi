@@ -150,7 +150,8 @@ _ROWS = (
     # an access to the target a blocked hand-back lacks, or the run's question for accounts (`gate_ask.accounts_ask`)
     Row(ACCESS, holds="nothing", unhandled="what a hand-back's blocked_on asks: ask for what is ours with an operator gate", options=two(
         ("provided", "provided", "the row's next session is told that you say it is there"),
-        ("not-provided", "not provided", "the row's next session is told so and works on without it"))),
+        ("not-provided", "not provided", ("the row's next session is told so, records what needs it as a dead end that "
+                                          "waits for it, and works on without it")))),
     Row(CHECK, decides="operator", holds="step", unowned="the operator alone decides a scout's check", scout=True,
         unhandled="opened by a scout's request or run_check", options=two(
             ("run", "run it", ("the harness runs this text on these hosts, for the scout of this host and any other, "

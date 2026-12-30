@@ -89,7 +89,7 @@ No policy decides these asks, with one exception in `ctf` ([Gate policy](#gate-p
 
 ### Asks of a blocked hand-back
 
-A handler that hands back because something stops it asks in the same write, by an `access` gate or by the ask `choice`, which has options of the handler's own. Neither holds the row ([`stages.md`](stages.md#a-blocked-hand-back)).
+A handler that hands back because something stops it asks in the same write, by an `access` gate or by the ask `choice`, which has options of the handler's own. Neither holds the row. A hand-back that would ask for an access is refused where the policy denies the gate, or where the operator already answered it with `not provided` ([`stages.md`](stages.md#a-blocked-hand-back)).
 
 ### Asks of the run
 

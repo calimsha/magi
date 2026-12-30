@@ -50,17 +50,13 @@ def test_a_condition_that_holds_a_literal_secret_is_refused_on_a_type_that_gates
     assert [DE.listed(d) for d in s.state["dead_ends"]] == ["conditional"]
 
 
-def test_a_row_whose_only_closed_facet_is_dormant_runs_again_and_one_with_an_exhausted_facet_beside_it_closes(tmp_path):
-    """A dormant facet waits for its condition, so the row is not spent."""
+def test_a_row_whose_only_facet_is_dormant_closes_as_one_with_an_exhausted_facet_beside_it_does(tmp_path):
     closes = [attempt_event(SI, FACET, "structural"), deadend(SI, **WAITS)]
-    d = lab(tmp_path / "dormant")
-    script, calls = handler_script(handback("the cookie cannot be forged", emit=closes), CLEAN)
-    assert run_to_end(d, script) == "done" and len(calls) == 2
-    d = lab(tmp_path / "exhausted")
-    emit = [*closes, attempt_event(SI, "web-foothold", "structural")]
-    script, calls = handler_script(handback("both routes dead", emit=emit), CLEAN)
-    assert run_to_end(d, script, wait_for_operator=False) == "done" and len(calls) == 1
-    assert EventStore(d).state["coverage"][0]["verdict"] == "exhausted_transient"
+    for name, emit in (("dormant", closes), ("exhausted", [*closes, attempt_event(SI, "web-foothold", "structural")])):
+        d = lab(tmp_path / name)
+        script, calls = handler_script(handback("the cookie cannot be forged", emit=emit), CLEAN)
+        assert run_to_end(d, script, wait_for_operator=False) == "done" and len(calls) == 1, name
+        assert EventStore(d).state["coverage"][0]["verdict"] == "exhausted_transient"
 
 
 def test_no_cve_stage_names_a_cve_whose_facet_is_dormant_however_many_stages_follow(tmp_path):

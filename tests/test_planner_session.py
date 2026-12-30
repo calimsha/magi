@@ -14,7 +14,7 @@ from fixtures.coordinator import (
     woken,
 )
 from fixtures.engyaml import amend_engagement
-from fixtures.ledger_seed import seed
+from fixtures.ledger_seed import deadend, on_a_line, seed
 from fixtures.planner_session import OTHER, _digest, _ledger, _seq, _turn, _turns
 from fixtures.runtime import fake_hub  # noqa: F401  (autouse: an in-memory hub serves the tools)
 
@@ -38,6 +38,24 @@ def test_a_session_that_cannot_be_resumed_is_followed_by_a_fresh_one_on_its_bind
     assert rt.calls == [("opus", None), ("opus", "sess-1"), ("opus", None)]
     assert _digest(rt.texts[-1]) == [(gate, "gate")] and "## SNAPSHOT" in rt.texts[-1]
     assert (_turns(st)[-1]["answered"], _turns(st)[-1]["session_id"]) == (True, "sess-2")
+
+
+def test_a_turn_that_reads_a_new_access_lists_the_dead_ends_that_wait_for_a_condition_on_every_row(seeded):
+    """Not one that is open again, and in no turn that reads no access."""
+    d, st = seeded
+    st.apply({"kind": "map.upsert_host", "host": OTHER, "ports": ["443/tcp:https"]})
+    waits = {"facet": "read the export", "severity": "high"}
+    st.apply(deadend(SI, objective="read the nightly export", unless=["a role that lists the buckets"], **waits))
+    st.apply(deadend(SI, objective="forge the token", unless=["the signing key"], **waits))
+    st.apply({"kind": "deadend.lift", "id": "DE-2", "lifted_by": "the key is in the pod"}, actor="operator")
+    rt = ScriptedRt()
+    _turn(rt, d, st)
+    st.apply({"kind": "cred.set", "cred": "ref:deploy", "type": "token", "found_on": OTHER, "valid_on": [OTHER]})
+    st.apply({"kind": "gate.open", "scope_item": SI, "gate_kind": "state-change", "next_step": "write marker"})
+    _turn(rt, d, st)
+    before, after = (text.partition("DEAD ENDS THAT WAIT FOR A CONDITION")[2].partition("\n## ")[0] for text in rt.texts)
+    assert before == "" and "DE-2" not in after
+    assert on_a_line(after, SI, "nightly export", "DE-1", "(1) a role that lists the buckets")
 
 
 def test_a_coordinator_restarted_between_two_wakes_resumes_from_the_recorded_position(seeded):

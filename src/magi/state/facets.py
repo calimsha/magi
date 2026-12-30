@@ -646,15 +646,19 @@ def tried(st: dict, si: str, mp: Mapping | None = None) -> list[tuple[dict, str]
     return out
 
 
-def spent(st: dict, si: str, mp: Mapping | None = None) -> list[dict]:
-    """Row `si`'s spent subjects: those an attempt closes, when none is owed, none achieved and nothing blocks
-    the row, else none. Those that wait for a dead end's condition are left out, closed or not."""
+def spent(st: dict, si: str, mp: Mapping | None = None) -> bool:
+    """Row `si` has nothing left to try: no subject an attempt closes is owed, nothing blocks the row, and something of
+    it waits for a dead end's condition (`_sleeps`) or every such subject closed with none achieved."""
     held = tried(st, si, mp)
-    if not held or any(s in OWES for _, s in held) or any(achieved(st, si, f) for f, _ in held):
-        return []
-    sleeping = DE.dormant(st, si)
-    out = [f for f, s in held if s != DORMANT and not (f["name"] in sleeping if "scope_item" in f else waits_on(st, si, f))]
-    return [] if out and blocking(st, si, mp) else out
+    if any(s in OWES for _, s in held) or blocking(st, si, mp):
+        return False
+    return _sleeps(st, si) or bool(held) and not any(achieved(st, si, f) for f, _ in held)
+
+
+def _sleeps(st: dict, si: str) -> bool:
+    """A conditional dead end of row `si` names something nobody proved since, tried under that name or not."""
+    on = {n: _reached(st, si, n, AT.canonical_cve(n)) for n in DE.dormant(st, si)}
+    return any(not (settled(st, *at).proof if at else AT.achieved(AT.labelled(st, si, n))) for n, at in on.items())
 
 
 def achieved(st: dict, si: str, f: Mapping) -> bool:

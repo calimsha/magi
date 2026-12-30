@@ -329,6 +329,7 @@ class WorkerContext:
     probe: ProbeSpec | None = None
     turn_deadline: float | None = None                           # `time.monotonic()` when the turn ends if no event comes
     roe: Roe | None = None
+    no_access: bool = False                                      # whether the gate policy denies an ask for an access
     pipeline_policy: Policy = field(default_factory=Policy)
     proof_floor: str = "off"                                     # the lowest severity that needs a checked proof
     # whether the operator decides the creation of an object its author cannot remove
@@ -985,6 +986,7 @@ def _decided_by(eng: Engagement, work: WorkProfile, owner: OwnerProfile, cfg: Ma
             "pipeline_policy": policy_in_force(eng, owner, work.nuclei_tags),
             "proof_floor": eng.roe.proof_floor or work.proof_floor, "unremovable_asks": owner.unremovable == "operator",
             "lockout_stops": owner.lockout_stop,
+            "no_access": gate_policy_in_force(eng, owner, work.contact, "access") == "deny",
             "auto_gates": frozenset(k for k in ("cred-use",)
                                     if gate_policy_in_force(eng, owner, work.contact, k) == "auto_log")}
 
