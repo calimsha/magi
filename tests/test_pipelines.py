@@ -120,7 +120,7 @@ def acme_ledger(store):
     is excluded, `nx` never resolved, and of the MX hosts one is in scope, one outside it, one excluded and one local."""
     inventory(store, "www.acme.test", resolves_to=["10.0.0.5"], sources=["dnsx"])
     inventory(store, "old.acme.test", resolves_to=["10.0.0.9"], sources=["dnsx"])
-    inventory(store, "app.acme.test", resolves_to=["203.0.113.9"], sources=["dnsx"])
+    inventory(store, "app.acme.test", resolves_to=["198.18.0.9"], sources=["dnsx"])
     inventory(store, "edge.acme.test", resolves_to=["198.51.100.7"], sources=["dnsx"], provider="ExampleCDN")
     inventory(store, "dev.acme.test", resolves_to=["10.0.0.6"], sources=["dnsx"])
     inventory(store, "nx.acme.test", sources=["subfinder"])
@@ -258,10 +258,10 @@ UNREAD = {"ext-auth-surface": {"ext-web"}, "ext-js": {"ext-web", "ext-tls", "ext
           "ext-archive-check": {"ext-web", "ext-tls", "ext-auth-surface", "ext-js"},
           "ext-takeover": {"ext-web", "ext-auth-surface", "ext-js"}, "int-smb": {"int-ports"}}
 HOST_ROW = Seed("address", "10.0.0.5", ipaddress.ip_network("10.0.0.5/32"), frozenset({"10.0.0.5"}))
-ROWS = [(Seed("domain", "acme.test"), "203.0.113.5"),                   # the seed of a row, its address
-        (Seed("hosts", RW.HOSTS, members=frozenset({"www.acme.test"})), "203.0.113.5"),
+ROWS = [(Seed("domain", "acme.test"), "198.18.0.5"),                   # the seed of a row, its address
+        (Seed("hosts", RW.HOSTS, members=frozenset({"www.acme.test"})), "198.18.0.5"),
         (Seed("hosts", RW.HOSTS, members=frozenset({"www.acme.test"}), internal=frozenset({"www.acme.test"})), "10.0.0.5"),
-        (Seed("cidr", "203.0.113.0/24", ipaddress.ip_network("203.0.113.0/24")), "203.0.113.5"),
+        (Seed("cidr", "198.18.0.0/24", ipaddress.ip_network("198.18.0.0/24")), "198.18.0.5"),
         (Seed("cidr", "10.0.0.0/24", ipaddress.ip_network("10.0.0.0/24")), "10.0.0.5"), (HOST_ROW, "10.0.0.5")]
 ON_PORT = {"app-inputs": "3000/tcp", "app-react": "3000/tcp", "app-vhosts": "3000/tcp"}
 
@@ -270,7 +270,7 @@ class _Row:
     """A ledger that holds what the discovery found of a row of `ROWS`, and what the runs laid on it since `left`."""
 
     def __init__(self, d: Path, seed: Seed, address: str) -> None:
-        ctx = scout(d, None, "domain *.acme.test", "cidr 203.0.113.0/24", "cidr 10.0.0.0/24", out=())
+        ctx = scout(d, None, "domain *.acme.test", "cidr 198.18.0.0/24", "cidr 10.0.0.0/24", out=())
         self.store, self.scope, self.seed, self.address = ctx.store, scope_of(ctx), seed, address
         self.left: dict[str, list[dict]] = {}
         if seed.kind == "domain":
@@ -557,7 +557,7 @@ def test_s2_a_closed_hosts_name_is_told_to_the_resolvers_and_the_host_is_asked_n
 def test_addresses_are_the_ones_the_names_resolve_to_in_scope_less_edges_and_special_addresses(tmp_path):
     _, _, _, b = built(tmp_path, "ext-ports", "*.acme.test")
     assert b.items == ("10.0.0.5",)
-    # dev.acme.test is excluded, so is 10.0.0.6 it resolves to; 203.0.113.9 is outside scope.in, 10.0.0.9 inside scope.out
+    # dev.acme.test is excluded, so is 10.0.0.6 it resolves to; 198.18.0.9 is outside scope.in, 10.0.0.9 inside scope.out
     assert b.dropped == 3
     assert b.skipped == 2                  # a CDN edge and 127.0.0.1
 
@@ -818,7 +818,7 @@ def test_a_url_a_map_host_records_is_held_to_the_scope_by_the_host_its_netloc_na
     """A map fact is free text: a URL an in-scope host records is held to the scope by the host it names, not the one that
     records it."""
     ctx, p, s, b = built(tmp_path, "ext-detect", "*.acme.test")
-    off = ("https://portal.thirdparty.test/", "https://dev.acme.test:8443/", "http://10.0.0.9:8080/", "https://203.0.113.9/",
+    off = ("https://portal.thirdparty.test/", "https://dev.acme.test:8443/", "http://10.0.0.9:8080/", "https://198.18.0.9/",
            "https://portal.thirdparty.example/", "http://127.0.0.1:8080/")
     answered(ctx.store, "10.0.0.5", *off, reply="status 200, tech Jenkins")
     got = run_input(ctx.store, scope_of(ctx), p, s, s.listed)
@@ -2266,7 +2266,7 @@ def test_s2_a_scan_of_a_range_leaves_out_the_addresses_of_the_names_excluded_and
     """S2: a range's scan leaves out excluded names' addresses, and starts nothing while the pod cannot say them; a host in scope
     at such an address is still scanned."""
     out = ("host dev.acme.test", "domain *.cdn.test", "cidr 10.0.0.128/25")
-    net = PodNet(dns={"dev.acme.test": (["10.0.0.6", "203.0.113.6"], ""), "www.acme.test": (["10.0.0.6"], "")})
+    net = PodNet(dns={"dev.acme.test": (["10.0.0.6", "198.18.0.6"], ""), "www.acme.test": (["10.0.0.6"], "")})
 
     made = itertools.count()
 
@@ -2303,7 +2303,7 @@ def test_s2_a_scan_of_a_range_leaves_out_the_addresses_of_the_names_excluded_and
 
 
 @pytest.mark.parametrize("addresses, asked", [
-    (["203.0.113.9", "2606:4700::9"], RESOLVERS), (["203.0.113.9", "10.0.0.5"], POD_RESOLVERS), (["100.64.0.5"], POD_RESOLVERS),
+    (["198.18.0.9", "2606:4700::9"], RESOLVERS), (["198.18.0.9", "10.0.0.5"], POD_RESOLVERS), (["100.64.0.5"], POD_RESOLVERS),
     (["127.0.0.1"], POD_RESOLVERS), ([], POD_RESOLVERS), (None, POD_RESOLVERS)])
 def test_a_port_scan_of_a_name_asks_the_public_resolvers_only_when_the_pod_finds_it_at_public_addresses_alone(
         tmp_path, addresses, asked):
@@ -2499,8 +2499,8 @@ def test_s1_a_scan_leaves_out_a_name_at_the_address_of_a_held_one_wherever_it_st
     many = [f"m{n:03}.acme.test" for n in range(300)]
     for name in ("a.held.acme.test", "z.held.acme.test"):
         store = scout(tmp_path / name, POLICY).store
-        at = {name: "203.0.113.7", "b.acme.test": "203.0.113.7", "dead.held.acme.test": "203.0.113.8",
-              "c.acme.test": "203.0.113.9", **dict.fromkeys(many, "203.0.113.10")}
+        at = {name: "198.18.0.7", "b.acme.test": "198.18.0.7", "dead.held.acme.test": "198.18.0.8",
+              "c.acme.test": "198.18.0.9", **dict.fromkeys(many, "198.18.0.10")}
         for asset, address in at.items():
             inventory(store, asset, resolves_to=[address], sources=["dnsx"])
         net = PodNet(dns={asset: ([address], "") for asset, address in at.items()})

@@ -40,7 +40,7 @@ from magi.state.modes import UnknownHostsPolicy
 PLACES = {"contact": "nc {} 80", "mention": "git commit -m 'Reviewed {} earlier'", "a URL aside": "echo http://{}/x",
           "aside": "echo {}"}
 HOSTS = {"excluded": "192.0.2.9", "held": "held.acme.htb", "unread": "silent.acme.htb", "link-local": "169.254.169.254",
-         "undeclared": "203.0.113.9"}
+         "undeclared": "198.18.0.9"}
 # What a line comes to whose one destination stands there and is that: the kind of its refusal, the words of its note, or
 # "" where it passes unsaid (ADR-0040). `POLICY`: as the role and the unknown-host policy say.
 POLICY, OUTSIDE = "policy", "outside the declared scope"
@@ -126,7 +126,7 @@ def test_in_ctf_a_known_ad_domain_passes_whatever_its_top_level_domain(tmp_path)
 @pytest.mark.security
 @pytest.mark.parametrize(("answer", "passes"), [
     ({"corp.lab": ({"10.0.0.7", "10.0.0.8"}, "")}, True), ({"corp.lab": (set(), "")}, True),
-    ({"corp.lab": ({"10.0.0.7", "10.9.0.7"}, "")}, False), ({"corp.lab": ({"203.0.113.9"}, "")}, False), ({}, False),
+    ({"corp.lab": ({"10.0.0.7", "10.9.0.7"}, "")}, False), ({"corp.lab": ({"198.18.0.9"}, "")}, False), ({}, False),
 ], ids=("inside the scope", "to nothing", "one controller outside", "a public site", "no answer"))
 def test_the_name_of_a_known_ad_domain_passes_only_while_the_pod_resolves_it_inside_the_scope(tmp_path, answer, passes):
     ctx = _on_range(tmp_path, "gate")
@@ -162,10 +162,10 @@ def test_exec_refuses_a_link_local_destination_under_every_policy_until_the_oper
     gated = {"169.254.169.254", "169.254.10.20", "fe80::1", "169.254.20.0/24"} if policy == "gate" else set()
     assert {g["host"] for g in ctx.store.state["gates"]["open"]} == gated
     if policy == "allow":
-        text = refused_text(call("exec", command="curl -s http://203.0.113.9/ http://169.254.169.254/"))
+        text = refused_text(call("exec", command="curl -s http://198.18.0.9/ http://169.254.169.254/"))
         assert OUT_UNDECLARED in text and "169.254.169.254 is not in scope" in text
         assert 'gate_request(kind="scope", host="169.254.169.254"' in text
-        ran(call, pod, "curl -s http://203.0.113.9/")
+        ran(call, pod, "curl -s http://198.18.0.9/")
     ran(call, pod, "curl -s http://127.0.0.1:8080/health http://[::1]:8080/")
 
     for command, entry in LINK_LOCAL.items():
@@ -254,14 +254,14 @@ def _lookup_world(tmp_path, pod_dns: dict[str, str], *, policy: UnknownHostsPoli
 
 
 @pytest.mark.security
-@pytest.mark.parametrize("policy,out,denied", [("refuse", ["cidr 203.0.113.0/24"], None), ("gate", ["host 203.0.113.9"], None),
-                                               ("allow", ["cidr 203.0.113.0/24"], None), ("add", ["cidr 203.0.113.0/24"], None),
-                                               ("allow", [], "203.0.113.9")])
+@pytest.mark.parametrize("policy,out,denied", [("refuse", ["cidr 198.18.0.0/24"], None), ("gate", ["host 198.18.0.9"], None),
+                                               ("allow", ["cidr 198.18.0.0/24"], None), ("add", ["cidr 198.18.0.0/24"], None),
+                                               ("allow", [], "198.18.0.9")])
 def test_a_name_the_scope_admits_is_refused_while_the_pod_cannot_say_what_an_exclusion_holds_of_it(tmp_path, policy, out,
                                                                                                  denied):
     """Where an exclusion holds an address, an admitted name the pod cannot resolve is refused under every policy, as
     a check not answered and not as excluded."""
-    names = {"www.acme.test": "203.0.113.9", "api.acme.test": "198.51.100.7"}
+    names = {"www.acme.test": "198.18.0.9", "api.acme.test": "198.51.100.7"}
     rules = [*((n, "allow") for n in names), *([(denied, "deny")] if denied else [])]
     ctx, pod, lookups, call = _lookup_world(tmp_path, names, policy=policy, out=out, rules=rules)
     recorded = copy.deepcopy(ctx.store.state["scope_rules"])
@@ -274,7 +274,7 @@ def test_a_name_the_scope_admits_is_refused_while_the_pod_cannot_say_what_an_exc
     assert pod.ran == [] and ctx.store.state["gates"]["open"] == [] and ctx.store.state["scope_rules"] == recorded
     lookups.down = False
     text = refused_text(call("exec", command="curl http://www.acme.test/"))
-    assert text.startswith(f"REFUSED: {OUT_DENIED}") and "www.acme.test resolves to 203.0.113.9" in text, text
+    assert text.startswith(f"REFUSED: {OUT_DENIED}") and "www.acme.test resolves to 198.18.0.9" in text, text
     ran(call, pod, "curl http://api.acme.test/")
 
 
@@ -282,11 +282,11 @@ def test_what_is_refused_whatever_the_pod_answers_is_refused_before_a_name_it_co
     """While the pod cannot be asked, a call that also names an excluded destination or random targets is refused for
     that, in any order; an undeclared one does not hide the unread name."""
     rules = [("www.acme.test", "allow"), ("old.acme.test", "deny")]
-    ctx, pod, lookups, call = _lookup_world(tmp_path, {}, policy="allow", out=["cidr 203.0.113.0/24"], rules=rules)
+    ctx, pod, lookups, call = _lookup_world(tmp_path, {}, policy="allow", out=["cidr 198.18.0.0/24"], rules=rules)
     lookups.down = True
     for command, why in (("curl http://www.acme.test/ http://old.acme.test/", "old.acme.test was denied by the operator"),
                          ("curl http://old.acme.test/ http://www.acme.test/", "old.acme.test was denied by the operator"),
-                         ("curl http://www.acme.test/ http://203.0.113.9/", "203.0.113.9 is explicitly out of scope"),
+                         ("curl http://www.acme.test/ http://198.18.0.9/", "198.18.0.9 is explicitly out of scope"),
                          ("nmap -iR 5 www.acme.test", "picks random targets")):
         text = refused_text(call("exec", command=command))
         assert text.startswith(f"REFUSED: {OUT_DENIED}") and why in text and OUT_UNREAD not in text, text
@@ -300,13 +300,13 @@ def test_a_pod_that_cannot_be_asked_changes_no_verdict_where_no_exclusion_holds_
     """Where no exclusion holds an address and no target is held back, a pod that cannot be asked changes no
     verdict."""
     rules = [("www.acme.test", "allow"), *([(denied, "deny")] if denied else [])]
-    _ctx, pod, lookups, call = _lookup_world(tmp_path, {"www.acme.test": "203.0.113.9"}, out=out, rules=rules)
+    _ctx, pod, lookups, call = _lookup_world(tmp_path, {"www.acme.test": "198.18.0.9"}, out=out, rules=rules)
     excluded = OUT_DENIED if out or denied else OUT_UNDECLARED
     for lookups.down in (False, True):
         ran(call, pod, "curl http://www.acme.test/")
         ran(call, pod, "curl http://10.0.0.1/")
         for command, kind in (("curl http://admin.acme.test/", excluded), ("curl http://other.test/", OUT_UNDECLARED),
-                              ("curl http://203.0.113.9/", OUT_UNDECLARED)):
+                              ("curl http://198.18.0.9/", OUT_UNDECLARED)):
             assert refused_text(call("exec", command=command)).startswith(f"REFUSED: {kind}"), (lookups.down, command)
 
 

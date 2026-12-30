@@ -1388,6 +1388,20 @@ class CleanupWaive(_Ev):
     note: str = Field(min_length=1, description="why the operator waives it")
 
 
+def _made_name(raw: str) -> str:
+    """A host name as one compares; ValueError for an address, a wildcard and what is no name."""
+    if is_network(h := hostname(raw)) or not _HOSTNAME_RE.fullmatch(h):
+        raise ValueError(f"{raw!r} is no host name: `name` is the full name a DNS record gives a host, and is left out for "
+                         "any other object")
+    return h
+
+
+def _one_address(raw: str) -> str:
+    if (key := address_key(raw.strip())) is None:
+        raise ValueError(f"{raw!r} is not one IP address")
+    return key
+
+
 class FixtureAdd(_Ev):
     """An object a worker is about to create on its target, registered before it exists. It folds into the cleanup item of
     its id, owed from then on; one its author cannot remove is the target's, and no stage removes it."""
@@ -1405,6 +1419,11 @@ class FixtureAdd(_Ev):
         "word for each object of that kind: the operator's decision covers the kind on your host"))
     capability: str | None = Field(default=None, min_length=1, description=(
         "that finding's id (F-n); leave it out for an object you create with the access you were given"))
+    name: Annotated[str, AfterValidator(_made_name)] | None = Field(default=None, description=(
+        "only of a DNS record, or of another object that gives a host a name: that name in full. Where `address` is the "
+        "pod's own, your commands may then give it in full or by its first label alone"))
+    address: Annotated[str, AfterValidator(_one_address)] | None = Field(default=None, description=(
+        "with `name`: the IP address it points at"))
     scope_item: str | None = None               # stamped: the worker's own row
     created_by: str | None = None               # stamped: the actor
 
@@ -2784,7 +2803,7 @@ def parse_recorded(row: dict) -> Any:
 
 # The version this MAGI writes on each event: a new kind, field or value and a changed shape bump it, and an event above
 # it is refused on read
-EVENT_VERSION = 166
+EVENT_VERSION = 167
 # The oldest version this MAGI reads: a ledger with an event below it is refused at open, so no model or fold keeps a
 # shape that only an older one recorded (ADR-0006)
 EVENT_FLOOR = 156

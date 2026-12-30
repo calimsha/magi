@@ -146,7 +146,7 @@ def test_a_critical_path_makes_a_wait_of_no_denial_a_work_that_contacts_nothing_
 
 
 HOSTS = {"private": "10.10.14.9", "cgnat": "100.64.1.2", "private cidr": "172.16.5.0/24", "ula": "fd00::1",
-         "lab name": "dc01.box.htb", "public ip": "203.0.113.1", "public name": "attacker.io",
+         "lab name": "dc01.box.htb", "public ip": "198.18.0.1", "public name": "attacker.io",
          "placeholder": "FUZZ.box.htb", "dotless": "fileserver", "loopback": "127.0.0.1", "wide": "10.0.0.0/8",
          "none": ""}
 LAB_HOSTS = {"private", "cgnat", "private cidr", "ula", "lab name"}

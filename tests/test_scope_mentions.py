@@ -153,7 +153,7 @@ def test_mention_allowance_files_written_then_run_are_named_for_their_check():
         "while read h; do nc $h 80; done < hosts.txt": [("hosts.txt", "all")],
         "for h in $(cat hosts.txt); do nc $h 80; done": [("hosts.txt", "all")],
         "proxychains -f pc.conf curl http://10.0.0.1/": [("pc.conf", "all")],
-        "nuclei -u http://10.0.0.1/ -t templates/x.yaml": [("templates/x.yaml", "auto")],
+        "nuclei -u http://10.0.0.1/ -t templates/x.yaml": [("templates/x.yaml", "auto:info:id")],
         "gcc x.c -o y && ./y": [("x.c", "auto"), ("./y", "exec")],
         "curl -sko x.sh http://10.0.0.1/; bash x.sh": [("x.sh", "shell")],   # downloaded, then run: still named
         "curl -o out.html -K cfg http://10.0.0.1/": [("cfg", "all")],

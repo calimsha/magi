@@ -445,7 +445,7 @@ def test_an_approval_is_spent_by_the_call_that_runs_and_not_by_one_a_later_check
     rig.operator("approve")
     if "missing" in line:
         (rig.pod.ws / "missing.sh").unlink()
-    (rig.pod.ws / "far.sh").write_text("nc 203.0.113.9 80\n")
+    (rig.pod.ws / "far.sh").write_text("nc 198.18.0.9 80\n")
     if "kill" in line:
         rig.pod.job_processes = lambda jids: {j: [Process(4100, 1, 4100, 4100, "naabu", "naabu")] for j in jids}
     for _ in range(2):

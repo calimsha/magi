@@ -4,6 +4,7 @@ libyaml reads a few inputs that the Python parser refuses, and refuses a few tha
 of `_PY_ONLY`, and any text libyaml refuses, therefore goes to the Python parser, whose verdict stands."""
 from __future__ import annotations
 
+from collections.abc import Callable, Sequence
 from typing import Any
 
 import yaml
@@ -37,19 +38,59 @@ class _UniqueSafeLoader(_Unique, yaml.SafeLoader):
 _CUniqueLoader = type("_CUniqueSafeLoader", (_Unique, _CLoader), {}) if _CLoader is not None else None
 
 
-def _read(text: str, c_loader: Any, py_loader: Any) -> Any:
+def _read(text: str, c_loader: Any, py_loader: Any, by: Callable[..., Any] = yaml.load) -> Any:
     if c_loader is not None and not any(c in text for c in _PY_ONLY):
         try:
-            return yaml.load(text, Loader=c_loader)
+            return by(text, Loader=c_loader)
         except (yaml.YAMLError, UnicodeError):
             pass
-    return yaml.load(text, Loader=py_loader)
+    return by(text, Loader=py_loader)
 
 
 def load(text: str) -> Any:
     return _read(text, _CLoader, yaml.SafeLoader)
 
 
+def compose(text: str) -> yaml.Node | None:
+    """The nodes of the one document of `text`, each with where it stands; None for an empty one."""
+    return _read(text, _CLoader, yaml.SafeLoader, yaml.compose)
+
+
 def load_unique(text: str) -> Any:
     """`load`, with a `yaml.YAMLError` for a mapping that holds a key twice, of which `load` silently keeps the last."""
     return _read(text, _CUniqueLoader, _UniqueSafeLoader)
+
+
+def undescribed(text: str, keys: Sequence[str]) -> str:
+    """YAML file `text` without the block of its top-level key `keys[0]`. The whole of it where it lacks one of `keys`, holds
+    a top-level key twice or a node of the block elsewhere too (an anchor), or is no single document."""
+    try:
+        root = compose(text)
+    except (yaml.YAMLError, UnicodeError, RecursionError):
+        return text
+    if not isinstance(root, yaml.MappingNode):
+        return text
+    named = {k.value: (k, v) for k, v in root.value if isinstance(k, yaml.ScalarNode)}
+    if len(named) < len(root.value) or not named.keys() >= {*keys} or not isinstance(named[keys[0]][1], yaml.MappingNode):
+        return text
+    key, block = named.pop(keys[0])
+    if not _nodes(block).isdisjoint(_nodes(*(v for _k, v in named.values()))):
+        return text
+    start = key.start_mark.index
+    cut = text[start:block.end_mark.index].splitlines(keepends=True)
+    while not cut[-1].strip() or cut[-1].startswith("#"):        # what stands between the block and the next key
+        cut.pop()
+    return text[:start] + text[start + len("".join(cut)):]
+
+
+def _nodes(*tops: yaml.Node) -> set[int]:
+    """The ids of the nodes under `tops`, those included: an alias is the node its anchor names."""
+    seen, todo = set[int](), list(tops)
+    while todo:
+        if id(node := todo.pop()) not in seen:
+            seen.add(id(node))
+            if isinstance(node, yaml.MappingNode):
+                todo += [n for pair in node.value for n in pair]
+            elif isinstance(node, yaml.SequenceNode):
+                todo += node.value
+    return seen

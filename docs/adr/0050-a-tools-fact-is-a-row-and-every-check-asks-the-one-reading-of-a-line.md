@@ -23,7 +23,9 @@ file holds a pattern that finds it.
 Two words tell what a tool does with its standard input when it passes it on. `sent` is what another machine runs, the
 commands of `ssh` or the statements of a database client, and is read for the hosts it names. `raw` is bytes for the host
 the tool connects to, as with `nc`, and is what the line says to that host. One word relates two arguments of a tool:
-`pins` names the option that gives a URL's host and port another address to connect to, as curl's `--resolve` does.
+`pins` names the option that gives a URL's host and port another address to connect to, as curl's `--resolve` does. One word
+tells of the inside of a file: `described` names the keys of a YAML file, the block that only describes it first, as the
+`info` of a nuclei template.
 
 **A guard asks for classes, slots and contacts.** It keeps no table of tools and cuts no text into commands. For the
 source of a program some guards have patterns of their own. The names of tools that the code still holds are listed in

@@ -60,13 +60,13 @@ def test_exec_service_pod_probes_pass_names_as_arguments():
             if cmd[2] == SELF_PROBE:
                 return 0, IP_ADDR, ""
             return 0, ("portal.box.htb 10.129.5.5      STREAM portal.box.htb\nportal.box.htb 10.129.5.5      DGRAM\n"
-                       "www.acme.example 203.0.113.10    STREAM edge-7.cdn.example\n"), ""
+                       "www.acme.example 198.18.0.10    STREAM edge-7.cdn.example\n"), ""
 
     svc = Svc("exegol-x", client=no_client())
     assert svc.self_addresses() == {"172.17.0.2", "10.10.15.246", "10.8.0.2"}
     got = svc.resolve_many(["www.acme.example", "portal.box.htb", "x;id", "-oProxyCommand=id", "$(id)", "nx.invalid"])
     assert calls[-1] == ["sh", "-c", RESOLVE_SCRIPT, "sh", "nx.invalid", "portal.box.htb", "www.acme.example"]
-    assert got == {"portal.box.htb": ({"10.129.5.5"}, ""), "www.acme.example": ({"203.0.113.10"}, "edge-7.cdn.example"),
+    assert got == {"portal.box.htb": ({"10.129.5.5"}, ""), "www.acme.example": ({"198.18.0.10"}, "edge-7.cdn.example"),
                    "nx.invalid": (set(), ""), "x;id": (set(), ""), "-oProxyCommand=id": (set(), ""), "$(id)": (set(), "")}
 
     class Down(ExecService):
@@ -75,7 +75,7 @@ def test_exec_service_pod_probes_pass_names_as_arguments():
         def _raw(self, cmd, *, stdin=None, user=None):
             if isinstance(self.failure, Exception):
                 raise self.failure
-            return 137, "a.example 203.0.113.10 STREAM a.example\n", ""
+            return 137, "a.example 198.18.0.10 STREAM a.example\n", ""
 
     down = Down("exegol-x", client=no_client())
     for down.failure in (ExecError("pod container exegol-x not found"), ConnectionRefusedError("docker.sock"), None):
@@ -149,10 +149,10 @@ def test_a_reply_of_dockers_that_is_out_of_shape_is_a_pod_that_could_not_be_aske
         def exec_inspect(self, exec_id):
             return self.inspect
 
-    output, done = (b"a.example 203.0.113.10 STREAM a.example\n", b""), {"ExitCode": 0}
+    output, done = (b"a.example 198.18.0.10 STREAM a.example\n", b""), {"ExitCode": 0}
     pod = Pod()
     svc = ExecService("exegol-x", client=cast(Any, Client({"exegol-x": pod})))
-    assert svc.resolve_many(["a.example"]) == {"a.example": ({"203.0.113.10"}, "")}
+    assert svc.resolve_many(["a.example"]) == {"a.example": ({"198.18.0.10"}, "")}
     held = {"Running": False, "ProcessConfig": {"arguments": ["-p", "hunter2-in-the-reply"]}}
     for pod.start, pod.inspect, said in ((output, held, "holds no ExitCode"), (output, None, "NoneType, not an object"),
                                          (output, {"ExitCode": "0", **held}, "ExitCode of type str"),
@@ -275,7 +275,7 @@ def test_a_link_local_address_is_covered_by_scope_in_or_an_operator_allow_alone(
     for cmd, host in refused:
         v = sc.verdict(cmd)
         assert v is not None and (v.host, v.explicit, v.link_local) == (host, False, True), cmd
-    for ok in ("ssh admin@198.51.100.20", "curl http://203.0.113.9/", "curl http://portal.box.htb/",
+    for ok in ("ssh admin@198.51.100.20", "curl http://198.18.0.9/", "curl http://portal.box.htb/",
                "nc -lvnp 4444 -s 172.17.0.2"):
         assert sc.verdict(ok) is None, ok
     unknown = sc.verdict("nmap -p 80 192.0.2.7 169.254.169.254", reader=Reader.SCRIPT)
@@ -330,10 +330,10 @@ def test_an_unread_lookup_is_refused_as_unread_and_asked_again_once_resolve_retr
     clock = SimpleNamespace(now=5000.0, monotonic=lambda: clock.now)
     monkeypatch.setattr("magi.exec.scope.time", clock)
     sc = scope_check("host portal.box.htb", out=["cidr 198.51.100.0/24"])
-    pod = FakePod(dns={"portal.box.htb": ({"203.0.113.10"}, "")})
+    pod = FakePod(dns={"portal.box.htb": ({"198.18.0.10"}, "")})
     pod.silent = True
     sc.bind_pod(pod)
-    by_name, by_address = "curl http://portal.box.htb/", "nmap -p 443 203.0.113.10"
+    by_name, by_address = "curl http://portal.box.htb/", "nmap -p 443 198.18.0.10"
 
     def asked() -> int:
         return sum(c != "self" for c in pod.calls)
@@ -341,7 +341,7 @@ def test_an_unread_lookup_is_refused_as_unread_and_asked_again_once_resolve_retr
     v = sc.verdict(by_name)
     assert v is not None and v.unread and _refusal(v) == ("portal.box.htb", True) and asked() == 1
     assert "portal.box.htb" in v.reason and "scope.out" in v.reason
-    assert _refusal(sc.verdict(by_address)) == ("203.0.113.10", False)
+    assert _refusal(sc.verdict(by_address)) == ("198.18.0.10", False)
     pod.silent = False
     clock.now = 5014.999
     v = sc.verdict(by_name)
@@ -372,7 +372,7 @@ def test_a_lookup_answered_late_replaces_no_newer_unread_one(monkeypatch, one_in
             return found
 
     sc = scope_check("host portal.box.htb", out=["cidr 198.51.100.0/24"])
-    pod = Pod(dns={"portal.box.htb": ({"203.0.113.10"}, "")})
+    pod = Pod(dns={"portal.box.htb": ({"198.18.0.10"}, "")})
     sc.bind_pod(pod)
     line = "curl http://portal.box.htb/"
     first: list[Verdict | None] = []
@@ -404,7 +404,7 @@ def test_a_kept_lookup_another_call_replaced_while_this_one_waited_on_the_pod_de
 
     rules = {"scope_rules": [{"host": h, "action": "allow"} for h in ("a.box.htb", "b.box.htb")]}
     sc = scope_check("host 10.0.0.1", out=["cidr 198.51.100.0/24"], rules=rules)
-    pod = Pod(dns={"a.box.htb": ({"203.0.113.10"}, ""), "b.box.htb": ({"203.0.113.11"}, "")})
+    pod = Pod(dns={"a.box.htb": ({"198.18.0.10"}, ""), "b.box.htb": ({"198.18.0.11"}, "")})
     sc.bind_pod(pod)
     assert sc.verdict("curl http://a.box.htb/") is None                       # kept `resolve_ttl`
     clock.now = sc.resolve_ttl - 1.0
@@ -437,8 +437,8 @@ def test_a_held_targets_lookup_another_call_found_unread_decides_a_call_waiting_
 
     held = ScopeEntry(kind="host", value="shop.box.htb")
     sc = ScopeCheck([ScopeEntry(kind="host", value="www.box.htb"), held], [], (), (), None, held=[held])
-    pod = Pod(dns={"www.box.htb": ({"203.0.113.10"}, "edge.cdn.htb"), "shop.box.htb": ({"203.0.113.7"}, ""),
-                      "edge.cdn.htb": ({"203.0.113.10"}, "")})
+    pod = Pod(dns={"www.box.htb": ({"198.18.0.10"}, "edge.cdn.htb"), "shop.box.htb": ({"198.18.0.7"}, ""),
+                      "edge.cdn.htb": ({"198.18.0.10"}, "")})
     sc.bind_pod(pod)
     assert sc.verdict("curl http://www.box.htb/") is None                     # both scope.in names kept `resolve_ttl`
     clock.now = sc.resolve_ttl - 1.0
@@ -463,13 +463,13 @@ def test_an_empty_answer_is_kept_resolve_retry_and_any_other_resolve_ttl_by_the_
     sc = ScopeCheck.from_entries([ScopeEntry(kind="host", value="portal.box.htb")])
     pod = FakePod()
     sc.bind_pod(pod)
-    by_address, canonical = "nmap -p 443 203.0.113.10", "edge-7.cdnhost.net"
+    by_address, canonical = "nmap -p 443 198.18.0.10", "edge-7.cdnhost.net"
 
     def asked() -> int:
         return sum("portal.box.htb" in c for c in pod.calls if c != "self")
 
     assert sc.verdict(by_address) is not None and asked() == 1
-    pod.dns["portal.box.htb"] = ({"203.0.113.10"}, "")
+    pod.dns["portal.box.htb"] = ({"198.18.0.10"}, "")
     clock.now = 5000.0 + sc.resolve_retry - 0.001
     assert sc.verdict(by_address) is not None and asked() == 1      # inside resolve_retry: the empty answer stands
     clock.now = asked_again = 5000.0 + sc.resolve_retry
@@ -510,7 +510,7 @@ def test_a_line_looks_its_names_up_in_one_call_and_only_where_an_exclusion_can_h
 def test_derived_names_resolve_in_the_pod_and_never_into_private_ranges():
     """In-scope names resolve through the pod (its VPN/lab DNS), all in one call; a routable result and the CNAME
     target are derived, a private/CGNAT/ULA/loopback/docker-gateway result is not unless scope.in names it."""
-    dns = {"portal.box.htb": ({"203.0.113.10", "172.17.0.1", "10.129.9.9", "100.64.1.1", "fd00::1", "::ffff:172.18.0.1",
+    dns = {"portal.box.htb": ({"198.18.0.10", "172.17.0.1", "10.129.9.9", "100.64.1.1", "fd00::1", "::ffff:172.18.0.1",
                                "169.254.169.254"}, "edge-7.cdn.example"),
            "api.box.htb": ({"198.51.100.7"}, "")}
     sc = ScopeCheck.from_entries([ScopeEntry(kind="host", value="portal.box.htb"),
@@ -518,7 +518,7 @@ def test_derived_names_resolve_in_the_pod_and_never_into_private_ranges():
                                   ScopeEntry(kind="host", value="10.129.5.5")])
     pod = FakePod(dns=dns)
     sc.bind_pod(pod)
-    assert sc.verdict("nmap -p 443 203.0.113.10") is None
+    assert sc.verdict("nmap -p 443 198.18.0.10") is None
     assert sc.verdict("curl -sk https://198.51.100.7/") is None
     assert sc.verdict("curl https://edge-7.cdn.example/ -H 'Host: portal.box.htb'") is None
     assert [c for c in pod.calls if c != "self"] == [("api.box.htb", "portal.box.htb")]    # one batched lookup, cached
@@ -539,37 +539,37 @@ def test_a_login_only_or_tooling_name_is_reached_and_what_it_resolves_to_is_not(
     """Derivation looks up scope.in names alone.
     Such a name that resolves into scope.out is still refused."""
     e = engagement_model("client", "c", pod={"extra_allow": ["mirror.tools.test", "*.vps.test"]}, scope={
-        "in": [{"kind": "host", "value": "app.acme.test"}], "out": [{"kind": "host", "value": "203.0.113.66"}],
+        "in": [{"kind": "host", "value": "app.acme.test"}], "out": [{"kind": "host", "value": "198.18.0.66"}],
         "login_only": ["sso.idp.test", "*.login.test"]})
-    dns = {"app.acme.test": ({"198.51.100.10"}, "app.cdn.test"), "sso.idp.test": ({"203.0.113.50"}, "idp.cdn.test"),
-           "eu.login.test": ({"203.0.113.51"}, ""), "mirror.tools.test": ({"203.0.113.60"}, "mirror.cdn.test"),
-           "c2.vps.test": ({"203.0.113.70"}, ""), "abc.oast.fun": ({"203.0.113.80"}, ""),
-           "old.vps.test": ({"203.0.113.66"}, "")}
+    dns = {"app.acme.test": ({"198.51.100.10"}, "app.cdn.test"), "sso.idp.test": ({"198.18.0.50"}, "idp.cdn.test"),
+           "eu.login.test": ({"198.18.0.51"}, ""), "mirror.tools.test": ({"198.18.0.60"}, "mirror.cdn.test"),
+           "c2.vps.test": ({"198.18.0.70"}, ""), "abc.oast.fun": ({"198.18.0.80"}, ""),
+           "old.vps.test": ({"198.18.0.66"}, "")}
     sc = ScopeCheck.from_engagement(e, *sides("client"), CFG["pods"])
     assert sc is not None
     pod = FakePod(dns=dns)
     sc.bind_pod(pod)
-    assert _blocked(sc, "curl http://203.0.113.50/") == ("203.0.113.50", False)
+    assert _blocked(sc, "curl http://198.18.0.50/") == ("198.18.0.50", False)
     assert [c for c in pod.calls if c != "self"] == [("app.acme.test",)]            # derivation: the scope.in name
     for cmd in ("curl -s https://sso.idp.test/login", "curl https://eu.login.test/authorize",
                 "curl http://mirror.tools.test/pkg.tgz", "nc c2.vps.test 443", "curl http://abc.oast.fun/x"):
         assert sc.verdict(cmd) is None, cmd
-    for cmd, host in (("nmap -sV 203.0.113.50", "203.0.113.50"), ("curl https://idp.cdn.test/", "idp.cdn.test"),
-                      ("curl https://eu.login.test/ && curl http://203.0.113.51/", "203.0.113.51"),
-                      ("curl http://203.0.113.60/", "203.0.113.60"), ("curl http://mirror.cdn.test/", "mirror.cdn.test"),
-                      ("nc c2.vps.test 443 && nc 203.0.113.70 443", "203.0.113.70"),
-                      ("curl http://abc.oast.fun/ && curl http://203.0.113.80/", "203.0.113.80")):
+    for cmd, host in (("nmap -sV 198.18.0.50", "198.18.0.50"), ("curl https://idp.cdn.test/", "idp.cdn.test"),
+                      ("curl https://eu.login.test/ && curl http://198.18.0.51/", "198.18.0.51"),
+                      ("curl http://198.18.0.60/", "198.18.0.60"), ("curl http://mirror.cdn.test/", "mirror.cdn.test"),
+                      ("nc c2.vps.test 443 && nc 198.18.0.70 443", "198.18.0.70"),
+                      ("curl http://abc.oast.fun/ && curl http://198.18.0.80/", "198.18.0.80")):
         assert _blocked(sc, cmd) == (host, False), cmd
-    assert sc.classify("203.0.113.50") == "unknown"
+    assert sc.classify("198.18.0.50") == "unknown"
     assert _reason(sc, "curl http://old.vps.test/") == (
-        "old.vps.test resolves to 203.0.113.66: 203.0.113.66 is explicitly out of scope")
+        "old.vps.test resolves to 198.18.0.66: 198.18.0.66 is explicitly out of scope")
     for cmd in ("curl http://198.51.100.10/", "curl https://app.cdn.test/"):
         assert sc.verdict(cmd) is None, cmd
     lab = ScopeCheck.from_engagement(engagement_model("lab", "l", scope={"in": [{"kind": "host", "value": "10.10.11.5"}]}),
                                      *sides("lab"), CFG["pods"])
     assert lab is not None
-    lab.bind_pod(FakePod(dns={"deb.debian.org": ({"203.0.113.90"}, "debian.map.cdn.test")}))
+    lab.bind_pod(FakePod(dns={"deb.debian.org": ({"198.18.0.90"}, "debian.map.cdn.test")}))
     assert lab.verdict("curl https://deb.debian.org/debian/") is None                # the lab's package mirror
-    for cmd, host in (("nmap -sV 203.0.113.90", "203.0.113.90"),
+    for cmd, host in (("nmap -sV 198.18.0.90", "198.18.0.90"),
                       ("curl http://debian.map.cdn.test/", "debian.map.cdn.test")):
         assert _blocked(lab, cmd) == (host, False), cmd

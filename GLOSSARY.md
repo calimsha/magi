@@ -753,7 +753,7 @@ The account a tool ran as, such as `guest` for a listing of shares, read from it
 How the harness decides whether a command may go out: [`docs/architecture/scope.md`](docs/architecture/scope.md).
 
 **Scope check**:
-The check of a worker's command before it runs. It reads the destinations the command names. One the scope excludes is refused, and one it does not hold is left to the unknown-host policy.
+The check of a worker's command before it runs. It reads the destinations the command names. One the scope excludes is refused, and one it does not hold is left to the unknown-host policy, but for an address kept for examples, which belongs to nobody.
 
 **Walk**:
 The one reading of a command line that every check asks: its words, its commands, and the programs and scripts inside them.

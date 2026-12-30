@@ -54,8 +54,8 @@ def test_an_operand_its_row_reads_as_no_host_names_an_address_written_in_full_al
     """Text, a file or a login still names a full address, CIDR or bracketed IPv6; a short, integer, octal or hex
     number in it is none. An operand that is a host reads them all."""
     sc = _box_check()
-    for full, host in (("203.0.113.7", "203.0.113.7"), ("203.0.113.0/24", "203.0.113.0/24"),
-                       ("[2001:db8::7]", "2001:db8::7")):
+    for full, host in (("198.18.0.7", "198.18.0.7"), ("198.18.0.0/24", "198.18.0.0/24"),
+                       ("[2001:2::7]", "2001:2::7")):
         v = sc.verdict(line.format(full), reader=Reader.EXEC, env={})
         assert v is not None and v.host == host, (full, v)
     for number in ("1.1", "5.1.0", "168430341", "0x0a0a0b05", "012.10.11"):
@@ -407,7 +407,7 @@ def test_random_targets_in_a_line_a_command_runs_are_refused_as_on_the_line_itse
     # curl --connect-to HOST1:PORT1:HOST2:PORT2: curl connects to HOST2
     ("curl --connect-to 10.10.11.5:80:evilbox:80 http://10.10.11.5/", "evilbox"),
     ("curl --connect-to=::evil.top: http://box.htb/", "evil.top"),
-    ("curl --connect-to ::[2001:db8::1]:443 https://box.htb/", "2001:db8::1"),
+    ("curl --connect-to ::[2001:2::1]:443 https://box.htb/", "2001:2::1"),
     ("curl --connect-to ::10.10.11.5: http://box.htb/", None),
     ("curl --connect-to 10.10.11.5:80::8080 http://10.10.11.5/", None),         # HOST2 empty: the request's own host
     # ssh -L [bind_address:]port:host:hostport: the remote side connects to host
@@ -485,10 +485,10 @@ _NEVER_CONTACTED = (
     ("curl -s -c craft.jar2 -b craft.jar2 http://10.0.0.1/ && curl --cookie-jar=jar.app http://10.0.0.1/",
      (("curl -c jar.app http://jar.app/", "jar.app"), ("curl -b craft.jar2 craft.jar2/x", "craft.jar2"))),
     # the interface or local address ping sends from, the address netcat binds
-    ("ping -c 1 -I eth0.prod 10.0.0.1 && ping -I 192.0.2.5 10.0.0.1",
-     (("ping -I eth0.prod eth0.prod", "eth0.prod"), ("ping -I 192.0.2.5 192.0.2.6", "192.0.2.6"))),
-    ("nc -s 192.0.2.5 10.0.0.1 80 && ncat --source 192.0.2.5 10.0.0.1 80",
-     (("nc -s 192.0.2.5 evilbox 80", "evilbox"), ("nc -s 192.0.2.5 192.0.2.5 80", "192.0.2.5"))),
+    ("ping -c 1 -I eth0.prod 10.0.0.1 && ping -I 198.18.2.5 10.0.0.1",
+     (("ping -I eth0.prod eth0.prod", "eth0.prod"), ("ping -I 198.18.2.5 198.18.2.6", "198.18.2.6"))),
+    ("nc -s 198.18.2.5 10.0.0.1 80 && ncat --source 198.18.2.5 10.0.0.1 80",
+     (("nc -s 198.18.2.5 evilbox 80", "evilbox"), ("nc -s 198.18.2.5 198.18.2.5 80", "198.18.2.5"))),
     # an ssh setting naming a file or a setting of the client; a host or command key stays read
     (("ssh -o IdentityFile=key.app -oUserKnownHostsFile=kh.name -o 'User first.last' 10.0.0.1 id"
       " && scp -o IdentityFile=key.app f 10.0.0.1:/tmp/"),
@@ -496,8 +496,8 @@ _NEVER_CONTACTED = (
       ("ssh -o HostName=kh.name alias", "kh.name"), ("ssh -o ProxyCommand='nc evilbox 22' 10.0.0.1", "evilbox"),
       ("ssh -o IdentityFile=key.app key.app", "key.app"))),
     # the destination `ip route get` looks up, abbreviated or not
-    ("ip route get 203.0.113.5 && ip r g to 203.0.113.6",
-     (("ping 203.0.113.5", "203.0.113.5"), ("ip route add 10.0.0.1 via 203.0.113.5", "203.0.113.5"))),
+    ("ip route get 198.18.0.5 && ip r g to 198.18.0.6",
+     (("ping 198.18.0.5", "198.18.0.5"), ("ip route add 10.0.0.1 via 198.18.0.5", "198.18.0.5"))),
 )
 
 
@@ -518,8 +518,8 @@ def test_a_curl_resolver_entry_in_a_traced_value_names_its_host_and_its_address(
     for ok in ('R="--resolve 10.0.0.1:443:10.0.0.1 -k"; curl $R https://10.0.0.1/',
                'R="--resolve=10.0.0.1:443:10.0.0.1"; curl $R https://10.0.0.1/'):
         assert sc.verdict(ok, reader=Reader.EXEC, env={}) is None, ok
-    for bad, host in (('R="--resolve 10.0.0.1:443:203.0.113.9"; curl $R https://10.0.0.1/', "203.0.113.9"),
+    for bad, host in (('R="--resolve 10.0.0.1:443:198.18.0.9"; curl $R https://10.0.0.1/', "198.18.0.9"),
                       ('R="--resolve=evilbox:443:10.0.0.1"; curl $R https://10.0.0.1/', "evilbox"),
-                      ('R="--resolve 10.0.0.1:443:10.0.0.1,192.0.2.7"; curl $R https://10.0.0.1/', "192.0.2.7")):
+                      ('R="--resolve 10.0.0.1:443:10.0.0.1,198.18.2.7"; curl $R https://10.0.0.1/', "198.18.2.7")):
         v = sc.verdict(bad, reader=Reader.EXEC, env={})
         assert v is not None and v.host == host, (bad, v)

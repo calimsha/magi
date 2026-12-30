@@ -66,6 +66,9 @@ class Slot(_Strict):
     fields: dict[str, tuple[int, ...]] = Field(default_factory=dict)
     # of a file; of a `wordlist`, `data`: its words name no host where the line places no keyword
     role: Role | None = None
+    # of a YAML file: the top-level keys it has to hold, the first that of the block which describes it and which the tool
+    # sends to nobody (`yamlio.undescribed`)
+    described: tuple[str, ...] = ()
     where: Where | None = None             # where an `argv`, a `line` or a `program` runs
     shell: Shell | None = None             # what reads a `line`
     language: str | None = None            # of a `program`, or of a `text` that is source (jq's filter: `readings`)

@@ -62,8 +62,8 @@ def acme() -> Registries:
     """AS64496, registered to Acme, announces two prefixes of its own and one a hoster holds; AS64511 is the hoster's
     and announces one."""
     return Registries(
-        announced={"AS64496": {"192.0.2.0/24": "2024-01-10", "198.51.100.0/24": "2025-06-01",
-                               "2001:db8:1::/48": "2024-01-10"},
-                   "AS64511": {"203.0.113.0/24": "2023-03-03"}},
+        announced={"AS64496": {"198.18.2.0/24": "2024-01-10", "198.18.100.0/24": "2025-06-01",
+                               "2001:2:1::/48": "2024-01-10"},
+                   "AS64511": {"198.18.113.0/24": "2023-03-03"}},
         orgs={"AS64496": ACME, "AS64511": HOSTER},
-        holders={"192.0.2.0/24": ACME, "2001:db8:1::/48": ACME, "198.51.100.0/24": HOSTER, "203.0.113.0/24": HOSTER})
+        holders={"198.18.2.0/24": ACME, "2001:2:1::/48": ACME, "198.18.100.0/24": HOSTER, "198.18.113.0/24": HOSTER})

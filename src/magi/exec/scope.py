@@ -4,10 +4,14 @@ of a decision is told in docs/architecture/scope.md ("Decision order"), what it 
 - An exclusion (scope.out, an operator's deny) comes before all that admits; only an `implicit` destination passes it.
 - A contact with a link-local address, or a range that holds one, is admitted by scope.in or an operator's rule alone. It
   is never taken for the pod's own: an address is compared without its interface, so on another link it is a neighbour's.
+- An address examples are written with (`magi.addresses.documentation`) is a destination only where an entry, an operator's
+  rule or a record of a host holds it.
 - Only a name scope.in covers derives: its public addresses and its canonical name are in scope. A tooling, login-only,
   advisory or excluded name, and one only a rule allows, derive nothing.
 - A name whose lookup the pod did not answer is unread, which is not a name that resolves to nothing: it derives
   nothing, and what can be compared only through it is refused under every policy.
+- A name the run made for the pod is the pod (`_is_pod`): what a fixture says of it counts only while the pod bears the
+  address and resolves the name to nothing else. It enters no scope and derives nothing.
 - Names resolve in the pod or not at all, never on the host."""
 from __future__ import annotations
 
@@ -29,6 +33,7 @@ from magi.addresses import (
     address,
     address_key,
     covers,
+    documentation,
     entry_term,
     hostname,
     in_domain,
@@ -61,6 +66,8 @@ from magi.exec.extract.assembly import Found, Named, found
 from magi.exec.extract.tables import LAB_TLDS, Reader
 from magi.exec.extract.walk import walk
 from magi.state import closures as CL
+from magi.state import fixtures as FX
+from magi.state import rows as RW
 
 if TYPE_CHECKING:
     from magi.exec.service import Route
@@ -597,6 +604,40 @@ class ScopeCheck:
         held = (self.rules if isinstance(self.rules, Mapping) else self.rules.state).get("scope_rules") or []
         return [*held, *({"host": h, "action": "allow"} for h in allowed)] if allowed else held
 
+    def _recorded(self) -> set[str] | None:
+        """The names and addresses the ledger's map and inventory hold hosts by; None where the check reads a state, which has
+        neither."""
+        if self.rules is None or isinstance(self.rules, Mapping):
+            return set() if self.rules is None else None
+        with self.rules.borrowed() as (_st, mp):
+            placed = RW.placement(mp)
+            return {*(n for h in placed.hosts for n in RW.called(h)), *chain.from_iterable(placed.own.values()),
+                    *self.rules.inventory.hosts()}
+
+    def nobodys(self, net: ipaddress.IPv4Network | ipaddress.IPv6Network, rules: list[dict] | None = None) -> bool:
+        """Whether `net`, which no exclusion covers, is of addresses examples are written with, and neither scope.in, an allow
+        rule (`rules`: a decision's own; None: as they are now) nor a record holds one of them."""
+        return (documentation(net) and not _overlapping(net, self._declared(self._rules() if rules is None else rules)[0])
+                and (held := self._recorded()) is not None and not any(covers(net, h) for h in held))
+
+    def _made(self) -> dict[str, str]:
+        """The names the run's own fixtures give an address of the pod, each under its two spellings: in full, and its first
+        label alone."""
+        if self.rules is None or isinstance(self.rules, Mapping):
+            return {}
+        made = [name for name, at in FX.names(self.rules.log, self.rules.state) if self.is_self(at)]
+        return {name.partition(".")[0]: name for name in made} | {name: name for name in made}
+
+    def _is_pod(self, h: str, name: str, rules: list[dict]) -> bool:
+        """Whether spelling `h` of `name` (`_made`) is the pod: the pod resolves both to nothing else, and where `h` is a label
+        no exclusion covers `name` and no other host that the scope, a rule or a record names bears it."""
+        got = self.resolved((h, name))
+        if any(n not in got or not all(self.is_self(str(address(a))) for a in got[n][0]) for n in (h, name)):
+            return False
+        return h == name or self._exclusion(name, None, rules) is None and all(
+            o == name or o.partition(".")[0] != h
+            for o in (*self.hosts, *self._declared(rules)[1], *self.exclusions(rules)[1], *(self._recorded() or ())))
+
     @staticmethod
     def _rule_hits(tok: str, rules: list[dict]) -> tuple[str | None, bool]:
         """(the host of the first deny rule that matches `tok`, whether an allow rule matches it). A network matches an
@@ -758,7 +799,8 @@ class ScopeCheck:
             return
         rules = self._rules(allowed)
         sources = self._derivation_names(h for h in hosts if self._host_in(h, self.scope_hosts, self.scope_suffixes))
-        alone = [h for h in hosts if self._admits_alone(h, rules)]
+        made = cache(self._made)
+        alone = [h for h in hosts if self._admits_alone(h, rules) or h in made() and self._is_pod(h, made()[h], rules)]
         excludes = self._excludes_addresses(rules)
         # The names of the first lookup: derivation's, with those admitted alone when an exclusion or a held target can
         # hold an address. The second (`found`) is of the canonical names admitted, and answers the first ones as kept then.
@@ -787,7 +829,7 @@ class ScopeCheck:
                 continue                      # the pod's own address: a listener, a callback (LHOST)
             if "/" not in tok and tok in derived()[0]:
                 continue                      # what a scope.in name resolves to (CDN edge, load balancer)
-            if self._rule_for(tok, rules) == "allow":
+            if self._rule_for(tok, rules) == "allow" or self.nobodys(net, rules):
                 continue
             why = (f": it {'holds link-local addresses' if '/' in tok else 'is a link-local address'}, which only "
                    "scope.in or an operator's scope rule admits") if link else ""
