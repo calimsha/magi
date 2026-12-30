@@ -438,6 +438,7 @@ def test_c4_the_nvd_key_goes_from_magi_core_to_nvd_and_stands_in_no_result_log_l
     assert len(sent) == 1 and pod.calls == []                              # the key opens no host the scope check refuses
 
 
+@pytest.mark.security
 @pytest.mark.parametrize("url", ["https://nvd.nist.gov/vuln/detail/CVE-2021-41773", "https://github.com/o/r",
                                  "https://services.nvd.nist.gov./rest/json/cves/2.0"])
 def test_with_the_nvd_key_every_other_host_name_is_fetched_by_the_pod_without_it(nvd, url):

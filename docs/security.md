@@ -822,6 +822,7 @@ A finding imported from another engagement brings no proof and no credential. Th
 `test_keyed_sources.py::test_the_keys_reach_their_search_service_and_nothing_else_not_a_result_a_listing_the_ledger_an_artifact_or_a_log`,
 `test_keyed_sources.py::test_each_key_of_a_source_is_given_to_magi_core_alone_and_dropped_from_an_install`,
 `test_tools_cve.py::test_c4_the_nvd_key_goes_from_magi_core_to_nvd_and_stands_in_no_result_log_ledger_or_file`,
+`test_tools_cve.py::test_with_the_nvd_key_every_other_host_name_is_fetched_by_the_pod_without_it`,
 `test_pods_proxy.py::test_the_build_context_leaves_the_agent_socket_and_the_env_out`.
 
 ### C5. A credential and a test account are used as decided, by the row that holds them
