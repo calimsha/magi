@@ -34,5 +34,6 @@ export function goalWords(g: EngagementGoal): string {
   const m = g.met
   if (!m) return `${what}: met`
   const by = m.by === 'operator' ? 'you' : `the ${m.by ?? 'operator'}`
-  return `${what}: met, declared by ${by}${m.facet ? ` citing ${m.facet} on ${m.row}` : ''}${m.note ? ` (${m.note})` : ''}`
+  const named = m.results.map((r) => `${r.facet} on ${r.row}`).join(', ')
+  return `${what}: met, declared by ${by}${named && ` citing ${named}`}${m.note ? ` (${m.note})` : ''}`
 }

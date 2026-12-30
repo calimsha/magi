@@ -106,7 +106,7 @@ class Sample:
 
     def upto(self, goal: str | None, field: str, whole: float) -> Figure | None:
         """The figure `field` of the milestone of `goal`, `whole` being the run's; None when it holds no such goal, or
-        holds it met on the operator's word with no step that shows it."""
+        holds it met with no step that names it."""
         g = GL.find(self.run.st, goal) if goal is not None else None
         if g is None:
             return None

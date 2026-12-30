@@ -154,7 +154,7 @@ export interface SpendRow extends Omit<SpendRole, 'role'> {
 /** Where a run stands. `starting`, `draining` and `closing` come from a live coordinator alone. */
 export type RunPhase = 'starting' | 'working' | 'settling' | 'finishing' | 'draining' | 'closing'
 
-/** An engagement goal. `met` tells who declared a result met. */
+/** An engagement goal. `met` tells who declared a result met, and by which achieved results. */
 export interface EngagementGoal {
   id: string
   kind: 'result' | 'coverage'
@@ -162,7 +162,7 @@ export interface EngagementGoal {
   rows: string[]
   by: 'planner' | 'operator' | 'work'
   standing: 'met' | 'unmet' | 'proposed' | 'withdrawn'
-  met?: { by?: string; row?: string; facet?: string; note?: string; ts?: string }
+  met?: { by?: string; results: { row: string; facet: string }[]; note?: string; ts?: string }
 }
 
 export interface Status {

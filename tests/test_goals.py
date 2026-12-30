@@ -14,12 +14,13 @@ from fixtures.coordinator import CLEAN, SI, FakePlanner, FakeRuntime, handler_sc
 from fixtures.ledger_seed import attempt, gated_store, mk, refused, ret, seed, spawn
 from fixtures.planner_session import _direct, _turn
 from fixtures.pod import MemoryPod
+from fixtures.raw_ledger import recorded, tamper
 from fixtures.runtime import fake_hub  # noqa: F401 -- the planner's turn is served from the in-memory hub
 from fixtures.worker import context_of, mcp_over, text_caller
 
 from magi.commands import execute
 from magi.coordinator.commands import Commands
-from magi.state import EventStore, Refused
+from magi.state import DB_NAME, EventStore, Refused
 from magi.state import gate_ask as GA
 from magi.state import gates as GT
 from magi.state import goals as GL
@@ -92,11 +93,13 @@ def test_the_planners_withdrawal_is_a_request_the_pass_admits_while_it_leaves_a_
 
 
 def test_a_flag_goal_is_met_only_once_the_flag_is_in_evidence(tmp_path):
-    """The planner's `goal_met` on a flag goal is refused until the goal's evidence facet on the row is answered with
-    the file that holds the flag."""
+    """The planner's `goal_met` on a flag goal is refused until the goal's evidence facet, on the second row it names, is
+    answered with the file that holds the flag."""
     d = lab(tmp_path)
-    s = seed(d, SI)
+    s = seed(d, SI, "h2")
     gid = _goal(s, actor="operator")
+    attempt(s, "h2", "user flag", "achieved", actor=None, not_a_finding="a flag read, the lab's milestone")
+    both = [{"row": "h2", "facet": "user flag"}, {"row": SI, "facet": "root flag"}]
 
     def declares(worker: str, work: Callable[[], object]) -> str:
         """`worker`'s session on SI does `work` and hands back; what the planner's next turn reads of its `goal_met`."""
@@ -104,7 +107,7 @@ def test_a_flag_goal_is_met_only_once_the_flag_is_in_evidence(tmp_path):
         work()
         ret(s, SI, ending="handback")
         seen: list[str] = []
-        _turn(_direct(ScriptedRt({"opus": called(("goal_met", {"goal": gid, "row": SI, "facet": "root flag"}), seen=seen)}),
+        _turn(_direct(ScriptedRt({"opus": called(("goal_met", {"goal": gid, "results": both}), seen=seen)}),
                       "goal_met"), d, s)
         return seen[0]
 
@@ -120,6 +123,30 @@ def test_a_flag_goal_is_met_only_once_the_flag_is_in_evidence(tmp_path):
     assert not GL.goals_met(s.state)
     assert not declares("w3", answers).startswith("REFUSED") and GL.goals_met(s.state)
     s.close()
+
+
+def test_a_declaration_of_one_row_and_facet_replays_as_recorded_and_a_ledger_without_the_results_table_opens(tmp_path):
+    """A declaration that names its one result by `row` and `facet` folds to the same state and shows that result. The
+    ledger it stands in may be of a schema that has no table of the results: it is read as it is, then written."""
+    s = _store(tmp_path, mode="ctf")
+    gid, attempted = _goal(s), s.state["last_seq"]
+    attempt(s, "h1", "root flag", "achieved", actor=None, not_a_finding="a flag read, the lab's milestone")
+    recorded(s, "goal.met", {"id": gid, "row": "h1", "facet": "root flag", "by": "planner", "cites": attempted},
+             actor="planner", ts="2026-12-30T00:00:00Z")
+    s.rebuild()
+    held = {"id": gid, "by": "planner", "row": "h1", "facet": "root flag", "cites": attempted, "ts": "2026-12-30T00:00:00Z",
+            "after_seq": attempted + 1}
+    s.close()
+    tamper(tmp_path / DB_NAME, "DROP TABLE goal_results", "UPDATE meta SET value='110' WHERE key='schema_version'")
+    for readonly in (True, False):
+        with EventStore(tmp_path, readonly=readonly) as s:
+            assert s.state["goals_met"] == [held] and GL.goals_met(s.state) and s.verify()
+            assert "MET by the planner citing 'root flag' on h1 at" in viewed(s, "debrief")
+    with EventStore(tmp_path) as s:
+        s.apply({"kind": "goal.set", "id": gid, "status": "open", "reason": "the flag was stale"}, actor="operator")
+        attempt(s, "h1", "root flag", "achieved", actor=None, not_a_finding="the new flag read")
+        s.apply({"kind": "goal.met", "id": gid, "results": [{"row": "h1", "facet": "root flag"}]}, actor="planner")
+        assert GL.goals_met(s.state) and s.verify()
 
 
 @pytest.mark.parametrize("field", ["text", "reason"])

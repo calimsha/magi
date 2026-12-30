@@ -2,10 +2,12 @@
 loose ends are settled as the type says."""
 import asyncio
 
+from fixtures.assistant import ScriptedRt, called
 from fixtures.coordinator import (
     CLEAN,
     DELIV,
     SI,
+    FakePlanner,
     FakeRuntime,
     _closing,
     _cve_fact,
@@ -15,9 +17,12 @@ from fixtures.coordinator import (
     handler_script,
     lab,
     open_gate,
+    own_cfg,
     roles_of,
 )
-from fixtures.ledger_seed import on_a_line, row_of
+from fixtures.ledger_seed import attempt_event, on_a_line, row_of
+from fixtures.planner_session import OTHER, _direct, _planner
+from fixtures.runtime import fake_hub  # noqa: F401 -- the planner's turn is served from the in-memory hub
 
 from magi.coordinator.policy import RETRIES
 from magi.engagement.layout import DEBRIEF_FILE
@@ -53,6 +58,33 @@ def test_once_the_flags_are_met_a_hand_back_queues_no_cve_stage_a_decided_gate_s
     with EventStore(d) as s:
         assert GL.closes_out(s.state) and not GL.unmet(s.state)
         assert [g["status"] for g in GT.of(s.state)] == ["approved"] and SG.entry(s.state, SI) is None
+
+
+def test_the_planner_declares_a_goal_by_results_of_two_rows_that_name_none_and_the_run_closes_out(tmp_path):
+    """Each handler reads one flag and names no goal. The planner's declaration is refused until both are read, then
+    settles the run. The operator reads what it named; the planner's lens tells the rows alone."""
+    d = lab(tmp_path, hosts=(SI, OTHER))
+    flags = {SI: "user flag", OTHER: "root flag"}
+
+    def reads(call):
+        si = call["scope_item"]
+        return handback("a flag read", coverage_verdict="clean",
+                        emit=[attempt_event(si, flags[si], "achieved", not_a_finding="a flag read, the lab's milestone")])
+    seen: list[str] = []
+    declares = called(("goal_met", {"goal": "G-1", "results": [{"row": si, "facet": f} for si, f in flags.items()]}), seen=seen)
+    planner = FakePlanner()
+    planner.turn = _planner(_direct(ScriptedRt({"opus": declares}), "goal_met"), d).turn
+    script, calls = handler_script(reads)
+    rt = FakeRuntime(script)
+    own_cfg(rt).setdefault("coordinator", {}).update(planner_session="direct", planner_directs=["goal_met"])
+    assert asyncio.run(coordinator(d, rt, DELIV, type_goals=True, planner=planner, wait_for_operator=False).run()) == "done", seen
+    assert len(calls) == 2 and "reporter" in roles_of(rt)
+    with EventStore(d) as s:
+        [met] = [e for e in s.log.events(0, ["goal.met"])]
+        assert met["actor"] == "planner" and not GL.unmet(s.state)
+        assert on_a_line(viewed(s, "debrief"), "— MET by the planner", f"'user flag' on {SI}", f"'root flag' on {OTHER}")
+        lens = viewed(s, "planner-brief")
+        assert on_a_line(lens, "— MET by the planner", SI, OTHER) and not any(f in lens for f in flags.values())
 
 
 def test_the_debrief_of_a_lab_cut_with_its_flags_unmet_reads_otherwise_than_one_whose_flags_were_met(tmp_path):

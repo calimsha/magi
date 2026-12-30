@@ -52,9 +52,10 @@ and why.
 - **Direct through records.** `queue` orders rows, `stage` answers a row's default stage, `open_surface` opens work,
   `lead` opens a facet on a claim and `condition` and `meets` join what two rows recorded, `steer` tells a row's
   session, `interrupt`, `wrap_up` and `retire` stop a row's running session, `ask` puts one question to the operator,
-  `goal` states a new result goal or withdraws one, `goal_met` declares a result met by the achieved facet whose
-  attempt named it, and `goal_records` names, while the run only looks, the records that answer each goal and the
-  leads worth a look. What you put in place stands only while you direct, and the operator clears it. Each names the
+  `goal` states a new result goal or withdraws one, `goal_met` declares a result met by the achieved results, of one
+  row or of several, that together show it, and `goal_records` names, while the run only looks, the records that answer
+  each goal and the leads worth a look. Judge a goal whenever a hand-back or a record may complete it, not only when a
+  run starts nothing: a handler sees its own row alone, and you see them all. What you put in place stands only while you direct, and the operator clears it. Each names the
   records it rests on, and a value a stage or a steer needs (an identifier, a product code, a hash, a path, an account
   name) is copied from the record that holds it, never written from memory. A directive that is refused comes back
   with the reason: correct it or drop it.
@@ -151,7 +152,7 @@ and why.
   goes to `ask`. The session waits for nothing:
   it reads your steer at a later tool result, or its row's next session reads it in its brief.
 - **A run that starts nothing** (`idle`) wakes you with why each row takes no handler. Judge the goals in it:
-  `goal_met` for each that an achieved facet shows, and in your answer each that the records answer without one,
+  `goal_met` for each that achieved results show, and in your answer each that the records answer without one,
   naming the records, since the operator alone declares those (`goal met`). Under `roe.depth: recon` no handler shows
   one: with nothing left to start, this turn ends with one `goal_records`, from what the scouts and the runs recorded.
   It names the records that answer each goal, those a reader would judge it by, and none for a goal they do not

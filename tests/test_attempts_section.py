@@ -229,7 +229,7 @@ def test_a_reopened_facet_takes_only_an_achievement_recorded_since_and_a_goal_ci
     s.apply({"kind": "facet.rule", "scope_item": SI, "reopen": [{"id": fid, "reason": "the flag file was rotated"}]},
             actor="operator")
     assert _state(s, fid) == FC.OPEN
-    met = {"kind": "goal.met", "id": gid, "row": SI, "facet": fid}
+    met = {"kind": "goal.met", "id": gid, "results": [{"row": SI, "facet": fid}]}
     refused(s, {**met, "actor": "planner"}, match="is not achieved")
     again = s.state["last_seq"]
     attempt(s, SI, fid, "achieved", goal=gid, not_a_finding="the new flag read")

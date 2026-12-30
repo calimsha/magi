@@ -31,6 +31,7 @@ from fixtures.coordinator import (
 from fixtures.engyaml import scaffolded
 from fixtures.ledger_seed import (
     REPO,
+    attempt,
     audited,
     host_lead,
     lead_rows,
@@ -56,6 +57,7 @@ from magi.coordinator.gate_kinds import stall_gate
 from magi.engagement import threads as TH
 from magi.state import EventStore, Refused
 from magi.state import facets as FC
+from magi.state import goals as GL
 from magi.state import helpers as HS
 from magi.state import lifecycle as LC
 from magi.state import staged as SG
@@ -131,7 +133,7 @@ def test_o2_no_worker_planner_or_coordinator_finishes_or_changes_the_operators_g
     for event in (FINISH, WITHDRAW):
         assert _refused(d, event, "coordinator"), event
     seen: list[str] = []
-    rt = _direct(ScriptedRt({"opus": called(("goal_met", {"goal": "G-1", "row": SI, "facet": "root"}), seen=seen)}),
+    rt = _direct(ScriptedRt({"opus": called(("goal_met", {"goal": "G-1", "results": [{"row": SI, "facet": "root"}]}), seen=seen)}),
                  "goal_met")
     with EventStore(d) as s:
         _turn(rt, d, s)
@@ -141,6 +143,41 @@ def test_o2_no_worker_planner_or_coordinator_finishes_or_changes_the_operators_g
         s.apply({"kind": "handler.return", "scope_item": SI, "status": "idle", "summary": "stopped"})
     status, frt, _handlers = _run(d, CLEAN)
     assert status == "paused" and not ran_closeout(frt)
+
+
+@pytest.mark.security
+def test_o2_the_planner_alone_declares_a_goal_by_results_each_held_as_achieved_since_its_last_reopen(tmp_path):
+    """O2: one answer names each result that the ledger does not hold as achieved, or holds from before the operator's
+    reopen, with its reason, and none that it does. A worker and the coordinator declare it by no result."""
+    d = _goal_lab(tmp_path)
+    with EventStore(d) as s:
+        seed(s, SI, DONE)
+        spawn(s, SI, worker_id="worker:w1")
+
+        def achieved(facet: str) -> None:
+            attempt(s, SI, facet, "achieved", actor=None, not_a_finding="a flag read, the lab's milestone")
+        achieved("stale")
+        _operator(d, "goal met", id="G-1", note="read on the console")
+        _operator(d, "goal reopen", id="G-1", reason="the box was reset")
+        achieved("held")
+        attempt(s, SI, "tried", "failed")
+        for actor in ("worker:w1", "coordinator"):
+            assert _refused(d, {"kind": "goal.met", "id": "G-1", "results": [{"row": SI, "facet": "held"}]}, actor), actor
+        ret(s, SI, ending="handback")
+
+        def declared(*facets: tuple[str, str]) -> str:
+            return _directed(d, s, ("goal_met", {"goal": "G-1", "results": [{"row": r, "facet": f} for r, f in facets]}),
+                             names=("goal_met",))[0]
+        said = declared((SI, "held"), (SI, "stale"), (SI, "tried"), (DONE, "held"), ("10.0.0.99", "gone"))
+        assert said.startswith("REFUSED") and f"'held' of {SI}" not in said
+        for part in (f"'stale' of {SI} was achieved before the operator reopened G-1", f"'tried' of {SI} is not achieved",
+                     f"{DONE} holds no facet 'held'", "10.0.0.99 holds no facet 'gone'"):
+            assert part in said, (part, said)
+        assert GL.unmet(s.state)
+        spawn(s, SI, worker_id="worker:w2")
+        achieved("late")
+        ret(s, SI, ending="handback")
+        assert not declared((SI, "held"), (SI, "late")).startswith("REFUSED") and not GL.unmet(s.state)
 
 
 @pytest.mark.security

@@ -42,7 +42,7 @@ def _box(root: Path, clock, name: str, *, user=RUN["user"], root_flag=RUN["root"
             clock(flag[0])
             s.runs.record_usage(worker_id="w1", role="handler", binding="glm", input_tokens=9, output_tokens=1, cost_usd=flag[1])
             attempt(s, SI, f"flag of {gid}", "achieved", goal=gid, not_a_finding="a flag read, a milestone")
-            s.apply({"kind": "goal.met", "id": gid, "row": SI, "facet": f"flag of {gid}"}, actor="planner")
+            s.apply({"kind": "goal.met", "id": gid, "results": [{"row": SI, "facet": f"flag of {gid}"}]}, actor="planner")
     clock("03:00")
     during(s)
     s.runs.record_usage(worker_id="w1", role="handler", binding="glm", input_tokens=9, output_tokens=1, cost_usd=0.5)

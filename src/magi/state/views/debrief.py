@@ -107,9 +107,10 @@ def closed_as(end: Mapping[str, Any] | None) -> str | None:
 
 
 def goal_data(st: dict, g: dict) -> dict:
-    """Goal `g` as data; `met` is the declaration that it is met, absent while none stands."""
+    """Goal `g` as data; `met` is the declaration that it is met with the `results` it names, absent while
+    none stands."""
     return {"id": g["id"], "kind": g["kind"], "text": g["text"], "rows": list(g.get("rows") or ()), "by": g["by"],
-            "standing": GL.standing(st, g), **({"met": dict(d)} if (d := GL.declared(st, g)) else {})}
+            "standing": GL.standing(st, g), **({"met": {**d, "results": GL.results(d)}} if (d := GL.declared(st, g)) else {})}
 
 
 def _debrief_goals(st: dict, end: Mapping[str, Any] | None) -> list[str]:

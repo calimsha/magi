@@ -383,8 +383,8 @@ def test_the_run_view_and_the_header_show_the_goals_and_the_live_runs_phase_else
     s.apply({"kind": "goal.set", "id": "G-2", "status": "withdrawn", "reason": "out of the brief"}, actor="operator")
     s.apply({"kind": "goal.met", "id": "G-1", "note": "logged in as admin"}, actor="operator")
     model = c.get(f"{ENG}/tabs/console").json()
-    assert [(g["id"], g["standing"], g.get("met", {}).get("note")) for g in model["goals"]] == [
-        ("G-1", "met", "logged in as admin"), ("G-2", "withdrawn", None)]
+    assert [(g["id"], g["standing"], g.get("met", {}).get("note"), g.get("met", {}).get("results")) for g in model["goals"]] == [
+        ("G-1", "met", "logged in as admin", []), ("G-2", "withdrawn", None, None)]
     assert (model["phase"], model["phase_why"]) == ("settling", None)
     assert c.get(ENG).json()["status"]["phase"] == "settling"
     live_heartbeat(d, "running", phase="closing", phase_why="goals met")

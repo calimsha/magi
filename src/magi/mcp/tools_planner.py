@@ -449,16 +449,14 @@ class PlannerTools(Bodies):
         return self._directed("goal", text=text, rows=list(rows or ()), withdraw=withdraw, reason=reason)
 
     def goal_met(self, goal: Annotated[str, Field(pattern=M.GOAL_ID_RE, description="the result goal (G-n)")],
-                 row: Row,
-                 facet: Annotated[str, Field(min_length=1, description=(
-                     "the achieved facet of that row whose achieving attempt named the goal, as ledger_view lists it"))]
-                 ) -> str:
-        """Declare a result goal met by the achieved facet that shows it: the handler named the goal on that facet's
-        achieved attempt. Refused: a goal unknown, withdrawn, not confirmed, met already or the coverage goal (it is
-        read from the rows), a facet the row does not hold, one not achieved, and one whose achieved attempt named
-        another goal or none."""
-        self._rows(row)
-        return self._directed("goal_met", goal=goal, row=row, facet=facet)
+                 results: Annotated[list[M.GoalResult], Field(min_length=1, max_length=M.FACET_IDS_MAX, description=(
+                     "the achieved results that together show the goal met, of one row or of several"))]) -> str:
+        """Declare a result goal met by the achieved results that together show it, whether or not a handler named the
+        goal on one. That they show the whole goal is your judgement: the operator reads what you named and can reopen
+        the goal. Refused: a goal unknown, withdrawn, not confirmed, met already or the coverage goal (it is read from
+        the rows); a facet its row does not hold, one not achieved, and one achieved before the operator last reopened
+        the goal, each named with its reason; and a goal whose evidence facet is open or waiting on a row you name."""
+        return self._directed("goal_met", goal=goal, results=_dumped(results))
 
     def goal_records(self, answers: Annotated[list[M.GoalAnswer], Field(max_length=M.GOALS_MAX, description=(
             "each result goal in force that is unmet, once, with the records that answer it; empty when none is"))],

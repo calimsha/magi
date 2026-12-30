@@ -3,7 +3,7 @@
 `brief` serves the operator and, with `planner=True`, the planner, whose lens carries no text a worker wrote (I5). It
 names a facet by its id, never by its name, and leaves out the reason of a ruling, a gate's step, a cleanup item's text,
 a listener's purpose, the note of a document's review and the text of a steer. The step of a gate on the run itself
-stays (`RUN_HANDLER`). The planner's lens adds the rows that can show an unmet goal met."""
+stays (`RUN_HANDLER`). The planner's lens adds the rows whose handler named an unmet goal."""
 from __future__ import annotations
 
 from collections import Counter
@@ -267,7 +267,8 @@ def _steer_lines(st: dict, planner: bool) -> list[str]:
 
 
 def _citable_lines(st: dict, mp: Mapping | None) -> list[str]:
-    """The rows whose achieved facet shows an unmet goal met, with the evidence facets `goal_met` still waits for there.
+    """The rows whose handler named an unmet goal on an achieved facet, with the evidence facets `goal_met` still waits
+    for there; any other achieved result may be named to show the goal too.
     The facet's name is a worker's text, which the planner's lens never carries (I5): it points at the spawn-brief."""
     unmet = {g["id"]: g for g in GL.unmet(st)}
     named = dict.fromkeys((r["scope_item"], a["goal"]) for r in st["coverage"] for _, a in FC.recorded(st, r["scope_item"])
@@ -277,7 +278,7 @@ def _citable_lines(st: dict, mp: Mapping | None) -> list[str]:
         owed = GL.evidence(st, gid, si, mp)
         out.append(f"  {si}: an achieved facet names {gid}, unmet: " + (
             f"its evidence facet {', '.join(x['id'] for _, x in owed)} is open or waiting, goal_met waits for it"
-            if owed else f"goal_met may cite it (its name: spawn-brief {si})"))
+            if owed else f"goal_met may name it, alone or with other rows' achieved results (its name: spawn-brief {si})"))
     return out
 
 

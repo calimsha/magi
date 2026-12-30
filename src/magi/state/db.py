@@ -43,7 +43,7 @@ from .knobs import KNOBS
 from .modes import DeadEndClaims, Mode, Owner, Pair, Work
 from .refusal import Refused
 
-SCHEMA_VERSION = 110
+SCHEMA_VERSION = 111
 SCHEMA_FLOOR = 110             # the oldest schema this MAGI opens
 LOCK_WAIT_S = 30.0             # how long a connection waits for another's lock on the file before it raises
 # the most events one bounded read of the log returns: its reader keeps a cursor and asks again after a full
@@ -783,7 +783,9 @@ SECTIONS: dict[str, _Section] = {
         "status": TEXT.of(M.GoalStatus), "confirmed": OPT_TEXT.of(M.GoalConfirmed), "reopened_after": OPT_POS}, sparse=True, layer=TERMS),
     "goals_met": _Section("goals_met", "id", {
         "id": TEXT.of(M.GoalId), "by": _Column("TEXT", M.DirectedBy, null=True), "row": OPT_TEXT, "facet": OPT_TEXT, "cites": OPT_POS,
-        "note": OPT_TEXT, "ts": TEXT, "after_seq": POS}, sparse=True, layer=OPERATIONS),
+        "note": OPT_TEXT, "ts": TEXT, "after_seq": POS}, children=(
+        _Children("results", "goal_results", ("n",), {"n": COUNT, "row": NAME, "facet": NAME}, sparse=True, parent="goal"),),
+        sparse=True, layer=OPERATIONS),
     "helpers": _Section("helpers", "id", {
         "id": NAME, "role": TEXT.of(M.HelperRole), "scope_item": NAME, "by": NAME, "asked": MAP,
         "status": TEXT.of(_one(HS.RUNNING, HS.RETURNED)), "after_seq": POS, "ts": TEXT, "ending": OPT_NAME,
@@ -1047,7 +1049,9 @@ def _decode(r: Any, columns: Columns) -> dict:
 
 
 def _read(conn: sqlite3.Connection, s: _Section, observed: bool = False) -> list[dict]:
-    kept = [ch for ch in s.children if observed or not ch.observed]
+    # a read-only open adds no table: a ledger of schema 110 lacks `goal_results`
+    kept = [ch for ch in s.children if (observed or not ch.observed)
+            and conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (ch.table,)).fetchone()]
     kids: dict[str, dict[Any, list]] = {}
     for ch in kept:
         by = kids[ch.field] = {}

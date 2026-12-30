@@ -418,24 +418,26 @@ ASKED_KINDS = frozenset({"goal.withdraw"})
 
 
 def build_goal_met(args: Mapping[str, Any], store: EventStore, cfg: Mapping[str, Any]) -> dict[str, Any]:
-    """`goal_met(goal, row, facet)` as the planner's `goal.met`, which cites the achieved facet."""
-    return {"kind": "goal.met", "id": args["goal"], "row": args["row"], "facet": args["facet"]}
+    """`goal_met(goal, results)` as the planner's `goal.met`."""
+    return {"kind": "goal.met", "id": args["goal"], "results": args["results"]}
 
 
 def refuse_goal_met(store: EventStore, args: Mapping[str, Any], said: bool, eng: Engagement) -> str | None:
     """Why the planner's `goal_met` is refused: the checklist scan's next pass would open an evidence facet of the goal
-    on the cited row. One that the ledger holds already is the store's to refuse."""
+    on a row whose result it names. What the ledger holds already is the store's to refuse, and is asked first."""
     from . import checklists as CK  # a cycle: the scan imports `tracking`, which imports this module
 
     try:
         live, repo = CL.in_force(content_dir(), eng.work, eng.checklists, CK.pipeline_facts())
     except CL.ChecklistFault as e:
         return f"content invalid: {e}"
-    si = args["row"]
     with store.borrowed() as (st, mp):
-        owed = CK.evidence_unopened(st, mp, si, args["goal"], repo if TR.row_kind(st, si) == TR.REPOSITORY else live)
-    return (f"{', '.join(owed)} opens an evidence facet of {args['goal']} on {si} at the scan's next pass: the goal is "
-            "met once what shows it is in evidence") if owed else None
+        store.admitted(st, mp, build_goal_met(args, store, {}), actor=ACTOR)
+        owed = [f"{decl} opens an evidence facet of {args['goal']} on {si} at the scan's next pass"
+                for si in dict.fromkeys(r["row"] for r in args["results"])
+                for decl in CK.evidence_unopened(st, mp, si, args["goal"],
+                                                 repo if TR.row_kind(st, si) == TR.REPOSITORY else live)]
+    return f"{'; '.join(owed)}: the goal is met once what shows it is in evidence" if owed else None
 
 
 def build_goal_records(args: Mapping[str, Any], store: EventStore, cfg: Mapping[str, Any]) -> dict[str, Any]:

@@ -150,7 +150,7 @@ FACET_DO_MAX = 200                            # a declared facet's one sentence 
 FACET_SUBJECT_MAX = 200                       # a declared facet's subject key, and the words that show it
 FACET_REASON_MIN, FACET_REASON_MAX = 10, 300  # a "does not apply" or a ruling's reason
 FACETS_ANSWERED_MAX = 40                      # the answers, and the "does not apply" entries, one record_answer takes
-FACET_IDS_MAX = 40                            # the facets one record names (a rank, a stage, a dead end)
+FACET_IDS_MAX = 40                            # the facets one record names (a rank, a stage, a dead end, a goal met)
 # A facet's id: `FT-<n>` from the store's series, or the findings id (`F-<n>`) of a lead
 FACET_ID_RE = r"^(?:FT-[0-9]+|F-[0-9]+)$"
 FacetId = Annotated[str, Field(pattern=FACET_ID_RE)]
@@ -1613,16 +1613,24 @@ class GoalWithdraw(_Ev):
         return _spaced(v)
 
 
+class GoalResult(BaseModel):
+    """An achieved result the planner names for a goal."""
+    model_config = ConfigDict(extra="forbid")
+    row: str = Field(min_length=1, description="a coverage row, as ledger_view lists it")
+    facet: str = Field(min_length=1, description="the achieved facet of that row, as ledger_view lists it")
+
+
 class GoalMet(_Ev):
-    """A result goal declared met: the planner's names the achieved facet that shows it, whose attempt named this goal;
-    the operator's is his word, with a `note`."""
+    """A result goal declared met: the planner's names the achieved results that together show it; the operator's is his
+    word, with a `note`."""
     kind: Literal["goal.met"] = "goal.met"
     id: str = Field(pattern=GOAL_ID_RE)
-    facet: str | None = Field(default=None, min_length=1)
-    row: str | None = Field(default=None, min_length=1)
+    results: list[GoalResult] = Field(default_factory=list, max_length=FACET_IDS_MAX)
+    facet: str | None = Field(default=None, min_length=1)      # with `row` the one result of an event before v160, now
+    row: str | None = Field(default=None, min_length=1)        # read alone
     note: str | None = Field(default=None, min_length=1, max_length=GOAL_NOTE_MAX)
     by: DirectedBy | None = None                     # stamped
-    cites: int | None = Field(default=None, ge=0)    # stamped: the position the cited facet was achieved after
+    cites: int | None = Field(default=None, ge=0)    # stamped: the position the newest result was achieved after
 
     @field_validator("note", mode="before")
     @classmethod
@@ -2752,7 +2760,7 @@ def parse_recorded(row: dict) -> Any:
 
 # The version this MAGI writes on each event: a new kind, field or value and a changed shape bump it, and an event above
 # it is refused on read
-EVENT_VERSION = 159
+EVENT_VERSION = 160
 # The oldest version this MAGI reads: a ledger with an event below it is refused at open, so no model or fold keeps a
 # shape that only an older one recorded (ADR-0006)
 EVENT_FLOOR = 156

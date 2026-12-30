@@ -24,11 +24,12 @@ def engagement_words(e: Mapping[str, Any]) -> str:
 
 
 def _met_words(st: dict, g: dict, planner: bool) -> str:
-    """How a result was declared met (`goals.declared`). The planner is told the row of the facet it cites and not the
-    facet's name, which is a worker's text."""
+    """How a result was declared met (`goals.declared`). The planner is told the rows of the results it named and not
+    their facets' names, which are a worker's text."""
     m = GL.declared(st, g) or {}
-    cited = ("" if not m.get("facet") else f" citing a facet on {m['row']}" if planner
-             else f" citing {m['facet']!r} on {m['row']}")
+    named = GL.results(m)
+    cited = ("" if not named else f" citing results on {', '.join(dict.fromkeys(r['row'] for r in named))}" if planner
+             else " citing " + ", ".join(f"{r['facet']!r} on {r['row']}" for r in named))
     note = f": {m['note']}" if m.get("note") else ""
     return f" by the {m.get('by', 'operator')}{cited} at {m.get('ts', '?')}{note}" if m else ""
 

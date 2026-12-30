@@ -2,8 +2,8 @@
 docs/architecture/run.md (How a run ends) tells what each phase allows.
 
 A result is met by its declaration, a `goal.met` recorded after the operator's last reopen of the goal. Where a goal has
-an evidence facet, such as a captured flag's, the planner may not declare it while that facet is still owed on the row
-it cites (`evidence`).
+an evidence facet, such as a captured flag's, the planner may not declare it while that facet is still owed on a row
+whose result it names (`evidence`).
 
 The coverage goal is never declared. It is met once no row is open and every row that takes work of its own is covered,
 or was set aside by the operator, by an inventory admission or by a split into its hosts. A row the coordinator set
@@ -68,17 +68,22 @@ def unmet(st: Mapping[str, Any]) -> list[dict]:
     return [g for g in in_force(st) if not met(st, g)]
 
 
+def results(d: Mapping[str, Any]) -> list[dict]:
+    """The results that declaration `d` names, each its `row` and `facet`; none where it is the operator's word."""
+    return [{"row": r["row"], "facet": r["facet"]} for r in d.get("results") or ([d] if d.get("facet") else ())]
+
+
 def citable(g: Mapping[str, Any], f: Mapping[str, Any]) -> bool:
-    """Whether `f`, what stands of a facet's tries, shows goal `g` met: it was achieved for `g`, and since the
+    """Whether `f`, what stands of a facet's tries, may be named to show goal `g` met: it was achieved, and since the
     operator's last reopen of `g`."""
     after = g.get("reopened_after")
-    return bool(f.get("achieved")) and f.get("goal") == g["id"] and (
+    return bool(f.get("achieved")) and (
         after is None or (f.get("achieved_after") is not None and f["achieved_after"] > after))
 
 
 def evidence(st: dict, gid: str, si: str | None = None, mp: Mapping | None = None) -> list[tuple[str, dict]]:
     """The evidence facets of goal `gid` still open or waiting, on row `si` or on all, each with its row: the declared
-    facets about the goal. They bar the planner's `goal.met` that cites the row, and not the operator's."""
+    facets about the goal. They bar the planner's `goal.met` that names a result of the row, and not the operator's."""
     rows = st.get("coverage") or () if si is None else [r for r in (FC.row_of(st, si),) if r is not None]
     return [(r["scope_item"], f) for r in rows for f in FC.of(r)
             if FC.declared(f) and (f.get("subject") or {}).get("per") == "goal"

@@ -957,7 +957,8 @@ SINCE_NOTE_MAX = 160
 
 def _since_line(e: Mapping) -> str:
     named = [*(e.get("ids") or ()), *(e.get("accept") or ()), *(e.get("rule_out") or ()), *(e.get("reopen") or ()),
-             *(e.get("order") or ()), *(e.get("facets") or ())]
+             *(e.get("order") or ()), *(e.get("facets") or ()),
+             *(f"{r['facet']} on {r['row']}" for r in e.get("results") or ())]
     what = " ".join(str(x) for x in (
         ", ".join(str(i) for i in named) if named else None, e.get("facet"), e.get("name"), e.get("state"),
         e.get("verdict"), e.get("id"), e.get("how")) if x)

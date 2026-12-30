@@ -961,7 +961,7 @@ Limits:
 
 *Close-out* writes the run's documents and ends it. A run with no work left and a goal unmet, or with no goal in force, asks the operator and never closes out for him. The store refuses a finish, or its withdrawal, from anyone else; the planner can only propose a finish as a card. A finish withdrawn before close-out sends the run back to work. A run bound to one row never closes out.
 
-Outside `ctf`, a goal that the planner or the kind of work states is in force only once the operator confirmed it. The planner may declare a goal met only by naming an achieved result that the ledger holds for it. It may ask to withdraw a goal that is not the operator's, but not when that would leave none unmet.
+Outside `ctf`, a goal that the planner or the kind of work states is in force only once the operator confirmed it. The planner may declare a goal met only by naming the achieved results, of one row or of several, that together show it. The ledger must hold each of them as achieved, and since the operator last reopened the goal. That they show the whole goal is the planner's judgement: the operator sees what it named and can reopen the goal. It may ask to withdraw a goal that is not the operator's, but not when that would leave none unmet.
 
 A run that takes its targets from an inventory asks the operator before it ends on its reconnaissance, while hosts still wait for a promotion. His approval of that checkpoint, "Recon complete", with no row left to work, declares met the goals whose records it shows, and counts as his finish if another goal stays unmet. That a record shown there really answers its goal is his to judge. One approval of the checkpoint stands for the whole engagement, later promotions included.
 
@@ -971,6 +971,7 @@ A run that takes its targets from an inventory asks the operator before it ends 
 
 *Tests:* `test_prop_control.py::test_o2_a_run_with_no_work_left_and_its_goal_unmet_never_closes_out`,
 `test_prop_control.py::test_o2_no_worker_planner_or_coordinator_finishes_or_changes_the_operators_goal`,
+`test_prop_control.py::test_o2_the_planner_alone_declares_a_goal_by_results_each_held_as_achieved_since_its_last_reopen`,
 `test_prop_control.py::test_o2_the_operators_finish_or_his_goal_met_closes_the_run_out_with_work_still_queued`,
 `test_prop_control.py::test_o2_a_finish_withdrawn_before_close_out_sends_the_run_back_to_work`,
 `test_recon_end.py::test_recon_complete_approved_with_a_goal_unmet_closes_the_run_out_as_the_goals_stand`,

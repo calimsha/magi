@@ -6,8 +6,8 @@ while it is newer than the operator's last reopen of that goal.
   confirms it. This is stamped at admission, so a later change of mode moves no goal.
 - The planner states new goals and changes none. It asks for a withdrawal with `goal.withdraw`, and the write
   that admits it records the change of the goal as the coordinator's.
-- The planner shows a result met only by an achieved facet whose attempt named the goal; the operator's word
-  needs only a note. The coverage goal is read from the rows and never declared met."""
+- The planner shows a result met only by achieved results, of one row or of several; that they show the whole goal is
+  its judgement. The operator's word needs only a note. The coverage goal is read from the rows and never declared met."""
 from __future__ import annotations
 
 import re
@@ -172,20 +172,20 @@ def _met_normalise(st, mp, ev: M.GoalMet) -> M.GoalMet:
     if ev.by is not None or ev.cites is not None:
         raise Refused("goal.met: `by` and `cites` are the store's to stamp")
     by = "planner" if ev.actor == "planner" else "operator"
-    facet = _facet(st, ev) if ev.actor == "planner" else None
-    return ev.model_copy(update={"by": by, "cites": (facet or {}).get("achieved_after")})
+    return ev.model_copy(update={"by": by, "cites": max(
+        (a["achieved_after"] for r in ev.results if "achieved_after" in (a := _tries(st, r) or {})), default=None)})
 
 
-def _facet(st: dict, ev: M.GoalMet) -> dict | None:
-    """The attempts row `ev.row` recorded of the subject the planner cites, a facet or a session's own
-    subject; None when there are none. An achievement older than the facet's last reopen is left out."""
-    if not (ev.row and ev.facet):
-        return None
-    f = FC.get(find(st["coverage"], "scope_item", ev.row), ev.facet)
-    a = AT.on(st, ev.row, f) if f is not None else AT.labelled(st, ev.row, ev.facet)
-    if f is not None and a.get("achieved") and not AT.achieved(a, FC.since(f)):
+def _tries(st: dict, r: M.GoalResult) -> dict | None:
+    """What the row of `r` recorded of the subject it names, a facet or a session's own subject; None when the row holds
+    no such subject. An achievement older than the facet's last reopen is left out."""
+    f = FC.get(find(st["coverage"], "scope_item", r.row), r.facet)
+    if f is None:
+        return AT.labelled(st, r.row, r.facet) or None
+    a = AT.on(st, r.row, f)
+    if a.get("achieved") and not AT.achieved(a, FC.since(f)):
         a.pop("achieved")
-    return a or None
+    return a
 
 
 def _undeclarable(st: dict, gid: str) -> str | None:
@@ -210,33 +210,38 @@ def _met_admit(st, mp, ev: M.GoalMet) -> None:
 
 
 def _citation_refusal(st: dict, mp: dict, ev: M.GoalMet, g: dict) -> str | None:
-    if not ev.facet or not ev.row:
-        return "the planner names the achieved facet that shows the goal met, by its row and its name"
-    f = _facet(st, ev)
-    if f is None:
-        return f"{ev.row} holds no facet {ev.facet!r}"
-    if not f.get("achieved"):
-        return f"facet {ev.facet!r} of {ev.row} is not achieved"
-    if f.get("goal") != ev.id:
-        return (f"facet {ev.facet!r} of {ev.row} names " + (f"goal {f['goal']}" if f.get("goal") else "no goal")
-                + f", not {ev.id}: the handler names the goal on its achieved attempt")
-    if not GL.citable(g, f):
-        return (f"facet {ev.facet!r} of {ev.row} was achieved before the operator reopened {ev.id}: only a facet "
+    """Why the results the planner names do not show `g` met: every one of them that does not hold, and every evidence
+    facet still owed on their rows."""
+    if not ev.results:
+        return "the planner names the achieved results that together show the goal met, each by its row and its facet"
+    owed = [x for si in dict.fromkeys(r.row for r in ev.results) for x in GL.evidence(st, ev.id, si, mp)]
+    return "; ".join([*filter(None, (_result_refusal(st, r, g) for r in ev.results)),
+                      *(f"the evidence facet {f['id']} of {ev.id} on {si} is open or waiting: the goal is met once what "
+                        "shows it is in evidence" for si, f in owed)]) or None
+
+
+def _result_refusal(st: dict, r: M.GoalResult, g: dict) -> str | None:
+    a = _tries(st, r)
+    if a is None:
+        return f"{r.row} holds no facet {r.facet!r}"
+    if not a.get("achieved"):
+        return f"facet {r.facet!r} of {r.row} is not achieved"
+    if not GL.citable(g, a):
+        return (f"facet {r.facet!r} of {r.row} was achieved before the operator reopened {g['id']}: only a facet "
                 "achieved since shows it met")
-    if owed := GL.evidence(st, ev.id, ev.row, mp):
-        return (f"the evidence facet {', '.join(x['id'] for _, x in owed)} of {ev.id} on {ev.row} is open or waiting: "
-                "the goal is met once what shows it is in evidence")
     return None
 
 
 @fold("goal.met", goals_met=key("id"))
 def _met(st, mp, ev: M.GoalMet, ts: str) -> str:
     rows = [m for m in st.get(GL.GOALS_MET) or () if m["id"] != ev.id]
-    rows.append({"id": ev.id, **{k: v for k, v in (("by", ev.by), ("row", ev.row), ("facet", ev.facet),
-                                                   ("cites", ev.cites), ("note", ev.note)) if v is not None},
-                 "ts": ts, "after_seq": st["last_seq"]})
-    st[GL.GOALS_MET] = rows
-    return f"goal {ev.id} met ({ev.by})" + (f": {ev.facet} on {ev.row}" if ev.facet else "")
+    named = [{"n": n, "row": r.row, "facet": r.facet} for n, r in enumerate(ev.results, 1)]
+    met = {"id": ev.id, **{k: v for k, v in (("by", ev.by), ("row", ev.row), ("facet", ev.facet), ("cites", ev.cites),
+                                             ("note", ev.note), ("results", named or None)) if v is not None},
+           "ts": ts, "after_seq": st["last_seq"]}
+    st[GL.GOALS_MET] = [*rows, met]
+    shown = ", ".join(f"{r['facet']} on {r['row']}" for r in GL.results(met))
+    return f"goal {ev.id} met ({ev.by})" + (f": {shown}" if shown else "")
 
 
 @admit("goal.records")
@@ -244,7 +249,7 @@ def _records_admit(st, mp, ev: M.GoalRecords) -> None:
     """Whether the ledger holds the named records is not checked here, since the inventory is no part of `st`:
     `coordinator/directives.py::refuse_goal_records` does."""
     ids = [a.goal for a in ev.answers]
-    why = ("roe.depth is testing: a goal is met by the achieved facet that shows it" if not HD.recon(st)
+    why = ("roe.depth is testing: a goal is met by the achieved results that show it" if not HD.recon(st)
            else "name each goal once" if len(set(ids)) != len(ids)
            else "; ".join(filter(None, (_undeclarable(st, gid) for gid in ids))))
     if why:
