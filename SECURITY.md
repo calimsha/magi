@@ -13,9 +13,10 @@ A useful report gives the commit it was observed on, the kind of work and the mo
 what MAGI did and what it should have done. For a scope question the `scope:` block of `engagement.yaml` and the
 command's verdict are enough; engagement data, credentials and client names stay out of the report.
 
-The maintainer acknowledges a report within seven days, says whether it is taken as a vulnerability, and agrees a
-disclosure date with the reporter, ninety days after the report at the latest unless both agree otherwise. Fixes land
-on `main`, the only supported line, and the reporter is credited in the fix unless they ask not to be.
+One person maintains MAGI, so no time for an answer is promised. The answer says whether the report is taken as a
+vulnerability, and a disclosure date is agreed with the reporter, ninety days after the report at the latest unless both
+agree otherwise. Fixes land on `main`, the only supported line, and the reporter is credited in the fix unless they ask not
+to be.
 
 ## What counts
 

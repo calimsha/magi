@@ -23,6 +23,15 @@ is open and a model has passed its test.
 Docker has to run on the machine itself. Docker Desktop puts it in a virtual machine, where the host agent cannot be
 reached, and Exegol does not support Docker's rootless mode. Port 8781 on 127.0.0.1 must be free.
 
+**Windows.** WSL2 should work. It is tested with the WSL kernel, but not on Windows itself and not with an Exegol container.
+Take an Ubuntu with [systemd switched on](https://learn.microsoft.com/en-us/windows/wsl/systemd) and install Docker Engine
+inside it. Exegol [allows this, but does not guarantee it](https://docs.exegol.com/faq). Clone MAGI into the home directory
+of that Ubuntu and not under `/mnt/c`, because a run's database is not safe in a shared folder. Keep a WSL window open
+during a run, because services alone do not keep WSL running.
+
+**macOS.** MAGI does not run on a Mac itself. Docker lives in a virtual machine there, as with Docker Desktop, and a run's
+database would lie in a folder shared with it. An x86-64 Linux virtual machine should work, but that is untested.
+
 ## Install
 
 Work as your own user. Only the commands that begin with `sudo` need root.

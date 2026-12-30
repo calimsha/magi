@@ -17,8 +17,8 @@ It covers pentests, external surfaces, red teams, source code audits, OSINT, bug
 
 You need:
 
-- Linux on x86-64, with systemd
-- [Docker Engine](https://docs.docker.com/engine/install/). Docker Desktop does not work.
+- Linux on x86-64, with systemd. WSL2 should work too: it is tested with the WSL kernel, but not on Windows itself.
+- [Docker Engine](https://docs.docker.com/engine/install/), installed inside WSL2 if you use that. Docker Desktop does not work.
 - [uv](https://docs.astral.sh/uv/)
 - [Exegol](https://docs.exegol.com/workstation/install) with one image. MAGI runs its commands in Exegol containers.
 - About 200 GB of disk, as Exegol recommends
@@ -101,6 +101,8 @@ Labs start in `ctf`, everything else in `supervised`.
 **Why read commands instead of using a firewall?** A firewall is the tidy answer, but it only sees addresses, and one address often serves several customers. MAGI reads what a command is about to contact, so it can decide by name and say why it refuses. It misses what the command does not say. That is what the gateway is for.
 
 **What if a model refuses?** MAGI gives that target to a model from another vendor. If there is none, it asks you.
+
+**It runs in Docker, so why not on a Mac?** Most of it does, but the part that creates the containers runs on the machine itself. On a Mac it cannot reach Docker, which lives in a virtual machine there. A run's database would also sit in a folder shared with that virtual machine, which [can damage it](https://github.com/docker/desktop-feedback/issues/765). An x86-64 Linux virtual machine on the Mac should work, but that is untested.
 
 **What does it cost?** That depends on the models and the targets. One day with an early version came to about $680 at list price, most of it on one model. Now you choose a model for each role, so most of the work can go to a cheap one. There is no spending limit by default, so set one.
 
