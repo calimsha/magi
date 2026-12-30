@@ -504,17 +504,17 @@ def _hops(c: Coordinator, si: str, s: LN.Start, *, escalated: bool, superseded: 
 def _resume_brief(c: Coordinator, si: str, steers: str) -> str:
     """What a session that goes on is told: its unread `steers`, its account lease and its ports, which may have
     changed."""
-    return "\n".join(x for x in (steers, *(x.strip() for x in lease_brief(c.store.state, si)), _port_brief(c, si)) if x)
+    return "\n".join(x for x in (steers, *(x.strip() for x in lease_brief(c.store.state, si)), *_port_brief(c, si)) if x)
 
 
-def _port_brief(c: Coordinator, si: str) -> str:
+def _port_brief(c: Coordinator, si: str) -> list[str]:
     """The ports row `si` holds now, for a resumed session of a row that booked one by its number, since such a port may
-    have gone back while no session of the row ran (`sweep_ports`); "" for any other row."""
+    have gone back while no session of the row ran (`sweep_ports`); no line for any other row."""
     booked = c.store.log.newest(("listener.alloc",), limit=L.RELEASES_READ)
     if not any(e["handler"] == si and not e.get("purpose") for e in booked):
-        return ""
+        return []
     held = ", ".join(map(str, L.held(c.store.state, si))) or "none"
-    return f"Listener ports booked for you now: {held}. Book any other again with listener_request before you bind it."
+    return [f"Listener ports booked for you now: {held}. Book any other again with listener_request before you bind it."]
 
 
 def _log_dropped(c: Coordinator, si: str, sid: str, why: str) -> None:
@@ -539,7 +539,7 @@ def _stage_brief(c: Coordinator, si: str, start: Mapping[str, Any], steers: str)
         lease = lease_brief(st, si)
         ids = [f["id"] for f in FC.subjects(st, si) if f.get("id")]
     parts = [*ended, *named, *SV.since_lines(since, si, start["worker_id"], ids), *(x.strip() for x in lease),
-             _port_brief(c, si)]
+             *_port_brief(c, si)]
     return "\n\n".join(x for x in (on_lines(parts), _stage_parts(c, si, start, steers)) if x)
 
 
@@ -675,21 +675,21 @@ async def sweep_drains(c: Coordinator) -> None:
     _tell_kept(c, kept)
 
 
-def _numbered(c: Coordinator) -> dict[int, tuple[str, str]]:
-    """Each port booked by its number, with the row that holds it and the time of that row's last hand-back."""
-    st = c.store.state
-    return {int(x["port"]): (x["handler"], str(handler_row(st, x["handler"]).get("last_handback_ts")))
-            for x in st.get("listeners") or () if not x.get("purpose")}
+def _numbered(c: Coordinator, listeners: Iterable[Mapping]) -> dict[int, tuple[str, str]]:
+    """Each port of `listeners` booked by its number, with the row that holds it and the time of that row's last
+    hand-back. The state is read only when there is one."""
+    return {int(x["port"]): (x["handler"], str(handler_row(c.store.state, x["handler"]).get("last_handback_ts")))
+            for x in listeners if not x.get("purpose")}
 
 
-def sweep_ports(c: Coordinator) -> None:
-    """Give back each port booked by its number once no session of its row or of a helper of it is at work and nothing of
-    the pod listens on it, whether the row is open, held or set aside. A port is looked at once after its row's last
-    session ended, then every `PORT_LOOK_S` seconds while another row waits for it, one look at a time beside the pass
-    (`Coordinator.looking`). A pod that cannot be asked frees nothing."""
-    if c.looking or not (booked := _numbered(c)):
+def sweep_ports(c: Coordinator, listeners: Iterable[Mapping]) -> None:
+    """Give back each port of `listeners` booked by its number once no session of its row or of a helper of it is at work
+    and nothing of the pod listens on it, whether the row is open, held or set aside. A port is looked at once after its
+    row's last session ended, then every `PORT_LOOK_S` seconds while another row waits for it, one look at a time beside
+    the pass (`Coordinator.looking`). A pod that cannot be asked frees nothing."""
+    if c.looking or not (booked := _numbered(c, listeners)):
         return
-    waited = {p for w in LS.standing_waits(c.store.state).values() for p in w.ports}
+    waited = {p for w in LS.waits(c.store.state).values() for p in w.ports}
     due = {p: at for p, at in booked.items()
            if c.effects.due(f"port {p} {at}", 1, PORT_LOOK_S if p in waited else math.inf)
            and ended_sessions(c, at[0]) is not None}
@@ -710,7 +710,7 @@ def sweep_ports(c: Coordinator) -> None:
         if isinstance(free, str):
             c.log(f"  the pod could not be asked what listens on {', '.join(map(str, due))} ({free}): each stays booked")
             free = []
-        now = _numbered(c)
+        now = _numbered(c, c.store.state.get("listeners") or ())
         for p in free:                      # a session that began since the look may have put a listener there
             if now.get(p) == due[p] and ended_sessions(c, due[p][0]) is not None:
                 c.apply({"kind": "listener.release", "port": p})

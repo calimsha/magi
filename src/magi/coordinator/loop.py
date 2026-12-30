@@ -897,16 +897,18 @@ class Coordinator:
         secs = float({**D.COORDINATOR["inline_wall_seconds"], **own}.get(role, 0))
         return secs if secs > 0 else None
 
-    def reap_left(self) -> None:
+    def reap_left(self) -> list[dict]:
         """End the pod work the rows gave up (`reconcile.given_up`), one reap at a time beside the pass. A failed one is
-        sent again at each pass, `CUT_TRIES` times, then every `RECUT_S` seconds."""
+        sent again at each pass, `CUT_TRIES` times, then every `RECUT_S` seconds. Returns the port bookings that stay."""
         given = given_up(self.store, self.effects.works)
+        booked = self.store.state.get("listeners") or []
         # a port goes back once nothing of its row's work is left: no late callback reaches the row that books it next
-        for port in [int(x["port"]) for x in self.store.state.get("listeners") or [] if given.get(x["handler"]) == []]:
+        for port in [int(x["port"]) for x in booked if given.get(x["handler"]) == []]:
             self.apply({"kind": "listener.release", "port": port})
         workers = [w for ws in given.values() for w in ws if self.effects.due(w, CUT_TRIES, RECUT_S)]
         if workers and REAP not in self.effects.works:
             self._reap("its row gave it up", workers, lambda ex: ex.reap_owner(*workers))
+        return [x for x in booked if given.get(x["handler"]) != []]
 
     async def reap_start(self) -> None:
         """End the pod work nothing keeps, before the run contacts anything. Kept is that of working sessions, handlers
@@ -1004,8 +1006,7 @@ class Coordinator:
         """One pass: 'continue', or the end it gives the run. The first phase that ends the pass decides which. A
         session queued before a stop was read does not start (`run_worker`)."""
         self.steps.begin()
-        self.reap_left()                                # before a hold of the pass: the window's cut ends pod work too
-        ST.sweep_ports(self)                            # after it, which gives back the ports of the rows it is for
+        ST.sweep_ports(self, self.reap_left())          # before a hold of the pass: the window's cut ends pod work too
         held = await self._prepare()
         self.post_thread()                              # after the reload, before the gate phase: a held pass's too
         if held:
