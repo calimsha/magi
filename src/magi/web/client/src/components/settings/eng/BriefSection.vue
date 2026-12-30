@@ -61,7 +61,7 @@ function shown(m: BriefMark) {
   if (m.kind === 'scope') return { name: m.id || (m.lapsed ? 'What it names' : 'The engagement holds it'), to: entries.value.has(m.id) && { query: { sub: 'scope' } }, says: null }
   const at = settings.value.get(m.id)
   return m.kind === 'order'
-    ? { name: `Standing order ${m.id}`, to: `/e/${eng.type}/${eng.slug}/assistant`, says: m.value }
+    ? { name: `Standing order ${m.id}`, to: `/e/${eng.type}/${eng.slug}/notes#orders`, says: m.value }
     : {
         name: at?.row.control.label ?? m.id,
         to: at && { query: { sub: at.section }, hash: `#k-${m.id}` },

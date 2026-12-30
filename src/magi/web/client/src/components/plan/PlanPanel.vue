@@ -1,18 +1,14 @@
 <script setup lang="ts">
-// The planner's work in two lines, what is open and what waits, that open onto the whole. Under it stand the standing
-// orders in force and the operator's own actions on the plan.
+// The planner's work in two lines, what is open and what waits, that open onto the whole.
 import { ChevronRight } from '@lucide/vue'
 import { computed, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
-import Action from '@/components/action/Action.vue'
 import FacetCounts from '@/components/plan/FacetCounts.vue'
-import { notNow } from '@/lib/actions'
 import { engPath, get } from '@/lib/api'
-import { ago } from '@/lib/assistant'
 import { useEngagement } from '@/lib/engagement'
 import { capital, plural } from '@/lib/format'
 import { useResource } from '@/lib/live'
-import { countsWords, orderWords, startWords, steerCounts, type PlanRead } from '@/lib/plan'
+import { countsWords, startWords, steerCounts, type PlanRead } from '@/lib/plan'
 import { targetPath } from '@/lib/targets'
 import { word } from '@/lib/words'
 
@@ -26,8 +22,6 @@ const origins = computed(() =>
     .map(([o, n]) => `${word('facet-origin', o)} (${n})`)
     .join(', '),
 )
-const orders = computed(() => (p.value?.orders ?? []).filter((o) => o.status === 'active'))
-const lifted = computed(() => (p.value?.orders ?? []).length - orders.value.length)
 const steers = computed(() => (p.value?.steers.shown ?? []).filter((s) => s.standing === 'waiting' || s.standing === 'carried').slice(0, 4))
 const starts = computed(() => Object.entries(p.value?.starts ?? {}))
 const open = ref(false)
@@ -55,9 +49,6 @@ const waits = computed(() => {
   return parts.filter(Boolean).join(' · ') || 'Nothing waits for the planner.'
 })
 
-// ---- what the operator does here; what is not possible now says why
-const own = computed(() => Object.values(p.value?.a ?? {}).filter((x) => !Object.keys(x.on).length))
-const off = computed(() => own.value.filter((x) => !x.available))
 const HEAD = 'text-xs text-muted-foreground'
 const LINK = 'font-mono text-xs hover:text-primary'
 </script>
@@ -116,25 +107,6 @@ const LINK = 'font-mono text-xs hover:text-primary'
             <span class="text-muted-foreground">{{ s.by === 'operator' ? 'yours' : `the ${s.by}'s` }}, {{ s.row === '*' ? 'every target' : s.row }}, {{ word('steer', s.standing) }}</span>
           </li>
         </ul>
-      </div>
-    </div>
-
-    <div class="space-y-1.5 border-t border-border pt-2 pl-6">
-      <h2 :class="HEAD">Standing orders: {{ orders.length || 'none' }} in force<template v-if="lifted">, {{ lifted }} withdrawn</template></h2>
-      <ul v-if="orders.length" class="divide-y divide-border">
-        <li v-for="o in orders" :key="o.id" class="flex items-start gap-3 py-1.5">
-          <span class="min-w-0 flex-1 wrap-anywhere">
-            {{ o.text }} <span class="text-[13px] text-muted-foreground">{{ o.id }}, {{ orderWords(o) }}, {{ ago(o.ts) }}</span>
-          </span>
-          <Action v-if="p.a['order-withdraw'] && !notNow(p.a['order-withdraw'], 'order', o.id)" :action="p.a['order-withdraw']" :given="{ order: o.id }" @done="res.reload()">Withdraw</Action>
-        </li>
-      </ul>
-      <div v-if="own.length" class="flex flex-wrap items-center gap-1.5">
-        <Action v-for="x in own.filter((a) => a.available)" :key="x.slug" :action="x" :given="{}" @done="res.reload()" />
-        <details v-if="off.length" class="text-[13px] text-muted-foreground">
-          <summary class="cursor-pointer px-1 hover:text-foreground">Not possible now: {{ off.length }}</summary>
-          <p v-for="x in off" :key="x.slug" class="px-1">{{ x.label }}: {{ x.reason }}</p>
-        </details>
       </div>
     </div>
   </section>

@@ -36,7 +36,7 @@ from magi.state import (
 from magi.state import models as M
 from magi.state.views import access as by_account
 from magi.web import assistant, chain_graph
-from magi.web.tabs import findings, targets
+from magi.web.tabs import findings, planner, targets
 from magi.wrapperflags import POD_CAPS
 
 WORDS: dict[str, dict[str, str]] = json.loads((Path(web.__file__).parent / "words.json").read_text())
@@ -131,6 +131,7 @@ VOCABULARIES: dict[str, Iterable[str]] = {
                            for p in inspect.signature(getattr(PlannerTools, name)).parameters if p != "self"},
     "did": (*directives.DID, assistant.DID_UNNAMED),
     "did-many": (*directives.DID, assistant.DID_UNNAMED),
+    "decision-group": planner.GROUPS,
     "run-header": REST,
     "run-end": get_args(M.RunEndWhy),
     "goal-standing": get_args(goals.Standing),

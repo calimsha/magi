@@ -66,6 +66,8 @@ What waits for the operator's decision stands at its place in time. While such a
 
 Under an answer one line counts what the turn did and read, by the kind of its directives (`did` of its record), and opens onto the turn's directives, look-ups and records. Over the conversation stands the planner's status ([`sessions.md`](sessions.md#the-planners-session)), a fragment of its own that is drawn as text, never as markup.
 
+The Notes tab holds what the planner keeps beside the conversation. First come its decisions, a line each: its own records in the ledger, newest first, by the kind of what they did, with the target and the start of the reason it wrote. A line opens onto all the record holds. "Since you last looked" counts from a position that the browser keeps, so another browser has its own. Under them stand the standing orders, with their withdrawal, and the planner's picture, both folded and drawn as text. The counts of the plan are on the Targets tab.
+
 A card reads as the action it runs: its name and what it does as the registry words them, then the arguments its line shows, each by its name on the form, with the line folded under them. A directive that only the journal holds, under `shadow`, reads the same way; where the planner directs, the thread leaves such directives out.
 
 The record of a turn the operator's messages opened streams as `tool`, `proposal`, `directive` and `text` events, then `done`, or `error` when the record is gone. Each connection replays the record from its start.
@@ -74,7 +76,7 @@ A message sent is answered at once with its record. While it waits and no turn i
 
 An empty message is refused with 400. A message the planner cannot take, because its session is off or its role names no binding, is refused with 409. Approving and dismissing a card have a route each, and an approval sends only the card's identity ([`operator.md`](operator.md#proposals)).
 
-*In the code:* `web/api/console.py` (`thread_routes`, `line_routes`), `web/assistant.py` (`thread_model`, `thread_version`, `record_model`, `proposal_model`, `directive_model`, `send_message`, `answer_waiting`, `follow_message`, `approve_card`, `dismiss_card`), `web/console.py` (`run_typed`), `client/src/lib/assistant.ts`, `web/tabs/planner.py` (`frag_status`), `coordinator/directives.py` (`did`), `client/src/views/assistant/AssistantView.vue`.
+*In the code:* `web/api/console.py` (`thread_routes`, `line_routes`), `web/assistant.py` (`thread_model`, `thread_version`, `record_model`, `proposal_model`, `directive_model`, `send_message`, `answer_waiting`, `follow_message`, `approve_card`, `dismiss_card`), `web/console.py` (`run_typed`), `client/src/lib/assistant.ts`, `web/tabs/planner.py` (`frag_status`, `frag_picture`, `frag_decisions`), `coordinator/directives.py` (`did`), `client/src/views/assistant/` (`AssistantView.vue`, `NotesView.vue`).
 
 ## Actions
 
@@ -86,7 +88,7 @@ A control is drawn from the type of its value alone: a tick for a flag, a pick a
 
 An action is offered at a single kind of place, which the registry works out: the most specific thing its arguments name. A ruling stands on its facet, an answer on its gate's card, the word that turns a past decision round on that decision's line, the end of a session on the session at work, and the rest on the target. A ruling on a goal stands on that goal, and what is the whole engagement's, such as a new goal or a standing order, is on no target. A new command therefore appears where it belongs without a change of the client.
 
-A target's pane shows what it stands at, the cards of the gates that wait, then one row of buttons with the actions possible now. A button opens its form under the row, with what it does, when, and what takes it back, so that the form's own button is the confirmation; one form is open at a time. What is not possible now is one closed line, each action with the registry's reason. Its history, with the steers, starts, decisions and ids, is one closed fold at the end. The panes of a finding, a lead, a dead end, a host and a cleanup item have the same row. A list, the engagement's header and the standing orders open the form as a sheet.
+A target's pane shows what it stands at, the cards of the gates that wait, then one row of buttons with the actions possible now. A button opens its form under the row, with what it does, when, and what takes it back, so that the form's own button is the confirmation; one form is open at a time. What is not possible now is one closed line, each action with the registry's reason. Its history, with the steers, starts, decisions and ids, is one closed fold at the end. The panes of a finding, a lead, a dead end, a host and a cleanup item have the same row. A list, the engagement's header and the standing orders of the Notes tab open the form as a sheet.
 
 The Overview draws the same row for each session at work, for each goal and for the engagement whole. The header's Start and Stop run at once with no option, and the button beside them opens their options as a form. What can be done to the pod stands behind one button that says its state.
 

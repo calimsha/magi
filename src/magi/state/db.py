@@ -373,9 +373,9 @@ def _holds(text: str, seq: int, ts: str, kind: str, actor: str, payload: str) ->
     return text in str(e.get("scope_item") or "") or text in json.dumps(e)
 
 
-def _of(kinds: Collection[str] | None, scope_item: str | None) -> tuple[str, tuple]:
+def _of(kinds: Collection[str] | None, scope_item: str | None, actor: str | None = None) -> tuple[str, tuple]:
     """The conditions, and their arguments, that keep the events of `kinds` (None: every kind) recorded on
-    `scope_item` (None: wherever)."""
+    `scope_item` (None: wherever) by `actor` (None: whoever)."""
     q = ""
     args: tuple = ()
     if kinds is not None:
@@ -384,6 +384,9 @@ def _of(kinds: Collection[str] | None, scope_item: str | None) -> tuple[str, tup
     if scope_item is not None:
         q += " AND scope_item = ?"
         args += (scope_item,)
+    if actor is not None:
+        q += " AND actor = ?"
+        args += (actor,)
     return q, args
 
 
@@ -428,11 +431,11 @@ def events_after(conn: sqlite3.Connection, after: int, kinds: Collection[str] | 
 
 
 def newest(conn: sqlite3.Connection, kinds: Collection[str] | None, *, limit: int, before: int | None = None,
-           scope_item: str | None = None) -> list[dict]:
-    """One page of the log from its end, or from before position `before`: the last `limit` stored events
-    (`_page`), newest first. A full page says the log may hold more before its last event."""
-    narrowed, named = _of(kinds, scope_item)
-    q, args = (f"{_EVENT} WHERE 1", ()) if before is None else (f"{_EVENT} WHERE seq < ?", (before,))
+           scope_item: str | None = None, actor: str | None = None, after: int = 0) -> list[dict]:
+    """One page of the log from its end, or from before position `before`, down to position `after`: the last `limit`
+    stored events (`_page`), newest first. A full page says the log may hold more before its last event."""
+    narrowed, named = _of(kinds, scope_item, actor)
+    q, args = (f"{_EVENT} WHERE seq > ?", (after,)) if before is None else (f"{_EVENT} WHERE seq > ? AND seq < ?", (after, before))
     return _recorded(conn.execute(f"{q}{narrowed} ORDER BY seq DESC LIMIT ?", (*args, *named, _page(limit))).fetchall())
 
 

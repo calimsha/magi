@@ -974,9 +974,10 @@ An engagement has a page of its own with these tabs:
 | Tab | What it holds |
 |---|---|
 | **Overview** | the run, why it ended and its phase, what waits for you, the workers at work and the goals with what you can do to each, the worst findings, the newest journal lines |
-| **Targets** | under **Targets** the plan, the standing orders with their withdrawal, and each target with its state, stage, questions and commands; under **All hosts** the hosts of an inventory |
+| **Targets** | under **Targets** the plan and each target with its state, stage, questions and commands; under **All hosts** the hosts of an inventory |
 | **Findings** | findings, leads, dead ends and the report, each a list that opens beside itself |
 | **Planner** | where the run stands, the conversation with the planner, its cards and the gates that wait for you, and the input for messages and commands |
+| **Notes** | what the planner decided and why, by kind or since you last looked, the standing orders with their withdrawal, and what it wrote down for itself |
 | **Activity** | the live log, the sessions, the pod's jobs, the workers' calls, what the pod asked of the web where a gateway stands before it, and the raw events |
 | **Intel** | the paths into each goal, the credentials, where each account got in, was refused or was not tried, the artifacts and what the run still has to clean up |
 | **Settings** | the engagement's own settings, and whether the run has applied them |
@@ -995,7 +996,7 @@ A finding opens with its review, its proof and its write-up:
 
 The planner answers in its thread, and what it proposes waits on a card until you approve it:
 
-![The Planner tab with two standing orders and a proposal](images/planner.webp)
+![The Planner tab with where the run stands, a proposal and a gate that waits](images/planner.png)
 
 Under Intel a path into a goal opens into its links:
 

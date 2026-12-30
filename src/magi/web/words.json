@@ -597,7 +597,7 @@
     "lead": "Opened a lead",
     "rule": "Ruled on an open question",
     "rank": "Ranked the open questions",
-    "condition": "Named what would reopen a dead end",
+    "condition": "Said what reopens a dead end",
     "meets": "Reopened a dead end",
     "steer": "Told a worker",
     "interrupt": "Interrupted a worker",
@@ -612,6 +612,14 @@
     "card": "Put a change to you",
     "other": "Gave a direction"
   },
+  "decision-group": {
+    "plans": "Plans",
+    "order": "Order of work",
+    "told": "Told a worker",
+    "dead-ends": "Dead ends",
+    "goals": "Goals and questions",
+    "standing": "Standing orders"
+  },
   "did-many": {
     "keep": "Kept {n} plans",
     "amend": "Changed {n} plans",
@@ -621,7 +629,7 @@
     "lead": "Opened {n} leads",
     "rule": "Ruled on open questions {n} times",
     "rank": "Ranked the open questions {n} times",
-    "condition": "Named what would reopen {n} dead ends",
+    "condition": "Said what reopens {n} dead ends",
     "meets": "Reopened {n} dead ends",
     "steer": "Told {n} workers",
     "interrupt": "Interrupted {n} workers",

@@ -68,6 +68,7 @@ export const TAB: Record<string, { label: string; path: string; also?: string }[
   intel: [
     { label: 'Intel', path: '/intel' },
     { label: 'Planner', path: '/assistant' },
+    { label: 'Notes', path: '/notes' },
   ],
   settings: [{ label: 'Settings', path: '/settings' }],
 }

@@ -973,7 +973,7 @@ The pages speak the operator's language, while the ledger, the command line and 
 | Tries | attempts |
 | said not to apply | a waiting facet |
 | waiting for a condition | a dormant facet |
-| a question on a target (Planner tab) | a facet |
+| a question on a target (Targets tab) | a facet |
 | Claim confirmed, Claim not confirmed | a lead whose finding holds, and one a dead end or a try closed |
 | Reported by one session | a dead end that is still a claim |
 | reached, got closer, cannot work here | the attempt outcomes `achieved`, `advanced`, `structural` |

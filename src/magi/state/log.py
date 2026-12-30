@@ -48,11 +48,12 @@ class Log:
             after = page[-1]["seq"]
 
     def newest(self, kinds: Collection[str] | None, *, limit: int, before: int | None = None,
-               scope_item: str | None = None) -> list[dict]:
-        """The last `limit` events of `kinds` (None: every kind) before position `before` (None: the log's end), newest
-        first. `ValueError` for a `limit` outside 1 to `db.TAIL_MAX`."""
+               scope_item: str | None = None, actor: str | None = None, after: int = 0) -> list[dict]:
+        """The last `limit` events of `kinds` (None: every kind) that `actor` recorded (None: whoever), after position
+        `after` and before position `before` (None: the log's end), newest first. `ValueError` for a `limit` outside 1 to
+        `db.TAIL_MAX`."""
         with self._use() as conn:
-            return db.newest(conn, kinds, limit=limit, before=before, scope_item=scope_item)
+            return db.newest(conn, kinds, limit=limit, before=before, scope_item=scope_item, actor=actor, after=after)
 
     def backward(self, kinds: Collection[str] | None, *, before: int | None = None,
                  scope_item: str | None = None) -> Iterator[dict]:

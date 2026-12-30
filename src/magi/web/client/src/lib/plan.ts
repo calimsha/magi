@@ -1,6 +1,7 @@
 // The planner's work as the pages read it, and its words: the facets, their rulings and rank, the standing orders, the
 // steers and the starts of stages. GLOSSARY.md defines the terms.
 import type { ChipTone } from '@/components/ui/list'
+import type { Named } from './assistant'
 import type { Availability } from './types'
 import { word } from './words'
 
@@ -96,6 +97,24 @@ export interface StartRead {
   begins: boolean
   facets: string[]
   objective: string
+}
+
+/** A decision of the planner's in a line. */
+export interface DecisionRow {
+  seq: number
+  ts: string
+  did: string
+  row: string // the target it is on, '' for one on several or on the whole run
+  target: string
+  why: string // the start of the reason the planner wrote, '' where it gave none
+  says: Named[] // what it holds, whole
+}
+
+export interface DecisionsRead {
+  rows: DecisionRow[]
+  more: boolean
+  groups: string[] // the filters
+  new: number // how many since the position asked, a hundred at most
 }
 
 export interface PlanRead {

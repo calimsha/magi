@@ -1,12 +1,15 @@
-"""What the web pages read of the planner's work: the ranked facets and standing orders, and while a run is live the
-rows that await its reading and who produced each running start."""
+"""What the web pages read of the planner's work: the ranked facets and standing orders, while a run is live the rows
+that await its reading and who produced each running start, and on the Notes page what it decided and its picture."""
 import pytest
 from fixtures.heartbeat import live_heartbeat, worker_status
 from fixtures.plan_ledger import CENSUS, ROW, every_facet
-from fixtures.web import ENG, command, seeded_client
+from fixtures.web import ENG, HOSTILE_MARKUP, command, seeded_client
 
+from magi.coordinator import directives as DR
 from magi.state import EventStore
+from magi.state import kinds as K
 from magi.web.console import run_version
+from magi.web.tabs import planner as PN
 
 
 @pytest.fixture
@@ -46,3 +49,35 @@ def test_a_row_that_starts_or_stops_awaiting_the_planner_moves_the_run_on_the_st
     before = run_version(c.get(f"{ENG}/coordinator").json()["co"])
     live_heartbeat(d, "running", awaiting=[CENSUS])
     assert run_version(c.get(f"{ENG}/coordinator").json()["co"]) != before
+
+
+def test_every_kind_the_planner_decides_by_is_on_the_notes_page_under_a_word_for_what_it_did():
+    """A request holds an event that stands by itself once the run took it, and the picture has a place of its own."""
+    theirs = {k.name for k in K.TABLE if K.PLANNER in k.writers} - {"request", "picture.set"}
+    assert set(PN.DECIDED) == theirs and len(PN.DECIDED) == len(theirs)
+    shape = {"how": "keep", "gate_kind": "question"}
+    assert {DR.did({"kind": k, **shape}) for k in theirs} <= {*DR.DID}
+
+
+def test_what_the_planner_decided_is_listed_newest_first_with_its_own_reason_and_counted_since_the_last_look(plan):
+    """The operator's own order and steer are no decision of the planner's. What it wrote is given as it wrote it: the
+    page draws it as text."""
+    c, d, _ids = plan
+
+    def read(**q):
+        return c.get(f"{ENG}/frags/decisions", params=q).json()
+    before = read()["rows"][0]["seq"]
+    long = "Read what the API answers to a plain customer. " * 8
+    with EventStore(d) as s:
+        s.apply({"kind": "steer", "scope_item": ROW, "text": long}, actor="planner")
+        s.apply({"kind": "order.add", "text": "nothing at night"}, actor="operator")
+        s.apply({"kind": "order.add", "text": HOSTILE_MARKUP, "rows": []}, actor="planner")
+        s.apply({"kind": "picture.set", "text": "the export first", "started_at": 1}, actor="planner")
+    new = read(kind="new", since=before)
+    assert [(r["did"], r["row"], r["target"]) for r in new["rows"]] == [("order", "", ""), ("steer", ROW, ROW)]
+    assert (new["new"], new["more"], new["rows"][0]["why"]) == (2, False, HOSTILE_MARKUP)
+    assert new["rows"][1]["why"].endswith("…") and {"name": "text", "value": long} in new["rows"][1]["says"]
+    assert read(since=before)["new"] == 2 and read(kind="told")["rows"][0]["did"] == "steer"
+    first = read()["rows"]
+    assert [r["seq"] for r in read(before=first[0]["seq"])["rows"]] == [r["seq"] for r in first[1:]]
+    assert c.get(f"{ENG}/frags/picture").json()["picture"]["text"] == "the export first"
