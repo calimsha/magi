@@ -143,6 +143,7 @@ def test_a_declaration_of_one_row_and_facet_replays_as_recorded_and_a_ledger_wit
             assert s.state["goals_met"] == [held] and GL.goals_met(s.state) and s.verify()
             assert "MET by the planner citing 'root flag' on h1 at" in viewed(s, "debrief")
     with EventStore(tmp_path) as s:
+        s.apply({"kind": "goal.met", "id": _goal(s), "note": "read by hand"}, actor="operator")
         s.apply({"kind": "goal.set", "id": gid, "status": "open", "reason": "the flag was stale"}, actor="operator")
         attempt(s, "h1", "root flag", "achieved", actor=None, not_a_finding="the new flag read")
         s.apply({"kind": "goal.met", "id": gid, "results": [{"row": "h1", "facet": "root flag"}]}, actor="planner")
