@@ -369,8 +369,8 @@ def _access_refusal(store: EventStore, scope_item: str | None, blocked_on: str, 
     else:
         return None
     return (f"blocked_on asks for an access, and {said} — nothing was handed back: record what needs the access with "
-            "record_deadend, its `unless` saying what would bring it and its `facets` or `facet` what you worked "
-            "(rules/core.md §9), then call handback again without blocked_on: with the work that does without the "
+            "record_deadend, its `unless` saying what would bring it, `waits: client` when the client alone can give it, and "
+            "its `facets` or `facet` what you worked (rules/core.md §9), then call handback again without blocked_on: with the work that does without the "
             "access as next_objective, or with your coverage_verdict when none is left")
 
 

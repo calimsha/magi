@@ -1374,14 +1374,12 @@ class LedgerTools(Bodies):
         subjects = _subject_forms(kind, {GA.BUILD: build, GA.BURST: burst, GA.ENDPOINT: endpoint, GA.OBJECT: object},
                                   alone)
         if subjects and apart:
-            own = ", ".join(*apart.values())
+            own, step = ("; ".join(f"{name} {', '.join(values)}" for name, values in about.items()) for about in (apart, subjects))
             both = {"kind": kind, "host": host, "address": address, "tried": tried, "finding": finding}
-            asks = ((apart, {**both, "next_step": next_step, "cleanup": cleanup, "fixture": fixture}),
-                    (subjects, {**both, "next_step": f"{next_step} — but for {own}, which a gate of its own asks about",
-                                **subjects}))
+            asks = ((own, step, {"cleanup": cleanup, "fixture": fixture}), (step, own, subjects))
             return self.ctx.batch("gate_request", [
-                ("; ".join(f"{name} {', '.join(values)}" for name, values in about.items()), ask,
-                 partial(self.gate_request, **ask)) for about, ask in asks])
+                (about, ask := {**both, **named, "next_step": f"{next_step} — but for {rest}, which a gate of its own asks about"},
+                 partial(self.gate_request, **ask)) for about, rest, named in asks])
         # a credential's own guard rules its use: one the client gave is none of those refused
         if kind != _USE_GATE and (why := self.ctx.refused({"kind": kind, "ask": kind, "facts": subjects})):
             raise ToolRefused(why)

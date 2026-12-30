@@ -943,6 +943,7 @@ def test_g3_a_request_of_two_kinds_of_question_opens_a_gate_for_each_and_the_den
         assert (first["kind"], first["facts"]) == (gate, {name: item})
         assert (second["kind"], second["facts"]) == (kind, {subject: [value[subject]]})
         assert "take the step" in first["next_step"] and "take the step" in second["next_step"]
+        assert f"but for {subject} {value[subject]}, " in first["next_step"] and f"but for {name} {item}, " in second["next_step"]
         if by == "the policy":
             rig.passes()
         else:

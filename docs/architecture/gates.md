@@ -35,7 +35,7 @@ A worker asks with `gate_request`. The tool refuses `state-change-own` and `capa
 
 What a gate is about stands in its facts, never in the wording of its step. A worker's own step can name four **subjects**: a burst, a build of a public exploit by its CVE id, an endpoint and an object of the target. The ledger stores each in one form, and the guards, the search for an equal request and the gate policy compare those. A step that serves a finding rated high or critical can name it as `finding`, which matters in `auto` ([Unattended](#unattended)).
 
-A request can name such subjects beside the fixtures its change is on, or beside the artifact it removes. The tool then opens two gates, one for the fixtures or the removal and one for the subjects, each with the worker's step. Each is decided by its own rule, and the reply gives the answer of each. The kind of the request has to fit both: `state-change` for fixtures, `destructive` for a removal. Subjects beside a credential, whose kinds take none, or beside a crack's target are refused, and nothing opens.
+A request can name such subjects beside the fixtures its change is on, or beside the artifact it removes. The tool then opens two gates, one for the fixtures or the removal and one for the subjects, each with the worker's step and the name of what the other one asks about. Each is decided by its own rule, and the reply gives the answer of each. The kind of the request has to fit both: `state-change` for fixtures, `destructive` for a removal. Subjects beside a credential, whose kinds take none, or beside a crack's target are refused, and nothing opens.
 
 ### What a decision does
 
