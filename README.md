@@ -1,105 +1,130 @@
-# MAGI
+<p>
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/images/banner-light.svg">
+  <img src="docs/images/banner-dark.svg" alt="MAGI, an AI pentest harness. A run as a line: scan, lead, exploit, review, report. Before the exploit it asks: may I?" width="100%">
+</picture>
+</p>
 
-MAGI runs AI model sessions against the targets of a security assessment. The person who runs the assessment, the
-**operator**, writes down what may be tested and what the result should be. MAGI plans the work, runs the tools, asks
-before a risky step, has the findings reviewed, and writes the report.
+MAGI runs security tests with AI models. You give it a scope and a goal. It scans the targets, investigates what looks vulnerable, and writes a report. It asks you before risky steps.
 
-It is made for security testers who work on their own Linux machine and pay for their own model access. It handles
-flag hunts, pentests, external surfaces, red teams, source-code audits, OSINT and bug bounties. It is experimental, and
-it serves one operator.
+It covers pentests, external surfaces, red teams, source code audits, OSINT, bug bounties and CTF labs. It is experimental. It runs on your own Linux machine with your own API keys, which means the bill is yours too.
 
-## What it does alone, and what it asks
+<img src="docs/images/overview.webp" alt="The Overview of a run: two questions waiting, two sessions at work, the worst findings" width="100%">
 
-One assessment is an **engagement**: a directory with its scope, its record and its documents. When the operator starts
-a run, MAGI does the following without help:
+<sub>A run against an invented company.</sub>
 
-- For most kinds of work it first scans a host, lists the inputs of its web ports and sends them a few test values. No
-  model takes part in that.
-- It starts model sessions, called **workers**, that test one target each. Their commands run in the **pod**, a
-  container made for this engagement; what was taken from a target is opened beside it, in a container without a network.
-- It records every result in the engagement's **ledger**, a log that is only added to. A run that was stopped goes on
-  from there.
-- It has each finding judged by another model session, of a different model family than the author's. If there is none, it
-  asks.
-- It writes the documents, and a debrief that also says what was not tested.
+## Install
 
-It stops at a **gate** when a decision is not its own to take. A gate is a question about one step, such as a change on
-the target, the use of a credential it found, or a host outside the scope. How many of them reach the operator depends
-on the engagement's **mode**:
+You need:
 
-| Mode | Who answers the gates |
-|---|---|
-| `supervised` | the operator, wherever the rules for this kind of target leave the answer open |
-| `auto` | nobody: what would wait is mostly denied, and the run pauses at what only the operator can decide |
-| `ctf` | the harness approves most of them itself; for disposable labs only |
+- Linux on x86-64, with systemd
+- [Docker Engine](https://docs.docker.com/engine/install/). Docker Desktop does not work.
+- [uv](https://docs.astral.sh/uv/)
+- [Exegol](https://docs.exegol.com/workstation/install) with one image. MAGI runs its commands in Exegol containers.
+- About 200 GB of disk, as Exegol recommends
+- An API key from Anthropic, OpenAI, Mistral or OpenCode Go
 
-The operator can steer, hold or stop the work at any time, in the browser or on the command line.
+```bash
+git clone https://github.com/calimsha/magi.git
+cd magi
+./start.sh --build
+```
 
-![The Overview of an invented engagement: the run's state, two questions waiting, two sessions at work, the worst findings](docs/images/overview.webp)
+The first time, it creates `.env` and stops. Put your API key in that file and run it again:
 
-## Where it stops being safe
+```bash
+./start.sh --build
+```
 
-MAGI is for systems the operator is permitted to test. The scope is its only statement of that permission, and nobody
-checks that it is true.
+Open <http://127.0.0.1:8781> and log in with the `MAGI_WEB_TOKEN` from `.env`.
 
-Before a worker's command runs, MAGI reads the destinations it names and refuses one the scope excludes; one the scope
-does not mention is refused, or put to the operator, unless the settings or the `ctf` mode let it in (OSINT, which is to
-contact nothing, has no such check). No model decides a gate. This is **not a firewall**: a destination that is encoded,
-or computed while a program runs, is not seen. An engagement can set `pod.gateway: enforce`, and the pod's network then
-refuses what the scope does not open; without it nothing filters that network. The checks are built against a
-model's mistakes, not against a worker that sets out to get past them. Prompts and tool results go to the model's
-provider, with any secret the target gave away in them.
-
-[docs/security.md](docs/security.md) states every guarantee with its limits. Read it before the first engagement that is
-not a lab.
-
-## What it needs
-
-- **A Linux machine** on x86-64, with Docker Engine on the machine itself, systemd and
-  [`uv`](https://docs.astral.sh/uv/). Docker Desktop does not fit.
-- **[Exegol](https://exegol.com)**, whose wrapper creates the pods, with an image installed. MAGI takes the image `free`
-  unless `.env` or the engagement names another; the others need an Exegol subscription.
-- **Model access**: an API key of Anthropic, OpenAI, Mistral or OpenCode Go, a login made in MAGI's model container, or a
-  model server of your own network. Models of two families are needed for the review of findings to work as described,
-  and of three for the second review of a high one. [docs/models.md](docs/models.md) covers the choice and the cost.
-
-[docs/install.md](docs/install.md) goes from an empty machine to the web page and a tested model, and says how to update.
+MAGI starts without a model. Follow [step 6 of the installation guide](docs/install.md#6-name-a-model-and-test-it) to add two. Take them from different vendors, because one reviews the findings of the other.
 
 ## The first engagement
 
-This starts where the installation ends: the web UI is open and a model has passed its test.
+1. Under **Needs you**, press **New engagement**.
+2. Choose **Flag hunt** and **A lab**. Enter a name and the scope, for example `host 10.10.11.5`.
+3. If the lab needs a VPN, add its file now. MAGI reads it when it creates the container.
+4. Press **Create engagement**, then **Start**.
 
-**1. Create the engagement.** Open <http://127.0.0.1:8781>. Under **Needs you**, press **New engagement**. Pick **Flag
-hunt** and **A lab**, give it a name, and write the scope one entry a line, such as `host 10.10.11.5`. If the lab is
-reached through a VPN, add its file under **VPN config** now: it takes effect when the pod is created. **Create
-engagement** makes the directory and, unless you untick it, the pod.
+The **Overview** shows what MAGI is doing and what it needs from you. When the run ends, the documents are under **Findings**, **Report**.
 
-A lab runs in `ctf` mode unless you choose another: most gates are approved without you, and private hosts the target
-leads to join the scope. Choose `supervised` for anything that is not disposable.
+[docs/walkthrough.md](docs/walkthrough.md) describes a complete run.
 
-**2. Start it.** Press **Start** on the engagement's page. The **Overview** shows what waits for you, who is at work and
-what was found. When the run has closed out, the documents are under **Findings**, **Report**, and in
-`engagements/labs/<name>/`.
+## What happens in a run
 
-[docs/walkthrough.md](docs/walkthrough.md) follows a run in `supervised` mode step by step, with the questions it asks.
+1. MAGI scans the targets. It lists open ports and web inputs, and sends each input a few test values. No model is involved.
+2. It starts model sessions to test what the scans found. Each session works on one target, with a terminal in a container made for this engagement.
+3. Before a risky step, such as a mass delete or the use of a password it found, it holds the command back and asks you. Other work goes on.
+4. A model from another vendor reviews each finding. It can accept it, send it back or reject it.
+5. MAGI writes the report and a list of what it did not test.
 
-## Where to read next
+You can stop a run at any time and continue it later.
 
-| Document | What it answers |
+## Modes
+
+| Mode | Risky steps | Use it for |
+|---|---|---|
+| `supervised` | MAGI asks you | real targets |
+| `auto` | mostly refused; the run pauses when only you can decide | unattended runs |
+| `ctf` | mostly approved | labs you can throw away |
+
+Labs start in `ctf`, everything else in `supervised`.
+
+## Limits
+
+- Test only systems you have permission to test. MAGI cannot check that your scope is right.
+- MAGI does not recognize every risky step. Code catches bursts of requests, mass deletes, the first use of a password it found, and hosts outside the scope. For other changes on a target, the model has to ask.
+- MAGI reads each command before it runs and refuses hosts outside the scope. It does not see an address that is encoded, or computed while the command runs.
+- To block such traffic, set `pod.gateway: enforce` in the engagement. The gateway is tested with WireGuard and OpenVPN in a lab, not yet in a client network.
+- The output of the tools goes to your model provider, including passwords a target reveals. You can use a model server of your own instead.
+- Models make mistakes, including during review. Check the findings before you send the report to anyone.
+- MAGI is made for one user.
+- No benchmark results are published.
+
+[docs/security.md](docs/security.md) lists every guarantee and its limits. Read it before you test anything but a lab.
+
+## Questions
+
+**Why is it called MAGI?** After the MAGI in Neon Genesis Evangelion, three computers that decide by vote. The first version had three runners, and each got one of their names. One runner is left. The name stayed.
+
+**Does it replace a pentester?** No. You write the scope, answer its questions and check its findings. That only works if you could do the test yourself.
+
+**Can I trust the findings?** Not blindly. In an early version, two findings passed review and then failed against the running application. Today a model from another vendor reviews them, because models from the same vendor share blind spots. High and critical findings get a second review if you have a third vendor. The last check is still yours.
+
+**Why not one agent with a shell?** That is the obvious design, and it needs far less code. It also leaves one model to decide what is in scope, what runs next and when it is done. In MAGI, code decides that, or you do. Models get a fixed set of tools. They can ask for more, but they cannot approve their own request.
+
+**Why do the scans run without a model?** A model can run nmap. You then pay it to wait, and the scan is lost if its session ends early. Starting a scan and waiting for it takes no judgement, so code does it.
+
+**Why read commands instead of using a firewall?** A firewall is the tidy answer, but it only sees addresses, and one address often serves several customers. MAGI reads what a command is about to contact, so it can decide by name and say why it refuses. It misses what the command does not say. That is what the gateway is for.
+
+**What if a model refuses?** MAGI gives that target to a model from another vendor. If there is none, it asks you.
+
+**What does it cost?** That depends on the models and the targets. One day with an early version came to about $680 at list price, most of it on one model. Now you choose a model for each role, so most of the work can go to a cheap one. There is no spending limit by default, so set one.
+
+**Is the code written by AI?** Mostly, with coding agents. My part is to understand what it does, look at how it fails, and decide which claims I make about it.
+
+The [decision records](docs/adr/README.md) explain the design in detail.
+
+## Documentation
+
+| Document | Contents |
 |---|---|
-| [docs/install.md](docs/install.md) | what the machine needs, installing, updating, going back, and what goes wrong |
-| [docs/overview.md](docs/overview.md) | how a run works, and what the settings do |
-| [docs/operating.md](docs/operating.md) | the daily work: commands, gates, reading a run, troubleshooting |
-| [docs/engagement-files.md](docs/engagement-files.md) | scope, VPN, test accounts, and where the files are |
-| [docs/models.md](docs/models.md) | models, roles, credentials and cost |
-| [docs/provisioning.md](docs/provisioning.md) | tools the pod's image lacks |
-| [docs/security.md](docs/security.md) | each guarantee and where it stops |
-| [docs/architecture.md](docs/architecture.md) | how it is built, for a reader of the code |
-| [GLOSSARY.md](GLOSSARY.md) | the terms |
+| [install.md](docs/install.md) | Installation, updates, common problems |
+| [walkthrough.md](docs/walkthrough.md) | One run from start to finish |
+| [operating.md](docs/operating.md) | Daily use, commands, troubleshooting |
+| [engagement-files.md](docs/engagement-files.md) | Scope, VPN, test accounts |
+| [models.md](docs/models.md) | Models, roles, cost |
+| [provisioning.md](docs/provisioning.md) | Extra tools for the containers |
+| [overview.md](docs/overview.md) | How a run works |
+| [security.md](docs/security.md) | Guarantees and limits |
+| [architecture.md](docs/architecture.md) | How it is built |
+| [GLOSSARY.md](GLOSSARY.md) | Terms |
 
-## Status
+## Contributing
 
-One person maintains MAGI, without a promise of support. Issues are welcome; open one before a pull request, so that the
-change is agreed first. [CONTRIBUTING.md](CONTRIBUTING.md) says what helps, and what may never stand in one. Report a
-vulnerability in private, as [SECURITY.md](SECURITY.md) describes. The code is under the [GNU Affero General Public
-License, version 3 or later](LICENSE), and [NOTICE](NOTICE) lists the works the method texts refer to.
+I maintain MAGI alone, so support comes when I have time and not before. Open an issue before you send a pull request, see [CONTRIBUTING.md](CONTRIBUTING.md). Report vulnerabilities in private, see [SECURITY.md](SECURITY.md).
+
+## License
+
+[AGPL-3.0-or-later](LICENSE). [NOTICE](NOTICE) lists the works the method texts refer to.
