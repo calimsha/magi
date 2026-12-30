@@ -594,7 +594,7 @@ async def _locked(rt: Any, eng_dir: Path, store: EventStore, cause: Wake | Said,
         return Turned()
     came = _Came()
     hops: list[dict[str, Any]] = []
-    walk = ChainWalk(capacity, ROLE, hops.append)
+    walk = ChainWalk(capacity, ROLE, hops.append, on=read.at.binding if read.at.session_id else None)
     late = ""
     got: tuple[str, str] | None = None
     try:
@@ -651,6 +651,7 @@ async def _locked(rt: Any, eng_dir: Path, store: EventStore, cause: Wake | Said,
                     if b not in came.opened:    # it failed before its backend opened: under the stop, it is stopped
                         halted()
                     raise
+            capacity.reserve(b)
             try:
                 try:
                     sid, r = await one(read.at.session_id if b == read.at.binding and not came.lost else None)
@@ -667,6 +668,7 @@ async def _locked(rt: Any, eng_dir: Path, store: EventStore, cause: Wake | Said,
                 walk.capacity.provider_failed(b, Ending.ERROR, str(e)[:200])
                 return Failed(Ending.ERROR, None, why=str(e)[:200])
             finally:
+                capacity.release(b)
                 came.tool_calls += ctx.tally.calls
                 came.tool_refusals += sum(ctx.tally.refused.values())
             if (unanswered := non_answer(ROLE, b, r)) is not None:

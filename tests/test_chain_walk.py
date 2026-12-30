@@ -1,17 +1,29 @@
-"""`ChainWalk.run`: when it asks whether a session may start, which endings move a scout's or a helper's work on, and
-what keeps close-out's reporter from starting."""
+"""`ChainWalk.run`: when it asks whether a session may start, which endings move a scout's or a helper's work on, what
+keeps close-out's reporter from starting, and how the rows of one pass spread over a chain whose providers are capped."""
 import asyncio
 from datetime import UTC, datetime, timedelta
 from typing import get_args
 
 import pytest
-from fixtures.coordinator import CFG, FakeRuntime, calls_of, coordinator, handback, lab
+from fixtures.coordinator import (
+    CFG,
+    FakeRuntime,
+    calls_of,
+    coordinator,
+    decide,
+    handback,
+    hold_target,
+    lab,
+    own_cfg,
+)
 from fixtures.coordinator_gates import _spend
 from fixtures.engyaml import amend_engagement
 from fixtures.ledger_seed import seed
+from fixtures.wait import eventually
 
 from magi.coordinator import admission as AD
 from magi.coordinator import closeout as CO
+from magi.coordinator import helpers as H
 from magi.coordinator.capacity import Capacity
 from magi.coordinator.chain import ChainWalk, Failed, ended
 from magi.engagement.deliverables import deliverable_set
@@ -97,3 +109,63 @@ def test_close_outs_reporter_is_kept_from_starting_by_the_stop_alone(tmp_path, m
     author, why, _, _ = asyncio.run(write())
     c.close()
     assert (len(calls_of(rt, "reporter")), author, why) == ((1, "sonnet", None) if starts else (0, None, CO.STOPPED))
+
+
+ROWS = ("10.0.0.5", "10.0.0.6", "10.0.0.7")
+
+
+def _capped_rows(tmp_path, fallback: list[str], script, **mistral):
+    """A coordinator over ROWS with a place for each, whose handlers and cve helpers run on `glm`, then `fallback`, and
+    whose provider `mistral` is declared as given; and its runtime."""
+    d = lab(tmp_path, hosts=ROWS, budgets={"max_concurrent_handlers": len(ROWS)})
+    seed(d, *ROWS).close()
+    rt = FakeRuntime(script)
+    cfg = own_cfg(rt)
+    for role in ("handler", "cve"):
+        cfg["roles"][role] = {"binding": "glm", "fallback": fallback}
+    cfg["runtime"]["providers"] = {"mistral": mistral}
+    return coordinator(d, rt), rt
+
+
+@pytest.mark.parametrize(("fallback", "mistral", "on"), [
+    (["mistral-large", "opus"], {"rate_limit": "model", "max_sessions": 1}, ["glm", "mistral-large", "opus"]),
+    (["mistral-large", "opus"], {"rate_limit": "account", "max_sessions": 2}, ["glm", "glm", "opus"]),
+    ([], {"max_sessions": 1}, ["glm", "glm", "glm"]),                # a single provider: it leaves no row without a session
+    (["mistral-large", "opus"], {}, ["glm", "glm", "glm"]),          # unset
+], ids=["by model", "by account", "one provider", "unset"])
+def test_the_rows_that_start_in_one_pass_spread_over_the_chain(tmp_path, fallback, mistral, on):
+    """Each start counts before the next one's pick. A chain whose every binding is full still has one for a helper."""
+    c, rt = _capped_rows(tmp_path, fallback, lambda role, call: handback("done"), **mistral)
+    holds = [hold_target(rt, si) for si in ROWS]
+
+    async def one_pass() -> None:
+        await c.tick()
+        await eventually(lambda: len(rt.calls) == len(ROWS))
+        assert H.refusal(c, ROWS[0], "cve") is None
+        for held in holds:
+            held.set()
+        await asyncio.gather(*c.workers.values())
+    asyncio.run(one_pass())
+    c.close()
+    assert calls_of(rt, "handler", "binding") == on
+
+
+def test_a_session_that_goes_on_after_its_gate_stays_on_its_binding_though_that_is_full(tmp_path):
+    parked = {"status": "parked", "gate": ("state-change", "write marker")}
+    c, rt = _capped_rows(tmp_path, ["opus"], lambda role, call: handback("done") if call["resume"] else parked,
+                         max_sessions=1)
+    first, others = ROWS[0], [hold_target(rt, si) for si in ROWS[1:]]
+
+    async def passes() -> None:
+        await c.tick()
+        await eventually(lambda: len(rt.calls) == len(ROWS) and first not in c.running)
+        c.capacity.reserve("glm")                       # another session took the place it left
+        decide(c.store, first, "approved")
+        await c.tick()
+        await eventually(lambda: len(rt.calls) > len(ROWS))
+        for held in others:
+            held.set()
+        await asyncio.gather(*c.workers.values())
+    asyncio.run(passes())
+    c.close()
+    assert [(x["binding"], bool(x["resume"])) for x in rt.calls if x["scope_item"] == first] == [("glm", False), ("glm", True)]

@@ -132,7 +132,7 @@ Ending a job may fail. The coordinator tries again at each pass, ten times, and 
 
 A role's chain is its `binding` followed by its `fallback` list. A handler, a scout or a helper can also name another chain for a class of stage, under `by_class`: a revise stage is of class `review`, a CVE stage of class `cve`, a stage with a recon or the OSINT skill of class `recon`, any other `exploit`. The planner, the reviewers and the reporter have one chain for all they do. On a repository and its surfaces every stage is of class `audit` once the role has a chain for it. An engagement that sets a role's `binding` or `fallback` for itself drops that role's `by_class`: its own chain then serves every class.
 
-A pick takes the first binding of the chain that can be used. It leaves out those this work has passed over, those a conformance check has taken out ([Binding health](#binding-health)), those that lack something the role needs (a screen helper needs images), and, for a review, the authors' families. Bindings whose provider is cooling down are left out too, unless no other remains.
+A pick takes the first binding of the chain that can be used. It leaves out those this work has passed over, those a conformance check has taken out ([Binding health](#binding-health)), those that lack something the role needs (a screen helper needs images), and, for a review, the authors' families. Bindings whose provider is cooling down or full ([Full providers](#full-providers)) are left out too, unless no other remains. Then the first full one is taken, and a cooling one only when none is full.
 
 What makes the work move on differs by role:
 
@@ -166,6 +166,16 @@ When a provider or a runner fails, its bindings are left out of the picks for a 
 A cool-down starts when a session ends for that cause. An error text the harness does not recognise starts none. A second failure can lengthen a cool-down and never shortens it. Those of providers and models are saved with the runner, so `magi web` and a later run honour them. The System page and `magi runtime cooldowns` list them, and the operator can end one from either, during a run too.
 
 *In the code:* `runtime/ending.py` (`provider_cause`), `coordinator/capacity.py` (`Capacity.provider_failed`), `runtime/health.py`, `runtime/provider_errors.py`, `commands/host.py` (`_end_cooldown`).
+
+## Full providers
+
+The operator can say how many sessions of a run a provider takes at once, with `runtime.providers.<provider>.max_sessions`. Without it there is no limit. The sessions of all bindings that spend one allowance count together: those of one model where the provider limits each model apart, else those of the whole provider. Sessions of every role count, a turn of the planner and a heal probe among them, each from its start to its end. A session counts before the next one is picked, so the rows that start in one pass spread over the chain.
+
+A full binding is passed over by the picks, those of a stuck escalation included, and is free again once one of its sessions ends. It has not failed, so nothing is saved with the runner and no cool-down is listed. The limit delays no work, because a chain with no free binding still gives one.
+
+A conversation does not move for it. A handler's start that goes on with what is in course and the planner's next turn stay on the binding of their session, full or not, so a provider can run more sessions than its number. A handler's start that begins a stage picks as any other does. Each run counts its own sessions, and does not see those of another run or another program on the same account.
+
+*In the code:* `coordinator/capacity.py` (`Capacity.full`, `Capacity.pick`), `runtime/health.py` (`limited_model`, `declared`).
 
 ## Binding health
 

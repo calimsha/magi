@@ -18,6 +18,7 @@ import time
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
+from typing import Any
 
 from magi.clock import parse_stamp, utc_precise
 from magi.config import defaults as D
@@ -219,13 +220,17 @@ def provider_bindings(cfg: dict, provider: str) -> set[str]:
     return {b for b in (cfg.get("bindings") or {}) if provider_of(cfg, b) == provider}
 
 
+def declared(cfg: dict, binding: str, key: str) -> Any:
+    """`runtime.providers.<provider>.<key>` of the provider of `binding`, or its default."""
+    provider = ((cfg.get("runtime") or {}).get("providers") or {}).get(provider_of(cfg, binding))
+    return D.pick(provider, D.PROVIDER, key)
+
+
 def limited_model(cfg: dict, binding: str) -> str:
-    """The model whose own allowance a rate limit on `binding` spends, "" when the provider's models share the account's
-    (`runtime.providers.<provider>.rate_limit`)."""
+    """The model whose own allowance a rate limit on `binding` spends, "" when the provider's models share the
+    account's."""
     model = _model(cfg, binding) or ""
-    provider, slash, _id = model.partition("/")
-    declared = ((cfg.get("runtime") or {}).get("providers") or {}).get(provider)
-    return model if slash and D.pick(declared, D.PROVIDER, "rate_limit") == "model" else ""
+    return model if "/" in model and declared(cfg, binding, "rate_limit") == "model" else ""
 
 
 @dataclass(frozen=True)

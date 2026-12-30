@@ -300,7 +300,7 @@ def _record(c: Coordinator, si: str, s: LN.Start, at: CH.Cursor) -> bool:
         c.log(f"  {si}: stage needs a screen — the handler on {binding} delegates it to a screen helper")
     if s.escalate and not escalated:
         c.log(f"  {si}: stuck escalation waiting — no binding of {', '.join(P.escalation(c.cfg, 'handler'))} is "
-              f"usable now (cooling, failed conform or refused); this session runs on {binding}")
+              f"usable now (full, cooling, failed conform or refused); this session runs on {binding}")
     return True
 
 

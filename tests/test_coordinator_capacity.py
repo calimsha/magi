@@ -1,4 +1,6 @@
-"""Capacity: a provider's cool-down by cause, and the bindings a role's needs pass over."""
+"""Capacity: a provider's cool-down by cause, the sessions a provider may run at once, and the bindings a role's needs
+pass over."""
+import copy
 import time
 
 import pytest
@@ -12,7 +14,7 @@ from fixtures.coordinator import (
 )
 
 from magi.coordinator import policy as P
-from magi.coordinator.capacity import COOLDOWN_S
+from magi.coordinator.capacity import COOLDOWN_S, Capacity
 from magi.runtime.ending import CoolCause, Ending
 
 
@@ -49,6 +51,58 @@ def test_a_rate_limit_that_asks_for_longer_than_any_window_cools_its_provider_a_
     assert weekly is not None and abs(weekly.until - now - 160 * 3600) < 5
     odd = c.capacity.provider_failed("glm", Ending.RATE_LIMITED, f"429 Too Many Requests; {asked}")
     assert odd is not None and abs(odd.until - now - week) < 5
+
+
+def _capped(log: list[str] | None = None, **providers: dict) -> Capacity:
+    """A capacity over the frozen configuration with `providers` declared, a `_` of a name standing for its `-`."""
+    cfg = copy.deepcopy(CFG)
+    cfg["runtime"]["providers"] = {name.replace("_", "-"): p for name, p in providers.items()}
+    return Capacity(cfg, (log if log is not None else []).append)
+
+
+def _takes(cap: Capacity, role: str, **kw) -> tuple[str, str] | None:
+    """The binding `cap` picks for `role`, and how the log names the pick."""
+    bc = cap.pick(role, **kw)
+    return bc and (bc.name, bc.reason)
+
+
+@pytest.mark.parametrize(("rate_limit", "beside"), [("model", ("ds-flash", "primary")), ("account", ("glm", "fallback")),
+                                                    (None, ("glm", "fallback"))])
+def test_a_provider_takes_the_sessions_it_is_allowed_and_the_next_binding_the_rest_until_one_ends(rate_limit, beside):
+    """The two bindings of one model count together, and another model of the provider only where the account's
+    allowance is shared. A full binding is in no list of cool-downs."""
+    cap = _capped(opencode_go={"max_sessions": 2} | ({"rate_limit": rate_limit} if rate_limit else {}))
+    cap.reserve("ds-flash")
+    assert _takes(cap, "scout") == ("ds-flash", "primary")
+    cap.reserve("ds-go")
+    assert _takes(cap, "scout") == ("glm", "fallback")
+    assert cap.avoid() == set() and cap.cooling_notices() == []
+    cap.release("ds-go")
+    assert _takes(cap, "scout") == ("ds-flash", "primary")
+    cap.reserve("glm-oc")
+    assert _takes(cap, "scout") == beside
+
+
+def test_where_no_binding_is_free_the_first_full_one_is_taken_before_any_that_cools_and_the_log_says_so_once():
+    log: list[str] = []
+    cap = _capped(log, mistral={"rate_limit": "model", "max_sessions": 1}, anthropic={"max_sessions": 1})
+    for b in ("glm", "mistral-large", "opus"):                          # the whole chain of a cve helper
+        cap.reserve(b)
+    assert [_takes(cap, "cve") for _ in range(2)] == [("glm", "primary (full)")] * 2
+    assert len([x for x in log if "used anyway" in x and "glm" in x]) == 1
+    cap.provider_failed("glm", Ending.RATE_LIMITED, "429")
+    assert _takes(cap, "cve") == ("mistral-large", "fallback (full)")
+    cap.provider_failed("mistral-large", Ending.ERROR, "503")           # the provider, both its models
+    assert _takes(cap, "cve") == ("opus", "fallback (full)")
+    cap.provider_failed("opus", Ending.ERROR, "503")
+    assert _takes(cap, "cve") == ("glm", "primary (cooling down)")
+
+
+def test_a_stuck_rows_escalation_passes_over_a_full_binding():
+    cap = _capped(anthropic={"max_sessions": 1})
+    assert _takes(cap, "handler", stuck=True) == ("opus", "stuck-escalation")
+    cap.reserve("sonnet")
+    assert _takes(cap, "handler", stuck=True) == ("glm", "primary")
 
 
 def _picked(cfg: dict, role: str, **kw) -> str | None:

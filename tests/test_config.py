@@ -113,6 +113,11 @@ def test_a_provider_is_declared_by_its_name_with_whose_allowance_its_rate_limit_
         "opencode-go/deepseek-v4.1-flash", "opencode-go/deepseek-v4.1-flash", "opencode-go/glm-5.3", "", ""]
     cfg["runtime"]["providers"] = {"opencode-go": {"rate_limit": "per-model"}}
     assert [names_key(p, "runtime.providers.opencode-go.rate_limit", "per-model") for p in problems(cfg)] == [True]
+    for refused in (0, 2.5, "6"):
+        cfg["runtime"]["providers"] = {"opencode-go": {"max_sessions": refused}}
+        assert [p.split(":")[0] for p in problems(cfg)] == ["runtime.providers.opencode-go.max_sessions"], refused
+    cfg["runtime"]["providers"] = {"opencode-go": {"max_sessions": 1}, "mistral": {"max_sessions": None}}
+    assert problems(cfg) == []
     cfg["runtime"]["providers"] = {"opencode-go/glm-5.3": {"rate_limit": "model"}}
     assert [names_key(p, "runtime.providers", "opencode-go/glm-5.3") for p in problems(cfg)] == [True]
 
