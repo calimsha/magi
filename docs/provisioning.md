@@ -51,7 +51,7 @@ A worker can ask for three things:
 Debian packages installed in a running pod are also added to the list in My-Resources, so that new pods get them too.
 The outcome of the gate says when that failed.
 
-The operator decides with the Approve or Deny button of the web UI, with a typed `/approve`, or with `magi approve` on
+The operator decides with the Install or Refuse button of the web UI, with a typed `/approve`, or with `magi approve` on
 the host. With `roe.installs: auto` in `engagement.yaml` nobody is asked: every request is approved and logged. The
 default is `gate`, and no shipped owner changes it.
 

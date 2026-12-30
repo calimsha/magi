@@ -185,7 +185,7 @@ def _asks(s: EventStore) -> None:
 def _posted(d: Path, g: dict, seq: int, cards: list[dict]) -> None:
     TH.post(d, "gate", g["next_step"], seq=seq, target=g["handler"], kind=g["kind"], ask=g.get("ask"), proposals=cards,
             options=g.get("options") if cards else None, covers=GA.shown(g) if cards else None,
-            note=None if cards else "it reads as holding a secret: decide it in Needs you")
+            note=None if cards else "it reads as holding a secret")
 
 
 def _turn(d: Path, i: int, cause: str, **fields) -> dict:

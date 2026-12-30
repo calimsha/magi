@@ -3,7 +3,7 @@ then decides that opening of that ledger alone."""
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping
-from typing import Any
+from typing import Any, Literal
 
 from magi.state import EventStore
 from magi.state import gate_ask as GA
@@ -13,9 +13,17 @@ from magi.state.store import Head
 from magi.state.text import short_name
 
 
+def _asker(g: Mapping[str, Any], actor: str) -> Literal["planner", "worker", "run"]:
+    """Who asks what gate `g`, opened by `actor`, asks. What a blocked hand-back lacks is asked by its worker."""
+    if actor == "planner":
+        return "planner"
+    return "worker" if actor.startswith("worker:") or (GT.blocked_ask(g) and g["handler"] != "coordinator") else "run"
+
+
 def _answered(store: EventStore, pending: Iterable[Mapping[str, Any]]) -> dict[tuple[str, str], str]:
-    """By gate identity, the operator's decision that waits for a pass: the option's label, else the status it records.
-    Of several requests that still stand the oldest counts: the next pass applies it, and the later ones lapse."""
+    """By gate identity, the operator's decision that waits for a pass: his text where the answer takes one, else the
+    answer's label. Of several requests that still stand the oldest counts: the next pass applies it, and the later ones
+    lapse."""
     gates = {GT.identity(g): g for g in pending}
     head = Head(store.log, store.projected)
     out: dict[tuple[str, str], str] = {}
@@ -24,22 +32,25 @@ def _answered(store: EventStore, pending: Iterable[Mapping[str, Any]]) -> dict[t
             continue
         for kind, *of in RQ.names(r):
             if kind == "gate" and (g := gates.get((of[0], of[1]))) is not None:
-                picked = GA.option(g, ev.get("choice"))
-                out.setdefault(GT.identity(g), picked["label"] if picked else str(ev["status"]))
+                picked = GA.option(g, ev.get("choice")) or next(a for a in GA.answers(g) if a["status"] == ev["status"])
+                out.setdefault(GT.identity(g), ev["note"] if picked.get("note") else picked["label"])
     return out
 
 
 def pending_gates(store: EventStore, st: dict[str, Any],
                   waits: Callable[[Mapping[str, Any]], bool]) -> list[dict[str, Any]]:
-    """The pending gates of `store`'s ledger; `st` is the snapshot their handler rows (`ctx`) are read from. `waits`:
-    the operator decides it, not the gate policy. `answered`: his decision that waits for a pass, None for none."""
+    """The pending gates of `store`'s ledger; `st` is the snapshot their handler rows (`ctx`) are read from. `text`: the
+    step as the operator reads it. `waits`: the operator decides it, not the gate policy. `answered`: his decision that
+    waits for a pass, None for none."""
     with store.pinned():
         opened = GT.opened(store)
         if not opened:
             return []
         handlers = {h["scope_item"]: h for h in st["handlers"]}
         answered = _answered(store, [g for g, _ in opened])
-        return [{**g, "name": short_name(g["next_step"]), "opening": at, "ledger": store.ledger_id, "ctx": handlers.get(g["handler"]),
+        actors = {e["seq"]: e["actor"] for e in store.log.events_at(at for _, at in opened)}
+        return [{**g, "text": (text := GT.asked_text(g["next_step"])), "name": short_name(text), "asker": _asker(g, actors[at]),
+                 "opening": at, "ledger": store.ledger_id, "ctx": handlers.get(g["handler"]),
                  "waits": waits(g), "answered": answered.get(GT.identity(g)), "covers": GA.shown(g),
                  "answers": GA.answers(g)}
                 for g, at in opened]

@@ -5,12 +5,15 @@ while the operator or a writer has it open, and when an unchanged thread is answ
 import threading
 
 import pytest
+from fixtures.engyaml import amend_engagement
 from fixtures.heartbeat import held_turn
 from fixtures.planner_thread import SI
-from fixtures.web import ENG, HOSTILE_MARKUP, in_shadow, saved_anew, seeded_client, stream_events
+from fixtures.web import ENG, HOSTILE_MARKUP, command, in_shadow, saved_anew, seeded_client, stream_events
 
 from magi.config.paths import harness_path
 from magi.engagement import threads as TH
+from magi.state import EventStore
+from magi.state import gates as GT
 
 THREAD = f"{ENG}/threads/{TH.PLANNER}"
 STEP = "write marker"
@@ -19,8 +22,10 @@ COVERS = [{"label": "Covers", "value": "a write on 10.0.0.5 that names no path, 
 
 @pytest.fixture
 def web(tmp_path):
-    """(the signed-in client, the engagement directory) of `seed_engagement`'s lab."""
+    """(the signed-in client, the engagement directory) of `seed_engagement`'s lab, in the mode that leaves a worker's
+    step to the operator."""
     c, _root, d = seeded_client(tmp_path, browser=True)
+    amend_engagement(d, mode="supervised")
     with c:
         yield c, d
 
@@ -36,6 +41,14 @@ def _ask(d, seq: int, step: str = STEP, *, decided: str = "") -> dict:
     if decided:
         TH.settle_posting(d, seq, decided)
     return rec
+
+
+def _pending(d, step: str = STEP) -> dict:
+    """The posting of the gate of `step`, pending in the ledger."""
+    with EventStore(d) as st:
+        st.apply({"kind": "gate.open", "scope_item": SI, "gate_kind": "state-change", "next_step": step})
+        [at] = [at for g, at in GT.opened(st) if g["next_step"] == step]
+    return _ask(d, at, step)
 
 
 def _turn(d, text: str = "Read and noted.", **fields) -> dict:
@@ -108,8 +121,8 @@ def test_what_waits_for_nobody_between_two_messages_is_one_line_and_a_card_that_
     _turn(d)
     allowed = _ask(d, 1, "read the export", decided="approved")
     TH.post(d, "change", "Standing order O-1 recorded: no scan at night", seq=2, change="order")
-    waits = _ask(d, 3)
-    after = _turn(d, gates=[3])
+    waits = _pending(d)
+    after = _turn(d, gates=[waits["seq"]])
     ran, _result = TH.record_command(d, "/hold shop.example.com", "held", ok=True, proposal="planner:a:b")
     typed, _result = TH.record_command(d, "/status", "running", ok=True)
     alone = _turn(d)
@@ -120,7 +133,7 @@ def test_what_waits_for_nobody_between_two_messages_is_one_line_and_a_card_that_
     assert (card["id"], card["asks"], command["id"]) == (waits["id"], True, typed["id"])
     assert [x["id"] for x in later["lines"]] == [after["id"], ran["id"]] and (last["role"], last["id"]) == ("worked", alone["id"])
     assert _read(c, before=waits["id"])["messages"][0]["id"] == waits["id"]
-    TH.settle_posting(d, 3, "denied")
+    TH.settle_posting(d, waits["seq"], "denied")
     page = _read(c, before=waits["id"])
     assert (page["earlier"], page["messages"][0]["id"], len(page["messages"][0]["lines"])) == (1, first["id"], 6)
 
@@ -167,7 +180,7 @@ def test_decided_asks_of_one_step_are_one_line_and_a_pending_one_is_never_folded
     old = [_ask(d, 1, decided="denied"), _ask(d, 2, decided="closed")]
     other = _ask(d, 3, "delete marker", decided="approved")
     last = _ask(d, 4, decided="asked again")
-    pending = _ask(d, 5)
+    pending = _pending(d)
     fold, whole = _read(c)["messages"]
     lines = [*fold["lines"], whole]
     assert [(m["id"], m["whole"], [(r["id"], r["decided"]) for r in m["repeats"]]) for m in lines] == [
@@ -180,24 +193,20 @@ def test_decided_asks_of_one_step_are_one_line_and_a_pending_one_is_never_folded
 
 
 def test_a_turn_that_read_a_pending_ask_stands_whole_until_the_last_ask_it_read_is_decided(web):
-    """The asks name the turn that read them, which stands whole though it was posted before them."""
+    """The asks name the turn that read them, which stands whole."""
     c, d = web
-    turn = _turn(d, "The marker proves the write; approve it.", gates=[1, 2])
-    first, second = _ask(d, 1), _ask(d, 2, "delete marker")
-    read, one, two = _read(c)["messages"]
+    first, second = _pending(d), _pending(d, "delete marker")
+    turn = _turn(d, "The marker proves the write; approve it.", gates=[first["seq"], second["seq"]])
+    one, two, read = _read(c)["messages"]
     assert (read["whole"], one["read_by"], two["read_by"]) == (True, [turn["id"]], [turn["id"]]) and "approve it" in read["html"]
-    first_card = _read(c)["messages"][1]["proposals"][0]["id"]
-    with TH.approving(d):
-        TH.claim(d, TH.PLANNER, first_card)
-        TH.settle(d, TH.PLANNER, first_card, ok=True, result="recorded", decided="")
-    assert [(m["whole"], m["asks"]) for m in _read(c)["messages"]] == [(True, False), (True, False), (True, True)]    # answered
-    TH.settle_posting(d, 1, "approved")
-    fold, two = _read(c)["messages"]
-    read, one = fold["lines"]
+    assert command(c, "approve", target=SI, step=STEP).json()["ok"]
+    assert [(m["whole"], m["asks"]) for m in _read(c)["messages"]] == [(True, False), (True, True), (True, False)]    # answered
+    TH.settle_posting(d, first["seq"], "approved")
+    one, two, read = _read(c)["messages"]
     assert (read["whole"], one["read_by"], two["read_by"]) == (True, [], [turn["id"]])
-    TH.settle_posting(d, 2, "denied")
+    TH.settle_posting(d, second["seq"], "denied")
     [fold] = _read(c)["messages"]
-    assert [(m["id"], m["whole"]) for m in fold["lines"]] == [(turn["id"], False), (first["id"], False), (second["id"], False)]
+    assert [(m["id"], m["whole"]) for m in fold["lines"]] == [(first["id"], False), (second["id"], False), (turn["id"], False)]
 
 
 def test_a_turn_with_an_open_card_or_in_flight_stands_whole_and_a_line_before_the_page_is_counted(web):

@@ -10,11 +10,11 @@ from magi.commands.paging import whole_number
 from magi.coordinator import directives as DR
 from magi.state import facets as FC
 from magi.state import findings as FN
+from magi.state import gates as GT
 from magi.state import rows as RW
 from magi.state import standing as SD
 from magi.state import tracks as TR
 from magi.state.lines import short
-from magi.state.models import PLANNER_QUESTION
 
 from . import Fragment, Reads, TabView
 
@@ -70,7 +70,7 @@ def _why(e: Mapping[str, Any]) -> str:
     if e["kind"] == "coverage.tracks":
         return " ".join((e.get("added") or {}).values())
     said = next((e[k] for k in ("text", "note", "objective", "reason", "claim", "unless", "next_step") if e.get(k)), "")
-    return str(said).removeprefix(PLANNER_QUESTION)
+    return GT.asked_text(str(said))
 
 
 def _question(state: Mapping[str, Any], si: str, fid: str) -> str:

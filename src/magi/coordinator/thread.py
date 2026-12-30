@@ -102,26 +102,28 @@ async def end_left(eng_dir: Path) -> None:
     TH.sweep(eng_dir, TH.PLANNER)
 
 
-def _outcome(e: Mapping[str, Any]) -> str:
-    """How gate event `e`, a decision or a close, settles a posting of a gate it names, one of SETTLED."""
+def _outcome(e: Mapping[str, Any]) -> dict[str, Any]:
+    """How gate event `e`, a decision or a close, settles a posting of a gate it names, as `threads.settle_posting` takes
+    it: `decided`, one of SETTLED, with the option picked and the note."""
     if e["kind"] != "gate.decide":
-        return CLOSED
-    return BY_POLICY[e["status"]] if GT.by_policy({"note": e.get("note")}, e.get("actor")) else e["status"]
+        return {"decided": CLOSED}
+    by_policy = GT.by_policy({"note": e.get("note")}, e.get("actor"))
+    return {"decided": BY_POLICY[e["status"]] if by_policy else e["status"], "choice": e.get("choice"), "answered": e.get("note")}
 
 
-def settled(history: GT.History, gates: list[dict], handler: str, step: str, seq: int) -> str:
+def settled(history: GT.History, gates: list[dict], handler: str, step: str, seq: int) -> dict[str, Any]:
     """How the gate events `gates`, oldest first, settle the posting of the opening at `seq`, as `Posts.sync` does: by
-    the first one after it that decides, closes or opens anew its gate. `closed` when none does."""
+    the first one after it that decides, closes or opens anew its gate (`_outcome`). `closed` when none does."""
     for e in gates:
         if e["seq"] <= seq:
             continue
         if e["kind"] == "gate.open":
             named = (e["scope_item"], e["next_step"]) == (handler, step)
             if named and history.opening_at(handler, step, e["seq"]) == e["seq"]:
-                return ASKED_AGAIN
+                return {"decided": ASKED_AGAIN}
         elif GT.gate_match({"handler": handler, "next_step": step}, e["scope_item"], e.get("next_step")):
             return _outcome(e)
-    return CLOSED
+    return {"decided": CLOSED}
 
 
 def cards(store: EventStore, g: Mapping[str, Any], gated: bool) -> list[dict[str, Any]]:
@@ -190,7 +192,7 @@ class Posts:
         TH.post(self.eng_dir, "gate", g["next_step"], seq=e["seq"], target=g["handler"], kind=g["kind"],
                 ask=g.get("ask"), proposals=shown, options=g.get("options") if shown else None,
                 covers=GA.shown(g) if shown else None,
-                note=None if shown else "it reads as holding a secret: decide it in Needs you")
+                note=None if shown else "it reads as holding a secret")
         self.open[e["seq"]] = GT.identity(g)
 
     def _retire(self, new: bool, e: Mapping[str, Any]) -> None:
@@ -206,5 +208,5 @@ class Posts:
     def _settle(self, e: Mapping[str, Any]) -> None:
         for seq, (handler, step) in list(self.open.items()):
             if GT.gate_match({"handler": handler, "next_step": step}, e["scope_item"], e.get("next_step")):
-                TH.settle_posting(self.eng_dir, seq, _outcome(e), choice=e.get("choice"))
+                TH.settle_posting(self.eng_dir, seq, **_outcome(e))
                 del self.open[seq]                  # once settled: a write that fails is tried again next pass

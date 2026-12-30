@@ -45,12 +45,14 @@ def _hold(go_on: str) -> Options:
 
 
 # What approve and deny do on a worker's own step, and on a pipeline's gate.
-_STEP = two(("approve", "Approve", ("the worker is told it may take this step once, before its present stage ends; what the "
-                                     "card covers for good, or until you decide otherwise, stays allowed")),
+_STEP = two(("approve", "Allow", ("the worker is told it may take this step once, before its present stage ends; what the "
+                                   "card covers for good, or until you decide otherwise, stays allowed")),
              ("deny", "Deny", ("the worker is told not to take this step and goes on without it; what the card covers for good, "
                                "or until you decide otherwise, stays refused")))
-_PIPELINE = two(("approve", "Approve", "it may run once, on every endpoint the card counts"),
+_PIPELINE = two(("approve", "Allow", "it may run once, on every endpoint the card counts"),
                  ("deny", "Deny", "it never runs on this entry of the scope, whichever target asks"))
+# The answers whose word says what they do. A card shows beside any other what it does.
+PLAIN = frozenset({"approve", "deny", "allow", "refuse", "confirm", "stop", "install", "crack", "review", "no-review", "no-answer"})
 
 
 @dataclass(frozen=True, slots=True)
@@ -89,28 +91,28 @@ class Row:
 _ROWS = (
     # ---------------- the gate kinds
     Row("noise", decides="roe", subjects="step", answers=two(
-        ("approve", "Approve", ("the worker is told it may make this noise; what the card covers for good is not asked "
-                                "again on this host")),
+        ("approve", "Allow", ("the worker is told it may make this noise; what the card covers for good is not asked "
+                              "again on this host")),
         ("deny", "Deny", ("the worker is told not to and goes on without it; what the card covers for good stays refused "
                           "on this host until you approve it")))),
     Row("state-change", decides="roe", no_contact="deny", subjects="build", lapses=True),
     Row("state-change-own", unowned="roe.fixtures decides it, and under off its state-change entry", lapses=True, answers=two(
-        ("approve", "Approve", ("the worker is told it may make this change once, before its present stage "
-                                "ends; a test account that is this object may be used too")),
+        ("approve", "Allow", ("the worker is told it may make this change once, before its present stage "
+                              "ends; a test account that is this object may be used too")),
         ("deny", "Deny", ("the worker is told not to make this change; a test account that is this object is "
                           "refused too")))),
     Row("out-of-scope", answers=two(
-        ("approve", "Approve", ("the worker is told you approved it; the scope check still refuses the "
-                                "destination until the scope allows it")),
+        ("approve", "Allow", ("the worker is told you approved it; the scope check still refuses the "
+                              "destination until the scope allows it")),
         ("deny", "Deny", "the worker is told not to and goes on without it"))),
     Row("cred-use", decides="roe", no_contact="deny", account={"approved": ("status",), "denied": ("status",)}, answers=two(
         ("approve", "Allow", ("every target may use this credential, on any host in scope, unless what it was found "
                               "through is refused")),
-        ("deny", "Refuse", "no target uses this credential, nor what was found through it, until you allow it"))),
+        ("deny", "Deny", "no target uses this credential, nor what was found through it, until you allow it"))),
     Row(CAPABILITY, decides="roe", unowned=("it is decided per finding, by the operator, by a mode that approves gates or by "
                                             "roe.auto_approve"), answers=two(
         ("approve", "Allow", "every target may make test objects with what this finding allows"),
-        ("deny", "Refuse", "no target makes a test object with this finding, and it is not asked again"))),
+        ("deny", "Deny", "no target makes a test object with this finding, and it is not asked again"))),
     Row("new-host", decides="roe", host=True, options=(
         option_row("target", "target", "it joins scope and is promoted: a target of its own", "approved"),
         option_row("vhost", "vhost", "it joins scope as a name of the row that owns its address; where no row "
@@ -120,8 +122,8 @@ _ROWS = (
     Row("active-interaction", no_contact="block", subjects="step", lapses=True),
     Row("disclosure", subjects="step", lapses=True),
     Row("destructive", no_contact="deny", subjects="build", lapses=True, answers=two(
-        ("approve", "Approve", ("the worker is told it may do this once; what the card covers for good, or until "
-                                "you decide otherwise, stays allowed")),
+        ("approve", "Allow", ("the worker is told it may do this once; what the card covers for good, or until "
+                              "you decide otherwise, stays allowed")),
         ("deny", "Deny", ("the worker is told not to and goes on without it; what the card covers for good, or until "
                           "you decide otherwise, stays refused")))),
     # a worker's own step, or the run's, asked at intervals (`rules.CHECKPOINT_EVERY`), which alone offers options
@@ -219,7 +221,7 @@ _ROWS = (
     Row(BULK_DELETE, "destructive", "operator", "step", answers=two(     # the delete guard's; its approval covers one use
         ("approve", "Allow once", ("the command passes once, as it was sent and at the same place; any other "
                                    "bulk delete asks again")),
-        ("deny", "Refuse", ("these statements stay refused on this row for good; the same delete written another "
+        ("deny", "Deny", ("these statements stay refused on this row for good; the same delete written another "
                             "way asks again")))),
     Row(PIPELINE_RUN, "pipeline", "operator", "step", answers=_PIPELINE),     # a run on one seed; its approval covers one
 )

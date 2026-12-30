@@ -7,6 +7,7 @@ import GatePosting from '@/components/assistant/GatePosting.vue'
 import LiveAnswer from '@/components/assistant/LiveAnswer.vue'
 import QuietLine from '@/components/assistant/QuietLine.vue'
 import Turn from '@/components/assistant/Turn.vue'
+import GateCard from '@/components/magi/GateCard.vue'
 import { Chip } from '@/components/ui/list'
 import type { EngRef } from '@/lib/api'
 import { foldWords, holds, loadRecord, moment, reason, type Decision, type Message, type ThreadLine } from '@/lib/assistant'
@@ -15,7 +16,7 @@ import { gateTitle, word } from '@/lib/words'
 
 /** `fresh`: it answers what the operator just sent, so all of it shows. `aim`: the id of the record a link names. */
 const props = defineProps<{ eng: EngRef; line: ThreadLine; fresh?: boolean; aim?: string }>()
-const emit = defineEmits<{ toggled: [open: boolean]; decided: [r: Decision]; edit: [line: string]; reload: []; show: [id: string] }>()
+const emit = defineEmits<{ toggled: [open: boolean]; decided: [r: Decision]; answered: [message: string]; edit: [line: string]; reload: []; show: [id: string] }>()
 
 const l = computed(() => props.line)
 const message = computed(() => props.line as ThreadLine & Message)
@@ -121,16 +122,14 @@ const said = computed(() => (l.value.role === 'operator' || (l.value.role === 'c
     </QuietLine>
 
     <template v-else-if="line.role === 'gate'">
-      <section v-if="line.whole" :class="['rounded-xl border bg-card p-4', line.asks ? 'border-primary/40' : 'border-border']" :aria-label="gateTitle({ kind: line.kind ?? '', ask: line.ask })">
-        <h3 class="mb-1.5 text-[13px] font-semibold text-primary">{{ gateTitle({ kind: line.kind ?? '', ask: line.ask }) }}<span class="font-normal text-muted-foreground">, {{ about }}</span></h3>
-        <GatePosting :eng="eng" :message="message" @decided="emit('decided', $event)" />
-        <button v-if="line.read_by?.length" type="button" class="mt-3 block text-[13px] text-primary hover:underline max-sm:min-h-9" @click="emit('show', line.read_by.at(-1)!)">
+      <GateCard v-if="line.gate" :gate="line.gate" :eng="eng" @decided="emit('answered', $event)">
+        <button v-if="line.read_by?.length" type="button" class="block text-[13px] text-primary hover:underline max-sm:min-h-9" @click="emit('show', line.read_by.at(-1)!)">
           What the planner made of it
         </button>
-      </section>
+      </GateCard>
       <QuietLine v-else v-model:open="open" :words="asked" :at="line.ts">
         <p v-if="failure" class="text-sm text-bad">{{ failure }}</p>
-        <GatePosting v-for="m in records" :key="m.id" :eng="eng" :message="m" @decided="emit('decided', $event)" />
+        <GatePosting v-for="m in records" :key="m.id" :message="m" />
         <div v-if="line.repeats?.length" class="mt-3 space-y-1.5">
           <h4 class="text-xs font-semibold text-muted-foreground">Asked before, in the same words</h4>
           <ThreadLine v-for="r in line.repeats" :key="r.id" :eng="eng" :line="r" @toggled="emit('toggled', $event)" />

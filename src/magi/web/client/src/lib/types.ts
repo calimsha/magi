@@ -17,8 +17,10 @@ export interface Gate {
   handler: string
   kind: string
   ask?: string | null
-  next_step: string
-  name?: string // its step in a few words
+  next_step: string // what names it in the ledger
+  text?: string // its step as the operator reads it
+  name?: string // the same in a few words
+  asker?: 'planner' | 'worker' | 'run'
   status: string
   opening?: number
   ledger?: string | null
@@ -47,6 +49,7 @@ export interface GateOption {
   effect: string // what picking it does
   status: 'approved' | 'denied' // what picking it records
   note?: boolean // it takes the operator's text
+  plain?: boolean // its label says what picking it does
 }
 
 /** An engagement whose ledger cannot be read, so that its pending gates are not known. */

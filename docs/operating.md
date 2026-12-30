@@ -216,7 +216,7 @@ the table are off until you add them:
 | `order` | records a standing order that binds its own directing and the rows it names |
 | `goal`, `goal_met` | propose a goal or withdraw one, and declare a result goal met |
 | `goal_records` | name, at the end of a recon, the records that answer each goal and the leads worth a look |
-| `ask` | asks you one question in Needs you |
+| `ask` | asks you one question, in the conversation and in Needs you |
 | `interrupt`, `wrap_up` | stop the running turn of a handler to steer it, or to have it hand back |
 | `open_surface` | opens an audit surface on a repository |
 | `promote` | asks that hosts of the inventory become targets |
@@ -266,9 +266,12 @@ spend. The turns of the run itself count in the run's cost ceiling and take 24 t
 Under each answer a line says what the planner did for it, such as "Changed 2 plans", and opens onto all it directed, what
 was refused and what it read. What happened between two messages is one line, such as "18:00–18:33 The planner worked 29
 times, you decided 4 questions", and opens onto the turns the run woke, the questions with your answer first, and the
-changes of the standing orders. While the session is on, the gates that wait for you are posted there too, with buttons to
-answer them, and a button over the input leads to one that is out of view. An answer that takes a text, or a gate that may
-hold a secret, is given in Needs you.
+changes of the standing orders.
+
+While the session is on, the gates that wait for you are posted there too, and you answer them on the spot, as in Needs
+you. A button over the input leads to one that is out of view. A question of the planner takes **Yes**, **No** or a line
+of your own on its card. What you write in the input below is a message: the planner reads it and may put your answer on
+a card for you to approve, but the message itself decides no gate.
 
 On `direct`, with `steer` allowed, the planner answers a handler's question as well, up to three a session.
 
@@ -1005,10 +1008,11 @@ Under Intel a path into a goal opens into its links:
 
 ### Answering a gate
 
-A gate under Needs you opens into a card: what is asked, everything the decision covers, and what each answer does. Read
-what it covers, because the decision applies to that and not to the wording of the request. The buttons are the gate's
-own options, or Approve and Deny (Allow and Refuse for some). A note goes to the worker. The run applies the answer at
-its next pass, or the next run does when none is live.
+A gate under Needs you, or in the conversation with the planner, is a card: who asks, what is asked, everything the
+decision covers, and the answers. Read what it covers, because the decision applies to that and not to the wording of the
+request. The buttons are the gate's own options, or Allow and Deny. Hold the pointer over one to read what it does; where
+its word does not tell, that stands beside it. A note goes to whoever asked. The run applies the answer at its next pass,
+or the next run does when none is live.
 
 Which gates a run answers by itself depends on the mode, the target owner and the kind of work.
 [The gate policy](architecture/gates.md#gate-policy) has the whole table. These are among those that wait for you in every

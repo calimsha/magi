@@ -3,7 +3,7 @@ import type { Candidate, Given } from './actions'
 import { engPath, get, post, type EngRef, type Redirect } from './api'
 import { capital, plural } from './format'
 import { eventSource } from './sse'
-import type { ArgSpec, Availability, Covered, GateOption, Json } from './types'
+import type { ArgSpec, Availability, Covered, Gate, Json } from './types'
 import { word } from './words'
 
 // ---------------------------------------------------------------- threads
@@ -17,8 +17,7 @@ export interface Named {
   value: Json
 }
 
-/** A command proposed to the operator, by the planner or by a gate's posting. Approving it sends its id, never its
- * arguments. */
+/** A command the planner proposed to the operator. Approving it sends its id, never its arguments. */
 export interface Proposal extends Pick<Availability, 'label' | 'summary' | 'after' | 'undo'> {
   id: string
   line: string
@@ -29,7 +28,6 @@ export interface Proposal extends Pick<Availability, 'label' | 'summary' | 'afte
   why: string
   subject: string // the step of the gate the card decides, '' for a card that decides none
   covers: Covered[] // what that decision covers, as it stood when the card was made
-  option: string // the id of the option an answer card picks, '' for any other card
   result: string
   notice: string // why the last decision on the card changed nothing
 }
@@ -68,7 +66,7 @@ export interface Message {
   kind?: string | null
   ask?: string | null
   covers?: Covered[]
-  answers?: GateOption[]
+  gate?: Gate | null // while a posting waits for a decision, the pending gate it posted
   decided?: string | null
 }
 
@@ -99,7 +97,7 @@ export interface ThreadLine extends Partial<Omit<Message, 'id' | 'role' | 'ts'>>
   turns?: ThreadLine[] // the newest of them, oldest first
   lines?: ThreadLine[] // what a fold holds, oldest first
   // an ask
-  answer?: string // the label of the option by which he decided it
+  answer?: string // his text, or the label of the option by which he decided it
   repeats?: ThreadLine[] // the asks of the same step that were decided before it
   read_by?: string[] // while it is pending, the ids of the turns that read it
   // an order recorded or withdrawn, or the picture reset
@@ -113,6 +111,7 @@ export interface Thread {
   messages: ThreadLine[]
   earlier: number // the lines before these
   earlier_asks: number // how many of those wait for the operator
+  planner_asks: number // how many questions of the planner wait for him, in the whole thread
   owed: boolean // a message waits for a turn, and no turn is live
 }
 

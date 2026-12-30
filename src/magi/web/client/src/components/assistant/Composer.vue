@@ -20,12 +20,10 @@ import {
 } from '@/lib/assistant'
 import { cn, useDebounced } from '@/lib/utils'
 
-/** `to`: who answers a message. `note`: why none is taken or answered now, while a `/` line still runs; what follows its
- * first line is told in smaller type. */
-const props = withDefaults(defineProps<{ eng: EngRef; busy: boolean; to?: string; note?: string }>(), {
-  to: 'the planner',
-  note: '',
-})
+/** `question`: one of the planner's waits for the operator. `note`: why no message is taken or answered now, while a `/`
+ * line still runs; what follows its first line is told in smaller type. */
+const props = withDefaults(defineProps<{ eng: EngRef; busy: boolean; question?: boolean; note?: string }>(), { note: '' })
+const says = computed(() => (props.question ? 'Answer the planner’s question, or write something else' : 'Answer, ask, or tell the planner something'))
 const text = defineModel<string>({ default: '' })
 const emit = defineEmits<{ send: [text: string] }>()
 
@@ -202,8 +200,8 @@ defineExpose({ focus: () => input.value?.focus({ preventScroll: true }) })
         v-model="text"
         rows="1"
         required
-        :aria-label="`Answer, ask, or tell ${to} something; a line that starts with / runs a command, @ names a target or a finding`"
-        :placeholder="`Answer, ask, or tell ${to} something`"
+        :aria-label="`${says}; a line that starts with / runs a command, @ names a target or a finding`"
+        :placeholder="says"
         class="max-h-60 min-h-9 min-w-0 flex-1 resize-none bg-transparent py-1.5 text-base outline-none placeholder:truncate placeholder:text-faint sm:text-[15px]"
         @input="onInput"
         @keydown="onKeydown"

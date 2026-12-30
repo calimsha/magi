@@ -39,7 +39,7 @@ from .gate_table import (  # noqa: F401  (the names of the kinds and of a hold's
     STALL,
     TARGET_BLOCK,
 )
-from .models import GateStatus, parse_recorded
+from .models import PLANNER_QUESTION, GateStatus, parse_recorded
 from .modes import ASKED_GATES
 from .text import cut, verbatim
 from .tracks import hostkey
@@ -203,6 +203,11 @@ def rows_of(g: Mapping[str, Any]) -> list[str]:
 def session_question(g: Mapping[str, Any]) -> bool:
     """Whether gate `g`, a gate row or its opening, is the planner session's question."""
     return bool((g.get("facts") or {}).get(SESSION))
+
+
+def asked_text(step: str) -> str:
+    """The step of a gate as the operator reads it: the mark of the planner's question is for the ledger."""
+    return step.removeprefix(PLANNER_QUESTION)
 
 
 def gate_match(g: Mapping[str, Any], scope_item: str | None, next_step: str | None) -> bool:

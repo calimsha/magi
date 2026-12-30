@@ -233,6 +233,11 @@ async function decided(claimed: boolean) {
   await thread.reload()
   if (claimed) refreshAround()
 }
+/** After an answer on a question's card, whose command said `message`. */
+function answered(message: string) {
+  say(message)
+  void decided(true)
+}
 
 // a signal that comes while a read is under way starts none, the next `tick` does
 watch(
@@ -326,6 +331,7 @@ onMounted(() => {
               :class="close(i) ? 'mb-1.5' : 'mb-5'"
               @toggled="toggled"
               @decided="(r) => decided(r.claimed)"
+              @answered="answered"
               @edit="edit"
               @reload="thread.reload"
               @show="goTo"
@@ -347,7 +353,7 @@ onMounted(() => {
         v-model="draft"
         :eng="eng"
         :busy="sending"
-        to="the planner"
+        :question="t?.planner_asks === 1"
         :note="t && !t.takes ? t.why : refused && `No turn can answer your messages: ${refused}`"
         @send="send($event)"
       />

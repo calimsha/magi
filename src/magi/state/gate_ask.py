@@ -366,7 +366,7 @@ ANSWERED = "answered"
 # the leads "Recon complete" shows as worth a look, each as `lead settle` takes it, then why
 WORTH = "worth"
 # the facts `shown` does not list by name
-_WORDED = frozenset({*(s.name for s in SUBJECTS.values() if s.until is not None), GT.DRIVEN, GT.GIVEN, "subject", ANSWERED, WORTH})
+_WORDED = frozenset({*(s.name for s in SUBJECTS.values() if s.until is not None), GT.DRIVEN, GT.GIVEN, GT.SESSION, "subject", ANSWERED, WORTH})
 
 
 def accounts_words(h: Mapping[str, Any]) -> str:
@@ -789,8 +789,8 @@ def options(g: Mapping[str, Any]) -> list[dict[str, Any]] | None:
 
 def answers(g: Mapping[str, Any]) -> list[dict[str, Any]]:
     """What the operator may answer gate `g` with: the options it offers, else `approve` and `deny`, each with what it
-    does on a gate of its kind."""
-    return list(g.get("options") or TB.of(g).answers)
+    does on a gate of its kind and whether its word says that (`plain`)."""
+    return [{**a, "plain": a["id"] in TB.PLAIN} for a in g.get("options") or TB.of(g).answers]
 
 
 def choice_options(choices: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]:

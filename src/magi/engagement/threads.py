@@ -437,14 +437,17 @@ def add_proposal(eng_dir: Path, tid: str, mid: str, proposal: dict[str, Any], *,
         return stored
 
 
-def settle_posting(eng_dir: Path, seq: int, decided: str, *, choice: str | None = None) -> dict[str, Any] | None:
+def settle_posting(eng_dir: Path, seq: int, decided: str, *, choice: str | None = None,
+                   answered: str | None = None) -> dict[str, Any] | None:
     """Mark the posting of the gate opened at ledger position `seq` as `decided`, by the option whose id is `choice` where
-    the decision names one, and dismiss its open cards, so that none stays open on a decided gate. None when no posting
-    of `seq` is left unsettled."""
+    the decision names one and with the operator's text `answered`, and dismiss its open cards, so that none stays open on
+    a decided gate. None when no posting of `seq` is left unsettled."""
+    text = redact_secret_text(answered) if answered and secret_gated(eng_dir) else answered
+
     def change(recs: list[dict[str, Any]]) -> dict[str, Any] | None:
         for r in recs:
             if r.get("role") == "gate" and r.get("seq") == seq and not r.get("decided"):
-                r["choice"] = choice
+                r |= {"choice": choice, "answered": text}
                 return _settled(r, decided)
         return None
     return _rewrite(eng_dir, PLANNER, change)

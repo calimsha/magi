@@ -52,7 +52,7 @@ def test_the_status_stands_until_a_picture_brings_another_and_goes_with_a_reset(
     rt = ScriptedRt({"opus": called(("picture", {"text": SECOND, "status": STATUS}))})
     rt.lost.add("sess-1")
     _turn(rt, d, st)
-    assert said["next"] in rt.texts[0] and SD.status(st.state)["next"] == STATUS["next"]
+    assert said["next"] in rt.texts[0] and (SD.status(st.state) or {})["next"] == STATUS["next"]
     st.apply({"kind": "picture.reset"}, actor="operator")
     assert SD.status(st.state) is None and st.verify()
 
@@ -67,5 +67,5 @@ def test_c2_a_secret_in_the_planners_status_is_redacted_as_in_its_picture_and_ne
         ("picture", {"text": FIRST, "status": {**STATUS, "where": full}}),
         ("picture", {"text": f"log in with {secret}", "status": {**STATUS, "why": f"We log in with {secret}"}}), seen=seen)}), d, st)
     assert seen[0].startswith("REFUSED:") and "2 value(s)" in seen[1]
-    assert SD.status(st.state)["why"] == "We log in with password: [secret: redacted]"
+    assert (SD.status(st.state) or {})["why"] == "We log in with password: [secret: redacted]"
     assert "Summer2026" not in json.dumps(st.log.events(0))

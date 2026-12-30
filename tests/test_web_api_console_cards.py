@@ -12,7 +12,7 @@ from fixtures.coordinator import FakePlanner, admitted, shadow_coordinator
 from fixtures.core import Core
 from fixtures.engyaml import new_engagement, set_scope
 from fixtures.heartbeat import live_heartbeat
-from fixtures.ledger_seed import seed
+from fixtures.ledger_seed import as_worker, seed, spawn
 from fixtures.planner_thread import _ran
 from fixtures.runtime import fake_hub  # noqa: F401  (autouse: an in-memory hub serves the tools)
 from fixtures.web import (
@@ -27,6 +27,8 @@ from fixtures.web_console import _answered, _client, _say, _thread, _whole, plan
 from magi.commands import REGISTRY
 from magi.commands import cards as CA
 from magi.commands import ops as OPS
+from magi.coordinator import directives as DR
+from magi.coordinator import gate_kinds as GK
 from magi.engagement import threads as TH
 from magi.state import EventStore
 from magi.state import gate_ask as GA
@@ -427,6 +429,76 @@ def test_a_question_answered_from_a_card_stands_in_the_thread_as_its_option_deci
     after = TH.records(d, TH.PLANNER)[0]
     other = after["proposals"][1 - picked]
     assert (after["decided"], other["state"], other["result"]) == (decided, "dismissed", f"not run: the gate was {decided}")
+
+
+SHOP, MAY = "shop.example.com", "May I try the word list on the shop's sign-in?"
+
+
+def _questions(tmp_path) -> tuple[Path, Path]:
+    """(engagements root, dir) of the client `clients/acme` with a question of each kind posted by a run's pass: a choice
+    of a blocked hand-back, a worker's step whose words hold a secret, and the planner's own question."""
+    root, d = _client_gate(tmp_path, _NAMED["option"])
+    set_scope(d, CLOUD, SHOP)
+    with EventStore(d) as st:
+        seed(st, SHOP)
+        spawn(st, SHOP, worker_id="worker:w1")
+        as_worker(st, {"kind": "gate.open", "scope_item": SHOP, "gate_kind": "state-change",
+                       "next_step": f"sign in to the shop with {LEAKED}"}, "worker:w1")
+        st.apply(GK.question_gate(DR.RUN, MAY, session=True), actor="planner")
+    _ran(shadow_coordinator(d, FakePlanner()), None)
+    return root, d
+
+
+def test_every_question_that_waits_is_in_the_thread_the_card_that_needs_you_shows(tmp_path):
+    """The card says who asks and what, without the ledger's mark of the planner's question and without a fact only the
+    harness reads. The thread's file holds no secret that the gate's step does."""
+    planner_session_in_shadow()
+    root, d = _questions(tmp_path)
+    with signed_in(root) as c:
+        thread, inbox = c.get(f"{CLIENT}/threads/{TH.PLANNER}").json(), c.get("/api/inbox").json()["gates"]
+    cards = [x["gate"] for x in thread["messages"] if x["asks"]]
+    assert cards == [{k: v for k, v in g.items() if k not in ("engagement", "holds_run")} for g in inbox]
+    _choice, step, question = cards
+    assert [g["asker"] for g in cards] == ["worker", "worker", "planner"] and thread["planner_asks"] == 1
+    assert (question["text"], question["name"], question["covers"]) == (MAY, MAY, []) and LEAKED in step["text"]
+    assert [[(a["label"], a["plain"]) for a in g["answers"]] for g in cards] == [
+        [(f"work {CLOUD}", False), ("leave it", False)], [("Allow", True), ("Deny", True)], [("answer", False), ("no answer", True)]]
+    assert "Summer2026" not in (d / "threads" / f"{TH.PLANNER}.jsonl").read_text()
+
+
+def test_the_planners_question_is_answered_from_the_thread_in_his_words_and_takes_no_second_answer(tmp_path):
+    """The answer goes by the registry's command as from Needs you, which refuses a key. The line then reads as he
+    answered, also where no pass has settled the posting, and the thread's file holds a password of his redacted."""
+    planner_session_in_shadow()
+    root, d = _questions(tmp_path)
+    with signed_in(root) as c:
+        def line(text: str) -> tuple[dict, dict]:
+            thread = c.get(f"{CLIENT}/threads/{TH.PLANNER}").json()
+            return thread, next(y for x in thread["messages"] for y in (x.get("lines") or [x]) if y["name"] == text)
+
+        def answer(option: str, note: str):
+            return c.post(f"{CLIENT}/commands/answer", json={**bound, "option": option, "note": note})
+        gate = line(MAY)[1]["gate"]
+        bound = {"target": gate["handler"], "step": gate["next_step"], "opening": gate["opening"], "ledger": gate["ledger"]}
+        assert answer("answer", "").status_code == 409
+        refused = answer("answer", "Yes, with the key AKIA" + "IOSFODNN7EXAMPLE")
+        assert refused.status_code == 409 and "a secret" in refused.json()["error"], refused.json()
+        tag = {"If-None-Match": c.get(f"{CLIENT}/threads/{TH.PLANNER}").headers["ETag"]}
+        said = f"Yes, as shopper, {LEAKED}"
+        assert answer("answer", said).json()["ok"]
+        assert c.get(f"{CLIENT}/threads/{TH.PLANNER}", headers=tag).status_code == 200      # the thread's files are as they were
+        thread, asked = line(MAY)
+        assert (asked["gate"]["answered"], asked["asks"], thread["planner_asks"]) == (said, False, 0)
+        admitted(d)
+        assert [line(MAY)[1][k] for k in ("decided", "answer")] == ["approved", said]
+        assert answer("no-answer", "").status_code == 409
+        _ran(shadow_coordinator(d, FakePlanner()), None)
+        _, asked = line(MAY)
+    assert (asked["decided"], asked["answer"], asked["asks"]) == (
+        "approved", "Yes, as shopper, password: [secret: redacted]", False)
+    assert "Summer2026" not in (d / "threads" / f"{TH.PLANNER}.jsonl").read_text()
+    assert [(e["choice"], e["note"]) for e in EventStore(d, readonly=True).log.events(0, ["gate.decide"])] == [("answer", said)]
+    assert [a["outcome"] for a in audit_lines(root, "cmd.answer")] == ["refused", "refused", "ok", "refused"]
 
 
 @pytest.mark.parametrize(("gate", "by", "decided", "answer"), [

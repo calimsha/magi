@@ -34,6 +34,7 @@ from magi.coordinator import frame as FR
 from magi.coordinator import thread as PT
 from magi.coordinator import turns as TU
 from magi.coordinator.commands import SAID, nudge
+from magi.coordinator.gates import operator_waits
 from magi.engagement import threads as TH
 from magi.engagement.intake import secret_gated
 from magi.engagement.layout import turn_live
@@ -48,7 +49,10 @@ from magi.state.text import short_name
 from magi.state.wakes import SAID as SAID_CAUSE
 
 from . import audit as AU
+from .gates import pending_gates, yours
 from .render import md
+from .tabs import Reads, TabView
+from .tabs.console import WAITS, WAITS_INPUTS
 
 log = logging.getLogger(__name__)
 
@@ -65,6 +69,7 @@ FIRST_S = 20.0              # the answer route's wait for the record of the turn
 DID_UNNAMED = "other"       # what a directive did whose record does not name it
 OUTSIDE = "outside"         # who answers: a process outside a run
 RUN = "run"                 # … or the live run
+ASKED = Reads(WAITS, inputs=WAITS_INPUTS)       # what the ledger tells of the postings that no pass has settled (`_asked`)
 
 
 def session_off(ctx) -> str:
@@ -96,7 +101,7 @@ def proposal_model(p: dict[str, Any]) -> dict[str, Any]:
             "undo": cmd.undone if cmd else None, "says": CA.told(p),
             "id": p.get("id"), "line": line, "slug": p.get("slug") or "", "level": p.get("level") or "none",
             "state": p.get("state") or "open", "why": p.get("why") or "", "result": p.get("result") or "",
-            "notice": p.get("notice") or "", "subject": str(args.get("step") or "") if gate else "",
+            "notice": p.get("notice") or "", "subject": GT.asked_text(str(args.get("step") or "")) if gate else "",
             "covers": p.get("covers") or [],
             "option": str(args.get("option") or "") if p.get("slug") == "answer" else ""}
 
@@ -120,8 +125,9 @@ def directive_model(d: dict[str, Any]) -> dict[str, Any]:
 
 def message_model(rec: dict[str, Any], direct: bool = False) -> dict[str, Any]:
     """A thread record whole, as the client reads it. Its text is as stored, already redacted on a secret-gated
-    engagement; the `html` of a planner's turn is sanitised, and the only markup the client shows."""
-    role, text = rec.get("role"), str(rec.get("text") or "")
+    engagement; the `html` of a planner's turn is sanitised, and the only markup the client shows. `gate`: the pending gate
+    of a posting, which the ledger holds (`_asked`)."""
+    role, text = rec.get("role"), _text(rec)
     out: dict[str, Any] = {"id": rec.get("id") or "", "role": role, "ts": rec.get("ts"), "text": text}
     cards = [proposal_model(p) for p in _cards(rec)]
     if role == "planner":
@@ -136,7 +142,7 @@ def message_model(rec: dict[str, Any], direct: bool = False) -> dict[str, Any]:
     elif role == "gate":
         out |= {"target": rec.get("target"), "kind": rec.get("kind"), "ask": rec.get("ask"),
                 "covers": rec.get("covers") or [],
-                "answers": GA.answers(rec),
+                "answers": GA.answers(rec), "gate": rec.get("gate"),
                 "proposals": cards, "decided": rec.get("decided"), "note": rec.get("note")}
     elif role == "command":
         out["from_card"] = bool(rec.get("proposal"))
@@ -156,17 +162,46 @@ def _records(d: Path, tid: str) -> list[dict[str, Any]]:
     return recs
 
 
+def _asked(ctx, t: str, s: str, d: Path, recs: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """`recs`, each posting that no pass has settled as the ledger has it now: with its pending `gate` as every page shows
+    it, else `decided` as a pass would write it."""
+    left = {r["id"] for r in recs if r.get("role") == "gate" and not r.get("decided")}
+    if not left:
+        return recs
+    with ctx.reading(t, s) as st:
+        pending = {g["opening"]: g for g in pending_gates(st, st.state, operator_waits(d, ctx.cfg, st))}
+
+        def now(seq: int) -> dict[str, Any]:
+            if seq in pending:
+                return {"gate": pending[seq]}
+            opening = next((e for e in st.log.recorded_at([seq]) if e["kind"] == "gate.open"), None)
+            return _settled(st, opening["scope_item"], opening["next_step"], seq) if opening else {"decided": PT.CLOSED}
+        return [{**r, **now(r["seq"])} if r["id"] in left else r for r in recs]
+
+
+def _settled(st: EventStore, target: str, step: str, seq: int) -> dict[str, Any]:
+    """How the ledger settled the opening at `seq` of the gate of `target` and `step`, as a run would write it
+    (`thread.settled`); {} while it is the pending one."""
+    history = st.projected(GT.HISTORY)
+    if history.bound(target, step, seq):
+        return {}
+    return PT.settled(history, list(st.log.tail(seq, GT.EVENTS, scope_item=target)), target, step, seq)
+
+
+def _text(rec: dict[str, Any]) -> str:
+    text = str(rec.get("text") or "")
+    return GT.asked_text(text) if rec.get("role") == "gate" else text
+
+
 def _cards(rec: dict[str, Any]) -> list[dict[str, Any]]:
     return [p for p in rec.get("proposals") or [] if isinstance(p, dict)]
 
 
 def _asks(rec: dict[str, Any]) -> bool:
-    """Whether `rec` waits for the operator. An approved card of a gate's posting is his answer to it, which the next pass
-    applies."""
-    states = {p.get("state") for p in _cards(rec)}
+    """Whether `rec` waits for the operator. A posting does while its gate does (`_asked`)."""
     if rec.get("role") == "gate":
-        return not rec.get("decided") and "approved" not in states
-    return not states.isdisjoint(("open", "running"))
+        return bool(rec.get("gate") and yours([rec["gate"]]))
+    return not {p.get("state") for p in _cards(rec)}.isdisjoint(("open", "running"))
 
 
 def _open(rec: dict[str, Any]) -> bool:
@@ -186,13 +221,16 @@ def _quiet(rec: dict[str, Any]) -> bool:
 
 
 def _answer(rec: dict[str, Any]) -> str:
-    """The label of the option by which the operator decided posting `rec`; "" where it offers none or he did not."""
+    """The operator's answer to posting `rec`: his text where the option takes one, else the option's label; "" where it
+    offers none or he did not decide it."""
     if rec.get("decided") not in PT.BY_POLICY:
         return ""
     card = next((p for p in _cards(rec) if p.get("state") == "approved"), {})
     picked = GA.option(rec, rec.get("choice") or (card.get("args") or {}).get("option"))
     only = [picked] if picked else GA.of_status(rec, rec["decided"])
-    return only[0]["label"] if len(only) == 1 else ""
+    if len(only) != 1:
+        return ""
+    return (rec.get("answered") if only[0].get("note") else None) or only[0]["label"]
 
 
 def _turn_line(rec: dict[str, Any], text: str, direct: bool) -> dict[str, Any]:
@@ -208,7 +246,7 @@ def _turn_line(rec: dict[str, Any], text: str, direct: bool) -> dict[str, Any]:
 
 def _line(rec: dict[str, Any], *, whole: bool, waiting: bool, direct: bool) -> dict[str, Any]:
     """A thread record as a line, with all of `message_model` when `whole` or a message of the conversation."""
-    role, text = rec.get("role"), str(rec.get("text") or "")
+    role, text = rec.get("role"), _text(rec)
     out: dict[str, Any] = {"id": rec["id"], "role": role, "ts": rec.get("ts"), "whole": whole, "asks": _asks(rec), "name": short(text, NAMED)}
     if role == "planner":
         out |= _turn_line(rec, text, direct)
@@ -289,21 +327,25 @@ def _lines(recs: list[dict[str, Any]], direct: bool) -> dict[int, dict[str, Any]
 def thread_version(ctx, t: str, s: str, tid: str) -> str:
     """A string that changes whenever something `thread_model` reads does."""
     d = thread_dir(ctx, t, s, tid)
-    return repr((TH.stamp(d, tid), session_off(ctx), directing(ctx), turn_live(d)))
+    with ctx.reading(t, s) as st:
+        asked = ASKED.version(TabView(ctx, t, s, d, st))
+    return repr((TH.stamp(d, tid), session_off(ctx), directing(ctx), turn_live(d), asked))
 
 
 def thread_model(ctx, t: str, s: str, tid: str, before: str = "", limit: int = 0) -> dict[str, Any]:
     """The thread as lines, oldest first, from the `limit` lines before the one that holds record `before`, or its newest
-    LINES. `earlier_asks`: how many of the lines before these wait for the operator. `owed`: a message waits and no turn is
-    live. `running`: an approval runs, whose end the files may never tell."""
+    LINES. `earlier_asks`: how many of the lines before these wait for the operator. `planner_asks`: how many questions of
+    the planner do, in the whole thread. `owed`: a message waits and no turn is live. `running`: an approval runs, whose end
+    the files may never tell."""
     d, why = thread_dir(ctx, t, s, tid), session_off(ctx)
-    recs = _records(d, tid)
+    recs = _asked(ctx, t, s, d, _records(d, tid))
     lines = _lines(recs, directing(ctx))
     at = next((i for i, r in enumerate(recs) if r["id"] == before), None)
     start = max(0, len(lines) - LINES if at is None else sum(i <= at for i in lines) - 1 - limit)
     shown = list(lines.values())
     return {"id": tid, "takes": not why, "why": why, "messages": shown[start:], "earlier": start,
             "earlier_asks": sum(x["asks"] for x in shown[:start]),
+            "planner_asks": sum(x["asks"] and x["role"] == "gate" and x["gate"]["asker"] == "planner" for x in shown),
             "owed": bool(PT.owed(recs)) and not turn_live(d),
             "running": any(p.get("state") == "running" for r in recs for p in _cards(r))}
 
@@ -525,10 +567,7 @@ def posting_gone(d: Path, msg: dict[str, Any], p: dict[str, Any]) -> str:
         return "closed"
     target, step = str(args.get("target")), str(args.get("step"))
     with EventStore(d, readonly=True) as st, st.pinned():
-        history = st.projected(GT.HISTORY)
-        if history.bound(target, step, seq):
-            return ""
-        return PT.settled(history, list(st.log.tail(seq, GT.EVENTS, scope_item=target)), target, step, seq)
+        return _settled(st, target, step, seq).get("decided", "")
 
 
 def session_gone(d: Path, p: dict[str, Any]) -> str:
