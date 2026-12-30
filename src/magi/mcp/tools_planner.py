@@ -336,15 +336,16 @@ class PlannerTools(Bodies):
               finding: Annotated[str | None, Field(description="the finding or lead (F-NNN) that meets it")] = None,
               fact: Annotated[str | None, Field(description="or the map fact that meets it, by its `what`")] = None,
               on: Annotated[str | None, Field(description="the map host or component `fact` is recorded on")] = None,
+              cred: Annotated[str | None, Field(description="or the recorded credential that meets it, by its reference")] = None,
               ) -> str:
-        """A record meets a condition of a conditional dead end of any host: name the one record, `finding`, or `fact`
-        with the host or component it is `on`, and why it meets the condition. The dead end becomes an open route, its
-        facet takes attempts again and its row, closed with a verdict, reopens for a revisit, which allocation ranks
+        """A record meets a condition of a conditional dead end of any host: name the one record, `finding`, `fact` with
+        the host or component it is `on`, or `cred`, and why it meets the condition. The dead end becomes an open route,
+        its facet takes attempts again and its row, closed with a verdict, reopens for a revisit, which allocation ranks
         above a cold row; a row the operator set aside or holds, or a repository with surfaces, stays as it is. Refused:
         a dead end with no condition (give it one with `condition`), one already met, refuted or lifted, a condition
-        number it does not have, a record the ledger does not hold."""
+        number it does not have, a record the ledger does not hold, a credential that is denied or did not log in."""
         return self._directed("meets", deadend=deadend, condition=condition, finding=finding, fact=fact, on=on,
-                              reason=reason)
+                              cred=cred, reason=reason)
 
     def steer(self, row: Row, text: SteerText, skill: str | None = None, refs: Refs = (), limits: Limits = ()) -> str:
         """Guidance for the stage a row's session works, read at its next tool result or its stage's next start in a

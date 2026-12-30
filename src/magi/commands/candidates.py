@@ -18,11 +18,13 @@ from magi.state import facets as FC
 from magi.state import gate_ask as GA
 from magi.state import gates as GT
 from magi.state import goals as GL
+from magi.state import leases as LS
 from magi.state import lifecycle as LC
 from magi.state import rows as RW
 from magi.state import standing as SD
 from magi.state import tracks as TR
 from magi.state.findings import findings, lead_name, leads
+from magi.state.secret_gate import shown_cred
 from magi.state.text import cut, short_name
 
 from .core import Candidate, Ctx, Given, reads
@@ -120,6 +122,16 @@ def _facts(ctx: Ctx, given: Given) -> Iterator[Candidate]:
     for r in (RW.host_keyed(mp, on), *RW.components_keyed(mp, (on,))):
         for f in (r or {}).get("facts") or ():
             yield Candidate(f["what"], f["what"], cut(str(f.get("value") or ""), LABEL_MAX))
+
+
+@reads("recorded-credential")
+def _recorded_credentials(ctx: Ctx, _given: Given) -> Iterator[Candidate]:
+    """The ledger's credentials by reference, without those whose reference is withheld."""
+    st = ctx.state
+    for c in st["cred_approvals"]:
+        ref, who = shown_cred(c)
+        if ref == c["cred"]:
+            yield Candidate(ref, ref, f"{c['type']}{who}, {LS.status(st, c)}")
 
 
 @reads("goal")

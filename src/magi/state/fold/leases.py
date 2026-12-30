@@ -14,7 +14,7 @@ import json
 import sqlite3
 from collections import Counter
 from collections.abc import Collection
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from .. import access as AC
 from .. import db
@@ -26,6 +26,9 @@ from ..rows import find, find_or_add
 from ..secret_gate import shown_cred
 from . import projection as PR
 from .registry import FOLD, Projected, Worker, admit, admit_projected, fold, key, worker_kind
+
+if TYPE_CHECKING:
+    from ..store import EventStore
 
 DERIVED = "cred_derived"
 
@@ -69,6 +72,22 @@ _LINKS = ("WITH RECURSIVE up(cred) AS (SELECT value FROM json_each(?) "
 def _parent(conn: sqlite3.Connection, cred: str) -> str | None:
     row = conn.execute("SELECT parent FROM p_cred_derived WHERE cred = ?", (cred,)).fetchone()
     return None if row is None else row[0]
+
+
+def unusable(store: EventStore, cred: str) -> str | None:
+    """Why no row may use recorded credential `cred`, which then meets no dead end's condition: it or one it derives from
+    is denied, or the login check did not log it in. None for one that may be, and for one the ledger does not hold."""
+    with store.pinned():
+        st, derived = store.state, store.projected(DERIVED).links(cred)
+    if (c := find(st["cred_approvals"], "cred", cred)) is None:
+        return None
+    shown = shown_cred(c)[0]
+    if LS.denied(st, c) or LS.revoked_source(st, derived, cred) is not None:
+        return f"{shown} is denied, or derives from a credential that is: no row may use it, so it meets no condition"
+    if LS.suspected(st, c):
+        return (f"{shown} is a provided account the login check did not log in: it meets no condition until a later check "
+                "logs it in")
+    return None
 
 
 def _derived_rows(conn: sqlite3.Connection) -> PR.Rows:

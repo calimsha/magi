@@ -38,6 +38,7 @@ from magi.state import standing as SDG
 from magi.state import tracks as TR
 from magi.state import wakes as W
 from magi.state.fold.control import promote_after
+from magi.state.fold.leases import unusable
 from magi.state.store import Head
 from magi.state.text import json_word, option_word
 
@@ -140,11 +141,16 @@ def build_condition(args: Mapping[str, Any], store: EventStore, cfg: Mapping[str
 
 
 def build_meets(args: Mapping[str, Any], store: EventStore, cfg: Mapping[str, Any]) -> dict[str, Any]:
-    """`meets(deadend, condition, finding | fact + on, reason)` as the planner's `deadend.meet`: the dead end becomes an
-    open route."""
-    named = {k: args[k] for k in ("finding", "fact", "on") if args.get(k) is not None}
+    """`meets(deadend, condition, finding | fact + on | cred, reason)` as the planner's `deadend.meet`: the dead end
+    becomes an open route."""
+    named = {k: args[k] for k in ("finding", "fact", "on", "cred") if args.get(k) is not None}
     return {"kind": "deadend.meet", "deadend": args["deadend"], "condition": int(args["condition"]), **named,
             "reason": args["reason"]}
+
+
+def refuse_meets(store: EventStore, args: Mapping[str, Any], said: bool, eng: Engagement) -> str | None:
+    """Why the planner's `meets` is refused: no row may use the credential it names (`leases.unusable`)."""
+    return unusable(store, args["cred"]) if args.get("cred") else None
 
 
 def build_steer(args: Mapping[str, Any], store: EventStore, cfg: Mapping[str, Any]) -> dict[str, Any]:
@@ -462,7 +468,7 @@ _BUILT: dict[D.PlannerDirective, Directive] = {
     "goal_records": Directive(build_goal_records, refusal=refuse_goal_records),
     "queue": Directive(build_queue), "lead": Directive(build_lead),
     "rule": Directive(build_rule), "rank": Directive(build_rank),
-    "condition": Directive(build_condition), "meets": Directive(build_meets),
+    "condition": Directive(build_condition), "meets": Directive(build_meets, refusal=refuse_meets),
     "steer": Directive(build_steer, refusal=refuse_steer), "order": Directive(build_order, ORDER),
     "ask": Directive(build_ask, refusal=refuse_ask),
     "stage": Directive(build_stage, STAGE, refusal=refuse_limits, note=scope_order),

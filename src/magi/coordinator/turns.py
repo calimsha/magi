@@ -146,7 +146,7 @@ class _Read:
     reading: str = ""               # what the rows the shown records touched gained since the position read (`_gained`)
     fp: str | None = None           # the fingerprint of what the plan rests on at `upto` (`wakes.fingerprint`)
     asked: str = ""                 # its own requests settled after the position read up to `through` (`_settled`)
-    conditions: str = ""            # the dead ends that wait for a condition, when a record shown is an access
+    conditions: str = ""            # the dead ends that wait for a condition, when a record shown is an access or a credential
 
 
 def effective(rt: Any, eng_dir: Path) -> dict[str, Any]:
@@ -386,7 +386,7 @@ def _read(eng_dir: Path, store: EventStore, cause: Wake | Said, idle: bool, *, d
             PV.reading(FC.with_proofs(store, CP.with_decisions(store, s)), mp, store.projected(GT.HISTORY), gained,
                        planner=directs), W.fingerprint(s, mp)))
         asked = _settled(store.projected(RQ.REQUESTS).settled(DR.ACTOR, at.read_to, through))
-        conditions = PV.conditions(st) if any(r.cause == "access" for r in found[:shown]) else ""
+        conditions = PV.conditions(st) if any(r.cause == "access" or r.word == "cred" for r in found[:shown]) else ""
     taken = _positions(store, said) if said else {}     # outside the pin: a message read may be recorded past its head
     return _Read(upto, at, found, digest, shown, through, gates, questions=_questions(waking[:shown]),
                  records=records, said=said, last=last, taken=taken, reading=reading, fp=fp, asked=asked,
@@ -410,7 +410,8 @@ def _woke(cause: Wake | Said, read: _Read) -> list[FR.Part]:
     span = f"THE LEDGER SINCE YOU LAST READ (#{read.at.read_to} to #{read.through})"
     rows = ([(f"THE ROWS THESE RECORDS TOUCHED (what each gained since #{read.at.read_to})", read.reading)]
             if read.reading else [])
-    waits = [("DEAD ENDS THAT WAIT FOR A CONDITION (`meets` records that one is met)", read.conditions)] if read.conditions else []
+    waits = ([("DEAD ENDS THAT WAIT FOR A CONDITION (`meets` records that one is met, by a credential too)", read.conditions)]
+             if read.conditions else [])
     return [(span if isinstance(cause, Said) else f"WOKEN BY {cause.cause}: {span}", read.digest), *rows, *waits, *asked]
 
 

@@ -253,7 +253,7 @@ A dead end says that a route on a target leads nowhere, so that no later session
 
 Some are only claims at first. A *structural* dead end, which says that the route cannot work here at all, is a claim, and with `dead_end_claims: every` all of them are. A claim stands once another session, one that did not record it, has confirmed it. A fresh session that was shown a claim at its start and ended without confirming it makes the claim lapse: no later brief offers it for confirmation.
 
-A dead end can depend on a condition, given in `unless`: this is closed unless we get an administrator's account. The planner can add a condition later. While the condition is not met, the facet the dead end names is *dormant*. When a worker on that host, the planner or the operator records that the condition is met, the route is open again, and a host's row that was closed before reopens for it, once, unless the operator had set it aside.
+A dead end can depend on a condition, given in `unless`: this is closed unless we get an administrator's account. The planner can add a condition later. While the condition is not met, the facet the dead end names is *dormant*. When a worker on that host, the planner or the operator records that the condition is met, the route is open again, and a host's row that was closed before reopens for it, once, unless the operator had set it aside. The record names what met the condition: a finding, a lead, a map fact, or a credential by its reference. A credential that is denied, or a provided one that did not log in, meets none.
 
 A finding that proves the route after all refutes the dead end. Later briefs name it as refuted, so that the route reads as open.
 

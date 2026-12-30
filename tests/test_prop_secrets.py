@@ -8,6 +8,7 @@ from contextlib import closing
 import pytest
 from fixtures.accounts import CredRig
 from fixtures.autoingest import ROW, Worker
+from fixtures.commands import operator_ctx
 from fixtures.coordinator import CLEAN, lab, on_row, role_script, run_to_end
 from fixtures.engyaml import scaffolded
 from fixtures.gate_rig import SI
@@ -17,6 +18,8 @@ from fixtures.runtime import fake_hub  # noqa: F401 -- `leaked` serves its sessi
 from fixtures.surfaces import LEAK, PROVIDED, SAID, leaked
 from fixtures.worker import context_of, mcp_over, text_caller, tools_of
 
+from magi.commands import execute
+from magi.engagement.render import Selection, render
 from magi.engagement.render import inventory as INV
 from magi.exec import pipelines as PL
 from magi.state import DB_NAME, EventStore
@@ -48,6 +51,8 @@ def sessions(request, tmp_path):
     seed(s, target)
     spawn(s, target, worker_id="worker:w1")
     helper_session(s, "screen", target)
+    s.apply({"kind": "deadend.add", "target": target, "objective": "read the export", "failure_signature": "401",
+             "deadend_kind": "transient", "unless": ["a token of the export"], "facet": "export", "severity": "high"})
 
     def session(role: str):
         mcp = mcp_over(context_of(d, role, "w1" if role == "handler" else "screen-1", store=s, scope_item=target), pod)
@@ -71,6 +76,7 @@ def _places(target: str) -> list[tuple[str, str, str, dict]]:
         ("screen", "record_cred", "cred", new),
         ("screen", "gui_rdp", "password_ref", {"host": target, "username": "svc"}),
         ("screen", "gui_vnc", "password_ref", {"host": target}),
+        ("handler", "record_met", "cred", {"deadend": "DE-1", "condition": 1}),
     ]
 
 
@@ -145,6 +151,32 @@ def test_c1_a_reference_that_reads_as_a_secret_is_withheld_by_a_refusal_its_gate
             assert "(reference withheld)" in text and key not in text and other not in text, text
     finally:
         rig.close()
+
+
+@pytest.mark.security
+@pytest.mark.parametrize("type_", ["lab", "client"])
+def test_c1_what_met_a_dead_end_names_a_credential_by_its_reference_and_withholds_one_that_reads_as_a_secret(tmp_path, type_):
+    """C1: in the reply to the worker and to the operator, the row's brief and the internal report. A type that gates
+    secrets records no such reference, so it has none to withhold."""
+    key = "AKIA" + "IOSFODNN7EXAMPLE"
+    d = lab(tmp_path, mode="supervised", type_=type_)
+    refs = {"DE-1": "evidence/export.token", **({"DE-2": f"ref:{key}"} if type_ == "lab" else {})}
+    with EventStore(d) as s:
+        seed(s, SI)
+        spawn(s, SI, worker_id="worker:w1")
+        call = text_caller(mcp_over(context_of(d, "handler", "w1", store=s), MemoryPod()))
+        for de, ref in refs.items():
+            s.apply({"kind": "deadend.add", "target": SI, "objective": f"read export {de}", "failure_signature": "401",
+                     "deadend_kind": "transient", "unless": ["a token of the export"], "facet": de, "severity": "high"})
+            s.apply({"kind": "cred.set", "cred": ref, "type": "token", "found_on": SI})
+        said = [call("record_met", deadend="DE-1", condition=1, cred=refs["DE-1"])]
+        if type_ == "lab":
+            said.append(execute(operator_ctx(d, s), "met", {"deadend": "DE-2", "condition": "1", "cred": refs["DE-2"]}))
+        texts = ["\n".join(said), viewed(s, "spawn-brief", SI), render(s, Selection(audience="internal"))[-1].text]
+    for text in texts:
+        assert "met by credential evidence/export.token" in text, text
+        assert ("met by credential (reference withheld)" in text) is (type_ == "lab"), text
+    assert not [ln for text in texts for ln in text.splitlines() if "met by" in ln and key in ln]
 
 
 REFUSED = {         # a call refused with a password among its arguments: in place of a reference, or in a sentence

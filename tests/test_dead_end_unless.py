@@ -1,7 +1,10 @@
 """A dead end that says what would undo it (`deadend.add` with `unless`): a host's is listed to its tracks and closes
-no facet of theirs, its condition passes the secret gate, and the stages that follow a dormant facet."""
+no facet of theirs, its condition passes the secret gate, which credential meets one, and the stages that follow a
+dormant facet."""
 import re
 
+import pytest
+from fixtures.commands import operator_ctx
 from fixtures.coordinator import CLEAN, SI, _cve_fact, handback, handler_script, lab, run_to_end
 from fixtures.ledger_seed import REPO as AUDITED
 from fixtures.ledger_seed import (
@@ -13,10 +16,16 @@ from fixtures.ledger_seed import (
     mk,
     on_a_line,
     refused,
+    seed,
+    spawn,
 )
+from fixtures.pod import MemoryPod
+from fixtures.worker import context_of, mcp_over, text_caller
 
+from magi.commands import CommandError, execute
 from magi.state import EventStore
 from magi.state import dead_ends as DE
+from magi.state import leases as LS
 from magi.state.views import viewed
 
 REPO = "/workspace/app"
@@ -48,6 +57,36 @@ def test_a_condition_that_holds_a_literal_secret_is_refused_on_a_type_that_gates
     refused(s, deadend(**{**WAITS, "unless": [f"the key {AWS_KEY} disclosed"]}), match="literal secret")
     s.apply(deadend(**WAITS))
     assert [DE.listed(d) for d in s.state["dead_ends"]] == ["conditional"]
+
+
+def test_a_credential_meets_a_condition_as_its_one_record_unless_no_row_may_use_it(tmp_path):
+    """Refused to a worker and to the operator: one the ledger does not hold, one the operator denied and what derives
+    from it, a test account denied on its gate, a provided account the login check did not log in, and a credential
+    beside another record."""
+    d = lab(tmp_path)
+    with EventStore(d) as s:
+        seed(s, SI)
+        spawn(s, SI, worker_id="worker:w1")
+        s.apply(deadend(SI, **WAITS))
+        for ref, given in {"evidence/build.key": {}, "evidence/old.key": {}, "ref:old-session": {"derived_from": "evidence/old.key"},
+                           "loot/tester.txt": {"type": "password", "username": "tester", "test_account": True},
+                           "evidence/provided/demo.password": {"type": "password", "username": "demo",
+                                                               "found_on": LS.PROVIDED_FOUND_ON}}.items():
+            s.apply({"kind": "cred.set", "cred": ref, "type": "token", "found_on": SI, **given})
+        s.apply({"kind": "account.set", "cred": "evidence/old.key", "status": "denied"}, actor="operator")
+        s.apply({"kind": "account.set", "cred": "loot/tester.txt", "account": "denied"}, actor="coordinator")
+        call, head = text_caller(mcp_over(context_of(d, "handler", "w1", store=s), MemoryPod())), s.state["last_seq"]
+        for ref, why in {"evidence/gone.key": "no credential evidence/gone.key", "evidence/old.key": "is denied",
+                         "ref:old-session": "derives from", "loot/tester.txt": "is denied",
+                         "evidence/provided/demo.password": "did not log in"}.items():
+            said = call("record_met", deadend="DE-1", condition=1, cred=ref)
+            assert said.startswith("REFUSED") and why in said, said
+            with pytest.raises(CommandError, match=why):
+                execute(operator_ctx(d, s), "met", {"deadend": "DE-1", "condition": "1", "cred": ref})
+        assert "the one record" in call("record_met", deadend="DE-1", condition=1, cred="evidence/build.key", finding="F-001")
+        assert s.log.events(head) == []
+        assert not call("record_met", deadend="DE-1", condition=1, cred="evidence/build.key").startswith("REFUSED")
+        assert DE.status_of(s.state["dead_ends"][0]) == f"open again: (1) {COND} — met by credential evidence/build.key"
 
 
 def test_a_row_whose_only_facet_is_dormant_closes_as_one_with_an_exhausted_facet_beside_it_does(tmp_path):

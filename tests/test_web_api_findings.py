@@ -260,6 +260,8 @@ def test_a_dead_ends_pane_offers_what_applies_to_it_and_a_form_its_own_condition
         st.apply({**add, "objective": "guess the key"}, actor="operator")
         st.apply({"kind": "map.upsert_host", "host": "10.0.0.5", "facts": [{"what": "signing key", "method": "read", "value": "in /app.js"}]})
         st.apply({"kind": "map.upsert_host", "host": "10.0.0.6"})
+        st.apply({**add, "objective": "sign a token", "unless": ["the key leaks"], "facet": "a token", "severity": "high"}, actor="operator")
+        st.apply({"kind": "cred.set", "cred": "evidence/app.key", "type": "api-key", "found_on": "10.0.0.6"})
 
     def why(did: str) -> dict[str, str]:
         a = c.get(f"{ENG}/frags/dead_end", params={"id": did}).json()["a"]
@@ -277,6 +279,10 @@ def test_a_dead_ends_pane_offers_what_applies_to_it_and_a_form_its_own_condition
     whole = c.get(f"{ENG}/frags/dead_end", params={"id": "DE-1"}).json()["dead_end"]
     assert (whole["state"], whole["met"], whole["met_by"]) == ("met", 2, "fact signing-key on 10.0.0.5")
     assert why("DE-1") == {"deadend": "it is an open route already", "met": "it waits for no condition"}
+    assert "evidence/app.key" in may(deadend="DE-3")["cred"]
+    r = command(c, "met", deadend="DE-3", condition="1", cred="evidence/app.key")
+    assert r.status_code == 200, r.text
+    assert c.get(f"{ENG}/frags/dead_end", params={"id": "DE-3"}).json()["dead_end"]["met_by"] == "credential evidence/app.key"
 
 
 def test_a_lead_and_a_dead_end_go_by_the_name_their_recorder_gave_with_the_sentence_whole_in_the_pane(tmp_path):

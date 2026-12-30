@@ -1038,9 +1038,11 @@ class DeadendMeet(_Ev):
     deadend: _DeadEndId = Field(description="the id (DE-n) of the conditional dead end, as your brief lists it")
     condition: int = Field(ge=1, description="which of its conditions the record meets, by its number in your brief")
     finding: str | None = Field(default=None, min_length=1, description=(
-        "the finding or the lead (F-NNN) that meets it; or name a map fact with `fact` and `on`"))
+        "the finding or the lead (F-NNN) that meets it; or name a map fact with `fact` and `on`, or a credential with `cred`"))
     fact: str | None = Field(default=None, min_length=1, description="the map fact that meets it, by its `what`")
     on: str | None = Field(default=None, min_length=1, description="the map host or component `fact` is recorded on")
+    cred: str | None = Field(default=None, min_length=1, description=(
+        "the recorded credential that meets it (an account, a token, a key), by its reference"))
     reason: str | None = Field(default=None, min_length=3, max_length=300)      # stays on the event: no row keeps it
 
 class DeadendCondition(_Ev):
@@ -2782,7 +2784,7 @@ def parse_recorded(row: dict) -> Any:
 
 # The version this MAGI writes on each event: a new kind, field or value and a changed shape bump it, and an event above
 # it is refused on read
-EVENT_VERSION = 164
+EVENT_VERSION = 165
 # The oldest version this MAGI reads: a ledger with an event below it is refused at open, so no model or fold keeps a
 # shape that only an older one recorded (ADR-0006)
 EVENT_FLOOR = 156

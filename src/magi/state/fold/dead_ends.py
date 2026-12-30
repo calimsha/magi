@@ -14,6 +14,7 @@ from .. import models as M
 from .. import rows as RW
 from ..attempts import facet_name
 from ..refusal import Refused
+from ..secret_gate import shown_cred
 from .findings import named, resolve, settling
 from .registry import Worker, admit, fold, handler_row, hydrates, key, observes, planner_kind, worker_kind
 
@@ -178,7 +179,8 @@ observes("deadend.meet", hosts=lambda st, mp, ev: (ev.on,) if ev.on else (),
 @admit("deadend.meet")
 def _meet_admit(st, mp, ev: M.DeadendMeet) -> None:
     """A meeting names one condition by its number and the one record that meets it: a finding or a lead by
-    its id, or a map fact by its `what` and the host or component it is on."""
+    its id, a map fact by its `what` and the host or component it is on, or a credential by its reference. Whether
+    a credential may be used is operational state: who records a meeting asks it first (`leases.unusable`)."""
     d = RW.find(st["dead_ends"], "id", ev.deadend)
     if d is None:
         raise Refused(f"no dead end {ev.deadend}")
@@ -186,9 +188,11 @@ def _meet_admit(st, mp, ev: M.DeadendMeet) -> None:
         raise Refused(f"{ev.deadend} is {DE.status_of(d)} — only a dead end closed unless a condition holds is met")
     if ev.condition > len(d["unless"]):
         raise Refused(f"{ev.deadend} has no condition {ev.condition} — its conditions: {DE.unless_words(d)}")
-    if (ev.finding is None) == (ev.fact is None) or (ev.fact is None) != (ev.on is None):
-        raise Refused("name the one record that meets the condition: `finding` (a finding's or a lead's id), or "
-                      "`fact` (its `what`) with the map host or component it is `on`")
+    if sum(x is not None for x in (ev.finding, ev.fact, ev.cred)) != 1 or (ev.fact is None) != (ev.on is None):
+        raise Refused("name the one record that meets the condition: `finding` (a finding's or a lead's id), `fact` (its "
+                      "`what`) with the map host or component it is `on`, or `cred` (a credential's reference)")
+    if ev.cred is not None and RW.find(st["cred_approvals"], "cred", ev.cred) is None:
+        raise Refused(f"no credential {shown_cred({'cred': ev.cred})[0]} — name one the ledger holds, by its reference")
     if ev.finding is not None and resolve(st, ev.finding) is None:
         raise Refused(f"no finding or lead {ev.finding} — name a record the ledger holds")
     if ev.fact is not None and ev.on is not None:
@@ -214,9 +218,9 @@ def _meet(st, mp, ev: M.DeadendMeet, ts: str) -> str:
     d = RW.find(st["dead_ends"], "id", ev.deadend)
     if d is None:
         return f"deadend {ev.deadend}: no such dead end"
-    by = ev.finding or f"fact {ev.fact} on {ev.on}"
+    by = ev.finding or (f"{DE.CREDENTIAL}{ev.cred}" if ev.cred else f"fact {ev.fact} on {ev.on}")
     d["status"], d["met"], d["met_by"], d["met_after"] = DE.MET, ev.condition, by, st["last_seq"]
-    out = f"deadend {ev.deadend} met by {by}: an open route again"
+    out = f"deadend {ev.deadend} met by {DE.met_by(d)}: an open route again"
     for key_ in _named_subjects(st, mp, ev):
         a = next(x for x in st["attempts"] if (x["scope_item"], x["facet"]) == key_)
         a.pop("exhausted", None)
