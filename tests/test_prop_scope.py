@@ -324,6 +324,61 @@ def test_s2_an_excluded_address_of_the_documentation_ranges_is_refused_however_i
     assert not is_refused(call("exec", command="nc 192.0.2.99 80")) and rig.gates() == []
 
 
+TEMPLATE = """id: probe
+info:
+  name: The export of {title} answers anyone
+  author: me
+  reference:
+    - https://{title}/advisory
+  metadata: {{vendor: http://{title}/}}
+{rest}"""
+TEMPLATES_SEND = {             # what a template does with host `{}`, by the part of it
+    "a request": "http:\n  - raw: ['GET http://{}/ HTTP/1.1']\n",
+    "a variable": "variables:\n  back: http://{}/\nhttp:\n  - path: ['{{{{BaseURL}}}}/?u={{{{back}}}}']\n",
+    "a connection": "network:\n  - host: ['{}:80']\n",
+    "a script": "javascript:\n  - code: connect('http://{}/')\n",
+    "a program": "code:\n  - engine: [sh]\n    source: curl http://{}/\n",
+    "a browser's step": "headless:\n  - steps: [{{action: navigate, args: {{url: 'http://{}/'}}}}]\n",
+}
+NUCLEI = "nuclei -u http://10.0.0.5/ -t probe.yaml"
+
+
+@pytest.mark.security
+def test_s1_what_describes_a_nuclei_template_is_no_destination_and_every_other_part_of_it_is_read(make):
+    """S1: a host in a template's `info`, an excluded one too, is sent nothing. One in any other part is decided when nuclei is
+    given the file, and so is the whole of a file whose `info` is not certain or that another tool is given."""
+    rig = make()
+    call = rig.session()
+    quiet = "http:\n  - path: ['{{BaseURL}}/export']\n"
+
+    def runs(text: str, line: str = NUCLEI) -> bool:
+        assert not is_refused(call("write_file", path="probe.yaml", content=text))
+        return not is_refused(call("exec", command=line))
+    for title in (NEW, NAME, OUT, OUT_NAME):
+        text = TEMPLATE.format(title=title, rest=quiet)
+        assert runs(text), title
+        assert runs(text, NUCLEI.replace("-t", "-w")), title
+        assert not runs(text, f"{NUCLEI} -l probe.yaml") and not runs(text, "nmap -iL probe.yaml"), title
+        assert not is_refused(call("exec", command=f"cat > new.yaml <<'EOF'\n{text}EOF\n{NUCLEI.replace('probe', 'new')}")), title
+        for unsure in (text.replace("id: probe\n", ""), f"{text}info: {{name: b}}\n", f"{text}http: []\n", f"{text}---\nid: b\n",
+                       text.replace("name: The", "name: &n The") + "variables: {n: *n}\n", f"{text}  - [\n"):
+            assert not runs(unsure), (title, unsure)
+    for part, rest in TEMPLATES_SEND.items():
+        assert not runs(TEMPLATE.format(title=NAME, rest=rest.format(NEW))), part
+        assert runs(TEMPLATE.format(title=NAME, rest=rest.format(SI))), part
+
+
+@pytest.mark.security
+@pytest.mark.parametrize("part", TEMPLATES_SEND)
+def test_s2_an_excluded_host_in_what_a_nuclei_template_sends_is_refused_under_every_policy(make, part):
+    rig = make(scope={**SCOPE, "unknown_hosts": "allow"})
+    call = rig.session()
+    for host in (OUT, OUT_NAME):
+        assert not is_refused(call("write_file", path="probe.yaml", content=TEMPLATE.format(title=NAME, rest=TEMPLATES_SEND[part].format(host))))
+        assert is_refused(said := call("exec", command=NUCLEI)) and host in said, said
+    assert not rig.reached("nuclei") and rig.gates() == []
+
+
 PAYLOADS = {         # a request to a target that carries `{}`, and a line whose program connects to it
     "a parameter": ("curl -s 'http://10.0.0.5/fetch?url=http://{}/latest/meta-data/'", "curl -s http://{}/latest/meta-data/"),
     "an encoded parameter": ("curl -s 'http://10.0.0.5/fetch?url=http%3A%2F%2F{}%2F'", "curl -s 'http://{}/?u=http%3A%2F%2F10.0.0.5'"),

@@ -88,6 +88,7 @@ Limits:
 `test_prop_scope.py::test_s1_the_sessions_role_decides_before_the_unknown_host_policy`,
 `test_prop_scope.py::test_s1_a_destination_is_a_contact_a_mention_or_aside_by_where_it_stands`,
 `test_prop_scope.py::test_s1_an_address_of_the_documentation_ranges_is_no_destination_until_the_engagement_holds_it`,
+`test_prop_scope.py::test_s1_what_describes_a_nuclei_template_is_no_destination_and_every_other_part_of_it_is_read`,
 `test_prop_scope.py::test_s1_an_address_a_request_carries_to_its_target_is_a_mention_and_the_pods_own_contact_is_refused`,
 `test_prop_scope.py::test_s1_the_name_of_a_host_header_is_what_the_request_says_and_no_contact`,
 `test_prop_scope.py::test_s1_what_a_line_says_to_its_target_is_a_mention_however_it_spells_the_request`,
@@ -138,6 +139,7 @@ Limits:
 
 *Tests:* `test_modes.py::test_scope_out_beats_every_policy_value_whatever_the_line_names_first`,
 `test_prop_scope.py::test_s2_an_excluded_address_of_the_documentation_ranges_is_refused_however_it_is_excluded`,
+`test_prop_scope.py::test_s2_an_excluded_host_in_what_a_nuclei_template_sends_is_refused_under_every_policy`,
 `test_worker_enforce.py::test_a_name_the_scope_admits_is_refused_while_the_pod_cannot_say_what_an_exclusion_holds_of_it`,
 `test_row_pipelines.py::test_s2_a_domain_the_scope_excludes_whole_is_asked_for_no_name_not_even_one_that_cannot_exist`,
 `test_row_pipelines.py::test_s2_a_name_the_scope_excludes_is_never_asked_of_the_port_and_a_name_found_names_no_host`,
@@ -269,7 +271,7 @@ Limits:
 
 **S1, S2 and the guards of G1 decide on one reading of the call: the line, what it runs behind every wrapper a row names, the files it runs or feeds a tool, a line typed across calls, the display. Where a tool takes a host, the `host:` before a remote path among them, it reads the same to every check however it is spelled; in any other operand the tool's row calls text, a file or a login, an address counts only when written in full. A run file that the line names and the check cannot read whole is refused. Where the reading knows it missed something, a guard refuses or gates if the gap shows its act, and any other gap passes.**
 
-What a command runs is read as a command line of its own, for example the text after `sh -c` or what ssh runs on the other side. A script that a line runs is read from the pod first, and so is a list of targets that it feeds to a tool. Such a file is refused when it is over 512 KiB or, for a program, when the pod lacks it. Only a file whose kind is not certain, such as a word list or a source to compile, is read by its first 512 KiB instead. Compiled code and unchanged programs of the pod's image are not read. A script that the same line writes is refused, unless the line spells its whole text.
+What a command runs is read as a command line of its own, for example the text after `sh -c` or what ssh runs on the other side. A script that a line runs is read from the pod first, and so is a list of targets that it feeds to a tool. Such a file is refused when it is over 512 KiB or, for a program, when the pod lacks it. Only a file whose kind is not certain, such as a word list or a source to compile, is read by its first 512 KiB instead. Compiled code, unchanged programs of the pod's image and the block of a nuclei template that only describes it, of which nothing is sent, are not read. A script that the same line writes is refused, unless the line spells its whole text.
 
 A script, a dotfile, a file under `/etc/` and a configuration known by its name are checked when they are written. Any other file waits until a line names it. A line may write a resolver's or a tool's configuration, such as `/etc/hosts` or `~/.curlrc`, only from text it spells out, because that file decides where later commands connect.
 

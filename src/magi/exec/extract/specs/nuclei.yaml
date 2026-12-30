@@ -45,10 +45,11 @@ options:
   "-trace-log": {kind: file, role: written}
   "-elog": {kind: file, role: written}
   "-error-log": {kind: file, role: written}
-  "-t": {kind: text, role: list}
-  "-templates": {kind: text, role: list}
-  "-w": {kind: text, role: list}
-  "-workflows": {kind: text, role: list}
+  # a template or a workflow: its `info` holds the title, author, references and tags, and no request can name them
+  "-t": {kind: text, role: list, described: [info, id]}
+  "-templates": {kind: text, role: list, described: [info, id]}
+  "-w": {kind: text, role: list, described: [info, id]}
+  "-workflows": {kind: text, role: list, described: [info, id]}
   "-r": {kind: url, role: list}
   "-resolvers": {kind: url, role: list}
   "-p": {kind: url, role: list}
@@ -76,7 +77,7 @@ examples:
     files: {all: [hosts.txt]}
   - line: "nuclei -u http://198.51.100.7/ -t templates/x.yaml"
     contacts: ["198.51.100.7"]
-    files: {auto: [templates/x.yaml]}
+    files: {"auto:info:id": [templates/x.yaml]}
     runs: [nuclei]
   - line: "cat hosts.txt | nuclei -r lists/resolvers.txt -p proxies.txt -tp profiles/web.yml"
     contacts: []
