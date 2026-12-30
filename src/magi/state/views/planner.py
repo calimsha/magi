@@ -48,7 +48,7 @@ from ..surfaces import gui_surface
 from ..text import on_lines, one_line, short_name
 from ..tracks import hostkey
 from . import plan as PL
-from .common import hop_text, live_grants
+from .common import live_grants
 from .directory import domain_summary, shares_summary
 from .status import Digest, budget_line, fmt_next
 
@@ -452,8 +452,8 @@ def _credential_revisit_lines(st: dict) -> list[str]:
 
 def _hop_section(st: dict, planner: bool, names: dict[str, str], accounts: dict[str, str]) -> list[str]:
     """The attack chain's numbered links, in the planner's view the standing ones alone."""
-    hops = st.get("attack_chain") or []
-    lines = _hop_lines(st, names, accounts) if planner else ["  " + hop_text(st, n) for n in range(1, len(hops) + 1)]
+    lines = _hop_lines(st, names, accounts) if planner else [
+        "  " + CL.fmt_link(n, h) for n, h in CL.links(st, waiting=True)]
     return ["-- attack chain hops (numbered) --", *lines] if lines else []
 
 

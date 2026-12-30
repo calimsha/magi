@@ -97,8 +97,8 @@ def bounded(head: str | None, lines: list[str], limit: int) -> list[str]:
 
 
 def hop_text(st: dict, n: int) -> str:
-    hops = st.get("attack_chain") or []
-    return CL.fmt_link(n, hops[n - 1]) if 1 <= n <= len(hops) else f"hop {n} (not recorded)"
+    link = next((h for i, h in CL.links(st, waiting=True) if i == n), None)
+    return CL.fmt_link(n, link) if link is not None else f"hop {n} (not recorded)"
 
 
 def live_grants(row: dict) -> list[dict]:

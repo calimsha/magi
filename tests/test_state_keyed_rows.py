@@ -56,7 +56,7 @@ def test_a_chain_link_is_written_by_its_from_to_and_via_when_it_is_updated_after
     seed(s, "h1", "h2")
     s.apply(finding_event("h1", "rce", "unsafe-eval"))
     s.apply({"kind": "finding.review", "id": "F-001", "verdict": "accept"})
-    link = {"kind": "chainlink", "from": "h1", "to": "root@h2", "via": "ssh key"}
+    link = {"kind": "chainlink", "from": "h1", "to": "root@h2", "via": "ssh key", "finding": "F-001"}
     steps(s, link, {**link, "via": "password reuse"}, {**link, "to": "root@h3"}, {**link, "from": "h0"},
           {**link, "status": "hypothesis"},                                            # the first, after three more
           {**link, "via": "password reuse", "credential": "loot/pw"},

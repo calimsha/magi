@@ -1951,11 +1951,12 @@ class ChainLink(_Ev):
     credential: str | None = None
     facet: FacetId | None = Field(default=None, description=(
         "the id of the facet of your row this hop settles, as your brief lists it (one closed by `chain-link`): the hop "
-        "closes it once its status is confirmed"))
+        "closes it once its status is confirmed and its finding is accepted"))
     status: LinkStatus | None = Field(default=None, description=(
         "hypothesis (not yet tried), confirmed (proven) or failed (tried, broken)"))
     finding: str | None = Field(default=None, description=(
-        "the id (F-n) of the accepted finding that makes this hop; recording the link again with another replaces it"))
+        "the id (F-n) of the finding that makes this hop, required even while its review is pending; "
+        "it counts once accepted and falls away if rejected or merged"))
 
 
 Port = Annotated[int, Field(ge=0, le=65535)]

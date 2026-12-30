@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from typing import get_args
 
+from magi.state import chain_links as CL
 from magi.state import dead_ends as DE
 from magi.state import inventory as IV
 from magi.state import rank as RK
@@ -89,7 +90,7 @@ def _chain(r: Report) -> list[str]:
         rid = r.rendered(str(x["finding"]))
         return f"{x['finding']} ({MD.link(rid)})" if rid else f"{x['finding']} (outside this selection)"
     rows = [[n, x["from"], x["to"], x["via"], x.get("credential"), finding(x), x.get("status")]
-            for n, x in enumerate(r.state.get("attack_chain") or [], 1)]
+            for n, x in CL.links(r.state)]
     return ["## Attack chain", "",
             *(MD.table(["#", "From", "To", "Via", "Credential", "Finding", "Status"], rows) or ["No link is recorded.", ""])]
 

@@ -1689,16 +1689,16 @@ def _cred_set(st, mp, ev: M.CredSet, ts: str) -> str:
 
 @admit("chainlink")
 def _chainlink_admit(st, mp, ev: M.ChainLink) -> None:
-    """A link names its credential by reference, never by the secret, and only an accepted finding."""
+    """A link names a finding, accepted or awaiting review, and its credential by reference."""
     if ev.credential:
         check_ref("chainlink.credential", ev.credential)
-    if ev.finding is not None:
-        f = RW.find(st["findings"], "id", ev.finding)
-        if f is None:
-            raise Refused(f"no finding {ev.finding} — `finding` names the id (F-n) a finding's record reply gave")
-        if not accepted(f):
-            raise Refused(f"{ev.finding} is {f.get('review')}, not accepted — record the hop without `finding` until "
-                          "the review accepts it")
+    if ev.finding is None:
+        raise Refused("finding: name the finding that makes this hop, even while its review is pending")
+    f = RW.find(st["findings"], "id", ev.finding)
+    if f is None:
+        raise Refused(f"no finding {ev.finding} — `finding` names the id (F-n) a finding's record reply gave")
+    if f.get("review") in (LEAD, "reject"):
+        raise Refused(f"{ev.finding} is {f.get('review')}, not a finding that can make a hop")
 
 
 @fold("chainlink", attack_chain=lambda st, mp, ev: ((ev.from_, ev.to, ev.via),))
@@ -1719,7 +1719,9 @@ def _chainlink(st, mp, ev: M.ChainLink, ts: str) -> str:
     if ev.facet and (at := handler_row(ev)) is not None:
         _settles(link, [[at, ev.facet]])
     shown = (f"{ev.from_} -> {ev.to} via {ev.via}" + (f" (finding {link['finding']})" if link.get("finding") else "")
-             + (f" [{link['status']}]" if link.get("status") else ""))
+             + (f" [{link['status']}]" if link.get("status") else "")
+             + ("; waiting for the finding's acceptance" if ev.finding and not accepted(
+                 RW.find(st["findings"], "id", ev.finding) or {}) else ""))
     return f"chain hop {n} updated: {shown}" if n else f"chain hop {len(chain)}: {shown} ({len(chain)} hops)"
 
 

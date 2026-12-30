@@ -23,6 +23,7 @@ from magi.exec.scope import ScopeCheck
 from magi.ingest import artifacts as AK
 from magi.state import access as AC
 from magi.state import artifacts as SA
+from magi.state import chain_links as CH
 from magi.state import closures as CL
 from magi.state import leases as LS
 from magi.state import rows as RW
@@ -65,7 +66,7 @@ def build(v: TabView, out: dict[str, Any]) -> None:
         out["artifacts"] = _artifacts(v)
     elif v.sub == "chain":
         drawn = chain(state, mp)
-        out.update(chain=drawn, version=FRAGMENTS["chain"].version(v), hops=len(state["attack_chain"]),
+        out.update(chain=drawn, version=FRAGMENTS["chain"].version(v), hops=len(CH.links(state)),
                    hosts=None if drawn["linked"] else paginate(finding_hosts(state, mp), page_asked(v.q.get("page")), HOSTS_PAGE))
     elif v.sub == "creds":
         out["creds"] = _creds(v)
@@ -337,8 +338,8 @@ def _hop(n: int, h: Mapping[str, Any]) -> dict[str, Any]:
 
 def frag_hops(v: TabView, out: dict[str, Any]) -> None:
     """The links by status, those without one last; in each, by where they start and lead."""
-    by: dict[str, list[dict[str, Any]]] = {k: [] for k in (*CP.STATUSES, "")}
-    for n, h in enumerate(v.state["attack_chain"], 1):
+    by: dict[str, list[dict[str, Any]]] = {k: [] for k in (*CH.SHOWN_STATUSES, "")}
+    for n, h in CH.links(v.state, waiting=True):
         by[h.get("status") or ""].append(_hop(n, h))
     for rows in by.values():
         rows.sort(key=lambda h: (h["from"].casefold(), h["to"].casefold()))
@@ -347,8 +348,8 @@ def frag_hops(v: TabView, out: dict[str, Any]) -> None:
 
 def frag_hop(v: TabView, out: dict[str, Any]) -> None:
     """The link `?id=` whole, by its place in the ledger; None for a place that holds none."""
-    n, links = whole_number(v.q.get("id")) or 0, v.state["attack_chain"]
-    out["hop"] = _hop(n, links[n - 1]) if 0 < n <= len(links) else None
+    n = whole_number(v.q.get("id")) or 0
+    out["hop"] = next((_hop(i, h) for i, h in CH.links(v.state, waiting=True) if i == n), None)
 
 
 def _shown(v: TabView) -> list[str]:
@@ -379,8 +380,8 @@ def _asked(*keys: str) -> dict[str, Callable[[TabView], object]]:
 
 
 FRAGMENTS: dict[str, Fragment] = {
-    "hops": Fragment(frag_hops, Reads(frozenset({"attack_chain"}), asked=_asked("group", "page"))),
-    "hop": Fragment(frag_hop, Reads(frozenset({"attack_chain"}), asked=_asked("id"))),
+    "hops": Fragment(frag_hops, Reads(frozenset({"attack_chain", "findings"}), asked=_asked("group", "page"))),
+    "hop": Fragment(frag_hop, Reads(frozenset({"attack_chain", "findings"}), asked=_asked("id"))),
     "component": Fragment(frag_component, Reads(frozenset({"components"}), asked=_asked("id"))),
     "account": Fragment(frag_account, Reads(ACCESS, asked=_asked("id", "service", "group", "page"))),
     "notes": Fragment(frag_notes, Reads(frozenset(), frozenset({NOTES}), asked={"before": _before})),

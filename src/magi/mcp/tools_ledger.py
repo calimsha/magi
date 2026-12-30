@@ -274,7 +274,9 @@ RECORDS: tuple[Record, ...] = (
         "nowhere else), reusing the exact name the chain already has for the same state. Record a hop you have not "
         "proven yet as status=hypothesis; once you tried it, record the same from, to and via again as confirmed or "
         "failed: that updates the hop (a credential named again replaces its credential), it never adds one. It is "
-        "recorded whatever `facet` names, and the reply says when that closes nothing.")),
+        "recorded whatever `facet` names, and the reply says when that closes nothing. `finding` is required: a "
+        "finding awaiting review leaves the hop waiting; acceptance makes it count without another call, rejection "
+        "or merge removes it. A lead, a rejected finding or an unknown finding is refused.")),
     Record("record_lead", (M.LeadAdd,), omit=frozenset({"id", "scope_item", "by", "source", "origin", "basis", "asset", "on"}), doc=(
         "Record a lead: a claim that owes its proof, `claim` with what you `saw`, and its `site` when it is a flaw at "
         "a place (rules/core.md §7: when, and what a lead owes the row it lands on). On a host it is the host's, "

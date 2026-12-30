@@ -86,7 +86,7 @@ VOCABULARIES: dict[str, Iterable[str]] = {
     "min_grade": M.PROOF_SHOWS,              # these three by the argument whose choices a form words
     "group": get_args(model.Group),
     "audience": get_args(profile.Audience),
-    "link-status": get_args(chain_links.LinkStatus),
+    "link-status": chain_links.SHOWN_STATUSES,
     "proposal": get_args(threads.ProposalState),
     "turn-cause": get_args(M.WakeCause),
     "proof-kind": get_args(M.ProofKind),

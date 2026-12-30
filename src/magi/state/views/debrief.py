@@ -9,6 +9,7 @@ from collections import Counter
 from collections.abc import Mapping, Sequence
 from typing import Any
 
+from .. import chain_links as CL
 from .. import cve_tries as CT
 from .. import dead_ends as DE
 from .. import facets as FC
@@ -331,12 +332,12 @@ def _debrief_credentials(st: dict) -> list[str]:
 
 
 def _debrief_chain(st: dict) -> list[str]:
-    ch = st.get("attack_chain") or []
+    ch = CL.links(st)
     if not ch:
         return []
     return ["CHAIN %d hops: %s" % (len(ch), " -> ".join(f"{h['from']}>{h['to']}({h['via']})"
                                                         + (f"[{h['status']}]" if h.get("status") else "")
-                                                        for h in ch[:8]))]
+                                                        for _, h in ch[:8]))]
 
 
 def _debrief_findings(st: dict, picked: Sequence[PK.Host], others: Sequence[PK.Pick]) -> list[str]:

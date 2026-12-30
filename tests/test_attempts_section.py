@@ -248,7 +248,9 @@ def test_r4_a_confirmed_link_closes_the_step_it_names_on_its_host_and_its_sessio
     checklist_scan(Coord(s, corpus(tmp_path / "c", {"recon": [TCP, decl("hop", per="identity", phase="foothold",
                                                                         closes={"record": "chain-link"})]}, live=["recon"])))
     tcp, hop = (f["id"] for f in FC.of(row(s, SI)))
-    link = {"from": "internet", "to": "svc_mail@h1", "via": "a reused password"}
+    s.apply(finding_event(SI, "reused-password", "reused-password"))
+    s.apply({"kind": "finding.review", "id": "F-001", "verdict": "accept"})
+    link = {"from": "internet", "to": "svc_mail@h1", "via": "a reused password", "finding": "F-001"}
 
     def told(tool, **more) -> bool:
         return "closes nothing" in tool("record_chainlink", **link | more)
@@ -316,3 +318,21 @@ def test_a_finding_naming_a_facet_closes_it_its_rejection_reopens_it_and_a_merge
     as_worker(s, finding_event(SI, "dump", "sqli-dump"), "worker:w1")
     s.apply({"kind": "finding.review", "id": "F-004", "verdict": "accept", "duplicate_of": "F-005"})
     assert _state(s, two) == FC.CLOSED and s.verify()
+
+
+@pytest.mark.security
+def test_r4_a_waiting_link_closes_no_facet_or_route_until_its_finding_is_accepted(tmp_path):
+    ctx, call = _handler(tmp_path)
+    s = ctx.store
+    attempt(s, SI, "authenticate", "achieved", access="svc_mail", not_a_finding="a lab milestone")
+    checklist_scan(Coord(s, corpus(tmp_path / "c", {"recon": [
+        decl("hop", per="identity", phase="foothold", closes={"record": "chain-link"})]}, live=["recon"])))
+    (f,) = FC.of(row(s, SI))
+    s.apply(finding_event(SI, "reused-password", "reused-password"))
+    said = call("record_chainlink", **{"from": "internet", "to": "svc_mail@h1", "via": "a reused password",
+                                     "finding": "F-001", "facet": f["id"], "status": "confirmed"})
+    assert "waiting" in said and _state(s, f["id"]) == FC.OPEN
+    s.apply({"kind": "finding.review", "id": "F-001", "verdict": "accept"})
+    assert _state(s, f["id"]) == FC.CLOSED
+    s.apply({"kind": "finding.review", "id": "F-001", "verdict": "reject"})
+    assert _state(s, f["id"]) == FC.OPEN and s.verify()

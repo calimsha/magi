@@ -5,7 +5,16 @@ from typing import get_args
 
 import pytest
 from fixtures.content import own_tables
-from fixtures.ledger_seed import cleaned, finding_event, mk, on_a_line, proof_checked, refused, seed
+from fixtures.ledger_seed import (
+    chainlink,
+    cleaned,
+    finding_event,
+    mk,
+    on_a_line,
+    proof_checked,
+    refused,
+    seed,
+)
 from fixtures.worker import caller, helper_ctx, mcp_over, refused_text, tool_text
 
 from magi.engagement import render as RD
@@ -161,9 +170,9 @@ def ledger(tmp_path):
     for n in (1, 2, 6):
         s.apply({"kind": "finding.report", "id": f"F-00{n}", **_text(n)})
     s.apply({"kind": "report.summary", "summary": SUMMARY})
-    s.apply({"kind": "chainlink", "from": "internet", "to": B, "via": "item id injection", "finding": "F-002",
+    chainlink(s, {"kind": "chainlink", "from": "internet", "to": B, "via": "item id injection", "finding": "F-002",
              "status": "confirmed"})
-    s.apply({"kind": "chainlink", "from": B, "to": A, "via": "banner", "finding": "F-003", "status": "hypothesis"})
+    chainlink(s, {"kind": "chainlink", "from": B, "to": A, "via": "banner", "finding": "F-003", "status": "hypothesis"})
     cleaned(s, B, {"what": "test order 4711", "where": f"https://{B}/api/orders/4711", "cleanup_kind": "artifact"})
     s.apply({"kind": "coverage.close", "scope_item": A, "verdict": "finding"})
     s.apply({"kind": "coverage.close", "scope_item": B, "verdict": "finding"})
@@ -293,7 +302,7 @@ def test_a_command_a_marker_and_a_secondary_fact_that_hold_an_internal_name_are_
              "observed": "the dump request was answered"}
     _finding(s, B, "dump", "item-id-injection", "low", proof=proof, grade="reached", affected=f"https://{B}/item",
              preconditions=["the session F-001 gives", "a browser"])
-    s.apply({"kind": "chainlink", "from": "internet", "to": B, "via": "the read of F-001", "status": "confirmed"})
+    chainlink(s, {"kind": "chainlink", "from": "internet", "to": B, "via": "the read of F-001", "status": "confirmed"})
     cleaned(s, B, {"what": "test order 4711", "where": "/workspace/evidence/orders.txt", "cleanup_kind": "artifact"})
     _summary, report = render(s, Selection())
     assert report.refused == () and not IN.find(report.text, SLUG)
@@ -466,3 +475,18 @@ def test_report_text_that_holds_an_internal_name_is_refused_at_record_and_told_h
     refused(s, {"kind": "finding.report", "id": "F-001", **TEXT, "business_risk": f"{TEXT['business_risk']} (acme-app-v3)"},
             match="business_risk: it holds engagement slug acme-app-v3")
     refused(s, {"kind": "report.summary", "summary": f"{SUMMARY} This closes ACME-APP-V3."}, match="engagement slug ACME-APP-V3")
+
+
+def test_a_waiting_hop_enters_both_reports_only_on_acceptance_and_leaves_on_rejection(tmp_path):
+    s = _clean(tmp_path)
+    fid = _finding(s, B, "waiting-key", "leaked-deployment-key", "low", accept=False)
+    s.apply({"kind": "chainlink", "from": "outside", "to": "deployment account", "via": "a deployment key",
+             "finding": fid, "status": "confirmed"})
+
+    def documents():
+        return [r.text for choice in (Selection(), Selection(audience="internal")) for r in render(s, choice)]
+    assert all("deployment account" not in text for text in documents())
+    s.apply({"kind": "finding.review", "id": fid, "verdict": "accept"})
+    assert sum("deployment account" in text for text in documents()) == 2
+    s.apply({"kind": "finding.review", "id": fid, "verdict": "reject"})
+    assert all("deployment account" not in text for text in documents()) and s.verify()
