@@ -342,6 +342,14 @@
     "dismissed": "Dismissed",
     "refused": "Refused"
   },
+  "gate-settled": {
+    "approved": "You allowed",
+    "denied": "You denied",
+    "approved by policy": "Your settings allowed",
+    "denied by policy": "Your settings denied",
+    "closed": "Closed without an answer",
+    "asked again": "Asked again later"
+  },
   "turn-cause": {
     "said": "answering you",
     "handback": "woken by a worker's report",

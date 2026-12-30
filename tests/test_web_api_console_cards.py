@@ -109,7 +109,7 @@ def test_approving_a_card_runs_its_stored_command_once_with_provenance_and_posts
     assert len(steers) == 2 and len(proposed) == 1                   # a typed command audits no provenance
     assert f"proposal {tid}:{msg['id']}:{steer['id']}" in proposed[0]["detail"]
     assert [a["outcome"] for a in audit_lines(root, "console.approve")] == ["refused"]      # the replay, audited as refused
-    assert [m["from_card"] for m in thread["messages"] if m["role"] == "command"] == [True, True]
+    assert [m["from_card"] for m in thread["messages"][-1]["lines"]] == [True, True]
     assert [r.get("proposal") for r in TH.records(d, tid) if r["role"] == "command"] == [
         f"{tid}:{msg['id']}:{steer['id']}", f"{tid}:{msg['id']}:{gate['id']}"]      # the record names its card
 
@@ -427,6 +427,30 @@ def test_a_question_answered_from_a_card_stands_in_the_thread_as_its_option_deci
     after = TH.records(d, TH.PLANNER)[0]
     other = after["proposals"][1 - picked]
     assert (after["decided"], other["state"], other["result"]) == (decided, "dismissed", f"not run: the gate was {decided}")
+
+
+@pytest.mark.parametrize(("gate", "by", "decided", "answer"), [
+    ("option", "card", "denied", "leave it"), ("option", "needs-you", "approved", f"work {CLOUD}"),
+    ("step", "needs-you", "approved", ""), ("step", "policy", "approved by policy", "")])
+def test_a_decided_question_reads_in_the_thread_by_who_decided_it_and_the_answer_he_picked(tmp_path, gate, by, decided, answer):
+    planner_session_in_shadow()
+    root, d = _client_gate(tmp_path, _NAMED[gate])
+    _ran(shadow_coordinator(d, FakePlanner()), None)
+    [posting] = TH.records(d, TH.PLANNER)
+    at = {"target": CLOUD, "step": posting["proposals"][0]["args"]["step"]}
+    with signed_in(root) as c:
+        if by == "card":
+            assert _approve(c, TH.PLANNER, posting["proposals"][1]["id"], CLIENT)["claimed"]
+        elif by == "needs-you":
+            slug, more = ("answer", {"option": "1"}) if gate == "option" else ("approve", {})
+            assert c.post(f"{CLIENT}/commands/{slug}", json={**at, **more}).json()["ok"]
+        else:
+            with EventStore(d) as st:
+                st.apply({"kind": "gate.decide", "scope_item": CLOUD, "next_step": at["step"], "status": "approved"}, actor="coordinator")
+        admitted(d)
+        _ran(shadow_coordinator(d, FakePlanner()), None)
+        lines = [y for x in c.get(f"{CLIENT}/threads/{TH.PLANNER}").json()["messages"] for y in (x.get("lines") or [x])]
+    assert [(x["decided"], x["answer"]) for x in lines if x["role"] == "gate"] == [(decided, answer)]
 
 
 @pytest.mark.parametrize("slug", ["approve", "deny"])

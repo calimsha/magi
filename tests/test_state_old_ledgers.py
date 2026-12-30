@@ -24,6 +24,7 @@ from magi.state import fixtures as FX
 from magi.state import intel as IT
 from magi.state import rows as RW
 from magi.state import runs as RN
+from magi.state import standing as SD
 
 
 @pytest.mark.parametrize("schema", [False, True], ids=["event", "schema"])
@@ -64,7 +65,7 @@ def test_a_ledger_as_the_floor_made_it_opens_in_both_modes_with_every_section_an
     for readonly in (True, False):
         with EventStore(tmp_path, readonly=readonly) as s:
             st, mp = observed(s)
-            assert [n for n, x in db.SECTIONS.items() if not (mp if x.in_map else st).get(n)] == [CL.REACHES] and st["gates"]["open"]
+            assert [n for n, x in db.SECTIONS.items() if not (mp if x.in_map else st).get(n)] == [CL.REACHES, "planner_status"] and st["gates"]["open"]
             assert [j.id for j in s.runs.jobs()] == ["j1"] and s.runs.cracks() == {} and s.verify()
             held.append((st, mp))
         assert not readonly or ledger_digest(tmp_path) == was
@@ -82,10 +83,13 @@ def test_a_ledger_as_the_floor_made_it_opens_in_both_modes_with_every_section_an
                              path="/workspace/jobs/j1", exit_code=0, duration_ms=0)
     s.apply({"kind": "handler.return", "scope_item": si, "status": "idle", "waiting_for": "port",
              "waiting_on": {"port": ["445"]}})
+    status = {"where": "2 of 5 accounts of the shop are ours", "next": "The order export, as a plain customer"}
+    s.apply({"kind": "picture.set", "text": "the shop first", "status": status, "started_at": s.state["last_seq"]}, actor="planner")
     assert s.verify()
     s = reopened(s, tmp_path)
     assert [IT.changed_on(x) for x in s.state["cleanup"]] == [si, si, "https://shop.lab", si]
     assert FX.names(s.state) == [("cb1.lab.test", "10.10.14.9")]
     assert s.state["goals_met"][-1]["results"] and CL.reaching(s.state, hop) and s.runs.cracks()["j1"].whole
+    assert (SD.status(s.state) or {})["next"] == status["next"]
     s.rebuild()                                                  # each table written whole
     assert reopened(s, tmp_path).verify()

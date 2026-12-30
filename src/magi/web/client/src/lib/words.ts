@@ -1,7 +1,8 @@
 // The operator's words for the ledger's values, which `web/words.json` holds and the client's code never does. The
 // Activity tab and the CLI keep the ledger's terms.
 import table from '../../../words.json'
-import type { EngagementGoal, Gate } from './types'
+import type { Candidate } from './actions'
+import type { EngagementGoal, Gate, Json } from './types'
 
 export type Vocabulary = keyof typeof table
 
@@ -14,6 +15,16 @@ export const word = (vocabulary: Vocabulary, value: string): string =>
 export function choice(name: string, v: string): { label: string; line: string } {
   const [label = v, ...line] = word(name as Vocabulary, v).split(': ')
   return { label, line: line.join(': ') }
+}
+
+/** The value `v` of the argument `name` in words. `names`: what each argument may name, which gives an id its name. */
+export function valueWords(name: string, v: Json, names: Record<string, Candidate[]> = {}): string {
+  if (typeof v === 'boolean') return v ? 'yes' : 'no'
+  if (v && typeof v === 'object') return Object.entries(v).flatMap(([k, x]) => (x ? [`${k}: ${valueWords(k, x, names)}`] : [])).join(' · ')
+  const id = String(v ?? '')
+  const known = names[name]?.find((c) => c.value === id)?.label
+  // only a value the page has a word for is replaced by it: any other text stands whole
+  return known && known !== id ? `${known} (${id})` : word(name as Vocabulary, id) === id ? id : choice(name, id).label
 }
 
 const askOf = (g: Pick<Gate, 'kind' | 'ask'>) => g.ask ?? g.kind

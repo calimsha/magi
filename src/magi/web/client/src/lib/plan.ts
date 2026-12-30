@@ -2,8 +2,9 @@
 // steers and the starts of stages. GLOSSARY.md defines the terms.
 import type { ChipTone } from '@/components/ui/list'
 import type { Named } from './assistant'
+import { capital } from './format'
 import type { Availability } from './types'
-import { word } from './words'
+import { valueWords, word } from './words'
 
 export type FacetState = 'open' | 'waiting' | 'closed' | 'ruled-out' | 'dormant'
 export type FacetOrigin = 'content' | 'census' | 'session' | 'planner' | 'operator'
@@ -108,6 +109,14 @@ export interface DecisionRow {
   target: string
   why: string // the start of the reason the planner wrote, '' where it gave none
   says: Named[] // what it holds, whole
+}
+
+/** What a decision's line says: the reason the planner wrote, else what the decision holds. */
+export function decisionWords(r: DecisionRow): string {
+  const [first] = r.says
+  if (r.why || !first) return r.why || 'What stood before goes on'
+  const held = [first.value].flat().map((v) => valueWords(first.name, v)).join(', ')
+  return first.name === 'accept' ? capital(`${held}: ${word('ruling', 'accept')}`) : `${word('directive-argument', first.name)}: ${held}`
 }
 
 export interface DecisionsRead {

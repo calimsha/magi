@@ -16,7 +16,7 @@ import { useEngagement } from '@/lib/engagement'
 import { num } from '@/lib/format'
 import { useResource } from '@/lib/live'
 import { useHistory } from '@/lib/paging'
-import { orderWords, type DecisionRow, type DecisionsRead, type PlanRead } from '@/lib/plan'
+import { decisionWords, orderWords, type DecisionRow, type DecisionsRead, type PlanRead } from '@/lib/plan'
 import { targetPath } from '@/lib/targets'
 import { word } from '@/lib/words'
 
@@ -106,7 +106,7 @@ const H2 = 'mt-6 mb-2 text-sm font-semibold text-muted-foreground'
             <span class="text-xs text-muted-foreground tabular-nums max-lg:order-3" :title="r.ts">{{ time(r.ts) }}</span>
             <span class="min-w-0 text-muted-foreground max-lg:order-2 max-lg:font-medium max-lg:text-foreground">{{ word('did', r.did) }}</span>
             <span class="min-w-0 truncate max-lg:order-4 max-lg:col-span-2 max-lg:col-start-2" :title="r.target">{{ r.target || 'The whole run' }}</span>
-            <span class="min-w-0 text-foreground/85 max-lg:order-5 max-lg:col-span-2 max-lg:col-start-2 max-lg:line-clamp-2 lg:truncate">{{ r.why }}</span>
+            <span class="min-w-0 text-foreground/85 max-lg:order-5 max-lg:col-span-2 max-lg:col-start-2 max-lg:line-clamp-2 lg:truncate">{{ decisionWords(r) }}</span>
           </button>
           <div v-if="opened.has(r.seq)" class="max-w-[90ch] px-3 pt-1 pb-4 pl-9 lg:pl-[118px]">
             <NamedValues :values="r.says" />

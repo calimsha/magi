@@ -1,8 +1,10 @@
 <script setup lang="ts">
-// One quiet line of the conversation, which opens in place onto what it tells. `words`: its parts; `at`: its time.
+// One quiet line of the conversation, cut to one line until it opens in place onto what it tells. `words`: its parts;
+// `at`: its time, or its last one where it goes back to `since`.
 import { ChevronRight } from '@lucide/vue'
+import { span } from '@/lib/assistant'
 
-defineProps<{ words: string[]; at?: string | null; bad?: boolean }>()
+defineProps<{ words: string[]; at?: string | null; since?: string | null; bad?: boolean }>()
 const open = defineModel<boolean>('open', { default: false })
 </script>
 
@@ -15,8 +17,8 @@ const open = defineModel<boolean>('open', { default: false })
       @click="open = !open"
     >
       <ChevronRight :class="['mt-[3px] size-3.5 shrink-0', open && 'rotate-90']" />
-      <span class="min-w-0 wrap-anywhere">
-        <span v-if="at" class="mr-2 tabular-nums">{{ at.slice(11, 16) }}</span>
+      <span :class="['min-w-0', open ? 'wrap-anywhere' : 'truncate']">
+        <span v-if="at" class="mr-2 tabular-nums">{{ span(at, since ?? at) }}</span>
         <span :class="bad && 'text-bad'">{{ words.join(' · ') }}</span>
       </span>
     </button>

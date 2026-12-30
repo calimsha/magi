@@ -1,7 +1,7 @@
 """The planner's thread as the Planner tab reads it (`GET …/threads/planner`, `…/planner/<id>`): its newest lines
 and those before them, what one line holds of a command, a turn and a decided ask with its repeats, the turns that said
-nothing to the operator folded into one line, what stands whole while the operator or a writer has it open, and when an
-unchanged thread is answered `304`."""
+nothing to the operator folded into one line and all that stands between two messages into another, what stands whole
+while the operator or a writer has it open, and when an unchanged thread is answered `304`."""
 import threading
 
 import pytest
@@ -96,7 +96,33 @@ def test_turns_that_said_nothing_to_the_operator_are_one_line_between_what_he_re
     more = _turn(d, "Read again.")
     [grown] = _read(c, before=last["id"])["messages"]
     assert (grown["id"], [x["id"] for x in grown["turns"]]) == (last["id"], [last["id"], more["id"]])
-    assert [m["id"] for m in _read(c, before=quiet[9]["id"], limit=1)["messages"]] == [m["id"] for m in _read(c)["messages"]][1:]
+    assert _read(c, before=quiet[9]["id"])["messages"] == _read(c)["messages"][1:]
+
+
+def test_what_waits_for_nobody_between_two_messages_is_one_line_and_a_card_that_waits_parts_it(web):
+    """The line holds the lines it folds, from the first one's start to the last one's end. A page that starts at a card
+    keeps it on show once it is decided and folds into the line before it."""
+    c, d = web
+    TH.post(d, "operator", "go on")
+    first = _turn(d, ts="2026-12-29T18:00:00Z")
+    _turn(d)
+    allowed = _ask(d, 1, "read the export", decided="approved")
+    TH.post(d, "change", "Standing order O-1 recorded: no scan at night", seq=2, change="order")
+    waits = _ask(d, 3)
+    after = _turn(d, gates=[3])
+    ran, _result = TH.record_command(d, "/hold shop.example.com", "held", ok=True, proposal="planner:a:b")
+    typed, _result = TH.record_command(d, "/status", "running", ok=True)
+    alone = _turn(d)
+    said, fold, card, later, command, last = _read(c)["messages"]
+    assert (said["role"], fold["role"], fold["id"], fold["since"]) == ("operator", "fold", first["id"], first["ts"])
+    assert [(x["role"], x.get("count")) for x in fold["lines"]] == [("worked", 2), ("gate", None), ("change", None)]
+    assert (fold["lines"][1]["id"], fold["ts"], fold["asks"]) == (allowed["id"], fold["lines"][-1]["ts"], False)
+    assert (card["id"], card["asks"], command["id"]) == (waits["id"], True, typed["id"])
+    assert [x["id"] for x in later["lines"]] == [after["id"], ran["id"]] and (last["role"], last["id"]) == ("worked", alone["id"])
+    assert _read(c, before=waits["id"])["messages"][0]["id"] == waits["id"]
+    TH.settle_posting(d, 3, "denied")
+    page = _read(c, before=waits["id"])
+    assert (page["earlier"], page["messages"][0]["id"], len(page["messages"][0]["lines"])) == (1, first["id"], 6)
 
 
 def test_what_a_planner_on_trial_would_have_directed_reads_by_name_and_is_left_out_where_the_planner_directs(web):
@@ -142,7 +168,8 @@ def test_decided_asks_of_one_step_are_one_line_and_a_pending_one_is_never_folded
     other = _ask(d, 3, "delete marker", decided="approved")
     last = _ask(d, 4, decided="asked again")
     pending = _ask(d, 5)
-    lines = _read(c)["messages"]
+    fold, whole = _read(c)["messages"]
+    lines = [*fold["lines"], whole]
     assert [(m["id"], m["whole"], [(r["id"], r["decided"]) for r in m["repeats"]]) for m in lines] == [
         (other["id"], False, []), (last["id"], False, [(old[1]["id"], "closed"), (old[0]["id"], "denied")]),
         (pending["id"], True, [])]
@@ -165,10 +192,12 @@ def test_a_turn_that_read_a_pending_ask_stands_whole_until_the_last_ask_it_read_
         TH.settle(d, TH.PLANNER, first_card, ok=True, result="recorded", decided="")
     assert [(m["whole"], m["asks"]) for m in _read(c)["messages"]] == [(True, False), (True, False), (True, True)]    # answered
     TH.settle_posting(d, 1, "approved")
-    read, one, two = _read(c)["messages"]
+    fold, two = _read(c)["messages"]
+    read, one = fold["lines"]
     assert (read["whole"], one["read_by"], two["read_by"]) == (True, [], [turn["id"]])
     TH.settle_posting(d, 2, "denied")
-    assert [(m["id"], m["whole"]) for m in _read(c)["messages"]] == [(turn["id"], False), (first["id"], False), (second["id"], False)]
+    [fold] = _read(c)["messages"]
+    assert [(m["id"], m["whole"]) for m in fold["lines"]] == [(turn["id"], False), (first["id"], False), (second["id"], False)]
 
 
 def test_a_turn_with_an_open_card_or_in_flight_stands_whole_and_a_line_before_the_page_is_counted(web):

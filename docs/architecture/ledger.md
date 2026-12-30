@@ -48,7 +48,7 @@ Findings and leads share the numbers `F-NNN`. Dead ends are `DE-n`, fixtures `fx
 
 A fold gets the snapshot, one event and the event's time, and reads nothing else: no clock, no file, no setting. It never refuses. A fold that meets a row that is not there says so in its line and changes nothing. So the log always folds to the same snapshot.
 
-Each kind declares in `TOUCHES` which sections and rows its fold changes, rows it removes included. The store writes the declared rows and no others. A fold that changes a row it did not declare leaves the stored snapshot different from the replayed one.
+Each kind declares in `TOUCHES` which sections and rows its fold changes, rows it removes included. The store writes the declared rows and no others. A fold that changes a row it did not declare leaves the stored snapshot different from the replayed one. A section that only some events of a kind change is declared for those alone, because a replay gives a version to every section an event declares: declared for all of them, a section added later would have one in the replay of an older ledger and none in its tables, and the ledger would no longer verify.
 
 A field nobody recorded is absent, or null in the few fields that start so. An absent flag reads as false. An absent attribute of a directory object means unknown.
 

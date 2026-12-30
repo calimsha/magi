@@ -10,7 +10,7 @@ from fixtures.ledger_seed import (
 )
 
 from magi.state import db
-from magi.state.fold import FOLD, TOUCHES
+from magi.state.fold import FOLD, touched
 from magi.state.models import parse_event
 from magi.state.rules import MAP_SKEL, STATE_SKEL
 
@@ -29,7 +29,7 @@ def undeclared(s) -> list[str]:
     for e in s.log.events():
         ev = parse_event({k: v for k, v in e.items() if k not in ("seq", "ts")})
         before = copy.deepcopy((st, mp))
-        declared = {n: None if k is None else set(k(st, mp, ev)) for n, k in TOUCHES[ev.kind].items()}
+        declared = touched(st, mp, ev)
         FOLD[ev.kind](st, mp, ev, e["ts"])
         st["last_seq"] = e["seq"]
         for name in (*db.SECTIONS, db.GATES):

@@ -7,13 +7,13 @@ import QuietLine from '@/components/assistant/QuietLine.vue'
 import TurnDetails from '@/components/assistant/TurnDetails.vue'
 import Markdown from '@/components/magi/Markdown.vue'
 import type { EngRef } from '@/lib/api'
-import { loadRecord, reason, turnWords, type Decision, type Message, type ThreadLine } from '@/lib/assistant'
+import { loadRecord, reason, spoken as isSpoken, told, turnWords, type Decision, type Message, type ThreadLine } from '@/lib/assistant'
 
 /** `aim`: the id of the record a link names, which opens. */
 const props = defineProps<{ eng: EngRef; line: ThreadLine; aim?: string }>()
 const emit = defineEmits<{ toggled: [open: boolean]; decided: [r: Decision]; edit: [line: string] }>()
 
-const spoken = computed(() => props.line.cause === 'said' || !!props.line.proposals?.length)
+const spoken = computed(() => isSpoken(props.line))
 const loaded = shallowRef<Message | null>(null)
 const failure = ref('')
 const whole = computed(() => (props.line.tools ? (props.line as ThreadLine & Message) : loaded.value))
@@ -44,8 +44,6 @@ const words = computed(() => {
   if (w.length) return w
   return [spoken.value ? 'How it got there' : 'Looked, and changed nothing']
 })
-/** Whether there is anything to open under a message. */
-const told = computed(() => turnWords(props.line).length > 0 || !!whole.value?.tools?.length)
 </script>
 
 <template>
@@ -55,7 +53,7 @@ const told = computed(() => turnWords(props.line).length > 0 || !!whole.value?.t
       <p v-if="whole.error" class="rounded-md border border-bad/45 px-3 py-2 text-sm wrap-anywhere text-bad">{{ whole.error }}</p>
       <ProposalCard v-for="p in whole.proposals" :key="p.id" :eng="eng" :card="p" @decided="emit('decided', $event)" @edit="emit('edit', $event)" />
     </template>
-    <QuietLine v-if="!spoken || told" v-model:open="open" :words="words" :at="line.ts" :bad="!spoken && line.failed">
+    <QuietLine v-if="!spoken || told(line)" v-model:open="open" :words="words" :at="line.ts" :bad="!spoken && line.failed">
       <p v-if="failure" class="text-sm text-bad">{{ failure }}</p>
       <p v-else-if="!whole" class="text-sm text-muted-foreground">Loading…</p>
       <template v-else>

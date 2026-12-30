@@ -8,6 +8,8 @@ from typing import Any
 
 from magi.commands.paging import whole_number
 from magi.coordinator import directives as DR
+from magi.state import facets as FC
+from magi.state import findings as FN
 from magi.state import rows as RW
 from magi.state import standing as SD
 from magi.state import tracks as TR
@@ -71,11 +73,19 @@ def _why(e: Mapping[str, Any]) -> str:
     return str(said).removeprefix(PLANNER_QUESTION)
 
 
+def _question(state: Mapping[str, Any], si: str, fid: str) -> str:
+    """Open question `fid` of row `si` by its name, a lead by its own, with the id after it."""
+    lead, f = RW.find(state["findings"], "id", fid), FC.get(FC.row_of(state, si), fid)
+    name = FN.lead_name(lead) if lead else FC.shown_name(f) if f else None
+    return f"{name} ({fid})" if name else fid
+
+
 def _decision(e: Mapping[str, Any], state: Mapping[str, Any]) -> dict[str, Any]:
     row, target = _target(e, state)
+    held = {**e, "added": [*(e.get("added") or {}).values()],
+            "accept": [_question(state, e["scope_item"], x) for x in e.get("accept") or ()]}
     return {"seq": e["seq"], "ts": e["ts"], "did": DR.did(e), "row": row, "target": target, "why": short(_why(e), NAMED),
-            "says": [{"name": name, "value": list(x.values()) if k == "added" else x} for k, name in SAYS.items()
-                     if (x := e.get(k)) not in (None, "", [], {}, False)]}
+            "says": [{"name": name, "value": x} for k, name in SAYS.items() if (x := held.get(k)) not in (None, "", [], {}, False)]}
 
 
 def _since(v: TabView) -> int:
@@ -96,4 +106,4 @@ _ASKED = {"query": lambda v: [v.q.get(k, "") for k in ("kind", "before", "since"
 FRAGMENTS: dict[str, Fragment] = {
     "planner_status": Fragment(frag_status, Reads(frozenset({"planner_status"}))),
     "picture": Fragment(frag_picture, Reads(frozenset({"picture"}))),
-    "decisions": Fragment(frag_decisions, Reads(frozenset({*DECIDED, "dead_ends"}), asked=_ASKED))}
+    "decisions": Fragment(frag_decisions, Reads(frozenset({*DECIDED, "coverage", "dead_ends", "findings"}), asked=_ASKED))}

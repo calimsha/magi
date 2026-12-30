@@ -1,7 +1,7 @@
 // The planner's thread, the typed line with its completion, and the pod's terminal and desktop entries.
 import type { Candidate, Given } from './actions'
 import { engPath, get, post, type EngRef, type Redirect } from './api'
-import { plural } from './format'
+import { capital, plural } from './format'
 import { eventSource } from './sse'
 import type { ArgSpec, Availability, Covered, GateOption, Json } from './types'
 import { word } from './words'
@@ -72,13 +72,14 @@ export interface Message {
   decided?: string | null
 }
 
-/** A record of the thread in a few words, or a run of the turns that said nothing to the operator (`worked`). What was
- * said to him or by him, and what is `whole`, holds the whole record too. The fields that follow `waiting` are each of a
- * single role. */
+/** A record of the thread in a few words, a run of the turns that said nothing to the operator (`worked`), or all that
+ * stands between two messages and waits for nobody (`fold`). What was said to him or by him, and what is `whole`, holds
+ * the whole record too. The fields that follow `waiting` are each of a single role. */
 export interface ThreadLine extends Partial<Omit<Message, 'id' | 'role' | 'ts'>> {
   id: string
-  role: Message['role'] | 'worked'
+  role: Message['role'] | 'worked' | 'fold'
   ts: string | null
+  since?: string | null // when a line of several records began
   name: string
   whole: boolean // it waits for the operator, it read an ask that does, or it is still being written
   asks: boolean // it waits for the operator
@@ -96,7 +97,9 @@ export interface ThreadLine extends Partial<Omit<Message, 'id' | 'role' | 'ts'>>
   count?: number
   failures?: number // how many of them gave no answer
   turns?: ThreadLine[] // the newest of them, oldest first
+  lines?: ThreadLine[] // what a fold holds, oldest first
   // an ask
+  answer?: string // the label of the option by which he decided it
   repeats?: ThreadLine[] // the asks of the same step that were decided before it
   read_by?: string[] // while it is pending, the ids of the turns that read it
   // an order recorded or withdrawn, or the picture reset
@@ -172,6 +175,47 @@ export const turnWords = (l: ThreadLine): string[] => [
   ...(l.picture ? ['Updated its notes'] : []),
 ]
 
+/** Whether a turn is a message of the conversation: it answers the operator or puts a card to him. */
+export const spoken = (l: ThreadLine) => l.cause === 'said' || !!l.proposals?.length
+
+/** Whether a turn that is a message has a quiet line under it, for what it did. */
+export const told = (l: ThreadLine) => turnWords(l).length > 0 || !!l.tools?.length
+
+/** Whether a line is drawn as a quiet one. */
+export const isQuiet = (l: ThreadLine) =>
+  ['worked', 'fold', 'change'].includes(l.role) || (l.role === 'planner' && !spoken(l)) || (l.role === 'gate' && !l.whole) || !!l.from_card
+
+/** Whether a line is record `id` or holds it. */
+export const holds = (l: ThreadLine, id: string): boolean =>
+  l.id === id || [l.lines, l.turns, l.repeats].some((held) => held?.some((x) => holds(x, id)))
+
+const times = (n: number) => (n === 1 ? 'once' : `${n} times`)
+
+/** What the lines of a fold tell, counted, such as `The planner worked 29 times, you decided 4 questions`. */
+export function foldWords(lines: ThreadLine[] = []): string {
+  const sum = (of: (l: ThreadLine) => number) => lines.reduce((n, l) => n + of(l), 0)
+  const worked = sum((l) => l.count ?? Number(l.role === 'planner'))
+  const failures = sum((l) => l.failures ?? Number(!!l.failed))
+  const asks = lines.filter((l) => l.role === 'gate').flatMap((l) => [l, ...(l.repeats ?? [])])
+  const yours = asks.filter((l) => l.decided === 'approved' || l.decided === 'denied').length
+  const ran = lines.filter((l) => l.role === 'command')
+  const undone = ran.filter((l) => !l.ok).length
+  const resets = lines.filter((l) => l.change === 'reset').length
+  const orders = lines.filter((l) => l.role === 'change').length - resets
+  return capital(
+    [
+      worked && `the planner worked ${times(worked)}${failures ? ` (${failures} without an answer)` : ''}`,
+      yours && `you decided ${plural(yours, 'question')}`,
+      asks.length > yours && `${plural(asks.length - yours, 'question')} closed without you`,
+      ran.length && `you ran ${plural(ran.length, 'command')} from cards${undone ? ` (${undone} not done)` : ''}`,
+      orders && `${plural(orders, 'order')} changed`,
+      resets && `you reset its notes ${times(resets)}`,
+    ]
+      .filter(Boolean)
+      .join(', '),
+  )
+}
+
 /** What the planner last told of the run: where it is, what comes next, why, and what holds it up. */
 export interface PlannerStatus {
   where: string
@@ -186,6 +230,12 @@ export function moment(ts: string, now = new Date().toISOString()): string {
   const day = ts.slice(0, 10)
   if (day === now.slice(0, 10)) return `Today ${ts.slice(11, 16)}`
   return `${Number(day.slice(8))} ${new Date(`${day}T00:00:00Z`).toLocaleString('en-GB', { month: 'short', timeZone: 'UTC' })} ${ts.slice(11, 16)}`
+}
+
+/** The time of a line, such as `18:05`, or from when to when it goes, such as `18:00–18:33`. */
+export function span(ts: string, since = ts): string {
+  if (since.slice(0, 10) !== ts.slice(0, 10)) return `${moment(since)} – ${moment(ts)}`
+  return [...new Set([since.slice(11, 16), ts.slice(11, 16)])].join('–')
 }
 
 export function turnCause(m: Pick<Message, 'cause' | 'outside'>): string {

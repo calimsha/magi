@@ -33,7 +33,9 @@ Keys = Callable[[dict, dict, Any], Iterable[Any]]
 Owners = Callable[[str], Collection[str]]
 Hydrate = Callable[[dict, dict, Any, Owners], Iterable[str]]
 WHOLE = None    # for a fold that rewrites the section: it holds one row at most, or any row may change
-Touches = dict[str, Keys | None]
+# … or what gives it, for a fold that rewrites the section with some of its events and leaves it alone with the others
+Touch = Callable[[dict, dict, Any], Iterable[Any] | None]
+Touches = dict[str, Touch | None]
 
 FOLD: dict[str, Fold] = {}
 NORMALISE: dict[str, Hook] = {}
@@ -90,7 +92,7 @@ def handed(kind: str, st: dict, mp: dict) -> tuple[dict, dict]:
     return out, {k: v for k, v in mp.items() if k in seen}
 
 
-def fold(kind: str, **touches: Keys | None):
+def fold(kind: str, **touches: Touch | None):
     if whole := sorted(name for name, keys in touches.items() if keys is WHOLE and name in db.OBSERVED):
         raise ValueError(f"{kind}: an observation section is touched by the rows it names, never WHOLE: {whole}")
     if other := sorted(name for name in touches if db.layer(name) != KINDS[kind].layer):
@@ -129,7 +131,8 @@ def hydrated(st: dict, mp: dict, ev: Any, owners: Owners) -> set[str]:
 def touched(st: dict, mp: dict, ev: Any) -> dict[str, set[Any] | None]:
     """Section -> the keys `ev` touches, None for the whole section. Called before the fold: a removed row is
     named by the key it had."""
-    return {name: None if keys is None else set(keys(st, mp, ev)) for name, keys in TOUCHES[ev.kind].items()}
+    named = {name: None if keys is None else keys(st, mp, ev) for name, keys in TOUCHES[ev.kind].items()}
+    return {name: None if rows is None else set(rows) for name, rows in named.items()}
 
 
 def observed_keys(st: dict, mp: dict, ev: Any) -> dict[str, set[Any]]:
@@ -137,7 +140,7 @@ def observed_keys(st: dict, mp: dict, ev: Any) -> dict[str, set[Any]]:
     out: dict[str, set[Any]] = {}
     for name, keys in (*TOUCHES.get(ev.kind, {}).items(), *OBSERVES.get(ev.kind, {}).items()):
         if name in db.OBSERVED and keys is not None:
-            out.setdefault(name, set()).update(keys(st, mp, ev))
+            out.setdefault(name, set()).update(keys(st, mp, ev) or ())
     if names := _checked_names(st, ev):
         out.setdefault(db.HOSTS, set()).update(names)
     return out

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// What the planner last told of the run in one line, the rest of it opened in place. Its texts are the planner's and are
-// drawn as text. Nothing is drawn while it told nothing.
+// What the planner last told of the run: where it is and what comes next, each whole up to two lines, and the rest opened
+// in place. Its texts are the planner's and are drawn as text. Nothing is drawn while it told nothing.
 import { ChevronDown } from '@lucide/vue'
 import { computed, ref } from 'vue'
 import { Fact, Facts } from '@/components/ui/list'
@@ -21,20 +21,18 @@ const open = ref(false)
     <div class="mx-auto max-w-[760px] px-4 sm:px-0">
       <button
         type="button"
-        class="flex min-h-10 w-full items-center gap-3 text-left text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+        class="flex min-h-10 w-full items-start gap-3 py-2 text-left text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
         :aria-expanded="open"
         @click="open = !open"
       >
-        <span :class="['min-w-0 flex-1 sm:flex sm:gap-3', open && 'invisible']">
-          <b class="block shrink-0 truncate font-semibold text-foreground sm:max-w-[55%]">{{ s.where }}</b>
-          <span class="block min-w-0 truncate">Next: {{ s.next }}</span>
+        <span class="flex min-w-0 flex-1 flex-wrap gap-x-3">
+          <b :class="['font-semibold text-foreground', !open && 'line-clamp-2']">{{ s.where }}</b>
+          <span :class="!open && 'line-clamp-2'">Next: {{ s.next }}</span>
         </span>
-        <span class="flex shrink-0 items-center gap-1 text-[13px]">Details <ChevronDown :class="['size-3.5', open && 'rotate-180']" /></span>
+        <span class="flex shrink-0 items-center gap-1 text-[13px] leading-5">Details <ChevronDown :class="['size-3.5', open && 'rotate-180']" /></span>
       </button>
       <div v-if="open" class="max-h-[40dvh] overflow-y-auto pb-3">
         <Facts>
-          <Fact label="Where it is">{{ s.where }}</Fact>
-          <Fact label="Next">{{ s.next }}</Fact>
           <Fact v-if="s.why" label="Why">{{ s.why }}</Fact>
           <Fact v-if="s.holds" label="Held up by">{{ s.holds }}</Fact>
           <Fact label="Written"><span :title="s.ts">{{ moment(s.ts) }}, {{ ago(s.ts) }}</span></Fact>

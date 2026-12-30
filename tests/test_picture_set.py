@@ -9,10 +9,8 @@ from fixtures.assistant import ScriptedRt, called
 from fixtures.coordinator import SI, lab
 from fixtures.ledger_seed import seed
 from fixtures.planner_session import _turn, _turns
-from fixtures.raw_ledger import tamper
 from fixtures.runtime import fake_hub  # noqa: F401  (autouse: an in-memory hub serves the tools)
 
-from magi.state import DB_NAME, EventStore
 from magi.state import models as M
 from magi.state import standing as SD
 
@@ -57,17 +55,6 @@ def test_the_status_stands_until_a_picture_brings_another_and_goes_with_a_reset(
     assert said["next"] in rt.texts[0] and SD.status(st.state)["next"] == STATUS["next"]
     st.apply({"kind": "picture.reset"}, actor="operator")
     assert SD.status(st.state) is None and st.verify()
-
-
-def test_a_ledger_of_a_schema_without_the_status_opens_read_only_and_takes_one_once_written(seeded):
-    d, st = seeded
-    st.close()
-    tamper(d / DB_NAME, "DROP TABLE planner_status", "UPDATE meta SET value='112' WHERE key='schema_version'")
-    with EventStore(d, readonly=True) as old:
-        assert SD.status(old.state) is None
-    with EventStore(d) as old:
-        old.apply({"kind": "picture.set", "text": FIRST, "status": STATUS, "started_at": 1}, actor="planner")
-        assert SD.status(old.state)["where"] == STATUS["where"]
 
 
 @pytest.mark.security

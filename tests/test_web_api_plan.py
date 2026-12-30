@@ -62,7 +62,7 @@ def test_every_kind_the_planner_decides_by_is_on_the_notes_page_under_a_word_for
 def test_what_the_planner_decided_is_listed_newest_first_with_its_own_reason_and_counted_since_the_last_look(plan):
     """The operator's own order and steer are no decision of the planner's. What it wrote is given as it wrote it: the
     page draws it as text."""
-    c, d, _ids = plan
+    c, d, ids = plan
 
     def read(**q):
         return c.get(f"{ENG}/frags/decisions", params=q).json()
@@ -81,3 +81,7 @@ def test_what_the_planner_decided_is_listed_newest_first_with_its_own_reason_and
     first = read()["rows"]
     assert [r["seq"] for r in read(before=first[0]["seq"])["rows"]] == [r["seq"] for r in first[1:]]
     assert c.get(f"{ENG}/frags/picture").json()["picture"]["text"] == "the export first"
+    with EventStore(d) as s:
+        s.apply({"kind": "facet.rule", "scope_item": ROW, "accept": [ids["waiting"]]}, actor="planner")
+    [ruled] = read(kind="new", since=new["rows"][0]["seq"])["rows"]
+    assert (ruled["why"], ruled["says"]) == ("", [{"name": "accept", "value": [f"the host's OS ({ids['waiting']})"]}])     # no reason of its own

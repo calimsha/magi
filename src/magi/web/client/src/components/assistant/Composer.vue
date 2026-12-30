@@ -20,7 +20,8 @@ import {
 } from '@/lib/assistant'
 import { cn, useDebounced } from '@/lib/utils'
 
-/** `to`: who answers a message. `note`: why none is taken or answered now, while a `/` line still runs. */
+/** `to`: who answers a message. `note`: why none is taken or answered now, while a `/` line still runs; what follows its
+ * first line is told in smaller type. */
 const props = withDefaults(defineProps<{ eng: EngRef; busy: boolean; to?: string; note?: string }>(), {
   to: 'the planner',
   note: '',
@@ -191,8 +192,9 @@ defineExpose({ focus: () => input.value?.focus({ preventScroll: true }) })
         <span class="min-w-0 truncate text-xs text-muted-foreground">{{ it.hint }}</span>
       </button>
     </div>
-    <p v-if="note" class="mb-2 rounded-md border border-border bg-muted/50 px-3 py-2 text-xs text-muted-foreground" role="note">
-      {{ note }}
+    <p v-if="note" class="mb-2 rounded-md border border-border bg-muted/50 px-3 py-2 text-sm text-foreground/85" role="note">
+      {{ note.split('\n')[0] }}
+      <span v-if="note.includes('\n')" class="block text-xs text-muted-foreground">{{ note.slice(note.indexOf('\n') + 1) }}</span>
     </p>
     <div class="flex items-end gap-2 rounded-3xl border border-input bg-card py-2 pr-2 pl-4 transition-colors focus-within:border-ring">
       <textarea

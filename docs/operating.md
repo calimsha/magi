@@ -264,10 +264,11 @@ spend. The turns of the run itself count in the run's cost ceiling and take 24 t
 `roles.planner.max_tool_calls` says otherwise. `queue` and `stage` are not counted. Either kind ends after 600 seconds.
 
 Under each answer a line says what the planner did for it, such as "Changed 2 plans", and opens onto all it directed, what
-was refused and what it read. The turns the run woke are no messages: "The planner worked 6 times" opens onto them. While
-the session is on, the gates that wait for you are posted there too, with buttons to answer them, and a button over the
-input leads to one that is out of view. An answer that
-takes a text, or a gate that may hold a secret, is given in Needs you.
+was refused and what it read. What happened between two messages is one line, such as "18:00–18:33 The planner worked 29
+times, you decided 4 questions", and opens onto the turns the run woke, the questions with your answer first, and the
+changes of the standing orders. While the session is on, the gates that wait for you are posted there too, with buttons to
+answer them, and a button over the input leads to one that is out of view. An answer that takes a text, or a gate that may
+hold a secret, is given in Needs you.
 
 On `direct`, with `steer` allowed, the planner answers a handler's question as well, up to three a session.
 

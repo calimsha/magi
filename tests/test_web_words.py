@@ -10,7 +10,7 @@ from magi import web
 from magi.config import schema
 from magi.config.control import parts
 from magi.config.defaults import PlannerDirective
-from magi.coordinator import directives, gate_kinds
+from magi.coordinator import directives, gate_kinds, thread
 from magi.engagement import briefmarks, layout, profile, threads
 from magi.engagement import models as E
 from magi.engagement.render import model
@@ -88,6 +88,7 @@ VOCABULARIES: dict[str, Iterable[str]] = {
     "audience": get_args(profile.Audience),
     "link-status": chain_links.SHOWN_STATUSES,
     "proposal": get_args(threads.ProposalState),
+    "gate-settled": thread.SETTLED,
     "turn-cause": get_args(M.WakeCause),
     "proof-kind": get_args(M.ProofKind),
     "cred-status": get_args(M.CredStatus),

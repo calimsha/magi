@@ -32,6 +32,9 @@ STOPPED = "interrupted: the turn was stopped with the run"
 DECISIONS = ("approve", "deny")      # the cards of a gate that offers no options
 ANSWER = "answer"                    # the card of each option of an ask
 ASKED_AGAIN = "asked again"          # how a posting whose gate opened again as a new opening is settled (`Posts._retire`)
+CLOSED = "closed"                    # … one whose gate left its row undecided
+BY_POLICY = {"approved": "approved by policy", "denied": "denied by policy"}      # … and one the gate policy decided
+SETTLED = (*BY_POLICY, *BY_POLICY.values(), CLOSED, ASKED_AGAIN)
 _ORDERS = ("order.add", "order.withdraw")
 POSTED = (*_ORDERS, RESET, PICTURE, *GT.EVENTS)    # the ledger events the thread follows
 
@@ -100,8 +103,10 @@ async def end_left(eng_dir: Path) -> None:
 
 
 def _outcome(e: Mapping[str, Any]) -> str:
-    """How gate event `e`, a decision or a close, settles a posting of a gate it names."""
-    return str(e.get("status")) if e["kind"] == "gate.decide" else "closed"
+    """How gate event `e`, a decision or a close, settles a posting of a gate it names, one of SETTLED."""
+    if e["kind"] != "gate.decide":
+        return CLOSED
+    return BY_POLICY[e["status"]] if GT.by_policy({"note": e.get("note")}, e.get("actor")) else e["status"]
 
 
 def settled(history: GT.History, gates: list[dict], handler: str, step: str, seq: int) -> str:
@@ -116,7 +121,7 @@ def settled(history: GT.History, gates: list[dict], handler: str, step: str, seq
                 return ASKED_AGAIN
         elif GT.gate_match({"handler": handler, "next_step": step}, e["scope_item"], e.get("next_step")):
             return _outcome(e)
-    return "closed"
+    return CLOSED
 
 
 def cards(store: EventStore, g: Mapping[str, Any], gated: bool) -> list[dict[str, Any]]:
@@ -201,5 +206,5 @@ class Posts:
     def _settle(self, e: Mapping[str, Any]) -> None:
         for seq, (handler, step) in list(self.open.items()):
             if GT.gate_match({"handler": handler, "next_step": step}, e["scope_item"], e.get("next_step")):
-                TH.settle_posting(self.eng_dir, seq, _outcome(e))
+                TH.settle_posting(self.eng_dir, seq, _outcome(e), choice=e.get("choice"))
                 del self.open[seq]                  # once settled: a write that fails is tried again next pass

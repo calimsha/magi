@@ -46,7 +46,7 @@ def _planner_turn(st, mp, ev: M.PlannerTurn, ts: str) -> str:
             f"{ev.tool_calls} call(s), {ev.directives} directive(s)" + QU.turned(st, ev.started_at))
 
 
-@fold("picture.set", picture=WHOLE, planner_status=WHOLE)
+@fold("picture.set", picture=WHOLE, planner_status=lambda st, mp, ev: () if ev.status is None else WHOLE)
 def _picture(st, mp, ev: M.PictureSet, ts: str) -> str:
     st["picture"] = [{"text": ev.text, "ts": ts}]
     if ev.status is not None:
@@ -138,7 +138,7 @@ PR.table(MESSAGES, reads=(), kinds=("message",), version=1,
          tables=(("p_messages", "id"),), rows=_messages_rows, update=_messages_update, view=Messages)
 
 
-@fold("picture.reset", picture=WHOLE, planner_status=WHOLE, picture_reset=WHOLE)
+@fold("picture.reset", picture=WHOLE, planner_status=lambda st, mp, ev: WHOLE if st.get("planner_status") else (), picture_reset=WHOLE)
 def _reset(st, mp, ev: M.PictureReset, ts: str) -> str:
     st.pop("picture", None)
     st.pop("planner_status", None)

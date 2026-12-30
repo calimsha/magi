@@ -12,7 +12,21 @@ import ThreadLine from '@/components/assistant/ThreadLine.vue'
 import { Button } from '@/components/ui/button'
 import { say } from '@/lib/act'
 import { ApiError } from '@/lib/api'
-import { answerWaiting, loadThread, moment, reason, recall, remember, routeOf, runTyped, sendMessage, type ThreadLine as Line } from '@/lib/assistant'
+import {
+  answerWaiting,
+  holds,
+  isQuiet,
+  loadThread,
+  moment,
+  reason,
+  recall,
+  remember,
+  routeOf,
+  runTyped,
+  sendMessage,
+  told,
+  type ThreadLine as Line,
+} from '@/lib/assistant'
 import { useEngagement } from '@/lib/engagement'
 import { useResource } from '@/lib/live'
 import { refreshShell } from '@/lib/shell'
@@ -91,11 +105,11 @@ async function goTo(id: string) {
   aim.value = id
   stick = false
   await nextTick()
-  const at = lines.value.find((l) => l.id === id || l.turns?.some((x) => x.id === id) || l.repeats?.some((x) => x.id === id))
+  const at = lines.value.find((l) => holds(l, id))
   if (!at) return
-  const line = document.getElementById(`line-${at.id}`)
+  const line = document.getElementById(`line-${id}-turn`) ?? document.getElementById(`line-${id}-in`) ?? document.getElementById(`line-${at.id}`)
   line?.scrollIntoView({ block: 'center' })
-  line?.focus({ preventScroll: true })
+  line?.closest('article')?.focus({ preventScroll: true })
 }
 
 /** Shows the nearest card that waits for him, earlier lines read until they hold it. */
@@ -236,8 +250,13 @@ function edit(line: string) {
 
 /** Whether a line opens a new moment: the first one, one of another day, or one an hour after the line before it. */
 const opens = (i: number) => {
-  const [was, now] = [lines.value[i - 1]?.ts, lines.value[i]?.ts]
+  const [was, now] = [lines.value[i - 1]?.ts, lines.value[i]?.since ?? lines.value[i]?.ts]
   return !!now && (!was || was.slice(0, 10) !== now.slice(0, 10) || Date.parse(now) - Date.parse(was) > 3_600_000)
+}
+/** Whether the line after one is quiet and follows a quiet one, or the one under an answer, and so stands close. */
+const close = (i: number) => {
+  const [line, next] = [lines.value[i], lines.value[i + 1]]
+  return !!line && !!next && isQuiet(next) && (isQuiet(line) || (line.role === 'planner' && told(line)))
 }
 
 // the address names a record: the first read starts there, and one named later is gone to from where he is
@@ -298,13 +317,13 @@ onMounted(() => {
             Show what was before
           </button>
           <template v-for="(l, i) in lines" :key="l.id">
-            <p v-if="opens(i)" class="mb-4 text-center text-xs text-faint" aria-live="off">{{ moment(l.ts!) }}</p>
+            <p v-if="opens(i)" class="mb-4 text-center text-xs text-faint" aria-live="off">{{ moment((l.since ?? l.ts)!) }}</p>
             <ThreadLine
               :eng="eng"
               :line="l"
               :fresh="fresh(l)"
               :aim="aim"
-              class="mb-5"
+              :class="close(i) ? 'mb-1.5' : 'mb-5'"
               @toggled="toggled"
               @decided="(r) => decided(r.claimed)"
               @edit="edit"
