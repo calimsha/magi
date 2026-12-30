@@ -799,8 +799,9 @@ SECTIONS: tuple[Section, ...] = (
             "dead ends — exhausted, do NOT re-attempt; pivot or report:", "dead_ends"),
     # sent to every stage: a claim lapses when a fresh session that was offered it ends without confirming it
     Section("claims", ALWAYS, lambda r: _claim_rows(r.st, r.si),
-            ("structural dead ends claimed by one session — re-test the regions it did not test before trusting it; "
-             'if it holds, record_deadend(..., confirms="DE-n"):'), "dead_ends", only=_handler),
+            ("structural dead ends claimed by one session — where your work meets one, re-test the regions it did not "
+             'test before trusting it; if it holds, record_deadend(..., confirms="DE-n"):'), "dead_ends",
+            only=_handler),
     Section("refuted", NAMED, lambda r: _refuted_rows(r.st, r.si),
             "dead ends a finding refuted — not exhausted; that route is open:", "dead_ends"),
     Section("lifted", NAMED, lambda r: _lifted_rows(r.st, r.si),

