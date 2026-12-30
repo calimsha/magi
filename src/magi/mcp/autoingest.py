@@ -26,7 +26,7 @@ from typing import Any
 
 from pydantic import ValidationError
 
-from magi.addresses import hostname
+from magi.addresses import host_matches, hostname
 from magi.config import schema
 from magi.engagement import endpoints as EP
 from magi.exec import gateway as GW
@@ -334,6 +334,7 @@ class _Run:
             if fmt == "nxc-logins" and not events:
                 continue
             self.formats.setdefault(fmt, []).append(label)
+            events = made_by(ctx, served, events)
             if fmt == "nxc-logins":
                 ref = login_reference(ctx, self.command)
                 events = [{**ev, "job": self.jid, "part": n, "cred": ref} for n, ev in enumerate(events)
@@ -802,6 +803,27 @@ def served_by(ctx, command: str) -> list[str]:
         return []
     ips, hosts = found(walk(command), Reader.EXEC, None, ctx.scope.tlds).reached
     return [tok for tok, _net in ips] + list(hosts)
+
+
+def made_by(ctx, served: Sequence[str], events: list[dict]) -> list[dict]:
+    """`events` less the logins of a tool's own database on hosts that are none of `served`, those the job's command names
+    by address, range or name. Whoever runs the tool in the pod writes there, the operator too; a login the job's output
+    shows is recorded from the output."""
+    rows, named = {ev["host"]: ev for ev in events if ev["kind"] == "map.upsert_host"}, {hostname(s) for s in served}
+
+    def names(host: str) -> bool:
+        return any(host_matches(host, s) for s in named) or any(
+            h and not named.isdisjoint(RW.called(h)) for h in (rows.get(host), RW.host_keyed(ctx.store.map, host)))
+
+    out = []
+    for ev in events:
+        if ev.get("basis") == "database":
+            answers = {answer: kept for answer, at in ev["answers"].items() if (kept := {h: a for h, a in at.items() if names(h)})}
+            if not answers:
+                continue
+            ev = {**ev, "answers": answers}
+        out.append(ev)
+    return out
 
 
 def summary(events: Iterable[dict]) -> str:

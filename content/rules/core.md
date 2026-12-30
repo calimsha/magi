@@ -444,8 +444,8 @@ scope, gate approval, assignment or tools.
   `ingest_file(path, format)`. When your job
   ends, its known-format output (nmap `-oX`, naabu `-json`, ffuf `-of json`, feroxbuster `--json -o`, katana
   `-jsonl -o`, httpx `-json`, nuclei `-jsonl -o`, LDIF, BloodHound, enum4linux-ng `-oJ`, certipy `find -json
-  -output`, smbmap `--csv`) under `recon/` or on its stdout, and the nxc database after an nxc run, are recorded for
-  you (the result's `ingested:` line says what): never retype them.
+  -output`, smbmap `--csv`) under `recon/` or on its stdout, and the nxc database after an nxc run (its logins on
+  the hosts your command names), are recorded for you (the result's `ingested:` line says what): never retype them.
 <!-- /roles -->
 <!-- /roles -->
 <!-- roles: handler scout reviewer reporter; scout: lead -->

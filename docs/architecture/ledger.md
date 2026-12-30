@@ -220,6 +220,8 @@ A login that a tool's output shows is a `login.seen` event, and the access proje
 
 A `login.seen` event with `basis='database'` holds what NetExec's databases relate, an account and a host it had access to. It is evidence that this was so at some time, not a timed attempt: it counts no attempt and gives no login time, so a pair known from the databases alone reads with `count` 0 and `last_ts` empty. The right it shows is kept in the pair's confirmed right, apart from the newest answer, and a relation never replaces an answer a tool printed. Reading a relation that the ledger already holds records no new event.
 
+Whoever runs the tool in the pod writes to its databases, and the operator may have run it by hand. So the end of a job records a relation only where its command names the host, by address, range or name. Any other is left out, because nothing in a pair says who made the login and its readers would take it for the run's. A login that the job's output shows is recorded from the output. The targets in a file the command names are not read, so such a login is known by the output alone.
+
 A recorded password policy gives each realm's lockout threshold and observation window. The brief, the planner's chain lens, shared login intel and a noise question read the same per-account count of refused logins seen in that window. Their times are when the harness read the answers, not when the logins were sent. An unknown policy is stated in the brief and gives no count.
 
 A foothold has no event of its own. It is read from confirmed credentials, the accounts achieved attempts name and standing chain links. How rows share test accounts, with their leases and login turns, is in [`tracks.md`](tracks.md#test-accounts).
