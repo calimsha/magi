@@ -124,7 +124,7 @@ Limits:
 
 **`scope.out` and an operator's deny beat every way a destination is admitted: for a name, an address, a range that holds one and a name that resolves into one. A call told to pick its own targets is refused. While the pod cannot say what an admitted name resolves to and an exclusion holds an address, the call is refused as not checked.**
 
-The refusal comes before anything on the line is contacted, whatever else on it is in scope. No mode, wildcard or login-only entry lifts it, and no worker's gate opens on an excluded host. A call that only mentions an excluded host is refused too, unless no program reads the text. A tool that picks targets at random, such as `nmap -iR`, is refused under every policy. An excluded name brings nothing into scope: neither its address nor its canonical name.
+The refusal comes before anything on the line is contacted, whatever else on it is in scope. No mode, wildcard or login-only entry lifts it, and no worker's gate opens on an excluded host. A call that only mentions an excluded host is refused too, unless no program reads the text or the name is only a step in the path of another host's URL (`http://shop.example/partners/excluded.example`). A tool that picks targets at random, such as `nmap -iR`, is refused under every policy. An excluded name brings nothing into scope: neither its address nor its canonical name.
 
 A pipeline leaves excluded hosts out of its input. The search for virtual hosts also tries names the scope does not list, from certificates and redirects, but sends every request to the host in scope. A port scan of a range also leaves out the addresses that the pod resolves an excluded name to, and does not start while the pod cannot answer for one.
 
@@ -142,6 +142,7 @@ Limits:
 
 *Tests:* `test_modes.py::test_scope_out_beats_every_policy_value_whatever_the_line_names_first`,
 `test_prop_scope.py::test_s2_an_excluded_address_of_the_documentation_ranges_is_refused_however_it_is_excluded`,
+`test_prop_scope.py::test_s2_an_excluded_name_passes_as_a_step_of_another_hosts_path_and_is_refused_anywhere_else_in_the_call`,
 `test_prop_scope.py::test_s2_a_made_name_an_exclusion_covers_is_refused_and_so_is_its_label`,
 `test_prop_scope.py::test_s2_an_excluded_host_in_what_a_nuclei_template_sends_is_refused_under_every_policy`,
 `test_worker_enforce.py::test_a_name_the_scope_admits_is_refused_while_the_pod_cannot_say_what_an_exclusion_holds_of_it`,

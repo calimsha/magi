@@ -324,6 +324,21 @@ def test_s2_an_excluded_address_of_the_documentation_ranges_is_refused_however_i
     assert not is_refused(call("exec", command="nc 192.0.2.99 80")) and rig.gates() == []
 
 
+@pytest.mark.security
+def test_s2_an_excluded_name_passes_as_a_step_of_another_hosts_path_and_is_refused_anywhere_else_in_the_call(make):
+    """S2: a step of the path names no host, on a line and in a program. In a query, a body, a whole URL in the path, behind
+    an encoded backslash and as a contact the name is one."""
+    rig = make()
+    call = rig.session()
+    for line in ("curl -s http://app.lab.htb/partners/{}", "curl -s http://10.0.0.5/partners/{}/logo.png",
+                 "python3 -c 'u = \"http://10.0.0.5/partners/{}/\"'"):
+        assert rig.runs(call, line.format(OUT_NAME)), line
+    for line in ("curl -s 'http://10.0.0.5/partners/?of={}'", "curl -s http://10.0.0.5/partners/ -d 'of={}'",
+                 "curl -s http://10.0.0.5/partners/http://{}/", "curl -s 'http://10.0.0.5/partners/%5C{}'", "curl -s http://{}/partners/"):
+        assert not rig.runs(call, line.format(OUT_NAME)), line
+    assert not rig.reached(f"//{OUT_NAME}") and rig.gates() == []
+
+
 TEMPLATE = """id: probe
 info:
   name: The export of {title} answers anyone
