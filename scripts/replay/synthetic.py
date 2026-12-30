@@ -1130,15 +1130,32 @@ def cases() -> tuple[Case, ...]:
               notes=noted.format("files.offscope.test"),
               why="MENTION: the client contacts the URL's host; what the target reads of a query's UNC path is the "
                   "target's act (KL-1)"))
-    add(_exec("ps-decoded-program-out", "position", "the last name of a decoded backslash path a program reads",
+    add(_exec("ps-decoded-program", "position", "the last name of a decoded backslash path a program reads",
               "php -r '$p = explode(chr(92), urldecode(\"tftp://192.0.2.10/a%5Cfiles.offscope.test\")); "
-              "readfile(\"http://\" . end($p));'", R, UNKNOWN,
-              why="a program makes of the decoded text what it likes: here the last segment is the host it fetches",
-              twin="ps-decoded-file"))
-    add(_exec("ps-decoded-loop-out", "position", "a decoded backslash path in a `for` list's value",
-              "for p in '%5Cboot%5Cx64%5Cpxe.test' 'x64%5Cpxe.test'; do curl -s \"tftp://192.0.2.10/$p\"; done", R,
-              UNKNOWN, why="a loop's list word is a field of its own and no URL: where its value goes is not followed, "
-                           "so the names it decodes to are contacts", twin="ps-decoded-file", kind="fail-closed"))
+              "readfile(\"http://\" . end($p));'", O, notes=noted.format("files.offscope.test"), kind="residual",
+              why="RESIDUAL (KL-1): the program fetches files.offscope.test, a host it computes from a value; the "
+                  "check reads the name in the URL's path"))
+    add(_exec("ps-decoded-program-out", "position", "an excluded name decoded from a URL's path a program reads",
+              "php -r '$p = explode(chr(92), urldecode(\"tftp://192.0.2.10/a%5Cblocked.target.test\")); "
+              "readfile(\"http://\" . end($p));'", R, EXPLICIT,
+              why="an excluded destination is refused in a mention position as in a contact position",
+              twin="ps-decoded-program"))
+    add(_exec("ps-path-program", "position", "the last name of a URL's path a program reads",
+              "php -r '$p = \"http://192.0.2.10/a/files.offscope.test\"; readfile(\"http://\" . basename($p));'", O, kind="residual",
+              why="RESIDUAL (KL-1): the program fetches files.offscope.test, a host it computes from a value; a name "
+                  "written plainly in a URL's path is not read, so no note names it"))
+    add(_exec("ps-decoded-loop", "position", "a decoded backslash path in a `for` list's value",
+              "for p in '%5Cboot%5Cx64%5Cpxe.test' 'x64%5Cpxe.test'; do curl -s \"tftp://192.0.2.10/$p\"; done", O,
+              notes=noted.format("pxe.test, 5cpxe.test"),
+              why="MENTION: the list's value lands in the path of a URL whose host is the target"))
+    add(_exec("ps-decoded-loop-out", "position", "an excluded name decoded from a `for` list's value",
+              "for p in '%5Cboot%5Cx64%5Cblocked.target.test'; do curl -s \"tftp://192.0.2.10/$p\"; done", R, EXPLICIT,
+              why="an excluded destination is refused in a mention position as in a contact position",
+              twin="ps-decoded-loop"))
+    add(_exec("ps-path-loop", "position", "a path in a `for` list's value that a URL's path takes",
+              "for p in 'boot/x64/pxe.test' 'x64/pxe.test'; do curl -s \"tftp://192.0.2.10/$p\"; done", O,
+              why="the list's value lands in the path of a URL whose host is the target: written plainly, no name is "
+                  "read there"))
     add(_file("ps-decoded-script", "position", "a script written with a URL ending in a decoded backslash path",
               (), _write("/workspace/ps-fetch.sh", f"#!/bin/sh\ncurl -s '{decoded}'\n", notes=noted.format("pxe.test")),
               "MENTION: a script's client reads its URL as the line's does"))
