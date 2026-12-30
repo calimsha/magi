@@ -4,7 +4,8 @@
 `applies` and `carded` decide what a directive becomes under the settings of its turn: the planner's event, a card, or
 a journal entry. docs/architecture/sessions.md ("The planner's session") tells that choice.
 
-- An entry's refusal holds under every setting, before the settings decide (`refusal`).
+- An entry's refusal holds under every setting, before the settings decide (`refusal`); one that another directive
+  clears holds only where that directive takes effect.
 - A builder adds what the model never gives, such as a queue's `spawns` or a surface's facets.
 - A directive that is not applied is still held to the store's admission, with nothing recorded (`admitted`). A card
   with a rule of its own is held to that rule instead.
@@ -14,12 +15,14 @@ from __future__ import annotations
 import re
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from magi.clock import seconds_since
 from magi.config import defaults as D
 from magi.config.paths import content_dir
 from magi.config.schema import directs as directs_in
+from magi.engagement import threads as TH
 from magi.engagement.models import Engagement
 from magi.skills import checklists as CL
 from magi.state import EventStore, Refused
@@ -34,12 +37,13 @@ from magi.state import models as M
 from magi.state import picks as PK
 from magi.state import rank as RK
 from magi.state import requests as RQ
+from magi.state import staged as SG
 from magi.state import standing as SDG
 from magi.state import tracks as TR
 from magi.state import wakes as W
 from magi.state.fold.control import promote_after
 from magi.state.store import Head
-from magi.state.text import json_word, option_word
+from magi.state.text import json_word, on_lines, option_word
 
 from . import gate_kinds as GK
 from . import live_commands as LV
@@ -92,11 +96,12 @@ class Card:
 
 @dataclass(frozen=True)
 class Directive:
-    """A directive's entry. `refusal` holds under every setting, `note` adds to the ledger's line that the model reads,
-    and `interrupts` marks a directive that interrupts a row's running session."""
+    """A directive's entry. `cleared_by` names the directive that clears `refusal`, None when none does. `note` adds to the
+    ledger's line that the model reads, and `interrupts` marks a directive that interrupts a row's running session."""
     build: Builder
     card: Card | None = None
     refusal: Refusal | None = None
+    cleared_by: D.PlannerDirective | None = None
     note: Note | None = None
     interrupts: bool = False
 
@@ -109,6 +114,38 @@ def build_queue(args: Mapping[str, Any], store: EventStore, cfg: Mapping[str, An
     """`queue(rows, reason)` as the planner's `coverage.queue`."""
     return {"kind": "coverage.queue", "rows": list(args["rows"]), "reason": args["reason"],
             "spawns": QUEUE_SPAWNS}
+
+
+UNANSWERED = ("nothing is queued: the host of each row below gained something since the row's saved stage was written or "
+              "last answered. Answer each with `stage` (keep, amend or replace) and send the queue again in this turn, "
+              "or queue the other rows alone.")
+STAGE_COMMAND = "stage"     # the registry command a stage's card runs
+
+
+def stage_cards(eng_dir: Path) -> frozenset[str]:
+    """The rows with a stage card on the planner's thread that no decision has settled."""
+    return frozenset(str((p.get("args") or {}).get("target"))
+                     for p in TH.unsettled(TH.records(eng_dir, TH.PLANNER), STAGE_COMMAND))
+
+
+def refuse_queue(store: EventStore, args: Mapping[str, Any], said: bool, eng: Engagement) -> str | None:
+    """Why a queue is refused: a saved stage of one of its rows went unanswered since the row's host gained something. A
+    row whose stage takes no answer of the planner's now, or has one on a card, refuses none."""
+    carded = stage_cards(store.dir)
+    with store.pinned():
+        old = {si: s for si, s in W.saved(store, args["rows"]).items()
+               if s.gained and si not in carded and _takes_answer(store, si, s.of)}
+    return on_lines([UNANSWERED, *(f"- {si}: {SG.WHOSE[s.entry['by']]}, {s.words()}" for si, s in old.items())]) if old else None
+
+
+def _takes_answer(store: EventStore, row: str, of: int | None) -> bool:
+    """Whether the store would take the planner's word on the stage of `row`, whose default record `of` left: the
+    operator's stage takes none, nor does a row whose session runs."""
+    try:
+        admitted(TABLE["stage"], store, {"row": row, "how": "keep", "of": of}, {}, SUPERVISED)
+    except Refused:
+        return False
+    return True
 
 
 def build_lead(args: Mapping[str, Any], store: EventStore, cfg: Mapping[str, Any]) -> dict[str, Any]:
@@ -460,7 +497,7 @@ def refuse_goal_records(store: EventStore, args: Mapping[str, Any], said: bool, 
 _BUILT: dict[D.PlannerDirective, Directive] = {
     "goal": Directive(build_goal), "goal_met": Directive(build_goal_met, refusal=refuse_goal_met),
     "goal_records": Directive(build_goal_records, refusal=refuse_goal_records),
-    "queue": Directive(build_queue), "lead": Directive(build_lead),
+    "queue": Directive(build_queue, refusal=refuse_queue, cleared_by="stage"), "lead": Directive(build_lead),
     "rule": Directive(build_rule), "rank": Directive(build_rank),
     "condition": Directive(build_condition), "meets": Directive(build_meets),
     "steer": Directive(build_steer, refusal=refuse_steer), "order": Directive(build_order, ORDER),
@@ -475,10 +512,14 @@ TABLE: dict[str, Directive] = {**_BUILT}        # looked up by a called tool's n
 ONE_PER_TURN = "this turn interrupted a running session already: one interruption per turn"
 
 
-def refusal(name: str, store: EventStore, args: Mapping[str, Any], said: bool, eng: Engagement) -> str | None:
-    """Why directive `name` is refused, whatever the settings. `said`: the operator's messages opened the turn."""
+def refusal(name: str, store: EventStore, args: Mapping[str, Any], said: bool, eng: Engagement,
+            cfg: Mapping[str, Any]) -> str | None:
+    """Why directive `name` is refused, under every setting `cfg` that lets the planner clear the refusal. `said`: the
+    operator's messages opened the turn."""
     d = TABLE.get(name)
-    return None if d is None or d.refusal is None else d.refusal(store, args, said, eng)
+    if d is None or d.refusal is None or (d.cleared_by is not None and not directs(d.cleared_by, cfg)):
+        return None
+    return d.refusal(store, args, said, eng)
 
 
 def directs(name: str, cfg: Mapping[str, Any]) -> bool:

@@ -229,7 +229,7 @@ A port that a protocol fixes is booked by its number. When another row holds it,
 
 ## Budgets
 
-A worker session has a number of calls, its role's `max_tool_calls`; with none set it has no limit. Past it, each counted call is refused, and the session gets a last turn with 3 calls to record and hand back. The operator can raise a running session's limit with `/budget`. A turn of the planner has its own number: `roles.planner.max_tool_calls`, 24 by default, or 12 for an operator's message.
+A worker session has a number of calls, its role's `max_tool_calls`; with none set it has no limit. Past it, each counted call is refused, and the session gets a last turn with 3 calls to record and hand back. The operator can raise a running session's limit with `/budget`. A turn of the planner has its own number: `roles.planner.max_tool_calls`, 24 by default, or 12 for an operator's message. Its `queue` and `stage` are not counted, so that a queue refused for stages the planner has to answer first can be sent again in the same turn.
 
 A role with `extend_calls` gets that many calls more at the limit, if one of the last 20 calls made **progress**: it recorded evidence that the ledger did not have, or took a screenshot that had changed. Such an extension never takes the limit past twice its first value.
 

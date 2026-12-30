@@ -3,6 +3,7 @@ the stage a hand-back named starts before that answer (ADR-0062)."""
 
 import asyncio
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -11,7 +12,9 @@ from fixtures.commands import operator_ctx
 from fixtures.coordinator import (
     SI,
     FakePlanner,
+    add_finding,
     calls_of,
+    code_audit,
     decided,
     hold_in_turn,
     idle_runtime,
@@ -20,7 +23,19 @@ from fixtures.coordinator import (
     result_read,
     steer,
 )
-from fixtures.ledger_seed import planned, ret, seed, spawn, turned
+from fixtures.ledger_seed import (
+    attempt,
+    audited,
+    host_lead,
+    lead_rows,
+    planned,
+    ret,
+    seed,
+    spawn,
+    step_facet,
+    surfaces,
+    turned,
+)
 from fixtures.planner_session import _direct, _planner, _turn, _turn_records
 from fixtures.planner_stage import _directed, _read
 from fixtures.runtime import fake_hub  # noqa: F401 -- the planner's turn is served from the in-memory hub
@@ -32,6 +47,7 @@ from magi.coordinator import directives as DR
 from magi.coordinator import stages as ST
 from magi.coordinator import turns as TU
 from magi.engagement import threads as TH
+from magi.engagement.loader import load_engagement
 from magi.state import EventStore, Refused
 from magi.state import staged as SG
 
@@ -182,7 +198,9 @@ async def _over(c, gate) -> None:
 @pytest.mark.parametrize(("mode", "named", "waits"), [("ctf", NAMED, False), ("ctf", {}, True), ("supervised", NAMED, True)])
 def test_the_pass_after_a_hand_back_starts_the_stage_it_named_with_the_planners_turn_still_owed(
         tmp_path, mode, named, waits):
+    """What the row's host gained since the hand-back holds the named stage no longer than the hand-back itself."""
     c, _, gate = _after_a_hand_back(tmp_path, mode, named)
+    add_finding(c.store)
 
     async def go() -> None:
         await _passes(c, 1)
@@ -328,4 +346,139 @@ def test_a_replace_names_an_open_facet_and_a_default_a_session_started_is_answer
     [late] = _answers(d, s, {"how": "keep", "of": of})
     assert late.startswith("REFUSED") and "answered already" in late, late
     assert [e["facets"] for e in s.log.events(kinds=("coverage.stage",))] == [["FT-1"]]
+    s.close()
+
+
+# ---------------------------------------------------------------- a stage its host has overtaken
+
+OTHER, REPOSITORY = "10.0.0.6", "https://git.example/app"
+
+
+def _waits(s: EventStore, *rows: str) -> None:
+    """Each of `rows` handed back a stage that no session has started, and the planner read it."""
+    for si in rows:
+        spawn(s, si, worker_id="worker:w1")
+        ret(s, si, ending="handback", **NAMED)
+    _read(s)
+
+
+def _on_a_host(tmp_path, mode: str = "ctf") -> tuple[Path, EventStore, str]:
+    """A lab where SI and OTHER hold a stage each: its directory and ledger, and the row of a lead on SI."""
+    d = lab(tmp_path, hosts=(SI, OTHER), mode=mode)
+    s = seed(d, SI, OTHER)
+    [lead] = lead_rows(s, SI, host_lead(s, SI, "/orders"))
+    _waits(s, SI, OTHER)
+    return d, s, lead
+
+
+def _called(d: Path, s: EventStore, *made: tuple[str, dict], directs=("queue", "stage"), cap: int | None = None
+            ) -> tuple[list[str], str]:
+    """What the planner reads of each call `made` in the turn the ledger owes it, and what the turn's prompt says of
+    the rows its records touched."""
+    seen: list[str] = []
+    rt = _direct(ScriptedRt({"opus": called(*made, seen=seen)}), *directs)
+    if cap is not None:
+        rt.cfg["roles"]["planner"]["max_tool_calls"] = cap
+    planner, wake = _planner(rt, d), TU.pending(s)
+    planner.check = checker(lambda: operator_ctx(d, EventStore(d)))
+    assert wake is not None
+    turned(planner, s, wake)
+    return seen, rt.texts[0].split("## THE ROWS THESE RECORDS TOUCHED", 1)[1].split("\n## ", 1)[0]
+
+
+def _queue(*rows: str) -> tuple[str, dict]:
+    return "queue", {"rows": list(rows), "reason": "they join what the records show"}
+
+
+def _queued(s: EventStore) -> list[list[str]]:
+    return [e["rows"] for e in s.log.events(kinds=("coverage.queue",))]
+
+
+@pytest.mark.parametrize("answer", [
+    {"how": "keep"}, {"how": "amend", "note": "the orders are read already"},
+    {"how": "replace", "objective": OBJECTIVE, "stop": STOP}], ids=lambda a: a["how"])
+def test_a_waiting_stage_its_host_has_overtaken_is_shown_and_no_queue_passes_it_until_the_planner_answered(tmp_path, answer):
+    """A web application: a lead's row shows an access while the host's own row waits. The planner reads the waiting stage
+    with its age, the record to answer and the access; the refused queue says the same. The answer and the queue sent
+    again fit the turn whose calls are spent."""
+    d, s, lead = _on_a_host(tmp_path)
+    of = next(e["seq"] for e in s.log.events(kinds=("handler.return",)) if e["scope_item"] == SI)
+    facet = step_facet(s, SI)
+    attempt(s, lead, "read another customer's order", "failed", actor=None)
+    attempt(s, lead, "read another customer's order", "achieved", actor=None)
+    line = rf"{re.escape(SI)}: .*{SG.WHOSE[SG.HANDBACK]}.*written \d+[smh] ago; answer it `of` #{of}; [^,]*" \
+           rf"attempt achieved on {re.escape(lead)} \(#{s.state['last_seq']}\)+$"
+    given = {"row": SI, "of": of, **answer, **({"facets": [facet]} if answer["how"] == "replace" else {})}
+    seen, touched = _called(d, s, ("ledger_view", {"lens": "brief"}), _queue(OTHER, SI), ("stage", given), _queue(OTHER, SI),
+                            cap=1)
+    assert re.search(line, touched, re.MULTILINE) and OTHER not in touched, touched
+    assert seen[1].startswith("REFUSED") and re.search(line, seen[1], re.MULTILINE) and f"- {OTHER}" not in seen[1], seen[1]
+    assert not [x for x in seen[2:] if x.startswith("REFUSED")] and _queued(s) == [[OTHER, SI]], seen
+    open_gate(s, SI, "state-change", "write a marker")                  # no gain: it wakes the next turn
+    [again], touched = _called(d, s, _queue(SI))
+    assert not again.startswith("REFUSED") and "its host gained since" not in touched, (again, touched)
+    s.close()
+
+
+def test_a_finding_on_one_surface_of_a_repository_is_a_gain_of_the_stages_that_wait_on_the_others(tmp_path):
+    """A code audit, whose surfaces share the repository as theirs."""
+    d = code_audit(tmp_path)
+    s = EventStore(d)
+    audited(s, REPOSITORY)
+    waiting, sibling = surfaces(s, REPOSITORY, "sql-injection-sinks", "path-handling")
+    _waits(s, waiting)
+    s.apply({"kind": "finding.add", "title": "the id joins the path", "severity": "low", "artifact": "evidence/path.txt",
+             "scope_item": sibling, "root_cause": "path"})
+    open_gate(s, sibling, "disclosure", "ask the vendor")
+    [said], touched = _called(d, s, _queue(waiting))
+    assert all(re.search(rf"{waiting}: .*finding F-\d+ \(#\d+\)+$", x, re.MULTILINE) for x in (said, touched)), (said, touched)
+    assert said.startswith("REFUSED") and _queued(s) == []
+    s.close()
+
+
+def test_a_credential_is_a_gain_of_each_host_once(tmp_path):
+    """The record that first names the host counts, and one that adds another host counts there alone."""
+    d, s, _ = _on_a_host(tmp_path)
+    for si in (SI, OTHER):
+        s.apply({"kind": "scope.add", "section": "in", "entry_kind": "host", "value": si, "source": "engagement.yaml"})
+    cred = {"kind": "cred.set", "cred": "loot/shop.txt", "type": "password", "username": "shop", "found_on": SI}
+
+    def refused(si: str) -> bool:
+        return (DR.refusal("queue", s, _queue(si)[1], False, load_engagement(d), CFG) or "").endswith(
+            f"credential loot/shop.txt, user shop (#{s.state['last_seq']})")
+    s.apply(cred)
+    assert (refused(SI), refused(OTHER)) == (True, False)
+    for si in (SI, OTHER):
+        s.apply({"kind": "coverage.stage", "scope_item": si, "how": "keep"}, actor="planner")
+    s.apply({**cred, "valid_on": [OTHER]})
+    assert (refused(SI), refused(OTHER)) == (False, True)
+    s.close()
+
+
+CFG = {"coordinator": {"planner_session": "direct", "planner_directs": ["queue", "stage"]}}
+
+
+@pytest.mark.parametrize("why", ["his own stage", "a session at work", "no stage directive"])
+def test_a_stage_the_planner_may_not_answer_refuses_no_queue(tmp_path, why):
+    d, s, lead = _on_a_host(tmp_path)
+    if why == "his own stage":
+        s.apply({"kind": "coverage.stage", "scope_item": SI, "how": "amend", "note": "mind the basket"}, actor="operator")
+    elif why == "a session at work":
+        spawn(s, SI, "settle what the row owes", stage="aside", worker_id="worker:w2")
+    attempt(s, lead, "read another customer's order", "achieved", actor=None)
+    [said], touched = _called(d, s, _queue(SI), directs=("queue",) if why == "no stage directive" else ("queue", "stage"))
+    assert not said.startswith("REFUSED") and _queued(s) == [[SI]], said
+    if why == "his own stage":
+        assert re.search(rf"{re.escape(SI)}: .*{SG.WHOSE[SG.OPERATOR]}.*attempt achieved", touched) and "answer it" not in touched
+    s.close()
+
+
+def test_in_supervised_mode_the_planners_card_for_the_row_is_its_answer_to_the_queue(tmp_path):
+    """The row waits for the operator's word on the card, and a second card for it is refused."""
+    d, s, lead = _on_a_host(tmp_path, mode="supervised")
+    attempt(s, lead, "read another customer's order", "achieved", actor=None)
+    of = next(e["seq"] for e in s.log.events(kinds=("handler.return",)) if e["scope_item"] == SI)
+    seen, _ = _called(d, s, _queue(SI), ("stage", {"row": SI, "of": of, "how": "amend", "stop": STOP}), _queue(SI))
+    assert [x.startswith("REFUSED") for x in seen] == [True, False, False], seen
+    assert _queued(s) == [[SI]] and len(s.log.events(kinds=("coverage.stage",))) == 0
     s.close()

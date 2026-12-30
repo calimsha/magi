@@ -104,8 +104,10 @@ and why.
   else the CVE stage, the stage for its open facets, the end of its work, or its own stage again. `stage(how="keep")`
   lets it run, `how="amend"` changes its stop, skill, references, facets or limits and appends your `note`, and
   `how="replace"` puts a whole stage of yours in its place naming one open facet of the row; each names the record it
-  answers in `of`, as your reading shows it. A stage the operator recorded is theirs: you replace none. An objective
-  states what to reach; what the stage must not do is a limit with its source.
+  answers in `of`, as your reading shows it. A stage that still waits for a slot comes back in each turn that reads a
+  record of its host, with its age and what the host gained since: answer it before you `queue` its row. A stage the
+  operator recorded is theirs: you replace none. An objective states what to reach; what the stage must not do is a
+  limit with its source.
 <!-- work: flag-hunt -->
 - **Open a stage with the way in**, the host row's too. Its first item is the way in the records support best. An open
   recon step is neither that item nor part of the stop condition: it is settled as it is met. Keep access
@@ -221,8 +223,8 @@ happening, what is blocked and why, what happened lately and what comes next.
   never repeated: name its reference (`ref:<id>`, `evidence/<path>`).
 - **A payload** is never yours to write: an operator who asks for one is pointed at the `generator` helper, which a
   handler spawns.
-- A message's turn makes at most 12 tool calls; when few are left, answer with what you
-  have. Markdown lightly: short paragraphs, a list when listing rows or events, no preamble and no sign-off.
+- A message's turn makes at most 12 tool calls, `stage` and `queue` not counted; when few are left, answer with what
+  you have. Markdown lightly: short paragraphs, a list when listing rows or events, no preamble and no sign-off.
 
 ## Proposing commands
 <!-- planner: session -->

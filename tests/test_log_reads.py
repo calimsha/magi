@@ -56,6 +56,9 @@ WALKS = {
     ("coordinator/helpers.py", "_start"): "the one booking it starts, at its position",
     ("coordinator/helpers.py", "_return"): "after its booking's position, once per booking",
     ("state/wakes.py", "left_by"): "one scope item, back from the log's end to its newest own hand-back or reject",
+    ("state/wakes.py", "saved"): "the findings, dead ends, credentials and attempts recorded since the oldest of the saved stages "
+                                 "asked about was written or answered, once per planner turn and per queue it asks for",
+    ("state/wakes.py", "_named_anew"): "the credentials recorded, once per reading of the saved stages",
     ("state/wakes.py", "_asks"): "one scope item's \"does not apply\" records, from the last ruling on their step to the "
                                  "first after it, once per look at an owed wake one of them is",
     ("engagement/briefmarks.py", "_settings"): "the settings recorded, a few per change of the operator's, once per reading of the "

@@ -17,6 +17,7 @@ import threading
 import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -45,7 +46,9 @@ from magi.state import gates as GT
 from magi.state import kinds as K
 from magi.state import models as M
 from magi.state import requests as RQ
+from magi.state import staged as SG
 from magi.state import standing as SD
+from magi.state import tracks as TR
 from magi.state import wakes as W
 from magi.state.store import Superseded
 from magi.state.text import on_lines
@@ -143,7 +146,9 @@ class _Read:
     said: list[dict[str, Any]] = field(default_factory=list)
     last: str = ""                  # the id of the last record of the thread's file it read
     taken: dict[str, int] = field(default_factory=dict)     # the ledger position of each message's record (`_positions`)
-    reading: str = ""               # what the rows the shown records touched gained since the position read (`_gained`)
+    # what the rows the shown records touched gained since the position read (`_gained`), and the stages that wait on
+    # their hosts
+    reading: str = ""
     fp: str | None = None           # the fingerprint of what the plan rests on at `upto` (`wakes.fingerprint`)
     asked: str = ""                 # its own requests settled after the position read up to `through` (`_settled`)
 
@@ -280,7 +285,7 @@ def _hooks(store: EventStore, eff: Effective, came: _Came, log: Log, said: Answe
                                   "by the id its block gives")
             came.kinds[args["message"]] = args["kind"]
             return f"message {args['message']} classified {args['kind']}"
-        if (why := DR.refusal(name, store, args, message, eff.eng)) is not None:
+        if (why := DR.refusal(name, store, args, message, eff.eng, eff.cfg)) is not None:
             raise ToolRefused(why)
         cuts = (entry := DR.TABLE.get(name)) is not None and entry.interrupts
         if cuts:
@@ -333,7 +338,7 @@ def _questions(shown: Sequence[Mapping[str, Any]]) -> list[str]:
 def _gained(store: EventStore, shown: Sequence[Mapping[str, Any]], after: int, through: int) -> dict[str, list[dict]]:
     """The rows that the shown records touched or made, each with its `kinds.GAINED` events after `after` up to
     `through`. One page of the log is read, from `through` back, so a longer gap keeps its newest records."""
-    touched = PV.toucher(store.state)
+    touched = W.toucher(store.state)
     out: dict[str, list[dict]] = {si: [] for e in shown
                                   for si in (*touched(e), *(W.rows_made(e) if e["kind"] in W.MADE else ()))}
     if out:
@@ -381,9 +386,12 @@ def _read(eng_dir: Path, store: EventStore, cause: Wake | Said, idle: bool, *, d
         gates = _openings(store, waking[:shown])
         through = upto if shown == unread else found[shown - 1].seq
         gained = _gained(store, waking[:shown], at.read_to, through)
+        hosts, running = {TR.host_of(si) for si in gained}, TR.active(st)
+        saved = W.saved(store, [si for e in st.get(SG.SECTION) or ()
+                                if TR.host_of(si := e["scope_item"]) in hosts and si not in running])
         reading, fp = store.read(lambda s, mp: (
             PV.reading(FC.with_proofs(store, CP.with_decisions(store, s)), mp, store.projected(GT.HISTORY), gained,
-                       planner=directs), W.fingerprint(s, mp)))
+                       saved=saved, planner=directs, now=datetime.now(UTC)), W.fingerprint(s, mp)))
         asked = _settled(store.projected(RQ.REQUESTS).settled(DR.ACTOR, at.read_to, through))
     taken = _positions(store, said) if said else {}     # outside the pin: a message read may be recorded past its head
     return _Read(upto, at, found, digest, shown, through, gates, questions=_questions(waking[:shown]),
@@ -423,7 +431,7 @@ def _message(store: EventStore, read: _Read, *, resumed: bool, live: bool) -> li
                      "\n\n".join(f"[message {m['id']}]\n{text}" for m, text in zip(read.said, texts, strict=True)))]
 
 
-MESSAGE_CALLS = 12     # the tool calls of a turn the operator's messages open, however many wait
+MESSAGE_CALLS = 12     # the counted tool calls of a turn the operator's messages open, however many wait
 
 
 def _budget(eff: Effective, cause: Wake | Said) -> ToolBudget:

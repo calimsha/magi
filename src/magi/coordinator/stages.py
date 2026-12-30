@@ -22,7 +22,6 @@ from functools import partial
 from typing import TYPE_CHECKING, Any, Literal
 
 from magi.clock import seconds_since
-from magi.engagement import threads as TH
 from magi.engagement.profile import StepKind
 from magi.exec.service import POD_FAILURES
 from magi.pods import provisioning as PV
@@ -1470,7 +1469,7 @@ def terms_of(c: Coordinator) -> OW.Terms:
 
 
 def read_of(c: Coordinator, st: dict, mp: RW.MapView, *, closes_out: bool = False) -> OW.Read:
-    return OW.Read(c.store, st, mp, terms_of(c), datetime.now(UTC), c.began, lambda: _carded(c), closes_out)
+    return OW.Read(c.store, st, mp, terms_of(c), datetime.now(UTC), c.began, lambda: DR.stage_cards(c.eng_dir), closes_out)
 
 
 def awaiting(c: Coordinator) -> list[str]:
@@ -1645,15 +1644,6 @@ def cleanup_launch(si: str, items: Sequence[dict]) -> Launch:
     obj = (f"The engagement's goals are met. Remove what the engagement left on {si}, each item as its removal says, "
            f"and record each one as removed, or as left with why (record_cleanup):\n{lines}")
     return Launch(obj, CLEANUP_STOP, cleanup=tuple(x["id"] for x in items))
-
-
-STAGE_COMMAND = "stage"     # the registry command a stage's card runs
-
-
-def _carded(c: Coordinator) -> frozenset[str]:
-    """The rows with a stage card on the planner's thread that no decision has settled."""
-    return frozenset(str((p.get("args") or {}).get("target"))
-                     for p in TH.unsettled(TH.records(c.eng_dir, TH.PLANNER), STAGE_COMMAND))
 
 
 def _material(c: Coordinator, si: str, skill: str | None, refs: Sequence[str] | None,

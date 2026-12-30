@@ -208,7 +208,7 @@ def test_a_steer_to_a_row_read_in_parts_is_refused_with_the_two_ways_that_reach_
             assert "standing order" in str(e.value) and "add a lead" in str(e.value)
         c = _c(d)
         for name in ("steer", "interrupt"):
-            why = DR.refusal(name, c.store, {"row": RW.HOSTS, "text": "look"}, False, c.eng)
+            why = DR.refusal(name, c.store, {"row": RW.HOSTS, "text": "look"}, False, c.eng, c.cfg)
             assert "read in parts" in str(why)
         assert not s.state.get("steers")
         assert execute(ctx, "order", {"text": "read the portal first", "rows": [RW.HOSTS]})

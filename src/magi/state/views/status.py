@@ -9,7 +9,10 @@ from __future__ import annotations
 from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any, get_args
+
+from magi.clock import seconds_since
 
 from .. import dead_ends as DE
 from .. import facets as FC
@@ -30,6 +33,7 @@ from ..findings import by_origin, deliverable_reviews, findings, fmt_deliverable
 from ..fold.gates import owed_cleanup
 from ..models import CLEANUP_OWED, RegisterBucket
 from ..queries import NoteLine, map_host
+from ..receipts import age_text
 from ..text import on_lines
 from . import plan as PL
 from .common import (
@@ -311,9 +315,9 @@ def brief(st: dict, *, planner: bool = False, inventory: Digest | None, mp: Mapp
 
 
 def fmt_next(st: dict, mp: Mapping, places: Sequence[FC.FacetPlace],
-             stage: Callable[[Mapping[str, Any]], str] = SG.words) -> str:
-    """The allocation order, each candidate with the stage saved for its next session as `stage` words it. `places` is
-    the `order.facets` of the kind of work."""
+             stage: Callable[[Mapping[str, Any]], str] = SG.words, *, now: datetime | None = None) -> str:
+    """The allocation order, each candidate with the stage saved for its next session as `stage` words it, and its age
+    at `now` when given. `places` is the `order.facets` of the kind of work."""
     cands, skipped = rank(st, places=places)
     out = []
     for i, c in enumerate(cands, 1):
@@ -323,7 +327,8 @@ def fmt_next(st: dict, mp: Mapping, places: Sequence[FC.FacetPlace],
         out.append("%d [%-14s] %-24s creds:%s ports:%s deadends:%d" %
                    (i, c["why"], c["scope_item"], cr, ports, len(c["dead_ends"])))
         if (e := SG.entry(st, c["scope_item"])) is not None:
-            out.append(f"    next, {SG.WHOSE[e['by']]} (recorded after #{e['after_seq']}): {stage(e)}")
+            age = f", {age_text(seconds_since(e['ts'], now))} ago" if now is not None else ""
+            out.append(f"    next, {SG.WHOSE[e['by']]} (recorded after #{e['after_seq']}{age}): {stage(e)}")
     if not out:
         out.append("(no eligible targets — every row covered/deferred/blocked)")
     if skipped:
@@ -332,9 +337,9 @@ def fmt_next(st: dict, mp: Mapping, places: Sequence[FC.FacetPlace],
 
 
 def rehydrate(st: dict, mp: Mapping, notes: Sequence[NoteLine] = (), *, inventory: Digest | None,
-              places: Sequence[FC.FacetPlace]) -> str:
+              places: Sequence[FC.FacetPlace], now: datetime | None = None) -> str:
     parts = [*brief(st, inventory=inventory, mp=mp).split("\n"), "", "-- next --",
-             *fmt_next(st, mp, places).split("\n"), *notes_lines(notes)]
+             *fmt_next(st, mp, places, now=now).split("\n"), *notes_lines(notes)]
     gen = [d for d in st["dead_ends"] if d.get("generalizes")]
     if gen:
         parts += ["", "-- generalizing dead ends (a standing one blocks everywhere) --"]

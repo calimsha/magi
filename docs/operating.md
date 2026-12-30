@@ -260,7 +260,7 @@ with `/` runs as a command at once. With the session `off` no message is answere
 
 A turn that answers your messages has its own budget: 12 tool calls, however many messages wait, and no cap on the
 spend. The turns of the run itself count in the run's cost ceiling and take 24 tool calls at most, unless
-`roles.planner.max_tool_calls` says otherwise. Either kind ends after 600 seconds.
+`roles.planner.max_tool_calls` says otherwise. `queue` and `stage` are not counted. Either kind ends after 600 seconds.
 
 Each turn is one line that opens in place: what woke it, its answer, what it directed and what was refused. While the
 session is on, the gates that wait for you are posted in the thread too, with buttons to answer them. An answer that
