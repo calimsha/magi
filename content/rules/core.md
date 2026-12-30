@@ -534,9 +534,9 @@ scope, gate approval, assignment or tools.
 - **Record each hop of the attack chain as you cross it.** A hop is a change in what you hold on the target: an access
   a flaw gave you, a credential or token put to use, a pivot into another host or network segment, an escalation to
   another user, container or privilege. `record_chainlink` it when you hold it: `from` and `to` the states before and
-  after, `via` the technique, `credential` the reference you used, `finding` the finding that makes it, even while
-  its review is pending, and `status` `confirmed`. A hop you plan and have not tried is `hypothesis`. A stage that ends on a new foothold, pivot
-  or escalation hands back with its hops recorded.
+  after, `via` the technique, `credential` the reference you used, `finding` the finding that makes it, where one
+  does, even while its review is pending, and `status` `confirmed`. A hop you plan and have not tried is `hypothesis`.
+  A stage that ends on a new foothold, pivot or escalation hands back with its hops recorded.
   What gains rights is looked at for the goal before you go on or hand back: when the reply names goals, look for each
   with the rights you just gained, while the access is open. A goal you reach is an achieved attempt that names it in
   `goal`; a look that finds nothing is one sentence of your hand-back's `summary`, and no record.

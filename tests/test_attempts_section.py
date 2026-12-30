@@ -248,9 +248,7 @@ def test_r4_a_confirmed_link_closes_the_step_it_names_on_its_host_and_its_sessio
     checklist_scan(Coord(s, corpus(tmp_path / "c", {"recon": [TCP, decl("hop", per="identity", phase="foothold",
                                                                         closes={"record": "chain-link"})]}, live=["recon"])))
     tcp, hop = (f["id"] for f in FC.of(row(s, SI)))
-    s.apply(finding_event(SI, "reused-password", "reused-password"))
-    s.apply({"kind": "finding.review", "id": "F-001", "verdict": "accept"})
-    link = {"from": "internet", "to": "svc_mail@h1", "via": "a reused password", "finding": "F-001"}
+    link = {"from": "internet", "to": "svc_mail@h1", "via": "a reused password"}
 
     def told(tool, **more) -> bool:
         return "closes nothing" in tool("record_chainlink", **link | more)

@@ -1966,12 +1966,12 @@ class ChainLink(_Ev):
     credential: str | None = None
     facet: FacetId | None = Field(default=None, description=(
         "the id of the facet of your row this hop settles, as your brief lists it (one closed by `chain-link`): the hop "
-        "closes it once its status is confirmed and its finding is accepted"))
+        "closes it once its status is confirmed and the finding it names, if any, is accepted"))
     status: LinkStatus | None = Field(default=None, description=(
         "hypothesis (not yet tried), confirmed (proven) or failed (tried, broken)"))
     finding: str | None = Field(default=None, description=(
-        "the id (F-n) of the finding that makes this hop, required even while its review is pending; "
-        "it counts once accepted and falls away if rejected or merged"))
+        "the id (F-n) of the finding that makes this hop, where one does, even while its review is pending: the hop "
+        "counts once it is accepted and falls away if it is rejected or merged. A hop that names none counts at once"))
     reaches: list[Filled] = Field(default_factory=list, max_length=REACHES_MAX, description=(
         "the other targets in scope that the new rights cover, when they reach further than your own (the administration "
         "of an identity service, a cloud organisation, a cluster, a hypervisor, a fleet's management): each a host, a "

@@ -9,7 +9,7 @@ import pytest
 from fixtures import ledger_random as LR
 from fixtures.coordinator import code_audit, lab
 from fixtures.heartbeat import live_heartbeat, worker_status
-from fixtures.ledger_seed import REPO, audited, chainlink, seed, spawn
+from fixtures.ledger_seed import REPO, audited, seed, spawn
 from fixtures.owed_ledgers import HAND, hand_ledger, random_ledger, scale_ledger
 from fixtures.picked import picked_ledger
 from fixtures.runtime import fake_hub  # noqa: F401  (autouse: an in-memory hub serves the tools)
@@ -180,7 +180,7 @@ def test_a_view_whose_version_stands_is_the_view_it_was_and_one_that_moved_is_na
                 shown[name] = version, body
         LR.random_run(s, 11, 60, each, facets=True, resumes=True, others=True)
         for to in LR.ROWS[:2]:                          # no random run links the chain
-            each(chainlink(s, {"kind": "chainlink", "from": "internet", "to": to, "via": "a leaked key"}, actor="operator"), "operator", True)
+            each(s.apply({"kind": "chainlink", "from": "internet", "to": to, "via": "a leaked key"}, actor="operator"), "operator", True)
     assert moved.keys() == VIEWS.keys()
     assert stood.keys() >= VIEWS.keys() - {"activity events", "fragment events", "fragment event"}
 

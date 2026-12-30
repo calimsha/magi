@@ -1,8 +1,8 @@
 """The attack chain's links, their review standing and their one-line form.
 
 A link is identified by its `from`, `to` and `via`: recording one again updates its row in place, so its
-number, its 1-based place in `attack_chain`, never changes. A finding's current review decides whether its
-links wait, count or fall away; no review rewrites a link. docs/architecture/ledger.md tells what counts.
+number, its 1-based place in `attack_chain`, never changes. The current review of the finding a link names decides
+whether it waits, counts or falls away; no review rewrites a link. docs/architecture/ledger.md tells what counts.
 """
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ _NOT_STANDING = frozenset({"hypothesis", "failed", "waiting"})
 
 def links(st: Mapping, *, waiting: bool = False) -> list[tuple[int, dict]]:
     """Numbered links whose findings remain: accepted ones, and with `waiting` those awaiting review, labelled so.
-    Historical links recorded without a finding retain their standing."""
+    A link that names no finding waits for none."""
     reviews = {f["id"]: f.get("review") for f in st.get("findings") or ()}
     out = []
     for n, link in enumerate(st.get("attack_chain") or (), 1):
@@ -34,7 +34,8 @@ def stands(link: dict) -> bool:
 
 
 def crossed(st: Mapping) -> list[dict]:
-    """The links recorded as crossed whose finding is accepted or awaits its review, each as recorded."""
+    """The links recorded as crossed that no rejected finding makes, those that await a review among them, each as
+    recorded."""
     chain = st.get("attack_chain") or ()
     return [x for n, _ in links(st, waiting=True) if stands(x := chain[n - 1])]
 

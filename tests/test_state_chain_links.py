@@ -1,4 +1,4 @@
-"""A chain link follows its finding's review without another recording, and keeps its ledger number."""
+"""A chain link follows the review of the finding it names without another recording, and keeps its ledger number."""
 import pytest
 from fixtures.ledger_seed import attempt, finding_event, mk, refused, reopened, seed
 from fixtures.worker import mcp_over, text_caller, worker_ctx
@@ -7,7 +7,8 @@ from magi.state import chain_links as CL
 from magi.state.views import viewed
 from magi.web import chain_graph as CG
 
-LINK = {"kind": "chainlink", "from": "h1", "to": "root@h2", "via": "ssh key", "finding": "F-001"}
+LINK = {"kind": "chainlink", "from": "h1", "to": "root@h2", "via": "ssh key"}
+MADE = {**LINK, "finding": "F-001"}
 
 
 def _finding(s, name="key", root="exposed-key"):
@@ -21,8 +22,6 @@ def _links(s) -> list[tuple]:
 def test_a_link_recorded_again_is_one_row_updated_in_place(tmp_path):
     s = mk(tmp_path)
     seed(s, "h1", "h2")
-    _finding(s)
-    s.apply({"kind": "finding.review", "id": "F-001", "verdict": "accept"})
     s.apply({**LINK, "credential": "evidence/id_rsa"})
     s.apply(LINK)
     assert _links(s) == [("h1", "root@h2", "ssh key", "evidence/id_rsa", None)] and s.verify()
@@ -54,7 +53,8 @@ def test_a_waiting_link_follows_the_findings_review_in_every_path_reader(tmp_pat
     _finding(s)
     _finding(s, "other", "other-flaw")
     s.apply({"kind": "finding.review", "id": "F-002", "verdict": "accept"})
-    reply = s.apply({**LINK, "status": "confirmed"})
+    s.apply({**MADE, "status": "hypothesis"})
+    reply = s.apply({**LINK, "status": "confirmed"})                # recorded again without its finding: it still waits
     s.apply({**LINK, "to": "h1", "via": "other", "finding": "F-002", "status": "confirmed"})
     assert "waiting" in reply and CL.standing(s.state)[0][0] == 2
     assert CL.links(s.state, waiting=True)[0][1]["status"] == "waiting"
@@ -69,23 +69,22 @@ def test_a_waiting_link_follows_the_findings_review_in_every_path_reader(tmp_pat
     assert ("ssh key" in viewed(s, "debrief")) == (verdict == "accept")
     assert ("[waiting]" in viewed(s, "chain")) == (verdict == "revise")
     assert [n for n, _ in CL.links(s.state, waiting=True)] == ([1, 2] if verdict in ("accept", "revise") else [2])
-    assert len(s.log.events(kinds=("chainlink",))) == 2 and s.verify()
+    assert len(s.log.events(kinds=("chainlink",))) == 3 and s.verify()
     s.rebuild()
     s = reopened(s, tmp_path)
     assert [n for n, _ in CL.standing(s.state)] == numbered and s.verify()
 
 
-def test_a_link_refuses_a_lead_a_rejected_unknown_or_missing_finding(tmp_path):
+def test_a_link_refuses_a_lead_a_rejected_or_an_unknown_finding(tmp_path):
     s = mk(tmp_path)
     seed(s, "h1", "h2")
     s.apply({"kind": "finding.lead", "title": "possible key", "severity": "low", "scope_item": "h1",
              "lead_from": "labs/other F-001", "root_cause": "possible-key"})
-    refused(s, LINK, match="lead")
+    refused(s, MADE, match="lead")
     _finding(s)
     s.apply({"kind": "finding.review", "id": "F-002", "verdict": "reject"})
     refused(s, {**LINK, "finding": "F-002"}, match="reject")
     refused(s, {**LINK, "finding": "F-009"}, match="no finding")
-    refused(s, {k: v for k, v in LINK.items() if k != "finding"}, match="finding")
     assert s.state["attack_chain"] == [] and s.verify()
 
 
@@ -121,6 +120,12 @@ def test_a_hop_that_gives_more_than_was_held_names_the_unmet_goals_of_its_target
     s.apply({"kind": "finding.review", "id": "F-001", "verdict": "reject"})
     _finding(s, "other", "other-flaw")
     assert named(finding="F-002", via="a second flaw") == {whole}
+    s.apply({"kind": "cred.set", "cred": "evidence/session.txt", "type": "token", "found_on": "h1", "valid_on": ["h1"]})
+    said = call("record_chainlink", **{"from": "h1", "to": "the payment console", "via": "a session token in a backup",
+                                       "credential": "evidence/session.txt", "status": "confirmed"})
+    assert f"{whole}: " in said and "waiting" not in said           # rights a credential gave: no finding makes the hop
+    assert CL.standing(s.state)[-1][1]["to"] == "the payment console" and "the payment console" in viewed(s, "debrief")
+    assert s.log.events(kinds=("chainlink",))[-1].get("gains")
     ctx.wrapping_up = True                                          # a turn that must end is not told to go on
     said = call("record_chainlink", **hop | {"to": "the build server", "finding": "F-002"})
     assert f"{whole}: " in said and "next stage" in said and s.verify()

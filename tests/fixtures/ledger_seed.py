@@ -238,22 +238,6 @@ def finding_event(si: str, name: str, root_cause: str, severity: str = "medium",
             "artifact": f"evidence/{name}.txt", "scope_item": si, "root_cause": root_cause, **kw}
 
 
-def chainlink(s, ev: dict, **kw) -> str:
-    """Record a hop backed by an accepted finding; admission tests call the store directly."""
-    if not ev.get("finding"):
-        found = [f for f in s.state["findings"] if f.get("review") not in ("lead", "reject")]
-        f = next((f for f in found if f.get("review") == "accept"), None)
-        if f is None:
-            if not found:
-                si = s.state["coverage"][0]["scope_item"]
-                s.apply(finding_event(si, "exposed-key", "exposed-key"))
-                found = [s.state["findings"][-1]]
-            f = found[0]
-            s.apply({"kind": "finding.review", "id": f["id"], "verdict": "accept"})
-        ev = {**ev, "finding": f["id"]}
-    return s.apply(ev, **kw)
-
-
 def proof_checked(s, draft: str, proof: dict, *, digest: str = "0" * 64, grade: str = "reached", **fields) -> None:
     """The coordinator's record that it checked the pointer `proof` of `draft` at `digest` and graded it `grade`."""
     s.apply({"kind": "finding.proof", "draft": draft, "proof": proof, "state": "checked", "digest": digest,
