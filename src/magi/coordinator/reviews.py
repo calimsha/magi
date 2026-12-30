@@ -64,7 +64,6 @@ from magi.state.fold import findings as FD
 from magi.state.fold.coverage import row_key
 from magi.state.fold.findings import (
     REVIEW_HEAD,
-    REVIEW_NOTE_MAX,
     by_draft,
     draft_record,
     draft_row,
@@ -74,6 +73,7 @@ from magi.state.fold.findings import (
     proof_binding,
     proof_pointer,
     review_block,
+    review_note,
     root_cause,
 )
 from magi.state.fold.handlers import SESSIONS
@@ -1371,7 +1371,7 @@ class Reviews:
         verdict = v["verdict"]
         if confirms and verdict == "reject":
             verdict = "revise"                   # a confirmer sends the draft back, it never rejects it
-        note = (v.get("reasoning") or "")[:REVIEW_NOTE_MAX]
+        note = review_note(v.get("reasoning") or "")
         first = _accept_block(subject) if confirms else ""
         judging = {"kind": "finding.review", "id": subject["id"], "draft": subject.get("draft") or key,
                    "verdict": verdict, "note": note,
@@ -1431,7 +1431,7 @@ class Reviews:
         if v["row"] != si:
             return f"row {v['row']!r} is not {si}"
         at, carried = c.store.head(), self.carried(si)
-        verdict, note = v["verdict"], (v.get("reasoning") or "")[:REVIEW_NOTE_MAX]
+        verdict, note = v["verdict"], review_note(v.get("reasoning") or "")
         if carried.returned != review.returned:
             c.journal("session", f"review of {si}: a later hand-back carried a verdict since the one reviewed — the "
                                  f"{verdict} on it is not recorded and the {carried.verdict} verdict is reviewed",

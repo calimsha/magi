@@ -35,7 +35,7 @@ from . import goals as GL
 from . import landing as LD
 from . import lifecycle as LC
 from .findings import findings
-from .models import ENDED_PARKED, IDLE_REASONS_MAX, ORDER_MAX, WakeCause
+from .models import ENDED_PARKED, IDLE_REASONS_MAX, ORDER_MAX, SAID_MAX, WakeCause
 from .secret_gate import shown_cred
 from .text import one_line
 
@@ -95,7 +95,7 @@ SHOWN: Mapping[str, _Shown] = MappingProxyType({
     "order.add": _Shown("order", "id", ("text",), cut=ORDER_MAX),
     "order.withdraw": _Shown("withdrawal", "id", ()),
     RESET: _Shown("reset", None, ()),
-    "handler.ask": _Shown("question", "scope_item", ("question",)),
+    "handler.ask": _Shown("question", "scope_item", ("question",), cut=SAID_MAX),
     "helper.return": _Shown("helper", "id", ("ending", "cause", "recorded")),
     "facet.stall": _Shown("stall", "scope_item", ("why", "facets", "stages")),
     "facet.waive": _Shown("stall", "scope_item", ("facet", "why")),

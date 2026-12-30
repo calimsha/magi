@@ -465,7 +465,7 @@ def _stored(said: Answer, made: dict[str, Any], why: str, card: DR.Card | None) 
     """Card `made`, stored on the turn's pending record after the chip of the call that made it. `_once` is checked for
     a directive's `card` under the thread's lock, in the write that stores it."""
     said.flush()
-    stored = TH.add_proposal(said.eng_dir, said.tid, said.mid, {**made, "why": TH.fit(said.eng_dir, why, TH.WHY_MAX)},
+    stored = TH.add_proposal(said.eng_dir, said.tid, said.mid, {**made, "why": TH.fit(said.eng_dir, why, M.SAID_MAX)},
                              if_pending=True, admit=None if card is None else _once(card, made))
     if stored is None:
         raise RuntimeError("the turn holding the proposal is gone or ended: its card is not stored")

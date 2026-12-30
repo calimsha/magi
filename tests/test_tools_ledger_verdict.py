@@ -8,7 +8,7 @@ from fixtures.worker import caller, mcp_over, refused_text, scope_ctx, tool_text
 from magi.redaction import looks_like_secret
 from magi.state import findings
 from magi.state.fold.coverage import row_key
-from magi.state.fold.findings import REVIEW_NOTE_MAX
+from magi.state.fold.findings import review_note
 from magi.state.modes import MODES
 
 
@@ -54,7 +54,7 @@ def test_a_verdict_names_only_a_file_of_its_review_and_any_spelling_of_one_is_th
 
 
 def test_a_secret_gated_types_verdict_refuses_a_literal_secret_in_its_reasoning_before_anything_is_written(tmp_path):
-    """The ledger note keeps the first REVIEW_NOTE_MAX characters of the reasoning, so those are checked on their own
+    """The ledger note keeps the first SAID_MAX characters of the reasoning, so those are checked on their own
     too: a cut can lose the label that marks a hex run as a digest."""
     ctx = worker_ctx(tmp_path, "reviewer", type_="client", mode="supervised")
     ctx.reviews = frozenset({"findings/h1-x.md"})
@@ -63,8 +63,8 @@ def test_a_secret_gated_types_verdict_refuses_a_literal_secret_in_its_reasoning_
     ctx.on_verdict = lambda w, rec: seen.append(rec["reasoning"])
     call = caller(mcp_over(ctx, pod))
     secret = "reproduced with the token " + "3f" * 32
-    cut = f"{secret} {'and the response came back the same ' * 8}(the sha256 of the response body)"
-    assert looks_like_secret(cut) is None and looks_like_secret(cut[:REVIEW_NOTE_MAX])
+    cut = f"{secret} {'and the response came back the same ' * 30}(the sha256 of the response body)"
+    assert looks_like_secret(cut) is None and looks_like_secret(review_note(cut))
     for args in ({"reasoning": secret}, {"reasoning": "ok", "cross_note": secret}, {"reasoning": cut}):
         assert "literal secret" in refused_text(call("verdict", file="findings/h1-x.md", verdict="accept", **args))
     assert pod.files["/workspace/findings/h1-x.md"] == "# x\n" and seen == []
@@ -216,9 +216,9 @@ def test_a_claim_check_is_refused_where_it_cannot_ride_and_when_it_raises_the_gr
             ({"file": "findings/h1-a.md", "verdict": "accept", "claim": "overstated", "shown": "effect", "observed": sentence},
              "above the proof's grade accepted"),
             ({"file": "findings/h1-a.md", "verdict": "accept", "claim": "overstated", "shown": "reached", "observed": "short"},
-             "10 to 300"),
-            ({"file": "findings/h1-a.md", "verdict": "accept", "claim": "overstated", "shown": "reached", "observed": "x" * 301},
-             "10 to 300"),
+             "10 to 1000"),
+            ({"file": "findings/h1-a.md", "verdict": "accept", "claim": "overstated", "shown": "reached", "observed": "x" * 1001},
+             "10 to 1000"),
             ({"file": "findings/h1-a.md", "verdict": "accept", "claim": "overstated", "shown": "reached",
               "observed": "Job 20261101-000001-abc001 shows only that the endpoint answered."},
              "observed: it holds job id 20261101-000001-abc001"),

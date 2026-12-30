@@ -25,6 +25,7 @@ from magi.state import facets as FC
 from magi.state import findings as F
 from magi.state import lifecycle as LC
 from magi.state import models as M
+from magi.state import wakes as W
 
 HOST = "10.0.0.5"
 CLAIM = {"claim": "the login form takes a quote into its query", "saw": "a 500 on a quote in the user field"}
@@ -120,6 +121,23 @@ def test_a_recorder_records_at_most_its_cap_of_leads_each_of_a_known_topic_and_a
             match="the planner has recorded 1 leads for h2")
     lid = s.apply({**planner, "scope_item": "h9"}, actor="planner").split()[1]
     assert FC.owing(s.state, _lead(s, lid)) is None and len(F.leads(s.state)) == 4 and s.verify()
+
+
+def test_a_long_claim_and_a_long_question_are_recorded_whole_and_only_a_list_of_leads_cuts_them(tmp_path):
+    ctx = worker_ctx(tmp_path, "handler")
+    s, call = ctx.store, text_caller(mcp_over(ctx, MemoryPod()))
+    said = "the search of the shop takes a quote" + ", and so does the next form of it" * 25
+    assert F.SAW_SHOWN < len(said) < M.SAID_MAX
+    assert call("record_lead", claim="x" * (M.SAID_MAX + 1), saw=said, topic="query").startswith("REFUSED")
+    call("record_lead", claim=said, saw=said, topic="query")
+    [lead] = F.leads(s.state)
+    owed = FC.lead_facet(lead)
+    assert owed["claim"] == said and owed["basis"][0] == said
+    listed = F.fmt_lead(lead)
+    assert said not in listed and said[:F.CLAIM_SHOWN - 1] + "…" in listed and said[:F.SAW_SHOWN - 1] + "…" in listed
+    as_worker(s, {"kind": "handler.ask", "scope_item": "h1", "question": said}, "worker:w1")
+    [read] = W.records(s.log.events(kinds=("handler.ask",)), s.state)
+    assert said in read.text and s.verify()
 
 
 SAID = {"kind": "message", "thread": "planner", "id": "a1b2c3d4", "chars": 40}

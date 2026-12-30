@@ -27,7 +27,7 @@ from magi.state import picks as PK
 from magi.state import rows as RW
 from magi.state.fold import handlers as HD
 from magi.state.fold.findings import own_draft
-from magi.state.models import FACET_IDS_MAX, NOTES_MAX, HandbackChoice, WaitFor
+from magi.state.models import FACET_IDS_MAX, NOTES_MAX, SAID_MAX, HandbackChoice, WaitFor
 from magi.state.secret_gate import secret_gate, shown_cred
 
 from . import registry
@@ -43,9 +43,8 @@ if TYPE_CHECKING:
 HELPER_SUMMARY_MAX = 3000   # screen, scout, generator, cve
 HANDLER_SUMMARY_MAX = 3000
 REVIEW_SUMMARY_MAX = 2500   # reviewer, reporter
-STAGE_MAX = 1000            # of `next_objective` and of `next_stop_condition`
-BLOCKED_ON_MAX = 300        # of `blocked_on`
-CHOICES_MIN, CHOICES_MAX, CHOICE_MAX = 2, 6, 200    # a choice's options, and the characters of each one's words
+STAGE_MAX = 1000            # of `next_objective` and of `next_stop_condition`, whole in each prompt of that stage
+CHOICES_MIN, CHOICES_MAX, CHOICE_MAX = 2, 6, 200    # a choice's options, and the characters of each one's words, a button
 TARGET_RATIO = 0.9          # a text over its limit is asked back at this share of it: a trim of the overshoot refuses again
 CLIPPED = "\n[clipped by the harness]"    # the end of a text clipped at a line break
 HARD_CUT = "\n[hard cut by the harness]"  # the end of a text no line break could clip
@@ -91,8 +90,8 @@ _HANDLER_SLOTS = (
         "open or waiting on your target the verdict is recorded and not carried: the reply names those facets, and the "
         "verdict is carried once each is closed or ruled out.")),
     Slot("blocked_on", str | None, None, (
-        f"The access to the target you lack, in at most {BLOCKED_ON_MAX} characters (rules/core.md §7), or, with "
-        "`choices`, the question. It replaces coverage_verdict (never both)."), BLOCKED_ON_MAX),
+        f"The access to the target you lack, in at most {SAID_MAX} characters (rules/core.md §7), or, with "
+        "`choices`, the question. It replaces coverage_verdict (never both)."), SAID_MAX),
     Slot("choices", list[HandbackChoice] | None, None, (
         f"With blocked_on as the question, its {CHOICES_MIN} to {CHOICES_MAX} options (rules/core.md §7), each its "
         f"words (at most {CHOICE_MAX} characters) and its effect: `go on`, the stage that starts next is told the "
@@ -133,8 +132,8 @@ _HELPER_SUMMARY = (_summary(HELPER_SUMMARY_MAX),)
 _SCOUT_SLOTS = (
     *_HELPER_SUMMARY,
     Slot("blocked_on", str | None, None, (
-        f"What blocks you that only the operator can lift, in at most {BLOCKED_ON_MAX} characters (rules/core.md §1); "
-        "omit it otherwise."), BLOCKED_ON_MAX),
+        f"What blocks you that only the operator can lift, in at most {SAID_MAX} characters (rules/core.md §1); "
+        "omit it otherwise."), SAID_MAX),
     Slot("blocked_host", str | None, None, (
         "With blocked_on, the one host that began to refuse you, as the inventory or the map lists it. The harness closes "
         "it to every worker and scan, with every host that shares its CDN or an address with it; what is stored of them "

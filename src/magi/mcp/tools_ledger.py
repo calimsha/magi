@@ -50,7 +50,6 @@ from magi.state import tracks as TR
 from magi.state.findings import PATH_FACT, path_refusal, proof_grade
 from magi.state.fold.coverage import is_row_key, row_key
 from magi.state.fold.findings import (
-    REVIEW_NOTE_MAX,
     by_draft,
     claimed_lead,
     draft_record,
@@ -58,13 +57,14 @@ from magi.state.fold.findings import (
     is_draft,
     proof_binding,
     proof_pointer,
+    review_note,
     review_severity_refusal,
     reviewed,
     revise_capped,
     verdict_refusal,
 )
 from magi.state.fold.handlers import ASK_INSTEAD, NO_PLANNER
-from magi.state.models import HOST_GATES, OBSERVED_MAX, OBSERVED_MIN, PROOF_SHOWS
+from magi.state.models import HOST_GATES, OBSERVED_MIN, PROOF_SHOWS, SAID_MAX
 from magi.state.refusal import GateDecided, UseAsked
 from magi.state.rows import container_kind, find, pod_key, pod_path
 from magi.state.secret_gate import secret_gate, shown_cred
@@ -1047,7 +1047,7 @@ def _gate_review_text(ctx, reasoning: str, cross_note: str, observed: str | None
     and as the ledger's note cuts it. A target's name is no secret (`EventStore.past_names`)."""
     if not ctx.store.secret_gated():
         return
-    texts = {"reasoning": reasoning, f"reasoning[:{REVIEW_NOTE_MAX}]": reasoning[:REVIEW_NOTE_MAX], "cross_note": cross_note,
+    texts = {"reasoning": reasoning, "reasoning (its ledger note)": review_note(reasoning), "cross_note": cross_note,
              "observed": observed or ""}
     for name, text in texts.items():
         secret_gate(ctx.store.state["engagement"]["owner"], f"verdict.{name}", text, ctx.store.past_names(text))
@@ -1113,8 +1113,8 @@ def _overstated_check(grade: str, shown: str | None, observed: str | None) -> No
         raise ToolRefused(f"shown must be {'|'.join(PROOF_SHOWS)}")
     if PROOF_SHOWS.index(shown) > PROOF_SHOWS.index(grade):
         raise ToolRefused(f"shown {shown} is above the proof's grade {grade}: a claim check only lowers it")
-    if not OBSERVED_MIN <= len(observed.strip()) <= OBSERVED_MAX:
-        raise ToolRefused(f"observed is one sentence of {OBSERVED_MIN} to {OBSERVED_MAX} characters")
+    if not OBSERVED_MIN <= len(observed.strip()) <= SAID_MAX:
+        raise ToolRefused(f"observed is one sentence of {OBSERVED_MIN} to {SAID_MAX} characters")
 
 
 def _review_checks(ctx, key: str, verdict: str, severity: str | None, duplicate_of: str | None,
@@ -1361,7 +1361,7 @@ class LedgerTools(Bodies):
         return self.ctx.reply(self.ctx.awaited(ev), ev, f" Left out: {'; '.join(said)}." if said else "")
 
     def ask_planner(self, question: str) -> str:
-        """Ask the planner one question about your own row (5 to 300 characters): one whose answer changes what this
+        """Ask the planner one question about your own row (5 to 1000 characters): one whose answer changes what this
         session does next and that your brief, the ledger and the source do not answer, or your reply to a question a
         planner steer put to you. It returns at once and nothing waits for the answer: go on with your stage. The
         planner answers, if at all, with a steer of its own. A session asks at most three
@@ -1591,7 +1591,7 @@ class LedgerTools(Bodies):
         with the draft's `observed` sentence and `shows` grade; is the control the same request without the flaw?
         `supported`: the outputs show what the proof says they do. `overstated`: they show less, so also give `shown`
         (reached|accepted|effect, never above the grade the brief shows) and `observed` (the corrected account, one
-        sentence of 10 to 300 characters, which the client's report prints: it names no finding id, job id, evidence/
+        sentence of 10 to 1000 characters, which the client's report prints: it names no finding id, job id, evidence/
         path or the engagement). Output that supports nothing of the claim is a `revise` or `reject`, not a claim; a
         claim rides an accept only."""
         if file and row:

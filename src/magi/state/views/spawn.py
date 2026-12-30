@@ -45,7 +45,7 @@ from ..facets import owed
 from ..findings import accepted, findings, fmt_finding, fmt_lead, handed, is_lead, linked
 from ..fold.gates import owed_cleanup
 from ..intel import shared_intel
-from ..models import FINDING_HOSTS_MAX, LIMITS_MAX
+from ..models import FINDING_HOSTS_MAX, LIMITS_MAX, SAID_MAX
 from ..queries import latest_facts, map_component, map_host
 from ..surfaces import gui_surface
 from ..text import cut, on_lines
@@ -660,7 +660,7 @@ def _facet_whole(st: dict, si: str, f: dict, a: Mapping, state: str, fcap: int, 
     if decl.get("needs"):
         out.append(f"      needs: {'; '.join(decl['needs'])}")
     if f.get("refused"):
-        out.append(f"      {FC.why_words('refuse', {'reason': f['refused']}, 'session')}")
+        out.append(f"      {FC.why_words('refuse', {'reason': f['refused']}, 'session', SAID_MAX)}")
     return out
 
 

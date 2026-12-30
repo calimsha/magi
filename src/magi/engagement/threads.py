@@ -45,7 +45,6 @@ _TEXT_FIELDS = ("text", "error", "note")                 # the record fields a s
 _TEXT_LISTS = ("tools", "directives", "questions", "read")  # and the lists, at every depth
 _PROPOSAL_TEXT = ("why", "result")
 CHIP_MAX = 80                        # characters of a turn's tool chip
-WHY_MAX = 300                        # characters of a proposal's reason
 _BACK = 1 << 16                      # the bytes a read back from a thread file's end takes at a time (`_lf`)
 
 

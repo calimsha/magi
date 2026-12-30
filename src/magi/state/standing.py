@@ -19,6 +19,7 @@ from typing import TYPE_CHECKING, Any, get_args
 from magi.redaction import REDACTED_SECRET, redact_secret_text
 
 from .models import OrderStatus
+from .text import cut
 from .wakes import WAKES
 
 if TYPE_CHECKING:
@@ -28,6 +29,7 @@ ORDERS_MAX = 30                 # the active standing orders one author may have
 ACTIVE, WITHDRAWN = get_args(OrderStatus)
 OPERATOR, PLANNER = "operator", "planner"
 BRIEF = "brief"                 # the source of an order read from brief.md
+SOURCE_SHOWN = 300              # characters of an order's source beside its text: a denied gate's holds its whole step
 ORDER_ID = re.compile(r"O-[1-9][0-9]*")
 
 
@@ -63,7 +65,7 @@ def order_line(o: Mapping[str, Any]) -> str:
     read = o.get("source") == BRIEF
     who = "the planner's limit" if author(o) == PLANNER else "the operator's brief" if read else "the operator's word"
     on = f" on {', '.join(o['rows'])}" if o.get("rows") else ""
-    src = f" (from {o['source']})" if o.get("source") and not read else ""
+    src = f" (from {cut(o['source'], SOURCE_SHOWN)})" if o.get("source") and not read else ""
     return f"{o['id']} ({who}{on}{src}, {o['ts']}): {o['text']}"
 
 
