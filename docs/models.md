@@ -28,10 +28,11 @@ when the runner's container is created anew, as after a new key: run the test ag
 
 ## Credentials
 
-All sessions run in one container, the **runner** `magi-runner-pi`, in a client called pi. The part of a model's name
-before the first `/` is its **provider**, and all bindings of a provider use the same credential.
+All sessions run in one container, the **runner** `magi-runner-pi`, in a client called [pi](https://pi.dev). You can use any
+provider that pi supports ([its list](https://pi.dev/docs/latest/providers)), with an API key or a login. The part of a
+model's name before the first `/` is its **provider**, and all bindings of a provider use the same credential.
 
-Four providers take an API key from `.env`. The key reaches the runner when `./start.sh` next runs.
+Four providers can take their API key from `.env`. The key reaches the runner when `./start.sh` next runs.
 
 | Provider | Line in `.env` |
 |---|---|
@@ -40,10 +41,21 @@ Four providers take an API key from `.env`. The key reaches the runner when `./s
 | `mistral` | `MISTRAL_API_KEY` |
 | `opencode-go` | `OPENCODE_API_KEY` |
 
+For any other provider, open pi in the runner, type `/login`, choose the provider and enter its API key, or log in as pi
+asks. Leave with `/quit`.
+
+```bash
+docker exec -it magi-runner-pi pi -ne --no-session
+```
+
+The four above can use a login too ([Subscription logins](#subscription-logins)). A login survives a new container. When a
+key is set as well, the check names the key.
+
 A model server of your own network is named as `MAGI_LOCAL_MODEL` in `.env` and needs an entry in
-`docker/runner-pi/models.json`. Any other provider needs a login made in the runner, and these four can use one too
-([Subscription logins](#subscription-logins)). A login survives a new container. When a key is set as well, the check
-names the key.
+`docker/runner-pi/models.json`.
+
+So far MAGI has been used with these four providers. [Its test](install.md#6-name-a-model-and-test-it) shows whether a model
+of another one works.
 
 The prompts and tool results of a session go to the provider of its binding. For a client's engagement, choose the
 providers with that in mind.
@@ -170,11 +182,7 @@ operator and that provider.
 Set `billing: subscription` on the bindings that use one. Their calls are then shown with the price they would have had on
 a key, marked as not invoiced. That price still counts towards the ceiling.
 
-**OpenAI.** Open pi in the runner, type `/login openai` and choose **Sign in with ChatGPT**. Leave with `/quit`.
-
-```bash
-docker exec -it magi-runner-pi pi -ne --no-session
-```
+**OpenAI.** Open pi in the runner [as above](#credentials), type `/login openai` and choose **Sign in with ChatGPT**.
 
 If the browser runs on another machine, paste the address it ends on back into pi.
 

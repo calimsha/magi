@@ -18,7 +18,7 @@ is open and a model has passed its test.
 | `git`, `curl`, `openssl`, `pipx`, [`uv`](https://docs.astral.sh/uv/) | any recent version; `uv` downloads a Python of 3.14 or newer if you have none | they fetch and start MAGI |
 | Disk | [200 GB, as Exegol recommends](https://docs.exegol.com/workstation/install); one image can take [up to 50 GB](https://docs.exegol.com/wrapper/cli/update) | images, and the evidence of your engagements |
 | Memory | MAGI names no minimum, and sets no limit for a pod | the tools you run in a pod decide |
-| An account with a model provider | an API key; [models.md](models.md#credentials) lists the providers | the sessions of a run |
+| An account with a model provider | any [provider that pi supports](https://pi.dev/docs/latest/providers), with an API key or a login; pi is the client the sessions run in | the sessions of a run |
 
 Docker has to run on the machine itself. Docker Desktop puts it in a virtual machine, where the host agent cannot be
 reached, and Exegol does not support Docker's rootless mode. Port 8781 on 127.0.0.1 must be free.
@@ -118,8 +118,8 @@ put your key behind the `=`:
 MISTRAL_API_KEY=your-key
 ```
 
-Write nothing else on that line, no comment either. If you will use a subscription login in place of a key, leave the file
-as it is. Then give the same command again:
+Write nothing else on that line, no comment either. If your provider has no line there, or if you will use a subscription
+login in place of a key, leave the file as it is: you log in at step 6. Then give the same command again:
 
 ```bash
 ./start.sh --build
@@ -157,7 +157,8 @@ models your key can use:
 docker exec magi-runner-pi pi --list-models
 ```
 
-If you take a [subscription login](models.md#subscription-logins) in place of a key, make it now.
+If your provider has no line in `.env`, [log in](models.md#credentials) first. The same goes for a
+[subscription login](models.md#subscription-logins) in place of a key.
 
 Two bindings are a good start, of models by two different makers, because MAGI has a finding judged by another family of
 models than the one that wrote it. One Mistral key gives both:

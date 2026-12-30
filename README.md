@@ -22,7 +22,7 @@ You need:
 - [uv](https://docs.astral.sh/uv/)
 - [Exegol](https://docs.exegol.com/workstation/install) with one image. MAGI runs its commands in Exegol containers.
 - About 200 GB of disk, as Exegol recommends
-- An API key from Anthropic, OpenAI, Mistral or OpenCode Go
+- Access to a model. MAGI runs its model sessions in [pi](https://pi.dev), so you can use any of [pi's providers](https://pi.dev/docs/latest/providers), with an API key or a login. A model server of your own works too.
 
 ```bash
 git clone https://github.com/calimsha/magi.git
@@ -30,11 +30,13 @@ cd magi
 ./start.sh --build
 ```
 
-The first time, it creates `.env` and stops. Put your API key in that file and run it again:
+The first time, it creates `.env` and stops. If your provider has a line in that file, put your API key there. Then run it again:
 
 ```bash
 ./start.sh --build
 ```
+
+If your provider has no line in `.env`, [add it in pi](docs/models.md#credentials) now.
 
 Open <http://127.0.0.1:8781> and log in with the `MAGI_WEB_TOKEN` from `.env`.
 
