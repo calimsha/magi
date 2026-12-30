@@ -84,7 +84,6 @@ from magi.state.modes import MODES, Contact, UnknownHostsPolicy, undeclared, wit
 from . import (
     accountguard,
     autoingest,
-    cracks,
     credguard,
     lockoutguard,
     registry,
@@ -172,7 +171,6 @@ class _Call:
     counted: list[str] = field(default_factory=list)      # the hosts ctf auto-scope counted for it (`AUTO_SCOPE_MAX`)
     # the bulk deletes it passed on an approval: its other checks of the same text pass on it too
     granted: list[str] = field(default_factory=list)
-    cracking: list[cracks.Attack] = field(default_factory=list)     # the cracks it passed, until the job that runs them starts
     line: int = 0                                         # the line of its text that is being checked
     # by line, the uses its passing rulings leave, written once the checks have passed (`goes_on`)
     passed: list[tuple[int, Callable[[], None]]] = field(default_factory=list)
@@ -572,11 +570,6 @@ class WorkerContext:
     def granted(self) -> list[str]:
         """The bulk deletes the running call passed on an approval (`_Call.granted`); a new list outside a call."""
         return call.granted if (call := _CALL.get()) is not None else []
-
-    @property
-    def cracking(self) -> list[cracks.Attack]:
-        """The cracks the running call passed (`_Call.cracking`); a new list outside a call."""
-        return call.cracking if (call := _CALL.get()) is not None else []
 
     def check_credential(self, host: str, ref: str, username: str = "") -> None:
         """Check and record the use on `host` of the credential a tool's parameters name (`ref`: its reference), like a
@@ -1483,7 +1476,6 @@ def build_worker_mcp(ctx: WorkerContext) -> _WorkerMCP:
     if why := registry.unknown_role(ctx.role):
         raise ValueError(why)
     autoingest.install(ctx)        # what a handler's or scout's ended job leaves is recorded without a tool call
-    cracks.install(ctx)
     found, served = bodies(ctx), ctx.tools - tools_probe.unserved(ctx)
     tools: list[MCPTool] = []
     for name in (n for n in registry.TOOLS if n in served):

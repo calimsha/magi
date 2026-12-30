@@ -1,5 +1,5 @@
-"""The cracks a run follows (`coordinator/cracks.py`): one that alone keeps it going is stopped, each end is recorded once, and what
-did not finish is told as untested."""
+"""The cracks a run follows (`coordinator/cracks.py`): one that alone keeps it going is stopped, and each that did not finish is
+told as untested with its list and how far it came."""
 import asyncio
 from types import SimpleNamespace
 from typing import Any, cast
@@ -11,13 +11,25 @@ from fixtures.pod import FakeExec
 from magi.coordinator import closeout as CO
 from magi.coordinator import cracks as CK
 from magi.coordinator import seeding as SD
-from magi.exec.service import NoJob
-from magi.state import cracks as CR
+from magi.exec.service import JOBS_DIR, NoJob
 from magi.state import not_tested as NT
 
 JOB, OTHER = "20260101-000000-abcdef", "20260101-000000-abcde0"
-RUNNING = "Status...........: Running\nRecovered........: 0/1 (0.00%) Digests\nProgress.........: 41158656/693000000 (5.94%)\n"
-DONE = "Status...........: Exhausted\nGuess.Queue......: 1/1 (100.00%)\nRecovered........: 0/1 (0.00%) Digests\n"
+CRACK = "hashcat -m 3200 --username web.txt /usr/share/wordlists/rockyou.txt.gz"
+# the end of a run of hashcat 6.2.6 and of john 1.9.0-jumbo-1, as each prints it
+DONE = """Session..........: hashcat
+Status...........: Exhausted
+Hash.Mode........: 0 (MD5)
+Guess.Base.......: File (big.txt)
+Guess.Queue......: 1/1 (100.00%)
+Recovered........: 0/1 (0.00%) Digests (total), 0/1 (0.00%) Digests (new)
+Progress.........: 300000/300000 (100.00%)
+"""
+CUT = DONE.replace("Exhausted", "Aborted (Runtime)").replace("300000/300000 (100.00%)", "41158656/693000000 (5.94%)")
+RUNNING = CUT.replace("Aborted (Runtime)", "Running")
+FIRST_OF_TWO = DONE.replace("1/1 (100.00%)\nRec", "1/2 (50.00%)\nRec")
+JOHN_DONE = "0g 0:00:00:30 DONE (2026-12-30 20:09) 0g/s 27655Kp/s 27655Kc/s 27655KC/s Zz29956438..Zz30000038\nSession completed\n"
+JOHN_CUT = "0g 0:00:00:03 12.50% (ETA: 23:32) 0g/s 5836Kp/s 5836Kc/s 5836KC/s 13009882..13017552\nSession aborted\n"
 
 
 class Pod(FakeExec):
@@ -34,20 +46,19 @@ class Pod(FakeExec):
         return ("running", None) if jid in self.live else ("done", 1)
 
     def sh(self, script: str, *, args=(), stdin=None) -> tuple[int, str, str]:
-        jid = next((j for j in self.printed if any(j in str(a) for a in args)), None)
-        if jid is None and not any("/jobs/" in str(a) for a in args):
+        if not any(f"{JOBS_DIR}/" in str(a) for a in args):
             return super().sh(script, args=args, stdin=stdin)
-        return 0, self.printed.get(jid or "", ""), ""
+        return 0, next((text for j, text in self.printed.items() if any(j in str(a) for a in args)), ""), ""
 
     def job_kill(self, jid: str, *, worker_id: str = "operator") -> bool:
-        self.ends.append((jid, CR.cracks(self.store)[jid].end is not None))
+        self.ends.append((jid, self.store.runs.cracks()[jid].stopped))
         self.live.discard(jid)
         return True
 
 
-def _started(c, job: str = JOB, *, on: str = "sha256:a", by: str = "sha256:l", si: str = SI) -> None:
-    c.apply({"kind": CR.KIND, "scope_item": si, "job": job, "tool": "hashcat", "status": "started",
-             "attacks": [{"on": [on], "by": [by], "lists": ["rockyou"], "hashes": 1}]})
+def _started(c, job: str = JOB, command: str = CRACK) -> None:
+    c.store.runs.record_transcript(ts=1.0e9, worker_id="w1", tool="job_start", summary=command, path=f"{JOBS_DIR}/{job}",
+                                   exit_code=None, duration_ms=0, command=command)
 
 
 @pytest.fixture
@@ -57,6 +68,7 @@ def run(tmp_path):
     c = coordinator(lab(tmp_path), idle_runtime(), pod=pod)
     pod.store = c.store
     SD.seed(c)
+    c.store.runs.upsert_session(worker_id="w1", role="handler", binding="b", session_id="x", status="working", scope_item=SI)
     key = in_flight(c)
 
     def waits(on: str | None) -> None:
@@ -76,57 +88,71 @@ def _gaps(c) -> list[str]:
     return [g.said for h in NT.not_tested(c.store, st, c.store.map).hosts for g in h.parts["later"] if "crack" in g.said]
 
 
-def test_a_crack_that_alone_keeps_the_run_going_is_stopped_and_told_as_unfinished_with_how_far_it_came(run):
-    """Its end is on record before its job ends, so that the session's wait says who stopped it."""
+@pytest.mark.parametrize("command", [CRACK, "sh crack.sh"])
+def test_a_crack_that_alone_keeps_the_run_going_is_stopped_and_told_as_unfinished_with_how_far_it_came(run, command):
+    """Its end is on record before its job ends, so that the session's wait says who stopped it. One that a script runs is a
+    crack too, and every other crack still running goes with it."""
     c, pod, waits = run
-    _started(c)
+    pod.files["/workspace/crack.sh"] = f"#!/bin/sh\n{CRACK}\n"
+    pod.printed[OTHER], pod.live = RUNNING.replace("5.94%", "1.00%"), {JOB, OTHER}
+    _started(c, command=command)
+    _started(c, OTHER, "john --wordlist=names.lst shadow.txt")
     waits(f"job {JOB} running, started 900s ago, last output 1s ago")
     _follow(c)
-    crack = CR.cracks(c.store)[JOB]
-    assert pod.ends == [(JOB, True)] and crack.end is not None and (crack.whole, crack.end["stopped"]) == (False, True)
-    assert _gaps(c) == ["a crack of 1 hash with rockyou did not finish: it came to 5.94%"]
+    assert pod.ends == [(JOB, True), (OTHER, True)]
+    assert _gaps(c) == ["a crack with rockyou did not finish: it came to 5.94%", "a crack with names did not finish"]
     _follow(c)
-    assert len(c.store.log.events(kinds=(CR.KIND,))) == 2                       # one end
+    _follow(c, over=True)
+    assert len(pod.ends) == 2 and len(_gaps(c)) == 2                        # one end each
 
 
 @pytest.mark.parametrize("busy", ["working", "another job", "a ready row", "a review"])
 def test_a_crack_goes_on_beside_other_work(run, monkeypatch, busy):
     c, pod, waits = run
     _started(c)
+    _started(c, OTHER, "nmap -p- 10.0.0.5")
+    pod.printed[OTHER], pod.live = "", {JOB, OTHER}
     waits(None if busy == "working" else f"job {OTHER if busy == 'another job' else JOB} running, started 900s ago")
     if busy == "a ready row":
         monkeypatch.setattr(c.ranking, "of", lambda st: ([{"scope_item": "10.0.0.6"}], []))
     if busy == "a review":
         c.effects.works["review:x"] = c.effects.works[next(iter(c.effects.works))]
     _follow(c)
-    assert pod.ends == [] and CR.cracks(c.store)[JOB].end is None
+    assert pod.ends == [] and c.store.runs.cracks() == {}
 
 
-def test_a_crack_nobody_waited_for_is_recorded_as_it_ended_and_close_out_records_what_it_cut(run, monkeypatch):
+@pytest.mark.parametrize(("command", "says", "gap"), [
+    (CRACK, DONE, None), (CRACK, CUT, "rockyou did not finish: it came to 5.94%"),
+    (CRACK, FIRST_OF_TWO, "rockyou did not finish: it came to 100.00%"), (CRACK, "Token length exception\n", "rockyou did not finish"),
+    (CRACK, "INFO: All hashes found as potfile and/or empty entries! Use --show to display them.\n", None),
+    ("hashcat -m 22000 -a 3 wpa.hc22000 ?d?d?d?d", CUT, "?d?d?d?d did not finish: it came to 5.94%"),
+    ("john --incremental web.txt", JOHN_CUT, "guesses that no list holds did not finish: it came to 12.50%"),
+    ("john --wordlist=rockyou.txt web.txt", JOHN_DONE, None),
+    ("john --wordlist=rockyou.txt web.txt", JOHN_CUT, "rockyou did not finish: it came to 12.50%"),
+    ("hashcat --show web.txt", CUT, None)])
+def test_a_run_that_ends_tells_each_crack_that_did_not_finish_by_what_its_tool_printed(run, command, says, gap):
+    """One that still runs goes on past a pause, and is told only once it ended."""
     c, pod, _ = run
-    pod.printed, pod.live = {JOB: DONE, OTHER: RUNNING}, {OTHER}
+    _started(c, command=command)
+    _follow(c, over=True)
+    assert _gaps(c) == []
+    pod.printed, pod.live = {JOB: says}, set()
+    _follow(c, over=True)
+    assert _gaps(c) == ([] if gap is None else [f"a crack with {gap}"])
+    pod.printed = {}                                                       # a later run's pod is another one
+    _follow(c, over=True)
+    assert _gaps(c) == ([] if gap is None else [f"a crack with {gap}"])
+
+
+def test_close_out_tells_what_it_cut_and_a_crack_whose_pod_is_gone(run, monkeypatch):
+    c, pod, _ = run
     _started(c)
-    _started(c, OTHER, by="sha256:other")
-    _started(c, "20250101-000000-000000", by="sha256:l")                        # of a pod that is gone
-    _follow(c)
-    assert not CR.cracks(c.store)["20250101-000000-000000"].whole
-    assert CR.cracks(c.store)[JOB].whole and CR.cracks(c.store)[OTHER].end is None
-    reaped = []
+    _started(c, "20250101-000000-000000", "john --wordlist=names.lst shadow.txt")
 
     async def reap(why: str) -> None:
-        reaped.append(why)
         pod.live.clear()
     monkeypatch.setattr(c, "reap_pod", reap)
     monkeypatch.setattr(c.reviews, "gated", lambda: (_ for _ in ()).throw(StopAsyncIteration))      # nothing past it matters here
     with pytest.raises((StopAsyncIteration, RuntimeError)):
         asyncio.run(CO.closeout(c))
-    assert reaped and not CR.cracks(c.store)[OTHER].whole and _gaps(c) == ["a crack of 1 hash with rockyou did not finish: it came to 5.94%"]
-
-
-def test_a_crack_another_one_finished_is_no_gap(run):
-    c, pod, _ = run
-    pod.printed, pod.live = {JOB: RUNNING, OTHER: DONE}, set()
-    _started(c)
-    _started(c, OTHER)
-    _follow(c)
-    assert _gaps(c) == []
+    assert _gaps(c) == ["a crack with rockyou did not finish: it came to 5.94%", "a crack with names did not finish"]

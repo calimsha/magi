@@ -932,7 +932,6 @@ class ExecService:
         self._tmux_ok: set[str | None] = set()       # ids of the containers whose tmux `_require_tmux` passed
         # (job id, exit code) of a job `job_wait` saw ended → the line its result carries ("": none)
         self.on_job_end: Callable[[str, int | None], str] | None = None
-        self.on_job_start: Callable[[str], None] | None = None       # told the id of each job it starts
         self._bound: set[str] = set()                 # jobs whose evidence writes this service recorded (once per job)
         # job_start: the line a job's first wait carries when the harness holds no start for it, kept only for the first
         # such job of this service (`_unclocked_said`): it is said once
@@ -1203,8 +1202,6 @@ class ExecService:
             self._start_notes[jid] = _UNCLOCKED.format(why=why, jid=jid)
         self._record("job_start", cmd, f"{JOBS_DIR}/{jid}", None, time.time(), worker_id,
                      **({} if started is None else {"started": started}))
-        if self.on_job_start is not None:
-            self.on_job_start(jid)
         return jid
 
     def job_status(self, jid: str) -> tuple[str, int | None]:

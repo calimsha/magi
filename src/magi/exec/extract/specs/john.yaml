@@ -6,7 +6,7 @@ options:
   "-crack-status": null
   "-encoding": {kind: setting, value: joined}
   "-fork": {kind: setting, value: joined}
-  "-format": {kind: setting, value: joined, part: format}
+  "-format": {kind: setting, value: joined}
   "-input-encoding": {kind: setting, value: joined}
   "-log-stderr": null
   "-max-run-time": {kind: setting, value: joined}
@@ -30,7 +30,6 @@ classes:
 attack:
   by_list: {given: ["-w", "-wordlist"]}
   whole: {re: 'Session completed|No password hashes left to crack'}
-  found: {re: '(?m)^(\d+)g \S+ DONE'}
   reached: {re: '(?m)^(?:\d+ )?\d+g \S+ ([\d.]+%)'}
 examples:
   - line: "john --show=left hashes.txt"

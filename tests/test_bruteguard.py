@@ -3,7 +3,6 @@ checks, online wordlist guessing is refused, one known credential tried across m
 waits for the operator's `crack` gate, which no mode or `roe.auto_approve` decides and which binds the input it names, unless its
 guesses all come from a word list his brief names (`roe.crack_lists`)."""
 import hashlib
-import json
 from typing import cast
 
 import pytest
@@ -13,10 +12,10 @@ from fixtures.worker import caller, mcp_over, refused_text, scope_ctx, tool_text
 
 from magi.engagement.models import Roe
 from magi.exec.extract import walk
-from magi.exec.service import CallStopped, ExecError
+from magi.exec.service import JOBS_DIR, CallStopped, ExecError
 from magi.mcp import bruteguard
-from magi.state import cracks as CR
 from magi.state import gates as GT
+from magi.state.runs import CRACK_ENDED, CRACK_STOPPED
 
 CRACK = "hashcat -m 1000 hashes.txt rockyou.txt"
 
@@ -188,19 +187,6 @@ def test_gate_request_crack_builds_the_operator_gate_and_refuses_an_empty_tried(
 WEB = "admin:$2b$12$LQv3c1yqBWVHxkd0LHAkCOYz6TtxMQJqhN8/X4.VTtYWQ5Gd7y1Ea\n"                 # a row of a web application's table
 WPA = "WPA*02*4d4fe7aac3a2cecab195321ceb99a7d0*fc690c158264*f4747f87f9f4*686173686361742d6573736964***\n"
 TICKET = "$krb5tgs$23$*{0}$CORP.TEST$corp.test/{0}*$0f{1}$a1b2c3d4e5f60718293a4b5c6d7e8f90\n"      # what a service ticket's request leaves
-# the end of a run of hashcat 6.2.6 and of john 1.9.0-jumbo-1, as each prints it
-EXHAUSTED = """Session..........: hashcat
-Status...........: Exhausted
-Hash.Mode........: 0 (MD5)
-Guess.Base.......: File (big.txt)
-Guess.Queue......: 1/1 (100.00%)
-Recovered........: 0/1 (0.00%) Digests (total), 0/1 (0.00%) Digests (new)
-Progress.........: 300000/300000 (100.00%)
-"""
-RUNTIME = EXHAUSTED.replace("Exhausted", "Aborted (Runtime)").replace("300000/300000 (100.00%)", "41158656/693000000 (5.94%)")
-FIRST_OF_TWO = EXHAUSTED.replace("1/1 (100.00%)\nRec", "1/2 (50.00%)\nRec")
-JOHN_DONE = "0g 0:00:00:30 DONE (2026-12-30 20:09) 0g/s 27655Kp/s 27655Kc/s 27655KC/s Zz29956438..Zz30000038\nSession completed\n"
-JOHN_CUT = "0g 0:00:00:03 12.50% (ETA: 23:32) 0g/s 5836Kp/s 5836Kc/s 5836KC/s 13009882..13017552\nSession aborted\n"
 
 
 def _files(ctx, **files: str) -> None:
@@ -290,81 +276,27 @@ def test_a_refused_kind_a_denial_and_a_role_without_gates_win_over_the_brief(tmp
     _files(ctx, copy_txt=WEB)
     for again in (line, line.replace("web.txt", "copy.txt")):
         assert "the operator denied cracking" in refused_text(call("exec", command=again))
+    _files(ctx, a_txt=TICKET.format("svc_web", 1), b_txt=TICKET.format("SVC_web", 2), c_txt=TICKET.format("svc_db", 3))
+    tool_text(call("gate_request", kind="crack", target="a.txt", tried="read the config", next_step="a mask over a.txt"))
+    [g] = _crack_gates(ctx)
+    ctx.store.apply({"kind": "gate.decide", "scope_item": "h1", "next_step": g["next_step"], "status": "denied"}, actor="operator")
+    assert "the operator denied cracking" in refused_text(call("exec", command="hashcat -m 13100 b.txt rockyou.txt"))    # its account's
+    assert "refused" not in tool_text(call("exec", command="hashcat -m 13100 c.txt rockyou.txt"))
     _, scout = _named(tmp_path / "scout", "rockyou.txt", role="scout")
     assert "holds no gate" in refused_text(scout("exec", command=line))
 
 
-def _live(tmp_path, monkeypatch, says: str, type_: str = "lab"):
-    """A handler over a pod that runs its jobs, whose `hashcat` and `john` print what `say` last gave, `says` at first."""
+def test_the_wait_on_a_crack_the_harness_stopped_says_so(tmp_path, monkeypatch):
     (tmp_path / "pod").mkdir()
     pod = local_pod(monkeypatch, tmp_path / "pod")
-    ctx = worker_ctx(tmp_path, "handler", type_=type_, mode="ctf" if type_ == "lab" else "supervised")
-    ctx.scope, ctx.roe = scope_check("host 10.0.0.1", rules=ctx.store), Roe(crack_lists=["rockyou.txt"])
-    printed = tmp_path / "printed"
-    for tool in ("hashcat", "john"):
-        (pod.tmux_bin.parent / tool).write_text(f"#!/bin/sh\ncat {printed}\nexit 1\n")
-        (pod.tmux_bin.parent / tool).chmod(0o700)
+    ctx = worker_ctx(tmp_path, "handler", type_="lab", mode="ctf")
+    ctx.scope = scope_check("host 10.0.0.1", rules=ctx.store)
     call = caller(mcp_over(ctx, pod.exec(poll=0.05)))
-    ws = tmp_path / "pod" / "workspace"
-
-    def write(**files: str) -> None:
-        for name, text in files.items():
-            (ws / name.replace("_", ".")).write_text(text)
-    printed.write_text(says)
-    write(rockyou_txt="summer\n", best64_rule=":\n")
-    return ctx, (lambda command: call("exec", command=command, cwd=str(ws))), write, printed.write_text
-
-
-@pytest.mark.parametrize(("tool", "says", "tried"), [
-    ("hashcat -m 0 {} rockyou.txt", EXHAUSTED, True), ("hashcat -m 0 {} rockyou.txt", RUNTIME, False),
-    ("hashcat -m 0 {} rockyou.txt", FIRST_OF_TWO, False), ("hashcat -m 0 {} rockyou.txt", "Token length exception\n", False),
-    ("hashcat -m 0 {} rockyou.txt", "INFO: All hashes found as potfile and/or empty entries! Use --show to display them.\n", True),
-    ("john --wordlist=rockyou.txt {}", JOHN_DONE, True), ("john --wordlist=rockyou.txt {}", JOHN_CUT, False)])
-def test_a_hash_is_not_tried_twice_with_the_same_list_and_rules_once_that_crack_went_through_them(tmp_path, monkeypatch, tool, says, tried):
-    """The hash is known in another file too. One that was stopped or failed is no try."""
-    ctx, run, write, _ = _live(tmp_path, monkeypatch, says)
-    write(a_txt=WEB, b_txt=WEB + WPA, c_txt=WPA)
-    tool_text(run(tool.format("a.txt")))
-    [c] = CR.cracks(ctx.store).values()
-    again = run(tool.format("b.txt"))
-    if not tried:
-        assert "refused" not in tool_text(again)
-        return
-    text = refused_text(again)
-    assert c.job in text and "with rockyou and the same rules" in text and ("found 0" in text) == ("Recovered" in says or "john" in tool)
-    assert "refused" not in tool_text(run(tool.format("c.txt")))                          # the hash it did not try
-    for other in ("hashcat -m 0 a.txt rockyou.txt -r best64.rule", "hashcat -m 1000 a.txt rockyou.txt"):
-        assert "refused" not in tool_text(run(other)), other                             # other rules, or read as another format
-    assert _crack_gates(ctx) == []
-
-
-def test_the_wait_on_a_crack_the_harness_stopped_says_so_and_the_same_crack_may_start_again(tmp_path, monkeypatch):
-    ctx, run, write, _ = _live(tmp_path, monkeypatch, RUNTIME)
-    write(a_txt=WEB)
-    tool_text(run("hashcat -m 0 a.txt rockyou.txt"))
-    [c] = CR.cracks(ctx.store).values()
-    ctx.store.apply({"kind": CR.KIND, "scope_item": "h1", "job": c.job, "tool": "hashcat", "status": "ended", "whole": False,
-                     "stopped": True}, actor="coordinator")
-    assert "the harness stopped this crack" in tool_text(caller(mcp_over(ctx, ctx.exec))("job_wait", job_id=c.job, max_seconds=1))
-    assert "refused" not in tool_text(run("hashcat -m 0 a.txt rockyou.txt"))
-
-
-@pytest.mark.parametrize("owner", ["lab", "client"])
-def test_an_account_is_not_tried_twice_though_its_hash_is_another_and_an_approval_of_the_input_passes(tmp_path, monkeypatch, owner):
-    """A ticket differs each time it is asked for. The account's name counts in its realm, whatever its case."""
-    ctx, run, write, _ = _live(tmp_path, monkeypatch, EXHAUSTED, owner)
-    write(a_txt=TICKET.format("svc_web", 1), b_txt=TICKET.format("SVC_web", 2), c_txt=TICKET.format("svc_db", 3))
-    line = "hashcat -m 13100 {} rockyou.txt"
-    tool_text(run(line.format("a.txt")))
-    assert "SVC_web" in refused_text(run(line.format("b.txt")))
-    assert "SVC_web" in refused_text(run("hashcat -m 19700 b.txt rockyou.txt"))
-    assert "refused" not in tool_text(run(line.format("c.txt")))
-    ctx.store.apply({"kind": "gate.open", "scope_item": "h1", "gate_kind": "operator", "next_step": "again", "ask": "crack",
-                     "facts": {"target": "b.txt", "tried": "all"}}, actor="worker:w1", stamp=ctx.stamp)
-    ctx.store.apply({"kind": "gate.decide", "scope_item": "h1", "next_step": "again", "status": "approved"}, actor="operator")
-    assert "refused" not in tool_text(run(line.format("b.txt")))
-    events = json.dumps(ctx.store.log.events(kinds=(CR.KIND,)))
-    assert "a1b2c3d4" not in events and "svc_" not in events.lower()                      # digests alone say whose they are
+    job = tool_text(call("job_start", command="true", cwd=pod.workspace)).splitlines()[-1]
+    assert "the harness stopped" not in tool_text(call("job_wait", job_id=job, max_seconds=5))
+    ctx.store.runs.record_transcript(ts=0, worker_id="w1", tool=CRACK_ENDED, summary="x", path=f"{JOBS_DIR}/{job}",
+                                     exit_code=CRACK_STOPPED, duration_ms=0)
+    assert "the harness stopped this crack" in tool_text(call("job_wait", job_id=job, max_seconds=5))
 
 
 def test_no_word_list_is_tried_on_a_password_a_system_made_but_the_default_of_its_account(tmp_path):
@@ -384,3 +316,7 @@ def test_no_word_list_is_tried_on_a_password_a_system_made_but_the_default_of_it
         assert "holds the password of WS01$" in refused_text(call("exec", command=f"hashcat -m 13100 {no}")), no
     assert "last resort the operator decides" in refused_text(call("exec", command="hashcat -m 13100 -a 3 pc.txt ?l?l?l"))
     assert "refused" not in tool_text(call("exec", command="hashcat -m 31300 time.txt rockyou.txt")) and _crack_gates(ctx) == []
+    ctx.store.apply({"kind": "gate.open", "scope_item": "h1", "gate_kind": "operator", "next_step": "all", "ask": "crack",
+                     "facts": {"target": "pc.txt", "tried": "all"}}, actor="worker:w1", stamp=ctx.stamp)
+    ctx.store.apply({"kind": "gate.decide", "scope_item": "h1", "next_step": "all", "status": "approved"}, actor="operator")
+    assert "refused" not in tool_text(call("exec", command="hashcat -m 13100 pc.txt rockyou.txt"))

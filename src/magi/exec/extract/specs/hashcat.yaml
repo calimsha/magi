@@ -33,7 +33,7 @@ options:
   "--generate-rules-func-min": {kind: setting}
   "--generate-rules-func-sel": {kind: setting}
   "--generate-rules-seed": {kind: setting}
-  "--hash-type": {kind: setting, part: format}
+  "--hash-type": {kind: setting}
   "--hccapx-message-pair": {kind: setting}
   "--hex-salt": null
   "--hex-wordlist": null
@@ -107,7 +107,7 @@ options:
   "-j": {kind: setting}
   "-k": {kind: setting}
   "-l": {kind: setting}
-  "-m": {kind: setting, part: format}
+  "-m": {kind: setting}
   "-n": {kind: setting}
   "-o": {kind: file, role: written}
   "-p": {kind: setting}
@@ -126,7 +126,6 @@ attack:
   # -a 0 alone, whole: -s and -l leave a part of the list out, -g, -j and -k make rules that no file holds
   by_list: {none: ["--attack-mode", "--generate-rules", "--limit", "--rule-left", "--rule-right", "--skip", "-a", "-g", "-j", "-k", "-l", "-s"]}
   whole: {re: 'Status\.+: Cracked|Status\.+: Exhausted(?:(?!Status\.)[\s\S])*?Guess\.Queue\.+: (\d+)/\1 |All hashes found as potfile'}
-  found: {re: 'Recovered\.+: (\d+/\d+)'}
   reached: {re: 'Progress\.+: \S+ \(([\d.]+%)\)'}
 examples:
   - line: "hashcat -m 0 -o evil.io --outfile evil.io --debug-file evil.io h.txt w.txt"

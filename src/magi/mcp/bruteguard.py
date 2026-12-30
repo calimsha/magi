@@ -8,7 +8,7 @@ The class that its tool's row gives a command decides (`Invoked.classed`), for a
 - `cracker` needs an approved crack gate of the row for each hash or hash file it names, by its exact text and never by a
   base name, or guesses from word lists that the brief names alone (`roe.crack_lists`, ADR-0072). A command that names no hash
   (a restore, stdin) is refused, since no approval could cover it. Without an approval, a word list is refused for a hash
-  whose account's password a system made and for one that the same list and rules were tried on (`cracks`).
+  whose account's password a system made (`cracks`).
 
 The guard opens no gate: a handler asks for one with `gate_request(kind="crack")` (`crack_gate`). It stops a model that skips
 the decision by mistake, not one that hides the command in a program, whose source is not read, or in an encoding."""
@@ -100,15 +100,13 @@ class Reading(NamedTuple):
     decisions: Mapping[str, GA.Decision]      # by crack target, where one stands on the row
     pending: Collection[Found]                # the cracks a pending crack gate names a target of
     attacks: Mapping[Found, CK.Attack] = {}   # the cracks as the pod's files say them, where it answered
-    repeats: Mapping[Found, CK.Repeat] = {}   # those that an earlier crack tried already
     barred: frozenset[str] = frozenset()              # the hashes of the inputs that the operator denied on the row (`cracks.Hash.key`)
 
 
 @dataclass(frozen=True)
 class Ruling:
-    """The refusal of the first command that is refused, '' where the text passes, with the cracks it holds."""
+    """The refusal of the first command that is refused, '' where the text passes."""
     refusal: str = ""
-    cracks: tuple[CK.Attack, ...] = ()
 
     @property
     def refused(self) -> bool:
@@ -154,7 +152,6 @@ def read(ctx, text: CallText) -> Reading | None:
     row = _row(ctx)
     cracks = [f for f in held if f.kind == "crack" and f.targets and not any(t in _STDIN for t in f.targets)]
     attacks = {f: a for f in cracks if f.crack is not None and (a := CK.look(ctx, text, f.crack)) is not None}
-    repeats = {f: r for f, a in attacks.items() if (r := CK.repeated(ctx, a)) is not None}
     barred = CK.look(ctx, text, CK.Named("", False, tuple(no), (), ())) if cracks and (no := _denied(ctx)) else None
     with ctx.store.pinned():
         owed = ([o for o in OB.owed_by(ctx.store, ctx.scope_item) if o.check in BRUTE_CHECKS]
@@ -164,7 +161,7 @@ def read(ctx, text: CallText) -> Reading | None:
         history = ctx.store.projected(GT.HISTORY)
         return Reading(held, owed, {t: word.status for f in cracks for t in f.targets
                                     if (word := GA.stands(history, GT.CRACK, t, row)) is not None},
-                       [f for f in cracks if GA.crack_pending(ctx.store.state, row, f.targets)], attacks, repeats,
+                       [f for f in cracks if GA.crack_pending(ctx.store.state, row, f.targets)], attacks,
                        frozenset(h.key for h in barred.hashes) if barred is not None else frozenset())
 
 
@@ -175,12 +172,11 @@ def decided(ctx, got: Reading | None) -> Ruling:
         why = _online_refusal(got, f) if f.kind == "online" else _crack_refusal(ctx, got, f)
         if why:
             return Ruling(why)
-    return Ruling(cracks=tuple(got.attacks.values()))
+    return Ruling()
 
 
-def record(ctx, ruling: Ruling) -> str:
-    """The refusal. The cracks of a text that passes are recorded once the job that runs them has its id (`cracks.install`)."""
-    ctx.cracking.extend(ruling.cracks)
+def record(_ctx, ruling: Ruling) -> str:
+    """The refusal: the guard writes nothing."""
     return ruling.refusal
 
 
@@ -216,8 +212,6 @@ def _crack_refusal(ctx, got: Reading, f: Found) -> str:
     if (a := got.attacks.get(f)) is not None:
         if a.generated and a.named.by_list and not a.defaults:
             return CK.generated_refusal(a)
-        if (r := got.repeats.get(f)) is not None:
-            return CK.repeat_refusal(a, r)
         if a.defaults or a.of(lists):
             if not got.barred.isdisjoint(h.key for h in a.hashes):       # denied as another file or as the hash itself
                 return _DENIED.format("/".join(f.targets))

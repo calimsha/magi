@@ -71,7 +71,7 @@ class Slot(_Strict):
     language: str | None = None            # of a `program`, or of a `text` that is source (jq's filter: `readings`)
     commands: tuple[str, ...] = ()         # the words of that source the client runs itself (mysql's `source`)
     first: int | None = None               # which positional a program's first argument is
-    part: Literal["user", "hash", "words", "rules", "format"] | None = None     # of a credential, or of a `cracker`'s guesses
+    part: Literal["user", "hash", "words", "rules"] | None = None     # of a credential, or of a `cracker`'s guesses
     holds: Literal["ids", "pattern", "names"] | None = None      # what a `process` slot's words are (`signals`)
     keys: dict[str, Kind] = Field(default_factory=dict)          # of a `setting`: the kind each key holds
     # False: the option takes none, its presence is the fact; "joined": only in its own word (`gawk -o[file]`);
@@ -135,10 +135,9 @@ class Look(_Strict):
 class Attack(_Strict):
     """How a `cracker` guesses and what it prints. `by_list`: when its guesses are all the words of the lists its line names, as
     its rules change them. `whole` matches once for each run that went through all its guesses; group 1 of the last match of
-    `found` is how many hashes it recovered, of `reached` how far it came."""
+    `reached` is how far it came."""
     by_list: When
     whole: Regex
-    found: Regex
     reached: Regex
 
 

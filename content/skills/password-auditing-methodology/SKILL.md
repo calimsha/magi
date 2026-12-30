@@ -34,8 +34,7 @@ hashes, estimating keyspace and speed, previewing candidates, or reading a potfi
    attack (`--keyspace`, candidate counts from `--stdout`), the resulting time, and the stop rule. Completion: a
    written plan whose total time fits the engagement window.
 5. **Try a list the rules of engagement name first**: `-a 0` with the pod's own copy of it, any rule files, needs no
-   gate. The harness refuses such a run for a hash or an account that the same list and rules went through already, and
-   any word list for an account whose password a system made. For another list, a mask or a combination **ask the
+   gate. The harness refuses any word list for an account whose password a system made. For another list, a mask or a combination **ask the
    operator**: `gate_request(kind="crack", target=<the hash file as it stands in the command>,
    tried=<what you read and what it showed>, next_step=<the exact command and why>)` and follow its reply
    (`rules/core.md` §2, `references/authorised-offline-audit.md`). The approval covers that target; a different file, or a wider attack

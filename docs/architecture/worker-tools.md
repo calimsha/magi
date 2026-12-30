@@ -132,11 +132,11 @@ Guessing passwords is a last resort, so the guard first asks whether what the ta
 
 For any other guess, such as another list, a mask, a combination, a part of a list or words on standard input, the handler asks with `gate_request(kind="crack")` and says what it tried first. An approval covers exactly that hash or file on that row. A command that names no hash or file is refused, since no approval could cover it.
 
-Two cracks are refused though nobody denied them, unless the operator approved that exact input. The first is a repeat: an account or a hash that a crack tried already with the same list and the same rules, all the way through. The refusal names that job and what it found. A crack that was stopped or failed is no try. The second is a word list for an account whose password a system made, where the hash itself says whose it is. One guess is left for such an account and needs no question, the default password it is set up with. `content/hash-accounts.yaml` says which forms of a hash name an account, which of those accounts are a system's and what their default is. A form that names no account, such as the answer to a time request, is caught by none of this, and an account counts by its name only together with the realm the hash gives. A hash known by itself counts as another where the command reads it as another format.
+One crack is refused though nobody denied it, unless the operator approved that exact input: a word list for an account whose password a system made, where the hash itself says whose it is. One guess is left for such an account and needs no question, the default password it is set up with. `content/hash-accounts.yaml` says which forms of a hash name an account, which of those accounts are a system's and what their default is. A form that names no account, such as the answer to a time request, is not caught.
 
-The job of each crack is recorded with digests of what it was given, never a hash, and so is its end. The guard reads whether a crack went through all its guesses from what the tool printed, so one whose output was redirected or silenced counts as unfinished. One typed into a terminal session has no job and is not recorded.
+The operator's denial of a hash wins over a list his brief names, in whatever file the hash is given again. Where the hash names an account and its realm, the denial holds for every other hash of that account too.
 
-*In the code:* `mcp/bruteguard.py`, `mcp/cracks.py`, `state/cracks.py`, `exec/extract/specs/__init__.py` (`Attack`), `state/gates.py` (`CRACK`).
+*In the code:* `mcp/bruteguard.py`, `mcp/cracks.py`, `exec/extract/specs/__init__.py` (`Attack`), `state/gates.py` (`CRACK`).
 
 ## The delete guard
 

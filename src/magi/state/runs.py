@@ -31,6 +31,8 @@ EVIDENCE_WRITE = "evidence_write"   # the transcript tool of a job's evidence wr
 MARKER_ISSUED = "proof_marker"      # the transcript tool of a proof marker the harness issued: `summary` is the marker
 MARKER_PREFIX = "mk"                # an issued marker: MARKER_PREFIX-<MARKER_HEX random hex digits>
 MARKER_HEX = 10
+CRACK_ENDED = "crack_ended"         # the transcript tool of how a job that cracks hashes ended: `summary` says it
+CRACK_STOPPED = 137                 # its `exit_code` where the harness stopped the job; 0 where all guesses were tried, else 1
 MODEL_CALL = "request"      # the `tokens_scope` of a usage row that is one model call; any other row is a turn's total
 
 # One row per worker. On a resume a column set as it comes is this upsert's own, so an earlier part's failure
@@ -79,11 +81,21 @@ class Spend(NamedTuple):
 
 class Job(NamedTuple):
     """A job of the index: its command, when it started and by when it had ended, seconds since the epoch (`end` None:
-    nobody saw it end)."""
+    nobody saw it end), and the worker that started it."""
     id: str
     command: str
     start: float
     end: float | None
+    worker: str
+
+
+class CrackEnd(NamedTuple):
+    """How a job that cracks hashes ended: the row of its session, what came of it in words, whether it went through all its
+    guesses, and whether the harness stopped it."""
+    row: str | None
+    said: str
+    whole: bool
+    stopped: bool
 
 
 # How a usage figure was obtained, and the mark the CLI puts before it.
@@ -301,12 +313,20 @@ class Runs:
         ends the second after a wait first saw it ended, or a kill or reap ended it (stamps are whole)."""
         with self._read() as conn:
             rows = conn.execute(
-                "SELECT s.path, COALESCE(s.command, s.summary) AS command, "
+                "SELECT s.path, s.worker_id, COALESCE(s.command, s.summary) AS command, "
                 "COALESCE(s.started_ns / 1e9, CAST(strftime('%s', s.ts) AS REAL)) AS start, e.ended "
                 "FROM transcripts s LEFT JOIN (SELECT path, MIN(CAST(strftime('%s', ts) AS REAL)) + 1 AS ended "
                 "FROM transcripts WHERE tool IN ('job_wait', 'job_kill', 'reap') AND (exit_code IS NOT NULL OR "
                 "digest IS NOT NULL) GROUP BY path) e ON e.path = s.path WHERE s.tool='job_start' AND s.path NOT LIKE '/workspace/taken/%' ORDER BY s.id").fetchall()
-        return [Job(r["path"].rpartition("/")[2], r["command"], r["start"], r["ended"]) for r in rows]
+        return [Job(r["path"].rpartition("/")[2], r["command"], r["start"], r["ended"], r["worker_id"]) for r in rows]
+
+    def cracks(self) -> dict[str, CrackEnd]:
+        """Each job that cracked hashes and whose end is on record (`CRACK_ENDED`), by its id, oldest first."""
+        with self._read() as conn:
+            rows = conn.execute("SELECT t.path, t.summary, t.exit_code, s.scope_item FROM transcripts t LEFT JOIN sessions s "
+                                "ON s.worker_id = t.worker_id WHERE t.tool=? ORDER BY t.id", (CRACK_ENDED,)).fetchall()
+        return {r["path"].rpartition("/")[2]: CrackEnd(r["scope_item"], r["summary"], r["exit_code"] == 0,
+                                                       r["exit_code"] == CRACK_STOPPED) for r in rows}
 
     # ---------------------------------------------------------------- usage (tokens and cost per model call)
 

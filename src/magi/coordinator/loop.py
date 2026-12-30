@@ -1500,6 +1500,8 @@ class Coordinator:
                 self._drain = replace(self._drain, end=end, closing=end.closes)
                 if end == "paused":
                     ST.journal_waits(self)               # no ask names the rows that wait for a test account
+                if not end.closes:
+                    await CK.follow(self, over=True)     # the next run may meet another pod
                 if end.closes:                           # never after an operator stop or budget deny: the next run closes out
                     closed = await closeout(self)
                     if closed is None and not once:      # a gate decided in close-out left review work

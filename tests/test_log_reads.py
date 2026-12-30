@@ -89,8 +89,6 @@ WALKS = {
                                         "holds a step of the deeper look, as the debrief or a report is rendered",
     ("state/not_tested.py", "_starts"): "the starts of the pipelines, once per debrief or report rendered, where the ledger "
                                         "holds a known table",
-    ("state/cracks.py", "cracks"): "the cracks of the pod's jobs, two records each and a few per run: once per call whose line cracks a "
-                                   "hash, per wait that saw a job end, per look of the run every 20 s and per debrief or report rendered",
     ("state/goal_records.py", "changed"): "the goals stated anew after the newest naming of their records or the opening of the "
                                           "ask that shows them, once per opening, per decision and per naming while it is pending",
     ("state/goal_records.py", "worth"): "the picks and the leads after the newest naming of the leads worth a look, once per opening of the ask "
