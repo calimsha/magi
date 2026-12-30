@@ -79,10 +79,11 @@ DELIVERABLES = ("report-render", *POD_UP)       # those the Deliverables offer
 LISTED = Reads(frozenset({"findings", "coverage", "attempts", "dead_ends", "deadend.add", "engagement", "scope", "scope_rules", "goals", "gates", "handlers", GL.FINISH}),
                inputs={RUN: lambda v: sorted(scouted(v.co))})
 LEAD = Reads(LISTED.parts | {"lead.add", "lead.pick", "inventory"}, inputs={**LISTED.inputs, "settings": lambda v: v.settings})
-# what "Not tested" reads beside the snapshot: the map and the list of hosts, the CVEs looked up, the runs, the stages and the
-# end of a picked host's scout
+# what "Not tested" reads beside the snapshot: the map and the list of hosts, the CVEs looked up, the runs, the stages, the
+# end of a picked host's scout and how the cracks ended
 DEBRIEF = Reads(STATE | {"components", CVES, SC.SCANNED, GT.HISTORY, "run.end", "coverage.close", *RK.SECTIONS, *FC.STAGE_KINDS},
-                frozenset({NOTES}), {"settings": lambda v: v.settings, "tables": lambda v: v.tables})
+                frozenset({NOTES}), {"settings": lambda v: v.settings, "tables": lambda v: v.tables,
+                                      "cracks": lambda v: v.st.runs.cracks()})
 
 
 def reads(v: TabView) -> Reads | None:

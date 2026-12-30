@@ -742,7 +742,9 @@ SECTIONS: dict[str, _Section] = {
         "scope_item": OPT_TEXT, "created_by": OPT_TEXT, "removal_decision": OPT_TEXT.of(M.GateStatus),
         "capability": OPT_TEXT, "type": OPT_NAME}, children=(
         # the target it stands on where that is not its row's: one name at most
-        _Children("elsewhere", "cleanup_elsewhere", ("host",), {"host": NAME}, sparse=True),), sparse=True, layer=OPERATIONS),
+        _Children("elsewhere", "cleanup_elsewhere", ("host",), {"host": NAME}, sparse=True),
+        # the name a fixture gives an address: one at most
+        _Children("names", "fixture_names", ("name",), {"name": NAME, "address": NAME}, sparse=True)), sparse=True, layer=OPERATIONS),
     "listeners": _Section("listeners", "port", {
         "port": INT, "handler": TEXT, "purpose": TEXT0}, order="port", sparse=True, layer=OPERATIONS),
     "scope_rules": _Section("scope_rules", "host", {
@@ -1055,7 +1057,7 @@ def _decode(r: Any, columns: Columns) -> dict:
 
 
 def _read(conn: sqlite3.Connection, s: _Section, observed: bool = False) -> list[dict]:
-    # a read-only open adds no table: a ledger of schema 110 lacks `goal_results`, `cleanup_elsewhere` and `chain_reaches`
+    # a read-only open adds no table: a ledger of schema 110 lacks those that came since (`goal_results`, `chain_reaches`)
     def held(table: str) -> bool:
         return conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)).fetchone() is not None
     if not held(s.table):

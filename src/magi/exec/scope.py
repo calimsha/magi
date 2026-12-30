@@ -625,7 +625,7 @@ class ScopeCheck:
         label alone."""
         if self.rules is None or isinstance(self.rules, Mapping):
             return {}
-        made = [name for name, at in FX.names(self.rules.log, self.rules.state) if self.is_self(at)]
+        made = [name for name, at in FX.names(self.rules.state) if self.is_self(at)]
         return {name.partition(".")[0]: name for name in made} | {name: name for name in made}
 
     def _is_pod(self, h: str, name: str, rules: list[dict]) -> bool:

@@ -40,5 +40,7 @@ def _fixture_add(st, mp, ev: M.FixtureAdd, ts: str) -> str:
         st["cleanup"][-1]["capability"] = ev.capability
     if ev.type:
         st["cleanup"][-1]["type"] = ev.type
+    if ev.name and ev.address:
+        st["cleanup"][-1]["names"] = [{"name": ev.name, "address": ev.address}]
     built = f", built with the primitive of {ev.capability}" if ev.capability else ""
     return f"fixture {fid} registered on {ev.scope_item}, owed as cleanup{built}: {ev.what!r} @ {ev.where} -> {ev.removal}"

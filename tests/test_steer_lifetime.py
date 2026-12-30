@@ -48,12 +48,12 @@ def test_a_limit_resolves_to_its_source_or_the_planners_directive_is_refused(tmp
     good = [{"text": "no brute force", "source": "O-1"}, {"text": "scope", "source": "scope"},
             {"text": "a hard stop", "source": "§1"}]
     for name in ("steer", "stage"):
-        assert DR.refusal(name, st, {"row": SI, "text": "t", "limits": good}, False, c.eng) is None
+        assert DR.refusal(name, st, {"row": SI, "text": "t", "limits": good}, False, c.eng, c.cfg) is None
     for source, why in (("O-7", "no active standing order"), ("§99", "no section"), ("roe.nope", "set no such key"),
                         ("gate:write marker", "no denial")):
         args = {"row": SI, "text": "t", "limits": [{"text": "x", "source": source}]}
         for name in ("steer", "stage"):
-            assert why in (DR.refusal(name, st, args, False, c.eng) or ""), (name, source)
+            assert why in (DR.refusal(name, st, args, False, c.eng, c.cfg) or ""), (name, source)
     with pytest.raises(Refused, match="limits are the planner's"):
         st.apply({"kind": "steer", "scope_item": SI, "text": "t", "limits": good}, actor="operator")
     with pytest.raises(Refused, match="no active standing order"):

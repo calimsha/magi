@@ -20,6 +20,7 @@ from fixtures.raw_ledger import below_the_floor, of_the_floor, recorded
 
 from magi.state import EventStore, db
 from magi.state import chain_links as CL
+from magi.state import fixtures as FX
 from magi.state import intel as IT
 from magi.state import rows as RW
 from magi.state import runs as RN
@@ -73,6 +74,8 @@ def test_a_ledger_as_the_floor_made_it_opens_in_both_modes_with_every_section_an
     as_worker(s, {"kind": "chainlink", "from": hop["from"], "to": hop["to"], "via": hop["via"], "reaches": ["*.lab"]}, worker)
     change = {"kind": "cleanup.add", "what": "sign-up switched off", "cleanup_kind": "state-change", "host": "shop.lab"}
     as_worker(s, change, worker)
+    record = {"kind": "fixture.add", "what": "a DNS record", "where": "the zone", "removal": "delete it", "removable": True}
+    as_worker(s, {**record, "name": "cb1.lab.test", "address": "10.10.14.9"}, worker)
     attempt(s, si, "root flag", "achieved", not_a_finding="a flag read, the lab's milestone")
     s.apply({"kind": "goal.met", "id": "G-2", "results": [{"row": si, "facet": "root flag"}]}, actor="planner")
     s.runs.record_transcript(ts=1790000100.0, worker_id="w1", tool=RN.CRACK_ENDED, summary="none found",
@@ -81,7 +84,8 @@ def test_a_ledger_as_the_floor_made_it_opens_in_both_modes_with_every_section_an
              "waiting_on": {"port": ["445"]}})
     assert s.verify()
     s = reopened(s, tmp_path)
-    assert [IT.changed_on(x) for x in s.state["cleanup"]] == [si, si, "https://shop.lab"]
+    assert [IT.changed_on(x) for x in s.state["cleanup"]] == [si, si, "https://shop.lab", si]
+    assert FX.names(s.state) == [("cb1.lab.test", "10.10.14.9")]
     assert s.state["goals_met"][-1]["results"] and CL.reaching(s.state, hop) and s.runs.cracks()["j1"].whole
     s.rebuild()                                                  # each table written whole
     assert reopened(s, tmp_path).verify()

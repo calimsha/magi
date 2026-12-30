@@ -65,12 +65,12 @@ def test_a_fixture_takes_the_name_a_record_gives_and_the_address_it_points_at_an
         refused_text(call("record_fixture", **USER, removable=True, **bad))
     _recorded(call("record_fixture", **USER, removable=True, name="Cb7.Lab.test.", address="::ffff:10.0.0.5"))
     _recorded(call("record_fixture", **USER, removable=True, name="half.lab.test"))
-    assert FX.names(st.log, st.state) == [("cb7.lab.test", "10.0.0.5")]
-    assert st.state["cleanup"][0].keys() == st.state["cleanup"][1].keys() and st.verify()
+    assert FX.names(st.state) == [("cb7.lab.test", "10.0.0.5")]
+    assert st.state["cleanup"][0].keys() - {"names"} == st.state["cleanup"][1].keys() and st.verify()
     _recorded(call("record_cleanup", id="fx-1", status="unresolved"))
-    assert FX.names(st.log, st.state)
+    assert FX.names(st.state)
     _recorded(call("record_cleanup", id="fx-1", status="resolved"))
-    assert FX.names(st.log, st.state) == []
+    assert FX.names(st.state) == []
 
 
 def _owed(st) -> list[str]:
