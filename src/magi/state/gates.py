@@ -203,9 +203,15 @@ def session_question(g: Mapping[str, Any]) -> bool:
     return bool((g.get("facts") or {}).get(SESSION))
 
 
-def asked_text(step: str) -> str:
-    """The step of a gate as the operator reads it: the mark of the planner's question is for the ledger."""
-    return step.removeprefix(PLANNER_QUESTION)
+def choice_mark(si: str) -> str:
+    """What the step of row `si`'s choice starts with."""
+    return f"choice for {si}: "
+
+
+def asked_text(si: str, step: str) -> str:
+    """The step of a gate on row `si` as the operator reads it: the marks of the planner's question and of a choice are
+    for the ledger."""
+    return step.removeprefix(PLANNER_QUESTION).removeprefix(choice_mark(si))
 
 
 def gate_match(g: Mapping[str, Any], scope_item: str | None, next_step: str | None) -> bool:

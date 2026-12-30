@@ -2,7 +2,7 @@
 // One line of the conversation, drawn by its role: the operator's messages and commands on the right, the planner's
 // words on the left, what waits for his decision as a card, and everything else as a quiet line that opens in place. A
 // fold is a quiet line that opens onto the lines it holds.
-import { computed, ref, shallowRef, watch } from 'vue'
+import { computed, reactive, ref, shallowRef, watch } from 'vue'
 import GatePosting from '@/components/assistant/GatePosting.vue'
 import LiveAnswer from '@/components/assistant/LiveAnswer.vue'
 import QuietLine from '@/components/assistant/QuietLine.vue'
@@ -10,22 +10,29 @@ import Turn from '@/components/assistant/Turn.vue'
 import GateCard from '@/components/magi/GateCard.vue'
 import { Chip } from '@/components/ui/list'
 import type { EngRef } from '@/lib/api'
-import { foldWords, holds, loadRecord, moment, reason, type Decision, type Message, type ThreadLine } from '@/lib/assistant'
+import { foldWords, holds, loadRecord, moment, reason, spoken, type Decision, type Message, type ThreadLine } from '@/lib/assistant'
 import { plural } from '@/lib/format'
 import { gateTitle, word } from '@/lib/words'
 
-/** `fresh`: it answers what the operator just sent, so all of it shows. `aim`: the id of the record a link names. */
-const props = defineProps<{ eng: EngRef; line: ThreadLine; fresh?: boolean; aim?: string }>()
+/** `fresh`: it answers what the operator just sent, so all of it shows. `aim`: the id of the record a link names.
+ * `opened`: the ids of the turns he has open, which a fold shares with the lines it holds. */
+const props = defineProps<{ eng: EngRef; line: ThreadLine; fresh?: boolean; aim?: string; opened?: Set<string> }>()
 const emit = defineEmits<{ toggled: [open: boolean]; decided: [r: Decision]; answered: [message: string]; edit: [line: string]; reload: []; show: [id: string] }>()
 
 const l = computed(() => props.line)
 const message = computed(() => props.line as ThreadLine & Message)
-const open = ref(!!props.fresh || (!!props.aim && holds(props.line, props.aim)))
-watch(open, (now) => emit('toggled', now))
+const open = ref(!!props.fresh)
+const opened = props.opened ?? reactive(new Set<string>())
 watch(
   () => props.aim,
-  (id) => (open.value ||= !!id && holds(props.line, id)),
+  (id) => {
+    if (!id || !holds(props.line, id)) return
+    open.value = true
+    opened.add(id)
+  },
+  { immediate: true },
 )
+watch(open, (now) => emit('toggled', now))
 // a line he has open stays open within the fold that it becomes the first of
 const kept = ref('')
 watch(
@@ -60,10 +67,19 @@ const asked = computed(() => {
   if (!open.value) return [`${ruled}: ${name}`]
   return [ruled, `${gateTitle({ kind: kind ?? '', ask })}, ${about.value}`, ...(repeats?.length ? [`asked ${repeats.length + 1} times`] : [])]
 })
+// a turn alone is the line itself, several stand under one that counts them
+const turns = computed(() => l.value.turns ?? [l.value])
 const worked = computed(() => {
-  const { count = 0, failures = 0 } = l.value
+  const { count = 1, failures = 0 } = l.value
+  if (count === 1) return []
   return [`The planner worked ${plural(count, 'time')}`, ...(failures ? [`${failures} without an answer`] : [])]
 })
+function turned(id: string, now: boolean) {
+  if (now) opened.add(id)
+  else opened.delete(id)
+  if (!worked.value.length) open.value = now
+  emit('toggled', now)
+}
 const said = computed(() => (l.value.role === 'operator' || (l.value.role === 'command' && !l.value.from_card) ? 'You' : 'The planner'))
 </script>
 
@@ -95,13 +111,19 @@ const said = computed(() => (l.value.role === 'operator' || (l.value.role === 'c
       @edit="emit('edit', $event)"
       @reload="emit('reload')"
     />
-    <Turn v-else-if="line.role === 'planner'" :eng="eng" :line="line" :aim="aim" @toggled="emit('toggled', $event)" @decided="emit('decided', $event)" @edit="emit('edit', $event)" />
-
-    <Turn v-else-if="line.role === 'worked' && line.count === 1" :eng="eng" :line="line.turns![0]!" :aim="aim" @toggled="emit('toggled', $event)" />
-    <QuietLine v-else-if="line.role === 'worked'" v-model:open="open" :words="worked" :at="line.ts">
-      <p v-if="line.count! > line.turns!.length" class="mb-2 text-[13px] text-muted-foreground">The newest {{ line.turns!.length }}</p>
+    <Turn
+      v-else-if="line.role === 'planner' && spoken(line)"
+      :open="opened.has(line.id)"
+      :eng="eng"
+      :line="line"
+      @update:open="turned(line.id, $event)"
+      @decided="emit('decided', $event)"
+      @edit="emit('edit', $event)"
+    />
+    <QuietLine v-else-if="line.role === 'planner' || line.role === 'worked'" v-model:open="open" :words="worked" :at="line.ts">
+      <p v-if="line.count && line.count > turns.length" class="mb-2 text-[13px] text-muted-foreground">The newest {{ turns.length }}</p>
       <ol class="space-y-1.5">
-        <li v-for="t in line.turns" :id="`line-${t.id}-turn`" :key="t.id"><Turn :eng="eng" :line="t" :aim="aim" @toggled="emit('toggled', $event)" /></li>
+        <li v-for="t in turns" :id="`line-${t.id}-turn`" :key="t.id"><Turn :open="opened.has(t.id)" :eng="eng" :line="t" @update:open="turned(t.id, $event)" /></li>
       </ol>
     </QuietLine>
     <QuietLine v-else-if="line.role === 'fold'" v-model:open="open" :words="[foldWords(line.lines)]" :at="line.ts" :since="line.since">
@@ -114,6 +136,7 @@ const said = computed(() => (l.value.role === 'operator' || (l.value.role === 'c
           :line="x"
           :fresh="x.id === kept"
           :aim="aim"
+          :opened="opened"
           @toggled="emit('toggled', $event)"
           @decided="emit('decided', $event)"
           @edit="emit('edit', $event)"

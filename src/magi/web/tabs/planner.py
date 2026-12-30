@@ -11,10 +11,12 @@ from magi.coordinator import directives as DR
 from magi.state import facets as FC
 from magi.state import findings as FN
 from magi.state import gates as GT
+from magi.state import goals as GL
 from magi.state import rows as RW
 from magi.state import standing as SD
 from magi.state import tracks as TR
 from magi.state.lines import short
+from magi.state.secret_gate import shown_cred
 
 from . import Fragment, Reads, TabView
 
@@ -33,7 +35,7 @@ SAYS = {"text": "text", "next_step": "question", "objective": "objective", "note
         "ids": "ids", "accept": "accept", "refuse": "refuse", "rule_out": "rule_out", "reopen": "reopen", "source": "source", "basis": "basis",
         "topic": "topic", "site": "site", "facet": "facet", "severity": "severity", "deadend": "deadend", "condition": "condition",
         "finding": "finding", "fact": "fact", "on": "on", "cred": "cred", "results": "results", "answers": "answers", "leads": "leads",
-        "needs_port": "needs_port", "needs_gui": "needs_gui", "rows": "rows"}
+        "needs_port": "needs_port", "needs_gui": "needs_gui", "rows": "rows", "goal": "goal"}
 
 
 def frag_status(v: TabView, out: dict[str, Any]) -> None:
@@ -54,6 +56,13 @@ def _place(si: str) -> str:
     return f"{target}, lead {int(slug[2:])}" if TR.LEAD_RE.fullmatch(slug) else f"{target}, {slug}"
 
 
+def _goal(e: Mapping[str, Any], state: Mapping[str, Any]) -> str:
+    """The text of the goal that decision `e` names by its id alone, "" for any other decision."""
+    if e["kind"] not in GL.KINDS or e.get("text"):
+        return ""
+    return next(g["text"] for g in GL.goals(state) if g["id"] == e["id"])
+
+
 def _target(e: Mapping[str, Any], state: Mapping[str, Any]) -> tuple[str, str]:
     """(the row that decision `e` is about, how it is named), each "" for one on the whole run. A decision on several
     rows names them and has no row."""
@@ -70,7 +79,7 @@ def _why(e: Mapping[str, Any]) -> str:
     if e["kind"] == "coverage.tracks":
         return " ".join((e.get("added") or {}).values())
     said = next((e[k] for k in ("text", "note", "objective", "reason", "claim", "unless", "next_step") if e.get(k)), "")
-    return GT.asked_text(str(said))
+    return GT.asked_text(str(e.get("scope_item")), str(said))
 
 
 def _question(state: Mapping[str, Any], si: str, fid: str) -> str:
@@ -81,10 +90,10 @@ def _question(state: Mapping[str, Any], si: str, fid: str) -> str:
 
 
 def _decision(e: Mapping[str, Any], state: Mapping[str, Any]) -> dict[str, Any]:
-    row, target = _target(e, state)
-    held = {**e, "added": [*(e.get("added") or {}).values()],
+    (row, target), goal = _target(e, state), _goal(e, state)
+    held = {**e, "goal": goal, "cred": e.get("cred") and shown_cred(e)[0], "added": [*(e.get("added") or {}).values()],
             "accept": [_question(state, e["scope_item"], x) for x in e.get("accept") or ()]}
-    return {"seq": e["seq"], "ts": e["ts"], "did": DR.did(e), "row": row, "target": target, "why": short(_why(e), NAMED),
+    return {"seq": e["seq"], "ts": e["ts"], "did": DR.did(e), "row": row, "target": goal or target, "why": short(_why(e), NAMED),
             "says": [{"name": name, "value": x} for k, name in SAYS.items() if (x := held.get(k)) not in (None, "", [], {}, False)]}
 
 
@@ -106,4 +115,4 @@ _ASKED = {"query": lambda v: [v.q.get(k, "") for k in ("kind", "before", "since"
 FRAGMENTS: dict[str, Fragment] = {
     "planner_status": Fragment(frag_status, Reads(frozenset({"planner_status"}))),
     "picture": Fragment(frag_picture, Reads(frozenset({"picture"}))),
-    "decisions": Fragment(frag_decisions, Reads(frozenset({*DECIDED, "coverage", "dead_ends", "findings"}), asked=_ASKED))}
+    "decisions": Fragment(frag_decisions, Reads(frozenset({*DECIDED, "coverage", "dead_ends", "findings", GL.GOALS}), asked=_ASKED))}

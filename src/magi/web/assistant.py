@@ -101,7 +101,7 @@ def proposal_model(p: dict[str, Any]) -> dict[str, Any]:
             "undo": cmd.undone if cmd else None, "says": CA.told(p),
             "id": p.get("id"), "line": line, "slug": p.get("slug") or "", "level": p.get("level") or "none",
             "state": p.get("state") or "open", "why": p.get("why") or "", "result": p.get("result") or "",
-            "notice": p.get("notice") or "", "subject": GT.asked_text(str(args.get("step") or "")) if gate else "",
+            "notice": p.get("notice") or "", "subject": GT.asked_text(str(args.get("target")), str(args.get("step") or "")) if gate else "",
             "covers": p.get("covers") or []}
 
 
@@ -190,7 +190,7 @@ def _settled(st: EventStore, target: str, step: str, seq: int) -> dict[str, Any]
 
 def _text(rec: dict[str, Any]) -> str:
     text = str(rec.get("text") or "")
-    return GT.asked_text(text) if rec.get("role") == "gate" else text
+    return GT.asked_text(str(rec.get("target")), text) if rec.get("role") == "gate" else text
 
 
 def _cards(rec: dict[str, Any]) -> list[dict[str, Any]]:

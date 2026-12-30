@@ -9,19 +9,17 @@ import Markdown from '@/components/magi/Markdown.vue'
 import type { EngRef } from '@/lib/api'
 import { loadRecord, reason, spoken as isSpoken, told, turnWords, type Decision, type Message, type ThreadLine } from '@/lib/assistant'
 
-/** `aim`: the id of the record a link names, which opens. */
-const props = defineProps<{ eng: EngRef; line: ThreadLine; aim?: string }>()
-const emit = defineEmits<{ toggled: [open: boolean]; decided: [r: Decision]; edit: [line: string] }>()
+const props = defineProps<{ eng: EngRef; line: ThreadLine }>()
+const emit = defineEmits<{ decided: [r: Decision]; edit: [line: string] }>()
+const open = defineModel<boolean>('open', { default: false })
 
 const spoken = computed(() => isSpoken(props.line))
 const loaded = shallowRef<Message | null>(null)
 const failure = ref('')
 const whole = computed(() => (props.line.tools ? (props.line as ThreadLine & Message) : loaded.value))
-const open = ref(props.line.id === props.aim)
 watch(
   open,
   async (now) => {
-    emit('toggled', now)
     if (!now || whole.value) return
     try {
       loaded.value = (await loadRecord(props.eng, props.line.id))[0] ?? null
@@ -30,12 +28,7 @@ watch(
       failure.value = reason(e)
     }
   },
-  { immediate: open.value },
-)
-
-watch(
-  () => props.aim,
-  (id) => (open.value ||= props.line.id === id),
+  { immediate: true },
 )
 
 const words = computed(() => {

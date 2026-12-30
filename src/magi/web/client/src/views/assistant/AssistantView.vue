@@ -64,14 +64,21 @@ let top = 0
 const atEnd = ref(true)
 const above = ref(0) // the cards that wait for his decision and stand above the view, and those below it
 const below = ref(0)
+function cards(el: HTMLElement) {
+  const view = el.getBoundingClientRect()
+  const all = [...el.querySelectorAll<HTMLElement>('[data-asks]')]
+  return {
+    up: all.filter((c) => c.getBoundingClientRect().bottom < view.top + 48),
+    down: all.filter((c) => c.getBoundingClientRect().top > view.bottom - 48),
+  }
+}
 function look() {
   const el = box.value
   if (!el) return
   atEnd.value = el.scrollTop + el.clientHeight >= el.scrollHeight - 40
-  const view = el.getBoundingClientRect()
-  const cards = [...el.querySelectorAll('[data-asks]')].map((c) => c.getBoundingClientRect())
-  above.value = cards.filter((c) => c.bottom < view.top + 48).length + (t.value?.earlier_asks ?? 0)
-  below.value = cards.filter((c) => c.top > view.bottom - 48).length
+  const { up, down } = cards(el)
+  above.value = up.length + (t.value?.earlier_asks ?? 0)
+  below.value = down.length
 }
 function onScroll() {
   const el = box.value
@@ -112,17 +119,17 @@ async function goTo(id: string) {
   line?.closest('article')?.focus({ preventScroll: true })
 }
 
-/** Shows the nearest card that waits for him, earlier lines read until they hold it. */
+/** Shows the nearest card that waits for him above the view, earlier lines read until they hold it, else the nearest
+ * below. */
 async function toCard() {
+  const el = box.value!
   stick = false
-  for (let n = -1; !lines.value.some((l) => l.asks) && t.value?.earlier_asks && n !== t.value.earlier; ) {
+  for (let n = -1; !cards(el).up.length && t.value?.earlier_asks && n !== t.value.earlier; ) {
     n = t.value.earlier
     await earlier()
   }
-  await nextTick()
-  const view = box.value!.getBoundingClientRect()
-  const cards = [...box.value!.querySelectorAll<HTMLElement>('[data-asks]')]
-  const card = cards.filter((c) => c.getBoundingClientRect().bottom < view.top + 48).at(-1) ?? cards.find((c) => c.getBoundingClientRect().top > view.bottom - 48) ?? cards[0]
+  const { up, down } = cards(el)
+  const card = up.at(-1) ?? down[0]
   card?.scrollIntoView({ block: 'center' })
   card?.focus({ preventScroll: true })
 }
