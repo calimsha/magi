@@ -219,6 +219,9 @@ class Head:
             if e.get("own"):
                 self.holds[e["hold"]] = at
         elif k == "intel":
+            if e.get("on"):          # a change on a target, by the target's name
+                self.stream[at] = Rec(at, k, ("target", e["on"]), (), by)
+                return
             origin = e.get("stamp") or row
             to = row if e.get("lead") else self.rows[origin].parent
             if to:
@@ -342,6 +345,8 @@ def addressees(head: Head, row: str, worker: str | None) -> set[Address]:
 
 def addressed(head: Head, m: Rec, row: str, worker: str | None) -> bool:
     kind, to = m.to
+    if kind == "target":
+        return to == (head.rows[row].parent or row)
     return to == worker if kind == "session" else to == row if kind == "row" else to in ("*", row, head.rows[row].parent)
 
 
@@ -404,7 +409,7 @@ def refuses(holds: frozenset[str], asker: str) -> bool:
 
 def due(head: Head, row: str) -> bool:
     """A stage of `row` is queued, or its stage in course has no session and was left unfinished or has something new
-    to read. A lapsed gate's decision is read but wakes nobody."""
+    to read. A lapsed gate's decision and a change on its target are read but wake nobody."""
     r = head.rows[row]
     if any(rw == row for rw, _, _ in head.live.values()):
         return False
@@ -412,7 +417,7 @@ def due(head: Head, row: str) -> bool:
         return r.queued or r.course
     head = copy.deepcopy(head)
     head.fold({"kind": "spawn", "row": row, "worker": r.worker, "begins": False})
-    return bool(stream(head, row, r.worker) or gates(head, row, r.worker))
+    return bool([m for m in stream(head, row, r.worker) if m.to[0] != "target"] or gates(head, row, r.worker))
 
 
 def holding(head: Head, row: str) -> tuple[str, str] | None:

@@ -111,8 +111,8 @@ TABLE: tuple[Kind, ...] = (
     _k("account.set", CLAIM, _C, _O, _W),      # a worker's: `common`, `renewed` only
     _k("listener.alloc", CLAIM, _C, _W),
     _k("helper.spawn", CLAIM, _C, _W),         # a handler's booking for its own row; the coordinator's of a research
-    _k("fixture.add", CLAIM, _W),
-    _k("cleanup.add", CLAIM, _W),
+    _k("fixture.add", CLAIM, _W, tags=(INTEL,)),
+    _k("cleanup.add", CLAIM, _W, tags=(INTEL,)),
     _k("cleanup.set", CLAIM, _C, _W),
     _k("session.read", CLAIM, _C, _W),         # a worker's: the terms its session's calls decide by only
     # facts: what a writer observed, judged or produced. The coordinator records the tools' observations through the

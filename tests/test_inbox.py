@@ -124,7 +124,7 @@ class Run:
                 worker = _worker(st, row) if resumed else f"worker:w{next(self.workers)}"
                 stage = "aside" if aside else "unwritten" if info["begins"] else None
                 spawn(st, row, worker_id=worker, **resumed, **({"stage": stage} if stage else {}))
-            elif act == "return":
+            elif act == "return" and SR.handler(st.state, row).get("status") == "active":
                 ending = rng.choices(("handback", "error", "parked"), (3, 1, 1))[0]
                 carries = {"coverage_verdict": "clean", "work_calls": 1} if ending == "handback" and \
                     rng.random() < 0.3 else {}
@@ -151,7 +151,9 @@ class Run:
                     {"kind": "cred.set", "cred": f"ref:c{rng.randrange(3)}", "type": "password", "found_on": row},
                     {"kind": "map.upsert_component", "component": "app", "facts": ["x=y"]},
                     {"kind": "lead.add", "claim": "a claim long enough", "site": "/a/b.php",
-                     "saw": "the page answered 500"}))
+                     "saw": "the page answered 500"},
+                    *([{"kind": "cleanup.add", "what": "a setting switched", "cleanup_kind": "state-change",
+                        **rng.choice(({}, {"host": SI}, {"host": S2}))}] if by else ())))
                 if record["kind"] == "lead.add" and by is None:
                     record, by = {**record, "scope_item": row}, "operator"
                 stamped = Stamp(session=by, role="handler", row=row) if by and by.startswith("worker:") else None

@@ -571,7 +571,7 @@ A claim that something may be wrong, with what its author read or where it was i
 _Avoid_: finding, candidate
 
 **Lead topic**:
-What a host's lead is about, one row of `content/leads.yaml`. It helps choose the skill pages the lead's first session gets.
+What a host's lead is about, one row of `content/leads.yaml`. It helps choose the skill pages the lead's first session gets, and a session that records a lead is first shown the host's open ones of the same topic.
 
 **Short name**:
 The few words a list shows for a lead or a dead end. The id identifies it, never the name.
@@ -690,7 +690,7 @@ The section of the debrief and the reports that says, target by target, what the
 A kind of finding a bug bounty program does not pay for (`roe.ineligible`). The reporter judges whether a finding is of one, and if so writes no report for it and lists it in the index's appendix.
 
 **Cleanup item**:
-Something a run left on a target that somebody must remove or undo. It is *owed* until that is done.
+Something a run left on a target that somebody must remove or undo, or a state it registers before changing it there (`cl-4`). It is *owed* until that is done, and the target's other rows are shown it.
 
 **Cleanup waiver**:
 The operator's decision to leave cleanup items where they are.

@@ -61,6 +61,8 @@ def test_a_gated_ledger_refuses_a_literal_secret_in_every_free_text_field_and_ta
     refused(s, {"kind": "coverage.set", "scope_item": "h1", "note": "pw AKIAIOSFODNN7EXAMPLE"})
     refused(s, deadend("h1", objective="o", failure_signature="x", why="AKIAIOSFODNN7EXAMPLE"))
     refused(s, {"kind": "cleanup.add", "what": "AKIAIOSFODNN7EXAMPLE planted", "cleanup_kind": "artifact"})
+    refused(s, {"kind": "fixture.add", "what": "a key", "where": "AKIAIOSFODNN7EXAMPLE", "removal": "delete it"},
+            match="fixture.add.where")
     refused(s, {"kind": "gate.open", "scope_item": "h1", "gate_kind": "noise", "next_step": "use AKIAIOSFODNN7EXAMPLE"})
     refused(s, {"kind": "map.upsert_host", "host": "h1", "facts": ["key=AKIAIOSFODNN7EXAMPLE"]})
     # digests are identifiers, not secrets

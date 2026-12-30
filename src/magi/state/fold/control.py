@@ -421,7 +421,7 @@ def _inbox_rows(conn: sqlite3.Connection) -> dict[str, list[tuple]]:
     return IB.recorded(db.events(conn, kinds=IB.KINDS))
 
 
-PR.table(IB.INBOX, reads=(), kinds=IB.KINDS, version=14, ddl=_INBOX_DDL,
+PR.table(IB.INBOX, reads=(), kinds=IB.KINDS, version=15, ddl=_INBOX_DDL,
          tables=(("p_inbox", "seq"),), rows=_inbox_rows, update=_inbox_update, view=IB.Inbox)
 
 

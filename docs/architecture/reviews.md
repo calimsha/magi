@@ -27,6 +27,8 @@ The author's record gives the first rating. A finding's severity is the highest 
 
 A lead is a claim that still owes its proof. The operator adds one with `lead add` or imports the accepted findings of another engagement as leads; a session records what it could not settle with `record_lead`; the planner hands one on from what the ledger holds. A session may record 40 leads in all and the planner 20 for one host, those that have since ended included, while the operator has no limit. A lead that names a site already recorded on the host is refused.
 
+Two sessions can ask the same question in other words, so the author of a lead is first shown what is open beside it. When the target has open leads on the same subject, `record_lead` records nothing yet and answers with the five newest: the id, the row that owes it, whether a session is at work there, and the claim. The subject is the lead's topic on a host, where `other` counts as none, and the class it is for or the file of its site on a repository. The author decides. If one of them asks the question, the lead is left out; if not, the same call with the ids in `apart` records it, and the ledger keeps which leads were read. The leads of the planner and the operator are recorded at once.
+
 A lead is kept in the same table as the findings, under the review state `lead`, but it is not a finding. No reviewer judges it, and it enters no finding count, chain or document as one. The debrief and the views list leads apart.
 
 It becomes a finding when a worker records the same flaw with a proof the harness has checked. The record takes the lead's id, and from then on the finding is reviewed like any other. The checked proof is needed whatever the severity: a record that matches a lead without one is refused.
@@ -35,7 +37,7 @@ Every lead owes an answer. Besides a finding, that is an attempt under the lead'
 
 An import copies the title, severity, root cause, fix site, affected place and preconditions of a finding, and none of its files. A finding whose text looks like a secret, or names an evidence file or a credential, is left out whole, and so is one that no row of this engagement stands for.
 
-*In the code:* `state/leads.py`, `state/picks.py` (`leads`), `state/facets.py` (`owing`, `settled`, `proves`), `state/fold/findings.py` (`claimed_lead`, `_proven`, `_address`, `_cap_refusal`), `mcp/proofcheck.py` (`lead_refusal`), `commands/ops.py` (`_findings_import`, `_lead_add`); ADR-0023.
+*In the code:* `state/leads.py`, `state/picks.py` (`leads`), `state/facets.py` (`owing`, `settled`, `proves`), `state/fold/findings.py` (`claimed_lead`, `_proven`, `_address`, `_cap_refusal`), `mcp/proofcheck.py` (`lead_refusal`), `mcp/tools_ledger.py` (`_same_subject`), `commands/ops.py` (`_findings_import`, `_lead_add`); ADR-0023.
 
 ## Versions
 

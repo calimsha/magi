@@ -16,6 +16,7 @@ from magi.state import inbox as IB
 from magi.state import kinds as K
 from magi.state import tracks as TR
 from magi.state.fold import projection as PR
+from magi.state.intel import CHANGES
 from magi.state.steers import PLANNER_SESSION
 
 SEEDS, STEPS = range(1, 13), 80
@@ -65,6 +66,8 @@ def _mirror(s: Step) -> list[LM.Event]:
             out.append({"kind": "hold" if e["value"] else "release", "name": "spend"})
         elif kind == "setting.set" and e["key"] == PLANNER_SESSION:
             out.append({"kind": "directs", "on": e["value"] == "direct"})
+        elif kind in CHANGES:
+            out.append({"kind": "intel", "by": e["actor"], "on": e.get("host") or TR.host_of(row or "")})
         elif kind in K.tagged(K.INTEL):
             at = row or e.get("found_on")
             out.append({"kind": "intel", "by": e["actor"], "lead": kind == "lead.add", **({"row": at} if at else {}),

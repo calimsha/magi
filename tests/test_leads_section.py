@@ -6,9 +6,13 @@ from fixtures.ledger_seed import (
     as_worker,
     attempt,
     audited,
+    cut,
     deadend,
     finding_event,
+    knobs,
+    lead_rows,
     mk,
+    on_a_line,
     provided,
     refused,
     row,
@@ -20,6 +24,7 @@ from fixtures.pod import MemoryPod
 from fixtures.projections import holds
 from fixtures.worker import helper_ctx, mcp_over, text_caller, worker_ctx
 
+from magi.mcp import tools_ledger as TL
 from magi.mcp.budget import ToolBudget
 from magi.state import facets as FC
 from magi.state import findings as F
@@ -110,7 +115,7 @@ def test_a_recorder_records_at_most_its_cap_of_leads_each_of_a_known_topic_and_a
     said = call("record_lead", **CLAIM, topic="query", name="quote in the search")
     assert "owed by h1" in said and F.lead_name(F.leads(s.state)[0]) == "Quote in the search"
     call("record_lead", claim="the backup share is readable to guests", saw="smbclient listed backup$", topic="service")
-    assert "2 leads" in call("record_lead", claim="the API takes a quote as well", topic="query",
+    assert "2 leads" in call("record_lead", claim="the API takes a quote as well", topic="query", apart=["F-001"],
                                           saw="a 500 on a quote in the API's user field")
     first = F.leads(s.state)[0]["id"]
     planner = {"kind": "lead.add", "claim": "the same query builder backs h2's search", "saw": f"read in {first}",
@@ -120,6 +125,49 @@ def test_a_recorder_records_at_most_its_cap_of_leads_each_of_a_known_topic_and_a
             match="the planner has recorded 1 leads for h2")
     lid = s.apply({**planner, "scope_item": "h9"}, actor="planner").split()[1]
     assert FC.owing(s.state, _lead(s, lid)) is None and len(F.leads(s.state)) == 4 and s.verify()
+
+
+def test_the_author_of_a_lead_reads_the_open_ones_of_its_topic_before_it_is_recorded_and_decides(tmp_path):
+    """The host's leads, whichever of its rows works them, and no answered one, no other host's and none of `other`."""
+    ctx = worker_ctx(tmp_path, "handler")
+    s = seed(ctx.store, "h2")
+    knobs(s, max_concurrent_handlers=8)
+    asked = [s.apply({"kind": "lead.add", "scope_item": si, "topic": topic, "claim": claim, "saw": "read by the operator"},
+                     actor="operator").split()[1]
+             for si, topic, claim in (("h1", "query", "the export joins its filter into the query"),
+                                      ("h2", "query", "h2's search takes a quote"), ("h1", "service", "the share is open to guests"),
+                                      ("h1", "query", "the old form takes a quote"),
+                                      *(("h1", "query", f"report {n} takes a quote\nin its sort key") for n in range(5)))]
+    _first, _far, _service, answered, *reports = asked
+    attempt(s, "h1", answered, "achieved", not_a_finding="the form is gone")
+    [at_work] = lead_rows(s, "h1", reports[-1])
+    spawn(s, at_work, worker_id="worker:w9")
+    call, had = text_caller(mcp_over(ctx, MemoryPod())), len(s.state["findings"])
+    said = call("record_lead", **CLAIM, topic="query")
+    assert not said.startswith("REFUSED") and "apart" in said and len(s.state["findings"]) == had
+    shown = [x for x in asked if x in said]
+    assert shown == reports and said.index(reports[-1]) < said.index(reports[0]) and "1 older" in said
+    assert on_a_line(said, reports[-1], at_work, "at work", "in its sort key") and on_a_line(said, reports[0], "your row")
+    assert "recorded" in call("record_lead", **CLAIM, topic="other") and len(s.state["findings"]) == had + 1
+    said = call("record_lead", **CLAIM, topic="query", apart=[reports[-1]])
+    assert "owed by h1" in said and len(s.state["findings"]) == had + 2 and s.verify()
+
+
+def test_on_a_repository_the_subject_of_a_lead_is_its_class_or_the_file_of_its_site(tmp_path):
+    s = mk(tmp_path)
+    parser, session = cut(s, "xml-parser", "auth-session")
+    spawn(s, parser, worker_id="worker:w1")
+    spawn(s, session, worker_id="worker:w2")
+    ids = [as_worker(s, {"kind": "lead.add", **x, "saw": "app/a.py:3 says so"}, by).split()[1] for by, x in (
+        ("worker:w2", {"claim": "a session outlives its logout", "site": "app/auth.py:logout"}),
+        ("worker:w1", {"claim": "the parser takes an entity", "site": "app/xml.py:load"}),
+        ("worker:w1", {"claim": "a claim at no place of the code"}))]
+
+    def alike(si: str, **ev: str) -> list[str]:
+        return [f["id"] for f in TL._same_subject(s, si, ev)]
+    assert alike(parser, for_class="auth-session") == [ids[0]] and alike(parser, site="app/auth.py:login") == [ids[0]]
+    assert alike(session, site="APP/xml.py:dump") == [ids[1]]
+    assert alike(parser) == alike(parser, for_class="injection") == alike(parser, site="app/auth.py:logout") == []
 
 
 SAID = {"kind": "message", "thread": "planner", "id": "a1b2c3d4", "chars": 40}

@@ -133,7 +133,7 @@ A test account you created is yours alone, with its sessions, until you give it 
 
 ### Fixtures and clean-up
 
-- **Register what you create, before you create it.** An object you are about to create on a target (an account, a
+- **Register what you create, or a state you change, before you do it.** An object you are about to create on a target (an account, a
   record, an uploaded file, a planted entry) is a fixture: call `record_fixture(what, where, removal)` first, one call
   per object, then create it. Give it a name nothing else on the target has; `removal` is the exact command or request
   that removes that one object by its own name or id. The reply names its id (`fx-N`), and from that call the fixture
@@ -145,7 +145,13 @@ A test account you created is yours alone, with its sessions, until you give it 
   `record_cred`, `test_account: true` and `fixture: "fx-N"`. What it is, where it is and how it is removed stay as registered: what you learn once
   it exists (the id the target gave it) goes in its note, `record_cleanup(id="fx-N", note=…)`. Creating it, and any
   later change to it, is a state change on that fixture: a `state-change-own` gate (the table above says how it is
-  asked). A fixture you end up not creating is recorded resolved, its note saying so.
+  asked). A fixture you end up not creating is recorded resolved, its note saying so. A state that others use is
+  registered before you change it too (a service you stop, a setting you switch, a listener you put in a service's place,
+  an application's configuration, a shared account), as the loose end it will be:
+  `record_cleanup(what, where, cleanup_kind="state-change", removal)`, `removal` the exact step that sets it back. It is
+  no fixture, so its gate stays `state-change`; one you end up not changing is recorded resolved. Where what you create
+  or change stands on another target than yours, `host` names that target: its sessions are told, as you are told of
+  theirs, and no row undoes another's.
 - **Change only what you registered.** An object you did not
   create and register is read, never changed, unless a `state-change` gate approved that change.
 - **A fixture built with a finding names the finding** (the `capability` gate of the table above). Only a finding the
@@ -439,7 +445,7 @@ scope, gate approval, assignment or tools.
 <!-- roles: handler -->
   A dead end is recorded with its objective, the failure signature that never changed, structural or transient and
   whether it generalizes (a structural one is a claim until another session confirms it, §9); a fixture before you
-  create it and any other loose end you left on the target (§2: what, where, how to remove it, whether you already
+  create it, a state others use before you change it and any other loose end you left on the target (§2: what, where, how to remove it, whether you already
   reverted and verified); a finding draft you finished. Tool output files are parsed for you with
   `ingest_file(path, format)`. When your job
   ends, its known-format output (nmap `-oX`, naabu `-json`, ffuf `-of json`, feroxbuster `--json -o`, katana
