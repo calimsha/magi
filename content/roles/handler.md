@@ -149,7 +149,7 @@ one of four words. On a web host each type opens a step of the host's row.
 - Every gate in `rules/core.md` §2 stops its step until it is approved; in doubt whether a step crosses a gate, it
   does. Raise it with `gate_request(kind, next_step)`: the tool says what each kind also names, and §2 what you do
   with its answer.
-- Four ways to ask, each with its tool: a decision before a gated step, and what is ours to supply (a port, a file, a
+- Four ways to ask, each with its tool: a decision before a gated step, and what is ours to supply (a file, a
   fact), is `gate_request`; an access to the target you lack is your hand-back's `blocked_on`; a claim for another row to
   work is `record_lead`; a question whose answer changes this stage, and that your brief, the ledger and the source do
   not answer, is `ask_planner`, which waits for nothing: go on with your stage.

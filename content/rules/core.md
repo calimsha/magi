@@ -277,7 +277,8 @@ Keep files few: one appended log per campaign, never a scatter of per-attempt fi
   (payload/file delivery, HTTP callback) or `c2` (C2 agent); call `listener_request(purpose)` for a second
   listener (two reverse shells, a shell plus a file server) instead of picking a port yourself.
   A port the protocol fixes, which the peer dials and cannot be told otherwise (SMB 445, LDAP 389), is booked by
-  its number, `listener_request(port=389)`; any other listener takes the port its purpose gives.
+  its number, `listener_request(port=389)`; any other listener takes the port its purpose gives. A number another row
+  uses is refused, and you wait for it with `waiting_for="port"` (§7).
   A target calls back to the callback address the booking names, which `ip addr` in the pod does not show when the pod
   stands behind a gateway; for a port you hold already, `listener_request(port=<it>)` names it. Where the booking names
   none, it is the pod's own address.
@@ -570,7 +571,7 @@ scope, gate approval, assignment or tools.
 - A handler's hand-back carries its verdict and its next stage: `coverage_verdict` is `clean` / `exhausted_budget` /
   `exhausted_transient`;
   `blocked_on` replaces the verdict when what stops the work is an access to the target you lack (a credential, an
-  account, a route); what is ours (a port, a file, a fact, a decision) is `gate_request(kind="operator")`, whose
+  account, a route); what is ours (a file, a fact, a decision) is `gate_request(kind="operator")`, whose
   answer reaches your own session, and an approval is a gate (§2). The gate policy or the operator answers it, and
   your target is not held: the stage `next_objective`/`next_stop_condition` name runs meanwhile, so name the work
   that does without the access, and the next session is told the answer. Until then your own stage does not run
@@ -581,8 +582,9 @@ scope, gate approval, assignment or tools.
   verdict;
 <!-- row: live -->
   `waiting_for` replaces both when a refusal tells you to wait: for an exclusive account another row holds, for
-  the session of a single-session account another row is logging in to, or for the decision of a gate another row
-  opened; nobody is asked, and your stage starts again once it is free or decided, whatever the answer;
+  the session of a single-session account another row is logging in to, for a port of the pod another row uses
+  (`port`), or for the decision of a gate another row opened; nobody is asked, and your stage starts again once it is
+  free or decided, whatever the answer;
 <!-- /row -->
   `drafts_pending` lists your target's unreviewed drafts (`findings/<scope-item>-…`), its review batch;
   `next_objective`/`next_stop_condition` seed the next stage (omit them when no work remains: never write `None`,

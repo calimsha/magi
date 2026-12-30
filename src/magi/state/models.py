@@ -391,8 +391,12 @@ class HandbackChoice(BaseModel):
     effect: Literal["go on", "set aside"]
 
 
-# what a row waits for a decision on: values another row's gate asks about, by the name of its subject (`gate_ask.py`)
-WaitingOn = Annotated[dict[Literal["burst", "build", "cred", "host"], Annotated[
+# what a hand-back may wait for, since the run itself frees it: a test account, a dead login session another row's turn
+# holds, the decision another row's gate waits for, or a port of the pod another row holds
+WaitFor = Literal["account", "session", "decision", "port"]
+# what a row waits for a decision on: values another row's gate asks about, by the name of its subject (`gate_ask.py`);
+# or under `port` the ports it waits for
+WaitingOn = Annotated[dict[Literal["burst", "build", "cred", "host", "port"], Annotated[
     list[Annotated[str, Field(min_length=1)]], Field(min_length=1)]], Field(min_length=1)]
 
 
@@ -418,9 +422,8 @@ class HandlerReturn(_Ev):
     notes: str | None = None                      # kept on the handler row until a later hand-back brings its own
     blocked_on: str | None = None                 # the access to the target the session lacks; with `choices`, a question
     choices: list[HandbackChoice] | None = Field(default=None, min_length=2, max_length=6)   # the choice blocked_on puts
-    # what the run itself frees: a test account, a dead login session another row's turn holds, or a decision another
-    # row's gate waits for (`waiting_on`). The row is not held and nobody is asked
-    waiting_for: Literal["account", "session", "decision"] | None = None
+    # the row is not held and nobody is asked. `waiting_on`: what the other row's gate asks about, or the ports
+    waiting_for: WaitFor | None = None
     waiting_on: WaitingOn | None = None
     waiting_accounts: int | None = Field(default=None, ge=1)    # stamped: how many accounts it waits for
     ending: str | None = None                     # a `runtime.ending.Ending`, as recorded
@@ -2760,7 +2763,7 @@ def parse_recorded(row: dict) -> Any:
 
 # The version this MAGI writes on each event: a new kind, field or value and a changed shape bump it, and an event above
 # it is refused on read
-EVENT_VERSION = 160
+EVENT_VERSION = 161
 # The oldest version this MAGI reads: a ledger with an event below it is refused at open, so no model or fold keeps a
 # shape that only an older one recorded (ADR-0006)
 EVENT_FLOOR = 156

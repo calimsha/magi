@@ -263,7 +263,7 @@ The last calls of a session, looked at for progress: did the ledger gain a findi
 The jobs and terminals a session started in the pod. Those of a row's handler pass to the row's next handler session and are ended when the row gives them up; those of any other worker end once its session is over and will not be resumed.
 
 **Listener**:
-A port of the pod booked by a worker to receive a connection back from a target.
+A port of the pod booked by a worker to receive a connection back from a target. One booked for its purpose stays with the row until the row gives up its pod work. One booked by its number, as SMB needs 445, goes back once no session of the row is at work and nothing listens on it, and a row that was refused it waits for it.
 
 **Reach**:
 What the pod can do toward a host: `direct` (a connection succeeded), `via <proxy>`, `unrouted` or `unknown`.

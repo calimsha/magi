@@ -241,7 +241,7 @@ class _Row:
 
     @cached_property
     def waited(self) -> bool:
-        """The last hand-back waited for an account, a session or another row's decision."""
+        """The last hand-back waited for an account, a session, a port or another row's decision."""
         return self.si in self.read.waits
 
     @cached_property

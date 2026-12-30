@@ -1593,6 +1593,13 @@ class ExecService:
                 return peers, who, took
             time.sleep(min(self.poll, max_seconds - took))
 
+    def listens_on(self, port: int) -> bool:
+        """Whether a process of the pod listens on TCP port `port`, by one look. ExecError when the pod did not tell."""
+        code, out, err = self.sh(_listen_sh(port))
+        if code != 0:
+            raise ExecError(f"look at port {port} failed: {err.strip()[-300:] or _exit_status(code)}")
+        return tcp_peers(out)[1] == "pod"
+
     def session_close(self, name: str, *, worker_id: str = "operator") -> None:
         self._check_owner(f"{SESSION_LOG_DIR}/{_safe(name)}.owner", f"session {name!r}", worker_id)
         self.sh(f"tmux kill-session -t {self.session_target(name)}")

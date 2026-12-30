@@ -221,7 +221,9 @@ A **fixture** is an object that a handler is about to create on its target, such
 
 ## A listener's port
 
-A handler books a port with `listener_request` before it listens on one. Behind a gateway (`pod.gateway`) a callback reaches the pod only once the gateway has taken the booking, so the tool waits until the gateway's state names the position of the booking in the ledger, ten seconds at most. The answer then ends with the callback address, the tunnel's while the VPN is up and the gateway's outer one otherwise, since the pod itself holds neither. A gateway that did not follow in time makes the call a refusal. The row keeps the port and may ask for it again, because only the coordinator's pass gives a port back.
+A handler books a port with `listener_request` before it listens on one. Behind a gateway (`pod.gateway`) a callback reaches the pod only once the gateway has taken the booking, so the tool waits until the gateway's state names the position of the booking in the ledger, ten seconds at most. The answer then ends with the callback address, the tunnel's while the VPN is up and the gateway's outer one otherwise, since the pod itself holds neither. A gateway that did not follow in time makes the call a refusal. The row keeps the port and may ask for it again, because only the coordinator gives a port back.
+
+A port that a protocol fixes is booked by its number. When another row holds it, the refusal tells the handler to hand back `waiting_for: port`, and the row's next stage starts with the port booked ([`stages.md`](stages.md#a-hand-back-that-waits-for-a-test-account-a-session-a-port-or-a-decision)). When a booking ends is told in [`sessions.md`](sessions.md#pod-work).
 
 *In the code:* `mcp/tools_ledger.py` (`LedgerTools.listener_request`), `state/listeners.py`, `exec/gateway.py` (`wait_applied`, `callback`).
 
@@ -416,7 +418,7 @@ A reporter writes a document with `write_deliverable`, under a name its assignme
 A hand-back that is refused records nothing, and the session can call again. The main reasons are these:
 
 - **It contradicts itself.** A coverage verdict, `blocked_on` and `waiting_for` exclude each other.
-- **It waits for nothing.** `waiting_for` is taken only when what it names can come: an account or a session that another row holds, or the decision of another row's gate.
+- **It waits for nothing.** `waiting_for` is taken only when what it names can come: an account or a session that another row holds, a port the session was refused and another row still holds, or the decision of another row's gate.
 - **Its row owes records.** A handler settles them first ([`stages.md`](stages.md#owed-records)). A handler that is blocked, that waits, or whose model refused the work is let through.
 - **A text that carries a decision is too long.** A cut could lose a condition at its end, so the session shortens it. A summary and the notes are cut instead, and the reply says so.
 - **A text holds a secret**, on an engagement that gates secrets.

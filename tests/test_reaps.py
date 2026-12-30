@@ -24,6 +24,7 @@ from fixtures.coordinator import (
     coordinator,
     handback,
     handler_script,
+    handler_tools,
     hold_handlers,
     hold_target,
     lab,
@@ -37,6 +38,7 @@ from fixtures.ledger_seed import private, ret, seed, spawn
 from fixtures.pod import FakeExec
 from fixtures.tuned import tuned
 from fixtures.wait import eventually, until
+from fixtures.worker import context_of, mcp_over, text_caller
 
 from magi.coordinator import driver as DV
 from magi.coordinator import loop as L
@@ -44,7 +46,7 @@ from magi.coordinator import preflight as PF
 from magi.coordinator import reconcile as R
 from magi.coordinator.commands import append_command
 from magi.exec import side as SD
-from magi.exec.service import REAP_LEFT
+from magi.exec.service import REAP_LEFT, ExecError
 from magi.runtime.ending import Limiter
 from magi.state import EventStore
 
@@ -253,6 +255,67 @@ def test_a_row_held_or_set_aside_keeps_its_shell_through_a_restart_and_a_cancell
     assert (worker in after.work) is kept and not calls_of(rt, "handler")
     with EventStore(d) as s:
         assert {x["handler"] for x in s.state["listeners"]} == ({SI, OTHER} if kept else {OTHER})
+
+
+def _booked_by_number(s: EventStore, si: str) -> None:
+    """A session of `si` that books 445 with its tool and ends."""
+    spawn(s, si, worker_id="worker:handler-n")
+    use = text_caller(mcp_over(context_of(s.dir, "handler", "handler-n", store=s, scope_item=si)))
+    assert "booked for " + si in use("listener_request", port=445)
+    ret(s, si, summary="mapped", ending="handback")
+
+
+@pytest.mark.parametrize(("left", "freed"), [
+    ("nothing", True), ("a relay", False), ("no answer", False), ("a relay, the row cancelled", True)])
+def test_a_port_booked_by_its_number_is_free_once_its_row_has_no_session_and_nothing_listens_on_it(tmp_path, left, freed):
+    """The row stays open with no session, one handler running at a time, while another row's session asks for the port.
+    What still listens keeps it, for a late callback must not reach the row that books it next."""
+    d = lab(tmp_path, hosts=(SI, OTHER), pod={"vpn": "lab.ovpn"}, budgets={"max_concurrent_handlers": 1})
+    with private(d) as s:
+        seed(s, SI, OTHER)
+        _booked_by_number(s, SI)
+        spawn(s, OTHER, worker_id="worker:handler-o")
+        ret(s, OTHER, summary="mapped", ending="handback")
+    on_row(d, "prioritise", OTHER)
+    looks, pod, rt = list[int](), FakeExec({}), FakeRuntime(handler_script(ONGOING)[0])
+
+    def listens_on(port: int) -> bool:
+        looks.append(port)
+        if left == "no answer":
+            raise ExecError("pod container exegol-e not found")
+        return left != "nothing"
+    pod.listens_on = listens_on                                    # type: ignore[method-assign]
+    hold_handlers(rt)
+
+    async def drive() -> str:
+        c = coordinator(d, rt, pod=pod, wait_for_operator=False)
+        run = await run_until(c, lambda: calls_of(rt, "handler") and looks and not c.looking)
+        try:
+            [call] = calls_of(rt, "handler")
+            assert call["scope_item"] == OTHER
+            if "cancelled" in left:
+                on_row(d, "cancel", SI)
+                await eventually(lambda: _log(d, "listener.release"))
+            await asyncio.sleep(0.1)
+            assert looks == [445]                                  # no row waits for it: not at every pass
+            return await handler_tools(c, call)("listener_request", port=445)
+        finally:
+            run.cancel()
+            await asyncio.gather(run, return_exceptions=True)
+    said = asyncio.run(drive())
+    assert ("booked for " + OTHER in said) is freed and (f"{SI} holds port 445" in said) is not freed, said
+
+
+@pytest.mark.parametrize("word", ["hold", "defer"])
+def test_a_row_held_or_set_aside_gives_back_a_port_booked_by_its_number_and_keeps_one_of_a_pool(tmp_path, word):
+    d = lab(tmp_path, hosts=(SI, OTHER), pod={"vpn": "lab.ovpn"})
+    with private(d) as s:
+        seed(s, SI, OTHER)
+        _booked_by_number(s, SI)
+        s.apply({"kind": "listener.alloc", "port": 443, "handler": SI, "purpose": "shell"})
+    on_row(d, word)
+    run_coordinator(coordinator(d, FakeRuntime(handler_script(CLEAN)[0]), pod=FakeExec(dict(DELIV)), wait_for_operator=False))
+    assert [e["port"] for e in _log(d, "listener.release")] == [445]
 
 
 T_IN = datetime(2026, 10, 10, 9, 0, tzinfo=UTC)

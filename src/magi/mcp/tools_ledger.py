@@ -1410,8 +1410,11 @@ class LedgerTools(Bodies):
         `port` books that TCP port by its number, for a protocol that fixes it (SMB 445, LDAP 389). A number is refused
         when another target holds it, when the pod does not publish it and receives only on the ports it publishes, or
         when intrusion detection flags it by its number (4444). Returns the port, the ports you hold and, for a pod behind
-        a gateway, the callback address, also for a port you hold already. Bookings are released once your row closes with
-        a verdict or the operator cancels it, and its pod work, your listeners with it, is reaped."""
+        a gateway, the callback address, also for a port you hold already. When another target holds the number, hand back
+        with waiting_for="port" once nothing else is left to do; your next stage then starts with it booked. A booking by
+        `purpose` stays with your row until it closes with a verdict or the operator cancels it. One by its number also
+        goes back while no session of your row or of its helpers runs and nothing in the pod listens on it, a park
+        included: a later session books it again before it binds it, and a relay left listening keeps it."""
         si, published = self.ctx.scope_item, self.ctx.listener_published
         if self.ctx.role != "handler" or not si:
             raise ToolRefused(f"listener_request books for a handler's own target; role {self.ctx.role} holds no "
@@ -1423,7 +1426,8 @@ class LedgerTools(Bodies):
             if port in held:
                 at = self._taken(port, self.st.state["last_seq"])
                 return f"listener port {port} is already booked for {si}; ports you hold: {', '.join(map(str, held))}{at}"
-            if why := L.number_refusal(self.st.state, port, published):
+            if why := L.number_refusal(st := self.st.state, port, published):
+                self.ctx.refused_ports |= L.taken(st, si, [port]).keys()
                 raise ToolRefused(why)
         elif purpose not in L.PURPOSES:
             raise ToolRefused(f"purpose must be one of {', '.join(L.PURPOSES)}")

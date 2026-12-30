@@ -979,7 +979,7 @@ def _decide_access(c: Coordinator, g: dict) -> Effect:
         return Effect(reached(c, g) if g["status"] == "approved" else ())
     return Effect(told=True, outcome="The access is there." if g["status"] == "approved" else (
         "Not provided: a missing credential, account or access is the target's to yield. Record what would open it as "
-        "a lead and work on. What is ours (a port, a file, a fact, a decision) is asked with "
+        "a lead and work on. What is ours (a file, a fact, a decision) is asked with "
         'gate_request(kind="operator").'))
 
 

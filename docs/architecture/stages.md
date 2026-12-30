@@ -198,19 +198,22 @@ A scout has no stage to go back to, so its `blocked_on` holds the row behind a `
 
 *In the code:* `state/fold/gates.py`, `state/gate_ask.py` (`blocked_ask`), `coordinator/owed.py` (`_Row.answer`), `coordinator/gate_kinds.py` (`target_block_gate`), `coordinator/seeding.py`.
 
-## A hand-back that waits for a test account, a session or a decision
+## A hand-back that waits for a test account, a session, a port or a decision
 
 A hand-back can also say with `waiting_for` that it waits for something the run itself will free:
 
 - `account`: a test account that another row holds;
 - `session`: the recorded login session of an account that allows only one;
+- `port`: a port of the pod that the session was refused by its number, because another row holds it;
 - `decision`: the answer to a gate of another row that also concerns this one.
 
 The row then starts nothing of its own until that is there, and goes on with the stage the hand-back named, or the same one. Such a hand-back carries no verdict, ends no stage as spent and counts as no lack of progress, but its session does count toward the spawn budget. A waiting hand-back is refused when there is nothing to wait for.
 
+A row that waited for a port starts with the port booked for it, in the same write as its start. Of several rows that wait for one, the row that waited longest is tried first. In the meantime, a session that is already running may book a freed port before them.
+
 If a session ends without a hand-back while a gate of another row is pending on what it was refused, the harness records the wait for it.
 
-*In the code:* `mcp/handback.py`, `state/leases.py` (`waiting`, `unmet`), `state/gate_ask.py`, `runtime/turnloop.py`.
+*In the code:* `mcp/handback.py`, `state/leases.py` (`waiting`, `unmet`), `state/allocation.py` (`rank`), `coordinator/stages.py` (`account_leases`), `state/gate_ask.py`, `runtime/turnloop.py`.
 
 ## A stage kept for a live target
 

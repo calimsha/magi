@@ -68,9 +68,29 @@ def test_a_port_booked_by_number_is_the_callers_with_no_purpose_and_no_other_row
     assert "ports you hold: 389, 443" in tool_text(call("listener_request", port=389))       # its own, asked again
     assert "ports you hold: 389, 443" in tool_text(call("listener_request", port=443))       # one its purpose booked
     refused = refused_text(call("listener_request", port=445))
-    assert "445" in refused and "h2" in refused and "pivot" in refused
+    assert "445" in refused and "h2" in refused and "pivot" in refused and 'waiting_for="port"' in refused
     assert "different port" not in refused
     assert _booked(st) == bookings
+
+
+def test_a_hand_back_waits_for_a_port_only_while_another_row_holds_one_the_session_was_refused(tmp_path):
+    """One it never asked for, or one free since, is refused with the call that books it; nothing is handed back."""
+    ctx = worker_ctx(tmp_path, "handler")
+    st = ctx.store
+    seed(st, "h2")
+    st.apply({"kind": "listener.alloc", "port": 445, "handler": "h2"})
+    call = caller(mcp_over(ctx))
+
+    def waits(**beside) -> str:
+        return refused_text(call("handback", summary="no relay yet", waiting_for="port", **beside))
+    assert "listener_request(port=" in waits()                                              # not refused it yet
+    refused_text(call("listener_request", port=445))
+    assert "exclude each other" in waits(blocked_on="port 445")
+    st.apply({"kind": "listener.release", "port": 445})
+    assert "listener_request(port=" in waits() and ctx.handbacks == []
+    st.apply({"kind": "listener.alloc", "port": 445, "handler": "h2"})
+    tool_text(call("handback", summary="no relay yet", waiting_for="port"))
+    assert [(h["waiting_for"], h["waiting_on"]) for h in ctx.handbacks] == [("port", {"port": ["445"]})]
 
 
 def test_a_listener_request_takes_a_purpose_or_a_bookable_number_never_both(tmp_path):

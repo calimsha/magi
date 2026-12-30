@@ -78,6 +78,7 @@ from magi.state import tracks as TR
 from magi.state.fold.control import recorded_settings
 from magi.state.fold.gates import opens
 from magi.state.listeners import pools_from, restricted_to
+from magi.state.listeners import taken as taken_ports
 from magi.state.modes import MODES, Contact, UnknownHostsPolicy, undeclared, withdrawn
 
 from . import (
@@ -304,6 +305,7 @@ class WorkerContext:
     gate_answer: Callable[[tuple[str, str], str], GateAnswer | None] | None = None
     # what each gate of another row that the session was told to wait for asks about (`waits_for`)
     waited: list[dict[str, list[str]]] = field(default_factory=list)
+    refused_ports: set[int] = field(default_factory=set)         # the ports the session was refused as another row's
     handbacks: list[dict] = field(default_factory=list)
     wrapping_up: bool = False                                    # the turn is the session's wrap-up turn
     wrapup_cut: set[str] = field(default_factory=set)            # hand-back slots cut at their limit in that turn
@@ -473,6 +475,11 @@ class WorkerContext:
     def waits_on(self) -> dict[str, list[str]]:
         """What a hand-back that waits for another row's decision records it waits on."""
         return GA.merged(part for _, part in self.waits())
+
+    def waits_on_ports(self) -> dict[str, list[str]]:
+        """What a hand-back that waits for a port records it waits on: the refused ports that another row holds now."""
+        taken = taken_ports(self.store.state, self.scope_item or "", sorted(self.refused_ports))
+        return {"port": [str(p) for p in taken]} if taken else {}
 
     def note(self, got: GateAnswer) -> None:
         """End the call's result with `got`, an approval that let the call go on."""

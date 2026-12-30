@@ -122,11 +122,13 @@ The work is charged only for limits the model reached by its own conduct. A limi
 
 Jobs and terminal sessions that a handler starts in the pod outlive its session. The row's next handler session takes over those that still run, before its first prompt, and is told what it now owns.
 
-They are ended when the row gives them up: when it is closed with a verdict, when the operator cancels it, or when the rules-of-engagement window cut its session. A row that is only held or set aside keeps them. A stop of the run and close-out end the pod work of every row, and the start of a run ends what no row keeps any more.
+They are ended when the row gives them up: when it is closed with a verdict, when the operator cancels it, or when the rules-of-engagement window cut its session. A row that is only held or set aside keeps them, with the listeners it booked by purpose. A stop of the run and close-out end the pod work of every row, and the start of a run ends what no row keeps any more.
 
 Ending a job may fail. The coordinator tries again at each pass, ten times, and then every half hour. The listener ports of a closed or cancelled row go back to the pool only once nothing of its pod work is left. One case stays open: a process that detached from its job is not seen, so it can still listen on a port that has been given back.
 
-*In the code:* `coordinator/reconcile.py` (`given_up`), `coordinator/loop.py` (`Coordinator.reap_left`, `reap_start`), `exec/service.py` (`take_over`), `state/listeners.py`.
+A port booked by its number, such as SMB 445, exists once in a pod, so it goes back earlier: once no session of its row or of the row's helpers is at work and nothing in the pod listens on it, whether the row is open, held or set aside. A relay or a shell left listening keeps it. The coordinator asks the pod for its sockets beside the pass, once after the row's last session has ended, and then every 30 seconds for as long as another row waits for the port. A pod that cannot be asked frees nothing. A resumed session of the row is told which ports it still holds. When a port has gone back while its old target still answers a coercion, that answer can reach the row that books the port next.
+
+*In the code:* `coordinator/reconcile.py` (`given_up`), `coordinator/loop.py` (`Coordinator.reap_left`, `reap_start`), `coordinator/stages.py` (`sweep_ports`), `exec/service.py` (`take_over`, `listens_on`), `state/listeners.py`.
 
 ## The chain walk
 
