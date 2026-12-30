@@ -444,7 +444,7 @@ A kind of record the users of an application create, such as an invoice or a tic
 _Avoid_: object (one such record)
 
 **Chain link**:
-One step of the attack path, from one asset, account or level of access to another, backed by a finding and naming the technique and any credential used. Its *link status* is `hypothesis`, `confirmed` or `failed`; while its finding awaits review the link is *waiting*, outside the path until acceptance. One that leads to a state no other reached gives *new rights*, with which its session looks for the goals that are unmet.
+One step of the attack path, from one asset, account or level of access to another, with the technique, the finding that makes it where one does, and the credential if one was used. Its *link status* is `hypothesis`, `confirmed` or `failed`; while a finding it names awaits review the link is *waiting*, outside the path until acceptance. One that leads to a state no other reached gives *new rights*, with which its session looks for the goals that are unmet.
 _Avoid_: hop (a session's move to another binding)
 
 **Helper booking**:
@@ -753,7 +753,7 @@ The account a tool ran as, such as `guest` for a listing of shares, read from it
 How the harness decides whether a command may go out: [`docs/architecture/scope.md`](docs/architecture/scope.md).
 
 **Scope check**:
-The check of a worker's command before it runs. It reads the destinations the command names. One the scope excludes is refused, and one it does not hold is left to the unknown-host policy.
+The check of a worker's command before it runs. It reads the destinations the command names. One the scope excludes is refused, and one it does not hold is left to the unknown-host policy, but for an address kept for examples, which belongs to nobody.
 
 **Walk**:
 The one reading of a command line that every check asks: its words, its commands, and the programs and scripts inside them.
@@ -856,7 +856,7 @@ A command that sends 100 requests or more to one host with no pause, or 10 that 
 A command that deletes things it does not name one by one, anywhere but among the pod's own working files. It waits for the operator in every mode, unless `roe.refused` rules it out.
 
 **Brute-force guard**:
-The guard that keeps guessing passwords for last, and refuses to crack any until the operator approved it.
+The guard that keeps guessing passwords for last, and refuses to crack any until the operator approved it, at a gate or by a word list his brief names.
 
 **Manual control**:
 The operator's own terminal or desktop in the pod while a run is live. What he types there passes no check.

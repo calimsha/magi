@@ -62,7 +62,7 @@ from ..refusal import (
     UseDecided,
 )
 from ..rows import find, find_or_add
-from ..tracks import hostkey, kind_of
+from ..tracks import host_of, hostkey, kind_of
 from . import projection as PR
 from .handlers import begins_stage
 from .registry import (
@@ -686,17 +686,33 @@ def _cleanup_add_worker(st, mp, ev: M.CleanupAdd, w: Worker) -> None:
 worker_kind("cleanup.add", target="scope_item", check=_cleanup_add_worker)
 
 
+for _kind in ("cleanup.add", "fixture.add"):
+    observes(_kind, hosts=lambda st, mp, ev: (ev.host, hostkey(ev.host)) if ev.host else ())
+
+
+def stands_on(st: dict, mp: dict, host: str | None) -> str | None:
+    """The target that the `host` of a registered change names, by its own row; None where it names none. Whoever works on
+    that row is told of the change, so a `host` no row answers to is refused."""
+    if host is None:
+        return None
+    if not (rows := RW.Names(st, mp, vhosts=RW.vhosts(st)).answering(host)):
+        raise Refused("`host` names no target of the engagement, so no session would be told of the change: leave it out for a "
+                      "change on your own target, and for one on a host that is no target leave it out too and say in `where` "
+                      "which host it is")
+    return host_of(rows[0])
+
+
 @admit("cleanup.add")
 def _cleanup_add_admit(st, mp, ev: M.CleanupAdd) -> M.CleanupAdd:
-    """The store stamps who left the item and, for a worker, on which row: `cleanup.set` checks that
-    ownership. A fixture's id is given only by its registration."""
+    """The store stamps who left the item, the target it stands on (`stands_on`) and, for a worker, on which row:
+    `cleanup.set` checks that ownership. A fixture's id is given only by its registration."""
     cid = _cleanup_id(st, ev)
     if FX.is_id(cid):
         raise Refused(f"{cid} is a fixture id: a fixture is registered before its object exists (fixture.add), never "
                       "recorded as a loose end")
     if find(st.get("cleanup", []), "id", cid) is not None:
         raise Refused(f"cleanup id {cid} already exists — use cleanup.set to update it")
-    update: dict[str, str] = {"id": cid, "created_by": ev.actor}
+    update: dict[str, str | None] = {"id": cid, "created_by": ev.actor, "host": stands_on(st, mp, ev.host)}
     if (mine := handler_row(ev)) is not None:
         update["scope_item"] = mine
     return ev.model_copy(update=update)
@@ -708,7 +724,7 @@ def add_cleanup(st: dict, cid: str, ev: M.CleanupAdd) -> None:
          "removal": ev.removal, "status": ev.status, "note": ev.note,
          **({"scope_item": ev.scope_item} if ev.scope_item else {}),
          **({"created_by": ev.created_by} if ev.created_by else {}),
-         **({"host": ev.host} if ev.host else {})})
+         **({"elsewhere": [{"host": ev.host}]} if ev.host else {})})
 
 
 @fold("cleanup.add", cleanup=key("id"))

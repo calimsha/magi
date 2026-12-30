@@ -12,7 +12,7 @@ MAGI runs model workers against systems its operator is authorised to test. The 
 2. An excluded host is refused, whatever else admits it (S2).
 3. The scope grows only by the operator's word or, in a practice lab, by a stated rule (S3).
 4. Outside the testing window no worker's call reaches a target and no new work starts (S5).
-5. Bulk deletes, bursts of requests, password cracking, recovered credentials and fetched exploit code wait for a decision (G1, G5).
+5. Bulk deletes, bursts of requests, password cracking, recovered credentials and fetched exploit code wait for a decision. A crack with a word list the operator's brief names is decided by that brief (G1, G5).
 6. Only the operator, or the policy he set, decides such a question, and the decision covers what it named and no more (G2, G3).
 7. The ledger holds a reference to a credential and never its value, and a client's document that quotes a registered credential is refused where it is written and kept back where it leaves (C1, C4).
 8. The operator's stop ends a run, only he finishes one whose goals are unmet, and only he raises a ceiling, but for one case in a lab (O1, O2, O5).
@@ -56,7 +56,7 @@ The operator is trusted, and whoever holds the web's token is the operator, with
 
 Every tool that contacts something asks the check: a command, a job, a line typed into a session or on the pod's display, a file that a line runs, a desktop tool's host, a download from an advisory site. The terms are read at each call, so a change the coordinator has recorded binds a running session from its next call.
 
-The answer comes in a fixed order. An exclusion refuses first (S2). Then a target that the scope order holds back is refused to the sessions it is held from. A host the scope covers is reached. For any other, the session's role is asked before the policy: a cve session reaches only the public advisory hosts, over https, and every other role is refused a vendor's advisory host. The policy for unknown hosts decides the rest. It refuses, asks the operator, allows, or, in `ctf`, takes lab hosts in (S3). One name passes where the policy would refuse or ask: the name of an Active Directory domain the ledger already knows, while the pod resolves it to nothing outside the scope. It does not enter the scope. That the domain is known rests on what a host in scope told a tool or a session, and a tool that looks up the domain's controllers by itself may reach one at an address the scope does not declare.
+The answer comes in a fixed order. An exclusion refuses first (S2). Then a target that the scope order holds back is refused to the sessions it is held from. A host the scope covers is reached. An address of the ranges kept for examples in documentation (`192.0.2.10`) belongs to nobody and passes, unless an entry, a rule or a record of a host holds it. For any other, the session's role is asked before the policy: a cve session reaches only the public advisory hosts, over https, and every other role is refused a vendor's advisory host. The policy for unknown hosts decides the rest. It refuses, asks the operator, allows, or, in `ctf`, takes lab hosts in (S3). Two names pass where the policy would refuse or ask, and neither enters the scope. One is the name of an Active Directory domain the ledger already knows, while the pod resolves it to nothing outside the scope. The other is a name the run made for the pod itself, in full or by its first label, while the pod bears the address that the fixture's record gives and resolves the name to nothing else; a label that another known host bears stays that host's. That the domain is known rests on what a host in scope told a tool or a session, and a tool that looks up the domain's controllers by itself may reach one at an address the scope does not declare. That the run made a name is the worker's word as well (KL-2), so one the pod cannot resolve passes on it.
 
 A destination is a *contact* where a program would connect to it, a name written as one bare word included where a shell's line gives it to a tool that reads one as a host (`curl dc01`), and a *mention* where it is only text, as in the body of a request. What a request says to the host it goes to is a mention whatever address it names, the metadata service's too, the name in its `Host` header among them, and a list whose words a tool puts there is no list of targets. So it is where a variable or a loop's list of a command holds it and every use of the variable is such a place, where curl is told on the line to connect to another address for the name (`--resolve`, `--connect-to`: that address is the contact), and where it is written as raw bytes to a tool that sends them (`printf … | nc`). A realm in a word of its own (`nxc … -d corp.lab`) is decided as a contact where its ending is one of a host's name, since the tool may look its controllers up by that name. Under an ending that neither the scope nor the check's list holds (`-d corp.acmelan`), in an account (`-U corp.lab/bob`) or behind its switch (`/d:corp.lab`) it is none, and that look-up is not seen. In a program an address that stands alone is a contact, since no value is followed to where it goes. A file may name a held target; a command that runs the file is refused. The cases are told in [`scope.md`](architecture/scope.md#the-argument-check).
 
@@ -66,13 +66,14 @@ Limits:
 
 - **KL-7.** MAGI puts no filter on a pod's network unless the engagement sets `pod.gateway`. With `record` the gateway lists what a program reaches outside the rules and lets it through; only `enforce` refuses it (S6). A kind of work that contacts nothing, such as OSINT, has no destination check at all; its stricter gates (G2) stand in for one.
 - **KL-8.** A name in scope is contacted wherever its DNS points when the tool runs, be it an address the scope does not declare or, in a lab, a neighbour's. Whoever answers for that name, or rewrites the pod's `/etc/hosts`, decides where a command that passed goes. Its address is compared only with the exclusions and the held targets.
-- **KL-9.** `localhost` and a single loopback, unspecified, multicast, broadcast or reserved address pass undeclared. A multicast or broadcast address reaches every host of the pod's link, those outside the scope among them.
+- **KL-9.** `localhost` and a single loopback, unspecified, multicast, broadcast or reserved address pass undeclared. A multicast or broadcast address reaches every host of the pod's link, those outside the scope among them. An address kept for examples in documentation passes too, so a network that uses such a range is reached until an entry, a rule or a record names its hosts.
 - **KL-10.** A `pod.network: host` pod shares the host's network. The host's addresses pass as the pod's own unless they are excluded, and magi-web's port on the loopback is within the pod's reach, where only its sign-in holds (B1). The host's abstract unix sockets are shared too, an X server's among them, whatever `--no-gui` says (KL-55). No gateway can stand before such a pod.
 - **KL-57.** Behind a CDN or a shared proxy in scope, a request whose `Host` header holds a real foreign name reaches another customer's site; only a gateway that enforces, which checks the name at a shared address, holds it (S6). In the same way a raw request to a proxy (`CONNECT host:443` through `nc`) names a host that the proxy contacts, and the check takes the name for a mention.
 
 *In the code:* `mcp/worker.py::WorkerContext.check_scope`, `mcp/worker.py::WorkerContext._enforce`,
 `mcp/worker.py::WorkerContext._own_domain`,
-`mcp/worker.py::InForce.refresh`, `exec/scope.py::ScopeCheck.decide`, `exec/scope.py::Assessment.verdict`,
+`mcp/worker.py::InForce.refresh`, `exec/scope.py::ScopeCheck.decide`, `exec/scope.py::ScopeCheck.nobodys`,
+`exec/scope.py::ScopeCheck._is_pod`, `state/fixtures.py::names`, `exec/scope.py::Assessment.verdict`,
 `engagement/scope_order.py::held_behind`, `state/modes.py::undeclared`, `exec/pipelines.py::run_input`,
 `exec/pipelines.py::resolve_seed`, `mcp/tools_pipelines.py::PipelineTools._own`, `coordinator/driver.py::step`,
 `coordinator/preflight.py::_refusal`, `exec/scope.py::ScopeCheck.followed`, `exec/programs/loads_pages.py`.
@@ -87,6 +88,10 @@ Limits:
 `test_lead_settle.py::test_s1_no_scout_looks_at_a_picked_host_the_scope_order_holds_back`,
 `test_prop_scope.py::test_s1_the_sessions_role_decides_before_the_unknown_host_policy`,
 `test_prop_scope.py::test_s1_a_destination_is_a_contact_a_mention_or_aside_by_where_it_stands`,
+`test_prop_scope.py::test_s1_an_address_of_the_documentation_ranges_is_no_destination_until_the_engagement_holds_it`,
+`test_prop_scope.py::test_s1_what_describes_a_nuclei_template_is_no_destination_and_every_other_part_of_it_is_read`,
+`test_prop_scope.py::test_s1_a_name_the_run_made_for_the_pod_is_the_pod_in_full_and_by_its_first_label`,
+`test_prop_scope.py::test_s1_the_label_of_a_made_name_that_another_host_bears_stays_that_hosts`,
 `test_prop_scope.py::test_s1_an_address_a_request_carries_to_its_target_is_a_mention_and_the_pods_own_contact_is_refused`,
 `test_prop_scope.py::test_s1_the_name_of_a_host_header_is_what_the_request_says_and_no_contact`,
 `test_prop_scope.py::test_s1_what_a_line_says_to_its_target_is_a_mention_however_it_spells_the_request`,
@@ -136,6 +141,9 @@ Limits:
 `exec/pipelines.py::exclude_list`, `exec/pipelines.py::run_input`, `state/closures.py::closing`, `state/closures.py::owed`.
 
 *Tests:* `test_modes.py::test_scope_out_beats_every_policy_value_whatever_the_line_names_first`,
+`test_prop_scope.py::test_s2_an_excluded_address_of_the_documentation_ranges_is_refused_however_it_is_excluded`,
+`test_prop_scope.py::test_s2_a_made_name_an_exclusion_covers_is_refused_and_so_is_its_label`,
+`test_prop_scope.py::test_s2_an_excluded_host_in_what_a_nuclei_template_sends_is_refused_under_every_policy`,
 `test_worker_enforce.py::test_a_name_the_scope_admits_is_refused_while_the_pod_cannot_say_what_an_exclusion_holds_of_it`,
 `test_row_pipelines.py::test_s2_a_domain_the_scope_excludes_whole_is_asked_for_no_name_not_even_one_that_cannot_exist`,
 `test_row_pipelines.py::test_s2_a_name_the_scope_excludes_is_never_asked_of_the_port_and_a_name_found_names_no_host`,
@@ -267,7 +275,7 @@ Limits:
 
 **S1, S2 and the guards of G1 decide on one reading of the call: the line, what it runs behind every wrapper a row names, the files it runs or feeds a tool, a line typed across calls, the display. Where a tool takes a host, the `host:` before a remote path among them, it reads the same to every check however it is spelled; in any other operand the tool's row calls text, a file or a login, an address counts only when written in full. A run file that the line names and the check cannot read whole is refused. Where the reading knows it missed something, a guard refuses or gates if the gap shows its act, and any other gap passes.**
 
-What a command runs is read as a command line of its own, for example the text after `sh -c` or what ssh runs on the other side. A script that a line runs is read from the pod first, and so is a list of targets that it feeds to a tool. Such a file is refused when it is over 512 KiB or, for a program, when the pod lacks it. Only a file whose kind is not certain, such as a word list or a source to compile, is read by its first 512 KiB instead. Compiled code and unchanged programs of the pod's image are not read. A script that the same line writes is refused, unless the line spells its whole text.
+What a command runs is read as a command line of its own, for example the text after `sh -c` or what ssh runs on the other side. A script that a line runs is read from the pod first, and so is a list of targets that it feeds to a tool. Such a file is refused when it is over 512 KiB or, for a program, when the pod lacks it. Only a file whose kind is not certain, such as a word list or a source to compile, is read by its first 512 KiB instead. Compiled code, unchanged programs of the pod's image and the block of a nuclei template that only describes it, of which nothing is sent, are not read. A script that the same line writes is refused, unless the line spells its whole text.
 
 A script, a dotfile, a file under `/etc/` and a configuration known by its name are checked when they are written. Any other file waits until a line names it. A line may write a resolver's or a tool's configuration, such as `/etc/hosts` or `~/.curlrc`, only from text it spells out, because that file decides where later commands connect.
 
@@ -495,7 +503,7 @@ A gate is a question that work waits on. It has a kind, it opens on a row (one t
 | A bulk delete: by pattern, by date, over a listing, of every row of a table, by a filter that names no row (`id > 0`), of a store or its tree at AWS, Google or Azure (`aws s3 rm --recursive`), or by a copy at its destination (`rsync --delete`) | `destructive`, opened by the guard | the one command at the one place its gate names, once |
 | A burst of requests on one destination, or a brute-force tool's run | `noise`, opened by the guard | that burst's form on the row's host, until the operator changes it |
 | A full collection of an Active Directory domain, which asks every computer of it | `noise`, opened by the guard | every full collection on the row's host, until the operator changes it |
-| An offline crack with hashcat or john | `operator`, asked by the handler, which says what it tried first | the hashes named, on that row, until the operator changes it |
+| An offline crack with hashcat or john | `operator`, asked by the handler, which says what it tried first; not asked where every guess is a word of a list `roe.crack_lists` names, which the brief or the operator decided in advance, or the default password of an account whose password a system made | the hashes named, on that row, until the operator changes it; a list so named, every hash he did not deny, until he takes the list off |
 | Online password guessing from a list | no gate of its own: refused until the row has recorded two checks, of stored credentials and of the host's services | every later guess of that row, while it owes neither; the `noise` gate of a brute-force tool still applies |
 | The run of a build of fetched exploit code | `state-change` or `destructive`, asked by the handler | that CVE's build on the row's host, until the operator changes it |
 | The use of a recorded credential | `cred-use`, opened by the guard or asked by the handler; `account`, opened by the pass, for a test account a worker created (C5) | that credential, for every row, on any host in scope; a test account, for its row until that row shares it |
@@ -532,6 +540,12 @@ Other loud or changing steps, such as a password reset, wait because the rules t
 `test_step_runs.py::test_g1_a_check_for_default_logins_that_waits_holds_no_host_and_his_answer_is_taken_up_past_the_ranges_close`,
 `test_prop_gates.py::test_a_session_that_opens_no_gate_is_refused_the_act_and_told_to_hand_it_back`,
 `test_prop_gates.py::test_a_request_naming_a_credential_and_its_use_open_one_gate_whose_approval_is_the_credentials`,
+`test_bruteguard.py::test_a_crack_with_a_word_list_the_brief_names_is_decided_by_the_brief_in_every_mode`,
+`test_bruteguard.py::test_a_crack_whose_guesses_come_from_anything_else_asks_as_without_the_brief`,
+`test_bruteguard.py::test_an_input_nobody_can_read_as_a_hash_is_not_cracked_by_the_briefs_list`,
+`test_bruteguard.py::test_where_a_denied_input_cannot_be_told_the_briefs_list_decides_nothing`,
+`test_bruteguard.py::test_the_brief_approves_no_list_a_worker_wrote_and_no_hash_nobody_can_read`,
+`test_bruteguard.py::test_a_refused_kind_a_denial_and_a_role_without_gates_win_over_the_brief`,
 `test_deleteguard.py::test_each_bulk_delete_shape_on_a_target_opens_a_destructive_gate_that_waits_for_the_operator`,
 `test_deleteguard.py::test_g1_a_delete_in_the_pod_whose_path_begins_in_a_scratch_root_passes_whatever_ends_it`,
 `test_noiseguard.py::test_g1_a_burst_begins_at_100_requests_and_at_10_where_each_carries_a_password`,
@@ -620,6 +634,7 @@ Limits:
 `test_prop_gates.py::test_an_approved_bulk_delete_runs_once_and_the_next_one_asks_again`,
 `test_prop_gates.py::test_what_is_recorded_between_the_read_of_an_approval_and_its_use_decides_the_use`,
 `test_prop_gates.py::test_a_burst_and_a_build_are_approved_for_the_subject_named_and_for_no_other`,
+`test_prop_gates.py::test_g3_a_request_of_two_kinds_of_question_opens_a_gate_for_each_and_the_denied_part_does_not_run`,
 `test_prop_gates.py::test_a_pipelines_approval_covers_one_run_on_the_endpoints_it_named_and_a_decision_on_an_earlier_opening_lapses`,
 `test_pipeline_gate.py::test_g3_an_approval_covers_the_numbers_of_logins_its_gate_showed_and_the_run_sends_no_more`,
 `test_step_runs.py::test_g3_a_denied_check_for_default_logins_closes_its_step_for_good_and_a_failed_one_asks_again`,
@@ -1172,6 +1187,7 @@ The first message of a fresh handler session holds what binds it: the rules of e
 
 *Tests:* `test_inbox_model.py::test_the_inbox_reads_what_its_model_reads`,
 `test_fixtures.py::test_i3_a_change_is_told_once_to_the_sessions_of_the_target_it_stands_on_and_listed_until_undone`,
+`test_fixtures.py::test_i3_a_change_names_a_target_that_a_row_answers_to_or_is_refused_with_what_to_do`,
 `test_stage_brief.py::test_row_read_returns_its_own_rows_section_and_refuses_another_row`,
 `test_stage_brief.py::test_i3_a_fresh_and_a_resumed_stage_are_sent_the_orders_in_force_on_their_row`.
 

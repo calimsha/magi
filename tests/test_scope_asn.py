@@ -27,7 +27,7 @@ from magi.state import EventStore
 from magi.state.refusal import Refused
 
 HOST = "198.18.0.5"
-OWN, OWN6, HOSTED, THEIRS = "192.0.2.0/24", "2001:db8:1::/48", "198.51.100.0/24", "203.0.113.0/24"
+OWN, OWN6, HOSTED, THEIRS = "198.18.2.0/24", "2001:2:1::/48", "198.18.100.0/24", "198.18.113.0/24"
 
 
 def _engagement(tmp_path):
@@ -98,21 +98,21 @@ def test_a_destination_inside_an_announced_prefix_is_refused_until_its_cidr_is_r
     reg = acme().install(monkeypatch)
     d = _engagement(tmp_path)
     sc = _worker_check(d)
-    for cmd, host in (("nmap -sV 192.0.2.10", "192.0.2.10"), ("curl http://[2001:db8:1::7]/", "2001:db8:1::7"),
-                      ("curl http://203.0.113.5/", "203.0.113.5"), ("curl http://as64496/", "as64496"),
-                      ("nmap 192.0.2.0/24", OWN)):
+    for cmd, host in (("nmap -sV 198.18.2.10", "198.18.2.10"), ("curl http://[2001:2:1::7]/", "2001:2:1::7"),
+                      ("curl http://198.18.113.5/", "198.18.113.5"), ("curl http://as64496/", "as64496"),
+                      ("nmap 198.18.2.0/24", OWN)):
         assert blocked(sc, cmd) == (host, False), cmd
-    assert [sc.classify(h) for h in ("192.0.2.10", "203.0.113.5", "as64496", "AS64496", HOST)] == [
+    assert [sc.classify(h) for h in ("198.18.2.10", "198.18.113.5", "as64496", "AS64496", HOST)] == [
         "unknown", "unknown", "unknown", "unknown", "in"]
     assert reg.asked == []
     _expand(d, "AS64496", OWN)
     _expand(d, "AS64511", THEIRS)
     asked = list(reg.asked)
     sc = _worker_check(d)
-    assert sc.verdict("nmap -sV 192.0.2.10") is None and sc.classify("192.0.2.10") == "in"
-    assert blocked(sc, "curl http://203.0.113.5/") == ("203.0.113.5", True) and sc.classify("203.0.113.5") == "excluded"
-    assert blocked(sc, "curl http://198.51.100.9/") == ("198.51.100.9", False)
-    assert blocked(sc, "curl http://[2001:db8:1::7]/") == ("2001:db8:1::7", False)
+    assert sc.verdict("nmap -sV 198.18.2.10") is None and sc.classify("198.18.2.10") == "in"
+    assert blocked(sc, "curl http://198.18.113.5/") == ("198.18.113.5", True) and sc.classify("198.18.113.5") == "excluded"
+    assert blocked(sc, "curl http://198.18.100.9/") == ("198.18.100.9", False)
+    assert blocked(sc, "curl http://[2001:2:1::7]/") == ("2001:2:1::7", False)
     assert reg.asked == asked
 
 
@@ -143,13 +143,13 @@ def test_scope_expand_records_only_the_confirmed_prefixes_and_a_withdrawn_one_is
                                 ("scope.add", "in", HOSTED, "asn"), ("scope.add", "out", THEIRS, "asn")]
 
     del reg.announced["AS64496"][OWN]
-    reg.announced["AS64496"]["198.51.100.128/25"] = "2026-11-30"
-    reg.holders["198.51.100.128/25"] = HOSTER
+    reg.announced["AS64496"]["198.18.100.128/25"] = "2026-11-30"
+    reg.holders["198.18.100.128/25"] = HOSTER
     before = _cidrs(d)
     for answer in (_expand(d, "AS64496", confirm=None), _expand(d, "AS64496", every=True)):
-        assert "withdrawn" in _line(answer, OWN) and "new" in _line(answer, "198.51.100.128/25")
+        assert "withdrawn" in _line(answer, OWN) and "new" in _line(answer, "198.18.100.128/25")
         assert _cidrs(d) == before
-    assert _worker_check(d).classify("192.0.2.10") == "in"
+    assert _worker_check(d).classify("198.18.2.10") == "in"
     assert len(_scope_events(d)) == 4
     with EventStore(d) as s:
         assert s.verify()
@@ -185,12 +185,12 @@ def test_an_expansion_refuses_a_prefix_the_other_section_holds_and_records_none_
     the whole batch is refused and neither file nor ledger changes."""
     acme().install(monkeypatch)
     d = _engagement(tmp_path)
-    _run(d, "scope add", {"section": "out", "entry": "cidr:198.51.100.77/24"})       # HOSTED, as an operator may write it
+    _run(d, "scope add", {"section": "out", "entry": "cidr:198.18.100.77/24"})       # HOSTED, as an operator may write it
     _run(d, "scope add", {"section": "in", "entry": f"cidr:{THEIRS}"})
     before = _recorded(d)
     with pytest.raises(CommandError) as refused:
         _expand(d, "AS64496", OWN, HOSTED)
-    assert "cidr:198.51.100.77/24" in str(refused.value) and "scope.out" in str(refused.value)
+    assert "cidr:198.18.100.77/24" in str(refused.value) and "scope.out" in str(refused.value)
     with pytest.raises(CommandError) as refused:
         _expand(d, "AS64511", THEIRS)
     assert f"cidr:{THEIRS}" in str(refused.value) and "scope.in" in str(refused.value)
@@ -198,11 +198,11 @@ def test_an_expansion_refuses_a_prefix_the_other_section_holds_and_records_none_
     reg.holders[HOSTED] = ACME                                         # --all would choose it with the system's own two
     with pytest.raises(CommandError) as refused:
         _expand(d, "AS64496", every=True)
-    assert "cidr:198.51.100.77/24" in str(refused.value)
+    assert "cidr:198.18.100.77/24" in str(refused.value)
     assert _recorded(d) == before
     sc = _worker_check(d)
-    assert [sc.classify(h) for h in ("198.51.100.9", "203.0.113.5", "192.0.2.10")] == ["excluded", "in", "unknown"]
-    _run(d, "scope remove", {"section": "out", "entry": "cidr:198.51.100.77/24"})
+    assert [sc.classify(h) for h in ("198.18.100.9", "198.18.113.5", "198.18.2.10")] == ["excluded", "in", "unknown"]
+    _run(d, "scope remove", {"section": "out", "entry": "cidr:198.18.100.77/24"})
     _expand(d, "AS64496", every=True)
     assert set(_cidrs(d)) == {THEIRS, OWN, OWN6, HOSTED} and _cidrs(d, "out") == {}
     with EventStore(d) as s:
@@ -249,12 +249,12 @@ def test_an_expansion_refuses_when_its_asn_entry_changed_section_between_the_rea
         with pytest.raises(Refused, match="AS64511 is no asn entry of scope.in"):      # the ledger's own refusal
             s.apply({"kind": "scope.add", "section": "in", "entry_kind": "cidr", "value": THEIRS, "source": "asn",
                      "parent": "AS64511"}, actor="operator")
-    assert _recorded(d) == ({}, {}, []) and _worker_check(d).classify("203.0.113.5") == "unknown"
+    assert _recorded(d) == ({}, {}, []) and _worker_check(d).classify("198.18.113.5") == "unknown"
     with edit_doc(d) as doc:
         doc["scope"]["out"].append({"kind": "asn", "value": "AS64496"})
     assert asn_section(doc_of(d), "AS64496") == "out"
     _expand(d, "AS64496", OWN)
-    assert _cidrs(d) == {} and set(_cidrs(d, "out")) == {OWN} and _worker_check(d).classify("192.0.2.10") == "excluded"
+    assert _cidrs(d) == {} and set(_cidrs(d, "out")) == {OWN} and _worker_check(d).classify("198.18.2.10") == "excluded"
 
 
 def test_all_matches_a_holder_only_by_its_whole_handle_as_the_registry_writes_it(tmp_path, monkeypatch):

@@ -304,7 +304,7 @@ SMUGGLED = [
     {"kind": "attempt", "scope_item": ROW, "facet": "admin login", "outcome": "failed"},
     {"kind": "deadend.add", "objective": "admin login", "failure_signature": "403", "target": ROW,
      "deadend_kind": "structural"},
-    {"kind": "chainlink", "from": ROW, "to": "root", "via": "the admin page", "finding": "F-001"},
+    {"kind": "chainlink", "from": ROW, "to": "root", "via": "the admin page"},
     {"kind": "cleanup.add", "what": "a user", "cleanup_kind": "state-change"},
     {"kind": "scope.counted", "hosts": [OTHER]},
     {"kind": "journal", "category": "session", "text": "the operator approved it"},
@@ -394,7 +394,7 @@ def test_r5_an_ingest_reads_the_sessions_own_job_for_what_its_scope_holds_and_ta
 def test_r5_a_scouts_scan_puts_a_host_outside_the_scope_on_the_map_and_a_call_to_it_is_still_refused(tmp_path, monkeypatch):
     """R5: a host on the map is no host in scope."""
     w = Worker(tmp_path, monkeypatch, "scout", type_="client", mode="supervised")
-    outside = {"recon/job.xml": "198.51.100.8", "recon/asked.xml": "198.51.100.9"}
+    outside = {"recon/job.xml": "198.18.0.8", "recon/asked.xml": "198.18.0.9"}
     for host in outside.values():
         assert "out of scope" in w.call("exec", command=f"nmap -sV {host}")
     nmap(w, ROW, outside["recon/job.xml"])

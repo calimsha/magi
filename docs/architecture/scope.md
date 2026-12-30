@@ -149,7 +149,7 @@ A shell variable in a host position stands for the values the line gave it, and 
 
 ### Files
 
-A script or configuration that a line runs or feeds to a tool is read from the pod and checked too, whole up to 512 KiB; a larger one is refused. A file whose kind is not certain (a word list, a source to compile, a list of hosts in the place of a host) is checked by its first 512 KiB, and compiled code is not read. What a fuzzer's word list is, the place of its keyword says: targets where it stands in the host of the address asked, text for the target where it stands past that host, in a header or in a body, and such a list is not read. A list whose keyword the line does not place is read as targets, unless the tool puts its words nowhere but in a request. A run file the pod lacks is refused, since nobody can say what will run, unless the line itself writes it whole. A program of the pod's image is not read unless it was changed.
+A script or configuration that a line runs or feeds to a tool is read from the pod and checked too, whole up to 512 KiB; a larger one is refused. A file whose kind is not certain (a word list, a source to compile, a list of hosts in the place of a host) is checked by its first 512 KiB, and compiled code is not read. The part of a file that only describes it is left out where the tool's row names it: the `info` of a nuclei template holds its title, its author and its references, and nuclei sends nothing of them. A file in which that part cannot be told apart for certain, since a key stands twice or a value in it is used elsewhere, is read whole. What a fuzzer's word list is, the place of its keyword says: targets where it stands in the host of the address asked, text for the target where it stands past that host, in a header or in a body, and such a list is not read. A list whose keyword the line does not place is read as targets, unless the tool puts its words nowhere but in a request. A run file the pod lacks is refused, since nobody can say what will run, unless the line itself writes it whole. A program of the pod's image is not read unless it was changed.
 
 The check follows `cd` through a line, in every combination of changes that could fail, and refuses a line whose directory it cannot tell. A path the line writes that is not spelled out is refused when it may be a resolver's or a tool's configuration, such as `~/.curlrc` or a file in `/etc`.
 
@@ -164,7 +164,7 @@ Some indirect forms are neither read nor refused: a run file named by a variable
 
 Before any of this, a tool that would reach a target asks the rules of engagement. Outside the testing window it is refused, also in an OSINT session, which has no scope check. Reading and writing files, waiting on jobs, stopping them and taking a screenshot stay open. The question is asked by each tool, so a new tool that reaches a target must ask it itself (`check_roe`).
 
-*In the code:* `exec/extract/` (`walk.py`, `shell.py`, `arguments.py`, `files.py`, `readings.py`, `specs/`, `tables.py`), `exec/scope.py` (`ScopeCheck.decide`), `mcp/linecheck.py` (`check_exec_line`, `check_content`), `mcp/panes.py`, `mcp/worker.py` (`check_roe`), `state/holds.py` (`closed`).
+*In the code:* `exec/extract/` (`walk.py`, `shell.py`, `arguments.py`, `files.py`, `readings.py`, `specs/`, `tables.py`), `yamlio.py` (`undescribed`), `exec/scope.py` (`ScopeCheck.decide`), `mcp/linecheck.py` (`check_exec_line`, `check_content`), `mcp/panes.py`, `mcp/worker.py` (`check_roe`), `state/holds.py` (`closed`).
 
 ## Session lines
 
@@ -191,10 +191,12 @@ Each contact of a call is decided in this order, and the first step that applies
    - what a `scope.in` entry covers, or an operator's rule allows;
    - an address or canonical name that a name in scope resolves to in the pod, unless it is private or special;
    - a login-only host, a tooling host, or the pod's own address;
+   - a name the run made for the pod, in full or by its first label alone: a fixture still owed was registered with the name and an address the pod bears now, and the pod resolves the name to nothing else ([`worker-tools.md`](worker-tools.md#fixtures-and-removals)). The label of a name that an exclusion covers, or that another host of the scope, the rules, the map or the inventory bears, is no such name;
    - for a cve session, a host of `pods.advisory_hosts`.
 
    Tooling hosts come from `pod.extra_allow`, `pods.incidental_hosts` and the target owner's egress extras. A name the pod does not resolve is refused as unread where an exclusion or a held target could hide behind it.
-5. **Undeclared.** The unknown-host policy decides the rest: `scope.unknown_hosts`, else `add` in `ctf` and the target owner's policy in any other mode.
+5. **Of nobody.** An address of the ranges kept for examples in documentation (`192.0.2.0/24`, `198.51.100.0/24`, `203.0.113.0/24`, `2001:db8::/32`, `3fff::/20`) passes unsaid: published code and templates are full of them, and no network routes one. As soon as an entry of the scope, an operator's rule, the map or the inventory holds the address, or an address of the range named, it is decided like any other. The names `example.com`, `example.net` and `example.org` have hosts and are no such case.
+6. **Undeclared.** The unknown-host policy decides the rest: `scope.unknown_hosts`, else `add` in `ctf` and the target owner's policy in any other mode.
 
 | Policy | An undeclared destination | Default for |
 |---|---|---|
@@ -213,7 +215,7 @@ A line that contacts any destination takes one token of the rate limit, `roe.rat
 
 An OSINT engagement has no scope check, so nothing detects that a line contacts its subject. Its gates and guards stand in for the check only where a session asks or a guard reads the line.
 
-*In the code:* `exec/scope.py` (`TABLE`, `ScopeCheck.rows`, `ScopeCheck.decide`, `ScopeCheck.from_engagement`, `resolved`), `mcp/worker.py` (`_enforce`), `exec/takein.py`, `state/modes.py`, `state/reactions.py`, `engagement/loader.py` (`record_scope_rule`), `exec/ratebucket.py`.
+*In the code:* `addresses.py` (`documentation`), `exec/scope.py` (`TABLE`, `ScopeCheck.rows`, `ScopeCheck.decide`, `ScopeCheck.nobodys`, `ScopeCheck._is_pod`, `ScopeCheck.from_engagement`, `resolved`), `mcp/worker.py` (`_enforce`), `exec/takein.py`, `state/modes.py`, `state/reactions.py`, `engagement/loader.py` (`record_scope_rule`), `exec/ratebucket.py`.
 
 ## The gateway's rules
 

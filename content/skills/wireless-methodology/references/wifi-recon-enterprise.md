@@ -66,8 +66,8 @@ handshake; `hcxdumptool`-class tooling (`command -v hcxdumptool`) collects it by
 
 ## Cracking (offline, behind the operator's `crack` gate)
 
-Conversion and identification need no gate. **Every `hashcat` or `john` run that cracks is the operator's `crack`
-gate, in every mode** (`rules/core.md` §2): settle your foothold checks, then `gate_request(kind="crack", …)` naming
+Conversion and identification need no gate, nor does a run with a word list the rules of engagement name. **Every other
+`hashcat` or `john` run that cracks is the operator's `crack` gate, in every mode** (`rules/core.md` §2): settle your foothold checks, then `gate_request(kind="crack", …)` naming
 the hash file, what you checked first and the exact command, and end the turn. Plan and result handling:
 `skill_ref('password-auditing-methodology', 'authorised-offline-audit')`.
 
@@ -76,7 +76,7 @@ the hash file, what you checked first and the exact command, and end the turn. P
 # hashcat mode 22000 is WPA-PBKDF2-PMKID+EAPOL; 2500 and 16800 are the older formats it replaced.
 hcxpcapngtool -o hash.22000 cap.pcapng          # conversion (tool name per install); ungated
 hashcat --example-hashes -m 22000 | head        # confirm the line layout; ungated
-hashcat -m 22000 hash.22000 <wordlist>          # a crack: only after the operator approves this exact command
+hashcat -m 22000 hash.22000 <wordlist>          # a crack: a list the rules of engagement name, or this exact command approved
 ```
 
 Budget (measured WPA speed, wordlist and rules, `-a 9` SSID/MAC candidates):

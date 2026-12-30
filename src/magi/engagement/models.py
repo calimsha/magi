@@ -614,6 +614,11 @@ class Roe(StrictModel):
         default_factory=list, json_schema_extra={"label": "Steps always refused"},
         description="the kinds of step no worker takes and nobody is asked for, in every mode, whoever approves and whatever was "
                     "approved before. Each stands for itself: to forbid every change, name state-change and destructive")
+    crack_lists: list[str] = Field(
+        default_factory=list, json_schema_extra={"label": "Word lists for cracking"},
+        description="the word lists a worker may crack a hash with offline without asking you, with any rule files and for as long "
+                    "as it takes, each by its file name as in rockyou.txt: the pod's own copy, wherever it keeps it, with or without "
+                    "extension and compression. Any other guess asks you first")
     ineligible: list[str] = Field(
         default_factory=list, json_schema_extra={**PER_FINDING, "label": "Findings the programme does not pay for"},
         description="finding classes listed in the index appendix with their reason, with no report of their own")
@@ -665,6 +670,14 @@ class Roe(StrictModel):
     @classmethod
     def _one_a_kind(cls, v: list[RefusedStep]) -> list[RefusedStep]:
         return [r for n, r in enumerate(v) if r.step not in {x.step for x in v[:n]}]
+
+    @field_validator("crack_lists")
+    @classmethod
+    def _file_names(cls, v: list[str]) -> list[str]:
+        names = [x.strip().rsplit("/", 1)[-1] for x in v]
+        if bad := next((x for x, name in zip(v, names, strict=True) if not re.fullmatch(r"[\w.+@-]*\w[\w.+@-]*", name)), None):
+            raise ValueError(f"{bad!r} is no file name of a word list, as in rockyou.txt")
+        return list(dict.fromkeys(names))
 
     @property
     def refusals(self) -> Refusals:

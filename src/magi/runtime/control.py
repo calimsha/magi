@@ -116,6 +116,15 @@ class WorkerControl:
                     **({"note": self._note} if self._note else {}),
                     **({"error": self._error} if self._error else {})}
 
+    def waits_on(self, span: float) -> tuple[str, str] | None:
+        """The session's worker and the running job that it saw last (`WorkerContext.waiting_on`), where it has done nothing
+        but wait in the last `span` seconds of its turn; None when it did anything else."""
+        with self._lock:
+            ctx, at = self._ctx, self._turn_at
+        if ctx is None or at is None or ctx.waiting_on is None or not ctx.budget.stall.polling_only(at, span):
+            return None
+        return ctx.worker_id, ctx.waiting_on.split()[1]                  # "job <id> <its clock>"
+
     @property
     def done(self) -> bool:
         return self._done

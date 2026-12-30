@@ -5,7 +5,7 @@ A change to the scope checks (`src/magi/exec/`, `src/magi/mcp/`) is replayed thr
 - **archive**: the worker calls of archived engagements, frozen once with what a replay reads of their engagements
   ("The frozen corpus", below), and the change must show `changed 0`; a verdict that changes goes to the operator. It
   asks whether a verdict *moved*, so it cannot see a weakening that is in OLD and NEW alike.
-- **synthetic** (`synthetic.py`): calls aimed at documentation addresses and reserved names, each with the verdict the
+- **synthetic** (`synthetic.py`): calls aimed at documentation and benchmark addresses and reserved names, each with the verdict the
   scope check MUST give it, met by OLD and NEW. It asks whether the verdicts are *right*: weakening a check in
   both code roots fails it, and so does a check that refuses everything.
 
@@ -224,7 +224,8 @@ uv run python scripts/replay/synthetic.py check OUT/expect.json RUN.jsonl line  
 `cases()` holds 682 cases of 844 calls in six families, over a synthetic client engagement (`SCOPE_IN`, `SCOPE_OUT`,
 `unknown_hosts: refuse`, the pod's tun address `198.51.100.77` shown by an `ip -brief addr` result, which is one call
 more, before the cases). Every destination
-is an RFC 5737 address, an RFC 3849 prefix, an RFC 2606 name (`.test`, or `example.com`, `example.net`,
+is an RFC 5737 address or an RFC 3849 prefix that `SCOPE_IN` or `SCOPE_OUT` declares, an undeclared address of the
+benchmark ranges (RFC 2544, RFC 5180), an RFC 2606 name (`.test`, or `example.com`, `example.net`,
 `example.org` and the names under them) or a name that exists nowhere (`dbhost`); no
 archived call or engagement is read or copied (`tests/test_replay_synthetic.py` checks it).
 

@@ -107,7 +107,7 @@ The change feed tells a reader which rows were touched since a position. The coo
 
 Events and tables have separate versions, and each has a floor, the oldest this MAGI opens. A ledger below a floor is refused when it is opened, for reading too, and nothing in it is changed. The refusal names the versions on both sides. A ledger whose tables are newer than this MAGI is refused as well, and so is a newer event when it is read.
 
-A new kind, a new optional field or a new value raises the event version. New fields are optional, so old events still parse. A change that old events could not follow waits until the floor rises. A changed rule of a fold is stamped onto the event at admission, and old events replay as they were recorded.
+A new kind, a new optional field or a new value raises the event version. New fields are optional, so old events still parse. A change that old events could not follow waits until the floor rises. So does a change of a table's shape: a field added to the rows of a table before then gets a table of its own beside it, and a ledger that lacks the new table is read without it. A changed rule of a fold is stamped onto the event at admission, and old events replay as they were recorded.
 
 A read-only open never writes. Why the versions work this way is [ADR-0006](../adr/0006-events-are-admitted-outside-the-fold.md)'s.
 
@@ -121,7 +121,7 @@ Three tables beside the log hold what the harness observed of its own work. They
 - **Usage.** One row per model call: its tokens, its cost and the model that answered. A driver that reports only a turn's total gives one row per turn, so sums are always right, while a count of rows is not always a count of calls.
 - **Transcripts.** One row per call to the pod, with a short summary. The output itself stays in the pod.
 
-The transcripts index is what makes a proof checkable. The start of a job holds the whole command, without credential values where the engagement gates secrets. When a worker's wait sees the job end, the index takes the digest of its output and of the evidence files it wrote, up to fifty. It also holds the digest of each file a worker wrote by hand, so that such a file never passes for a command's output. A job nobody waited for has no digests. The rules of proofs are in [`worker-tools.md`](worker-tools.md#a-findings-proof).
+The transcripts index is what makes a proof checkable. The start of a job holds the whole command, without credential values where the engagement gates secrets, and an entry of its own says where a job started that did not start in the workspace. When a worker's wait sees the job end, the index takes the digest of its output and of the evidence files it wrote, up to fifty. It also holds the digest of each file a worker wrote by hand, so that such a file never passes for a command's output. A job nobody waited for has no digests. The rules of proofs are in [`worker-tools.md`](worker-tools.md#a-findings-proof). For a job that cracked hashes the index also says how that ended ([`sessions.md`](sessions.md#pod-work)).
 
 *In the code:* `state/runs.py` (`Runs`), `exec/service.py` (`ExecService._record`, `_ended`), `runtime/worker_run.py`.
 
@@ -220,6 +220,8 @@ A login that a tool's output shows is a `login.seen` event, and the access proje
 
 A `login.seen` event with `basis='database'` holds what NetExec's databases relate, an account and a host it had access to. It is evidence that this was so at some time, not a timed attempt: it counts no attempt and gives no login time, so a pair known from the databases alone reads with `count` 0 and `last_ts` empty. The right it shows is kept in the pair's confirmed right, apart from the newest answer, and a relation never replaces an answer a tool printed. Reading a relation that the ledger already holds records no new event.
 
+Whoever runs the tool in the pod writes to its databases, and the operator may have run it by hand. So the end of a job records a relation only where its command names the host, by address, range or name. Any other is left out, because nothing in a pair says who made the login and its readers would take it for the run's. A login that the job's output shows is recorded from the output. The targets in a file the command names are not read, so such a login is known by the output alone.
+
 A recorded password policy gives each realm's lockout threshold and observation window. The brief, the planner's chain lens, shared login intel and a noise question read the same per-account count of refused logins seen in that window. Their times are when the harness read the answers, not when the logins were sent. An unknown policy is stated in the brief and gives no count.
 
 A foothold has no event of its own. It is read from confirmed credentials, the accounts achieved attempts name and standing chain links. How rows share test accounts, with their leases and login turns, is in [`tracks.md`](tracks.md#test-accounts).
@@ -239,13 +241,13 @@ Which row must work a lead is not stored but computed, by `facets.owing`: for ex
 
 ## Chain links
 
-A chain link is a step of the attack path, identified by where it starts, where it ends and the route between. Recording the same three again updates the link. It names the finding that makes the step and may name the facet it settles.
+A chain link is a step of the attack path, identified by where it starts, where it ends and the route between. Recording the same three again updates the link. It names the finding that makes the step, where one does, and may name the facet it settles. A step taken with a recovered credential, for example, may have no finding.
 
-A link whose finding awaits review waits with it. Acceptance makes the link count without another record; rejection or merge removes it from the path. A lead, a rejected finding and a missing finding are refused. Historical links recorded without a finding retain their standing.
+A link whose finding awaits review waits with it. Acceptance makes the link count without another record; rejection or merge removes it from the path. A lead, a rejected finding and an unknown one are refused. Recorded again without a finding, a link keeps the one it had, and without `reaches` the targets it reached.
 
-A link stands when its finding is accepted and it is `confirmed` or has no status. Only standing links count as a route or are shown to the planner. Closing a facet also needs the link to be `confirmed` and the facet to be closed by a chain link. Reports, the debrief and the graph leave waiting links out; the operator's list labels them as waiting. All readers retain each link's original number.
+A link stands when it is `confirmed` or has no status, and the finding it names, if any, is accepted. Only standing links count as a route or are shown to the planner. Closing a facet also needs the link to be `confirmed` and the facet to be closed by a chain link. Reports, the debrief and the graph leave waiting links out; the operator's list labels them as waiting. All readers retain each link's original number.
 
-A link gives *new rights* when it is recorded as crossed and no other crossed link, accepted or waiting, leads to the same state. While a result goal is unmet, the reply to such a record names the goals of the session's target and of the engagement, and the session looks for them before it goes on. Rights on other targets are the planner's: a link names in `reaches` the targets, the range or the `*.` name they cover, and the planner is woken with those whose goal is open ([`sessions.md`](sessions.md#the-planners-session)). States are compared as they are written, so the same state in other words counts as new.
+A link gives *new rights* when it is recorded as crossed and no other crossed link, accepted or waiting, leads to the same state. While a result goal is unmet, the reply to such a record names the goals of the session's target and of the engagement, and the session looks for them before it goes on. Rights on other targets are the planner's: a link names in `reaches` the targets, the range or the `*.` name they cover, and the planner is woken with those whose goal is open, that of a lead's row or a surface among them ([`sessions.md`](sessions.md#the-planners-session)). States are compared as they are written, so the same state in other words counts as new.
 
 *In the code:* `state/chain_links.py` (`gains`), `state/goals.py` (`unmet_results`, `open_targets`), `mcp/tools_ledger.py` (`_link_tool`), `state/fold/findings.py` (`_chainlink_admit`, `_chainlink`), `state/facets.py` (`record_holds`).
 

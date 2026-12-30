@@ -90,8 +90,12 @@ _PAREN_SERVICE = re.compile(r"(.*?)\s*\(([^()]+)\)")
 _INSTANCE_ID = re.compile(M.INSTANCE_ID_RE)
 _ENTRY_ID = re.compile(M.ENTRY_ID_RE)
 _DRAFT = re.compile(r"findings/[^/]+\.md")
-REVIEW_NOTE_MAX = 300                      # a verdict's reasoning as its finding's review note and revise note
 REVIEW_HEAD = "\n\n## Review\n"            # what a review block opens with, after the version it judged
+
+
+def review_note(reasoning: str) -> str:
+    """A verdict's `reasoning` as its finding's review note and revise note, a longer one cut and marked so."""
+    return reasoning if len(reasoning) <= M.SAID_MAX else reasoning[:M.SAID_MAX - 1] + "…"
 
 
 def review_block(v: Mapping[str, Any]) -> str:
@@ -1691,24 +1695,28 @@ def _cred_set(st, mp, ev: M.CredSet, ts: str) -> str:
 
 @admit("chainlink")
 def _chainlink_admit(st, mp, ev: M.ChainLink) -> M.ChainLink:
-    """A link names a finding, accepted or awaiting review, and its credential by reference. `gains` is stamped only
-    while a result goal is in force, so a hop wakes no planner without one."""
+    """A link names its credential by reference, and a finding, accepted or awaiting review, where one makes it.
+    `gains` is stamped only while a result goal is in force, so a hop wakes no planner without one."""
     if ev.credential:
         check_ref("chainlink.credential", ev.credential)
-    if ev.finding is None:
-        raise Refused("finding: name the finding that makes this hop, even while its review is pending")
-    f = RW.find(st["findings"], "id", ev.finding)
-    if f is None:
-        raise Refused(f"no finding {ev.finding} — `finding` names the id (F-n) a finding's record reply gave")
-    if f.get("review") in (LEAD, "reject"):
-        raise Refused(f"{ev.finding} is {f.get('review')}, not a finding that can make a hop")
+    if ev.finding is not None:
+        f = RW.find(st["findings"], "id", ev.finding)
+        if f is None:
+            raise Refused(f"no finding {ev.finding} — `finding` names the id (F-n) a finding's record reply gave")
+        if f.get("review") in (LEAD, "reject"):
+            raise Refused(f"{ev.finding} is {f.get('review')}, not a finding that can make a hop")
     return ev.model_copy(update={"gains": True if any(g["kind"] == "result" for g in GL.in_force(st))
                                  and CL.gains(st, ev.model_dump(by_alias=True)) else None})
 
 
-@fold("chainlink", attack_chain=lambda st, mp, ev: ((ev.from_, ev.to, ev.via),))
+def _link(st, mp, ev: M.ChainLink) -> tuple[tuple[str, str, str], ...]:
+    return ((ev.from_, ev.to, ev.via),)
+
+
+@fold("chainlink", attack_chain=_link, chain_reaches=lambda st, mp, ev: _link(st, mp, ev) if ev.reaches else ())
 def _chainlink(st, mp, ev: M.ChainLink, ts: str) -> str:
-    """A link is its `from`, `to` and `via`: recorded again, its row is updated in place."""
+    """A link is its `from`, `to` and `via`: recorded again, its row is updated in place, and keeps what the record leaves
+    out."""
     chain = st["attack_chain"]
     ends = (ev.from_, ev.to, ev.via)
     n, link = next(((n, x) for n, x in enumerate(chain, 1) if (x["from"], x["to"], x["via"]) == ends), (0, None))
@@ -1721,12 +1729,17 @@ def _chainlink(st, mp, ev: M.ChainLink, ts: str) -> str:
         link["status"] = ev.status
     if ev.finding:
         link["finding"] = ev.finding
+    if ev.reaches:
+        if (held := CL.reaching(st, link)) is None:
+            st.setdefault(CL.REACHES, []).append({"from": ev.from_, "to": ev.to, "via": ev.via, "reaches": list(ev.reaches)})
+        else:
+            held["reaches"] = list(ev.reaches)
     if ev.facet and (at := handler_row(ev)) is not None:
         _settles(link, [[at, ev.facet]])
     shown = (f"{ev.from_} -> {ev.to} via {ev.via}" + (f" (finding {link['finding']})" if link.get("finding") else "")
              + (f" [{link['status']}]" if link.get("status") else "")
-             + ("; waiting for the finding's acceptance" if ev.finding and not accepted(
-                 RW.find(st["findings"], "id", ev.finding) or {}) else ""))
+             + ("; waiting for the finding's acceptance" if link.get("finding") and not accepted(
+                 RW.find(st["findings"], "id", link["finding"]) or {}) else ""))
     return f"chain hop {n} updated: {shown}" if n else f"chain hop {len(chain)}: {shown} ({len(chain)} hops)"
 
 

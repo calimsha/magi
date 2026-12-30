@@ -128,9 +128,17 @@ Guessing passwords is a last resort, so the guard first asks whether what the ta
 
 **Guessing online**, with a tool such as hydra or kerbrute and a list of passwords, is refused while the row has not settled two foothold checks: `credential-stores` and `services`. The refusal names the map fact that settles each. After that the noise guard still applies. Trying one known password for many users is no guessing and passes, except with a tool whose every run counts as guessing (`kerbrute passwordspray`).
 
-**Cracking a hash offline**, with hashcat or john, always needs the operator, in every mode. The handler asks with `gate_request(kind="crack")` and says what it tried first. An approval covers exactly that hash or file on that row. A command that names no hash or file is refused, since no approval could cover it.
+**Cracking a hash offline**, with hashcat or john, always needs the operator's decision, in every mode. He can give it in advance: `roe.crack_lists` holds the word lists his brief names, or that he set himself, and a crack whose guesses all come from one of them runs without a gate, under any rule files and for as long as it takes ([ADR-0072](../adr/0072-a-word-list-the-brief-names-is-the-approval-of-a-crack.md)). A list is known by its file name, with or without extension and compression, in whatever directory the pod keeps it. The pod's own copy is meant, so a file that a worker wrote with `write_file` does not count under that name; one that a worker's command made is not told from the pod's.
 
-*In the code:* `mcp/bruteguard.py`, `state/gates.py` (`CRACK`).
+The list decides only on hashes the harness can read: those of a file the pod holds, or one that the line spells out. A crack of anything else is refused until its input is a file, named in full. Where the operator denied an input on the row and that input can no longer be read, the list decides nothing there, since any other file may hold the same hash, and each crack asks him.
+
+For any other guess, such as another list, a mask, a combination, a part of a list or words on standard input, the handler asks with `gate_request(kind="crack")` and says what it tried first. An approval covers exactly that hash or file on that row. A command that names no hash or file is refused, since no approval could cover it.
+
+One crack is refused though nobody denied it, unless the operator approved that exact input: a word list for an account whose password a system made, where the hash itself says whose it is. One guess is left for such an account and needs no question, the default password it is set up with. `content/hash-accounts.yaml` says which forms of a hash name an account, which of those accounts are a system's and what their default is. A form that names no account, such as the answer to a time request, is not caught.
+
+The operator's denial of a hash wins over a list his brief names, in whatever file the hash is given again. Where the hash names an account and its realm, the denial holds for every other hash of that account too.
+
+*In the code:* `mcp/bruteguard.py`, `mcp/cracks.py`, `exec/extract/specs/__init__.py` (`Attack`), `state/gates.py` (`CRACK`).
 
 ## The delete guard
 
@@ -207,9 +215,11 @@ On a lab or the operator's own target the refused logins are only shown, and not
 
 A **fixture** is an object that a handler is about to create on its target, such as an account or an uploaded file. The handler registers it with `record_fixture` before it exists, and says how it is removed. From then on the row owes its removal. Registering first is what lets the ledger show that the run made the object.
 
-**A change on a fixture**, its creation included, is asked with `gate_request(kind="state-change", fixture=<id>)`. That makes a `state-change-own` gate, which the operator can approve in advance for the whole run with `roe.fixtures`. The fixture has to be on the handler's own row and still owed.
+**A change on a fixture**, its creation included, is asked with `gate_request(kind="state-change", fixture=<id>)`. That makes a `state-change-own` gate, which the operator can approve in advance for the whole run with `roe.fixtures`. The fixture has to be on the handler's own row and still owed. A burst, a build, an endpoint or an object named in the same request gets a gate of its own ([`gates.md`](gates.md#kinds-and-who-raises-them)).
 
 **An object that cannot be removed**, such as an order, is registered with `removable: false` and its type, where the target's owner leaves such objects to the operator. The operator decides each type once per host ([`gates.md`](gates.md#objects-that-stay)).
+
+**A name** that the handler gives a host, by a DNS record for example, is registered with the `name` and the `address` it points at. Where that address is the pod's own, a command may use the name for the pod ([`scope.md`](scope.md#decision-order)). Its text says nothing to the scope check: only the two fields do, and the address is compared with those the pod bears at each call.
 
 **An account** the handler creates is a fixture and also a credential. The first `record_cred` of it says `test_account: true` and names the fixture, and the decision on the fixture's changes then holds for the account.
 
@@ -217,11 +227,11 @@ A **fixture** is an object that a handler is about to create on its target, such
 
 **A state that others use**, such as a service, a setting or a shared account, is registered before it is changed as well. The run did not make it, so it is no fixture: the handler records it with `record_cleanup` as a `state-change` item, with the step that sets it back, and the change itself keeps its `state-change` gate, which `roe.fixtures` does not decide.
 
-A registered change concerns every row of the target it stands on. That is the target of the handler's own row, unless the record names another one in `host`. Until the change is undone, the brief of each other row of that target lists it, waived items included, and a session at work there is told of it once ([`tracks.md`](tracks.md#shared-intel)).
+A registered change concerns every row of the target it stands on. That is the target of the handler's own row, unless the record names another one in `host`. A name that no row of the engagement answers to is refused, since nobody would be told: a change on a host that is no target says so in `where`. The ledger keeps the target by its row's own name. Until the change is undone, the brief of each other row of that target lists it, waived items included, and a session at work there is told of it once ([`tracks.md`](tracks.md#shared-intel)).
 
 **A removal** needs no gate for a fixture, nor for a loose end that is no object, such as a changed setting that is set back. Any other object on the target may not be the run's own, so recording its removal opens a `destructive` gate for the item, and the call waits. Denied, the item stays owed. The harness does not compare a delete command with the fixtures. What it holds is the record of the removal, and the ledger keeps the same rule for every worker ([`ledger.md`](ledger.md#cleanup-items-and-fixtures)).
 
-*In the code:* `mcp/tools_ledger.py` (`_fixture_tool`, `_fixture_request`, `_hold_capability`, `_hold_removal`), `state/fixtures.py`, `state/capability.py`, `state/intel.py` (`changes`).
+*In the code:* `mcp/tools_ledger.py` (`_fixture_tool`, `_fixture_request`, `_hold_capability`, `_hold_removal`), `state/fixtures.py` (`names`), `state/capability.py`, `state/intel.py` (`changes`).
 
 ## A listener's port
 
@@ -267,9 +277,11 @@ A worker writes to the ledger through typed tools, such as the `record_*` tools,
 
 Each record of the `record_*` tools, `ingest_file` and the auto-ingest goes through `mcp/recording.py`; the requests and the guards apply their own events. The events of a call are one write, so if the ledger refuses one of them, none is recorded. Where the entries stand for themselves, as in a list of hosts, each is admitted alone and the reply names those left out. The same place notes whether the record was progress. A session that has ended writes nothing.
 
+A text that a model writes for a reader, such as a reason, a claim, a question or what a session saw, takes up to 1,000 characters, one limit for all of them. It is recorded whole, and a brief or a lens that lists many of them cuts each. Some texts keep a shorter limit of their own, because every prompt of a target prints them whole or because they are compared as a key: a goal, a limit's sentence, a dead end's condition, a precondition, a short name, a place in the code, a path. A text over its limit is refused, and the call says so. Only the reasoning of a review and the reason of an install request are cut instead, with a mark at the end.
+
 What the ledger accepts from whom is told in [`ledger.md`](ledger.md#who-records-what). The inventory of a wide scope is described there too ([The inventory](ledger.md#the-inventory)).
 
-*In the code:* `mcp/recording.py` (`recorded`, `recorded_each`), `mcp/tools_ledger.py` (`RECORDS`), `state/fold/registry.py` (`WORKER_KINDS`).
+*In the code:* `mcp/recording.py` (`recorded`, `recorded_each`), `mcp/tools_ledger.py` (`RECORDS`), `state/fold/registry.py` (`WORKER_KINDS`), `state/models.py` (`SAID_MAX`).
 
 ## A finding's proof
 

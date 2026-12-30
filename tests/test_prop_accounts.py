@@ -136,9 +136,9 @@ def test_c5_a_call_a_later_check_refuses_leaves_no_use_and_the_one_that_runs_doe
     use = f"ssh -i {KEY} root@{SI} id"
     assert not rig.runs(call, use)
     rig.decides("approve", KEY)
-    (rig.pod.ws / "far.sh").write_text("nc 203.0.113.9 80\n")
+    (rig.pod.ws / "far.sh").write_text("nc 198.18.0.9 80\n")
     more = {"a run file": "sh far.sh", "a bulk delete": "rm -rf /opt/app/old-*",
-            "a here-doc a shell reads": "sh <<'E'\nnc 203.0.113.9 80\nE",
+            "a here-doc a shell reads": "sh <<'E'\nnc 198.18.0.9 80\nE",
             "a configuration written": "cp far.sh /etc/hosts"}[late]
 
     def sent(line: str) -> str:
@@ -222,8 +222,8 @@ def test_c5_a_call_refused_for_another_of_its_commands_leaves_no_use(rig):
     rig.record(call, KEY, username="svc")
     assert not rig.runs(call, sends(KEY))
     rig.decides("approve", KEY)
-    assert not rig.runs(call, f"{sends(KEY)}; curl -s http://203.0.113.9/") and rig.uses() == []
-    assert not rig.runs(call, sends(KEY, "203.0.113.9")) and rig.uses() == []
+    assert not rig.runs(call, f"{sends(KEY)}; curl -s http://198.18.0.9/") and rig.uses() == []
+    assert not rig.runs(call, sends(KEY, "198.18.0.9")) and rig.uses() == []
     assert rig.runs(call, sends(KEY)) and rig.uses() == [(KEY, SI)]
 
 

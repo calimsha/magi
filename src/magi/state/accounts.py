@@ -13,7 +13,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
 AccountKind = Literal["user", "service", "machine", "local", "app"]
-ACCOUNT_MAX = 200                 # characters of one account name or realm
+ACCOUNT_MAX = 200                 # characters of one account name or realm, a key of the access records
 
 
 def _shape(part: Any, label: str) -> Any:

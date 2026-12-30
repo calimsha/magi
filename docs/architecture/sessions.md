@@ -124,11 +124,15 @@ Jobs and terminal sessions that a handler starts in the pod outlive its session.
 
 They are ended when the row gives them up: when it is closed with a verdict, when the operator cancels it, or when the rules-of-engagement window cut its session. A row that is only held or set aside keeps them, with the listeners it booked by purpose. A stop of the run and close-out end the pod work of every row, and the start of a run ends what no row keeps any more.
 
+A crack is ended earlier than that when it alone keeps the run going: every session in flight has done nothing but wait for one for five minutes, no other job of theirs still runs, no row may start and no decision is awaited. The coordinator looks every 20 seconds, and then stops every crack that still runs. It records the end first, so the session's wait says who stopped the job. A crack that runs while a run waits for the operator goes on.
+
+The report lists each crack that did not finish, with its word list and how far it came where the tool printed that. The coordinator reads this from the output of the job as the run ends, so a crack whose output was redirected or silenced counts as unfinished. It knows a crack by the command its job was started with, or by a script in the workspace that this command runs, looked for in the directory the job started in. One typed into a terminal session has no job and is not listed.
+
 Ending a job may fail. The coordinator tries again at each pass, ten times, and then every half hour. The listener ports of a closed or cancelled row go back to the pool only once nothing of its pod work is left. One case stays open: a process that detached from its job is not seen, so it can still listen on a port that has been given back.
 
 A port booked by its number, such as SMB 445, exists once in a pod, so it goes back earlier: once no session of its row or of the row's helpers is at work and nothing in the pod listens on it, whether the row is open, held or set aside. A relay or a shell left listening keeps it. The coordinator asks the pod for its sockets beside the pass, once after the row's last session has ended, and then every 30 seconds for as long as another row waits for the port. A pod that cannot be asked frees nothing. A resumed session of the row is told which ports it still holds. When a port has gone back while its old target still answers a coercion, that answer can reach the row that books the port next.
 
-*In the code:* `coordinator/reconcile.py` (`given_up`), `coordinator/loop.py` (`Coordinator.reap_left`, `reap_start`), `coordinator/stages.py` (`sweep_ports`), `exec/service.py` (`take_over`, `listens_on`), `state/listeners.py`.
+*In the code:* `coordinator/reconcile.py` (`given_up`), `coordinator/cracks.py` (`follow`), `coordinator/loop.py` (`Coordinator.reap_left`, `reap_start`), `coordinator/stages.py` (`sweep_ports`), `exec/service.py` (`take_over`, `listens_on`), `state/listeners.py`, `state/runs.py` (`Runs.cracks`).
 
 ## The chain walk
 

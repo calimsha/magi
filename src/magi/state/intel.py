@@ -63,7 +63,8 @@ def shared_intel(st: dict, mp: Mapping, si: str) -> list[str]:
 def changed_on(x: Mapping) -> str:
     """The host or the repository that change `x`, a cleanup item or the event that registers one, stands on, by the
     name it was recorded with."""
-    return x.get("host") or TR.host_of(x.get("scope_item") or "")
+    named = x.get("host") or next((t["host"] for t in x.get("elsewhere") or ()), None)
+    return named or TR.host_of(x.get("scope_item") or "")
 
 
 def changes(st: Mapping, mp: Mapping, si: str) -> list[dict]:

@@ -75,7 +75,7 @@ def test_database_relations_are_recorded_once_and_stale_access_never_replaces_a_
     w.call("exec", command=command)
     recorded = w.st.log.events(kinds=("login.seen",))
     assert len(recorded) == 1 and recorded[0]["basis"] == "database"
-    assert recorded[0]["answers"] == {"admin": {ROW: ["svc"], OTHER: ["svc"]}}
+    assert recorded[0]["answers"] == {"admin": {ROW: ["svc"]}}
     before = w.st.projected(AC.ACCESS).rows()
     assert all(p["count"] == 0 and not p["last_ts"] for p in before)
     w.call("exec", command=command)
@@ -94,6 +94,32 @@ def test_database_relations_are_recorded_once_and_stale_access_never_replaces_a_
     assert said.startswith("ingested") and w.st.projected(AC.ACCESS).rows() == latest
     assert "Winter2026!" not in json.dumps(w.st.log.events(kinds=("login.seen",))) + json.dumps(w.journal())
     assert w.st.verify()
+
+
+@pytest.mark.parametrize(("command", "said", "seen"), [
+    (f"nxc ssh {ROW} -u root -p x", "", {("database", ROW)}),
+    ("nxc ssh 10.0.0.0/29 -u root -p x", "", {("database", ROW), ("database", OTHER)}),
+    ("nxc ssh app02.shop.test -u root -p x", "", {("database", OTHER)}),
+    ("nxc ssh hosts.lst -u root -p x", f"SSH {OTHER} 22 {OTHER} [+] root:x  Linux - Shell access!", {("stdout", OTHER)}),
+    ("nxc ssh hosts.lst -u root -p x", "", set())])
+def test_a_login_of_the_tools_database_is_the_jobs_only_where_its_command_names_the_host(
+        tmp_path, monkeypatch, command, said, seen):
+    """The database holds the logins the operator made by hand in the pod too, and none of them is recorded for the next job
+    that ends. One the job's output shows is recorded from the output."""
+    w = Worker(tmp_path, monkeypatch, scope=("cidr 10.0.0.0/24", "domain shop.test"))
+    w.st.apply({"kind": "map.upsert_host", "host": OTHER, "hostnames": ["app02.shop.test"], "source": "nmap"})
+    workspace = w.home / ".nxc" / "workspaces" / "default"
+    workspace.mkdir(parents=True)
+    with sqlite3.connect(workspace / "ssh.db") as db:
+        db.executescript("CREATE TABLE hosts(id INTEGER, host TEXT); CREATE TABLE credentials(id INTEGER, username TEXT); "
+                         "CREATE TABLE loggedin_relations(credid INTEGER, hostid INTEGER);")
+        db.executemany("INSERT INTO hosts VALUES (?, ?)", [(1, ROW), (2, OTHER)])
+        db.execute("INSERT INTO credentials VALUES (1, 'root')")
+        db.executemany("INSERT INTO loggedin_relations VALUES (1, ?)", [(1,), (2,)])
+    _output(w, [said])
+    assert not (out := w.call("exec", command=command)).startswith("REFUSED"), out
+    events = w.st.log.events(kinds=("login.seen",))
+    assert {(e.get("basis", "stdout"), h) for e in events for h in e["answers"]["opened"]} == seen and w.st.verify()
 
 
 def test_a_login_with_no_in_scope_pair_records_nothing(tmp_path, monkeypatch):

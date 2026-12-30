@@ -50,6 +50,7 @@ from magi.exec.extract.tables import SCRIPT_RUNNERS, Reader
 from magi.exec.extract.walk import Line, walk
 from magi.exec.scope import Assessment
 from magi.exec.service import ExecError, ExecService, PartialLine
+from magi.yamlio import undescribed
 
 from . import (
     bruteguard,
@@ -146,13 +147,13 @@ def passes(ctx, text: CallText, checks: Iterable[Check]) -> str:
     return "\n".join(notes)
 
 
-def _content(ctx, text: str, modes: Iterable[str | None], env: Env, shell: Shell, use: Use, *, by: Line | None = None,
+def _content(ctx, texts: Mapping[str, Iterable[str | None]], env: Env, shell: Shell, use: Use, *, by: Line | None = None,
              path: str = "") -> str:
-    """`passes` of `text`, the content of a file or a here-doc, in each of `modes` but None. `env`: the variables a script or
-    a program starts with, traced before it; a tool's input has none."""
-    read = functools.cache(lambda traced: walk(text, env if traced else None))
-    notes = [passes(ctx, CallText(kind, read(mode != "all" and bool(env)), ctx.scope, shell, use, by=by, path=path), kind.checks)
-             for mode in dict.fromkeys(filter(None, modes)) for kind in (_MODES[mode],)]
+    """`passes` of each of `texts`, the content of a file or a here-doc, in each of its modes but None. `env`: the variables a
+    script or a program starts with, traced before it; a tool's input has none."""
+    read = functools.cache(lambda text, traced: walk(text, env if traced else None))
+    notes = [passes(ctx, CallText(kind, read(text, mode != "all" and bool(env)), ctx.scope, shell, use, by=by, path=path), kind.checks)
+             for text, modes in texts.items() for mode in dict.fromkeys(filter(None, modes)) for kind in (_MODES[mode],)]
     return "\n".join(filter(None, notes))
 
 
@@ -198,20 +199,19 @@ def here_docs(ctx, text: CallText) -> str:
     for doc in docs:
         env = rest.of(rest.text[:doc.at]).env(rest.before).end() if doc.expands else {}
         if doc.runs:
-            label, modes, runs_it = f"the here-doc {doc.runs} runs", [language(doc.runs) or "code"], True
+            label, texts, runs_it = f"the here-doc {doc.runs} runs", {doc.body: [language(doc.runs) or "code"]}, True
         else:
             hows = [how for p in ran if posixpath.basename(p) == posixpath.basename(doc.path) for how in ran[p]]
             label, runs_it = f"{doc.path} (written by this command)", bool(hows)
-            modes = [_run_file_mode(doc.path, doc.body, how, ctx.scope.tlds) for how in hows] or [
-                _content_check_mode(doc.path, doc.body)]
+            texts = _run_texts(doc.path, doc.body, hows, ctx.scope.tlds) or {doc.body: [_content_check_mode(doc.path, doc.body)]}
             env = {**env, **ARGS_LATER}                  # a written script's positionals: checked where it runs
-        if not any(modes):
+        if not any(map(any, texts.values())):
             if not runs_it and (note := _fed_note(ctx, doc.path, doc.body)):
                 notes.append(note)
             continue
         use = text.use if not text.use.runs else HELD if runs_it else LAID
         try:
-            note = _content(ctx, doc.body, modes, env, text.shell, use)
+            note = _content(ctx, texts, env, text.shell, use)
         except ToolRefused as e:
             raise ToolRefused(f"{label}: {e}") from None
         if note:
@@ -261,7 +261,7 @@ def check_content(ctx, path: str, content: str) -> str:
     mode = _content_check_mode(path, content)
     if mode is None:
         return _fed_note(ctx, path, content)
-    return _content(ctx, content, [mode], ARGS_LATER, on_display(ctx.exec), WRITTEN)
+    return _content(ctx, {content: [mode]}, ARGS_LATER, on_display(ctx.exec), WRITTEN)
 
 
 def _run_file_mode(path: str, content: str, how: str, tlds: set[str]) -> str | None:
@@ -274,6 +274,15 @@ def _run_file_mode(path: str, content: str, how: str, tlds: set[str]) -> str | N
     if how == "exec" and not content.startswith("#!"):
         return "shell"                                   # the kernel refuses it, so the shell that ran the line runs it
     return _content_check_mode(path, content) or _fed_mode(path, content, tlds)
+
+
+def _run_texts(path: str, content: str, hows: Iterable[str], tlds: set[str]) -> dict[str, list[str | None]]:
+    """What is checked of a run file, each text with its modes (`_run_file_mode`): its content, for a way it is read (`hows`)
+    that names the keys of a described file without the block that describes it (`yamlio.undescribed`)."""
+    texts: dict[str, list[str | None]] = {}
+    for how, *keys in (h.split(":") for h in hows):
+        texts.setdefault(undescribed(content, keys) if keys else content, []).append(_run_file_mode(path, content, how, tlds))
+    return texts
 
 
 # The modes in which no size refuses a file: a path-shaped argument ("auto": a wordlist, a compiler's source), checked by
@@ -602,7 +611,7 @@ def files(ctx, text: CallText) -> str:
     image = {p for p, _ in _image_files(ex, alone, held)}
     run = [p for p in held if p not in image]
     if too_large := next((p for p in run if held[p].large and any(         # a binary the line executes is the kernel's to run
-            how not in _ANY_SIZE and not (how == "exec" and held[p].binary) for how in named[p])), None):
+            how.partition(":")[0] not in _ANY_SIZE and not (how == "exec" and held[p].binary) for how in named[p])), None):
         raise ToolRefused(f"{too_large} is larger than {_RUN_FILE_MAX >> 10} KiB: a run file is checked whole — split it")
     pocguard.check_resolved(ctx, named, {p: file.place for p, file in held.items()})
 
@@ -627,9 +636,10 @@ def files(ctx, text: CallText) -> str:
         new = what == "body"
         body = bodies()[posixpath.normpath(path)] if new else held[path].text
         elf = held[path].binary and not new
-        modes = [_run_file_mode(path, body, "binary" if how == "exec" and elf else how, ctx.scope.tlds) for how in named[path]]
+        cut = held[path].large and not new               # what follows may repeat a key or use an anchor
+        hows = ["binary" if how == "exec" and elf else how.partition(":")[0] if cut else how for how in named[path]]
         try:
-            note = _content(ctx, body, modes, read.envs.get(path, {}), starts, RUN, by=by, path=path)
+            note = _content(ctx, _run_texts(path, body, hows, ctx.scope.tlds), read.envs.get(path, {}), starts, RUN, by=by, path=path)
         except ToolRefused as e:
             raise ToolRefused(f"{path} (run or read by this command): {e}") from None
         if note and not new:                             # a here-doc's body: `here_docs` noted it

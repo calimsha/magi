@@ -29,7 +29,8 @@ Addresses and names:
   case alone (`"Host header sent"` names no `host`). A name that holds an expansion (`${X}c`) names no tool.
 - A tool that reaches a host with none on its line has its row's (`specs.Reach`: `aws s3 ls`), unless the line names
   another (`--endpoint-url`) or a word that stays on this machine (`aws configure list`).
-- A reserved name (`.example`, `.invalid`) is never a destination. On a fuzzer's line a placeholder (`FUZZ.lab.htb`)
+- A reserved name (`.example`, `.invalid`) is never a destination. An address of the ranges kept for examples counts:
+  `magi.exec.scope` says whether the engagement holds it. On a fuzzer's line a placeholder (`FUZZ.lab.htb`)
   outside a host position is none.
 
 Command text:
@@ -94,7 +95,7 @@ Files and terminals:
   what it executes, a shell or an interpreter runs or a compiler builds, a target list, a configuration, a schedule, a
   word list whose keyword stands in the host asked or that the line does not place, and a file read into a
   substitution or a `while read` loop where it may reach a contact. A path the line does not spell out is "unreadable"
-  where a program runs it.
+  where a program runs it. The block that describes a file of a tool's own format is not read (`magi.yamlio.undescribed`).
 - `files.written_paths` names the files a line writes, as written, `files.copied_sources` those it copies from and
   `files.config_writes` the tool configurations it writes from anything but literal text.
 - A path a line runs, copies from or writes a configuration to is named from where the line starts, past its changes of

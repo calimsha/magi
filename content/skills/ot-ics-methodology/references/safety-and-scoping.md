@@ -106,6 +106,6 @@ safety-instrumented-system PLC outranks a route to a plant-floor printer.
 | Coil/register write, tag/setpoint write, PLC stop/start, program download, mode change | **`destructive` — auto-approved only in `ctf` mode** (`rules/core.md` §2); ROE line + gate + revert plan (`record_cleanup`) |
 | A new device found off the current coverage rows | `new-host` (`roles/handler.md` "Gates and new hosts") — the coordinator allocates; a *new PLC* is never self-assigned |
 | Recovered protocol credentials (OPC UA logins, HMI creds) | evidence files + `record_cred` (`rules/core.md` §7/§8); use is `cred-use` |
-| Offline cracking of a recovered controller or project password hash | `crack` — the operator's alone in every mode (`rules/core.md` §2); the operator's decision follows `skill_ref('password-auditing-methodology', 'authorised-offline-audit')` |
+| Offline cracking of a recovered controller or project password hash | `crack` — the operator's alone in every mode, but for a word list the rules of engagement name (`rules/core.md` §2); the operator's decision follows `skill_ref('password-auditing-methodology', 'authorised-offline-audit')` |
 | Any active step against a safety instrumented system | not a gate: the operator decides outside the ROE's general approval, and the default is none (`references/exposure-and-tooling.md`) |
 | Scan-index lookups of the client's ranges, offline project-file or pcap analysis | none (third-party data and local files; never the index's scan-now feature) |

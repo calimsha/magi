@@ -66,12 +66,15 @@ class Slot(_Strict):
     fields: dict[str, tuple[int, ...]] = Field(default_factory=dict)
     # of a file; of a `wordlist`, `data`: its words name no host where the line places no keyword
     role: Role | None = None
+    # of a YAML file: the top-level keys it has to hold, the first that of the block which describes it and which the tool
+    # sends to nobody (`yamlio.undescribed`)
+    described: tuple[str, ...] = ()
     where: Where | None = None             # where an `argv`, a `line` or a `program` runs
     shell: Shell | None = None             # what reads a `line`
     language: str | None = None            # of a `program`, or of a `text` that is source (jq's filter: `readings`)
     commands: tuple[str, ...] = ()         # the words of that source the client runs itself (mysql's `source`)
     first: int | None = None               # which positional a program's first argument is
-    part: Literal["user", "hash"] | None = None                  # of a credential
+    part: Literal["user", "hash", "words", "rules"] | None = None     # of a credential, or of a `cracker`'s guesses
     holds: Literal["ids", "pattern", "names"] | None = None      # what a `process` slot's words are (`signals`)
     keys: dict[str, Kind] = Field(default_factory=dict)          # of a `setting`: the kind each key holds
     # False: the option takes none, its presence is the fact; "joined": only in its own word (`gawk -o[file]`);
@@ -132,6 +135,15 @@ class Look(_Strict):
     empty: bool = False                    # it gives an empty input, since the tool sends what it reads
 
 
+class Attack(_Strict):
+    """How a `cracker` guesses and what it prints. `by_list`: when its guesses are all the words of the lists its line names, as
+    its rules change them. `whole` matches once for each run that went through all its guesses; group 1 of the last match of
+    `reached` is how far it came."""
+    by_list: When
+    whole: Regex
+    reached: Regex
+
+
 class Example(_Strict):
     """A line that uses the tool, with the facts the readers give for it."""
     line: str
@@ -180,6 +192,7 @@ class Row(Grammar):
     reaches: tuple[Reach, ...] = ()
     pins: tuple[Pin, ...] = ()
     looks: Look | None = None
+    attack: Attack | None = None
     examples: tuple[Example, ...] = ()
 
     def has(self, of: Class) -> bool:

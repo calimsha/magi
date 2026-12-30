@@ -89,7 +89,7 @@ NEVER = {"a private range": "172.16.5.0/24", "a range of the VPN": SHARED[0], "a
          "a lab name on the metadata service": "meta.box.htb",
          "a metadata service's name": "metadata.google.internal", "a metadata service's address": "100.100.100.200",
          "a range that holds one": "100.100.0.0/16", "a cluster API server": "kubernetes.default.svc.lab",
-         "a placeholder": "FUZZ.box.htb", "a public address": "203.0.113.9", "a public name": "www.partner.com",
+         "a placeholder": "FUZZ.box.htb", "a public address": "198.18.0.9", "a public name": "www.partner.com",
          "a link-local address": "169.254.169.254", "too wide a range": "10.0.0.0/8", "a bare label": "fileserver",
          "an exclusion": OUT, "a name that resolves to an exclusion": "in.box.htb"}
 

@@ -33,14 +33,13 @@ from . import codecheck as CC
 from .refusal import ToolRefused
 from .registry import Bodies
 
-ASK_MAX = 300               # characters of a question to the operator
 VCS_DIRS = frozenset({".git", ".hg", ".svn"})      # a checkout's version-control data: no source, and it may hold a token
 _UNREAD = {CC.OUTSIDE: "{path} resolves outside the repository", CC.LINKED: "{path} is reached through a symbolic link",
            CC.LARGE: f"{{path}} is larger than {CC.FILE_MAX >> 20} MiB",
            CC.PROVIDED: "{path} is among the credentials the operator provided, which no model reads"}
 
 Row = Annotated[str, Field(min_length=1, description="a coverage row, as ledger_view lists it")]
-Reason = Annotated[str, Field(min_length=3, max_length=300, description="why, naming the records it rests on")]
+Reason = Annotated[str, Field(min_length=3, max_length=M.SAID_MAX, description="why, naming the records it rests on")]
 Refs = Annotated[Sequence[str], Field(max_length=M.MEMORY_LIST_MAX, description=(
     "reference names of the skill its handler is given, or `<skill>/<name>` for another skill's"))]
 SteerText = Annotated[str, Field(min_length=1, max_length=M.MEMORY_TEXT_MAX, description=(
@@ -238,7 +237,7 @@ class PlannerTools(Bodies):
         return self._directed("open_surface", row=row, slug=slug, reason=reason, refs=refs)
 
     def lead(self, row: Row,
-            claim: Annotated[str, Field(min_length=10, max_length=M.LEAD_CLAIM_MAX,
+            claim: Annotated[str, Field(min_length=10, max_length=M.SAID_MAX,
                                         description=M.LeadAdd.model_fields["claim"].description)],
              basis: Annotated[list[Annotated[str, Field(min_length=1, max_length=200)]], Field(
                  min_length=1, max_length=M.BASIS_MAX, description=(
@@ -437,7 +436,7 @@ class PlannerTools(Bodies):
                  "the rows a new result is about (none: the engagement)"))] = None,
              withdraw: Annotated[str | None, Field(pattern=M.GOAL_ID_RE, description=(
                  "the goal (G-n) to withdraw instead, yours or the kind of work's"))] = None,
-             reason: Annotated[str | None, Field(min_length=3, max_length=300, description=(
+             reason: Annotated[str | None, Field(min_length=3, max_length=M.SAID_MAX, description=(
                  "why you withdraw it"))] = None) -> str:
         """State a new result goal of the engagement (`text`), or withdraw one (`withdraw` with `reason`). In ctf mode
         a goal is in force as recorded; in every other mode it is a proposal, shown as such, that holds nothing and
@@ -475,7 +474,7 @@ class PlannerTools(Bodies):
         login-only or not in the inventory), and any call while `roe.depth` is `testing`."""
         return self._directed("goal_records", answers=_dumped(answers), leads=_dumped(leads))
 
-    def ask(self, question: Annotated[str, Field(min_length=5, max_length=ASK_MAX, description=(
+    def ask(self, question: Annotated[str, Field(min_length=5, max_length=M.SAID_MAX, description=(
             "a decision (say what approve and what deny mean) or a question for facts the ledger cannot answer"))]
             ) -> str:
         """Ask the operator one question the ledger cannot answer: a gate on the run, which the operator approves or
@@ -543,7 +542,7 @@ class PlannerTools(Bodies):
         that is no message this turn answers."""
         return self._directed("classify", message=message, kind=kind)
 
-    def propose(self, command: str, why: str) -> str:
+    def propose(self, command: str, why: Annotated[str, Field(max_length=M.SAID_MAX)]) -> str:
         """Propose one operator command as a card the operator approves, edits or dismisses; call it once per card.
         `command` is a console line (`/steer 10.0.0.5 enumerate the API first`, `/approve 10.0.0.5 <note>`); `why` is
         the one sentence the card shows. The line is checked now and refused unless the command is one you may

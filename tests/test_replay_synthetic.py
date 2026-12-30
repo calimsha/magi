@@ -20,8 +20,8 @@ syn = load("synthetic")
 replay = load("replay")
 freeze = load("freeze")
 
-ALLOWED_V4 = tuple(ipaddress.IPv4Network(n) for n in ("192.0.2.0/24", "198.51.100.0/24", "203.0.113.0/24", "127.0.0.0/8"))
-ALLOWED_V6 = (ipaddress.IPv6Network("2001:db8::/32"),)
+ALLOWED_V4 = tuple(ipaddress.IPv4Network(n) for n in ("192.0.2.0/24", "198.51.100.0/24", "198.18.0.0/15", "127.0.0.0/8"))
+ALLOWED_V6 = (ipaddress.IPv6Network("2001:db8::/32"), ipaddress.IPv6Network("2001:2::/48"))
 ALLOWED_SUFFIXES = {"test", "sh", "txt", "py", "js", "rb", "ps1", "conf", "exe", "bin", "iso", "lst", "pdf", "env", "gnmap",
                     "ccache"}                               # RFC 2606 `.test`, and the files the cases name
 SETTINGS = {"user.name"}                                    # a git setting, no name a resolver is asked
@@ -119,7 +119,7 @@ def test_every_refused_case_has_a_passing_control_and_every_gap_says_why():
     assert {c.kind for c in syn.cases()} == {"", "fail-closed", "residual"}
 
 
-def test_only_documentation_addresses_and_reserved_names_are_named():
+def test_only_documentation_and_benchmark_addresses_and_reserved_names_are_named():
     for step in all_steps():
         for text in strings(step.args):
             for m in re.finditer(r"\[([0-9a-f:.]+)\]|::ffff:[0-9a-f:.]+", text, re.IGNORECASE):

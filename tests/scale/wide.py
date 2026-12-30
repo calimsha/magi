@@ -18,7 +18,7 @@ from pathlib import Path
 from fixtures.coordinator import tool_request
 from fixtures.engyaml import amend_engagement, new_engagement
 from fixtures.heartbeat import live_heartbeat, worker_status
-from fixtures.ledger_seed import as_worker, chainlink, helper_session, proof_checked, seed
+from fixtures.ledger_seed import as_worker, helper_session, proof_checked, seed
 
 from magi.coordinator import gate_kinds as GK
 from magi.coordinator import thread as PT
@@ -248,7 +248,7 @@ def build_wide(root: Path) -> Path:
         first, second = (f["id"] for f in s.state["findings"] if f.get("severity") == "high")
         for a, b, via, fid in ((TARGET, "an account of the shop", "the reset form", first), ("an account of the shop", "the database", "its backup", second),
                                ("the database", "every customer's record", "a query", None)):
-            chainlink(s, {"kind": "chainlink", "from": a, "to": b, "via": via, "status": "confirmed", **({"finding": fid} if fid else {})})
+            s.apply({"kind": "chainlink", "from": a, "to": b, "via": via, "status": "confirmed", **({"finding": fid} if fid else {})})
         _asks(s)
         s.apply_many([{"kind": "journal", "category": ("run", "operator")[i % 9 == 0], "text": f"line {i} of the journal: {DOUBTS[i % 4]}"}
                       for i in range(2000)])

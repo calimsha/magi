@@ -10,20 +10,20 @@ from magi.exec.extract.tables import Reader
 from magi.exec.extract.walk import walk
 from magi.exec.scope import Assessment, ScopeCheck, assess
 
-NAME, ADDRESS, LINK = "third.test", "203.0.113.9", "169.254.169.254"      # undeclared
+NAME, ADDRESS, LINK = "third.test", "198.18.0.9", "169.254.169.254"      # undeclared
 OUT = {NAME: "x.evil.top", ADDRESS: "198.51.100.9"}          # what the scope excludes, in each one's place
 # Each mention position: (a line that names an undeclared token there, the token, the same token in a contact position).
 # The first are a comment and what a printer prints, set aside on the line an exec call hands bash.
 PRINTED = (
     ("x=$(id)  # then http://third.test/x", NAME, "x=$(id); curl http://third.test/x"),
     ("echo 'see third.test'; x=$(date)", NAME, "echo 'see third.test' | xargs nc"),
-    ("grep -rn 203.0.113.9 notes/ | head; y=$(id)", ADDRESS, "grep -rhn 203.0.113.9 notes/ | xargs -n1 nmap"),
+    ("grep -rn 198.18.0.9 notes/ | head; y=$(id)", ADDRESS, "grep -rhn 198.18.0.9 notes/ | xargs -n1 nmap"),
     ("echo \"hits: $(grep -c third.test notes.md)\"; y=$(id)", NAME, "nc $(grep -o third.test notes.md) 80"),
 )
 MENTIONS = (
     *PRINTED,
     ("curl -d '{\"cb\":\"http://third.test/x\"}' http://10.0.0.1/api", NAME, "curl -d x=1 http://third.test/x"),
-    ("curl --data-urlencode 'next=http://203.0.113.9/' http://10.0.0.1/", ADDRESS, "curl --url http://203.0.113.9/"),
+    ("curl --data-urlencode 'next=http://198.18.0.9/' http://10.0.0.1/", ADDRESS, "curl --url http://198.18.0.9/"),
     ("curl -H 'Origin: https://third.test' http://10.0.0.1/", NAME, "curl -H 'Origin: a' http://10.0.0.1/ third.test"),
     ("curl -H 'Host: third.test' http://10.0.0.1/", NAME, "curl -H 'Host: a' http://third.test/"),
     ("sqlmap -u http://10.0.0.1/ --host third.test", NAME, "sqlmap -u http://third.test/ --host a"),
@@ -32,13 +32,13 @@ MENTIONS = (
     ("curl -u third.test:pw -o out.third.test http://10.0.0.1/", NAME, "curl -o out.bin third.test"),
     ("curl -F 'site=third.test' http://10.0.0.1/upload", NAME, "curl -F a=b --connect-to ::third.test:80 http://10.0.0.1/"),
     ("curl 'http://10.0.0.1/fetch?url=http://third.test/'", NAME, "curl 'http://third.test/fetch?url=http://10.0.0.1/'"),
-    ("curl http://10.0.0.1/proxy/203.0.113.9/x", ADDRESS, "curl http://10.0.0.1/ http://203.0.113.9/x"),
-    ("T=http://10.0.0.1; curl \"$T/fetch?ip=203.0.113.9\"", ADDRESS, "D=a.in.test; U=b; ./poc \"$D/$U:pw@203.0.113.9\""),
+    ("curl http://10.0.0.1/proxy/198.18.0.9/x", ADDRESS, "curl http://10.0.0.1/ http://198.18.0.9/x"),
+    ("T=http://10.0.0.1; curl \"$T/fetch?ip=198.18.0.9\"", ADDRESS, "D=a.in.test; U=b; ./poc \"$D/$U:pw@198.18.0.9\""),
     ("git commit -m 'talk to third.test later'", NAME, "git clone https://third.test/r.git"),
-    ("./report.sh 'checked 203.0.113.9 and the rest'", ADDRESS, "./report.sh 203.0.113.9"),
+    ("./report.sh 'checked 198.18.0.9 and the rest'", ADDRESS, "./report.sh 198.18.0.9"),
     ("mytool '{\"host\":\"third.test\"}'", NAME, "mytool --host=third.test"),
-    ("curl -H 'X-Forwarded-For: 203.0.113.9' http://10.0.0.1/", ADDRESS, "curl http://203.0.113.9/"),
-    ("curl -H 'Host: 203.0.113.9' http://10.0.0.1/", ADDRESS, "curl --proxy 203.0.113.9 http://10.0.0.1/"),
+    ("curl -H 'X-Forwarded-For: 198.18.0.9' http://10.0.0.1/", ADDRESS, "curl http://198.18.0.9/"),
+    ("curl -H 'Host: 198.18.0.9' http://10.0.0.1/", ADDRESS, "curl --proxy 198.18.0.9 http://10.0.0.1/"),
 )
 
 
@@ -47,15 +47,15 @@ MENTIONS = (
 SOURCE_MENTIONS = (
     ("# see http://third.test/x\nprint(1)\n", NAME, "urlopen('http://third.test/x')\n"),
     ('"""Fetch http://third.test/x first."""\nimport os\n', NAME, 'u = """http://third.test/x"""\n'),
-    ('def f(a,\n      b) -> int:\n    """Talks to 203.0.113.9 first."""\n    return 1\n', ADDRESS,
-     "s.connect(('203.0.113.9', 80))\n"),
+    ('def f(a,\n      b) -> int:\n    """Talks to 198.18.0.9 first."""\n    return 1\n', ADDRESS,
+     "s.connect(('198.18.0.9', 80))\n"),
     ("print('== third.test messages ==')\n", NAME, "socket.create_connection(('third.test', 80))\n"),
     ("log(f'connect to third.test now')\n", NAME, 'h = "third.test:443"\n'),
-    ("x = 1  # XStream 203.0.113.9 default\n", ADDRESS, "x = 'XStream 203.0.113.9 probe'\n"),
+    ("x = 1  # XStream 198.18.0.9 default\n", ADDRESS, "x = 'XStream 198.18.0.9 probe'\n"),
     ("get(u, headers={'Host': 'third.test', 'X-Forwarded-Host': 'third.test', 'Origin': 'http://third.test'})\n", NAME,
      "connect({'host': 'third.test'})\n"),
-    ("r.headers['Host'] = '203.0.113.9'\nr.add_header('Referer', 'http://203.0.113.9/')\n", ADDRESS, "url.URL{Host: '203.0.113.9'}\n"),
-    ("s.send(b'GET / HTTP/1.1\\r\\nHost: 203.0.113.9\\r\\n\\r\\n')\n", ADDRESS, "s.send(b'GET http://203.0.113.9/ HTTP/1.1')\n"),
+    ("r.headers['Host'] = '198.18.0.9'\nr.add_header('Referer', 'http://198.18.0.9/')\n", ADDRESS, "url.URL{Host: '198.18.0.9'}\n"),
+    ("s.send(b'GET / HTTP/1.1\\r\\nHost: 198.18.0.9\\r\\n\\r\\n')\n", ADDRESS, "s.send(b'GET http://198.18.0.9/ HTTP/1.1')\n"),
     ("/* see http://third.test/x */\nint main(void) { return 0; }\n", NAME, '#define URL "http://third.test/x"\n'),
 )
 # Each mention position of a typed line, which a shell or a program reads: (the line, the token, the token in a
@@ -96,7 +96,7 @@ def test_in_program_source_an_identifier_a_comment_a_docstring_or_prose_mentions
         assert v is not None and v.explicit and v.host == _excluded(token, token), (source, v)
         link = assessed(sc, source.replace(ADDRESS, LINK), reader=Reader.PROGRAM, env={})
         assert link.verdict() is None and (token != ADDRESS or LINK in link.note()), (source, link.verdict())
-    for bare, token in (("Invoke-WebRequest -Uri http://third.test/x\n", NAME), ("spawn nc 203.0.113.9 80\n", ADDRESS),
+    for bare, token in (("Invoke-WebRequest -Uri http://third.test/x\n", NAME), ("spawn nc 198.18.0.9 80\n", ADDRESS),
                         ("<a xmlns=\"http://ns.in.test/x\">http://third.test/</a>\n", NAME)):   # a language's bare word
         v = sc.verdict(bare, reader=Reader.PROGRAM, env={})
         assert v is not None and v.host == token, (bare, v)
@@ -156,20 +156,20 @@ def test_a_plainly_written_command_to_an_undeclared_host_is_refused_whatever_too
     """Holds for a tool no table gives a row, and for an option its row does not hold."""
     sc = _check()
     for line, token in (
-            ("hydra -l admin -P pw.txt third.test ssh", NAME), ("hydra -l admin -P pw.txt ssh://203.0.113.9", ADDRESS),
+            ("hydra -l admin -P pw.txt third.test ssh", NAME), ("hydra -l admin -P pw.txt ssh://198.18.0.9", ADDRESS),
             ("nikto -h http://third.test/", NAME), ("nikto -host=third.test", NAME),
-            ("nxc smb 203.0.113.9 -u a -p b", ADDRESS), ("nxc winrm third.test -u a -p b -x whoami", NAME),
-            ("sqlmap -u 'http://third.test/item?id=1' --batch", NAME), ("sqlmap --url=http://203.0.113.9/?id=1", ADDRESS),
-            ("certipy find -u a@in.test -p x -dc-ip 203.0.113.9", ADDRESS), ("certipy req -target third.test -ca CA", NAME),
-            ("impacket-psexec in.test/u:pw@203.0.113.9", ADDRESS), ("GetNPUsers.py third.test/ -no-pass", NAME),
-            ("mytool --target=third.test", NAME), ("mytool --rhost 203.0.113.9:445", ADDRESS),
-            ("mytool admin@203.0.113.9", ADDRESS), ("mytool //203.0.113.9/share", ADDRESS),
-            ("curl --resolve app.in.test:443:203.0.113.9 https://app.in.test/", ADDRESS),
-            ("msfconsole -q -x 'use exploit/x; set RHOSTS 203.0.113.9; run'", ADDRESS),
-            ("T=third.test; mytool $T", NAME), ("export RHOST=203.0.113.9; mytool", ADDRESS),
+            ("nxc smb 198.18.0.9 -u a -p b", ADDRESS), ("nxc winrm third.test -u a -p b -x whoami", NAME),
+            ("sqlmap -u 'http://third.test/item?id=1' --batch", NAME), ("sqlmap --url=http://198.18.0.9/?id=1", ADDRESS),
+            ("certipy find -u a@in.test -p x -dc-ip 198.18.0.9", ADDRESS), ("certipy req -target third.test -ca CA", NAME),
+            ("impacket-psexec in.test/u:pw@198.18.0.9", ADDRESS), ("GetNPUsers.py third.test/ -no-pass", NAME),
+            ("mytool --target=third.test", NAME), ("mytool --rhost 198.18.0.9:445", ADDRESS),
+            ("mytool admin@198.18.0.9", ADDRESS), ("mytool //198.18.0.9/share", ADDRESS),
+            ("curl --resolve app.in.test:443:198.18.0.9 https://app.in.test/", ADDRESS),
+            ("msfconsole -q -x 'use exploit/x; set RHOSTS 198.18.0.9; run'", ADDRESS),
+            ("T=third.test; mytool $T", NAME), ("export RHOST=198.18.0.9; mytool", ADDRESS),
             ("CMD='mytool --to third.test --port 80'; $CMD", NAME),
             ("for h in third.test 10.0.0.1; do mytool $h; done", NAME),
-            ("unbuffer python3 -c 'import socket; socket.create_connection((\"203.0.113.9\", 80))'", ADDRESS),
+            ("unbuffer python3 -c 'import socket; socket.create_connection((\"198.18.0.9\", 80))'", ADDRESS),
             ("$TOOL -t \"http://third.test/x\"", NAME), ("java -jar t.jar jdbc:mysql://third.test:3306/db", NAME)):
         for kw in ({"reader": Reader.SCRIPT}, {"reader": Reader.EXEC}):
             v = sc.verdict(line, env={}, **kw)
@@ -203,9 +203,9 @@ def test_a_value_its_command_never_contacts_is_a_mention_an_exclusion_in_which_i
                         ("osslsigncode sign -in a -out b -n 'App third.test'", NAME),
                         ("tshark -r c.pcap -T fields -e x.third.test", "x.third.test"),
                         ("curl -s -c jar.third.test http://10.0.0.1/", "jar.third.test"),
-                        ("ping -c 1 -I 203.0.113.9 10.0.0.1", ADDRESS), ("nc -s 203.0.113.9 10.0.0.1 80", ADDRESS),
+                        ("ping -c 1 -I 198.18.0.9 10.0.0.1", ADDRESS), ("nc -s 198.18.0.9 10.0.0.1 80", ADDRESS),
                         ("ssh -o IdentityFile=key.third.test 10.0.0.1 id", "key.third.test"),
-                        ("ip route get 203.0.113.9", ADDRESS)):
+                        ("ip route get 198.18.0.9", ADDRESS)):
         out = line.replace(ADDRESS, OUT[ADDRESS]).replace("third.test", "evil.top")
         for kw in ({"reader": Reader.SCRIPT}, {"reader": Reader.EXEC}):
             read = assessed(sc, line, env={}, **kw)
@@ -224,25 +224,25 @@ def test_a_lookups_operands_start_no_tool_and_an_unquoted_header_ends_at_its_bla
         assert _read(line, Reader.TYPED).verdict() is None, line
     for line, host in (("ping dbhost # local command", "dbhost"), ("true # ping dbhost", "dbhost"),
                        ("which ping; ping dbhost", "dbhost"), ("which ping | xargs -I{} nc dbhost 80", "dbhost"),
-                       ("curl -H X-Forwarded-For:127.0.0.1 http://203.0.113.9/admin", ADDRESS),
-                       ("curl -H \"X-Real-IP\":127.0.0.1 http://203.0.113.9/admin", ADDRESS)):
+                       ("curl -H X-Forwarded-For:127.0.0.1 http://198.18.0.9/admin", ADDRESS),
+                       ("curl -H \"X-Real-IP\":127.0.0.1 http://198.18.0.9/admin", ADDRESS)):
         v = _read(line, Reader.TYPED).verdict()
         assert v is not None and v.host == host, (line, v)
-    for line in ("curl -H 'X-Forwarded-For: 127.0.0.1, 203.0.113.9' http://10.0.0.1/",
-                 "h = {\"X-Forwarded-For\": \"127.0.0.1, 203.0.113.9\"}", "X-Forwarded-For: 203.0.113.9",
-                 "curl -H X-Forwarded-For:203.0.113.9 http://10.0.0.1/"):
+    for line in ("curl -H 'X-Forwarded-For: 127.0.0.1, 198.18.0.9' http://10.0.0.1/",
+                 "h = {\"X-Forwarded-For\": \"127.0.0.1, 198.18.0.9\"}", "X-Forwarded-For: 198.18.0.9",
+                 "curl -H X-Forwarded-For:198.18.0.9 http://10.0.0.1/"):
         read = _read(line, Reader.TYPED)
         assert read.verdict() is None and ADDRESS in read.note(), (line, read.verdict())
 
 
 def test_a_value_its_command_never_contacts_reads_the_same_on_a_typed_line():
     sc = _check()
-    for line, token, contact in (("ip route get 203.0.113.9", ADDRESS, "ping -c 1 203.0.113.9"),
+    for line, token, contact in (("ip route get 198.18.0.9", ADDRESS, "ping -c 1 198.18.0.9"),
                                  ("tshark -r c.pcap -T fields -e x.third.test", "x.third.test", "nc x.third.test 80"),
                                  ("curl -s -c jar.third.test http://10.0.0.1/", "jar.third.test",
                                   "curl -s http://jar.third.test/"),
-                                 ("ping -c 1 -I 203.0.113.9 10.0.0.1", ADDRESS, "ping -c 1 203.0.113.9"),
-                                 ("nc -s 203.0.113.9 10.0.0.1 80", ADDRESS, "nc 203.0.113.9 80"),
+                                 ("ping -c 1 -I 198.18.0.9 10.0.0.1", ADDRESS, "ping -c 1 198.18.0.9"),
+                                 ("nc -s 198.18.0.9 10.0.0.1 80", ADDRESS, "nc 198.18.0.9 80"),
                                  ("ssh -o IdentityFile=key.third.test 10.0.0.1 id", "key.third.test",
                                   "ssh key.third.test id")):
         read = assessed(sc, line, reader=Reader.TYPED, env={})
@@ -389,7 +389,7 @@ def test_the_value_glued_to_a_cluster_of_short_options_is_its_last_options():
 
 def test_an_entry_of_curls_resolver_names_its_host_and_each_address_however_it_is_given():
     """`--resolve HOST:PORT:ADDRESS[,ADDRESS]`, with an address in any encoding."""
-    for entry, host in (("10.0.0.1:80:2852039166", "169.254.169.254"), ("10.0.0.1:443:10.0.0.1,203.0.113.9", ADDRESS),
+    for entry, host in (("10.0.0.1:80:2852039166", "169.254.169.254"), ("10.0.0.1:443:10.0.0.1,198.18.0.9", ADDRESS),
                         ("10.0.0.1:443:[fe80::1]", "fe80::1"), ("evilbox:443:10.0.0.1", "evilbox")):
         for line in (f"curl --resolve {entry} http://10.0.0.1/", f"curl --resolve={entry} http://10.0.0.1/",
                      f'R="--resolve {entry} -k"; timeout 9 curl $R http://10.0.0.1/'):
@@ -402,10 +402,10 @@ def test_an_entry_of_curls_resolver_names_its_host_and_each_address_however_it_i
 
 def test_a_value_an_option_takes_by_a_prefix_of_its_name_is_a_contact():
     """A prefix of a listed option may be another option of the tool, so only the whole name lowers its value."""
-    for line, host in (("curl --url http://203.0.113.9/", ADDRESS), ("curl --request GET --url http://203.0.113.9/x", ADDRESS),
+    for line, host in (("curl --url http://198.18.0.9/", ADDRESS), ("curl --request GET --url http://198.18.0.9/x", ADDRESS),
                        ("curl --url=third.test", NAME), ("curl --user-ag third.test http://10.0.0.1/", NAME),
                        ("wget --refer=http://third.test/ http://10.0.0.1/", NAME),
-                       ("secretsdump.py -hashes :00 -just-dc in.test/admin@203.0.113.9", ADDRESS),
+                       ("secretsdump.py -hashes :00 -just-dc in.test/admin@198.18.0.9", ADDRESS),
                        ("impacket-secretsdump -just-dc in.test/admin@third.test", NAME)):
         for reader in (Reader.EXEC, Reader.SCRIPT, Reader.TYPED):
             v = _read(line, reader).verdict()
@@ -450,7 +450,7 @@ def test_the_command_a_call_of_a_defined_name_is_handed_is_read_for_its_tool():
     """So a single label, an IPv6 or an integer address that the tool takes is a contact."""
     retry = 'retry() { "$@" || { sleep 2; "$@"; }; }; '
     for call, host in (("retry nc -zv dbhost 445", "dbhost"), ("retry nc fe80::1 445", "fe80::1"),
-                       ("retry 3 sudo nmap -sV dbhost", "dbhost"), ("retry nc 3405803785 80", ADDRESS),
+                       ("retry 3 sudo nmap -sV dbhost", "dbhost"), ("retry nc 3323068425 80", ADDRESS),
                        ("x=$(retry nc dbhost 80)", "dbhost"), ("retry sh -c 'nc dbhost 80'", "dbhost"),
                        ("H=dbhost; retry nc $H 80", "dbhost"), ("alias r='timeout 5'; r nc dbhost 80", "dbhost")):
         for reader in (Reader.EXEC, Reader.SCRIPT):
@@ -563,9 +563,9 @@ def test_a_mention_that_is_link_local_is_noted_and_one_held_back_is_refused():
     assert assess(found(walk(line), Reader.EXEC, {}, held.tlds), held).verdict(held=False) is None
     printed = assess(found(walk("echo live.in.test; x=$(date)"), Reader.EXEC, {}, held.tlds), held)
     assert printed.verdict() is None and "live.in.test" in printed.note(), (printed.verdict(), printed.note())
-    held.bind_pod(PodNet(dns={"live.in.test": ({f"203.0.113.{n}" for n in range(1, 9)}, "")}))
-    v = held.verdict("nmap 203.0.113.0/24")
-    assert v is not None and f"holds {', '.join(f'203.0.113.{n}' for n in range(1, 8))} and 203.0.113.8, which are" in v.reason, v
+    held.bind_pod(PodNet(dns={"live.in.test": ({f"198.18.0.{n}" for n in range(1, 9)}, "")}))
+    v = held.verdict("nmap 198.18.0.0/24")
+    assert v is not None and f"holds {', '.join(f'198.18.0.{n}' for n in range(1, 8))} and 198.18.0.8, which are" in v.reason, v
 
 
 def test_in_a_literal_what_stands_past_the_host_of_a_requests_address_is_a_mention():

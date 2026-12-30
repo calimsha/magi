@@ -27,6 +27,8 @@ from magi.config.exegol import MY_RESOURCES_DIR
 from magi.config.paths import content_dir
 from magi.fileio import PRIVATE_FILE, flock_wait, private_dir
 from magi.state import gate_ask as GA
+from magi.state.models import SAID_MAX
+from magi.state.text import cut
 from magi.yamlio import load
 
 from .requirements import PROJECT_ROOT, PYPI_HOSTS, ProjectVenv
@@ -34,7 +36,6 @@ from .requirements import PROJECT_ROOT, PYPI_HOSTS, ProjectVenv
 MANIFEST_FILE = "tools.yaml"          # under content/
 ID_RE = re.compile(r"[a-z0-9][a-z0-9_-]{0,39}")
 POD_MOUNT = MY_RESOURCES_DIR          # where every pod mounts My-Resources; its bin/ is on the pod's PATH
-REASON_MAX = 200                      # characters of a worker's reason that the gate step keeps
 PACKAGE_RE = re.compile(r"[a-z0-9][a-z0-9+.-]+")   # a Debian package name: no option, path, URL or shell text
 PACKAGES_MAX = 20                     # names one packages request may carry
 PIN_SHOWN = 120                       # characters of a pin the gate step shows: a shared venv's lists every library
@@ -439,7 +440,7 @@ def apt_names(packages: Sequence[str] | None, tool: str | None) -> tuple[list[st
 def request_step(wanted: ToolSpec | Sequence[str] | ProjectVenv, reason: str) -> str:
     """The gate step of a request: what is installed, where and from which hosts, the worker's reason, and what an
     approval runs."""
-    why = " ".join(reason.split())[:REASON_MAX]
+    why = cut(reason, SAID_MAX)
     if isinstance(wanted, ProjectVenv):
         return project_step(wanted, why)
     if isinstance(wanted, ToolSpec) and not wanted.packages:

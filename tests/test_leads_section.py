@@ -30,6 +30,7 @@ from magi.state import facets as FC
 from magi.state import findings as F
 from magi.state import lifecycle as LC
 from magi.state import models as M
+from magi.state import wakes as W
 
 HOST = "10.0.0.5"
 CLAIM = {"claim": "the login form takes a quote into its query", "saw": "a 500 on a quote in the user field"}
@@ -168,6 +169,23 @@ def test_on_a_repository_the_subject_of_a_lead_is_its_class_or_the_file_of_its_s
     assert alike(parser, for_class="auth-session") == [ids[0]] and alike(parser, site="app/auth.py:login") == [ids[0]]
     assert alike(session, site="APP/xml.py:dump") == [ids[1]]
     assert alike(parser) == alike(parser, for_class="injection") == alike(parser, site="app/auth.py:logout") == []
+
+
+def test_a_long_claim_and_a_long_question_are_recorded_whole_and_only_a_list_of_leads_cuts_them(tmp_path):
+    ctx = worker_ctx(tmp_path, "handler")
+    s, call = ctx.store, text_caller(mcp_over(ctx, MemoryPod()))
+    said = "the search of the shop takes a quote" + ", and so does the next form of it" * 25
+    assert F.SAW_SHOWN < len(said) < M.SAID_MAX
+    assert call("record_lead", claim="x" * (M.SAID_MAX + 1), saw=said, topic="query").startswith("REFUSED")
+    call("record_lead", claim=said, saw=said, topic="query")
+    [lead] = F.leads(s.state)
+    owed = FC.lead_facet(lead)
+    assert owed["claim"] == said and owed["basis"][0] == said
+    listed = F.fmt_lead(lead)
+    assert said not in listed and said[:F.CLAIM_SHOWN - 1] + "…" in listed and said[:F.SAW_SHOWN - 1] + "…" in listed
+    as_worker(s, {"kind": "handler.ask", "scope_item": "h1", "question": said}, "worker:w1")
+    [read] = W.records(s.log.events(kinds=("handler.ask",)), *s.snapshot())
+    assert said in read.text and s.verify()
 
 
 SAID = {"kind": "message", "thread": "planner", "id": "a1b2c3d4", "chars": 40}

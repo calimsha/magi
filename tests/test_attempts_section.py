@@ -30,6 +30,7 @@ from magi.state import attempts as AT
 from magi.state import facets as FC
 from magi.state import goals as GL
 from magi.state import lifecycle as LC
+from magi.state import models as M
 from magi.state import rows as RW
 from magi.state.views import spawn as SV
 
@@ -107,7 +108,10 @@ def test_the_step_of_a_type_of_business_object_is_closed_by_its_questions_or_by_
     assert "order: named" in SV.stage_brief(*s.snapshot(), SI, facets=[steps["order"]])[0]
     call("record_lead", topic="operation", claim="an order lets another account of the role cancel it, or skips its approval",
          saw="evidence/scan.txt: the cancel form names the order alone")
-    call("record_answer", answers=[{"facet": steps["order"], "value": ["rights", "steps"], "evidence": "evidence/scan.txt"},
+    said = call("record_answer", answers=[{"facet": steps["coupon"], "value": ["x" * M.SAID_MAX] * 5, "evidence": "evidence/scan.txt"}])
+    assert "it closes nothing" in said and "characters together" in said          # each brief prints the whole list
+    names = ["rights", "steps: who may approve an order, and who may cancel it after" + ", or before" * 30]
+    call("record_answer", answers=[{"facet": steps["order"], "value": names, "evidence": "evidence/scan.txt"},
                                    {"facet": steps["badge"], "value": [], "evidence": "evidence/scan.txt"}])
     assert {k: _state(s, i) for k, i in steps.items()} == {"order": FC.CLOSED, "badge": FC.CLOSED, "coupon": FC.OPEN}
     assert [FC.lead_topics(s.state, f) for f in s.state["findings"]] == [["operation"]] and s.verify()
@@ -248,9 +252,7 @@ def test_r4_a_confirmed_link_closes_the_step_it_names_on_its_host_and_its_sessio
     checklist_scan(Coord(s, corpus(tmp_path / "c", {"recon": [TCP, decl("hop", per="identity", phase="foothold",
                                                                         closes={"record": "chain-link"})]}, live=["recon"])))
     tcp, hop = (f["id"] for f in FC.of(row(s, SI)))
-    s.apply(finding_event(SI, "reused-password", "reused-password"))
-    s.apply({"kind": "finding.review", "id": "F-001", "verdict": "accept"})
-    link = {"from": "internet", "to": "svc_mail@h1", "via": "a reused password", "finding": "F-001"}
+    link = {"from": "internet", "to": "svc_mail@h1", "via": "a reused password"}
 
     def told(tool, **more) -> bool:
         return "closes nothing" in tool("record_chainlink", **link | more)

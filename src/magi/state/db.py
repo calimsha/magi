@@ -732,6 +732,10 @@ SECTIONS: dict[str, _Section] = {
         "from": TEXT.at("from_"), "to": TEXT.at("to_"), "via": TEXT, "credential": NULL_TEXT,
         "status": OPT_TEXT.of(CL.LinkStatus), "finding": OPT_TEXT, "facets": OPT_LIST.of(list[M.SettledHop])},
         key_rest=("to", "via"), identity="attack_chain_identity", layer=KNOWLEDGE),
+    # the targets that a link was last recorded to reach (`chainlink.reaches`), by the link
+    "chain_reaches": _Section("chain_reaches", "from", {
+        "from": TEXT.at("from_"), "to": TEXT.at("to_"), "via": TEXT, "reaches": NAMES},
+        key_rest=("to", "via"), sparse=True, layer=KNOWLEDGE),
     "guardrail_blocks": _Section("guardrail_blocks", None, {
         "agent": TEXT, "model": TEXT, "task_class": TEXT, "scope_item": NULL_TEXT, "timestamp": TEXT,
         "operator_verdict": TEXT.of(M.GuardrailVerdict), "note": TEXT0, "released": FLAG}, sparse=True, rewrite=True, layer=OPERATIONS),
@@ -739,7 +743,11 @@ SECTIONS: dict[str, _Section] = {
         "id": TEXT, "what": TEXT, "where": TEXT0.at("where_"), "kind": TEXT.of(M.CleanupKind),
         "owner": TEXT.of(M.CleanupOwner), "removal": TEXT0, "status": TEXT.of(M.CleanupRowStatus), "note": TEXT0,
         "scope_item": OPT_TEXT, "created_by": OPT_TEXT, "removal_decision": OPT_TEXT.of(M.GateStatus),
-        "capability": OPT_TEXT, "type": OPT_NAME, "host": OPT_NAME}, sparse=True, layer=OPERATIONS),
+        "capability": OPT_TEXT, "type": OPT_NAME}, children=(
+        # the target it stands on where that is not its row's: one name at most
+        _Children("elsewhere", "cleanup_elsewhere", ("host",), {"host": NAME}, sparse=True),
+        # the name a fixture gives an address: one at most
+        _Children("names", "fixture_names", ("name",), {"name": NAME, "address": NAME}, sparse=True)), sparse=True, layer=OPERATIONS),
     "listeners": _Section("listeners", "port", {
         "port": INT, "handler": TEXT, "purpose": TEXT0}, order="port", sparse=True, layer=OPERATIONS),
     "scope_rules": _Section("scope_rules", "host", {

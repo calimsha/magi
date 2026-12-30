@@ -631,7 +631,7 @@ class _RunFiles:
         path = self.under(at, path)
         if readable(path) and path != "/dev/null":
             join_ways(self.found, {path: {mode: not (away or self.away)}})
-        elif path in self.dark and mode != "auto":
+        elif path in self.dark and not mode.startswith("auto"):
             self.found[path] = {"unreadable": True}
 
     def run(self, path: str, mode: str, at: str = "", away: bool = False) -> None:
@@ -699,7 +699,7 @@ class _RunFiles:
                 self.add(v, mode, a.at)
             # a slot that may hold a host or a name (`nuclei -t cves`) names a file only by a path or a file's name
             elif "/" in v or local_file(v):
-                self.add(v, "auto", a.at)
+                self.add(v, ":".join(("auto", *s.described)), a.at)
         if any(arg.slot is not None and arg.slot.keyword is not None for arg in slotted):
             for path in _lists(a.args, slotted, self.line.env(self.line.before)):
                 self.add(path, "auto", a.at)
@@ -747,7 +747,8 @@ _BUILDS = frozenset(n for r in rows() for n in r.names if any(s.role in ("compil
 
 # How a file's content is checked: "exec" runs it (its `#!` line decides, a shell script without one), "shell" is a shell
 # script, "code" another interpreter's program, "all" counts every destination it names, "auto" is checked only when its
-# name or content makes it a script, a configuration or a target list; "unreadable": the line does not spell its path out.
+# name or content makes it a script, a configuration or a target list ("auto:info:id": without the block its row says describes
+# it, `Slot.described`); "unreadable": the line does not spell its path out.
 def run_files(line: Line, *, at: str = "", enters: Enters | None = None) -> Ways:
     """The pod files the line has a program act on, each with every way its content is checked."""
     return _RunFiles(line, enters, {}).read(line.text, at)

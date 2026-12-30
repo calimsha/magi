@@ -1201,7 +1201,7 @@ class ExecService:
             self._unclocked_said = True
             self._start_notes[jid] = _UNCLOCKED.format(why=why, jid=jid)
         self._record("job_start", cmd, f"{JOBS_DIR}/{jid}", None, time.time(), worker_id,
-                     **({} if started is None else {"started": started}))
+                     **({} if started is None else {"started": started}), **({} if cwd == self.workspace else {"cwd": cwd}))
         return jid
 
     def job_status(self, jid: str) -> tuple[str, int | None]:

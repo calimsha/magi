@@ -102,7 +102,7 @@ def test_a_script_written_whole_from_a_quoted_here_doc_runs_on_its_line_as_its_b
                "cat > t/r.sh <<'EOF'\nid\nEOF\nchmod +x t/r.sh && ./t/r.sh",
                "cd /tmp && cat > /tmp/a.sh <<'EOF'\nid\nEOF\nbash /tmp/a.sh"):
         assert exec_line(ctx, ex, ok) == "", ok
-    for bad, host in (("cat > s.sh <<'EOF'\nnc 203.0.113.9 80\nEOF\nbash s.sh", "203.0.113.9"),
+    for bad, host in (("cat > s.sh <<'EOF'\nnc 198.18.0.9 80\nEOF\nbash s.sh", "198.18.0.9"),
                       ("cat > s.sh <<'EOF'\ncurl http://198.51.100.9/\nEOF\nsh s.sh", "198.51.100.9")):
         with pytest.raises(ToolRefused, match=host):
             exec_line(ctx, ex, bad)

@@ -107,7 +107,7 @@ Each discovered asset lands in exactly one class, and the class decides what you
 | `ext-brute` | none: the scan policy decides (`roe.scan.brute_force`) | DNS queries to public resolvers, or to the pod's own for internal names, at the policy's `dns_qps` |
 | Full-port or UDP-breadth sweeps | `noise` | high rate against the client's edge |
 | Any CDN edge, SaaS or provider host, and any address outside the scoped CIDRs (origin candidates included) | `scope` / `new-host` | not yours until approved |
-| IKE aggressive-mode PSK hash capture, offline cracking | `crack` for the cracking; the capture is `noise` | operator's decision in every mode |
+| IKE aggressive-mode PSK hash capture, offline cracking | `crack` for the cracking; the capture is `noise` | operator's decision in every mode, taken in advance for a word list the rules of engagement name |
 | Exploit or PoC against an edge device | `state-change` (`destructive` when the vetting says it crashes or writes) plus an ROE line naming the device | edge devices run at the perimeter; a failed exploit can take down remote access for everyone |
 | Replaying a leaked session token or harvested credential | `cred-use` | third-party sessions are out of ROE unless named |
 

@@ -71,6 +71,11 @@ def registered(st: Mapping[str, Any], si: str, fid: str) -> dict | None:
     return item if owed else None
 
 
+def names(st: Mapping[str, Any]) -> list[tuple[str, str]]:
+    """(name, address) of each name a fixture still owed gives a host, as registered."""
+    return [(n["name"], n["address"]) for x in st.get("cleanup") or () if x["status"] in M.CLEANUP_OWED for n in x.get("names") or ()]
+
+
 def change_refusal(st: Mapping[str, Any], si: str, fid: object) -> str | None:
     """Why a state change that names `fid` (one fixture id, or a list of them) is no change of fixtures registered on
     row `si` and still owed; None when it is."""

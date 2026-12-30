@@ -23,7 +23,7 @@ from magi.redaction import redact_command
 from magi.state import listeners as L
 from magi.state import pipeline_runs as RN
 
-from . import census, panes, place
+from . import census, cracks, panes, place
 from .killguard import pipeline_run
 from .linecheck import check_content, check_exec_line
 from .pocguard import write_target
@@ -173,6 +173,8 @@ class ExecTools(Bodies):
             self.ctx.budget.stall.progress()          # a pipeline's run is long and its output grows: waiting is its work
         if clock:
             head = f"[job {job_id} {clock[0]}]\n" + (STALLED_HINT + "\n" if clock[1] else "")
+        if r.status == "done" and (stopped := cracks.stopped(self.ctx, job_id)):
+            head += stopped + "\n"
         matched = "" if r.matched is None else f"[matched: {r.matched}]\n"
         return with_note(place.head(self.ctx, ex, job_id) + head + matched
                          + (note + "\n" if note and r.status == "running" else "") + out, r.note)
@@ -227,6 +229,7 @@ class ExecTools(Bodies):
         if kind == "listener" and not target.isdigit():
             raise ToolRefused(f"a listener's wait takes its port as the target, not {target!r}")
         wait, note = self.ctx.clamp_wait(seconds)
+        self.ctx.waiting_on = None
         if kind == "pane":
             found, took = place.of_terminal(self.ctx, target).session_wait(target, pattern, wait)
             missed = f"no line matched in {took:.0f}s"
@@ -291,6 +294,7 @@ class ExecTools(Bodies):
 
     def session_read(self, name: str, lines: int = READ_LINES, max_chars: int | None = None) -> str:
         """Read the last lines of a session's screen (`max_chars`: raise the budget, capped)."""
+        self.ctx.waiting_on = None
         screen = place.of_terminal(self.ctx, name).session_read(name, lines)
         self.ctx.budget.stall.read_back(name, screen)
         return screen

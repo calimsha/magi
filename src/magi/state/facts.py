@@ -50,7 +50,7 @@ READ: dict[str, FactName] = {
 ALIASES: dict[str, str] = {key(alias): name for name, f in READ.items() for alias in f.aliases}
 
 _REACH = re.compile(r"(?:direct|unrouted|unknown|via\s+\S.*)", re.IGNORECASE)
-_TEXT_MAX = 300
+_TEXT_MAX = 300             # a registered text names a system, a product or a route: every brief of the host prints it whole
 _VERSION_MAX = 80
 # per version shape, the values it takes and those a refusal shows
 _VERSIONS: dict[str, tuple[re.Pattern[str], str]] = {

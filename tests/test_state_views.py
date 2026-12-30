@@ -10,7 +10,6 @@ from fixtures.ledger_seed import (
     REPO,
     attempt,
     audited,
-    chainlink,
     cleaned,
     cve_facet,
     cve_fact,
@@ -110,17 +109,16 @@ def test_the_operators_lenses_show_each_links_status_and_the_planners_only_the_s
     host."""
     s = mk(tmp_path)
     seed(s, "h1", "h2", "h3")
-    chainlink(s, {"kind": "chainlink", "from": "internet", "to": "h1", "via": "ftp"})
-    chainlink(s, {"kind": "chainlink", "from": "h1", "to": "root@h2", "via": "ssh key", "status": "hypothesis"})
-    chainlink(s, {"kind": "chainlink", "from": "h1", "to": "root@h3", "via": "spray", "status": "failed"})
-    chainlink(s, {"kind": "chainlink", "from": "h1", "to": "h2", "via": "reuse", "status": "confirmed"})
-    assert _hop_section(viewed(s, "chain")) == [
-        "1. internet > h1 via ftp (finding F-001)", "2. h1 > root@h2 via ssh key (finding F-001) [hypothesis]",
-        "3. h1 > root@h3 via spray (finding F-001) [failed]", "4. h1 > h2 via reuse (finding F-001) [confirmed]"]
+    s.apply({"kind": "chainlink", "from": "internet", "to": "h1", "via": "ftp"})
+    s.apply({"kind": "chainlink", "from": "h1", "to": "root@h2", "via": "ssh key", "status": "hypothesis"})
+    s.apply({"kind": "chainlink", "from": "h1", "to": "root@h3", "via": "spray", "status": "failed"})
+    s.apply({"kind": "chainlink", "from": "h1", "to": "h2", "via": "reuse", "status": "confirmed"})
+    assert _hop_section(viewed(s, "chain")) == ["1. internet > h1 via ftp", "2. h1 > root@h2 via ssh key [hypothesis]",
+                                             "3. h1 > root@h3 via spray [failed]", "4. h1 > h2 via reuse [confirmed]"]
     assert on_a_line(viewed(s, "debrief"), "CHAIN 4 hops", "internet>h1(ftp) ->", "h1>root@h2(ssh key)[hypothesis]",
                      "h1>root@h3(spray)[failed]", "h1>h2(reuse)[confirmed]")
     planner = viewed(s, "planner-chain")
-    assert _hop_section(planner) == ["1. ? > h1 (finding F-001)", "4. h1 > h2 (finding F-001) [confirmed]"]
+    assert _hop_section(planner) == ["1. ? > h1", "4. h1 > h2 [confirmed]"]
     assert on_a_line(planner, "h2: account not recorded", "capability not recorded", "hop 4")   # not root through hop 2
     assert on_a_line(planner, "no account recorded", "h3")                                     # nothing through hop 3
 
@@ -309,11 +307,11 @@ def debrief(tmp_path_factory):
     s.apply({"kind": "cred.set", "cred": "evidence/al.pw", "type": "password", "username": "al", "found_on": "h1",
              "valid_on": ["h1"]})
     s.apply({"kind": "cred.set", "cred": "evidence/bo.pw", "type": "password", "username": "bo", "found_on": "h2"})
+    s.apply({"kind": "chainlink", "from": "attacker", "to": "h1", "via": "ssh"})
+    s.apply({"kind": "chainlink", "from": "h1", "to": "h2", "via": "reuse", "credential": "evidence/al.pw"})
     s.apply({"kind": "finding.add", "id": "F1", "title": "anon ftp", "severity": "high", "artifact": "f1.md", "scope_item": "h1"})
     s.apply({"kind": "finding.add", "id": "F2", "title": "weak cfg", "severity": "low", "artifact": "f2.md", "scope_item": "h2"})
     s.apply({"kind": "finding.review", "id": "F1", "verdict": "accept", "promoted": True})
-    chainlink(s, {"kind": "chainlink", "from": "attacker", "to": "h1", "via": "ssh"})
-    chainlink(s, {"kind": "chainlink", "from": "h1", "to": "h2", "via": "reuse", "credential": "evidence/al.pw"})
     s.apply({"kind": "deliverable.review", "artifact": "/workspace/writeup.md", "round": 1, "verdict": "revise",
              "note": "fix the title", "author": "sonnet", "reviewer": "gpt"})
     s.apply({"kind": "guardrail.add", "agent": "handler", "model": "m1", "task_class": "handler assignment", "scope_item": "h1"})

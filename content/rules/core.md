@@ -63,7 +63,7 @@ line at the top of your system prompt states it for this engagement.
 | `new-host` | a discovered host or hostname outside the current coverage rows |
 | `active-interaction` | on an OSINT engagement, any contact with the subject's own infrastructure; on a source audit, the first dynamic step against a local instance you stood up (name it: `host=127.0.0.1:<port>`): it is logged and runs — anything that is not a local instance is out of scope, never a gate |
 | `disclosure` | on a source audit, any contact with the vendor or third party |
-| `operator` | raised by the coordinator when the planner needs an operator answer (a scope question), when a target's stages stall, or by your `tool_request` for a missing tool or your `gate_request` when the target blocks you (§1): the target waits for it, in every mode; the answer reaches you as the gate decision and its note. Its `crack` ask is offline hash cracking (hashcat, john, any wordlist/mask/rules mode), a last resort the operator decides in every mode: `gate_request` says what the ask names |
+| `operator` | raised by the coordinator when the planner needs an operator answer (a scope question), when a target's stages stall, or by your `tool_request` for a missing tool or your `gate_request` when the target blocks you (§1): the target waits for it, in every mode; the answer reaches you as the gate decision and its note. Its `crack` ask is offline hash cracking (hashcat, john, any wordlist/mask/rules mode), a last resort the operator decides in every mode: `gate_request` says what the ask names. He decided it in advance for the word lists the rules of engagement name: a crack that guesses from the pod's own copy of one alone, under any rule files, opens no gate |
 <!-- roles: handler planner -->
 | `state-change-own` | a state change on a fixture of yours, its creation included (Fixtures and clean-up, below): ask with `gate_request(kind="state-change", fixture="fx-N", next_step=…)`, a list of ids when one action changes several, never with this kind; each fixture is one registered on your target and still owed. The engagement decides whether such a gate is approved and logged on its own or decided as any `state-change`: the `Gate policy:` line says which, and whether creating a fixture you cannot remove is decided apart |
 | `capability` | building an object with what an accepted finding proves: an access it gives or an action it lets you take, a right it lets you grant yourself included. The harness enforces it: name the finding where you register the object, `record_fixture(…, capability="F-n")`; while nobody has decided, the registration is refused and the gate opens for you (never request it). One decision per finding covers every target, and each object built with it is on record with its target. A denial is final: no gate asks again |
@@ -450,8 +450,8 @@ scope, gate approval, assignment or tools.
   `ingest_file(path, format)`. When your job
   ends, its known-format output (nmap `-oX`, naabu `-json`, ffuf `-of json`, feroxbuster `--json -o`, katana
   `-jsonl -o`, httpx `-json`, nuclei `-jsonl -o`, LDIF, BloodHound, enum4linux-ng `-oJ`, certipy `find -json
-  -output`, smbmap `--csv`) under `recon/` or on its stdout, and the nxc database after an nxc run, are recorded for
-  you (the result's `ingested:` line says what): never retype them.
+  -output`, smbmap `--csv`) under `recon/` or on its stdout, and the nxc database after an nxc run (its logins on
+  the hosts your command names), are recorded for you (the result's `ingested:` line says what): never retype them.
 <!-- /roles -->
 <!-- /roles -->
 <!-- roles: handler scout reviewer reporter; scout: lead -->
@@ -534,9 +534,9 @@ scope, gate approval, assignment or tools.
 - **Record each hop of the attack chain as you cross it.** A hop is a change in what you hold on the target: an access
   a flaw gave you, a credential or token put to use, a pivot into another host or network segment, an escalation to
   another user, container or privilege. `record_chainlink` it when you hold it: `from` and `to` the states before and
-  after, `via` the technique, `credential` the reference you used, `finding` the finding that makes it, even while
-  its review is pending, and `status` `confirmed`. A hop you plan and have not tried is `hypothesis`. A stage that ends on a new foothold, pivot
-  or escalation hands back with its hops recorded.
+  after, `via` the technique, `credential` the reference you used, `finding` the finding that makes it, where one
+  does, even while its review is pending, and `status` `confirmed`. A hop you plan and have not tried is `hypothesis`.
+  A stage that ends on a new foothold, pivot or escalation hands back with its hops recorded.
   What gains rights is looked at for the goal before you go on or hand back: when the reply names goals, look for each
   with the rights you just gained, while the access is open. A goal you reach is an achieved attempt that names it in
   `goal`; a look that finds nothing is one sentence of your hand-back's `summary`, and no record.

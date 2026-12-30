@@ -43,7 +43,7 @@ from magi.mcp.worker import WorkerContext
 from magi.state import EventStore
 from magi.state import gates as GT
 
-NEW, NAME = "203.0.113.9", "www.partner.com"          # hosts no term names
+NEW, NAME = "198.18.0.9", "www.partner.com"          # hosts no term names
 OUT, OUT_NAME = "10.9.9.9", "db.offscope.com"         # excluded, the name by its domain
 LINK = "169.254.169.254"
 APP = "app.lab.htb"                                   # a name in scope the pod resolves to the row's address
@@ -147,11 +147,11 @@ def test_s1_a_call_is_decided_by_the_terms_the_ledger_holds_at_that_call(make):
                              ("set", {"key": "scope.unknown_hosts", "value": "allow"}, True),
                              ("scope add", {"section": "out", **entry}, False),
                              ("scope remove", {"section": "out", **entry}, True),
-                             ("scope rule", {"action": "deny", "host": "203.0.113.0/24"}, False),
-                             ("scope remove", {"section": "out", "entry": "203.0.113.0/24"}, False),
-                             ("scope rule", {"action": "remove", "host": "203.0.113.0/24"}, True),
+                             ("scope rule", {"action": "deny", "host": "198.18.0.0/24"}, False),
+                             ("scope remove", {"section": "out", "entry": "198.18.0.0/24"}, False),
+                             ("scope rule", {"action": "remove", "host": "198.18.0.0/24"}, True),
                              ("set", {"key": "scope.unknown_hosts", "value": "refuse"}, False),
-                             ("scope rule", {"action": "allow", "host": "203.0.113.0/24"}, True)):
+                             ("scope rule", {"action": "allow", "host": "198.18.0.0/24"}, True)):
         operator(rig.d, word, **args)
         ran, started = len(rig.pod.ran), len(rig.desk.jobs)
         assert is_refused(handler("exec", command=f"curl -s http://{NEW}/")) is not runs, (word, args)
@@ -171,7 +171,7 @@ def test_s1_a_target_the_scope_order_holds_back_is_refused_to_its_source_until_t
     (tmp_path / "pod").mkdir()
     pod = LinePod(tmp_path / "pod")
     pod.dns = net.dns
-    lines = (f"curl -s https://{SO.LIVE_HOST}/", f"nc {NEW} 443", "nmap -p 443 203.0.113.0/24",
+    lines = (f"curl -s https://{SO.LIVE_HOST}/", f"nc {NEW} 443", "nmap -p 443 198.18.0.0/24",
              f"git commit -m 'Reviewed {SO.LIVE_HOST} earlier'", f'H={SO.LIVE_HOST}; curl -s -H "Host: $H" http://127.0.0.1/',
              f"curl -s --resolve {SO.LIVE_HOST}:443:127.0.0.1 https://{SO.LIVE_HOST}/",
              f"printf 'Host: {SO.LIVE_HOST}' | nc 127.0.0.1 80")
@@ -276,6 +276,175 @@ def test_s1_a_destination_is_a_contact_a_mention_or_aside_by_where_it_stands(mak
     call = rig.session()
     assert runs(line.format(APP)) is aside and not runs(f"nc {APP} 80")
     assert rig.gates() == []
+
+
+EXAMPLE = "192.0.2.10"                                # an address examples are written with
+FETCHED = "TARGET = 'http://{}/'  # usage: poc.py http://{}/\n"
+
+
+@pytest.mark.security
+@pytest.mark.parametrize("policy", ["gate", "refuse"])
+def test_s1_an_address_of_the_documentation_ranges_is_no_destination_until_the_engagement_holds_it(make, policy):
+    """S1: published code whose examples name such an address is written and run unasked and unnoted. Once an entry, a rule or
+    a record of a host holds the address or a part of the range, it is decided as any other."""
+    rig = make(scope={**SCOPE, "unknown_hosts": policy})
+    call = rig.session()
+    text = FETCHED.format(EXAMPLE, "[2001:db8::7]")
+    for tool, args in (("write_file", {"path": "poc.py", "content": text}), ("exec", {"command": "python3 poc.py"}),
+                       ("exec", {"command": "nmap 203.0.113.0/24"}), ("exec", {"command": "nc 3fff::1 80"}),
+                       ("exec", {"command": f"git commit -m 'Tried {EXAMPLE}'"})):
+        assert not is_refused(said := call(tool, **args)) and "NOTE" not in said, (args, said)
+    assert is_refused(call("exec", command="nmap 192.0.0.0/22")) and is_refused(call("exec", command="curl http://example.com/"))
+    held = {"a mapped host": {"kind": "map.upsert_host", "host": EXAMPLE},
+            "an address of a mapped host": {"kind": "map.upsert_host", "host": SI, "facts": [f"ip={EXAMPLE}"]},
+            "an address of the inventory": {"kind": "inventory.upsert", "asset": EXAMPLE},
+            "what a listed name resolves to": {"kind": "inventory.upsert", "asset": "dev.acme.com", "resolves_to": [EXAMPLE]}}
+    for how, event in held.items():
+        rig = make(scope={**SCOPE, "unknown_hosts": policy})
+        call = rig.session()
+        assert not is_refused(call("exec", command=f"nc {EXAMPLE} 80"))
+        rig.store.apply(event, actor="coordinator")
+        for host in (EXAMPLE, "192.0.2.0/28"):
+            assert is_refused(call("exec", command=f"nmap {host}")), (how, host)
+        assert not is_refused(call("exec", command="nc 192.0.2.99 80")), how
+    operator(rig.d, "scope rule", action="allow", host="198.51.100.7")
+    assert not is_refused(call("exec", command="nc 198.51.100.7 80")) and is_refused(call("exec", command="nmap 198.51.100.0/24"))
+
+
+@pytest.mark.security
+def test_s2_an_excluded_address_of_the_documentation_ranges_is_refused_however_it_is_excluded(make):
+    """S2: by an entry and by the operator's deny, as a contact, a mention, a part of a range and in another encoding."""
+    rig = make(scope={**SCOPE, "out": [*SCOPE["out"], {"kind": "cidr", "value": "192.0.2.8/29"}], "unknown_hosts": "allow"})
+    call = rig.session()
+    operator(rig.d, "scope rule", action="deny", host="2001:db8:9::/48")
+    for line in (f"nc {EXAMPLE} 80", "nmap 192.0.2.0/24", f"git commit -m 'Tried {EXAMPLE}'", "curl http://3221225994/",
+                 "nmap -6 2001:db8:9::1", "nmap -6 2001:db8::/32"):
+        assert is_refused(call("exec", command=line)), line
+    assert is_refused(call("write_file", path="poc.py", content=FETCHED.format(EXAMPLE, "a")))
+    assert not is_refused(call("exec", command="nc 192.0.2.99 80")) and rig.gates() == []
+
+
+TEMPLATE = """id: probe
+info:
+  name: The export of {title} answers anyone
+  author: me
+  reference:
+    - https://{title}/advisory
+  metadata: {{vendor: http://{title}/}}
+{rest}"""
+TEMPLATES_SEND = {             # what a template does with host `{}`, by the part of it
+    "a request": "http:\n  - raw: ['GET http://{}/ HTTP/1.1']\n",
+    "a variable": "variables:\n  back: http://{}/\nhttp:\n  - path: ['{{{{BaseURL}}}}/?u={{{{back}}}}']\n",
+    "a connection": "network:\n  - host: ['{}:80']\n",
+    "a script": "javascript:\n  - code: connect('http://{}/')\n",
+    "a program": "code:\n  - engine: [sh]\n    source: curl http://{}/\n",
+    "a browser's step": "headless:\n  - steps: [{{action: navigate, args: {{url: 'http://{}/'}}}}]\n",
+}
+NUCLEI = "nuclei -u http://10.0.0.5/ -t probe.yaml"
+
+
+@pytest.mark.security
+def test_s1_what_describes_a_nuclei_template_is_no_destination_and_every_other_part_of_it_is_read(make):
+    """S1: a host in a template's `info`, an excluded one too, is sent nothing. One in any other part is decided when nuclei is
+    given the file, and so is the whole of a file whose `info` is not certain or that another tool is given."""
+    rig = make()
+    call = rig.session()
+    quiet = "http:\n  - path: ['{{BaseURL}}/export']\n"
+
+    def runs(text: str, line: str = NUCLEI) -> bool:
+        assert not is_refused(call("write_file", path="probe.yaml", content=text))
+        return not is_refused(call("exec", command=line))
+    for title in (NEW, NAME, OUT, OUT_NAME):
+        text = TEMPLATE.format(title=title, rest=quiet)
+        assert runs(text), title
+        assert runs(text, NUCLEI.replace("-t", "-w")), title
+        assert not runs(text, f"{NUCLEI} -l probe.yaml") and not runs(text, "nmap -iL probe.yaml"), title
+        assert not is_refused(call("exec", command=f"cat > new.yaml <<'EOF'\n{text}EOF\n{NUCLEI.replace('probe', 'new')}")), title
+        for unsure in (text.replace("id: probe\n", ""), f"{text}info: {{name: b}}\n", f"{text}http: []\n", f"{text}---\nid: b\n",
+                       text.replace("name: The", "name: &n The") + "variables: {n: *n}\n", f"{text}  - [\n"):
+            assert not runs(unsure), (title, unsure)
+    for part, rest in TEMPLATES_SEND.items():
+        assert not runs(TEMPLATE.format(title=NAME, rest=rest.format(NEW))), part
+        assert runs(TEMPLATE.format(title=NAME, rest=rest.format(SI))), part
+
+
+@pytest.mark.security
+@pytest.mark.parametrize("part", TEMPLATES_SEND)
+def test_s2_an_excluded_host_in_what_a_nuclei_template_sends_is_refused_under_every_policy(make, part):
+    rig = make(scope={**SCOPE, "unknown_hosts": "allow"})
+    call = rig.session()
+    for host in (OUT, OUT_NAME):
+        assert not is_refused(call("write_file", path="probe.yaml", content=TEMPLATE.format(title=NAME, rest=TEMPLATES_SEND[part].format(host))))
+        assert is_refused(said := call("exec", command=NUCLEI)) and host in said, said
+    assert not rig.reached("nuclei") and rig.gates() == []
+
+
+MADE, LABEL, POD = "Cb7.apps.acme.com", "cb7", "10.10.14.2"            # a name the run makes in a target's zone, for the pod
+RECORD = {"what": "A record cb7", "where": "the zone apps.acme.com", "removal": "delete the record"}
+
+
+def spells(call: Callable[..., str]) -> list[bool]:
+    """Whether a line runs that gives the name of MADE to a tool: in full, in full to the root, and by its label."""
+    return [not is_refused(call("exec", command=f"curl -s http://{h}:8080/")) for h in (MADE, f"{MADE.lower()}.", LABEL)]
+
+
+@pytest.mark.security
+@pytest.mark.parametrize("mode", ["supervised", "ctf"])
+def test_s1_a_name_the_run_made_for_the_pod_is_the_pod_in_full_and_by_its_first_label(make, mode):
+    """S1: the fixture's fields say it, never its text, and they count only while the pod bears the address and resolves the
+    name to nothing else, and until the record is removed. The name enters no scope, and one beside it is refused."""
+    rig = make(mode, scope={**SCOPE, "unknown_hosts": "gate"} if mode != "ctf" else SCOPE)
+    call = rig.session()
+    rig.net.silent = mode == "ctf"                      # a lab name on no known address would be taken in
+    assert not is_refused(call("record_fixture", **RECORD | {"what": f"A record {MADE} -> {POD}"}))
+    assert not any(spells(call))
+    rig.net.silent = False
+    for given, passes in (({"name": MADE}, False), ({"name": MADE, "address": "10.10.14.9"}, False), ({"name": MADE, "address": POD}, True)):
+        assert not is_refused(said := call("record_fixture", **RECORD, **given)), said
+        call = rig.session()
+        assert spells(call) == [passes] * 3, given
+    gates = rig.gates()
+    for other in ("cb8.apps.acme.com", "cb8", f"x.{MADE}", "apps.acme.com"):
+        assert is_refused(call("exec", command=f"curl -s http://{other}/")), other
+    assert not rig.store.state.get("scope_rules") and not rig.store.state.get("scope_counted")
+    assert {g["host"] for g in gates} <= {MADE.lower(), LABEL}
+    for own, dns, passes in (({"10.10.14.3"}, {}, [False] * 3), ({POD}, {MADE.lower(): POD, LABEL: POD}, [True] * 3),
+                             ({POD}, {MADE.lower(): NEW}, [False] * 3), ({POD}, {LABEL: NEW}, [True, True, False])):
+        rig.net.own, rig.net.dns = own, {n: ({a}, "") for n, a in dns.items()}
+        assert spells(rig.session()) == passes, (own, dns)
+    rig.net.dns = {}
+    assert not is_refused(call("record_cleanup", id="fx-4", status="resolved")) and not any(spells(rig.session()))
+
+
+@pytest.mark.security
+@pytest.mark.parametrize("bearer", ["scope.in", "a rule", "the map", "the inventory"])
+def test_s1_the_label_of_a_made_name_that_another_host_bears_stays_that_hosts(make, bearer):
+    rig, other = make(), f"{LABEL}.acme.net"
+    call = rig.session()
+    assert not is_refused(call("record_fixture", **RECORD, name=MADE, address=POD)) and spells(call) == [True] * 3
+    if bearer == "scope.in":
+        operator(rig.d, "scope add", section="in", entry=other)
+    elif bearer == "a rule":
+        operator(rig.d, "scope rule", action="allow", host=other)
+    else:
+        rig.store.apply({"the map": {"kind": "map.upsert_host", "host": "10.0.0.8", "hostnames": [other]},
+                         "the inventory": {"kind": "inventory.upsert", "asset": other}}[bearer], actor="coordinator")
+    assert spells(rig.session()) == [True, True, False]
+
+
+@pytest.mark.security
+@pytest.mark.parametrize("by", ["scope.out", "a deny"])
+@pytest.mark.parametrize("excluded", [MADE, "*.acme.com", POD, f"{LABEL}.acme.net"])
+def test_s2_a_made_name_an_exclusion_covers_is_refused_and_so_is_its_label(make, excluded, by):
+    """S2: a fixture opens nothing scope.out or a deny covers: by the name, its domain or the address it points at, which
+    leaves neither spelling. An excluded host of the same label leaves the name in full."""
+    rig = make(dns={n: POD for n in (MADE.lower(), LABEL)})
+    assert not is_refused(rig.session()("record_fixture", **RECORD, name=MADE, address=POD)) and spells(rig.session()) == [True] * 3
+    if by == "scope.out":
+        operator(rig.d, "scope add", section="out", entry=excluded)
+    else:
+        operator(rig.d, "scope rule", action="deny", host=excluded)
+    assert spells(rig.session()) == [excluded.startswith(LABEL)] * 2 + [False]
 
 
 PAYLOADS = {         # a request to a target that carries `{}`, and a line whose program connects to it

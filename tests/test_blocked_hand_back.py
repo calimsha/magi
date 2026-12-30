@@ -84,7 +84,7 @@ def test_a_row_whose_access_nobody_gives_closes_after_one_session_and_reopens_on
         _asleep(access, work), ("handback", {"summary": "nothing goes on without it"})), goes_on)
     assert run_to_end(d, FakeRuntime(script), wait_for_operator=False) == "done"
     refused, _recorded, taken = said
-    assert refused.startswith("REFUSED") and "record_deadend" in refused and "`unless`" in refused
+    assert refused.startswith("REFUSED") and "record_deadend" in refused and "`unless`" in refused and "`waits: client`" in refused
     assert not taken.startswith("REFUSED") and _ledger(d, "gate.open") == [] and len(calls) == 1
     assert (rows_of(d)[SI]["state"], rows_of(d)[SI]["verdict"]) == ("covered", "exhausted_transient")
     with EventStore(d) as s:

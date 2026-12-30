@@ -52,7 +52,6 @@ from magi.state import tracks as TR
 from magi.state.findings import PATH_FACT, path_refusal, proof_grade
 from magi.state.fold.coverage import is_row_key, row_key
 from magi.state.fold.findings import (
-    REVIEW_NOTE_MAX,
     by_draft,
     claimed_lead,
     draft_record,
@@ -62,6 +61,7 @@ from magi.state.fold.findings import (
     on_host,
     proof_binding,
     proof_pointer,
+    review_note,
     review_severity_refusal,
     reviewed,
     revise_capped,
@@ -69,7 +69,7 @@ from magi.state.fold.findings import (
 )
 from magi.state.fold.handlers import ASK_INSTEAD, NO_PLANNER
 from magi.state.fold.leases import unusable
-from magi.state.models import HOST_GATES, OBSERVED_MAX, OBSERVED_MIN, PROOF_SHOWS
+from magi.state.models import HOST_GATES, OBSERVED_MIN, PROOF_SHOWS, SAID_MAX
 from magi.state.refusal import GateDecided, UseAsked
 from magi.state.rows import container_kind, find, pod_key, pod_path, same_target
 from magi.state.secret_gate import secret_gate, shown_cred
@@ -281,11 +281,9 @@ RECORDS: tuple[Record, ...] = (
         "nowhere else), reusing the exact name the chain already has for the same state. Record a hop you have not "
         "proven yet as status=hypothesis; once you tried it, record the same from, to and via again as confirmed or "
         "failed: that updates the hop (a credential named again replaces its credential), it never adds one. It is "
-        "recorded whatever `facet` names, and the reply says when that closes nothing. `finding` is required: a "
-        "finding awaiting review leaves the hop waiting; acceptance makes it count without another call, rejection "
-        "or merge removes it. A lead, a rejected finding or an unknown finding is refused. The reply to a hop that "
-        "gives more than was held names the unmet result goals of your target and of the engagement: look for them "
-        "with it (rules/core.md §7).")),
+        "recorded whatever `facet` names, and the reply says when that closes nothing. A lead, a rejected finding or "
+        "an unknown finding is refused in `finding`. The reply to a hop that gives more than was held names the unmet "
+        "result goals of your target and of the engagement: look for them with it (rules/core.md §7).")),
     Record("record_lead", (M.LeadAdd,), omit=frozenset({"id", "scope_item", "by", "source", "origin", "basis", "asset", "on"}), doc=(
         "Record a lead: a claim that owes its proof, `claim` with what you `saw`, and its `site` when it is a flaw at "
         "a place (rules/core.md §7: when, and what a lead owes the row it lands on). On a host it is the host's, "
@@ -632,9 +630,13 @@ def _path_request(state: dict, ev: dict[str, Any], fid: str) -> dict[str, Any]:
     return {**ev, "facts": {**(ev.get("facts") or {}), PATH_FACT: fid}}
 
 
+# the parameter a request of each kind asks about in a gate of its own, beside a gate for the subjects of its step
+_APART = {FX.GATE_KIND: "cleanup", "state-change": "fixture"}
+
+
 def _subject_forms(kind: str, given: dict[str, str | list[str]], alone: bool) -> dict[str, list[str]]:
     """The subjects a `gate_request` names, each as the sorted values in the form they are compared in
-    (`gate_ask.subject_form`). `alone`: the request names a subject that no other may stand beside."""
+    (`gate_ask.subject_form`). `alone`: the request names what its kind does not ask beside them (`_APART`)."""
     out: dict[str, list[str]] = {}
     for name, raw in given.items():
         values = [v for v in ([raw] if isinstance(raw, str) else raw) if v.strip()]
@@ -646,8 +648,9 @@ def _subject_forms(kind: str, given: dict[str, str | list[str]], alone: bool) ->
     if not out:
         return out
     if alone:
-        raise ToolRefused("cleanup, fixture, cred and a crack's target each name a request of their own: build, burst, "
-                          "endpoint and object go in another — nothing recorded")
+        raise ToolRefused("cred and a crack's target each name a request of their own, and beside build, burst, endpoint and "
+                          'object a request names cleanup only with kind="destructive" and fixture only with '
+                          'kind="state-change": ask about them in another — nothing recorded')
     if kind not in GA.STEP_KINDS:
         raise ToolRefused(f"build, burst, endpoint and object name what your own step touches, on a gate of kind "
                           f"{', '.join(sorted(GA.STEP_KINDS))}, not {kind} — nothing recorded")
@@ -1114,7 +1117,7 @@ def _gate_review_text(ctx, reasoning: str, cross_note: str, observed: str | None
     and as the ledger's note cuts it. A target's name is no secret (`EventStore.past_names`)."""
     if not ctx.store.secret_gated():
         return
-    texts = {"reasoning": reasoning, f"reasoning[:{REVIEW_NOTE_MAX}]": reasoning[:REVIEW_NOTE_MAX], "cross_note": cross_note,
+    texts = {"reasoning": reasoning, "reasoning (its ledger note)": review_note(reasoning), "cross_note": cross_note,
              "observed": observed or ""}
     for name, text in texts.items():
         secret_gate(ctx.store.state["engagement"]["owner"], f"verdict.{name}", text, ctx.store.past_names(text))
@@ -1180,8 +1183,8 @@ def _overstated_check(grade: str, shown: str | None, observed: str | None) -> No
         raise ToolRefused(f"shown must be {'|'.join(PROOF_SHOWS)}")
     if PROOF_SHOWS.index(shown) > PROOF_SHOWS.index(grade):
         raise ToolRefused(f"shown {shown} is above the proof's grade {grade}: a claim check only lowers it")
-    if not OBSERVED_MIN <= len(observed.strip()) <= OBSERVED_MAX:
-        raise ToolRefused(f"observed is one sentence of {OBSERVED_MIN} to {OBSERVED_MAX} characters")
+    if not OBSERVED_MIN <= len(observed.strip()) <= SAID_MAX:
+        raise ToolRefused(f"observed is one sentence of {OBSERVED_MIN} to {SAID_MAX} characters")
 
 
 def _review_checks(ctx, key: str, verdict: str, severity: str | None, duplicate_of: str | None,
@@ -1334,7 +1337,9 @@ class LedgerTools(Bodies):
         <type>/<name> (user/admin). They combine in one request, decided as a whole: an approval of a burst or a build
         stands on your host for good, of an endpoint or an object for this step. One an approval already covers, or an
         open gate asks about, is left out, and the reply says so. They go on kind noise, state-change, destructive,
-        active-interaction, disclosure or checkpoint, never beside cleanup, fixture, cred or target. kind="scope" (reach
+        active-interaction, disclosure or checkpoint, never beside cred or target. Beside `fixture` (state-change) or
+        `cleanup` (destructive) they get a gate of their own: the reply gives the answer of each gate, and an approval of
+        one lets nothing of the other run. kind="scope" (reach
         a destination outside the declared scope) and kind="new-host" (report a host you found: once approved it joins
         scope) need host=<IP, CIDR or hostname>: one gate per destination. In ctf a range and a neighbour of the target wait
         for the operator, and an address no record of the target names is refused: record first where the target gave it. A new-host hostname takes address=<IP>, the
@@ -1353,7 +1358,8 @@ class LedgerTools(Bodies):
         read, the credential stores you checked — and what each showed>, next_step=<the exact command and why>). Offline
         cracking is a last resort: read the local configuration and binaries and settle the row's foothold checks first,
         then ask; an empty `tried` is refused. Build the final hash file first, with every hash you mean to crack, and
-        name it in the first ask. The gate is the operator's in every mode; an approval covers cracking
+        name it in the first ask. The gate is the operator's in every mode, and a crack with a word list the rules of
+        engagement approve needs none (rules/core.md §2); an approval covers cracking
         that target, a denial bars it, and a different crack needs its own gate. `finding` names the lead or finding of
         your own row, by its id (F-NNN), that the step serves when it is rated high or critical (rules/core.md §2). It
         is refused, nothing recorded, for another row's id, one the ledger does not hold, an instance's, and a lead or
@@ -1363,9 +1369,17 @@ class LedgerTools(Bodies):
         approved before."""
         _asked_elsewhere(kind, next_step)
         fixtures = [f.strip() for f in ([fixture] if isinstance(fixture, str) else fixture) if f.strip()]
-        alone = bool(cleanup.strip() or fixtures or cred.strip() or target.strip() or kind == GT.CRACK)
+        apart = {k: v for k, v in (("cleanup", [cleanup.strip()] if cleanup.strip() else []), ("fixture", fixtures)) if v}
+        alone = bool(cred.strip() or target.strip() or kind == GT.CRACK or apart and [*apart] != [_APART.get(kind)])
         subjects = _subject_forms(kind, {GA.BUILD: build, GA.BURST: burst, GA.ENDPOINT: endpoint, GA.OBJECT: object},
                                   alone)
+        if subjects and apart:
+            own, step = ("; ".join(f"{name} {', '.join(values)}" for name, values in about.items()) for about in (apart, subjects))
+            both = {"kind": kind, "host": host, "address": address, "tried": tried, "finding": finding}
+            asks = ((own, step, {"cleanup": cleanup, "fixture": fixture}), (step, own, subjects))
+            return self.ctx.batch("gate_request", [
+                (about, ask := {**both, **named, "next_step": f"{next_step} — but for {rest}, which a gate of its own asks about"},
+                 partial(self.gate_request, **ask)) for about, rest, named in asks])
         # a credential's own guard rules its use: one the client gave is none of those refused
         if kind != _USE_GATE and (why := self.ctx.refused({"kind": kind, "ask": kind, "facts": subjects})):
             raise ToolRefused(why)
@@ -1416,7 +1430,7 @@ class LedgerTools(Bodies):
         return self.ctx.reply(self.ctx.awaited(ev), ev, f" Left out: {'; '.join(said)}." if said else "")
 
     def ask_planner(self, question: str) -> str:
-        """Ask the planner one question about your own row (5 to 300 characters): one whose answer changes what this
+        """Ask the planner one question about your own row (5 to 1000 characters): one whose answer changes what this
         session does next and that your brief, the ledger and the source do not answer, or your reply to a question a
         planner steer put to you. It returns at once and nothing waits for the answer: go on with your stage. The
         planner answers, if at all, with a steer of its own. A session asks at most three
@@ -1646,7 +1660,7 @@ class LedgerTools(Bodies):
         with the draft's `observed` sentence and `shows` grade; is the control the same request without the flaw?
         `supported`: the outputs show what the proof says they do. `overstated`: they show less, so also give `shown`
         (reached|accepted|effect, never above the grade the brief shows) and `observed` (the corrected account, one
-        sentence of 10 to 300 characters, which the client's report prints: it names no finding id, job id, evidence/
+        sentence of 10 to 1000 characters, which the client's report prints: it names no finding id, job id, evidence/
         path or the engagement). Output that supports nothing of the claim is a `revise` or `reject`, not a claim; a
         claim rides an accept only."""
         if file and row:

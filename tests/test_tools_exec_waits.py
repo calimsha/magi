@@ -176,7 +176,9 @@ def test_wait_for_a_pane_returns_at_a_line_of_its_screen_that_matches_and_never_
     try:
         svc.session_open("s", cwd=pod.workspace, worker_id="w1")
         svc.session_send("s", "sleep 0.3; echo READY-$((40 + 2))", worker_id="w1")
+        ctx.waiting_on = "job j1 running, started 9s ago"
         out = tool_text(call("wait_for", kind="pane", target="s", pattern="^READY-[0-9]+$", seconds=20))
+        assert ctx.waiting_on is None                          # the job is no longer what the session waits for
         assert out.startswith("[pane s: matched after ") and out.endswith("]\nREADY-42")
         with monkeypatch.context() as m:
             clock = _clocked(m)

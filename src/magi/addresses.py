@@ -35,6 +35,15 @@ def private(net: ipaddress.IPv4Network | ipaddress.IPv6Network) -> bool:
     return any(net.subnet_of(n) for n in PRIVATE_NETS if n.version == net.version)  # type: ignore[arg-type]
 
 
+_DOCUMENTATION = tuple(ipaddress.ip_network(n) for n in
+                       ("192.0.2.0/24", "198.51.100.0/24", "203.0.113.0/24", "2001:db8::/32", "3fff::/20"))
+
+
+def documentation(net: ipaddress.IPv4Network | ipaddress.IPv6Network) -> bool:
+    """Whether every address of `net` is one examples are written with (RFC 5737, 3849, 9637): nobody's, routed nowhere."""
+    return any(net.subnet_of(n) for n in _DOCUMENTATION if n.version == net.version)  # type: ignore[arg-type]
+
+
 def unicast(addr: str | ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
     """Whether `addr` can be a host's own address: it is one, and not a `special` one."""
     if isinstance(addr, str):

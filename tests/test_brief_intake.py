@@ -312,6 +312,7 @@ In scope: *.acme.test.
 - Look at our surface and test nothing.
 - Staff sign in at login.idp.test, which is not ours to test.
 - You may search the repositories of github.com/acme-labs for our secrets.
+- A password that has to be cracked is in `rockyou.txt`.
 - We want reports from high severity on.
 - At most 5 requests per second. Mail sec@acme.test with questions.
 """
@@ -323,6 +324,7 @@ READ = {        # setting -> the value read, the words quoted and what the file 
     "roe.depth": ("recon", "Look at our surface and test nothing.", "recon"),
     "scope.login_only": ("login.idp.test", "Staff sign in at login.idp.test", ["login.idp.test"]),
     "roe.sources.github_orgs": ("acme-labs", "You may search the repositories of github.com/acme-labs", ["acme-labs"]),
+    "roe.crack_lists": ("rockyou.txt", "a password that has to be cracked is in `rockyou.txt`", ["rockyou.txt"]),
     "deliverable.min_severity": ("high", "We want reports from high severity on.", "high"),
 }
 
@@ -371,10 +373,12 @@ def test_a_setting_no_sentence_holds_is_asked_and_a_ban_on_a_part_of_a_kind_refu
     words, though the reading lists it nowhere else. The rest stands."""
     read = [{"key": "roe.scan.headers", "value": "X-Bug-Bounty: other", "sentence": READ["roe.scan.headers"][1]},
             {"key": "scope.login_only", "value": "sso.acme.test", "sentence": READ["scope.login_only"][1]},
+            {"key": "roe.crack_lists", "value": "fasttrack.txt", "sentence": READ["roe.crack_lists"][1]},
+            {"key": "roe.crack_lists", "value": "rockyou.txt", "sentence": "No password guessing."},
             {"key": "roe.refused", "value": "crack", "sentence": "Crack nothing offline, ever", "whole": True},
             {"key": "roe.refused", "value": "noise", "sentence": "No password guessing."}, *_items("roe.refused")]
     doc, asked = _started(tmp_path, {"settings": read}, brief=ASKS)
-    assert all(x in asked for x in ("X-Bug-Bounty: other", "sso.acme.test", "roe.refused crack")) and "noise" not in asked
+    assert all(x in asked for x in ("X-Bug-Bounty: other", "sso.acme.test", "roe.refused crack", "roe.crack_lists fasttrack.txt", "roe.crack_lists rockyou.txt")) and "noise" not in asked
     assert doc["roe"] == {"refused": READ["roe.refused"][2], "prohibited": ["No password guessing."]} and "login_only" not in doc["scope"]
 
 
@@ -385,7 +389,7 @@ def test_a_setting_the_engagement_cannot_take_is_asked_in_the_words_of_its_check
         assert f'{key} {READ[key][0]} by "{_said(key)}" (' in asked and why in asked, key
     assert (doc["roe"], doc["scope"]["login_only"], doc.get("deliverable")) == (
         {"refused": READ["roe.refused"][2], "scan": {"headers": READ["roe.scan.headers"][2], "user_agent": READ["roe.scan.user_agent"][2]},
-         "sources": {"github_orgs": ["acme-labs"]}}, ["login.idp.test"], None)
+         "sources": {"github_orgs": ["acme-labs"]}, "crack_lists": ["rockyou.txt"]}, ["login.idp.test"], None)
 
 
 @pytest.mark.parametrize(("program", "asked"), [("external-surface/client", True), ("bug-bounty/program", False)], indirect=["program"])

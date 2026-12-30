@@ -43,20 +43,20 @@ gate_request(kind="crack",
   next_step="<the exact command, the mode, the lists/rules/masks, the --runtime cap, why this attack>")
 ```
 
-Then follow its reply (`rules/core.md` §2). The operator alone decides, in every mode; no auto-approval or planner decision covers it. An
-approval covers cracking that target, as often as the approved command runs; another hash file or a wider attack
+Then follow its reply (`rules/core.md` §2). The operator alone decides, in every mode; no auto-approval or planner decision covers it. What he decided
+in advance, a word list the rules of engagement name, needs no gate (`SKILL.md`, step 5). An approval covers cracking that target, as often as the approved command runs; another hash file or a wider attack
 than `next_step` described (new rule set, longer mask, bigger list) is a new gate. A denial bars that target;
 hand back what the operator can do instead (their own rig, a different foothold route).
 
 ## Running the job
 
-- A job, not a foreground command (`rules/core.md` §4): `job_start` with output redirected to a log under
-  `/workspace/evidence/`.
+- A job, not a foreground command (`rules/core.md` §4). Leave the tool's status on the job's own output, with neither
+  `--quiet` nor a redirection: the harness reads there whether the run went through all its guesses and how far it came
+  (`--status --status-timer 60` for hashcat, `--progress-every=60` for John).
 - Keep results out of the user-level default locations (a shared default potfile carries plaintexts between
   engagements): `--potfile-path /workspace/evidence/<name>.potfile`, `-o /workspace/evidence/<name>.cracked
-  --outfile-format 1,2` (hash and plaintext), `--session <name>` so `--restore` resumes it, `--status
-  --status-timer 60`, `--runtime <seconds>` at the plan's cap.
-- One approved command at a time; stop on the plan's stop rule (`references/attack-budgets.md`). Cracks already in
+  --outfile-format 1,2` (hash and plaintext), `--session <name>`, `--runtime <seconds>` at the plan's cap.
+- One command at a time; stop on the plan's stop rule (`references/attack-budgets.md`). Cracks already in
   the potfile are read with `--show`; `--left` lists what is still uncracked; neither needs a gate.
 - No GPU or too slow: measure with `hashcat -b -m <mode>`, say so in the hand-back, and offer the hash file for
   the operator's hardware.

@@ -16,7 +16,7 @@ A lab is a disposable, sanctioned target where the objective is a flag and a wri
 |---|---|---|
 | Authority | The scope item the engagement lists (box, range, challenge), or your own infrastructure (`--own`) | ROE, named targets, windows, contacts |
 | Gates | `ctf` mode approves and logs nearly every gate, `destructive` included, so prefer the non-destructive form (read over delete, copy over move); the `Gate policy:` line states exceptions | Gates wait for the operator; unknown destinations open `scope` gates |
-| `crack` gate | The operator's alone in every mode, `ctf` included: free clues first, name them in `tried` | Same |
+| `crack` gate | The operator's alone in every mode, `ctf` included, but for a word list the rules of engagement name: free clues first, name them in `tried` | Same |
 | Credentials and flags | Values in `evidence/` files; the secret gate is off on labs but the habit holds (`rules/core.md` §8) | Secret gate on: literal secrets are refused in text fields |
 | Disruption | A crashed or reset disposable box costs you time | A crashed client system is an incident; destructive and `noise` steps are gated |
 | Output | `analysis.md` + `writeup.md` for yourself | Findings, evidence and reports a client reads |

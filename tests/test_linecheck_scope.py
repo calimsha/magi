@@ -229,33 +229,33 @@ def test_a_target_list_or_a_configuration_by_its_extension_is_read_where_a_line_
     nothing on the line feeds, notes what they name. Notes and evidence name hosts and contact none. A script, and a
     configuration a tool reads by its name or place, are still checked where they are written."""
     pod = _LocalPod(tmp_path)
-    call = scope_call(tmp_path, pod, out=("host 203.0.113.7",))
-    for path, content, host in (("evidence/hosts-seen.txt", "203.0.113.9\n", "203.0.113.9"),
-                                ("evidence/env.txt", "# env of the target\nHOST=203.0.113.9\n", "203.0.113.9"),
-                                ("poc/config.yaml", "target: http://203.0.113.9/\n", "203.0.113.9"),
-                                ("poc/curl.cfg", 'url = "http://203.0.113.9/"\n', "203.0.113.9"),
-                                ("excluded.txt", "203.0.113.7\n", "203.0.113.7")):
+    call = scope_call(tmp_path, pod, out=("host 198.18.0.7",))
+    for path, content, host in (("evidence/hosts-seen.txt", "198.18.0.9\n", "198.18.0.9"),
+                                ("evidence/env.txt", "# env of the target\nHOST=198.18.0.9\n", "198.18.0.9"),
+                                ("poc/config.yaml", "target: http://198.18.0.9/\n", "198.18.0.9"),
+                                ("poc/curl.cfg", 'url = "http://198.18.0.9/"\n', "198.18.0.9"),
+                                ("excluded.txt", "198.18.0.7\n", "198.18.0.7")):
         r = tool_text(call("write_file", path=path, content=content))
         assert f"NOTE: {host} mentioned, not contacted" in r and r.endswith(f"/workspace/{path}"), path
     for path in ("evidence/notes.md", "evidence/notes.txt"):
-        notes = "203.0.113.9 answered on 80; evil.top is a third party. Do not touch 203.0.113.7.\n"
+        notes = "198.18.0.9 answered on 80; evil.top is a third party. Do not touch 198.18.0.7.\n"
         assert tool_text(call("write_file", path=path, content=notes)) == f"/workspace/{path}", path
-    ran(call, pod, "cat > listed.txt <<'EOF'\n203.0.113.9\nEOF")
-    assert (pod.ws / "listed.txt").read_text() == "203.0.113.9\n"
+    ran(call, pod, "cat > listed.txt <<'EOF'\n198.18.0.9\nEOF")
+    assert (pod.ws / "listed.txt").read_text() == "198.18.0.9\n"
     before = len(pod.ran)
-    for line, path, host in (("nmap -iL evidence/hosts-seen.txt", "evidence/hosts-seen.txt", "203.0.113.9"),
-                             ("curl -K poc/curl.cfg", "poc/curl.cfg", "203.0.113.9"),
-                             ("nmap -sn -iL listed.txt", "listed.txt", "203.0.113.9"),
-                             ("nmap -iL excluded.txt", "excluded.txt", "203.0.113.7")):
+    for line, path, host in (("nmap -iL evidence/hosts-seen.txt", "evidence/hosts-seen.txt", "198.18.0.9"),
+                             ("curl -K poc/curl.cfg", "poc/curl.cfg", "198.18.0.9"),
+                             ("nmap -sn -iL listed.txt", "listed.txt", "198.18.0.9"),
+                             ("nmap -iL excluded.txt", "excluded.txt", "198.18.0.7")):
         _refused_with(call("exec", command=line), path, host)
-    _refused_with(call("exec", command="cat > fed.txt <<'EOF'\n203.0.113.9\nEOF\nnmap -iL fed.txt"), "fed.txt",
-                  "203.0.113.9")
+    _refused_with(call("exec", command="cat > fed.txt <<'EOF'\n198.18.0.9\nEOF\nnmap -iL fed.txt"), "fed.txt",
+                  "198.18.0.9")
     assert pod.ran[before:] == []
-    for path, content, host in (("scan.sh", "nmap 203.0.113.9\n", "203.0.113.9"),
-                                ("scan.py", "import requests\nrequests.get('http://203.0.113.9/')\n", "203.0.113.9"),
-                                ("proxychains.conf", "[ProxyList]\nsocks5 203.0.113.9 1080\n", "203.0.113.9"),
-                                ("/etc/x.conf", "server 203.0.113.9\n", "203.0.113.9"),
-                                ("run.sh", "nmap 203.0.113.7\n", "203.0.113.7")):
+    for path, content, host in (("scan.sh", "nmap 198.18.0.9\n", "198.18.0.9"),
+                                ("scan.py", "import requests\nrequests.get('http://198.18.0.9/')\n", "198.18.0.9"),
+                                ("proxychains.conf", "[ProxyList]\nsocks5 198.18.0.9 1080\n", "198.18.0.9"),
+                                ("/etc/x.conf", "server 198.18.0.9\n", "198.18.0.9"),
+                                ("run.sh", "nmap 198.18.0.7\n", "198.18.0.7")):
         _refused_with(call("write_file", path=path, content=content), host)
     assert not (pod.ws / "scan.sh").exists() and not (pod.ws / "proxychains.conf").exists()
 
@@ -266,13 +266,13 @@ def test_a_here_doc_whose_body_holds_an_ansi_c_quote_is_still_taken_out_of_the_l
     bodies keeps every here-doc of the line command text."""
     pod = _LocalPod(tmp_path)
     call = scope_call(tmp_path, pod)
-    ran(call, pod, "cat > notes.txt <<'EOF'\nHOST$'s banner names 203.0.113.9\nEOF")
-    ran(call, pod, "cat > notes2.txt <<EOF\nHOST$'s banner names 203.0.113.9\nEOF\necho done")
+    ran(call, pod, "cat > notes.txt <<'EOF'\nHOST$'s banner names 198.18.0.9\nEOF")
+    ran(call, pod, "cat > notes2.txt <<EOF\nHOST$'s banner names 198.18.0.9\nEOF\necho done")
     before = len(pod.ran)
-    for line in ("echo $'x'; cat > notes3.txt <<'EOF'\nbanner names 203.0.113.9\nEOF",
-                 "bash <<'EOF'\necho $'x'\nnc 203.0.113.9 80\nEOF",
-                 "cat > s.sh <<'EOF'\necho $'x'\nnc 203.0.113.9 80\nEOF"):
-        _refused_with(call("exec", command=line), OUT_UNDECLARED, "203.0.113.9")
+    for line in ("echo $'x'; cat > notes3.txt <<'EOF'\nbanner names 198.18.0.9\nEOF",
+                 "bash <<'EOF'\necho $'x'\nnc 198.18.0.9 80\nEOF",
+                 "cat > s.sh <<'EOF'\necho $'x'\nnc 198.18.0.9 80\nEOF"):
+        _refused_with(call("exec", command=line), OUT_UNDECLARED, "198.18.0.9")
     assert pod.ran[before:] == []
 
 
@@ -541,7 +541,7 @@ def test_a_written_script_reads_a_value_its_command_never_contacts_as_the_line_d
                     ("ping -I eth0.prod 10.0.0.1\n", "ping -I eth0.prod eth0.prod\n"),
                     ("nc -s 192.0.2.5 10.0.0.1 80\n", "nc -s 192.0.2.5 evilbox 80\n"),
                     ("ssh -o IdentityFile=key.app 10.0.0.1 id\n", "ssh -o ProxyJump=evilbox 10.0.0.1 id\n"),
-                    ("ip route get 203.0.113.5\n", "ping -c 1 203.0.113.5\n")):
+                    ("ip route get 198.18.0.5\n", "ping -c 1 198.18.0.5\n")):
         assert "out of scope" in refused_text(write("bad.sh", bad)), bad
         assert fx.files == {}, bad
         assert tool_text(write("ok.sh", ok)).endswith("/workspace/ok.sh"), ok

@@ -37,6 +37,7 @@ from .accounts import Account
 from .findings import FINDING_ID, is_lead
 from .fold.map import CVES
 from .pipeline_runs import Run
+from .runs import CrackEnd
 
 if TYPE_CHECKING:
     from .store import EventStore
@@ -207,7 +208,7 @@ def not_tested(store: EventStore, st: dict, mp: Mapping) -> NotTested:
     read = _Read(st, FC.leads_by_row(st), {p.id: p for p in (*picks, *others)}, _placed(st),
                  DE.unconfirmed(st), terms, cache(lambda si: _stages(store, si)), cache(lambda: _starts(store)),
                  {si: (g["status"], held) for _, g in store.projected(GT.HISTORY).accounts_asks()
-                  for si, held in GT.accounts_of(g).items()})
+                  for si, held in GT.accounts_of(g).items()}, store.runs.cracks())
     mapped = RW.hosts_of_rows(mp, rows)
     verdicts = {n: r["verdict"] for r in units if any(map(worked, rows.get(r["scope_item"], ())))
                 for n in RW.names_of(r["scope_item"])}
@@ -274,6 +275,7 @@ class _Read:
     stages: Callable[[str], Mapping[str, int]]
     starts: Callable[[], Mapping[str, int]]
     accounts: Mapping[str, tuple[str, Mapping]]      # row -> how the newest ask for its accounts stands, and what it holds
+    cracks: Mapping[str, CrackEnd]                   # job -> how it ended, for each that cracked hashes
 
 
 def _placed(st: Mapping) -> dict[str, list[dict]]:
@@ -339,6 +341,7 @@ def _host(r: _Read, mp: Mapping, host: str, rows: Sequence[dict], mapped: Iterab
                           for f in placed if not is_lead(f)]      # a lead is read as its row's facet
     for row in rows:
         si = row["scope_item"]
+        parts["later"] += [Gap(c.said, refs=(f"on {si}", f"job {j}")) for j, c in r.cracks.items() if c.row == si and not c.whole]
         for f, state in FC.states(r.st, si, mp, leads=r.leads):
             a = FC.held(r.st, si, f)
             if FC.is_lead_facet(f) and (p := r.stands[f["id"]]).state not in PK.PROVEN:      # the finding that proves one tells it

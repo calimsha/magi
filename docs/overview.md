@@ -442,6 +442,7 @@ These are the ones to know before a first real engagement:
 | `roe.window`, `roe.blackout` | when workers may run | always |
 | `roe.rate_limit_rps` | requests per second to the targets | none |
 | `roe.refused` | the kinds of step that are never taken, in any mode, and never asked about | none |
+| `roe.crack_lists` | the word lists a hash may be cracked with offline without a question | none |
 | `roe.prohibited` | what the workers must not do, and the harness's scans once the planner has read it against them: technique classes, or sentences of the brief | none |
 | `roe.scan` | the pipelines' rates, whether they may try passwords, what their probe may send, and which never run | the target owner's |
 | `roe.auto_approve` | the kinds of gate an `auto` run approves by itself | none |

@@ -1,5 +1,6 @@
 """The ledger's gates (their standing, their notes and the reads of them) and the port state a map host keeps."""
 import random
+from datetime import UTC, datetime
 
 import pytest
 from fixtures.ledger_seed import (
@@ -38,7 +39,7 @@ def test_a_decided_gate_is_told_in_its_standing_to_the_operator_and_the_planner_
     with s.pinned():
         history = s.projected(GT.HISTORY)
         listed = RC.standing_lines(s.state, history)
-        read = PV.reading(s.state, {}, history, {"h1": []}, planner=True)
+        read = PV.reading(s.state, {}, history, {"h1": []}, saved={}, planner=True, now=datetime.now(UTC))
     for step, standing in steps.items():
         assert on_a_line(read, step, GT.worded(standing, "planner"))
         [line] = [ln for ln in listed if step in ln]

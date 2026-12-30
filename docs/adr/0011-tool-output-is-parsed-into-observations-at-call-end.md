@@ -20,6 +20,8 @@ and `username` of a credential, the `id` and
 `host` of a host, and `credid` and `hostid` of their relations. The LDAP database holds no such relation. No password,
 credential type, shell state, key data or share remark is read.
 Administrative relations are read only for SMB and SSH; WinRM and MSSQL give historical `opened` access.
+Such a login is recorded only on a host that the ended job's command names, since whoever runs the tool in the pod
+writes to its databases.
 
 **A parse yields observations only**: map facts, inventory entries, a domain's directory objects, a host's shares and
 the logins a tool's output shows. It never yields a finding, a credential, a gate or a change of scope. Of a login it

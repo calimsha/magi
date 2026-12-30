@@ -234,12 +234,12 @@ def _result_refusal(st: dict, r: M.GoalResult, g: dict) -> str | None:
 
 @fold("goal.met", goals_met=key("id"))
 def _met(st, mp, ev: M.GoalMet, ts: str) -> str:
-    rows = [m for m in st.get(GL.GOALS_MET) or () if m["id"] != ev.id]
+    rows = {m["id"]: m for m in st.get(GL.GOALS_MET) or ()}
     named = [{"n": n, "row": r.row, "facet": r.facet} for n, r in enumerate(ev.results, 1)]
     met = {"id": ev.id, **{k: v for k, v in (("by", ev.by), ("row", ev.row), ("facet", ev.facet), ("cites", ev.cites),
                                              ("note", ev.note), ("results", named or None)) if v is not None},
            "ts": ts, "after_seq": st["last_seq"]}
-    st[GL.GOALS_MET] = [*rows, met]
+    st[GL.GOALS_MET] = list({**rows, ev.id: met}.values())      # a goal declared again keeps its place, as in its table
     shown = ", ".join(f"{r['facet']} on {r['row']}" for r in GL.results(met))
     return f"goal {ev.id} met ({ev.by})" + (f": {shown}" if shown else "")
 

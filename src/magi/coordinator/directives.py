@@ -155,7 +155,7 @@ def build_lead(args: Mapping[str, Any], store: EventStore, cfg: Mapping[str, Any
     basis = list(args["basis"])
     return {"kind": "lead.add", "scope_item": args["row"], "claim": args["claim"], "source": basis[0],
             **({"basis": basis[1:]} if basis[1:] else {}),
-            "saw": f"read by the planner in {', '.join(basis)}"[:M.LEAD_SAW_MAX],
+            "saw": f"read by the planner in {', '.join(basis)}"[:M.SAID_MAX],
             **{k: args[k] for k in ("name", "topic", "site") if args.get(k)}}
 
 
