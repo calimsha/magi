@@ -33,9 +33,9 @@ READ_MAX = 64 * 1024       # bytes read of a script, and of the end of a job's s
 _LOOK = "crack look"       # what `Effects.due` counts the looks by
 
 
-def _alone(c: Coordinator) -> set[str]:
-    """The jobs that the sessions in flight do nothing but wait for, where only these keep the run from its end: no other work
-    is in flight, no row may still start and no decision is awaited. Empty otherwise."""
+def _alone(c: Coordinator) -> set[tuple[str, str]]:
+    """(worker, job) of each session in flight, which does nothing but wait for that job, where only these keep the run from its
+    end: no other work is in flight, no row may still start and no decision is awaited. Empty otherwise."""
     works = [k for k in c.effects.works if k not in (REAP, PLANNER)]
     waits = {c.controls[k].waits_on(WAIT_S) if k in c.controls else None for k in works}
     if not waits or None in waits:
@@ -43,13 +43,13 @@ def _alone(c: Coordinator) -> set[str]:
     ready = [] if c.spawns_spent() else [x for x in c.ranking.of(ST.leased_state(c)[0])[0] if x["scope_item"] not in c.running]
     if ready or G.awaited(c) or G.end_hold(c) is not None or c.gate_state.installs:
         return set()
-    return {w.split()[1] for w in waits if w}              # `WorkerContext.waiting_on`: "job <id> <its clock>"
+    return {w for w in waits if w is not None}
 
 
 def _cracks(pod: ExecService, jobs: Iterable[Job]) -> list[tuple[Job, list[Named]]]:
     """Those of `jobs` that crack hashes, each with its cracks."""
     lines = {j: [walk(j.command)] for j in jobs}
-    scripts = [(j, path) for j, [line] in lines.items() for path, how in run_files(line).items() if how.keys() & {"exec", "shell"}]
+    scripts = [(j, path) for j, [line] in lines.items() for path, how in run_files(line, at=j.cwd).items() if how.keys() & {"exec", "shell"}]
     for (j, _), text in zip(scripts, pod.read_each([p for _, p in scripts], limit=READ_MAX) if scripts else (), strict=True):
         if isinstance(text, bytes):
             lines[j].append(walk(text.decode(errors="replace")))
@@ -81,26 +81,29 @@ def _came_to(pod: ExecService, jid: str, cracks: list[Named]) -> tuple[bool, str
 async def follow(c: Coordinator, *, over: bool = False) -> None:
     """Stop the cracks that keep the run going alone. `over`: the run ended, so the end of each crack that no longer runs goes
     on record instead."""
-    alone: Collection[str] = ()
+    waits: Collection[tuple[str, str]] = ()
     if not over:
-        if not c.effects.due(_LOOK, 1, LOOK_S):
+        if not c.effects.due(_LOOK, 1, LOOK_S) or not (waits := _alone(c)):
             return
         c.effects.count(_LOOK)
-        if not (alone := _alone(c)):
-            return
-    pod, runs = c.exec(), c.store.runs
+    pod, runs, workers = c.exec(), c.store.runs, {w for w, _ in waits}
 
-    def look() -> list[tuple[Job, bool, tuple[bool, str]]]:
-        """Each crack whose end is not on record, whether it still runs, and what came of it."""
+    def look() -> tuple[list[tuple[Job, bool, tuple[bool, str]]], bool]:
+        """Each crack whose end is not on record, whether it still runs, and what came of it; and whether a job that is none
+        still runs for a session that waits."""
         known = runs.cracks()
-        held = _cracks(pod, [j for j in runs.jobs() if j.id not in known and (over or j.end is None)])
-        return [(j, _runs(pod, j.id), _came_to(pod, j.id, cracks)) for j, cracks in held]
+        jobs = [j for j in runs.jobs() if j.id not in known and (over or j.end is None)]
+        held = _cracks(pod, jobs)
+        seen = [(j, _runs(pod, j.id), _came_to(pod, j.id, cracks)) for j, cracks in held]
+        cracked = {j.id for j, _ in held}
+        return seen, any(j.worker in workers and j.id not in cracked and _runs(pod, j.id) for j in jobs)
     try:
-        seen = await asyncio.to_thread(look)
+        seen, busy = await asyncio.to_thread(look)
     except Exception as e:  # noqa: BLE001 - a pod that cannot be asked fails no run
         c.telemetry.log_once(f"  the pod could not be asked for its cracks: {type(e).__name__}: {str(e)[:160]}")
         return
-    if not over and not {j.id for j, on, _ in seen if on}.issuperset(alone):
+    # what the sessions do is read again after the look: one that began anything meanwhile waits no more
+    if not over and (busy or not (waits := _alone(c)) or not {j.id for j, on, _ in seen if on}.issuperset(j for _, j in waits)):
         return
     for j, on, (whole, said) in seen:
         if on == over:

@@ -229,6 +229,7 @@ class ExecTools(Bodies):
         if kind == "listener" and not target.isdigit():
             raise ToolRefused(f"a listener's wait takes its port as the target, not {target!r}")
         wait, note = self.ctx.clamp_wait(seconds)
+        self.ctx.waiting_on = None
         if kind == "pane":
             found, took = place.of_terminal(self.ctx, target).session_wait(target, pattern, wait)
             missed = f"no line matched in {took:.0f}s"
@@ -293,6 +294,7 @@ class ExecTools(Bodies):
 
     def session_read(self, name: str, lines: int = READ_LINES, max_chars: int | None = None) -> str:
         """Read the last lines of a session's screen (`max_chars`: raise the budget, capped)."""
+        self.ctx.waiting_on = None
         screen = place.of_terminal(self.ctx, name).session_read(name, lines)
         self.ctx.budget.stall.read_back(name, screen)
         return screen

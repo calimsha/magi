@@ -80,6 +80,7 @@ from magi.state.fold.gates import opens
 from magi.state.listeners import pools_from, restricted_to
 from magi.state.listeners import taken as taken_ports
 from magi.state.modes import MODES, Contact, UnknownHostsPolicy, undeclared, withdrawn
+from magi.state.runs import JOB_DIR
 
 from . import (
     accountguard,
@@ -344,7 +345,7 @@ class WorkerContext:
     cred_used: set[tuple[str, str]] = field(default_factory=set)   # (credential, destination) this session recorded a use of
     turn: TurnGuard = field(default_factory=TurnGuard)
     tally: CallTally = field(default_factory=CallTally)
-    waiting_on: str | None = None                                # the running job the last wait on a job saw, with its clock
+    waiting_on: str | None = None                                # the running job the last wait saw, with its clock; None where it was for a pane or a listener
     # the jobs of the pipelines this session started, each with the output its last `job_tail` read: waiting on one while
     # its output grows is progress
     pipeline_jobs: dict[str, str] = field(default_factory=dict)
@@ -883,6 +884,9 @@ def make_exec(store: EventStore, container: str, *, soft_limit: float = 45.0, cl
         store.runs.record_transcript(ts=r.ts, worker_id=r.worker_id, tool=r.tool, summary=r.summary, path=named(r.path),
                                      exit_code=r.exit_code, duration_ms=r.duration_ms, digest=r.extra.get("digest"),
                                      command=r.extra.get("command"), started_ns=r.extra.get("started"))
+        if (cwd := r.extra.get("cwd")) is not None:
+            store.runs.record_transcript(ts=r.ts, worker_id=r.worker_id, tool=JOB_DIR, summary=cwd, path=named(r.path),
+                                         exit_code=None, duration_ms=0)
     gated = store.secret_gated()        # the summaries and commands indexed then carry no credential value
     return ExecService(container, client=client, soft_limit=soft_limit, on_record=rec, redact_secrets=gated,
                        started_of=lambda path: store.runs.started_of(named(path)), scan=scan,

@@ -633,7 +633,7 @@ def test_a_turn_that_only_polled_for_the_poll_timeout_is_cut_and_one_that_worked
     ctl.attach(ctx)
     assert ctl.waits_on(300) is None                                   # no turn runs
     ctl._turn_at = 0.0
-    assert ctl.waits_on(600) == ctx.waiting_on and ctl.waits_on(601) is None
+    assert ctl.waits_on(600) == (ctx.worker_id, "j1") and ctl.waits_on(601) is None
     ctx.waiting_on = None
     assert ctl.waits_on(600) is None
     guard.armed = False

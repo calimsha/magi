@@ -1,18 +1,22 @@
 """The cracks a run follows (`coordinator/cracks.py`): one that alone keeps it going is stopped, and each that did not finish is
 told as untested with its list and how far it came."""
 import asyncio
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, cast
 
 import pytest
 from fixtures.coordinator import SI, coordinator, idle_runtime, in_flight, lab
-from fixtures.pod import FakeExec
+from fixtures.pod import FakeExec, local_pod
+from fixtures.worker import caller, mcp_over, tool_text, worker_ctx
 
 from magi.coordinator import closeout as CO
 from magi.coordinator import cracks as CK
 from magi.coordinator import seeding as SD
 from magi.exec.service import JOBS_DIR, NoJob
+from magi.mcp.worker import make_exec
 from magi.state import not_tested as NT
+from magi.state.runs import JOB_DIR
 
 JOB, OTHER = "20260101-000000-abcdef", "20260101-000000-abcde0"
 CRACK = "hashcat -m 3200 --username web.txt /usr/share/wordlists/rockyou.txt.gz"
@@ -56,14 +60,15 @@ class Pod(FakeExec):
         return True
 
 
-def _started(c, job: str = JOB, command: str = CRACK) -> None:
-    c.store.runs.record_transcript(ts=1.0e9, worker_id="w1", tool="job_start", summary=command, path=f"{JOBS_DIR}/{job}",
-                                   exit_code=None, duration_ms=0, command=command)
+def _started(c, job: str = JOB, command: str = CRACK, cwd: str | None = None) -> None:
+    for tool, said in (("job_start", command), *([(JOB_DIR, cwd)] if cwd else [])):
+        c.store.runs.record_transcript(ts=1.0e9, worker_id="w1", tool=tool, summary=said, path=f"{JOBS_DIR}/{job}",
+                                       exit_code=None, duration_ms=0, command=command if tool == "job_start" else None)
 
 
 @pytest.fixture
 def run(tmp_path):
-    """(coordinator, pod, `waits(text)`): a run whose one session waits as `text` says and does nothing else."""
+    """(coordinator, pod, `waits(job)`): a run whose one session waits for `job` and does nothing else, None: works."""
     pod = Pod({JOB: RUNNING}, (JOB,))
     c = coordinator(lab(tmp_path), idle_runtime(), pod=pod)
     pod.store = c.store
@@ -72,7 +77,8 @@ def run(tmp_path):
     key = in_flight(c)
 
     def waits(on: str | None) -> None:
-        c.controls[key] = cast(Any, SimpleNamespace(waits_on=lambda span: on if span == CK.WAIT_S else None, done=False))
+        c.controls[key] = cast(Any, SimpleNamespace(
+            waits_on=lambda span: ("w1", on) if on and span == CK.WAIT_S else None, done=False))
     yield c, pod, waits
     c.effects.works.clear()
     c.controls.clear()
@@ -88,16 +94,17 @@ def _gaps(c) -> list[str]:
     return [g.said for h in NT.not_tested(c.store, st, c.store.map).hosts for g in h.parts["later"] if "crack" in g.said]
 
 
-@pytest.mark.parametrize("command", [CRACK, "sh crack.sh"])
-def test_a_crack_that_alone_keeps_the_run_going_is_stopped_and_told_as_unfinished_with_how_far_it_came(run, command):
-    """Its end is on record before its job ends, so that the session's wait says who stopped it. One that a script runs is a
-    crack too, and every other crack still running goes with it."""
+@pytest.mark.parametrize(("command", "cwd"), [(CRACK, None), ("sh crack.sh", None), ("sh crack.sh", "/workspace/loot"),
+                                              ("cd hashes && ./crack.sh", "/workspace/loot")])
+def test_a_crack_that_alone_keeps_the_run_going_is_stopped_and_told_as_unfinished_with_how_far_it_came(run, command, cwd):
+    """Its end is on record before its job ends, so that the session's wait says who stopped it. One that a script runs, from
+    whatever directory its job started in, is a crack too, and every other crack still running goes with it."""
     c, pod, waits = run
-    pod.files["/workspace/crack.sh"] = f"#!/bin/sh\n{CRACK}\n"
+    pod.files["/".join(filter(None, (cwd or "/workspace", "hashes" if "cd " in command else "", "crack.sh")))] = f"#!/bin/sh\n{CRACK}\n"
     pod.printed[OTHER], pod.live = RUNNING.replace("5.94%", "1.00%"), {JOB, OTHER}
-    _started(c, command=command)
+    _started(c, command=command, cwd=cwd)
     _started(c, OTHER, "john --wordlist=names.lst shadow.txt")
-    waits(f"job {JOB} running, started 900s ago, last output 1s ago")
+    waits(JOB)
     _follow(c)
     assert pod.ends == [(JOB, True), (OTHER, True)]
     assert _gaps(c) == ["a crack with rockyou did not finish: it came to 5.94%", "a crack with names did not finish"]
@@ -106,13 +113,33 @@ def test_a_crack_that_alone_keeps_the_run_going_is_stopped_and_told_as_unfinishe
     assert len(pod.ends) == 2 and len(_gaps(c)) == 2                        # one end each
 
 
-@pytest.mark.parametrize("busy", ["working", "another job", "a ready row", "a review"])
+def test_a_job_is_recorded_with_the_directory_it_started_in_and_no_list_of_calls_shows_that(tmp_path, monkeypatch):
+    (tmp_path / "pod").mkdir()
+    pod = local_pod(monkeypatch, tmp_path / "pod")
+    ctx = worker_ctx(tmp_path, "handler")
+    call = caller(mcp_over(ctx, pod.adopt(make_exec(ctx.store, "local-pod"))))
+    (Path(pod.workspace) / "loot").mkdir()
+    try:
+        tool_text(call("job_start", command="sh crack.sh", cwd=f"{pod.workspace}/loot"))
+        tool_text(call("exec", command="true", cwd=pod.workspace))
+    finally:
+        pod.close()
+    assert [(j.command, j.cwd, j.worker) for j in ctx.store.runs.jobs()] == [
+        ("sh crack.sh", f"{pod.workspace}/loot", ctx.worker_id), ("true", "", ctx.worker_id)]
+    assert JOB_DIR not in {x["tool"] for x in ctx.store.runs.calls()}
+
+
+@pytest.mark.parametrize("busy", ["working", "another job", "another job in turn", "since the look", "a ready row", "a review"])
 def test_a_crack_goes_on_beside_other_work(run, monkeypatch, busy):
+    """Another job that still runs for a session that waits is work of its, whichever of the two it saw last."""
     c, pod, waits = run
     _started(c)
-    _started(c, OTHER, "nmap -p- 10.0.0.5")
-    pod.printed[OTHER], pod.live = "", {JOB, OTHER}
-    waits(None if busy == "working" else f"job {OTHER if busy == 'another job' else JOB} running, started 900s ago")
+    _started(c, OTHER, "curl -N https://shop.lab/export -o export.csv")
+    pod.printed[OTHER], pod.live = "", {JOB, OTHER} if busy.startswith("another job") else {JOB}
+    waits(None if busy == "working" else OTHER if busy == "another job" else JOB)
+    if busy == "since the look":                # the session went on while the pod was asked
+        status = pod.job_status
+        monkeypatch.setattr(pod, "job_status", lambda jid: (waits(None), status(jid))[1])
     if busy == "a ready row":
         monkeypatch.setattr(c.ranking, "of", lambda st: ([{"scope_item": "10.0.0.6"}], []))
     if busy == "a review":
