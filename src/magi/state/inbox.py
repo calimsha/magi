@@ -160,9 +160,11 @@ def due(st: Mapping, store: EventStore, row: str, held: Collection[M.Hold], asid
             or TR.is_container(st, row)):
         return False
     worker = h.get("worker_id")
-    # a decided gate counts under any hold, since the admission refuses the start; an item to a named address never does
+    # a decided gate counts under any hold, since the admission refuses the start; an item to a named address never does, nor
+    # one to a session whose stage aside is done: another goes on with the row's own
+    none = {*_NAMED, SESSION} if h.get("aside") and not h.get("aside_at") else _NAMED
     return (bool(gates(st, store.projected(GT.HISTORY), row, worker, aside))
-            or any(it.to[0] not in _NAMED for it in addressed(st, store, row, session(st, row, worker), held).items))
+            or any(it.to[0] not in none for it in addressed(st, store, row, session(st, row, worker), held).items))
 
 
 def unfinished(h: Mapping | None) -> bool:

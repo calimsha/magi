@@ -26,6 +26,7 @@ from magi.coordinator.inbox import SessionInbox
 from magi.coordinator.loop import Coordinator
 from magi.state import EventStore, Refused
 from magi.state import gates as GT
+from magi.state import inbox as IB
 from magi.state import steers as SR
 from magi.state import tracks as TR
 from magi.state.models import Stamp
@@ -124,6 +125,8 @@ class Run:
                 worker = _worker(st, row) if resumed else f"worker:w{next(self.workers)}"
                 stage = "aside" if aside else "unwritten" if info["begins"] else None
                 spawn(st, row, worker_id=worker, **resumed, **({"stage": stage} if stage else {}))
+            # a return is the end of a session at work: the coordinator records none for a row without one (`stages.settle`,
+            # `stages.compare`), and the model refuses one (`ledger_model.admit`)
             elif act == "return" and SR.handler(st.state, row).get("status") == "active":
                 ending = rng.choices(("handback", "error", "parked"), (3, 1, 1))[0]
                 carries = {"coverage_verdict": "clean", "work_calls": 1} if ending == "handback" and \
@@ -234,6 +237,27 @@ def row(tmp_path):
     spawn(st, SI, worker_id="worker:w1", stage="unwritten")
     yield st, c
     c.close()
+
+
+def test_feedback_that_a_session_aside_left_unread_starts_no_session_of_the_rows_parked_stage(row):
+    """A `revise` told to a session that ran a stage aside, and handed back before it read it, is nothing that the row's own
+    stage, parked at its gate, would read. A steer of the row is."""
+    st, _c = row
+    open_gate(st, SI, "state-change", "restart it", actor="worker:w1")
+    ret(st, SI, ending="parked")
+    spawn(st, SI, worker_id="worker:w2", stage="aside")
+    st.apply({"kind": "finding.add", "title": "x", "severity": "low", "root_cause": "rc", "scope_item": SI,
+              "draft": "findings/x.md", "artifact": "findings/x.md"})
+    st.apply({"kind": "finding.review", "id": "F-001", "verdict": "revise", "note": "gap", "draft": "findings/x.md",
+              "scope_item": SI, "worker_id": "worker:w2"})
+    ret(st, SI, ending="handback", summary="done")
+
+    def due() -> bool:
+        with st.pinned():
+            return IB.due(st.state, st, SI, ())
+    assert not due()
+    st.apply({"kind": "steer", "scope_item": SI, "text": "look at the backups"}, actor="operator")
+    assert due()
 
 
 def test_a_read_reaches_a_position_the_ledger_holds(row):
