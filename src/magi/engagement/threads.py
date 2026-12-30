@@ -8,8 +8,8 @@ thread's file counts.
 
 A proposal runs at most once: only an `open` one can be claimed. One left `running` while nobody holds the approvals
 lock has lost its approval (`sweep`). Where secrets are gated, the texts of `_TEXT_FIELDS`, `_TEXT_LISTS` and
-`_PROPOSAL_TEXT` are redacted before they are written. A proposal's `line` and `args` and what a gate's posting covers
-are not: whoever builds them keeps secrets out."""
+`_PROPOSAL_TEXT` are redacted before they are written. A proposal's `line`, `args` and `covers` are not: whoever builds
+them keeps secrets out. A gate's posting has no proposals, and those a thread's file holds on one are not read."""
 from __future__ import annotations
 
 import contextlib
@@ -42,7 +42,7 @@ CUT_SHORT = "its approval was cut short: whether its command ran is not known, c
 PLANNER = "planner"                  # the planner's thread: its id and file name
 _ID = re.compile(r"[0-9a-f]{8}")     # a record's or a proposal's id (`new_id`)
 _TEXT_FIELDS = ("text", "error", "note")                 # the record fields a secret-gated engagement redacts
-_TEXT_LISTS = ("tools", "directives", "questions", "read")  # and the lists, at every depth
+_TEXT_LISTS = ("tools", "directives", "questions", "read", "covers")    # and the lists, at every depth
 _PROPOSAL_TEXT = ("why", "result")
 CHIP_MAX = 80                        # characters of a turn's tool chip
 _BACK = 1 << 16                      # the bytes a read back from a thread file's end takes at a time (`_lf`)
@@ -92,12 +92,17 @@ def _side(d: Path, tid: str) -> Path:
 
 
 def _parsed(line: str) -> dict[str, Any] | None:
-    """The record a line of a thread's file, or its side file, holds; None for a foreign one."""
+    """The record a line of a thread's file, or its side file, holds, a gate's posting without proposals; None for a
+    foreign one."""
     try:
         r = json.loads(line)
     except json.JSONDecodeError:
         return None
-    return r if isinstance(r, dict) and valid_id(r.get("id")) else None
+    if not isinstance(r, dict) or not valid_id(r.get("id")):
+        return None
+    if r.get("role") == "gate":
+        r.pop("proposals", None)
+    return r
 
 
 def _read_lines(path: Path) -> tuple[list[str], list[dict[str, Any]]]:
@@ -440,25 +445,16 @@ def add_proposal(eng_dir: Path, tid: str, mid: str, proposal: dict[str, Any], *,
 def settle_posting(eng_dir: Path, seq: int, decided: str, *, choice: str | None = None,
                    answered: str | None = None) -> dict[str, Any] | None:
     """Mark the posting of the gate opened at ledger position `seq` as `decided`, by the option whose id is `choice` where
-    the decision names one and with the operator's text `answered`, and dismiss its open cards, so that none stays open on
-    a decided gate. None when no posting of `seq` is left unsettled."""
+    the decision names one and with the operator's text `answered`. None when no posting of `seq` is left unsettled."""
     text = redact_secret_text(answered) if answered and secret_gated(eng_dir) else answered
 
     def change(recs: list[dict[str, Any]]) -> dict[str, Any] | None:
         for r in recs:
             if r.get("role") == "gate" and r.get("seq") == seq and not r.get("decided"):
-                r |= {"choice": choice, "answered": text}
-                return _settled(r, decided)
+                r |= {"decided": decided, "choice": choice, "answered": text}
+                return r
         return None
     return _rewrite(eng_dir, PLANNER, change)
-
-
-def _settled(posting: dict[str, Any], decided: str) -> dict[str, Any]:
-    posting["decided"] = decided
-    for p in posting.get("proposals") or []:
-        if isinstance(p, dict) and p.get("state") == "open":
-            p["state"], p["result"] = "dismissed", f"not run: the gate was {decided}"
-    return posting
 
 
 def find_proposal(recs: list[dict[str, Any]], pid: str) -> tuple[dict[str, Any], dict[str, Any]] | None:
@@ -477,16 +473,13 @@ def unsettled(recs: list[dict[str, Any]], *slugs: str) -> list[dict[str, Any]]:
 
 
 def _move(eng_dir: Path, tid: str, pid: str, to: ProposalState) -> tuple[dict[str, Any], dict[str, Any]]:
-    """Move proposal `pid` from `open` to `to`, else NotOpen. Of the cards of a gate's posting one runs at a time."""
+    """Move proposal `pid` from `open` to `to`, else NotOpen."""
     def change(recs: list[dict[str, Any]]) -> tuple[dict[str, Any], dict[str, Any]]:
         hit = find_proposal(recs, pid)
         if hit is None:
             raise NotOpen(f"no proposal {pid} in this thread")
         if hit[1].get("state") != "open":
             raise NotOpen(f"this proposal is {hit[1].get('state')}: it is no longer open")
-        if to == "running" and hit[0].get("role") == "gate" and any(
-                isinstance(q, dict) and q.get("state") == "running" for q in hit[0].get("proposals") or []):
-            raise NotOpen("this gate is being decided by its other card")
         hit[1]["state"] = to
         return hit
     hit = _rewrite(eng_dir, tid, change)
@@ -534,9 +527,8 @@ def dismiss(eng_dir: Path, tid: str, pid: str) -> tuple[dict[str, Any], dict[str
     return _move(eng_dir, tid, pid, "dismissed")
 
 
-def settle(eng_dir: Path, tid: str, pid: str, *, ok: bool, result: str, decided: str) -> dict[str, Any] | None:
-    """Record a claimed proposal's outcome. `decided`: how the gate of its posting stands settled, which the same write
-    puts on the posting; '' while the gate is pending, and for any other card."""
+def settle(eng_dir: Path, tid: str, pid: str, *, ok: bool, result: str) -> dict[str, Any] | None:
+    """Record a claimed proposal's outcome."""
     gated = secret_gated(eng_dir)
 
     def change(recs: list[dict[str, Any]]) -> dict[str, Any] | None:
@@ -544,7 +536,5 @@ def settle(eng_dir: Path, tid: str, pid: str, *, ok: bool, result: str, decided:
         if hit is None or hit[1].get("state") != "running":
             return None
         hit[1].update(_redacted_proposal({"state": "approved" if ok else "refused", "result": result}, gated))
-        if decided:
-            _settled(hit[0], decided)
         return hit[1]
     return _rewrite(eng_dir, tid, change)

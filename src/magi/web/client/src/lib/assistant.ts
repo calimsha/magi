@@ -54,7 +54,7 @@ export interface Message {
   tools?: string[]
   proposals?: Proposal[]
   error?: string | null
-  note?: string | null
+  note?: string | null // of a planner's turn
   ok?: boolean
   cause?: string | null // what woke the turn, `said` for the operator's messages
   read?: string[] // the ledger's records that the turn read, a line each

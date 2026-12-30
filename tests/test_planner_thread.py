@@ -75,14 +75,13 @@ def test_with_the_switch_off_a_run_writes_nothing_of_the_planners_thread(tmp_pat
     assert rt.calls == [] and not (d / THREADS_DIR).exists()
 
 
-def test_on_a_secret_gated_type_a_gate_whose_step_reads_as_a_secret_is_posted_without_cards_or_its_raw_step(tmp_path):
-    """A card would store the raw step, and a masked step decides no gate."""
+def test_on_a_secret_gated_type_a_gate_whose_step_reads_as_a_secret_is_posted_with_the_secret_redacted(tmp_path):
     _root, d = seed_bounty(tmp_path)
     with EventStore(d) as st:
         _gate(st, f"log in to the admin page with {LEAKED}")
     _ran(shadow_coordinator(d, FakePlanner()), None)
     [posting] = _thread(d)
-    assert posting["role"] == "gate" and posting["proposals"] == [] and posting["note"]
+    assert (posting["role"], posting["text"]) == ("gate", "log in to the admin page with password: [secret: redacted]")
     assert "Summer2026" not in (d / THREADS_DIR / f"{TH.PLANNER}.jsonl").read_text()
 
 

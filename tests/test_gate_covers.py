@@ -48,6 +48,8 @@ def asked(request, tmp_path) -> tuple:
 
 
 def test_the_posting_in_the_planners_thread_and_needs_you_show_what_an_approval_covers(asked):
+    """O3: one card decides the gate, the ledger's, in the chat and in Needs you. It shows what each answer does, and the
+    destination and the subjects that its approval, bound to that opening, then covers."""
     root, d, _st, covers = asked
     c = shadow_coordinator(d, FakePlanner(), wait_for_operator=False)
     try:
@@ -58,11 +60,13 @@ def test_the_posting_in_the_planners_thread_and_needs_you_show_what_an_approval_
     with signed_in(root) as web:
         [shown] = [m for m in web.get(f"{BASE}/threads/{TH.PLANNER}").json()["messages"] if m["id"] == posting["id"]]
         [gate] = web.get("/api/inbox").json()["gates"]
-    assert [p["slug"] for p in shown["proposals"]][:1] in (["approve"], ["answer"])     # decided from the thread
-    assert shown["covers"] == covers
-    assert gate["covers"] == covers
-    assert shown["answers"] == gate["answers"] and all(a["effect"] for a in gate["answers"])       # what each answer does
-    assert [a["id"] for a in gate["answers"]] == [p["option"] or p["slug"] for p in shown["proposals"]]
+        card = shown["gate"]
+        slug, option = ("answer", {"option": card["answers"][0]["id"]}) if card.get("options") else ("approve", {})
+        ran = web.post(f"{BASE}/commands/{slug}", json={"target": card["handler"], "step": card["next_step"], "opening": card["opening"],
+                                                        "ledger": card["ledger"], **option}).json()
+    assert card == {k: v for k, v in gate.items() if k not in ("engagement", "holds_run")}
+    assert card["covers"] == shown["covers"] == covers and all(a["effect"] for a in card["answers"])
+    assert ran["ok"] and all(c["value"] in ran["message"] for c in covers), ran
 
 
 def test_a_card_the_planner_proposes_for_approve_shows_what_it_covers_and_so_does_its_answer(asked):

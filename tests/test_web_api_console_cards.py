@@ -394,41 +394,54 @@ _NAMED = {
     "covered": {"gate_kind": "scope", "next_step": "fetch the schema", "host": CLOUD}}
 
 
+def _in_chat(c, gate: dict, answer: str):
+    """The response to `answer`, picked on the card the thread draws of `gate`."""
+    slug, option = ("answer", {"option": answer}) if gate.get("options") else (answer, {})
+    return c.post(f"{CLIENT}/commands/{slug}", json={"target": gate["handler"], "step": gate["next_step"], "opening": gate["opening"],
+                                                     "ledger": gate["ledger"], **option})
+
+
 @pytest.mark.security
 @pytest.mark.parametrize("gate", list(_NAMED))
-def test_c3_a_posted_gates_cards_name_a_target_whose_name_reads_as_a_secret_and_decide_it(tmp_path, gate):
-    """C3: each card holds the gate's exact step; a masked step would decide no gate."""
+def test_c3_a_gate_on_a_target_whose_name_reads_as_a_secret_is_shown_whole_in_the_thread_and_decided_there(tmp_path, gate):
+    """C3: the thread shows the ledger's gate, whose exact step the answer names; a masked step would decide no gate."""
     planner_session_in_shadow()
     root, d = _client_gate(tmp_path, _NAMED[gate])
     _ran(shadow_coordinator(d, FakePlanner()), None)
-    [posting] = TH.records(d, TH.PLANNER)
     [step] = [g["next_step"] for g in GT.of(EventStore(d, readonly=True).state, CLOUD)]
-    assert posting["proposals"] and {p["args"]["step"] for p in posting["proposals"]} == {step}
     with signed_in(root) as c:
-        out = _approve(c, TH.PLANNER, posting["proposals"][0]["id"], CLIENT)
-    assert out["claimed"] and out["proposal"]["state"] == "approved", out
+        [shown] = [x["gate"] for x in c.get(f"{CLIENT}/threads/{TH.PLANNER}").json()["messages"] if x["asks"]]
+        assert CLOUD in json.dumps([shown[k] for k in ("next_step", "covers", "answers")])
+        out = _in_chat(c, shown, shown["answers"][0]["id"]).json()
+    assert out["ok"], out
     admitted(d)
     assert [(e["scope_item"], e["next_step"], e["status"]) for e in EventStore(d, readonly=True).log.events()
             if e["kind"] == "gate.decide"] == [(CLOUD, step, "approved")]
 
 
-@pytest.mark.parametrize(("picked", "decided"), [(0, "approved"), (1, "denied")])
-def test_a_question_answered_from_a_card_stands_in_the_thread_as_its_option_decided_the_gate(tmp_path, picked, decided):
+def test_a_card_that_an_older_thread_holds_on_a_gates_posting_is_no_card(tmp_path):
+    """The thread is read as if it held none, one whose approval was cut short among them, and their ids decide nothing.
+    The gate is answered as any other, and a posting settled before still reads by the option he picked."""
     planner_session_in_shadow()
     root, d = _client_gate(tmp_path, _NAMED["option"])
     _ran(shadow_coordinator(d, FakePlanner()), None)
-    [posting] = TH.records(d, TH.PLANNER)
-    assert [p["slug"] for p in posting["proposals"]] == ["answer", "answer"]
-    run = shadow_coordinator(d, FakePlanner())                      # it holds the lock and admits the decision at once
-    try:
-        with signed_in(root) as c:
-            out = _approve(c, TH.PLANNER, posting["proposals"][picked]["id"], CLIENT)
-    finally:
-        run.close()
-    assert out["proposal"]["state"] == "approved" and "applied" in out["proposal"]["result"], out
-    after = TH.records(d, TH.PLANNER)[0]
-    other = after["proposals"][1 - picked]
-    assert (after["decided"], other["state"], other["result"]) == (decided, "dismissed", f"not run: the gate was {decided}")
+    [posting], file = TH.records(d, TH.PLANNER), d / "threads" / f"{TH.PLANNER}.jsonl"
+    old = [{"id": f"0000000{n}", "slug": "answer", "args": {"target": CLOUD, "option": str(n), "step": posting["text"]}, "level": "none",
+            "state": state, "result": None} for n, state in ((1, "open"), (2, "running"))]
+    before = {**posting, "id": "00000003", "decided": "denied", "choice": "2", "proposals": old[:1]}
+    file.write_text("".join(json.dumps(r) + "\n" for r in (before, {**posting, "proposals": old})))
+    with signed_in(root) as c:
+        page = c.get(f"{CLIENT}/threads/{TH.PLANNER}")
+        settled, waits = page.json()["messages"]
+        assert "ETag" in page.headers and "proposals" not in waits and (settled["answer"], waits["asks"]) == ("leave it", True)
+        for card in old:
+            for act in ("approve", "dismiss"):
+                assert c.post(f"{CLIENT}/threads/{TH.PLANNER}/proposals/{card['id']}/{act}", json={}).status_code == 404
+        assert EventStore(d, readonly=True).log.events(0, ["gate.decide", "request"]) == []
+        assert _in_chat(c, waits["gate"], "1").json()["ok"]
+    admitted(d)
+    _ran(shadow_coordinator(d, FakePlanner()), None)
+    assert [(r["decided"], r["choice"]) for r in TH.records(d, TH.PLANNER)] == [("denied", "2"), ("approved", "1")]
 
 
 SHOP, MAY = "shop.example.com", "May I try the word list on the shop's sign-in?"
@@ -502,17 +515,18 @@ def test_the_planners_question_is_answered_from_the_thread_in_his_words_and_take
 
 
 @pytest.mark.parametrize(("gate", "by", "decided", "answer"), [
-    ("option", "card", "denied", "leave it"), ("option", "needs-you", "approved", f"work {CLOUD}"),
+    ("option", "chat", "denied", "leave it"), ("option", "needs-you", "approved", f"work {CLOUD}"),
     ("step", "needs-you", "approved", ""), ("step", "policy", "approved by policy", "")])
 def test_a_decided_question_reads_in_the_thread_by_who_decided_it_and_the_answer_he_picked(tmp_path, gate, by, decided, answer):
     planner_session_in_shadow()
     root, d = _client_gate(tmp_path, _NAMED[gate])
     _ran(shadow_coordinator(d, FakePlanner()), None)
-    [posting] = TH.records(d, TH.PLANNER)
-    at = {"target": CLOUD, "step": posting["proposals"][0]["args"]["step"]}
+    [step] = [g["next_step"] for g in GT.of(EventStore(d, readonly=True).state, CLOUD)]
+    at = {"target": CLOUD, "step": step}
     with signed_in(root) as c:
-        if by == "card":
-            assert _approve(c, TH.PLANNER, posting["proposals"][1]["id"], CLIENT)["claimed"]
+        if by == "chat":
+            [asked] = c.get(f"{CLIENT}/threads/{TH.PLANNER}").json()["messages"]
+            assert _in_chat(c, asked["gate"], "2").json()["ok"]
         elif by == "needs-you":
             slug, more = ("answer", {"option": "1"}) if gate == "option" else ("approve", {})
             assert c.post(f"{CLIENT}/commands/{slug}", json={**at, **more}).json()["ok"]
@@ -542,15 +556,16 @@ def test_c3_a_proposed_decision_of_a_gate_that_names_such_a_target_is_a_card_tha
 
 
 @pytest.mark.security
-def test_c3_a_secret_beside_such_a_targets_name_still_withholds_the_gates_cards(tmp_path):
-    """C3: a password beside the name in the gate's step: the posting has no card and the proposed one is refused, and
-    the thread holds the password nowhere."""
+def test_c3_a_secret_beside_such_a_targets_name_is_in_nothing_the_thread_keeps_of_the_gate_and_in_no_card(tmp_path):
+    """C3: a password beside the name, in the gate's step and in what its decision covers: the posting holds both redacted,
+    and the planner's proposal to approve it is refused."""
     planner_session_in_shadow()
     seen: list[str] = []
-    root, d = _client_gate(tmp_path, {"gate_kind": "state-change", "next_step": f"log in to {CLOUD} with {LEAKED}"})
+    root, d = _client_gate(tmp_path, {"gate_kind": "state-change", "next_step": f"log in to {CLOUD} with {LEAKED}",
+                                      "facts": {"object": f"user/{LEAKED.replace(': ', '=')}"}})
     _ran(shadow_coordinator(d, FakePlanner()), None)
     [posting] = TH.records(d, TH.PLANNER)
-    assert posting["proposals"] == [] and posting["note"]
+    assert "[secret: redacted]" in posting["text"] and [("[secret: redacted]" in x["value"]) for x in posting["covers"]] == [True], posting
     with signed_in(root, runs=Core(ScriptedRt({"opus": propose(f"/approve {CLOUD}", seen=seen)}))) as c:
         _tid, cards = _cards_of(c, CLIENT)
     assert cards == [] and "step reads as holding a secret" in seen[0]

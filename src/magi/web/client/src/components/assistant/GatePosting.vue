@@ -12,6 +12,5 @@ defineProps<{ message: Message }>()
     <Facts v-if="message.covers?.length">
       <Fact v-for="(c, i) in message.covers" :key="i" :label="c.label"><Prose :text="c.value" /></Fact>
     </Facts>
-    <p v-if="message.note" class="text-sm text-warn">{{ message.note }}</p>
   </div>
 </template>

@@ -96,14 +96,13 @@ def proposal_model(p: dict[str, Any]) -> dict[str, Any]:
     """A proposal card as the client shows it. Stored arguments that its line does not show are left out: approving a
     card sends only its identity."""
     args = p.get("args") or {}
-    gate, line, cmd = p.get("slug") in CA.GATE_DECISIONS, CA.card_text(p), REGISTRY.get(str(p.get("slug")))
+    gate, line, cmd = p.get("slug") in CA.GATE_DECISIONS, p.get("line") or "", REGISTRY.get(str(p.get("slug")))
     return {"label": cmd.label if cmd else line, "summary": cmd.summary if cmd else "", "after": cmd.after if cmd else "",
             "undo": cmd.undone if cmd else None, "says": CA.told(p),
             "id": p.get("id"), "line": line, "slug": p.get("slug") or "", "level": p.get("level") or "none",
             "state": p.get("state") or "open", "why": p.get("why") or "", "result": p.get("result") or "",
             "notice": p.get("notice") or "", "subject": GT.asked_text(str(args.get("step") or "")) if gate else "",
-            "covers": p.get("covers") or [],
-            "option": str(args.get("option") or "") if p.get("slug") == "answer" else ""}
+            "covers": p.get("covers") or []}
 
 
 def directing(ctx) -> bool:
@@ -129,10 +128,9 @@ def message_model(rec: dict[str, Any], direct: bool = False) -> dict[str, Any]:
     of a posting, which the ledger holds (`_asked`)."""
     role, text = rec.get("role"), _text(rec)
     out: dict[str, Any] = {"id": rec.get("id") or "", "role": role, "ts": rec.get("ts"), "text": text}
-    cards = [proposal_model(p) for p in _cards(rec)]
     if role == "planner":
         out |= {"html": str(md(text)) if text else "", "state": rec.get("state") or "done", "binding": rec.get("binding"),
-                "tools": [str(c) for c in rec.get("tools") or []], "proposals": cards, "error": rec.get("error"),
+                "tools": [str(c) for c in rec.get("tools") or []], "proposals": [proposal_model(p) for p in _cards(rec)], "error": rec.get("error"),
                 "note": rec.get("note"), "cause": rec.get("cause"), "read": [str(x) for x in rec.get("read") or []],
                 "asked": [str(b) for b in rec.get("asked") or []],
                 "directives": [directive_model(x) for x in directives_of(rec, direct)],
@@ -141,9 +139,7 @@ def message_model(rec: dict[str, Any], direct: bool = False) -> dict[str, Any]:
                 "picture": bool(rec.get("picture"))}
     elif role == "gate":
         out |= {"target": rec.get("target"), "kind": rec.get("kind"), "ask": rec.get("ask"),
-                "covers": rec.get("covers") or [],
-                "answers": GA.answers(rec), "gate": rec.get("gate"),
-                "proposals": cards, "decided": rec.get("decided"), "note": rec.get("note")}
+                "covers": rec.get("covers") or [], "gate": rec.get("gate"), "decided": rec.get("decided")}
     elif role == "command":
         out["from_card"] = bool(rec.get("proposal"))
     elif role == "result":
@@ -163,20 +159,24 @@ def _records(d: Path, tid: str) -> list[dict[str, Any]]:
 
 
 def _asked(ctx, t: str, s: str, d: Path, recs: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """`recs`, each posting that no pass has settled as the ledger has it now: with its pending `gate` as every page shows
-    it, else `decided` as a pass would write it."""
-    left = {r["id"] for r in recs if r.get("role") == "gate" and not r.get("decided")}
-    if not left:
+    """`recs`, each posting with the options its gate offered, and one that no pass has settled as the ledger has it now:
+    with its pending `gate` as every page shows it, else `decided` as a pass would write it."""
+    posted = [r for r in recs if r.get("role") == "gate"]
+    if not posted:
         return recs
     with ctx.reading(t, s) as st:
-        pending = {g["opening"]: g for g in pending_gates(st, st.state, operator_waits(d, ctx.cfg, st))}
+        openings = {e["seq"]: e for e in st.log.events_at(r["seq"] for r in posted) if e["kind"] == "gate.open"}
+        pending = {} if all(r.get("decided") for r in posted) else {
+            g["opening"]: g for g in pending_gates(st, st.state, operator_waits(d, ctx.cfg, st))}
 
-        def now(seq: int) -> dict[str, Any]:
-            if seq in pending:
-                return {"gate": pending[seq]}
-            opening = next((e for e in st.log.recorded_at([seq]) if e["kind"] == "gate.open"), None)
-            return _settled(st, opening["scope_item"], opening["next_step"], seq) if opening else {"decided": PT.CLOSED}
-        return [{**r, **now(r["seq"])} if r["id"] in left else r for r in recs]
+        def now(r: dict[str, Any]) -> dict[str, Any]:
+            if (e := openings.get(r["seq"])) is None:
+                return {"decided": r.get("decided") or PT.CLOSED}
+            if r["seq"] in pending and not r.get("decided"):
+                return {"gate": pending[r["seq"]]}
+            return {"options": e.get("options")} | (
+                {} if r.get("decided") else _settled(st, e["scope_item"], e["next_step"], r["seq"]))
+        return [{**r, **now(r)} if r.get("role") == "gate" else r for r in recs]
 
 
 def _settled(st: EventStore, target: str, step: str, seq: int) -> dict[str, Any]:
@@ -225,8 +225,7 @@ def _answer(rec: dict[str, Any]) -> str:
     offers none or he did not decide it."""
     if rec.get("decided") not in PT.BY_POLICY:
         return ""
-    card = next((p for p in _cards(rec) if p.get("state") == "approved"), {})
-    picked = GA.option(rec, rec.get("choice") or (card.get("args") or {}).get("option"))
+    picked = GA.option(rec, rec.get("choice"))
     only = [picked] if picked else GA.of_status(rec, rec["decided"])
     if len(only) != 1:
         return ""
@@ -543,7 +542,7 @@ def held_back(d: Path, p: dict[str, Any]) -> str:
     cmd = REGISTRY.get(str(p.get("slug")))
     if cmd is None:
         return ""
-    args, line = p.get("args") or {}, CA.card_text(p)
+    args, line = p.get("args") or {}, p["line"]
     try:
         if not CA.says(cmd, line, args):
             why = "its line is not what its arguments say"
@@ -555,19 +554,6 @@ def held_back(d: Path, p: dict[str, Any]) -> str:
     except CommandError:
         return ""
     return f"refused: {why}; ask the planner to propose it again" if why else ""
-
-
-def posting_gone(d: Path, msg: dict[str, Any], p: dict[str, Any]) -> str:
-    """How the ledger settled gate posting `msg` of card `p`, as a run would write it (`thread.settled`); '' while its
-    opening is the pending one, and for any other card."""
-    if msg.get("role") != "gate":
-        return ""
-    args, seq = p.get("args") or {}, msg.get("seq")
-    if not isinstance(seq, int):
-        return "closed"
-    target, step = str(args.get("target")), str(args.get("step"))
-    with EventStore(d, readonly=True) as st, st.pinned():
-        return _settled(st, target, step, seq).get("decided", "")
 
 
 def session_gone(d: Path, p: dict[str, Any]) -> str:
@@ -597,21 +583,18 @@ async def _approved(ctx, request: Request, d: Path, t: str, s: str, tid: str, pi
         AU.note(request, "console.approve", f"proposal {tid}:{pid}: {e}", ok=False)   # nothing was claimed or run
         return Decision(await run_in_threadpool(card_as_it_stands, d, tid, pid, str(e)))
     provenance = f"{tid}:{msg['id']}:{pid}"
-    gone = await run_in_threadpool(posting_gone, d, msg, p)
     ran = well = False
-    stale = f"refused: {GT.STALE}" if gone else ""
-    if why := stale or await run_in_threadpool(held_back, d, p) or await run_in_threadpool(session_gone, d, p):
+    if why := await run_in_threadpool(held_back, d, p) or await run_in_threadpool(session_gone, d, p):
         AU.note(request, "console.approve", f"proposal {provenance}: {why}", ok=False)   # nothing was run
         out = why
     else:
         c = ctx.cmd_ctx(request, t, s, "console")
         c.proposal = provenance
         c.spawn = p.get("spawn")
-        c.opening = msg.get("seq") if msg.get("role") == "gate" else p.get("opening")
+        c.opening = p.get("opening")
         c.ledger = p.get("ledger")
         done = await asyncio.to_thread(run_command, c, p["slug"], dict(p["args"]), confirm)
         out, ran, well = ctx.worded(done), done.ok, done.well
-        gone = await run_in_threadpool(posting_gone, d, msg, p)
-    settled = await run_in_threadpool(lambda: TH.settle(d, tid, pid, ok=ran, result=out, decided=gone))
-    posted = await run_in_threadpool(lambda: TH.record_command(d, CA.card_text(p), out, ok=well, proposal=provenance))
+    settled = await run_in_threadpool(lambda: TH.settle(d, tid, pid, ok=ran, result=out))
+    posted = await run_in_threadpool(lambda: TH.record_command(d, p["line"], out, ok=well, proposal=provenance))
     return Decision(settled or p, posted, True)

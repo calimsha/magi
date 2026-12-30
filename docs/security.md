@@ -778,7 +778,6 @@ Limits:
 `redaction.py::redact_values`, `redaction.py::_account_spans`, `state/access.py::account_label`,
 `coordinator/telemetry.py::Telemetry.write_event`,
 `engagement/intake.py::current_brief`, `engagement/threads.py::_redacted`, `commands/cards.py::unstorable`,
-`coordinator/thread.py::cards`,
 `web/audit.py::redact_form`, `commands/console.py::redact`.
 
 *Tests:*
@@ -786,8 +785,8 @@ Limits:
 `test_engagement_secrets.py::test_c3_a_prompt_carries_the_brief_as_written_but_a_provided_credential_as_its_reference`,
 `test_brief_intake.py::test_a_brief_nobody_read_goes_to_every_session_until_one_reads_it`,
 `test_prop_secrets.py::test_c3_the_journal_of_a_call_that_ran_masks_what_either_redaction_reads_in_its_arguments`,
-`test_web_api_console_cards.py::test_c3_a_posted_gates_cards_name_a_target_whose_name_reads_as_a_secret_and_decide_it`,
-`test_web_api_console_cards.py::test_c3_a_secret_beside_such_a_targets_name_still_withholds_the_gates_cards`,
+`test_web_api_console_cards.py::test_c3_a_gate_on_a_target_whose_name_reads_as_a_secret_is_shown_whole_in_the_thread_and_decided_there`,
+`test_web_api_console_cards.py::test_c3_a_secret_beside_such_a_targets_name_is_in_nothing_the_thread_keeps_of_the_gate_and_in_no_card`,
 `test_redaction.py::test_c3_a_password_before_a_host_is_masked_to_the_last_at_sign_whatever_it_holds`,
 `test_web_history.py::test_c3_a_session_reads_the_history_as_it_passed_on_a_type_that_gates_secrets`,
 `test_web_history.py::test_c3_the_web_tab_shows_a_line_as_it_passed_on_a_type_that_gates_secrets`,
@@ -1006,7 +1005,7 @@ A *card* is a command proposed in the planner's thread, for the operator to appr
 
 *In the code:* `coordinator/commands.py::append_command`, `coordinator/commands.py::Commands.admit`,
 `state/requests.py::stands`, `commands/ops.py::pick_gate`, `commands/cards.py::check_proposal`,
-`state/gate_ask.py::shown`, `engagement/threads.py::claim`, `web/assistant.py::approve_card`.
+`state/gate_ask.py::shown`, `web/gates.py::pending_gates`, `engagement/threads.py::claim`, `web/assistant.py::approve_card`.
 
 *Tests:* `test_requests.py::test_the_pass_settles_each_request_as_the_model_does_and_its_table_is_the_models`,
 `test_commands_gates.py::test_a_decision_names_exactly_one_gate_and_is_decided_at_that_gates_opening`,

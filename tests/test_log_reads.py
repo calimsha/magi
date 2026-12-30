@@ -139,7 +139,9 @@ WALKS = {
     ("state/standing.py", "pictures"): "the positions the planner's wakes keep of the pictures",
     ("coordinator/passes.py", "Read.log"): "after a follower's own position, when a record of its kinds stands past it",
     ("coordinator/loop.py", "Coordinator._said_missed"): "what one whole pass wrote, after the head it began at",
-    ("web/assistant.py", "posting_gone"): "one scope item, after the gate's position",
+    ("web/assistant.py", "_asked"): "the positions of the gates the thread's postings are of",
+    ("web/assistant.py", "_settled"): "one scope item, after the gate's position",
+    ("web/gates.py", "pending_gates"): "the positions of the pending gates' openings",
     ("web/console.py", "_lines_on"): "the positions the lines' projection places on the row shown",
 }
 _SELECT, _FROM = re.compile(r"(?i)\bSELECT\b"), re.compile(r"(?i)\bFROM\s+events\b")

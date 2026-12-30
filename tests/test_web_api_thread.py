@@ -35,9 +35,8 @@ def _read(c, **q) -> dict:
 
 
 def _ask(d, seq: int, step: str = STEP, *, decided: str = "") -> dict:
-    """The posting of a gate opened at `seq`, with its two cards, settled as `decided`."""
-    cards = [TH.opened({"slug": slug, "args": {"target": SI, "step": step}, "level": "none"}) for slug in ("approve", "deny")]
-    rec = TH.post(d, "gate", step, seq=seq, target=SI, kind="state-change", ask=None, covers=COVERS, options=None, proposals=cards)
+    """The posting of a gate opened at `seq`, settled as `decided`."""
+    rec = TH.post(d, "gate", step, seq=seq, target=SI, kind="state-change", ask=None, covers=COVERS)
     if decided:
         TH.settle_posting(d, seq, decided)
     return rec
@@ -187,7 +186,7 @@ def test_decided_asks_of_one_step_are_one_line_and_a_pending_one_is_never_folded
         (other["id"], False, []), (last["id"], False, [(old[1]["id"], "closed"), (old[0]["id"], "denied")]),
         (pending["id"], True, [])]
     assert "covers" not in lines[1] and lines[2]["covers"] == COVERS
-    assert [p["slug"] for p in lines[2]["proposals"]] == ["approve", "deny"] and lines[2]["text"] == STEP
+    assert lines[2]["gate"]["next_step"] == lines[2]["text"] == STEP
     [folded] = c.get(f"{THREAD}/{old[0]['id']}").json()["messages"]
     assert (folded["decided"], folded["covers"]) == ("denied", COVERS)
 
