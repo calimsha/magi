@@ -215,10 +215,12 @@ def test_wait_for_a_listener_returns_once_a_connection_is_open_and_says_when_not
             port = server.getsockname()[1]
             out = tool_text(call("wait_for", kind="listener", target=str(port), seconds=0.3))
             assert out.startswith(f"[listener {port}: no connection in ") and "nothing listens" not in out
+            assert ctx.exec.listens_on(port)
             with socket.create_connection(("127.0.0.1", port)) as client:
                 out = tool_text(call("wait_for", kind="listener", target=str(port), seconds=20))
                 assert out.startswith(f"[listener {port}: connected after ")
                 assert out.endswith(f"s]\n127.0.0.1:{client.getsockname()[1]} (established)")
+        assert not ctx.exec.listens_on(port)
         with monkeypatch.context() as m:
             clock = _clocked(m)
             ctx.turn_deadline = clock.now + WAIT_MARGIN_S + 0.3

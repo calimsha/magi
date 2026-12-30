@@ -13,6 +13,7 @@ ranking, the places on a host and the account leases."""
 from __future__ import annotations
 
 import asyncio
+import math
 import posixpath
 from collections.abc import Callable, Collection, Container, Iterable, Iterator, Mapping, Sequence
 from dataclasses import replace
@@ -119,6 +120,7 @@ if TYPE_CHECKING:
 
 STALL_STAGES = 3          # a row's own stages in a row with no progress before the `stall` gate holds it
 GATE_WAKE_S = 30.0        # how long a row with a decided gate waits for its other gates, so one session reads them together
+PORT_LOOK_S = 30.0        # between two looks at a port that a row waits for and its idle holder keeps
 PARKED_LEASE_S = 900.0    # how long a parked row keeps its account lease: the life of an emailed OTP or an mfaToken
 
 # It states no cause, since a decision, a steer or an unfinished session may have made the row due.
@@ -500,11 +502,19 @@ def _hops(c: Coordinator, si: str, s: LN.Start, *, escalated: bool, superseded: 
 
 
 def _resume_brief(c: Coordinator, si: str, steers: str) -> str:
-    """What a session that goes on is told: its unread `steers` and its account lease, which may have changed."""
-    extra = steers
-    if lease := lease_brief(c.store.state, si):
-        extra = "\n".join([*([extra] if extra else []), *(x.strip() for x in lease)])
-    return extra
+    """What a session that goes on is told: its unread `steers`, its account lease and its ports, which may have
+    changed."""
+    return "\n".join(x for x in (steers, *(x.strip() for x in lease_brief(c.store.state, si)), _port_brief(c, si)) if x)
+
+
+def _port_brief(c: Coordinator, si: str) -> str:
+    """The ports row `si` holds now, for a resumed session of a row that booked one by its number, since such a port may
+    have gone back while no session of the row ran (`sweep_ports`); "" for any other row."""
+    booked = c.store.log.newest(("listener.alloc",), limit=L.RELEASES_READ)
+    if not any(e["handler"] == si and not e.get("purpose") for e in booked):
+        return ""
+    held = ", ".join(map(str, L.held(c.store.state, si))) or "none"
+    return f"Listener ports booked for you now: {held}. Book any other again with listener_request before you bind it."
 
 
 def _log_dropped(c: Coordinator, si: str, sid: str, why: str) -> None:
@@ -528,7 +538,8 @@ def _stage_brief(c: Coordinator, si: str, start: Mapping[str, Any], steers: str)
                  if begins else [])
         lease = lease_brief(st, si)
         ids = [f["id"] for f in FC.subjects(st, si) if f.get("id")]
-    parts = [*ended, *named, *SV.since_lines(since, si, start["worker_id"], ids), *(x.strip() for x in lease)]
+    parts = [*ended, *named, *SV.since_lines(since, si, start["worker_id"], ids), *(x.strip() for x in lease),
+             _port_brief(c, si)]
     return "\n\n".join(x for x in (on_lines(parts), _stage_parts(c, si, start, steers)) if x)
 
 
@@ -578,6 +589,13 @@ def row_sessions(c: Coordinator, si: str) -> list[dict]:
             if s["scope_item"] == si and (s["role"] == "handler" or s["role"] in HELPER_ROLES)]
 
 
+def ended_sessions(c: Coordinator, si: str) -> list[dict] | None:
+    """`row_sessions` once all of them have ended, None while the row's handler is started or one of them runs."""
+    mine = row_sessions(c, si)
+    at_work = si in c.running or TR.session_runs(c.store.state, si) or any(s["status"] == WORKING for s in mine)
+    return None if at_work else mine
+
+
 def listener_for(c: Coordinator, si: str, purpose: str) -> list[dict]:
     """The `listener.alloc` that books row `si` a callback port, nothing when the row holds one for `purpose` already or
     when no port is free. The handler then runs without one."""
@@ -592,13 +610,15 @@ def listener_for(c: Coordinator, si: str, purpose: str) -> list[dict]:
 
 
 def account_leases(c: Coordinator, si: str) -> list[dict[str, Any]] | None:
-    """The `account.lease` events row `si` starts with, None while its wait stands. Only a row that waited for accounts
-    gets any, all it needs at once, so that no session starts just to ask again. It never takes a login turn."""
+    """The `account.lease` events row `si` starts with, or the `listener.alloc` events of the ports it waited for; None
+    while its wait stands. Only a row that waited for accounts or a port gets any, all it needs at once, so that no
+    session starts just to ask again. It never takes a login turn."""
     st = c.store.state
     if (wait := LS.waits(st).get(si)) is None:
         return []
     if wait.kind != "account":
-        return None if LS.unmet(st, si, wait) else []
+        return None if LS.unmet(st, si, wait) else [
+            {"kind": "listener.alloc", "port": p, "handler": si} for p in wait.ports if p not in L.held(st, si)]
     if wait.accounts > LS.PER_ROW:
         c.telemetry.log_once(f"  {si}: it waited for {wait.accounts} test accounts and a row may hold {LS.PER_ROW}: "
                              "it starts with those")
@@ -621,7 +641,7 @@ def journal_waits(c: Coordinator) -> None:
     """Name the waiting rows in the journal as the run pauses. No ask is open for their wait, so nothing else tells."""
     if lines := unmet_waits(c):
         text = (f"paused with {len(lines)} row(s) waiting: " + " | ".join(lines) + " — each starts by itself once its "
-                "accounts or the session it waits for are free, or the gate it waits on is decided")
+                "accounts, the session or the port it waits for are free, or the gate it waits on is decided")
         c.log(f"  {text}")
         c.journal("run", text)
 
@@ -632,9 +652,8 @@ async def sweep_drains(c: Coordinator) -> None:
     rows: list[str] = []
     owner: dict[str, str] = {}
     for si in LS.drain_ended(c.store.state):
-        mine = row_sessions(c, si)
-        if si in c.running or any(s["status"] == WORKING for s in mine):
-            continue                                       # a session of it, or of a helper of it, still runs
+        if (mine := ended_sessions(c, si)) is None:
+            continue
         rows.append(si)
         owner |= {s["worker_id"]: si for s in mine}
     if not rows:
@@ -654,6 +673,49 @@ async def sweep_drains(c: Coordinator) -> None:
             c.apply_many([{"kind": "account.set", "cred": a["cred"], "drained": [si]}
                           for a in LS.drained_by(c.store.state, si)])
     _tell_kept(c, kept)
+
+
+def _numbered(c: Coordinator) -> dict[int, tuple[str, str]]:
+    """Each port booked by its number, with the row that holds it and the time of that row's last hand-back."""
+    st = c.store.state
+    return {int(x["port"]): (x["handler"], str(handler_row(st, x["handler"]).get("last_handback_ts")))
+            for x in st.get("listeners") or () if not x.get("purpose")}
+
+
+def sweep_ports(c: Coordinator) -> None:
+    """Give back each port booked by its number once no session of its row or of a helper of it is at work and nothing of
+    the pod listens on it, whether the row is open, held or set aside. A port is looked at once after its row's last
+    session ended, then every `PORT_LOOK_S` seconds while another row waits for it, one look at a time beside the pass
+    (`Coordinator.looking`). A pod that cannot be asked frees nothing."""
+    if c.looking or not (booked := _numbered(c)):
+        return
+    waited = {p for w in LS.standing_waits(c.store.state).values() for p in w.ports}
+    due = {p: at for p, at in booked.items()
+           if c.effects.due(f"port {p} {at}", 1, PORT_LOOK_S if p in waited else math.inf)
+           and ended_sessions(c, at[0]) is not None}
+    if not due:
+        return
+    for p, at in due.items():
+        c.effects.count(f"port {p} {at}")
+    c.looking, pod = True, c.exec()
+
+    def look() -> list[int] | str:
+        try:
+            return [p for p in due if not pod.listens_on(p)]
+        except Exception as e:  # noqa: BLE001 - a pod that cannot be asked gives no port back
+            return f"{type(e).__name__}: {str(e)[:160]}"
+
+    def looked(free: list[int] | str) -> None:
+        c.looking = False
+        if isinstance(free, str):
+            c.log(f"  the pod could not be asked what listens on {', '.join(map(str, due))} ({free}): each stays booked")
+            free = []
+        now = _numbered(c)
+        for p in free:                      # a session that began since the look may have put a listener there
+            if now.get(p) == due[p] and ended_sessions(c, due[p][0]) is not None:
+                c.apply({"kind": "listener.release", "port": p})
+        c.effects.nudge()
+    c.effects.background(look, name="port look", then=looked)
 
 
 def _tell_kept(c: Coordinator, kept: Mapping[str, Sequence[str]]) -> None:

@@ -27,7 +27,7 @@ from magi.state import picks as PK
 from magi.state import rows as RW
 from magi.state.fold import handlers as HD
 from magi.state.fold.findings import own_draft
-from magi.state.models import FACET_IDS_MAX, NOTES_MAX, HandbackChoice
+from magi.state.models import FACET_IDS_MAX, NOTES_MAX, HandbackChoice, WaitFor
 from magi.state.secret_gate import secret_gate, shown_cred
 
 from . import registry
@@ -97,13 +97,14 @@ _HANDLER_SLOTS = (
         f"With blocked_on as the question, its {CHOICES_MIN} to {CHOICES_MAX} options (rules/core.md §7), each its "
         f"words (at most {CHOICE_MAX} characters) and its effect: `go on`, the stage that starts next is told the "
         "choice, or `set aside`, the row is set aside. Omit it when blocked_on names an access.")),
-    Slot("waiting_for", Literal["account", "session", "decision"] | None, None, (
-        "`account`, `session` or `decision`, as the reply that tells you to wait names it: next_objective "
-        "(omitted: this stage again) runs once the account, leased to you, or the login turn is free, or once the "
-        "gate another row opened is decided, whatever the answer; a stage that "
+    Slot("waiting_for", WaitFor | None, None, (
+        "`account`, `session`, `port` or `decision`, as the reply that tells you to wait names it: next_objective "
+        "(omitted: this stage again) runs once the account, leased to you, the port, booked for you, or the login turn "
+        "is free, or once the gate another row opened is decided, whatever the answer; a stage that "
         "waited for a session starts with nothing leased and reads the recorded session in its brief. Each replaces "
         "coverage_verdict and blocked_on (never beside either) and nobody is asked; refused when nothing of your host "
-        "will come free by itself, when it is free now, or when no other row's gate asks about what you were refused.")),
+        "will come free by itself, when it is free now, when no other row holds a port you were refused, or when no "
+        "other row's gate asks about what you were refused.")),
     Slot("drafts_pending", list[str] | None, None, (
         "Your own target's unreviewed finding drafts (findings/<scope-item>-…, or one you recorded for it with "
         "record_finding): the review batch. Any other file, another target's draft included, is refused.")),
@@ -318,12 +319,18 @@ def _dropped(store: EventStore, scope_item: str | None, rec: Mapping[str, Any]) 
 def _wait_refusal(store: EventStore, scope_item: str | None, wait: str,
                   waits_on: Mapping[str, list[str]]) -> str | None:
     """Why a hand-back on target `scope_item` cannot wait for what `wait` names; None when it can. It may wait only for
-    what comes by itself: another row gives it back, or another row's gate decides it (`waits_on`)."""
+    what comes by itself: another row gives it back, or another row's gate decides it. `waits_on`: what the session was
+    refused that a wait for a decision or for a port is for, as it stands now."""
     if wait == "decision":
         return None if waits_on else (
             "waiting_for=decision waits for what another row's gate asks about, and none asks about anything you were "
             "refused — nothing was handed back: send the refused call again, it is decided as the ledger now stands; for "
             "a gate of your own row, end your turn without a hand-back")
+    if wait == "port":
+        return None if waits_on else (
+            "waiting_for=port waits for a port that listener_request refused you because another row holds it, and no "
+            "other row holds one you were refused — nothing was handed back: ask for the port you need with "
+            "listener_request(port=<its number>), which books it when it is free, and go on")
     if wait == "session":
         return _session_wait_refusal(store.state, scope_item)
     st = store.state
@@ -383,11 +390,11 @@ def record(role: str, given: Mapping[str, Any], store: EventStore, scope_item: s
     if rec.get("waiting_for"):
         if beside := [k for k in ("blocked_on", "coverage_verdict") if rec.get(k)]:
             raise ToolRefused(f"waiting_for and {' and '.join(beside)} exclude each other: a hand-back that waits for a "
-                              "test account, its session or a decision states no verdict and asks the operator for nothing — "
+                              "test account, its session, a port or a decision states no verdict and asks the operator for nothing — "
                               "nothing was handed back: keep the one that holds and call handback again")
         if (why := _wait_refusal(store, scope_item, rec["waiting_for"], waits_on)) is not None:
             raise ToolRefused(why)
-        if rec["waiting_for"] == "decision":
+        if rec["waiting_for"] in ("decision", "port"):
             rec["waiting_on"] = dict(waits_on)
     drafts = rec.get("drafts_pending") or ()
     if foreign := [d for d in drafts
@@ -463,7 +470,8 @@ def handback_tool(ctx: WorkerContext) -> Callable[..., str] | None:
     def handback(**given: Any) -> str:
         cut = _clip_given(shape, given, ctx.store, every=ctx.wrapping_up)
         rec = record(ctx.role, given, ctx.store, ctx.scope_item,
-                     obligations=not ctx.wrapping_up, waits_on=ctx.waits_on())
+                     obligations=not ctx.wrapping_up,
+                     waits_on=ctx.waits_on_ports() if given.get("waiting_for") == "port" else ctx.waits_on())
         if ctx.settles and not (ctx.leads_asked or ctx.wrapping_up or rec.get("blocked_on")) and (
                 left := PK.unended(ctx.store.state, ctx.scope_item or "")):
             ctx.leads_asked = True

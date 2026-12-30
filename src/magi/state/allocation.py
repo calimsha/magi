@@ -136,6 +136,15 @@ def _slot(st: dict, live: dict, cands: list[dict]) -> None:
             seen[hk] = seen.get(hk, 0) + 1
 
 
+def _in_turn(st: dict, cands: list[dict], waiting: Mapping[str, LS.Wait]) -> None:
+    """Put the ranked candidates that waited for a port in the order they waited, in the places they have between them."""
+    at = [i for i, c in enumerate(cands) if (w := waiting.get(c["scope_item"])) is not None and w.kind == "port"]
+    if len(at) > 1:
+        since = {h["scope_item"]: h.get("last_handback_ts") or "" for h in st["handlers"]}
+        for i, c in zip(at, sorted((cands[i] for i in at), key=lambda c: since[c["scope_item"]]), strict=True):
+            cands[i] = c
+
+
 def queued(st: dict) -> tuple[str, ...]:
     """The planner's queue in force (`fold/queue.py`): the rows it names that have not started, in its order; () when
     there is none."""
@@ -188,4 +197,5 @@ def rank(st: dict, *, queue: bool = True, leases: LS.Index | None = None,
     cands.sort(key=order)           # the order the slots are counted in, then the ranking with them
     _slot(st, live, cands)
     cands.sort(key=order)
+    _in_turn(st, cands, waiting)
     return cands, skipped

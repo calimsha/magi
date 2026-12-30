@@ -208,6 +208,7 @@ class Coordinator:
         # the time the gateway's record is read up to (`ask_refused`): an hour covers what a run cut short left unasked
         self._refusals_read = time.time() - 3600
         self.drain_told: set[tuple[str, ...]] = set()      # a row a running job keeps on a drain, told once a run
+        self.looking = False                               # the pod is being asked what listens on a port (`stages.sweep_ports`)
         self.pod_container = PodManager.container_for(self.eng)
         self.pod_as_created = self.eng.pod                 # the container's ports are those it was created with
         # a failed binding's heal probe (`health.HEAL_FACETS` through the runtime): a real model call
@@ -1004,6 +1005,7 @@ class Coordinator:
         session queued before a stop was read does not start (`run_worker`)."""
         self.steps.begin()
         self.reap_left()                                # before a hold of the pass: the window's cut ends pod work too
+        ST.sweep_ports(self)                            # after it, which gives back the ports of the rows it is for
         held = await self._prepare()
         self.post_thread()                              # after the reload, before the gate phase: a held pass's too
         if held:
@@ -1141,7 +1143,7 @@ class Coordinator:
         ST.allocate(self)
         if self._runner_down_too_long():
             return End("paused", "runner down")
-        if (self.running or self.reviewing or self.effects.scouting or self.effects.driving
+        if (self.running or self.reviewing or self.effects.scouting or self.effects.driving or self.looking
                 or TR.active(st := self.store.state)):
             await self.effects.drain(self.poll)
             return "continue"

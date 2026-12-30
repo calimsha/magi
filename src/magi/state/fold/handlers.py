@@ -538,8 +538,10 @@ def _return_admit(st, mp, ev: M.HandlerReturn) -> M.HandlerReturn:
     refused = bool(ev.refused_on or ev.guardrail_blocked)
     if why := _cause_refusal(ev, refused):
         raise Refused(f"handler.return {ev.scope_item}: {why}")
-    if (ev.waiting_for == "decision") != bool(ev.waiting_on):
-        raise Refused("waiting_for=decision and waiting_on, what another row's gate asks about, come together")
+    names = None if not ev.waiting_on else "port" if "port" in ev.waiting_on else "decision"
+    if names != (ev.waiting_for if ev.waiting_for in ("decision", "port") else None):
+        raise Refused("waiting_on comes with waiting_for=decision, naming what another row's gate asks about, or with "
+                      "waiting_for=port, naming the ports")
     # the exclusive accounts the row needs free at once: those it holds and one more
     waiting = len(LS.held(st, ev.scope_item)) + 1 if ev.waiting_for == "account" else None
     no = (uncarried(st, mp, ev.scope_item, refused=refused, work_calls=ev.work_calls) if ev.coverage_verdict

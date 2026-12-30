@@ -501,6 +501,7 @@ class FakeExec(PodNet):
         self.reaped: list[tuple[str, ...]] = []      # the worker ids of each `reap_owner` call
         self.unkept: list[tuple[tuple[str, ...], tuple[str, ...]]] = []   # each `reap_unkept` call's arguments
         self.work: dict[str, list[str]] = {}
+        self.listening: set[int] = set()             # the ports a process of the pod listens on
         self.moved = list(moved)                     # what `take_over` reports
         self.took: list[tuple[list[str], str]] = []  # the (earlier worker ids, worker id) of each `take_over` call
         self.broken = False                          # `take_over` raises
@@ -548,6 +549,12 @@ class FakeExec(PodNet):
 
     def work_of(self, *worker_ids):
         return [(item, w) for w in worker_ids for item in self.work.get(w, ())]
+
+    def listens_on(self, port):
+        """The answer `listening` holds, or the failure of a pod that cannot be asked (`unreadable`)."""
+        if self.unreadable:
+            raise ExecError("pod container exegol-e not found")
+        return port in self.listening
 
     def job_status(self, jid):
         """Every job still runs."""

@@ -36,7 +36,7 @@ WAITS_INPUTS = {"settings": lambda v: v.settings, "spend": lambda v: HD.overspen
 # the gates; the live workers' rows and what keeps each from starting (`viewmodels.targets`); the goals, the phase and
 # how the last run ended; the cleanup owed; the timeline
 OVERVIEW = Reads(WAITS | {
-    "coverage", "accounts", "cred_approvals", "scope", "target_memory", "attempts", "steers",
+    "coverage", "accounts", "cred_approvals", "listeners", "scope", "target_memory", "attempts", "steers",
     "session_reads", GL.GOALS, GL.GOALS_MET, GL.FINISH, "run.end", "cleanup"},
     frozenset({LINES}), {**WAITS_INPUTS, RUN: lambda v: C.run_version(v.co)})
 

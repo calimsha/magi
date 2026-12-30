@@ -2,7 +2,9 @@
 
 A booking is a `listener.alloc` row naming its target and its purpose. A port booked by its number has no purpose, so
 it serves as no stage's callback port. A port is held by one target at a time and a target may hold several, until the
-target is closed with a verdict or cancelled and its pod work is reaped (`coordinator.reconcile.given_up`).
+target is closed with a verdict or cancelled and its pod work is reaped (`coordinator.reconcile.given_up`). One booked
+by its number, which no other can stand in for, goes back earlier: once no session of its target is at work and nothing
+of the pod listens on it (`coordinator.stages.sweep_ports`).
 
 Ports come from the purpose's pool, then from the numbers that follow the pool's entries. A pod that receives callbacks
 only on the ports it publishes takes them from those alone, the pool's or not. The denylist applies to the numbers past
@@ -117,12 +119,20 @@ def number_refusal(st: Mapping, port: int, published: Sequence[int] | None) -> s
     if port in DENYLIST:
         return f"port {port} is one IDS/IPS rules flag by its number, never booked"
     if row := find(st.get("listeners") or [], "port", port):
-        return (f"{row['handler']} holds port {port} until its work is done: receive through a pivot that forwards "
-                "to a port you hold, or hand back saying you need it")
+        return (f"{row['handler']} holds port {port} and uses it: receive through a pivot that forwards to a port you "
+                "hold, or do what needs no such port and then hand back with waiting_for=\"port\" and neither "
+                "`blocked_on` nor a coverage verdict: nobody is asked, and your stage (`next_objective`, omitted: this "
+                "one again) starts with the port booked for you once it is free")
     if published is not None and port not in published:
         return (f"the pod receives only on the ports it publishes ({', '.join(map(str, published)) or 'none'}): "
                 f'the operator can add "{port}" to pod.ports; say so in your hand-back')
     return None
+
+
+def taken(st: Mapping, handler: str, ports: Iterable[int]) -> dict[int, str]:
+    """Those of `ports` that a target other than `handler` holds, each with that target."""
+    holder = {int(x["port"]): x["handler"] for x in st.get("listeners") or []}
+    return {p: who for p in ports if (who := holder.get(p, handler)) != handler}
 
 
 def held(st: Mapping, handler: str, purpose: str | None = None) -> list[int]:

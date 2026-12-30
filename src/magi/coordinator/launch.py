@@ -125,7 +125,7 @@ class Start:
     choice: BindingChoice | None = None        # the chain's pick; None: it goes on, on its session's binding
     escalate: bool = False                     # whether a stuck escalation was owed the pick
     avoided: frozenset[str] = frozenset()      # the bindings its stage passes over
-    leases: tuple[dict[str, Any], ...] = ()    # its `account.lease` events
+    leases: tuple[dict[str, Any], ...] = ()    # what it waited for: its `account.lease` or `listener.alloc` events
 
     @property
     def said(self) -> str:

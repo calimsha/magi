@@ -1,5 +1,5 @@
-"""A row whose step waits for a decision another row asked for (GLOSSARY: Decision wait), through the coordinator's
-ticks with the handlers' own tools."""
+"""A row whose step waits for a decision another row asked for (GLOSSARY: Decision wait), or for a port of the pod that
+another row uses, through the coordinator's passes with the handlers' own tools."""
 from __future__ import annotations
 
 import asyncio
@@ -8,13 +8,29 @@ from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 import pytest
-from fixtures.coordinator import SI, FakeRuntime, _cve_fact, coordinator, lab, on_row, role_script
+from fixtures.coordinator import (
+    DELIV,
+    SI,
+    FakeRuntime,
+    _cve_fact,
+    calls_of,
+    coordinator,
+    handback,
+    hold_target,
+    lab,
+    on_row,
+    role_script,
+    run_coordinator,
+    run_until,
+)
 from fixtures.gate_rig import LOGIN_BURST
-from fixtures.ledger_seed import on_one_host, ret, seed, spawn
-from fixtures.pod import DirPod
+from fixtures.ledger_seed import clock, on_one_host, private, ret, seed, spawn  # noqa: F401 (fixture)
+from fixtures.pod import DirPod, FakeExec
 from fixtures.runtime import ScriptedSession, drive_session, end
+from fixtures.wait import eventually
 from fixtures.worker import context_of, mcp_over, text_caller
 
+from magi.runtime.base import Usage
 from magi.runtime.context_budget import Line
 from magi.state import EventStore
 from magi.state import gate_ask as GA
@@ -217,3 +233,97 @@ def test_a_request_for_what_the_gates_of_two_other_rows_ask_waits_for_both(tmp_p
         assert said.startswith("parked: nothing recorded") and all(f"{r} asked first" in said for r in rows[:2])
         use("handback", summary="both wait", waiting_for="decision")
         assert ctx.handbacks[-1]["waiting_on"] == {"burst": ["/admin", "/login"]} and len(GT.pending(s.state)) == 2
+
+
+def _relays(d) -> Callable[[dict], dict]:
+    """A handler session that asks for port 445: it hands back the wait its refusal names, or is done with the port."""
+    def works(call: dict) -> dict:
+        si = call["scope_item"]
+        with ThreadPoolExecutor(1) as thread, EventStore(d) as s:
+            ctx = context_of(d, "handler", call["worker_id"], store=s, scope_item=si)
+            use = text_caller(mcp_over(ctx, FakeExec({})))
+            if "waiting_for=\"port\"" not in thread.submit(use, "listener_request", port=445).result():
+                return handback("relayed", coverage_verdict="clean")
+            told = thread.submit(use, "handback", summary="445 is refused", waiting_for="port").result()
+            assert told.startswith("hand-back recorded"), told
+            return {"handback": ctx.handbacks[-1], "usage": Usage(context_used=10_000, context_size=200_000)}   # resumed
+    return works
+
+
+def _bookings(s: EventStore) -> list[tuple[str, str | None]]:
+    return [(e["kind"], e.get("handler") or e.get("scope_item")) for e in s.log.events(
+        kinds=("listener.alloc", "handler.spawn", "listener.release"))]
+
+
+def test_rows_that_wait_for_a_port_start_once_each_with_it_booked_in_the_order_they_waited(
+        tmp_path, clock):  # noqa: F811 (fixture)
+    """The holder is at work, then held by the operator with nothing left listening. The row that waited first ranks
+    last; the second starts only once the first is done with the port. Nobody is asked."""
+    second, first = "10.0.0.6", "10.0.0.7"
+    d = lab(tmp_path, hosts=(SI, second, first), pod={"vpn": "lab.ovpn"}, budgets={"max_concurrent_handlers": 3})
+    rt = FakeRuntime(role_script("handler", _relays(d))[0])
+    hold_target(rt, SI)
+    go = {si: hold_target(rt, si) for si in (first, second)}
+
+    async def drive() -> None:
+        c = coordinator(d, rt, files=dict(DELIV))
+        seed(c.store, SI, second, first)
+        c.store.apply({"kind": "listener.alloc", "port": 445, "handler": SI})
+
+        def waits(si: str) -> bool:
+            return bool((c.store.log.scoped(si, ("handler.return",)) or {}).get("waiting_for"))
+        run = await run_until(c, lambda: len(calls_of(rt, "handler")) == 3)
+        for si, at in ((first, "01:00"), (second, "02:00")):
+            clock(at)
+            go[si].set()
+            await eventually(lambda si=si: waits(si))
+        await asyncio.sleep(0.2)
+        assert len(calls_of(rt, "handler")) == 3                              # neither is started to ask again
+        assert not GT.pending(c.store.state)
+        go[first].clear()
+        on_row(d, "hold", SI)
+        await eventually(lambda: len(calls_of(rt, "handler")) == 4)
+        await asyncio.sleep(0.2)
+        assert calls_of(rt, "handler", "scope_item")[3:] == [first]
+        again = calls_of(rt, "handler")[3]
+        assert again["resume"] and "booked for you now: 445" in again["extra"]
+        go[first].set()
+        await eventually(lambda: len(calls_of(rt, "handler")) == 5)
+        assert calls_of(rt, "handler", "scope_item")[4:] == [second]
+        assert _bookings(c.store)[4:] == [
+            x for si in (first, second)
+            for x in (("listener.release", None), ("listener.alloc", si), ("handler.spawn", si))]
+        run.cancel()
+        await asyncio.gather(run, return_exceptions=True)
+    asyncio.run(drive())
+
+
+def test_a_wait_for_a_port_outlasts_a_restart_while_a_relay_listens_or_the_pod_does_not_answer(tmp_path):
+    """Its run pauses and its journal says who holds the port; the run after the relay ended starts the row."""
+    waits = "10.0.0.6"
+    d = lab(tmp_path, hosts=(SI, waits), pod={"vpn": "lab.ovpn"})
+    with private(d) as s:
+        seed(s, SI, waits)
+        for si, n, back in ((SI, "a", {}), (waits, "b", {"waiting_for": "port", "waiting_on": {"port": ["445"]}})):
+            spawn(s, si, worker_id=f"worker:handler-{n}")
+            if si == SI:
+                s.apply({"kind": "listener.alloc", "port": 445, "handler": SI})
+            ret(s, si, summary="mapped", ending="handback", **back)
+    on_row(d, "defer", SI)
+    pod, rt = FakeExec(dict(DELIV)), FakeRuntime(role_script("handler", _relays(d))[0])
+    pod.listening = {445}
+    for unasked in (False, True):
+        if unasked:
+            pod.listens_on = FakeExec.sh.__get__(pod)             # type: ignore[method-assign]  # it runs no such script
+        assert run_coordinator(coordinator(d, rt, pod=pod, wait_for_operator=False)) == "paused"
+        with EventStore(d) as s:
+            told = [e["text"] for e in s.log.events(kinds=("journal",)) if "waiting" in e["text"]][-1]
+            assert f"{waits} waits for port 445 of the pod" in told and f"{SI} holds 445 (no session)" in told
+            assert not calls_of(rt, "handler") and s.state["listeners"][0]["handler"] == SI
+    del pod.listens_on
+    pod.listening.clear()
+    run_coordinator(coordinator(d, rt, pod=pod, wait_for_operator=False))
+    assert calls_of(rt, "handler", "scope_item")[:1] == [waits]
+    with EventStore(d) as s:
+        assert _bookings(s)[3:6] == [("listener.release", None), ("listener.alloc", waits), ("handler.spawn", waits)]
+        assert s.verify()
