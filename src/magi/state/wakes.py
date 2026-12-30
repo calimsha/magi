@@ -23,9 +23,11 @@ import json
 import sqlite3
 from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
+from datetime import datetime
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, NamedTuple, get_args
 
+from magi.clock import seconds_since
 from magi.config.schema import planner_session
 from magi.redaction import looks_like_secret
 
@@ -35,8 +37,11 @@ from . import gates as GT
 from . import goals as GL
 from . import landing as LD
 from . import lifecycle as LC
+from . import staged as SG
+from . import tracks as TR
 from .findings import findings
 from .models import ENDED_PARKED, IDLE_REASONS_MAX, ORDER_MAX, WakeCause
+from .receipts import age_text
 from .secret_gate import shown_cred
 from .text import one_line
 
@@ -323,6 +328,98 @@ def left_by(store: EventStore, si: str) -> dict | None:
             if ends_stage(e):
                 return e
         return opening(store, si)
+
+
+def toucher(st: dict) -> Callable[[Mapping[str, Any]], list[str]]:
+    """The coverage rows of `st` that a record touches. They are read from the record's own fields, since some kinds
+    leave the stored row column empty."""
+    held = {r["scope_item"] for r in st.get("coverage") or ()}
+    finding_row = {str(f["id"]): f.get("scope_item") for f in findings(st)}
+
+    def rows(e: Mapping[str, Any]) -> list[str]:
+        named = [e.get("scope_item"), e.get("target"), e.get("found_on"), *(e.get("valid_on") or ()),
+                 *(e.get("rows") or ())]
+        if e["kind"] == "finding.review":
+            named.append(finding_row.get(str(e.get("id") or "").split(".")[0]))
+        if e["kind"] == "login.seen":
+            named.extend(host for hosts in e["answers"].values() for host in hosts)
+        return [si for si in dict.fromkeys(named) if si in held]
+    return rows
+
+
+# what a host gains while a stage waits on it, and how the stage's line names the record: no text of a worker's
+GAINS: Mapping[str, Callable[[Mapping[str, Any]], str]] = MappingProxyType({
+    "attempt": lambda e: f"attempt achieved on {e['scope_item']}",
+    "finding.add": lambda e: f"finding {e['id']}",
+    "deadend.add": lambda e: f"dead end {e['id']}",
+    "cred.set": lambda e: "credential " + "".join(shown_cred(e))})
+GAINS_SHOWN = 8             # the records a stage's line names, the newest first; the rest are counted
+
+
+@dataclass(frozen=True)
+class Saved:
+    """A row's saved stage as it waits. `of` is the record whose default an answer names, and `gained` holds what the
+    row's host gained since the stage was written or, after that, answered, oldest first."""
+    entry: Mapping[str, Any]
+    of: int | None
+    gained: tuple[Mapping[str, Any], ...]
+
+    def words(self, now: datetime | None = None) -> str:
+        """The stage's age at `now`, the record an answer names, and what its host gained. The operator's stage takes no
+        answer."""
+        out = [f"written {age_text(seconds_since(self.entry['ts'], now))} ago"]
+        if not SG.operators(self.entry):
+            out.append(f"answer it `of` #{self.of}")
+        if self.gained:
+            more = len(self.gained) - GAINS_SHOWN
+            out.append("its host gained since: " + ", ".join(
+                f"{GAINS[e['kind']](e)} (#{e['seq']})" for e in self.gained[::-1][:GAINS_SHOWN])
+                + (f" and {more} earlier" if more > 0 else ""))
+        return "; ".join(out)
+
+
+def saved(store: EventStore, rows: Iterable[str]) -> dict[str, Saved]:
+    """The saved stage of each of `rows` that has one. A host's rows are its own and those opened under it."""
+    with store.pinned():
+        st = store.state
+        held = {si: e for si in rows if (e := SG.entry(st, si)) is not None}
+        if not held:
+            return {}
+        since = {si: _spoken(store, e) for si, e in held.items()}
+        gained: dict[str, list[dict]] = {si: [] for si in held}
+        touched, after = toucher(st), min(since.values())
+        anew = _named_anew(store, after)
+        for e in store.log.tail(after, GAINS):
+            if e["kind"] == "attempt" and e.get("outcome") != "achieved":
+                continue
+            hosts = {TR.host_of(si) for si in touched(anew(e) if e["kind"] == "cred.set" else e)}
+            for si, at in since.items():
+                if e["seq"] > at and TR.host_of(si) in hosts:
+                    gained[si].append(e)
+        return {si: Saved(e, (left_by(store, si) or {}).get("seq"), tuple(gained[si])) for si, e in held.items()}
+
+
+def _spoken(store: EventStore, e: Mapping[str, Any]) -> int:
+    """The position of the last word on saved stage `e`: its writing, which a rewrite by the coordinator does not move,
+    or the newest answer. The operator's clear takes an answer back."""
+    at = e["after_seq"] if e.get("at") is None else e["at"]
+    said = store.log.scoped(e["scope_item"], ("coverage.stage",))
+    return at if said is None or said["how"] == "clear" else max(at, said["seq"])
+
+
+def _named_anew(store: EventStore, after: int) -> Callable[[Mapping[str, Any]], dict[str, Any]]:
+    """Reads the credential records after position `after`, oldest first: each keeps only the hosts that no record of the
+    credential before it gave it."""
+    named = set[tuple[str, str, str]]()
+
+    def anew(e: Mapping[str, Any]) -> dict[str, Any]:
+        given = {"found_on": [e.get("found_on")], "valid_on": e.get("valid_on") or []}
+        left = {k: [h for h in hosts if (e["cred"], k, h) not in named] for k, hosts in given.items()}
+        named.update((e["cred"], k, h) for k, hosts in left.items() for h in hosts)
+        return {**e, "found_on": next(iter(left["found_on"]), None), "valid_on": left["valid_on"]}
+    for e in store.log.backward(("cred.set",), before=after + 1):
+        anew(e)
+    return anew
 
 
 def rows_made(e: Mapping[str, Any]) -> Sequence[str]:

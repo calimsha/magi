@@ -159,8 +159,10 @@ class PlannerTools(Bodies):
         a row may run. The queue stands until the first of: a newer queue, your next turn's record (answered or not), the
         spawns its result names (stages begun, in a fresh session or a resumed one), every row it names having started
         (a row that starts leaves it). Refused: a row that is no coverage row, a repository with surfaces (queue them),
-        a decomposed or closed row. To take a row ahead of the other rows of its tier, propose `/prioritise` in a turn
-        the operator's message opened."""
+        a decomposed or closed row, and, as a whole, a queue naming a row whose host gained a finding, a dead end, a
+        credential or an achieved attempt since the row's saved stage was written or last answered: the refusal names
+        each such row with the record to answer; answer them with `stage` and send the queue again in the same turn. To
+        take a row ahead of the other rows of its tier, propose `/prioritise` in a turn the operator's message opened."""
         if len(set(rows)) != len(rows):
             raise ToolRefused("a row is queued once: name each row one time, in the order they should start")
         self._rows(*rows)
@@ -174,7 +176,7 @@ class PlannerTools(Bodies):
               of: Annotated[int, Field(ge=1, description=(
                   "the ledger position of the record whose default you answer, as your reading shows it: the "
                   "hand-back that ended the row's stage, the review that rejected its verdict, the record that "
-                  "created it"))],
+                  "created it; the line of a saved stage names it"))],
               objective: Annotated[str | None, Field(min_length=5, max_length=M.MEMORY_TEXT_MAX, description=(
                   "a replace's: what the stage proves or settles and where, never the bytes that prove it; what it "
                   "must not do is one of its `limits`"))] = None,

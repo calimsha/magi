@@ -179,7 +179,9 @@ _DECLARED: tuple[Tool, ...] = (
     # a repository's source file, read in the pod, and what the planner hands to its session's hook (tools_planner): it
     # runs no command and records nothing itself
     _tool("read_source_file", "planner", shaping="page", reread="call"),
-    *(_tool(name, "planner", shaping="whole", runs=True) for name in get_args(PlannerDirective)),
+    # a queue may be refused until stages are answered: the answers and the queue sent again are never past the budget
+    *(_tool(name, "planner", shaping="whole", runs=True, budget_free=name in ("queue", "stage"))
+      for name in get_args(PlannerDirective)),
     _tool("picture", "planner", shaping="whole"),
     _tool("classify", "planner", shaping="whole"),
 )

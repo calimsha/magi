@@ -1,13 +1,16 @@
 """The next stage of a coverage row, one entry in the `stages` section (`state/fold/stages.py`, `state/staged.py`): what
 writes and takes it out, what the records' lines, the run metrics and the `next` lens say of it, and its order."""
+from datetime import timedelta
 from typing import Any, get_args
 
 import pytest
 from fixtures.ledger_seed import mk, on_a_line, planned, reopened, ret, seed, spawn, step_facet
 
+from magi.clock import parse_stamp
 from magi.state import Refused
 from magi.state import gates as GT
 from magi.state import staged as SG
+from magi.state import wakes as W
 from magi.state.metrics import metrics
 from magi.state.models import StageEntry
 from magi.state.views import viewed
@@ -235,7 +238,8 @@ def test_a_hand_back_that_did_not_run_the_row_s_own_stage_writes_no_entry(tmp_pa
 
 
 def test_the_next_lens_and_the_planners_reading_name_a_stage_by_its_author(tmp_path):
-    """The `next` lens and the planner's reading say whose a row's next stage is, in words of each author's own."""
+    """The `next` lens and the planner's reading say whose a row's next stage is, in words of each author's own, and how
+    long ago it was written; the reading names the record an answer names, but for the operator's stage."""
     assert set(SG.WHOSE) == set(get_args(StageEntry.model_fields["by"].annotation))
     assert len(set(SG.WHOSE.values())) == len(SG.WHOSE)
     s = mk(tmp_path)
@@ -247,12 +251,15 @@ def test_the_next_lens_and_the_planners_reading_name_a_stage_by_its_author(tmp_p
     s.apply({"kind": "stage.set", "scope_item": FOURTH, "entry": {"objective": OBJECTIVE, "stop_condition": STOP}})
     rows = {SI: SG.PLANNER, OTHER: SG.OPERATOR, THIRD: SG.HANDBACK, FOURTH: SG.COORDINATOR}
     assert {si: _entry(s, si)["by"] for si in rows} == rows
-    lens = viewed(s, "next")
+    now = max(at for si in rows if (at := parse_stamp(_entry(s, si)["ts"]))) + timedelta(minutes=41)
+    lens = viewed(s, "next", now=now)
+    assert viewed(s, "rehydrate", now=now).count("41m ago)") == viewed(s, "planner-chain", now=now).count("41m ago)") == 4
     for si, by in rows.items():
-        assert on_a_line(lens, SG.WHOSE[by], f"(recorded after #{_entry(s, si)['after_seq']})")
+        assert on_a_line(lens, SG.WHOSE[by], f"(recorded after #{_entry(s, si)['after_seq']}, 41m ago)")
         with s.pinned():
-            read = reading(s.state, {}, s.projected(GT.HISTORY), {si: []}, planner=True)
-        assert on_a_line(read, SG.WHOSE[by], _entry(s, si)["objective"].splitlines()[0])
+            read = reading(s.state, {}, s.projected(GT.HISTORY), {si: []}, saved=W.saved(s, [si]), planner=True, now=now)
+        assert on_a_line(read, SG.WHOSE[by], _entry(s, si)["objective"].splitlines()[0], "written 41m ago")
+        assert ("answer it `of` #" in read) is (by != SG.OPERATOR)
 
 
 def test_the_next_lens_shows_a_candidates_stage_until_a_spawn_that_runs_it_takes_it_out(tmp_path):

@@ -95,7 +95,11 @@ A stage that the row's last hand-back named starts in the next pass with a free 
 
 Where the planner may write stages, a row whose hand-back named none waits for it before it begins anything new, and so does a new row or one whose verdict was rejected. The wait begins with the record that left the row without a stage, and it ends when a planner turn has read that record, when a stage is written for the row, or after 300 seconds. In `supervised` mode a named stage waits as well, since the planner's answer is a card there. In every mode an open card with a stage for the row, which the planner may also propose when the operator writes to it, holds the row until the operator answers. Owed records, a revise stage and the delivery of a decision do not wait for the planner.
 
-*In the code:* `coordinator/owed.py` (`KINDS`, `step`, `read_first`, `awaited`), `engagement/profile.py` (`StepOrder`), `coordinator/stages.py` (`start_step`, `plan_stages`, `first_stage`, `facets_stage`), `state/staged.py`, `state/fold/stages.py`, `state/facets.py` (`in_order`).
+A stage can wait long for a free slot, and other rows of its host go on meanwhile. The start is never held for that. The planner sees the stage again in each turn that reads a record of the host, with its age and the findings, dead ends, credentials and achieved attempts recorded on the host since the stage was written or last answered. For a repository's surface the host is the repository. A credential counts for a host the first time a record names it there.
+
+The planner cannot queue a row past such a gain. A `queue` that names the row is refused as a whole, and the refusal names each such row with the record to answer. Once the planner has kept, amended or replaced the stage, in the same turn if it likes, the queue passes. The operator's own stage refuses no queue, nor does one the planner cannot answer: its settings leave `stage` out, a card for the row waits for the operator, or a session of the row is at work.
+
+*In the code:* `coordinator/owed.py` (`KINDS`, `step`, `read_first`, `awaited`), `engagement/profile.py` (`StepOrder`), `coordinator/stages.py` (`start_step`, `plan_stages`, `first_stage`, `facets_stage`), `coordinator/directives.py` (`refuse_queue`), `state/wakes.py` (`saved`), `state/staged.py`, `state/fold/stages.py`, `state/facets.py` (`in_order`).
 
 ## Queued, held and started
 

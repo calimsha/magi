@@ -39,7 +39,8 @@ from .. import rows as RW
 from .. import staged as SG
 from .. import standing as SDG
 from .. import tracks as TR
-from ..findings import accepted, findings, lead_name, ranked_findings
+from .. import wakes as W
+from ..findings import accepted, lead_name, ranked_findings
 from ..fold.scope import names_in_scope
 from ..leases import PROVIDED_FOUND_ON
 from ..models import PRECONDITIONS_MAX, SEVERITIES, UNRATED
@@ -49,7 +50,7 @@ from ..surfaces import gui_surface
 from ..text import on_lines, one_line, short_name
 from ..tracks import hostkey
 from . import plan as PL
-from .common import live_grants
+from .common import bounded, live_grants
 from .directory import domain_summary, shares_summary
 from .status import Digest, budget_line, fmt_next
 
@@ -480,7 +481,7 @@ def chain(st: dict, mp: Mapping, *, planner: bool = False, inventory: Digest | N
         *_hop_section(st, planner, names, accounts),
         *(_finding_lines(st, names) if planner else []),
         "-- ranked next --",
-        *fmt_next(st, mp, places, SG.closed_words if planner else SG.words).split("\n"),
+        *fmt_next(st, mp, places, SG.closed_words if planner else SG.words, now=now).split("\n"),
     ])
 
 
@@ -626,6 +627,7 @@ def surfaces(st: dict, si: str | None, landing: Mapping[str, Any] | None) -> str
 
 READING_ROWS = 12           # the rows one reading holds a part of; the rest are only counted
 FACETS_SHOWN = 20           # the facets a row's block lists of each state, and the lead rows
+WAITING_SHOWN = 20          # the saved stages listed for the rows that have no part of their own
 
 
 def _facet_named(f: Mapping) -> str:
@@ -678,23 +680,6 @@ def facet_block(st: dict, mp: Mapping, si: str, *, planner: bool) -> list[str]:
     return [f"  facets: {PL.row_words(held)}", *lines]
 
 
-def toucher(st: dict) -> Callable[[Mapping[str, Any]], list[str]]:
-    """The coverage rows of `st` that a record touches. They are read from the record's own fields, since some kinds
-    leave the stored row column empty."""
-    held = {r["scope_item"] for r in st.get("coverage") or ()}
-    finding_row = {str(f["id"]): f.get("scope_item") for f in findings(st)}
-
-    def rows(e: Mapping[str, Any]) -> list[str]:
-        named = [e.get("scope_item"), e.get("target"), e.get("found_on"), *(e.get("valid_on") or ()),
-                 *(e.get("rows") or ())]
-        if e["kind"] == "finding.review":
-            named.append(finding_row.get(str(e.get("id") or "").split(".")[0]))
-        if e["kind"] == "login.seen":
-            named.extend(host for hosts in e["answers"].values() for host in hosts)
-        return [si for si in dict.fromkeys(named) if si in held]
-    return rows
-
-
 def _gained_ids(gained: Sequence[Mapping], *kinds: str, key: str = "id") -> list[str]:
     return list(dict.fromkeys(str(e[key]) for e in gained if e["kind"] in kinds and e.get(key)))
 
@@ -715,15 +700,16 @@ def _row_creds(gained: Sequence[Mapping]) -> list[str]:
     return ["  credential %s%s" % shown_cred(e) for e in gained if e["kind"] == "cred.set"]
 
 
-def _row_stage(st: dict, si: str) -> list[str]:
+def _saved_line(s: W.Saved, now: datetime) -> str:
+    return f"next, {SG.WHOSE[s.entry['by']]}: {str(s.entry.get('objective') or '')[:200]!r} ({s.words(now)})"
+
+
+def _row_stage(st: dict, si: str, saved: Mapping[str, W.Saved], now: datetime) -> list[str]:
     """The stage in course while the row's handler is active, else the next one saved."""
     h = RW.find(st.get("handlers") or (), "scope_item", si) or {}
     if h.get("status") == "active":
         return [f"  stage in course: {str(h.get('objective') or '')[:200]!r}"]
-    e = SG.entry(st, si)
-    if e is None:
-        return []
-    return [f"  next, {SG.WHOSE[e['by']]}: {str(e.get('objective') or '')[:200]!r}"]
+    return [f"  {_saved_line(saved[si], now)}"] if si in saved else []
 
 
 def _row_asks(st: dict, history: GT.History, si: str) -> list[str]:
@@ -759,26 +745,29 @@ def lead_rows(st: dict, si: str) -> list[str]:
 
 
 def _row_part(st: dict, mp: Mapping, history: GT.History, si: str, gained: Sequence[Mapping], names: dict[str, str], *,
-              planner: bool) -> list[str]:
+              saved: Mapping[str, W.Saved], planner: bool, now: datetime) -> list[str]:
     """One row's part of the reading: the unmet goals that name it, what it gained, and where its work stands."""
     body = [*_row_goals(st, si), *_row_orders(st, gained, planner), *_row_findings(st, gained, names),
-            *_row_dead_ends(st, gained), *_row_creds(gained), *_row_stage(st, si),
+            *_row_dead_ends(st, gained), *_row_creds(gained), *_row_stage(st, si, saved, now),
             *_row_asks(st, history, si), *facet_block(st, mp, si, planner=planner), *lead_rows(st, si)]
     return [f"{si}:", *(body or ["  nothing gained"])]
 
 
 def reading(st: dict, mp: Mapping, history: GT.History, gained: Mapping[str, Sequence[Mapping]], *,
-            planner: bool) -> str:
+            saved: Mapping[str, W.Saved], planner: bool, now: datetime) -> str:
     """What the rows of `gained` gained since the planner's session last read: each has its events tagged
-    `kinds.GAINED`, oldest first. `history` is the gate history at the snapshot's head."""
+    `kinds.GAINED`, oldest first. `history` is the gate history at the snapshot's head. The `saved` stages of the rows
+    with no part of their own, those that wait on the same hosts, follow with a line each."""
     if not gained:
         return ""
     names = shown_hosts(st, mp)
     rows = list(gained)[:READING_ROWS]
     out = [line for si in rows
-           for line in _row_part(st, mp, history, si, gained[si], names, planner=planner)]
+           for line in _row_part(st, mp, history, si, gained[si], names, saved=saved, planner=planner, now=now)]
     if len(gained) > READING_ROWS:
         out.append(f"(+{len(gained) - READING_ROWS} more rows: spawn-brief <row> reads each)")
+    out += bounded("Stages that wait on these hosts:",
+                   [f"  {si}: {_saved_line(s, now)}" for si, s in saved.items() if si not in rows], WAITING_SHOWN)
     return on_lines(out)
 
 
