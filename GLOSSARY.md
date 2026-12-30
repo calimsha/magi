@@ -571,7 +571,7 @@ A claim that something may be wrong, with what its author read or where it was i
 _Avoid_: finding, candidate
 
 **Lead topic**:
-What a host's lead is about, one row of `content/leads.yaml`. It helps choose the skill pages the lead's first session gets.
+What a host's lead is about, one row of `content/leads.yaml`. It helps choose the skill pages the lead's first session gets, and a session that records a lead is first shown the host's open ones of the same topic.
 
 **Short name**:
 The few words a list shows for a lead or a dead end. The id identifies it, never the name.

@@ -852,6 +852,10 @@ class LeadAdd(_Ev):
         "on a list, a range or a picked host, always: the one host the claim is about, by its name or its address, from a "
         "picked host another one than it; of several that show it, the one that shows it best, the others named in the "
         "claim. On any other row, never: the row is the host"))
+    apart: list[Annotated[str, Field(pattern=r"^F-\d{3,}$")]] = Field(
+        default_factory=list, max_length=SESSION_LEADS_MAX, exclude_if=lambda v: not v, description=(
+            "the open leads on the same subject that the reply to this call listed, by id, once you read them and yours asks "
+            "another question"))
     # the ledger records the planner's lead comes from, or the picked lead the operator's is made of
     source: str | None = Field(default=None, min_length=1)
     basis: list[Annotated[str, Field(min_length=1, max_length=200)]] = Field(default_factory=list, max_length=BASIS_MAX)
@@ -2771,7 +2775,7 @@ def parse_recorded(row: dict) -> Any:
 
 # The version this MAGI writes on each event: a new kind, field or value and a changed shape bump it, and an event above
 # it is refused on read
-EVENT_VERSION = 162
+EVENT_VERSION = 163
 # The oldest version this MAGI reads: a ledger with an event below it is refused at open, so no model or fold keeps a
 # shape that only an older one recorded (ADR-0006)
 EVENT_FLOOR = 156
