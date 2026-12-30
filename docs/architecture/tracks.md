@@ -58,7 +58,9 @@ Rows of one target tell each other what they find. When a session of a lead's ro
 
 What the host's own row records is not sent to its leads this way, except a lead. They read it in the map and in their brief.
 
-*In the code:* `state/intel.py` (`intel_peers`, `shared_intel`, `INTEL_MAX`), `state/inbox.py` (`item`).
+A change on the target is told to every other row of it, whichever row made it: an object created, a service stopped, a setting switched. The text says that a symptom there may be the run's own doing and that undoing the change is its row's work. It is addressed to the target and not to a row, so a change made on a server from the row of another host reaches the server's sessions, by any name the map or the scope has for it. It starts no session that is parked, and one undone before it was read is left out. At most six are named at a time; the section `changes` of a brief lists those that stand, newest first and ten at most, and counts the rest.
+
+*In the code:* `state/intel.py` (`intel_peers`, `shared_intel`, `changes`, `INTEL_MAX`), `state/inbox.py` (`item`), `state/rows.py` (`same_target`).
 
 ## Handlers on one host
 

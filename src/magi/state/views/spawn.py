@@ -44,7 +44,7 @@ from ..attempts import CEILING_GRANTORS, attempt_ceiling, effective_cap
 from ..facets import owed
 from ..findings import accepted, findings, fmt_finding, fmt_lead, handed, is_lead, linked
 from ..fold.gates import owed_cleanup
-from ..intel import shared_intel
+from ..intel import CHANGES_HEAD, change_line, changes, shared_intel
 from ..models import FINDING_HOSTS_MAX, LIMITS_MAX
 from ..queries import latest_facts, map_component, map_host
 from ..surfaces import gui_surface
@@ -70,7 +70,7 @@ if TYPE_CHECKING:
 # The most lines a brief shows of each list, the rest counted (`accounts`: the most names on one line)
 BRIEF_LIMITS = {"ports": 30, "facts": 20, "entrypoints": 20, "findings": 10, "host_findings": 60, "leads": 30,
                 "creds": 10, "lockout": 10, "dead_ends": DE.SHOWN_MAX, "kept_live": 48,
-                "tables": 20, "cleanup": 10, "listeners": 8, "gates": 8, "siblings": 5, "intel": 10, "accounts": 10}
+                "tables": 20, "cleanup": 10, "changes": 10, "listeners": 8, "gates": 8, "siblings": 5, "intel": 10, "accounts": 10}
 
 
 SIBLINGS_LISTED = FINDING_HOSTS_MAX    # the siblings of a cluster a brief names (as many as one finding's hosts take)
@@ -743,7 +743,7 @@ def _table_lines(st: Mapping, si: str) -> list[str]:
 SectionName = Literal["title", "goals", "orders", "track", "lease", "reach", "map", "tables", "cluster", "objects", "directory",
                       "reopened", "work", "facets", "owed", "findings", "leads", "handed-leads", "waiting-leads",
                       "host-findings", "source-findings", "kept-live", "intel", "credentials", "lockout", "dead-ends", "claims",
-                      "refuted", "lifted", "conditional", "met", "cleanup", "waived", "listeners", "gates", "handback",
+                      "refuted", "lifted", "conditional", "met", "cleanup", "waived", "changes", "listeners", "gates", "handback",
                       "notes-file", "siblings"]
 
 # The sections of a row's brief, in the order it lists them.
@@ -819,6 +819,8 @@ SECTIONS: tuple[Section, ...] = (
     Section("waived", NAMED, lambda r: _waived_rows(r.st, r.si),
             "cleanup the operator waived on this target (left as it is, owed no more: no stage removes it):",
             "cleanup"),
+    Section("changes", ALWAYS, lambda r: ["  - " + change_line(x) for x in changes(r.st, r.mp, r.si)],
+            CHANGES_HEAD, "changes"),
     Section("listeners", ALWAYS, lambda r: _listener_rows(r.st, r.si),
             "listeners held for this target (callback ports already allocated):", "listeners"),
     Section("gates", ALWAYS, lambda r: _gate_rows(r.st, r.si),

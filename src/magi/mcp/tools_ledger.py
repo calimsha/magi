@@ -290,8 +290,8 @@ RECORDS: tuple[Record, ...] = (
         f"question its lead asks:\n{topics.SLOT}")),
     Record("record_cleanup", (M.CleanupSet, M.CleanupAdd), keys=("id", None),
            omit=frozenset({"scope_item", "created_by", "removal_decision"}),
-           doc=("Record a loose end you left on your target (what, where, cleanup_kind, removal; the reply names its "
-                "id), or update by its id one you recorded or a fixture you registered (status resolved once removed "
+           doc=("Record a loose end you left on your target, or a state others use before you change it (what, where, "
+                "cleanup_kind, removal; the reply names its id), or update by its id one you recorded or a fixture you registered (status resolved once removed "
                 "or reverted and checked gone; note for what you learned since). What is registered as a fixture first "
                 "and which removal waits for its destructive gate: rules/core.md §2, Fixtures and clean-up.")),
     Record("record_fixture", (M.FixtureAdd,), omit=frozenset({"id", "scope_item", "created_by"}), doc=(

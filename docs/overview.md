@@ -354,7 +354,8 @@ An approval covers what the gate names and nothing more.
 **Objects the run creates.** A worker that needs an object on the target, such as a test account, registers it first as
 a **fixture**. From then on the run owes its removal. With `roe.fixtures: own`, changes to such objects are approved
 without a question each time. On a client's or a program's target this does not cover creating something the worker
-cannot remove again: that is decided like any other state change.
+cannot remove again: that is decided like any other state change. A state that others use, such as a service or a
+setting, is registered before a worker changes it too, and the target's other sessions are told of either.
 
 *In the code:* [`architecture/gates.md`](architecture/gates.md),
 [`architecture/worker-tools.md`](architecture/worker-tools.md#the-gates-answer),

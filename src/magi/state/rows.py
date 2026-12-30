@@ -23,7 +23,7 @@ from magi.addresses import hostname, network
 
 from . import placement as PL
 from .frozen import FrozenList, rows_by
-from .tracks import LIVE, host_of, hostkey, hostless, is_repo, is_track, row_kind
+from .tracks import LIVE, handler_host, host_of, hostkey, hostless, is_repo, is_track, row_kind
 
 
 def find(rows: Iterable[dict], key: str, val: object, *, casefold: bool = False) -> dict | None:
@@ -442,6 +442,18 @@ def vhosts_by_row(st: Mapping) -> dict[str, list[str]]:
     for name, row in vhosts(st).items():
         out.setdefault(row, []).append(name)
     return out
+
+
+def same_target(st: Mapping, mp: Mapping, si: str) -> Callable[[str], bool]:
+    """Tells of a host, a repository or a row, as a record names it, whether it is the target row `si` works on. A host
+    goes by each name the map and the scope give it."""
+    def key(name: str) -> str:
+        return handler_host(st, name) or name
+    own = host_of(si)
+    names = {key(own)}
+    if own_host(st, si) is not None:
+        names |= {*row_names(mp, si), *vhosts_by_row(st).get(own, ())}
+    return lambda name: key(name) in names
 
 
 class Names:

@@ -43,7 +43,7 @@ from .knobs import KNOBS
 from .modes import DeadEndClaims, Mode, Owner, Pair, Work
 from .refusal import Refused
 
-SCHEMA_VERSION = 111
+SCHEMA_VERSION = 112
 SCHEMA_FLOOR = 110             # the oldest schema this MAGI opens
 LOCK_WAIT_S = 30.0             # how long a connection waits for another's lock on the file before it raises
 # the most events one bounded read of the log returns: its reader keeps a cursor and asks again after a full
@@ -736,7 +736,7 @@ SECTIONS: dict[str, _Section] = {
         "id": TEXT, "what": TEXT, "where": TEXT0.at("where_"), "kind": TEXT.of(M.CleanupKind),
         "owner": TEXT.of(M.CleanupOwner), "removal": TEXT0, "status": TEXT.of(M.CleanupRowStatus), "note": TEXT0,
         "scope_item": OPT_TEXT, "created_by": OPT_TEXT, "removal_decision": OPT_TEXT.of(M.GateStatus),
-        "capability": OPT_TEXT, "type": OPT_NAME}, sparse=True, layer=OPERATIONS),
+        "capability": OPT_TEXT, "type": OPT_NAME, "host": OPT_NAME}, sparse=True, layer=OPERATIONS),
     "listeners": _Section("listeners", "port", {
         "port": INT, "handler": TEXT, "purpose": TEXT0}, order="port", sparse=True, layer=OPERATIONS),
     "scope_rules": _Section("scope_rules", "host", {

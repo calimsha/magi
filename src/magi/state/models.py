@@ -1340,11 +1340,18 @@ class GateUse(_Ev):
     opening: int | None = Field(default=None, exclude_if=lambda v: v is None)
 
 
+# the target a change stands on, when it is not its row's
+ChangeHost = Annotated[str | None, Field(min_length=1, max_length=253, description=(
+    "the target it is on, by the name or the address of its host, only when that is not your own: the sessions of that "
+    "target are told of it"))]
+
+
 class CleanupAdd(_Ev):
     kind: Literal["cleanup.add"] = "cleanup.add"
     id: str | None = None
-    what: str = Field(min_length=1, description="the loose end left on the target")
+    what: str = Field(min_length=1, description="the loose end left on the target, or the state you are about to change")
     where: str = ""
+    host: ChangeHost = None
     cleanup_kind: CleanupKind
     owner: CleanupOwner = "us"
     removal: str = Field(default="", description="how to remove it")
@@ -1383,6 +1390,7 @@ class FixtureAdd(_Ev):
     id: str | None = None                       # stamped: `fx-<n>`
     what: str = Field(min_length=1, description="the object you are about to create")
     where: str = Field(min_length=1, description="where it will be: the URL, the host and path, the table, the tenant")
+    host: ChangeHost = None
     removal: str = Field(min_length=1)
     removable: bool | None = Field(default=None, description=(
         "required: true when you can remove the object yourself once it exists, by `removal`; false when you cannot (a "
@@ -2763,7 +2771,7 @@ def parse_recorded(row: dict) -> Any:
 
 # The version this MAGI writes on each event: a new kind, field or value and a changed shape bump it, and an event above
 # it is refused on read
-EVENT_VERSION = 161
+EVENT_VERSION = 162
 # The oldest version this MAGI reads: a ledger with an event below it is refused at open, so no model or fold keeps a
 # shape that only an older one recorded (ADR-0006)
 EVENT_FLOOR = 156

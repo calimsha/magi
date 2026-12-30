@@ -1136,7 +1136,7 @@ The tools ask a worker for no author and no kind of event; the hub adds both. A 
 
 A *control* record is the run's own decision on who runs, what is held and what is closed. The coordinator writes it. What the operator orders is recorded as a request, and applied by the coordinator, or by the command itself under the same lock when no run is live. A worker's record brings one about in two cases: when a session's read tells it a decision, and when a call uses up an approval, the gate closes in the same write.
 
-A handler's records are about its own row. The exceptions follow from what rows share. The handler of a lead's row may record about the host the lead is on, that of an audit surface about its repository, and one on a virtual host may record facts, shares and dead ends about the row that owns the address. A lead belongs to the host, whoever records it.
+A handler's records are about its own row. The exceptions follow from what rows share. The handler of a lead's row may record about the host the lead is on, that of an audit surface about its repository, and one on a virtual host may record facts, shares and dead ends about the row that owns the address. A lead belongs to the host, whoever records it. A change that a handler registers may stand on another target, which the record names; the item stays its own row's.
 
 A helper records only the kinds its role is given, and may put other hosts on the map. A scout, for example, answers the recon steps of its row, and records findings only on the row of a lead the operator picked. The reporter records report text: an entry on an accepted finding, or the summary. No worker removes a host name from the map.
 
@@ -1158,16 +1158,18 @@ A helper records only the kinds its role is given, and may put other hosts on th
 
 ### I3. A session is told only what is addressed to it
 
-**A session reads the records addressed to it, to its row or to the rows above it, while what each lives for still stands, and never a record it wrote. A steer lives for its stage. A reviewer's feedback arrives as feedback, with no steer's authority. A handler looks up its own row alone.**
+**A session reads the records addressed to it, to its row, to the rows above it or to the target it works on, while what each lives for still stands, and never a record it wrote. A steer lives for its stage. A reviewer's feedback arrives as feedback, with no steer's authority. A handler looks up its own row alone.**
 
 A *steer* is an instruction sent to a row while it is worked. It is read within the stage it reached, and by no session after that stage ended. A steer of the operator's that nobody read goes on to the next stage. What a reviewer says arrives in a block of its own and releases no hold.
 
-The first message of a fresh handler session holds what binds it: the rules of engagement, the steps denied to it, the goals and orders in force, what its row owes and what it holds open. A session that goes on is told what has changed, and the orders as they stand. The handler's lookup of its row refuses any other row. The brief and the lookup also show what the rows of one host share: the host's accepted findings, common facts and waiting leads.
+The first message of a fresh handler session holds what binds it: the rules of engagement, the steps denied to it, the goals and orders in force, what its row owes and what it holds open. A session that goes on is told what has changed, and the orders as they stand. The handler's lookup of its row refuses any other row. The brief and the lookup also show what the rows of one target share: its accepted findings, common facts and waiting leads, and the changes on it that other rows registered and nobody has undone, which are their words and read as data.
 
 *In the code:* `state/inbox.py::addressed`, `state/steers.py::due`, `coordinator/inbox.py::SessionInbox.brief`,
-`mcp/results.py::feedback_block`, `state/views/spawn.py::row_page`, `mcp/tools_ledger.py::LedgerTools.row_read`.
+`mcp/results.py::feedback_block`, `state/views/spawn.py::row_page`, `mcp/tools_ledger.py::LedgerTools.row_read`,
+`state/intel.py::changes`.
 
 *Tests:* `test_inbox_model.py::test_the_inbox_reads_what_its_model_reads`,
+`test_fixtures.py::test_i3_a_change_is_told_once_to_the_sessions_of_the_target_it_stands_on_and_listed_until_undone`,
 `test_stage_brief.py::test_row_read_returns_its_own_rows_section_and_refuses_another_row`,
 `test_stage_brief.py::test_i3_a_fresh_and_a_resumed_stage_are_sent_the_orders_in_force_on_their_row`.
 

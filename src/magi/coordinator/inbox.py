@@ -149,7 +149,7 @@ class SessionInbox:
                 return f"({REPEATED}) " if it.seq in again else ""
             told = [] if HD.withholds(held) else self._told(st, si, worker, aside)
             logins = any(r["kind"] == "login.seen" for r in records.values())
-            intel = intel_text(st, si, [(records[it.seq], it.origin, mark(it)) for it in read.items
+            intel = intel_text(st, self._store.map, si, [(records[it.seq], it.origin, mark(it)) for it in read.items
                                         if it.kind == IB.INTEL],
                                AC.lockout_lines(AC.lockouts(st, self._store.map, si, now), LOCKOUT_MAX) if logins else ())
         notices = {it.kind: mark(it) + _NOTICES[it.kind](held[it.kind]) for it in read.items if it.kind in IB.NOTICES}

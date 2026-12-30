@@ -247,7 +247,7 @@ A link stands when it is `confirmed` or has no status. Only standing links count
 
 ## Cleanup items and fixtures
 
-A cleanup item is something a run left on a target that has to be removed or undone. It is owed while its status is `open` or `unresolved`. The operator can waive it, and a worker can still record a waived item as resolved.
+A cleanup item is something a run left on a target, or registered before changing it there, that has to be removed or undone. It belongs to the row that recorded it, and names the target it stands on when that is another one. It is owed while its status is `open` or `unresolved`. The operator can waive it, and a worker can still record a waived item as resolved.
 
 A fixture is a cleanup item registered before the object existed, so the ledger can show that the run made it. Its id, `fx-N`, says so, and no other item gets such an id. What it is and where it is stay as registered, and only its status and note change.
 

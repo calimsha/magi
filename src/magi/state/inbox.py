@@ -23,8 +23,10 @@ from . import gates as GT
 from . import kinds as K
 from . import models as M
 from . import requests as RQ
+from . import rows as RW
 from . import steers as SD
 from . import tracks as TR
+from .intel import CHANGES, changed_on
 from .tracks import coverage_row
 
 if TYPE_CHECKING:
@@ -35,8 +37,13 @@ INBOX = "inbox"
 STEER, FEEDBACK, INTEL, END = "steer", "feedback", "intel", "end"
 OWN_NOTICES: tuple[M.Hold, ...] = ("run.stop", "finish")        # the holds whose record is itself the notice
 NOTICES: tuple[M.Hold, ...] = (*OWN_NOTICES, "goals met", "roe")
-# the addresses: one session, one row's sessions, a row and the rows made from it (`*`: every row), the rows of a realm
-SESSION, ROW, UNDER, REALM = "session", "row", "under", "realm"
+# the addresses: one session, one row's sessions, a row and the rows made from it (`*`: every row), the rows of a realm,
+# the rows of a host or a repository
+SESSION, ROW, UNDER, REALM, TARGET = "session", "row", "under", "realm", "target"
+# the addresses that a reader's row goes by, each with what tells whether a name is one of the row's; an item to one
+# starts no session
+_NAMED: Mapping[str, Callable[[Mapping, Mapping, str], Callable[[str], bool]]] = {
+    REALM: lambda st, mp, row: AC.realm_names(st, mp, row).__contains__, TARGET: RW.same_target}
 # the kinds of the records that are items
 KINDS = ("steer", "finding.review", "coverage.review", "notice", *OWN_NOTICES, "handler.end",
          *sorted(K.tagged(K.INTEL)))
@@ -46,7 +53,7 @@ class Item(NamedTuple):
     """One item, as `item` writes it."""
     seq: int                    # the position of its record
     kind: str
-    to: tuple[str, str]         # the kind of its address, and the worker, the row or the realm it names
+    to: tuple[str, str]         # the kind of its address, and the worker, the row, the realm or the target it names
     ref: int                    # a steer's number, else its own position
     actor: str
     stage: int | None           # the stage of its row it lives for, None for no stage
@@ -74,15 +81,16 @@ class Inbox:
         self._ask = ask
 
     def items(self, after: int, *, under: Collection[str] = (), row: str | None = None,
-              session: str | None = None, include_realms: bool = False) -> list[Item]:
-        """The items past position `after` for any of these addresses, oldest first."""
-        named = ", ".join("?" * len(under))
+              session: str | None = None, named: bool = False) -> list[Item]:
+        """The items past position `after` for any of these addresses, oldest first; `named`: every one to a realm or a
+        target too."""
+        marks = ", ".join("?" * len(under))
         rows = self._ask(lambda conn: conn.execute(
             "SELECT seq, kind, to_kind, to_name, ref, actor, stage, origin FROM p_inbox "
             f"WHERE seq > ? AND ((to_kind = '{UNDER}' AND to_name IN "
-            f"({named})) OR (to_kind = '{ROW}' AND to_name = ?) OR (to_kind = '{SESSION}' AND to_name = ?) "
-            f"OR (to_kind = '{REALM}' AND ?)) "
-            "ORDER BY seq", (after, *under, row, session, include_realms)).fetchall())
+            f"({marks})) OR (to_kind = '{ROW}' AND to_name = ?) OR (to_kind = '{SESSION}' AND to_name = ?) "
+            f"OR (to_kind IN ('{REALM}', '{TARGET}') AND ?)) "
+            "ORDER BY seq", (after, *under, row, session, named)).fetchall())
         return [Item(seq, kind, (to, name), *rest) for seq, kind, to, name, *rest in rows]
 
 
@@ -96,14 +104,13 @@ def addressed(st: Mapping, store: EventStore, row: str, s: Session, held: Collec
     `store`, whose state `st` is."""
     parent = (coverage_row(st, row) or {}).get("parent")
     course = SD.in_course(st, row)
-    realms: set[str] | None = None
+    names: dict[str, Callable[[str], bool]] = {}         # asked once each, and only with an item to such an address
 
     def stands(it: Item) -> bool:
-        nonlocal realms
-        if it.to[0] == REALM:
-            if realms is None:
-                realms = AC.realm_names(st, store.map, row)
-            return it.to[1] in realms
+        if (reads := _NAMED.get(it.to[0])) is not None:
+            if it.to[0] not in names:
+                names[it.to[0]] = reads(st, store.map, row)
+            return names[it.to[0]](it.to[1])
         if it.kind in NOTICES:
             return it.kind in held
         if it.kind in (STEER, END) and SD.undirected(SD.since(st), it.actor, it.seq):
@@ -115,7 +122,7 @@ def addressed(st: Mapping, store: EventStore, row: str, s: Session, held: Collec
         return it.stage is None or it.stage == s.stage == course
     after = max(SD.cursor(st, row, s.worker), s.floor)
     items = [it for it in store.projected(INBOX).items(after, under=(row, "*", *((parent,) if parent else ())),
-                                                       row=row, session=s.worker, include_realms=True)
+                                                       row=row, session=s.worker, named=True)
              if it.actor != s.worker and stands(it)]
     return Read(items, items[-1].seq if items else 0)
 
@@ -153,9 +160,9 @@ def due(st: Mapping, store: EventStore, row: str, held: Collection[M.Hold], asid
             or TR.is_container(st, row)):
         return False
     worker = h.get("worker_id")
-    # a decided gate counts under any hold, since the admission refuses the start; a realm's login record never does
+    # a decided gate counts under any hold, since the admission refuses the start; an item to a named address never does
     return (bool(gates(st, store.projected(GT.HISTORY), row, worker, aside))
-            or any(it.to[0] != REALM for it in addressed(st, store, row, session(st, row, worker), held).items))
+            or any(it.to[0] not in _NAMED for it in addressed(st, store, row, session(st, row, worker), held).items))
 
 
 def unfinished(h: Mapping | None) -> bool:
@@ -211,6 +218,8 @@ def item(e: Mapping, seq: int, n: int) -> tuple | None:
     origin = (e.get("stamp") or {}).get("row") or e.get("scope_item") or e.get("found_on")
     if kind == "login.seen":
         return seq, INTEL, REALM, e["realm"], seq, actor, None, origin
+    if kind in CHANGES:
+        return seq, INTEL, TARGET, changed_on(e), seq, actor, None, origin
     if kind == "lead.add":
         to = e.get("scope_item")
     else:

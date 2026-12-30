@@ -50,7 +50,7 @@ def cleanup_of(ev: M.FixtureAdd, fid: str) -> M.CleanupAdd:
     cannot remove it, else the run's."""
     return M.CleanupAdd(id=fid, what=ev.what, where=ev.where, cleanup_kind=ARTIFACT,
                         owner="target" if ev.removable is False else "us", removal=ev.removal,
-                        scope_item=ev.scope_item, created_by=ev.created_by, actor=ev.actor)
+                        scope_item=ev.scope_item, created_by=ev.created_by, host=ev.host, actor=ev.actor)
 
 
 def stays(item: Mapping[str, Any]) -> bool:
