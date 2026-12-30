@@ -117,6 +117,7 @@ from magi.state.fold import stages as STG
 from magi.state.fold.control import recorded_settings
 from magi.state.fold.coverage import shut_to_leads
 from magi.state.fold.gates import owed_cleanup
+from magi.state.fold.leases import unusable
 from magi.state.landing import scouted
 from magi.state.listeners import ListenerPurpose
 from magi.state.models import (
@@ -634,6 +635,8 @@ class MetArgs(Args):
     on: str | None = Opt(help="or the map host or component whose fact meets it", label="Host or component", of="fact-holder",
                          free=True)
     fact: str | None = Opt(help="the fact recorded there that meets it, by its `what`", of="fact")
+    cred: str | None = Opt(help="or the recorded credential that meets it, by its reference", label="Credential",
+                           of="recorded-credential", free=True)
 
 
 def _met_row(st: Mapping[str, Any], deadend: str, si: str) -> str:
@@ -654,10 +657,12 @@ def _met_row(st: Mapping[str, Any], deadend: str, si: str) -> str:
 
 
 def _met(ctx: Ctx, a: MetArgs) -> str:
+    if a.cred and (no := unusable(ctx.store, a.cred)):
+        raise CommandError(no)
     ctx.store.apply(_event(DeadendMeet, deadend=a.deadend, condition=a.condition, finding=a.finding, fact=a.fact,
-                           on=a.on), actor=ctx.actor)
-    si = next(d["target"] for d in ctx.state["dead_ends"] if d.get("id") == a.deadend)
-    return f"{a.deadend} met — it is an open route again" + _met_row(ctx.state, a.deadend, si)
+                           on=a.on, cred=a.cred), actor=ctx.actor)
+    d = next(d for d in ctx.state["dead_ends"] if d.get("id") == a.deadend)
+    return f"{a.deadend} met by {DE.met_by(d)} — it is an open route again" + _met_row(ctx.state, a.deadend, d["target"])
 
 
 register(Command("met", "Open a dead end again because something recorded meets a condition it waited for.", MetArgs, _met,

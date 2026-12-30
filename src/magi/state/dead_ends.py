@@ -17,6 +17,7 @@ from typing import Final, Literal
 
 from . import attempts as AT
 from .rows import names_of
+from .secret_gate import shown_cred
 from .tracks import host_of, split
 
 DeadStatus = Literal["standing", "claimed", "refuted", "lifted", "met"]
@@ -29,6 +30,7 @@ LIFTED: Final = "lifted"           # the operator lifted it: a harness, network 
 MET: Final = "met"                 # a record met a condition it named: an open route again
 OPEN: Final = (REFUTED, LIFTED, MET)    # the open routes: never listed as exhausted
 CONDITIONAL: Final = "conditional"      # the list of the conditional dead ends (`listed`), whatever their status
+CREDENTIAL: Final = "credential "       # what `met_by` opens with when a credential met it, before its reference
 LISTS: Final[tuple[str, ...]] = (STANDING, CLAIMED, UNCONFIRMED, REFUTED, LIFTED, MET, CONDITIONAL)   # `listed`'s
 SHOWN_MAX: Final = 12       # the most dead ends of one list a brief shows, so also the claims a fresh session is offered
 
@@ -155,13 +157,20 @@ def refute(st: dict, de_ids: list[str], finding_id: str) -> list[str]:
     return sorted(changed, key=de_ids.index)
 
 
+def met_by(d: Mapping) -> str | None:
+    """The record that met dead end `d`, None while none did: the id of a finding or a lead, a fact and where it is, or a
+    credential by its reference as a brief shows it (`shown_cred`)."""
+    by = d.get("met_by")
+    return f"{CREDENTIAL}{shown_cred({'cred': by.removeprefix(CREDENTIAL)})[0]}" if by and by.startswith(CREDENTIAL) else by
+
+
 def status_of(d: dict, lapsed: Collection[str] = frozenset()) -> str:
     """Dead end `d`'s status in words, with what decided it; `lapsed`: the unconfirmed claims
     (`unconfirmed`)."""
     if conditional(d):
         return f"closed unless {unless_words(d)}"
     if d["status"] == MET:
-        return f"open again: ({d['met']}) {d['unless'][d['met'] - 1]} — met by {d['met_by']}"
+        return f"open again: ({d['met']}) {d['unless'][d['met'] - 1]} — met by {met_by(d)}"
     if d["status"] == REFUTED:
         return f"refuted by {d['refuted_by']}"
     if d["status"] == LIFTED:

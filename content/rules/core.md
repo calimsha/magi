@@ -711,11 +711,10 @@ evidence files anyway. A file hash or commit id you cite is fine when its line n
   closes and the `severity` a finding of its objective would have; `why` still names the regions you did not test.
   Such a dead end settles nothing. The brief lists it as closed unless its conditions, never as exhausted; its facet
   is dormant and takes no attempt, so do not retry it; a step of your row may ask the ways to its conditions; and it
-  answers no lead (§7). When a record of the
-  ledger meets one of its conditions, a finding, a lead or a map fact, yours or another row's, record that with
-  `record_met`: the dead end is an open route again, its facet takes attempts again, and its row, when it was closed
-  with a verdict and the operator has not set it aside, is reopened. A dead end recorded with `unless` is never
-  confirmed and confirms no claim.
+  answers no lead (§7). When a record of the ledger meets one of its conditions, a finding, a lead, a map fact or a
+  credential, yours or another row's, record that with `record_met`: the dead end is an open route again, its facet
+  takes attempts again, and its row, when it was closed with a verdict and the operator has not set it aside, is
+  reopened. A dead end recorded with `unless` is never confirmed and confirms no claim.
 <!-- /roles -->
 - Timeouts and resets: **transient**; a couple of bounded retries, not counted. A rate limit the target enforces is not
   transient: it is a sign of a block (§1).

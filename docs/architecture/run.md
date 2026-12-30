@@ -167,7 +167,7 @@ Where hosts become targets only when they are promoted from the inventory, the m
 
 ## Consolidation
 
-Consolidation looks at a repository as a whole after its audit surfaces were worked apart. It is one handler stage on the repository's row. The handler joins accepted findings into attack chains, checks which conditions of the conditional dead ends the findings have met, and confirms or refutes the dead ends that are still claims.
+Consolidation looks at a repository as a whole after its audit surfaces were worked apart. It is one handler stage on the repository's row. The handler joins accepted findings into attack chains, checks which conditions of the conditional dead ends the ledger's records have met, and confirms or refutes the dead ends that are still claims.
 
 The row owes the stage when all its surfaces are done, or the row itself is where it has none, and there is something to combine: two accepted findings, or a dead end that is still a claim or has a condition. It is started when the run settles, once no handler runs and no review or revision is left. The row then keeps a mark of the evidence the stage covered, so it is owed again only for something new.
 

@@ -160,10 +160,10 @@ def _confirm(cmd: Command, ctx: Ctx, raw: dict[str, Any]) -> str | None:
 
 def _named(cmd: Command, ctx: Ctx, root: Path, d: Path) -> dict[str, Any]:
     """Arguments of `cmd` as a form fills them in, a naming argument taking a candidate the command takes after those
-    before it. `met` gets neither `on` nor `fact`."""
+    before it. `met` gets neither `on`, `fact` nor `cred`."""
     raw: dict[str, Any] = {}
     for p in cmd.params:
-        if cmd.slug == "met" and p.name in ("on", "fact"):
+        if cmd.slug == "met" and p.name in ("on", "fact", "cred"):
             continue
         if not p.of:
             if (v := _value(cmd.slug, p, {}, root, d, raw)) is not None:

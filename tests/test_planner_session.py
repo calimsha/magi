@@ -3,25 +3,35 @@ restart, and the bound of a digest."""
 import asyncio
 
 from fixtures import planner_session as PS
-from fixtures.assistant import ScriptedRt
+from fixtures.assistant import ScriptedRt, called
 from fixtures.coordinator import (
+    CLEAN,
+    DELIV,
     SI,
     FakePlanner,
+    FakeRuntime,
     coordinator,
+    handback,
+    handler_script,
     idle_runtime,
+    lab,
+    own_cfg,
+    run_coordinator,
     shadow_coordinator,
     ticked,
     woken,
 )
 from fixtures.engyaml import amend_engagement
 from fixtures.ledger_seed import deadend, on_a_line, seed
-from fixtures.planner_session import OTHER, _digest, _ledger, _seq, _turn, _turns
+from fixtures.planner_session import OTHER, _digest, _direct, _ledger, _planner, _seq, _turn, _turns
 from fixtures.runtime import fake_hub  # noqa: F401  (autouse: an in-memory hub serves the tools)
 
 from magi.coordinator import turns as TU
 from magi.coordinator.planner import LlmPlanner
 from magi.engagement.layout import turn_lock_path
+from magi.state import EventStore
 from magi.state import wakes as W
+from magi.state.views import viewed
 
 seeded = PS.seeded  # the shared fixture of fixtures.planner_session, named here for pytest
 
@@ -56,6 +66,43 @@ def test_a_turn_that_reads_a_new_access_lists_the_dead_ends_that_wait_for_a_cond
     before, after = (text.partition("DEAD ENDS THAT WAIT FOR A CONDITION")[2].partition("\n## ")[0] for text in rt.texts)
     assert before == "" and "DE-2" not in after
     assert on_a_line(after, SI, "nightly export", "DE-1", "(1) a role that lists the buckets")
+
+
+def test_a_row_that_waits_for_an_api_token_reopens_once_when_another_row_recovers_one(tmp_path):
+    """The build server's session records the token, which works nowhere it knows of. The planner's turn that reads it
+    lists what waits and meets the condition by the token's reference, not by one the operator denied, and the
+    application's next session reads what met it."""
+    app, builds, token, old = "app.box.test", "ci.box.test", "evidence/deploy.token", "evidence/old.token"
+    d, briefs, seen = lab(tmp_path, hosts=(app, builds), budgets={"max_concurrent_handlers": 1}), [], []
+    with EventStore(d) as s:
+        s.apply({"kind": "cred.set", "cred": old, "type": "token", "found_on": app})
+        s.apply({"kind": "account.set", "cred": old, "status": "denied"}, actor="operator")
+
+    def works(call: dict) -> dict:
+        if call["scope_item"] == builds:
+            return handback("read the build logs", coverage_verdict="clean", emit=[
+                {"kind": "cred.set", "cred": token, "type": "token", "found_on": builds}])
+        with EventStore(d) as s:
+            briefs.append(viewed(s, "spawn-brief", app))
+        return CLEAN if briefs[1:] else handback("the API wants a token", emit=[
+            deadend(app, "transient", objective="read the invoices of the API", unless=["an API token"],
+                    facet="read the invoices", severity="high")])
+
+    async def reads(ctx, text, emit) -> str:
+        if "DEAD ENDS THAT WAIT FOR A CONDITION" not in text or token not in text:
+            return "Nothing to join."
+        return await called(*(("meets", {"deadend": "DE-1", "condition": 1, "cred": ref, "reason": "it opens the API"})
+                              for ref in (old, token)), seen=seen)(ctx, text, emit)
+    script, calls = handler_script(works)
+    rt = FakeRuntime(script)
+    own_cfg(rt).setdefault("coordinator", {}).update(planner_session="direct", planner_directs=["meets"])
+    planner = _planner(_direct(ScriptedRt({"opus": reads}), "meets"), d)
+    assert run_coordinator(coordinator(d, rt, DELIV, planner=planner)) == "done"
+    assert seen[0].startswith("REFUSED") and f"{old} is denied" in seen[0] and f"met by credential {token}" in seen[1]
+    assert [c["scope_item"] for c in calls] == [app, builds, app]
+    assert on_a_line(briefs[1], "DE-1", "(1) an API token", f"met by credential {token}")
+    with EventStore(d) as s:
+        assert [(e["scope_item"], e["reason"]) for e in s.log.events(kinds=("coverage.revisit",))] == [(app, "condition")]
 
 
 def test_a_coordinator_restarted_between_two_wakes_resumes_from_the_recorded_position(seeded):

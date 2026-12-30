@@ -549,8 +549,8 @@ def frag_dead_end(v: TabView, out: dict[str, Any]) -> None:
     d = DE.by_id(v.state, v.q.get("id", ""))
     lapsed = DE.unconfirmed(v.state, [d] if d else [])
     out["dead_end"] = None if d is None else {
-        **_dead_end_line(d, DE.listed(d, lapsed)), "named": DE.named(d), "unless": d.get("unless") or [],
-        **{k: d.get(k) for k in ("objective", "failure_signature", "why", "kind", "severity", "met", "met_by", "refuted_by",
+        **_dead_end_line(d, DE.listed(d, lapsed)), "named": DE.named(d), "unless": d.get("unless") or [], "met_by": DE.met_by(d),
+        **{k: d.get(k) for k in ("objective", "failure_signature", "why", "kind", "severity", "met", "refuted_by",
                                  "lifted_by", "created_by")}}
     out["a"] = {} if d is None else v.actions(slugs=offered_at("dead-end"), pod=False, target=d["id"])[0]
 

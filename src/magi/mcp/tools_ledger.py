@@ -64,6 +64,7 @@ from magi.state.fold.findings import (
     verdict_refusal,
 )
 from magi.state.fold.handlers import ASK_INSTEAD, NO_PLANNER
+from magi.state.fold.leases import unusable
 from magi.state.models import HOST_GATES, OBSERVED_MAX, OBSERVED_MIN, PROOF_SHOWS
 from magi.state.refusal import GateDecided, UseAsked
 from magi.state.rows import container_kind, find, pod_key, pod_path
@@ -264,9 +265,10 @@ RECORDS: tuple[Record, ...] = (
     Record("record_met", (M.DeadendMeet,), omit=frozenset({"reason"}), doc=(
         "Record that a record meets a condition of a dead end your brief lists as closed unless it (rules/core.md "
         "§9): `deadend`, the number of the `condition`, and the one record that meets it, `finding` (a finding's or a "
-        "lead's id) or `fact` with the map host or component it is `on`. The facet keeps the counts it had; a held "
-        "row, or one set aside with no verdict, waits for the operator's reopen. Refused, nothing recorded: a dead end "
-        "of another host, or one that is not closed unless a condition.")),
+        "lead's id), `fact` with the map host or component it is `on`, or `cred` (a recorded credential's reference). The "
+        "facet keeps the counts it had; a held row, or one set aside with no verdict, waits for the operator's reopen. "
+        "Refused, nothing recorded: a dead end of another host, one that is not closed unless a condition, or a "
+        "credential that is not recorded, is denied or did not log in.")),
     Record("record_chainlink", (M.ChainLink,), doc=(
         "Record an attack-chain hop: from one asset to another via a technique, with the credential reference it "
         "used. `from` and `to` each a host, a credential reference or else a short privilege or capability state of a "
@@ -350,6 +352,15 @@ def _deadend_tool(rec: Record, ctx, st):
         if ctx.settles and ev.get("unless") and not ev.get("waits"):
             raise ToolRefused("waits: say what the conditions wait for, client, depth, scope or block — nothing was recorded")
         return recorded(ctx, st, [ev])[0]
+    return _typed(rec, fn)
+
+
+def _met_tool(rec: Record, ctx, st):
+    """`record_met`, which takes no credential that no row may use (`leases.unusable`)."""
+    def fn(**given: Any) -> str:
+        if (cred := given.get("cred")) and (no := unusable(st, cred)):
+            raise ToolRefused(no)
+        return recorded(ctx, st, [rec.event(given, ctx.scope_item)])[0]
     return _typed(rec, fn)
 
 
@@ -950,6 +961,8 @@ def record_tools(ctx) -> list[Callable[..., str]]:
             tools.append(_finding_tool(rec, ctx, st, ex))
         elif rec.name == "record_deadend":
             tools.append(_deadend_tool(rec, ctx, st))
+        elif rec.name == "record_met":
+            tools.append(_met_tool(rec, ctx, st))
         elif rec.name == "record_cred":
             tools.append(_cred_tool(rec, ctx, st))
         elif rec.name == "record_cleanup":

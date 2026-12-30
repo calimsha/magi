@@ -433,7 +433,7 @@ Two things. What the ledger gained on a target, such as a port, a fact, a creden
 A record that something cannot be reached on a target (`DE-3`), which tells later sessions not to try it again. A *transient* one failed for a reason that may pass, a *structural* one cannot work. A structural one, and on a code audit any, is a *claim* until another session confirms it. The operator may *lift* one the harness or the network caused, and a finding that disproves one *refutes* it.
 
 **Condition**:
-What would undo a dead end, recorded with it or added later by the planner. When a finding, a lead or a fact meets the condition, the dead end is *met*: the way is open again.
+What would undo a dead end, recorded with it or added later by the planner. When a finding, a lead, a fact or a credential meets the condition, the dead end is *met*: the way is open again.
 _Avoid_: precondition (what a finding needs)
 
 **Dormant facet**:

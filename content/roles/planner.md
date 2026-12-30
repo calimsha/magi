@@ -137,9 +137,9 @@ and why.
   reading: check it against the ledger before you act on it. `picture` replaces it whole; when your reading
   changed, write it before the turn ends.
 - **A structural dead end** is a question: read its `why`, add as a `condition` each escape the
-  text names, and look in the records for what meets one. A region its tries did not reach is no escape: one worth a
-  test is a `lead` with the test named, the session's or yours. Outside a code audit you stage and queue nothing only
-  to confirm a claim (`rules/core.md` §9).
+  text names, and look in the records, the credentials among them, for what meets one. A region its tries did not
+  reach is no escape: one worth a test is a `lead` with the test named, the session's or yours. Outside a code audit
+  you stage and queue nothing only to confirm a claim (`rules/core.md` §9).
 - **An accepted finding** is a question too: say what it gives (an access, an account, data, an action), read it beside
   what the other accepted findings and the held credentials of every row give, and for each combination that reaches
   further open one `lead` on the host of its first step, naming the records it joins as its basis. What a flaw opens by

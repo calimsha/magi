@@ -602,6 +602,7 @@ is listed as closed *unless* that comes. The session or the planner that sees th
 ```bash
 magi met DE-4 1 --finding F-012                              # condition 1 of DE-4 is met by this finding
 magi met DE-4 1 --fact signing-key --on app.example.com      # or by a fact the map holds
+magi met DE-4 1 --cred evidence/deploy.token                 # or by a credential the ledger holds, by its reference
 ```
 
 The route is then open again, and its row is worked once more if it had closed by itself. A row you set aside or hold
