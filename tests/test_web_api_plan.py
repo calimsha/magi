@@ -2,7 +2,7 @@
 that await its reading and who produced each running start, and on the Notes page what it decided and its picture."""
 import pytest
 from fixtures.heartbeat import live_heartbeat, worker_status
-from fixtures.ledger_seed import attempt
+from fixtures.ledger_seed import attempt, deadend
 from fixtures.plan_ledger import CENSUS, ROW, WORKER, every_facet
 from fixtures.web import ENG, HOSTILE_MARKUP, command, seeded_client
 
@@ -103,3 +103,18 @@ def test_a_decision_on_a_goal_names_it_by_its_text(plan):
     assert [(r["did"], r["target"], r["why"]) for r in rows] == [
         ("goal_met", order, ""), ("goal", export, "the shop has no export"), ("goal", "", export)]
     assert [[x["value"] for x in r["says"] if x["name"] == "goal"] for r in rows] == [[order], [export], []]
+
+
+@pytest.mark.security
+def test_c1_the_credential_that_met_a_dead_end_is_withheld_from_its_decision_where_it_reads_as_a_secret(plan):
+    c, d, _ids = plan
+    key = "AKIA" + "IOSFODNN7EXAMPLE"
+    with EventStore(d) as s:
+        for n, ref in enumerate(("evidence/export.token", f"ref:{key}")):
+            s.apply(deadend(ROW, objective=f"read export {n}", failure_signature="401", unless=["a token of the export"],
+                            facet=f"export {n}", severity="high"))
+            s.apply({"kind": "cred.set", "cred": ref, "type": "token", "found_on": ROW})
+            s.apply({"kind": "deadend.meet", "deadend": s.state["dead_ends"][-1]["id"], "condition": 1, "cred": ref}, actor="planner")
+    read = c.get(f"{ENG}/frags/decisions", params={"kind": "dead-ends"})
+    assert [[x["value"] for x in r["says"] if x["name"] == "cred"] for r in read.json()["rows"][:2]] == [
+        ["(reference withheld)"], ["evidence/export.token"]] and key not in read.text

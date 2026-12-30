@@ -16,6 +16,7 @@ from magi.state import rows as RW
 from magi.state import standing as SD
 from magi.state import tracks as TR
 from magi.state.lines import short
+from magi.state.secret_gate import shown_cred
 
 from . import Fragment, Reads, TabView
 
@@ -90,7 +91,7 @@ def _question(state: Mapping[str, Any], si: str, fid: str) -> str:
 
 def _decision(e: Mapping[str, Any], state: Mapping[str, Any]) -> dict[str, Any]:
     (row, target), goal = _target(e, state), _goal(e, state)
-    held = {**e, "goal": goal, "added": [*(e.get("added") or {}).values()],
+    held = {**e, "goal": goal, "cred": e.get("cred") and shown_cred(e)[0], "added": [*(e.get("added") or {}).values()],
             "accept": [_question(state, e["scope_item"], x) for x in e.get("accept") or ()]}
     return {"seq": e["seq"], "ts": e["ts"], "did": DR.did(e), "row": row, "target": goal or target, "why": short(_why(e), NAMED),
             "says": [{"name": name, "value": x} for k, name in SAYS.items() if (x := held.get(k)) not in (None, "", [], {}, False)]}
