@@ -46,6 +46,16 @@ def tamper(path, *sql):
         con.close()
 
 
+def of_the_floor(d) -> None:
+    """The ledger of `d` as the code of `db.SCHEMA_FLOOR` left it: its tables, its log and a row in every section
+    (`ledger_<floor>.sql`, that code's own dump, never made from the present `db.SECTIONS`)."""
+    con = sqlite3.connect(Path(d) / DB_NAME)
+    try:
+        con.executescript((Path(__file__).parent / f"ledger_{db.SCHEMA_FLOOR}.sql").read_text())
+    finally:
+        con.close()
+
+
 def below_the_floor(d, *, schema: bool = False) -> str:
     """Make the ledger of `d` older than MAGI opens: its oldest event one version below the floor, or with `schema`
     its schema. No store may have it open. Returns the sentence it is refused with."""

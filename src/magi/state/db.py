@@ -736,7 +736,9 @@ SECTIONS: dict[str, _Section] = {
         "id": TEXT, "what": TEXT, "where": TEXT0.at("where_"), "kind": TEXT.of(M.CleanupKind),
         "owner": TEXT.of(M.CleanupOwner), "removal": TEXT0, "status": TEXT.of(M.CleanupRowStatus), "note": TEXT0,
         "scope_item": OPT_TEXT, "created_by": OPT_TEXT, "removal_decision": OPT_TEXT.of(M.GateStatus),
-        "capability": OPT_TEXT, "type": OPT_NAME, "host": OPT_NAME}, sparse=True, layer=OPERATIONS),
+        "capability": OPT_TEXT, "type": OPT_NAME}, children=(
+        # the target it stands on where that is not its row's: one name at most
+        _Children("elsewhere", "cleanup_elsewhere", ("host",), {"host": NAME}, sparse=True),), sparse=True, layer=OPERATIONS),
     "listeners": _Section("listeners", "port", {
         "port": INT, "handler": TEXT, "purpose": TEXT0}, order="port", sparse=True, layer=OPERATIONS),
     "scope_rules": _Section("scope_rules", "host", {
@@ -1049,7 +1051,7 @@ def _decode(r: Any, columns: Columns) -> dict:
 
 
 def _read(conn: sqlite3.Connection, s: _Section, observed: bool = False) -> list[dict]:
-    # a read-only open adds no table: a ledger of schema 110 lacks `goal_results`
+    # a read-only open adds no table: a ledger of schema 110 lacks `goal_results` and `cleanup_elsewhere`
     kept = [ch for ch in s.children if (observed or not ch.observed)
             and conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (ch.table,)).fetchone()]
     kids: dict[str, dict[Any, list]] = {}

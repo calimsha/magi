@@ -5,17 +5,23 @@ ledger recorded before it."""
 import re
 
 import pytest
+from fixtures.changes import observed
 from fixtures.ledger_seed import (
+    as_worker,
+    attempt,
     gate_open,
     ledger_digest,
     mk,
     refused,
+    reopened,
     seed,
 )
-from fixtures.raw_ledger import below_the_floor, recorded
+from fixtures.raw_ledger import below_the_floor, of_the_floor, recorded
 
 from magi.state import EventStore, db
+from magi.state import intel as IT
 from magi.state import rows as RW
+from magi.state import runs as RN
 
 
 @pytest.mark.parametrize("schema", [False, True], ids=["event", "schema"])
@@ -46,3 +52,33 @@ def test_replay_folds_recorded_events_without_apply_time_checks(tmp_path):
     assert [g["status"] for g in s.state["gates"]["open"]] == ["approved"]
     [host] = RW.hosts(s.map)
     assert [p["port"] for p in host["ports"]] == [22] and s.verify()
+
+
+def test_a_ledger_as_the_floor_made_it_opens_in_both_modes_with_every_section_and_is_written_to(tmp_path):
+    """A table that exists keeps its shape until the floor rises. What this code adds to a row of such a ledger is kept
+    beside it, and reads back."""
+    of_the_floor(tmp_path)
+    was, held = ledger_digest(tmp_path), []
+    for readonly in (True, False):
+        with EventStore(tmp_path, readonly=readonly) as s:
+            st, mp = observed(s)
+            assert [n for n, x in db.SECTIONS.items() if not (mp if x.in_map else st).get(n)] == [] and st["gates"]["open"]
+            assert [j.id for j in s.runs.jobs()] == ["j1"] and s.runs.cracks() == {} and s.verify()
+            held.append((st, mp))
+        assert not readonly or ledger_digest(tmp_path) == was
+    assert held[0] == held[1]
+    s, si, worker = EventStore(tmp_path), "10.0.0.5", "worker:w1"
+    change = {"kind": "cleanup.add", "what": "sign-up switched off", "cleanup_kind": "state-change", "host": "shop.lab"}
+    as_worker(s, change, worker)
+    attempt(s, si, "root flag", "achieved", not_a_finding="a flag read, the lab's milestone")
+    s.apply({"kind": "goal.met", "id": "G-2", "results": [{"row": si, "facet": "root flag"}]}, actor="planner")
+    s.runs.record_transcript(ts=1790000100.0, worker_id="w1", tool=RN.CRACK_ENDED, summary="none found",
+                             path="/workspace/jobs/j1", exit_code=0, duration_ms=0)
+    s.apply({"kind": "handler.return", "scope_item": si, "status": "idle", "waiting_for": "port",
+             "waiting_on": {"port": ["445"]}})
+    assert s.verify()
+    s = reopened(s, tmp_path)
+    assert [IT.changed_on(x) for x in s.state["cleanup"]] == [si, si, "shop.lab"]
+    assert s.state["goals_met"][-1]["results"] and s.runs.cracks()["j1"].whole
+    s.rebuild()                                                  # each table written whole
+    assert reopened(s, tmp_path).verify()

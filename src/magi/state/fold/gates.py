@@ -708,7 +708,7 @@ def add_cleanup(st: dict, cid: str, ev: M.CleanupAdd) -> None:
          "removal": ev.removal, "status": ev.status, "note": ev.note,
          **({"scope_item": ev.scope_item} if ev.scope_item else {}),
          **({"created_by": ev.created_by} if ev.created_by else {}),
-         **({"host": ev.host} if ev.host else {})})
+         **({"elsewhere": [{"host": ev.host}]} if ev.host else {})})
 
 
 @fold("cleanup.add", cleanup=key("id"))

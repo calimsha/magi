@@ -107,7 +107,7 @@ The change feed tells a reader which rows were touched since a position. The coo
 
 Events and tables have separate versions, and each has a floor, the oldest this MAGI opens. A ledger below a floor is refused when it is opened, for reading too, and nothing in it is changed. The refusal names the versions on both sides. A ledger whose tables are newer than this MAGI is refused as well, and so is a newer event when it is read.
 
-A new kind, a new optional field or a new value raises the event version. New fields are optional, so old events still parse. A change that old events could not follow waits until the floor rises. A changed rule of a fold is stamped onto the event at admission, and old events replay as they were recorded.
+A new kind, a new optional field or a new value raises the event version. New fields are optional, so old events still parse. A change that old events could not follow waits until the floor rises. So does a change of a table's shape: a field added to the rows of a table before then gets a table of its own beside it, and a ledger that lacks the new table is read without it. A changed rule of a fold is stamped onto the event at admission, and old events replay as they were recorded.
 
 A read-only open never writes. Why the versions work this way is [ADR-0006](../adr/0006-events-are-admitted-outside-the-fold.md)'s.
 
