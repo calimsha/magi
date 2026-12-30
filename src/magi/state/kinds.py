@@ -125,6 +125,7 @@ TABLE: tuple[Kind, ...] = (
     _k("artifact.recorded", FACT, _C, _W),
     _k("endpoints.read", FACT, _C, _W),
     _k("pipeline.run", FACT, _C, _W),
+    _k("crack.run", FACT, _C, _W),       # a worker's: its own job's start
     _k("attempt", FACT, _W, tags=(GAINED,)),
     _k("facet.answer", FACT, _W, tags=(SINCE_ROW, GAINED)),
     _k("facet.waive", FACT, _W, tags=(SINCE_ROW, GAINED)),

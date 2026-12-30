@@ -1281,7 +1281,8 @@ class LedgerTools(Bodies):
         read, the credential stores you checked — and what each showed>, next_step=<the exact command and why>). Offline
         cracking is a last resort: read the local configuration and binaries and settle the row's foothold checks first,
         then ask; an empty `tried` is refused. Build the final hash file first, with every hash you mean to crack, and
-        name it in the first ask. The gate is the operator's in every mode; an approval covers cracking
+        name it in the first ask. The gate is the operator's in every mode, and a crack with a word list the rules of
+        engagement approve needs none (rules/core.md §2); an approval covers cracking
         that target, a denial bars it, and a different crack needs its own gate. `finding` names the lead or finding of
         your own row, by its id (F-NNN), that the step serves when it is rated high or critical (rules/core.md §2). It
         is refused, nothing recorded, for another row's id, one the ledger does not hold, an instance's, and a lead or

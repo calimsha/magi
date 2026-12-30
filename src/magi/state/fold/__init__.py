@@ -9,6 +9,7 @@ from __future__ import annotations
 from . import artifacts as _artifacts  # noqa: F401  (imported for registration)
 from . import control as _control  # noqa: F401
 from . import coverage as _coverage  # noqa: F401
+from . import cracks as _cracks  # noqa: F401
 from . import dead_ends as _dead_ends  # noqa: F401
 from . import directory as _directory  # noqa: F401
 from . import facets as _facets  # noqa: F401

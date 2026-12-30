@@ -629,7 +629,13 @@ def test_a_turn_that_only_polled_for_the_poll_timeout_is_cut_and_one_that_worked
     assert tripped()
     ctx.waiting_on = "job j1 stalled, started 900s ago, no output for 800s"          # what the last job_wait saw
     assert "job j1 stalled, started 900s ago, no output for 800s" in cast(Any, guard.check()).why
+    ctl = WorkerControl()
+    ctl.attach(ctx)
+    assert ctl.waits_on(300) is None                                   # no turn runs
+    ctl._turn_at = 0.0
+    assert ctl.waits_on(600) == ctx.waiting_on and ctl.waits_on(601) is None
     ctx.waiting_on = None
+    assert ctl.waits_on(600) is None
     guard.armed = False
     assert guard.check() is None                                       # a wrap-up turn is not cut again
     guard2 = _TurnGuard(ctx, None, default_limits(refusal_streak=0, idle_s=0, poll_timeout=0), armed=True)

@@ -118,6 +118,10 @@ one of four words. On a web host each type opens a step of the host's row.
   In a directory: `skill_ref('ad-methodology', 'credential-access')`, Password spraying.
 - Brute force is a last resort: read the local configuration files and binaries and the credential stores, and
   record the `foothold.<check>` facts, first. One known credential tried across many users is reuse.
+- An offline crack runs as a job beside your other work, its tool's status on the job's own output: come back to it when
+  you have nothing else. It holds no run open: once nothing else is left to do in the run, the harness stops it and your
+  wait says so. A crack that went through all its guesses is not run again with the same list and rules on the same hash
+  or account, and no word list is tried on an account whose password a system made: the refusal says what is left.
 - Your brief names each test account of your host under its state, shared, single-session or exclusive, and says
   how each is used: follow it. A session is renewed only when it is dead: `lease_account` takes a single-session
   account's login turn, and its refusal says when to wait for the turn instead (`rules/core.md` §7). An expired

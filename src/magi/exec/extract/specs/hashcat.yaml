@@ -1,8 +1,12 @@
 names: [hashcat]
 pattern: {re: "(?:cuda|ocl)?hashcat\\d*(?:\\.(?:bin|exe))?", ignorecase: true}
 options:
-  "--attack-mode": {kind: setting}
+  "--attack-mode": {kind: setting, matches: {re: "(?!0$).*"}}
   "--backend-devices": {kind: setting}
+  "--backend-ignore-cuda": null
+  "--backend-ignore-hip": null
+  "--backend-ignore-metal": null
+  "--backend-ignore-opencl": null
   "--backend-vector-width": {kind: setting}
   "--bitmap-max": {kind: setting}
   "--bitmap-min": {kind: setting}
@@ -20,16 +24,21 @@ options:
   "--custom-charset4": {kind: setting}
   "--debug-file": {kind: file, role: written}
   "--debug-mode": {kind: setting}
+  "--deprecated-check-disable": null
   "--encoding-from": {kind: setting}
   "--encoding-to": {kind: setting}
+  "--force": null
   "--generate-rules": {kind: setting}
   "--generate-rules-func-max": {kind: setting}
   "--generate-rules-func-min": {kind: setting}
   "--generate-rules-func-sel": {kind: setting}
   "--generate-rules-seed": {kind: setting}
-  "--hash-type": {kind: setting}
+  "--hash-type": {kind: setting, part: format}
   "--hccapx-message-pair": {kind: setting}
+  "--hex-salt": null
+  "--hex-wordlist": null
   "--hook-threads": {kind: setting}
+  "--hwmon-disable": null
   "--hwmon-temp-abort": {kind: setting}
   "--increment-max": {kind: setting}
   "--increment-min": {kind: setting}
@@ -39,61 +48,86 @@ options:
   "--kernel-threads": {kind: setting}
   "--keyboard-layout-mapping": {kind: setting}
   "--limit": {kind: setting}
+  "--logfile-disable": null
+  "--machine-readable": null
   "--markov-hcstat2": {kind: setting}
   "--markov-threshold": {kind: setting}
+  "--multiply-accel-disable": null
   "--nonce-error-corrections": {kind: setting}
   "--opencl-device-types": {kind: setting}
+  "--optimized-kernel-enable": null
   "--outfile": {kind: file, role: written}
+  "--outfile-autohex-disable": null
   "--outfile-check-dir": {kind: setting}
   "--outfile-check-timer": {kind: setting}
   "--outfile-format": {kind: setting}
+  "--potfile-disable": null
   "--potfile-path": {kind: setting}
+  "--quiet": null
+  "--remove": null
   "--remove-timer": {kind: setting}
+  "--restore-disable": null
   "--restore-file-path": {kind: setting}
   "--rule-left": {kind: setting}
   "--rule-right": {kind: setting}
-  "--rules-file": {kind: setting}
+  "--rules-file": {kind: setting, part: rules}
   "--runtime": {kind: setting}
   "--scrypt-tmto": {kind: setting}
   "--segment-size": {kind: setting}
+  "--self-test-disable": null
   "--separator": {kind: setting}
   "--session": {kind: setting}
   "--skip": {kind: setting}
+  "--slow-candidates": null
   "--spin-damp": {kind: setting}
+  "--status": null
+  "--status-json": null
   "--status-timer": {kind: setting}
   "--stdin-timeout-abort": {kind: setting}
   "--truecrypt-keyfiles": {kind: setting}
+  "--username": null
   "--veracrypt-keyfiles": {kind: setting}
   "--veracrypt-pim-start": {kind: setting}
   "--veracrypt-pim-stop": {kind: setting}
+  "--wordlist-autohex-disable": null
   "--workload-profile": {kind: setting}
   "-1": {kind: setting}
   "-2": {kind: setting}
   "-3": {kind: setting}
   "-4": {kind: setting}
   "-D": {kind: setting}
+  "-M": null
+  "-O": null
+  "-S": null
   "-T": {kind: setting}
-  "-a": {kind: setting}
+  "-a": {kind: setting, matches: {re: "(?!0$).*"}}
   "-c": {kind: setting}
   "-d": {kind: setting}
   "-g": {kind: setting}
   "-j": {kind: setting}
   "-k": {kind: setting}
   "-l": {kind: setting}
-  "-m": {kind: setting}
+  "-m": {kind: setting, part: format}
   "-n": {kind: setting}
   "-o": {kind: file, role: written}
   "-p": {kind: setting}
-  "-r": {kind: setting}
+  "-r": {kind: setting, part: rules}
   "-s": {kind: setting}
   "-t": {kind: setting}
   "-u": {kind: setting}
   "-w": {kind: setting}
 operands:
   - {kind: credential, part: hash}
-  - {kind: text, repeat: true}
+  - {kind: text, part: words, repeat: true}
 classes:
   - {class: cracker, when: {none: ["--backend-info", "--benchmark", "--benchmark-all", "--example-hashes", "--hash-info", "--help", "--identify", "--keyspace", "--left", "--progress-only", "--show", "--speed-only", "--stdout", "--usage", "--version", "-I", "-V", "-b", "-h"]}}
+# a run over several lists prints a status for each: its last list's counts
+attack:
+  # -a 0 alone, whole: -s and -l leave a part of the list out, -g, -j and -k make rules that no file holds
+  by_list: {none: ["--attack-mode", "--generate-rules", "--limit", "--rule-left", "--rule-right", "--skip", "-a", "-g", "-j", "-k", "-l", "-s"]}
+  whole: {re: 'Status\.+: Cracked|Status\.+: Exhausted(?:(?!Status\.)[\s\S])*?Guess\.Queue\.+: (\d+)/\1 |All hashes found as potfile'}
+  found: {re: 'Recovered\.+: (\d+/\d+)'}
+  reached: {re: 'Progress\.+: \S+ \(([\d.]+%)\)'}
 examples:
   - line: "hashcat -m 0 -o evil.io --outfile evil.io --debug-file evil.io h.txt w.txt"
     contacts: []

@@ -422,7 +422,8 @@ class DirPod(Panes, PodNet):
     """The exec service over a local directory, /workspace being `ws`. A line runs in this host's `sh` with only
     `TOOLS` on PATH, so one that slips through a check reaches no network. A started job is recorded, never run."""
 
-    TOOLS = ("sh", "cat", "tee", "cp", "mv", "chmod", "head", "sort", "grep", "realpath", "find", "sha256sum")
+    TOOLS = ("sh", "cat", "tee", "cp", "mv", "chmod", "head", "sort", "grep", "realpath", "find", "sha256sum",
+             "tail")
 
     def __init__(self, tmp_path: Path, *, programs: Iterable[str] = ()) -> None:
         require("DirPod")

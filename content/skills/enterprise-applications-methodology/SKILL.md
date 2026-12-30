@@ -81,7 +81,7 @@ L3 is never read-only: it needs a registered fixture, a `state-change` gate and,
 | Authenticated read-only work with a provided identity | none (provided credential, used as its line says) | |
 | Enumerating users/transactions/applications (`svwar`, `cics-enum`, `tso-enum`, `vtam-enum`), default-credential attempts | `noise`; test region/identity only | lockouts, security-violation alerts, bans |
 | Using a credential recovered during the engagement | `cred-use` | |
-| Offline cracking of captured digests/hashes (SIP digest, RACF DES, SNMP, hashes from tables) | `crack` | operator's decision in every mode |
+| Offline cracking of captured digests/hashes (SIP digest, RACF DES, SNMP, hashes from tables) | `crack` | operator's decision in every mode, taken in advance for a word list the rules of engagement name |
 | Placing a call, registering an extension, writing data, calling write-capable RFC/CICS/OS-command functions | `state-change` on a registered fixture; a call to a number outside the test list is never run | toll fraud, business data, operator-visible effects |
 | Gateway/OS-command execution, uploads that create files, exploit code | `state-change`/`destructive` + an ROE line; normally **not run** | remote code execution on a production system of record |
 

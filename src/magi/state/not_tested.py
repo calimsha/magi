@@ -21,6 +21,7 @@ from magi.redaction import looks_like_secret
 
 from . import artifacts as SA
 from . import attempts as AT
+from . import cracks as CR
 from . import cve_tries as CT
 from . import dead_ends as DE
 from . import facets as FC
@@ -207,7 +208,7 @@ def not_tested(store: EventStore, st: dict, mp: Mapping) -> NotTested:
     read = _Read(st, FC.leads_by_row(st), {p.id: p for p in (*picks, *others)}, _placed(st),
                  DE.unconfirmed(st), terms, cache(lambda si: _stages(store, si)), cache(lambda: _starts(store)),
                  {si: (g["status"], held) for _, g in store.projected(GT.HISTORY).accounts_asks()
-                  for si, held in GT.accounts_of(g).items()})
+                  for si, held in GT.accounts_of(g).items()}, CR.unfinished(CR.cracks(store).values()))
     mapped = RW.hosts_of_rows(mp, rows)
     verdicts = {n: r["verdict"] for r in units if any(map(worked, rows.get(r["scope_item"], ())))
                 for n in RW.names_of(r["scope_item"])}
@@ -271,6 +272,7 @@ class _Read:
     stages: Callable[[str], Mapping[str, int]]
     starts: Callable[[], Mapping[str, int]]
     accounts: Mapping[str, tuple[str, Mapping]]      # row -> how the newest ask for its accounts stands, and what it holds
+    cracks: Mapping[str, Sequence[CR.Crack]]         # row -> its cracks that did not finish
 
 
 def _placed(st: Mapping) -> dict[str, list[dict]]:
@@ -336,6 +338,7 @@ def _host(r: _Read, mp: Mapping, host: str, rows: Sequence[dict], mapped: Iterab
                           for f in placed if not is_lead(f)]      # a lead is read as its row's facet
     for row in rows:
         si = row["scope_item"]
+        parts["later"] += [Gap(CR.words(c), refs=(f"on {si}", f"job {c.job}")) for c in r.cracks.get(si, ())]
         for f, state in FC.states(r.st, si, mp, leads=r.leads):
             a = FC.held(r.st, si, f)
             if FC.is_lead_facet(f) and (p := r.stands[f["id"]]).state not in PK.PROVEN:      # the finding that proves one tells it

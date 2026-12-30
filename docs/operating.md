@@ -1012,7 +1012,7 @@ mode, but for the exception named:
 | bulk delete | a worker's command deletes what it does not name one by one, by a pattern, a date or a list, all rows of a table, a store's whole tree, or what a copy finds only at its destination; among its own files in the pod nobody is asked | an approval lets that command run once; a denial keeps it refused on that target |
 | stall | the last three stages of a row's own work brought no new evidence | `go on`, best with a note that names a new direction, or `set aside` |
 | attempt ceiling | a target has used all its tries. A `ctf` run with a cost ceiling set, and not reached, grants them by itself | an approval grants as many again |
-| crack | a worker wants to crack a hash offline; the card says what it tried first | an approval covers that hash or hash file for that target alone; a denial stands until you change it with `--opening` |
+| crack | a worker wants to crack a hash offline with anything but [a word list your brief names](engagement-files.md#cracking-without-a-question); the card says what it tried first | an approval covers that hash or hash file for that target alone; a denial stands until you change it with `--opening` |
 | cost ceiling | the spend reached `budgets.max_cost_usd` | an approval sets the ceiling to what was spent plus the amount the card names; a denial stops the run. That amount is the first ceiling again, unless you set another: `magi set budgets.cost_unit_usd 10` |
 
 A `noise` gate asks about a command that sends many requests to one host without a pause of a second between them: loops

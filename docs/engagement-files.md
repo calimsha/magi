@@ -175,7 +175,7 @@ the pod.
 
 Rules go into the brief as prose, and the planner turns them into settings when a run starts. Beside the settings of this
 section it fills `roe.scan.headers`, `roe.scan.user_agent`, `roe.forbidden_paths`, `roe.depth`, `scope.login_only`,
-`roe.sources.github_orgs` and `deliverable.min_severity`, where a sentence says so. The run's log and journal name each with
+`roe.sources.github_orgs`, `roe.crack_lists` and `deliverable.min_severity`, where a sentence says so. The run's log and journal name each with
 its sentence, and **Settings › Files** shows [where every sentence of the brief went](operating.md#the-brief). What you
 take back or change stays so, until another sentence of the brief says it. A value the engagement cannot take is asked
 before anything starts.
@@ -217,6 +217,20 @@ you provide stay in use) and `crack`. Each stands for itself, so forbid every ch
 To set the list by a command, write it on one line: `magi set roe.refused "[{step: noise}, {step: crack}]"`.
 
 A sentence that forbids only a part of such a kind ("no password guessing") goes to `roe.prohibited` instead.
+
+### Cracking without a question
+
+Every offline crack asks you first, in every mode, unless you named the word list. Write it into the brief ("A password that
+has to be cracked is in `rockyou.txt`"), or set it:
+
+```bash
+magi set roe.crack_lists rockyou.txt
+```
+
+A crack that guesses from the pod's copy of that list alone then runs without a gate, with any rule files and without a time
+limit. The file name is enough: `rockyou`, `rockyou.txt` and `rockyou.txt.gz` are one list, wherever the pod keeps it. "Passwords
+may be cracked" names no list and changes nothing. A mask, another list or a combination still asks. Your denial of a hash and
+`roe.refused` with `crack` stand over the list, and the run does not wait for a crack once nothing else is left to do.
 
 ## What the harness's own runs send
 

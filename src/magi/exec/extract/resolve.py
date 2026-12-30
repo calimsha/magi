@@ -197,6 +197,15 @@ def reached(name: str, args: Sequence[str]) -> list[str]:
     return [h for r in tool.reaches if _under(r.when, read, None) for h in r.hosts]
 
 
+def by_list(name: str, args: Sequence[str], env: Callable[[], Env] | None = None) -> bool:
+    """Whether every guess of cracker `name`, given `args`, is a word of a list it names, as its rules change it
+    (`specs.Attack`). An option its row does not list may say otherwise."""
+    if (tool := row(name)) is None or tool.attack is None:
+        return False
+    read = slots(name, args)
+    return all(a.index >= 0 or a.option in tool.options for a in read) and _under(tool.attack.by_list, read, env)
+
+
 def stays(name: str, args: Sequence[str]) -> bool:
     """Whether what command `name`, given `args`, runs is run on the machine, in the root and in the directory of `name`
     itself. An option its row does not list, before the line that ends its arguments, may say otherwise."""

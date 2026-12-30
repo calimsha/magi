@@ -2204,6 +2204,32 @@ class PipelineRun(_Ev):
     unreached: list[ScopeHost] | None = None     # what the pod's gateway, and no target, refused while it ran and a rule could admit
 
 
+class CrackAttack(BaseModel):
+    """One attack of a crack: how many `hashes` it was given and, by digest (`state/cracks.py`), which hashes or accounts (`on`)
+    and which list with which rules (`by`); `lists`: the names of its lists."""
+    model_config = ConfigDict(extra="forbid")
+    on: list[str] = Field(min_length=1)
+    by: list[str] = Field(default_factory=list)
+    lists: list[str] = Field(default_factory=list)
+    hashes: int = Field(ge=1)
+
+
+class CrackRun(_Ev):
+    """A job of the pod that cracks hashes offline: its start with what it was given, then its end. `whole`: it went through all
+    its guesses; `found` and `reached`: what its tool printed of the hashes it recovered and of how far it came; `stopped`: the
+    harness stopped it, because nothing else was left to do."""
+    kind: Literal["crack.run"] = "crack.run"
+    scope_item: str = Field(min_length=1)
+    job: str = Field(min_length=1, max_length=64)
+    tool: str = Field(min_length=1, max_length=64)
+    status: Literal["started", "ended"]
+    attacks: list[CrackAttack] = Field(default_factory=list)
+    whole: bool | None = None
+    found: str | None = Field(default=None, max_length=40)
+    reached: str | None = Field(default=None, max_length=40)
+    stopped: bool | None = None
+
+
 # ---------------------------------------------------------------- directory objects and shares
 
 _SID_RE = re.compile(r"S-1-[0-9]+(?:-[0-9]+)+")
@@ -2544,6 +2570,7 @@ AnyEvent = Annotated[
     | ArtifactRecorded
     | EndpointsRead
     | PipelineRun
+    | CrackRun
     | DirectoryUpsert
     | SharesUpsert
     | ScopeAdd
@@ -2763,7 +2790,7 @@ def parse_recorded(row: dict) -> Any:
 
 # The version this MAGI writes on each event: a new kind, field or value and a changed shape bump it, and an event above
 # it is refused on read
-EVENT_VERSION = 161
+EVENT_VERSION = 162
 # The oldest version this MAGI reads: a ledger with an event below it is refused at open, so no model or fold keeps a
 # shape that only an older one recorded (ADR-0006)
 EVENT_FLOOR = 156

@@ -49,7 +49,7 @@ On an older build use the old number. Both work on v8.
 
 v8.0 and v8.1 also fixed runs that missed passwords in SAP CODVN, Kerberos 5, WPA, Bitwarden, Argon2 and NTLM
 modes ([release notes](https://github.com/hashcat/hashcat/releases)): a "not recovered" from an older build is
-weak evidence there, and repeating it is a new crack gate. v8 adds modes for formats older builds lacked (wallets,
+weak evidence there, and repeating it needs a crack gate that says so. v8 adds modes for formats older builds lacked (wallets,
 containers, KWallet, fscrypt, SQL Server 2025 among them): run `--identify` on this build before saying a format
 has none.
 

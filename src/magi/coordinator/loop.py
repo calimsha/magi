@@ -74,6 +74,7 @@ from magi.state.triggers import HARNESS
 from . import accounts as AC
 from . import admission as AD
 from . import checklists as CHK
+from . import cracks as CK
 from . import directives as DR
 from . import driver as DV
 from . import endpoints as EP
@@ -1143,6 +1144,7 @@ class Coordinator:
         ST.allocate(self)
         if self._runner_down_too_long():
             return End("paused", "runner down")
+        await CK.follow(self)
         if (self.running or self.reviewing or self.effects.scouting or self.effects.driving or self.looking
                 or TR.active(st := self.store.state)):
             await self.effects.drain(self.poll)

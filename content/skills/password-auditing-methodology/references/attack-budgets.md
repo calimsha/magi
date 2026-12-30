@@ -1,7 +1,7 @@
 # Attack Budgets — Keyspace, Time, and the Wordlist/Rules/Mask Ladder
 
 Measuring and previewing commands (`-b`,
-`--keyspace`, `--stdout`, `--show`, `--left`) are not cracking; the run is behind the operator's gate
+`--keyspace`, `--stdout`, `--show`, `--left`) are not cracking; the run needs the operator's approval
 (`references/authorised-offline-audit.md`). Check `hashcat --version` and `--help` for the build's attack modes.
 
 ## Measure, then compute

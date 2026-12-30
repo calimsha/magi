@@ -4,7 +4,7 @@ Method for CTF/lab crypto: **identify the primitive and the broken assumption �
 
 ## 0. Gates and disclosure
 
-- A wordlist, mask or brute-force attempt at a password, key passphrase or hash (hashcat, john, an `openssl` loop, `stegseek`) is the `crack` gate, the operator's alone in every mode, `ctf` included: read the challenge text, filenames, metadata and source first and put what you checked in `tried` (`rules/core.md` §2).
+- A wordlist, mask or brute-force attempt at a password, key passphrase or hash (hashcat, john, an `openssl` loop, `stegseek`) is the `crack` gate, the operator's alone in every mode, `ctf` included, but for hashcat or john with a word list the rules of engagement name: read the challenge text, filenames, metadata and source first and put what you checked in `tried` (`rules/core.md` §2).
 - Algebraic and statistical attacks (gcd, Fermat, lattice reduction, PRNG state recovery, nonce-reuse algebra) are analysis and need no gate.
 - An external factoring database (factordb) sends the modulus off-box: acceptable for a public CTF challenge, not for a modulus that came from a client system.
 

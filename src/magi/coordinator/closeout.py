@@ -67,6 +67,7 @@ from magi.state.tracks import host_of, reported
 from magi.state.views import viewed
 
 from . import admission as AD
+from . import cracks as CK
 from . import gate_kinds as GK
 from . import stages as ST
 from .chain import ChainWalk, Failed
@@ -1070,6 +1071,7 @@ async def closeout(c: Coordinator) -> End | None:
     left work. After an operator's stop no further worker starts, and what exists is promoted."""
     c.log("close-out: starting")
     await c.reap_pod("close-out")                                 # nothing a handler left running outlives the stages
+    await CK.follow(c, over=True)                                  # the documents say which cracks did not finish
     gated = c.reviews.gated()                                      # pending or decided: this pass's sweep takes it
     c.reviews.hold_proofs()                                        # a proof whose file changed owes its draft a review
     await c.reviews.dispatch()                                     # sweep anything still owed
