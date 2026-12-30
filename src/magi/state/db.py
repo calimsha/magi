@@ -729,6 +729,10 @@ SECTIONS: dict[str, _Section] = {
         "from": TEXT.at("from_"), "to": TEXT.at("to_"), "via": TEXT, "credential": NULL_TEXT,
         "status": OPT_TEXT.of(CL.LinkStatus), "finding": OPT_TEXT, "facets": OPT_LIST.of(list[M.SettledHop])},
         key_rest=("to", "via"), identity="attack_chain_identity", layer=KNOWLEDGE),
+    # the targets that a link was last recorded to reach (`chainlink.reaches`), by the link
+    "chain_reaches": _Section("chain_reaches", "from", {
+        "from": TEXT.at("from_"), "to": TEXT.at("to_"), "via": TEXT, "reaches": NAMES},
+        key_rest=("to", "via"), sparse=True, layer=KNOWLEDGE),
     "guardrail_blocks": _Section("guardrail_blocks", None, {
         "agent": TEXT, "model": TEXT, "task_class": TEXT, "scope_item": NULL_TEXT, "timestamp": TEXT,
         "operator_verdict": TEXT.of(M.GuardrailVerdict), "note": TEXT0, "released": FLAG}, sparse=True, rewrite=True, layer=OPERATIONS),
@@ -1051,9 +1055,12 @@ def _decode(r: Any, columns: Columns) -> dict:
 
 
 def _read(conn: sqlite3.Connection, s: _Section, observed: bool = False) -> list[dict]:
-    # a read-only open adds no table: a ledger of schema 110 lacks `goal_results` and `cleanup_elsewhere`
-    kept = [ch for ch in s.children if (observed or not ch.observed)
-            and conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (ch.table,)).fetchone()]
+    # a read-only open adds no table: a ledger of schema 110 lacks `goal_results`, `cleanup_elsewhere` and `chain_reaches`
+    def held(table: str) -> bool:
+        return conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)).fetchone() is not None
+    if not held(s.table):
+        return []
+    kept = [ch for ch in s.children if (observed or not ch.observed) and held(ch.table)]
     kids: dict[str, dict[Any, list]] = {}
     for ch in kept:
         by = kids[ch.field] = {}

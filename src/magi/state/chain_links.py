@@ -11,6 +11,7 @@ from typing import Literal, get_args
 
 LinkStatus = Literal["hypothesis", "confirmed", "failed"]
 SHOWN_STATUSES = (*get_args(LinkStatus), "waiting")
+REACHES = "chain_reaches"       # a row a link that names the other targets it reaches
 _NOT_STANDING = frozenset({"hypothesis", "failed", "waiting"})
 
 
@@ -43,6 +44,11 @@ def crossed(st: Mapping) -> list[dict]:
 def ends(link: Mapping) -> tuple[str, str, str]:
     """What identifies a link."""
     return link["from"], link["to"], link["via"]
+
+
+def reaching(st: Mapping, hop: Mapping) -> dict | None:
+    """The row that holds the other targets link `hop` reaches, None when no record of it named one."""
+    return next((x for x in st.get(REACHES) or () if ends(x) == ends(hop)), None)
 
 
 def gains(st: Mapping, hop: Mapping) -> bool:

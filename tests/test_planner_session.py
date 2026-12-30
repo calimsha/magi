@@ -1,6 +1,7 @@
 """The planner's session (`coordinator.turns`): what wakes it, the switch, resuming across a lost session or a
 restart, and the bound of a digest."""
 import asyncio
+from typing import Any
 
 import pytest
 from fixtures import planner_session as PS
@@ -23,7 +24,18 @@ from fixtures.coordinator import (
     woken,
 )
 from fixtures.engyaml import amend_engagement
-from fixtures.ledger_seed import as_worker, deadend, finding_event, on_a_line, seed, spawn
+from fixtures.ledger_seed import (
+    REPO,
+    as_worker,
+    cut,
+    deadend,
+    finding_event,
+    host_lead,
+    lead_rows,
+    on_a_line,
+    seed,
+    spawn,
+)
 from fixtures.planner_session import OTHER, _digest, _direct, _ledger, _planner, _seq, _turn, _turns
 from fixtures.runtime import fake_hub  # noqa: F401  (autouse: an in-memory hub serves the tools)
 
@@ -156,6 +168,33 @@ def test_with_the_switch_off_no_session_starts_and_nothing_is_recorded(tmp_path)
     asyncio.run(woken(on))
     on.close()
     assert asked.wakes == [TU.Wake("host")]
+
+
+def test_a_hop_tried_first_opens_the_targets_it_named_once_it_is_confirmed_and_a_goal_on_a_child_row_counts(seeded):
+    """The record that confirms a hop need not say again what it reaches; one that names other targets replaces them. The
+    goal names a lead's row of one target, and a surface of a repository."""
+    d, st = seeded
+    st.apply({"kind": "scope.add", "section": "in", "entry_kind": "host", "value": OTHER, "source": "engagement.yaml"})
+    seed(st, "10.0.0.7")
+    [surface] = cut(st, "auth-session")
+    host_lead(st, OTHER, "/login")
+    [lead] = lead_rows(st, OTHER, "F-001")
+    spawn(st, SI, worker_id="worker:w1")
+    st.apply({"kind": "goal.set", "goal_kind": "result", "text": "read the signing key", "rows": [lead, surface]}, actor="operator")
+    rt = ScriptedRt()
+    _turn(rt, d, st)
+
+    def opened(**hop: Any) -> str | None:
+        as_worker(st, {"kind": "chainlink", "from": "outside", "to": "owner of the build service", "via": "a token", **hop}, "worker:w1")
+        if TU.pending(st) is None:
+            return None
+        _turn(rt, d, st)
+        return rt.texts[-1].rpartition("goal open on ")[2]
+    assert opened(status="hypothesis", reaches=["10.0.0.0/29"]) is None
+    assert opened(status="confirmed") == OTHER                         # 10.0.0.7 is no target of the goal
+    assert opened(status="failed") is None
+    assert opened(status="confirmed", reaches=[REPO]) == REPO
+    assert st.verify()
 
 
 def test_a_digest_over_its_bound_shows_the_oldest_records_and_the_turns_after_it_show_the_rest_in_order(

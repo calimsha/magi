@@ -19,6 +19,7 @@ from fixtures.ledger_seed import (
 from fixtures.raw_ledger import below_the_floor, of_the_floor, recorded
 
 from magi.state import EventStore, db
+from magi.state import chain_links as CL
 from magi.state import intel as IT
 from magi.state import rows as RW
 from magi.state import runs as RN
@@ -62,12 +63,14 @@ def test_a_ledger_as_the_floor_made_it_opens_in_both_modes_with_every_section_an
     for readonly in (True, False):
         with EventStore(tmp_path, readonly=readonly) as s:
             st, mp = observed(s)
-            assert [n for n, x in db.SECTIONS.items() if not (mp if x.in_map else st).get(n)] == [] and st["gates"]["open"]
+            assert [n for n, x in db.SECTIONS.items() if not (mp if x.in_map else st).get(n)] == [CL.REACHES] and st["gates"]["open"]
             assert [j.id for j in s.runs.jobs()] == ["j1"] and s.runs.cracks() == {} and s.verify()
             held.append((st, mp))
         assert not readonly or ledger_digest(tmp_path) == was
     assert held[0] == held[1]
     s, si, worker = EventStore(tmp_path), "10.0.0.5", "worker:w1"
+    hop = s.state["attack_chain"][0]
+    as_worker(s, {"kind": "chainlink", "from": hop["from"], "to": hop["to"], "via": hop["via"], "reaches": ["*.lab"]}, worker)
     change = {"kind": "cleanup.add", "what": "sign-up switched off", "cleanup_kind": "state-change", "host": "shop.lab"}
     as_worker(s, change, worker)
     attempt(s, si, "root flag", "achieved", not_a_finding="a flag read, the lab's milestone")
@@ -79,6 +82,6 @@ def test_a_ledger_as_the_floor_made_it_opens_in_both_modes_with_every_section_an
     assert s.verify()
     s = reopened(s, tmp_path)
     assert [IT.changed_on(x) for x in s.state["cleanup"]] == [si, si, "shop.lab"]
-    assert s.state["goals_met"][-1]["results"] and s.runs.cracks()["j1"].whole
+    assert s.state["goals_met"][-1]["results"] and CL.reaching(s.state, hop) and s.runs.cracks()["j1"].whole
     s.rebuild()                                                  # each table written whole
     assert reopened(s, tmp_path).verify()
