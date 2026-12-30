@@ -124,7 +124,7 @@ Limits:
 
 **`scope.out` and an operator's deny beat every way a destination is admitted: for a name, an address, a range that holds one and a name that resolves into one. A call told to pick its own targets is refused. While the pod cannot say what an admitted name resolves to and an exclusion holds an address, the call is refused as not checked.**
 
-The refusal comes before anything on the line is contacted, whatever else on it is in scope. No mode, wildcard or login-only entry lifts it, and no worker's gate opens on an excluded host. A call that only mentions an excluded host is refused too, unless no program reads the text. A tool that picks targets at random, such as `nmap -iR`, is refused under every policy. An excluded name brings nothing into scope: neither its address nor its canonical name.
+The refusal comes before anything on the line is contacted, whatever else on it is in scope. No mode, wildcard or login-only entry lifts it, and no worker's gate opens on an excluded host. A call that only mentions an excluded host is refused too, unless no program reads the text or the name is only a step in the path of another host's URL (`http://shop.example/partners/excluded.example`). A tool that picks targets at random, such as `nmap -iR`, is refused under every policy. An excluded name brings nothing into scope: neither its address nor its canonical name.
 
 A pipeline leaves excluded hosts out of its input. The search for virtual hosts also tries names the scope does not list, from certificates and redirects, but sends every request to the host in scope. A port scan of a range also leaves out the addresses that the pod resolves an excluded name to, and does not start while the pod cannot answer for one.
 
@@ -142,6 +142,7 @@ Limits:
 
 *Tests:* `test_modes.py::test_scope_out_beats_every_policy_value_whatever_the_line_names_first`,
 `test_prop_scope.py::test_s2_an_excluded_address_of_the_documentation_ranges_is_refused_however_it_is_excluded`,
+`test_prop_scope.py::test_s2_an_excluded_name_passes_as_a_step_of_another_hosts_path_and_is_refused_anywhere_else_in_the_call`,
 `test_prop_scope.py::test_s2_a_made_name_an_exclusion_covers_is_refused_and_so_is_its_label`,
 `test_prop_scope.py::test_s2_an_excluded_host_in_what_a_nuclei_template_sends_is_refused_under_every_policy`,
 `test_worker_enforce.py::test_a_name_the_scope_admits_is_refused_while_the_pod_cannot_say_what_an_exclusion_holds_of_it`,
@@ -778,7 +779,6 @@ Limits:
 `redaction.py::redact_values`, `redaction.py::_account_spans`, `state/access.py::account_label`,
 `coordinator/telemetry.py::Telemetry.write_event`,
 `engagement/intake.py::current_brief`, `engagement/threads.py::_redacted`, `commands/cards.py::unstorable`,
-`coordinator/thread.py::cards`,
 `web/audit.py::redact_form`, `commands/console.py::redact`.
 
 *Tests:*
@@ -786,8 +786,8 @@ Limits:
 `test_engagement_secrets.py::test_c3_a_prompt_carries_the_brief_as_written_but_a_provided_credential_as_its_reference`,
 `test_brief_intake.py::test_a_brief_nobody_read_goes_to_every_session_until_one_reads_it`,
 `test_prop_secrets.py::test_c3_the_journal_of_a_call_that_ran_masks_what_either_redaction_reads_in_its_arguments`,
-`test_web_api_console_cards.py::test_c3_a_posted_gates_cards_name_a_target_whose_name_reads_as_a_secret_and_decide_it`,
-`test_web_api_console_cards.py::test_c3_a_secret_beside_such_a_targets_name_still_withholds_the_gates_cards`,
+`test_web_api_console_cards.py::test_c3_a_gate_on_a_target_whose_name_reads_as_a_secret_is_shown_whole_in_the_thread_and_decided_there`,
+`test_web_api_console_cards.py::test_c3_a_secret_beside_such_a_targets_name_is_in_nothing_the_thread_keeps_of_the_gate_and_in_no_card`,
 `test_redaction.py::test_c3_a_password_before_a_host_is_masked_to_the_last_at_sign_whatever_it_holds`,
 `test_web_history.py::test_c3_a_session_reads_the_history_as_it_passed_on_a_type_that_gates_secrets`,
 `test_web_history.py::test_c3_the_web_tab_shows_a_line_as_it_passed_on_a_type_that_gates_secrets`,
@@ -1006,7 +1006,7 @@ A *card* is a command proposed in the planner's thread, for the operator to appr
 
 *In the code:* `coordinator/commands.py::append_command`, `coordinator/commands.py::Commands.admit`,
 `state/requests.py::stands`, `commands/ops.py::pick_gate`, `commands/cards.py::check_proposal`,
-`state/gate_ask.py::shown`, `engagement/threads.py::claim`, `web/assistant.py::approve_card`.
+`state/gate_ask.py::shown`, `web/gates.py::pending_gates`, `engagement/threads.py::claim`, `web/assistant.py::approve_card`.
 
 *Tests:* `test_requests.py::test_the_pass_settles_each_request_as_the_model_does_and_its_table_is_the_models`,
 `test_commands_gates.py::test_a_decision_names_exactly_one_gate_and_is_decided_at_that_gates_opening`,

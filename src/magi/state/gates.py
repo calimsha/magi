@@ -127,8 +127,6 @@ SESSION = "session"
 # opened.
 ACCOUNTS = "accounts"
 GIVEN = "accounts_given"
-# Why a decision bound to an opening decides nothing (`History.bound`).
-STALE = "no longer the gate the decision was made for: it was decided, closed or opened again since"
 # The denials a fresh session is told, and the characters kept of each step and note, so that a long one hides no other.
 BRIEF_DENIALS = 6
 BRIEF_CHARS = 240

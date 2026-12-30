@@ -21,7 +21,6 @@ from fixtures.heartbeat import live_heartbeat, worker_status
 from fixtures.ledger_seed import as_worker, helper_session, proof_checked, seed
 
 from magi.coordinator import gate_kinds as GK
-from magi.coordinator import thread as PT
 from magi.engagement import threads as TH
 from magi.state import EventStore
 from magi.state import gate_ask as GA
@@ -182,10 +181,8 @@ def _asks(s: EventStore) -> None:
     s.apply(GT.hold_gate(TARGET), actor="operator")
 
 
-def _posted(d: Path, g: dict, seq: int, cards: list[dict]) -> None:
-    TH.post(d, "gate", g["next_step"], seq=seq, target=g["handler"], kind=g["kind"], ask=g.get("ask"), proposals=cards,
-            options=g.get("options") if cards else None, covers=GA.shown(g) if cards else None,
-            note=None if cards else "it reads as holding a secret")
+def _posted(d: Path, g: dict, seq: int) -> None:
+    TH.post(d, "gate", g["next_step"], seq=seq, target=g["handler"], kind=g["kind"], ask=g.get("ask"), covers=GA.shown(g))
 
 
 def _turn(d: Path, i: int, cause: str, **fields) -> dict:
@@ -205,19 +202,19 @@ def _thread(d: Path) -> None:
     for i in range(27):
         TH.record_command(d, f"/lead settle F-{1 + i % 5:03}", "the lead is picked already", ok=False)
     with EventStore(d, readonly=True) as s:
-        asks = [(g, seq, PT.cards(s, g, True)) for g, seq in s.projected(GT.HISTORY).openings(s.state)]
-    held, at, cards = next(a for a in asks if a[2])
+        asks = s.projected(GT.HISTORY).openings(s.state)
+    held, at = asks[0]
     for n in range(5):
-        _posted(d, held, n, cards)
+        _posted(d, held, n)
         TH.settle_posting(d, n, ("denied", "closed", "asked again")[n % 3])
         _turn(d, n, "gate", gates=[n])
     TH.post(d, "change", "Standing order O-1 recorded: nothing is sent at night", seq=5, change="order")
     TH.post(d, "change", "The planner rewrote its picture (#6)", seq=6, change="picture")
-    for g, seq, shown in asks:
-        _posted(d, g, seq, shown)
+    for g, seq in asks:
+        _posted(d, g, seq)
     _turn(d, 4, "gate", gates=[at])
     carded = _turn(d, 3, "handback")
-    TH.add_proposal(d, TH.PLANNER, carded["id"], {"slug": "hold", "args": {"target": TARGET}, "level": "none", "why": SAW})
+    TH.add_proposal(d, TH.PLANNER, carded["id"], {"line": f"/hold {TARGET}", "slug": "hold", "args": {"target": TARGET}, "level": "none", "why": SAW})
     TH.post(d, "operator", "And what is next?")
 
 

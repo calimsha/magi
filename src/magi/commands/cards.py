@@ -28,7 +28,7 @@ from .ops import OrderArgs, bounded_order, pick_gate
 PROPOSABLE = ("steer", "steer!", "handback", "budget", "retire", "hold", "reopen", "approve", "deny", "note", "defer",
               "prioritise", "prioritise-clear", "open-surface", "stop", "cancel", "order", "order-withdraw",
               "inventory-promote", "lead-settle", "finish", "stage")
-GATE_DECISIONS = ("approve", "deny", "answer")
+GATE_DECISIONS = ("approve", "deny")
 
 
 def free_text_redacted(cmd: Command, args: Mapping[str, Any]) -> dict[str, Any]:
@@ -55,18 +55,6 @@ def says(cmd: Command, line: str, args: Mapping[str, Any]) -> bool:
         return (slug, cmd.parse(raw), confirm) == (cmd.slug, shown, None)
     except CommandError:
         return False
-
-
-def card_text(p: Mapping[str, Any]) -> str:
-    """The line of card `p`, '' when none renders. A gate posting's card is stored without one, so it is rendered from
-    its arguments."""
-    cmd = REGISTRY.get(str(p.get("slug")))
-    if p.get("line") or cmd is None:
-        return str(p.get("line") or "")
-    try:
-        return card_line(cmd, p.get("args") or {})
-    except CommandError:
-        return ""
 
 
 def told(p: Mapping[str, Any]) -> list[dict[str, Any]]:
