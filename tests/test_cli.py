@@ -404,15 +404,19 @@ def test_state_metrics_holds_the_model_calls_against_the_retire_lines_in_force(t
 
 
 def test_status_prints_the_live_workers_like_the_console(tmp_path, monkeypatch):
-    """`magi status` prints the heartbeat's worker_status as the console's `/status` does; nothing once the
-    coordinator is gone."""
+    """`magi status` opens with what the planner last told of the run, and prints the heartbeat's worker_status as the
+    console's `/status` does; nothing once the coordinator is gone."""
     from magi.engagement.layout import coordinator_status, worker_lines
     _root_dir, d = _root(tmp_path, monkeypatch)
     ws = {"handler:10.0.0.5": worker_status(tool_calls=12, turn_age_s=30.0, turn_no=2)}
     live_heartbeat(d, "running", worker_status=ws)
+    with EventStore(d) as s:
+        s.apply({"kind": "picture.set", "text": "the export first", "started_at": 1,
+                 "status": {"where": "2 of 5 accounts are ours", "next": "The order export"}}, actor="planner")
     res = runner.invoke(app, ["status", "--eng", "labs/box1"])
     (line,) = worker_lines(coordinator_status(d))
     assert res.exit_code == 0 and line in res.output, res.output
+    assert "2 of 5 accounts are ours" in res.output.splitlines()[0] and "next: The order export" in res.output
     assert "handler:10.0.0.5" in line and "12/150" in line
     live_heartbeat(d, "stopped", worker_status=ws)
     assert line not in runner.invoke(app, ["status", "--eng", "labs/box1"]).output

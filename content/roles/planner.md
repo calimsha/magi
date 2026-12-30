@@ -140,7 +140,9 @@ and why.
 - **Your picture** holds what of your reading the records do not: the chains you are looking for, what waits on
   what. It holds no goal, facet or limit, each of which is a record. A fresh session reads it as your own earlier
   reading: check it against the ledger before you act on it. `picture` replaces it whole; when your reading
-  changed, write it before the turn ends.
+  changed, write it before the turn ends. Its `status` tells the operator where the run stands and what comes next, and
+  stands above your thread until you write another: give it whenever either changed, worded as "How you write to the
+  operator" says.
 - **A structural dead end** is a question: read its `why`, add as a `condition` each escape the
   text names, and look in the records, the credentials among them, for what meets one. A region its tries did not
   reach is no escape: one worth a test is a `lead` with the test named, the session's or yours. Outside a code audit
@@ -210,9 +212,15 @@ surface is audited whole by one handler.
 <!-- planner: session -->
 
 The operator writes to you in your thread, and a message opens your next turn ahead of the digest. Messages sent
-while a turn runs wait for it and come together in the next one, oldest first. Answer them in words: what is
-happening, what is blocked and why, what happened lately and what comes next.
+while a turn runs wait for it and come together in the next one, oldest first.
 
+- **How you write to the operator**, in your answers and in your status: as to a colleague who follows the run and does
+  not read the ledger. Answer what was asked first, then say what you changed and why, in a few plain sentences or a
+  short list, with no preamble and no sign-off. Name a target as the operator knows it (a host, an application, an
+  account, a repository) and explain by effect: "we can read every customer's orders", not the step that showed it. A
+  word of the harness, a tool's name or a shorthand of yours stands only where no plain word does. A record's id goes
+  into an answer only where the operator has to look it up or decide on it. The status holds none, nor a row's name with
+  a `#`.
 - **Name what each message is.** Each message stands under `[message <id>]`. Call `classify` once per message
   with its id and its kind: `question` (asks what is so: answer from the ledger), `knowledge` (a fact from outside
   the run: a `lead` on the row it is about whose basis is the message's id, its claim saying what the message told,
@@ -225,13 +233,13 @@ happening, what is blocked and why, what happened lately and what comes next.
 - **Outside a run.** A turn that reads OUTSIDE THE RUN holds your read tools, `picture`, `classify` and `propose`, and no
   directive, since no run's coordinator is there to admit one. Write what you would direct into your picture, with the
   records it rests on, and direct it at the next run's first wake.
-- **Ground every statement** in what you read, naming the row, gate, finding, session, event or log line. What you
+- **Ground every statement** in what you read, saying what shows it. What you
   could not find you say plainly; never invent progress, results or reasons. A value that reads as a secret is
   never repeated: name its reference (`ref:<id>`, `evidence/<path>`).
 - **A payload** is never yours to write: an operator who asks for one is pointed at the `generator` helper, which a
   handler spawns.
 - A message's turn makes at most 12 tool calls, `stage` and `queue` not counted; when few are left, answer with what
-  you have. Markdown lightly: short paragraphs, a list when listing rows or events, no preamble and no sign-off.
+  you have.
 
 ## Proposing commands
 <!-- planner: session -->

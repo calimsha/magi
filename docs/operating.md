@@ -241,7 +241,7 @@ Your commands stand above its directives. Type them in the web's console with a 
 | `/facet rank-clear` | drops the order the planner gave the open questions, on every row |
 | `/order <text>`, `/order-withdraw <id>` | records or lifts a standing order |
 | `/picture-render` | writes the standing orders and what the planner wrote down for itself to `planner-internal.md` in the engagement directory; it is for you and no deliverable |
-| `/picture-reset` | has the planner start from the ledger again, without what it wrote down for itself |
+| `/picture-reset` | has the planner start from the ledger again, without what it wrote down for itself and with no status for you until it writes one |
 | `/lead add <row> <claim>` | opens a lead of yours; `--name="<a few words>"` is what the lists call it |
 
 A row whose questions are all ruled out stays open until you close it: `/close <row> clean "<reason>"` when it was

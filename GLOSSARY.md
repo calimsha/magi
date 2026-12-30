@@ -902,6 +902,10 @@ A restriction the planner attaches to a stage or a steer, with the source it com
 **Picture**:
 The planner's own summary of the engagement, which it rewrites as it goes and reads again in a fresh session.
 
+**Planner's status**:
+What the planner tells the operator of the run in plain words: where it stands, what comes next, why, and what holds it up.
+_Avoid_: picture (the planner writes that for itself)
+
 **Interrupt**:
 A word that stops the turn a handler is in: the operator's `/steer!`, `/handback` and `/retire`, or the planner's directives of the same effect.
 

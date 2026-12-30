@@ -70,7 +70,7 @@ The snapshot is two documents, the state and the map. The map holds the hosts an
 | `handlers` | per row, the handler's status, its session, its stage in course and its last hand-back |
 | `stages` | per row, the next stage that no session has started ([`stages.md`](stages.md#where-a-stage-comes-from)) |
 | `target_memory` | what the coordinator must remember of a target and nothing else in the ledger tells ([ADR-0037](../adr/0037-a-rows-next-stage-is-one-ledger-entry.md)) |
-| `queue`, `facet_rank`, `picture`, `picture_reset`, `orders` | what the planner directs: the rows to start first, the order of the facets, its picture of the engagement and the position of the picture's last reset; the standing orders, one read from the brief with the source `brief` (its sentence and the lines over it that it uses stay in the event) |
+| `queue`, `facet_rank`, `picture`, `planner_status`, `picture_reset`, `orders` | what the planner directs: the rows to start first, the order of the facets, its picture of the engagement, what it last told the operator of the run and the position of the picture's last reset; the standing orders, one read from the brief with the source `brief` (its sentence and the lines over it that it uses stay in the event) |
 | `goals`, `goals_met`, `finish`, `stop` | the goals, the declarations that one is met, the operator's finish and why the run stops |
 | `gates` | the gates not yet closed ([`gates.md`](gates.md)) |
 | `findings`, `drafts`, `deliverable_reviews`, `report_text` | findings and leads, the versions of each draft, the reviews of documents and the text of the executive summary |

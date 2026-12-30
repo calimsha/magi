@@ -43,7 +43,7 @@ from .knobs import KNOBS
 from .modes import DeadEndClaims, Mode, Owner, Pair, Work
 from .refusal import Refused
 
-SCHEMA_VERSION = 112
+SCHEMA_VERSION = 113
 SCHEMA_FLOOR = 110             # the oldest schema this MAGI opens
 LOCK_WAIT_S = 30.0             # how long a connection waits for another's lock on the file before it raises
 # the most events one bounded read of the log returns: its reader keeps a cursor and asks again after a full
@@ -766,6 +766,8 @@ SECTIONS: dict[str, _Section] = {
         "rows": OPT_LIST.of(M.Some[M.Filled]), "source": OPT_NAME, "lifted": OPT_TEXT}, sparse=True, layer=TERMS),
     "picture": _Section("picture", None, {
         "text": NAME, "ts": TEXT}, sparse=True, rewrite=True, one=True, layer=KNOWLEDGE),
+    "planner_status": _Section("planner_status", None, {
+        "where": TEXT.at("where_"), "next": TEXT, "why": OPT_NAME, "holds": OPT_NAME, "ts": TEXT}, sparse=True, rewrite=True, one=True, layer=KNOWLEDGE),
     "picture_reset": _Section("picture_reset", None, {
         "after_seq": POS}, sparse=True, rewrite=True, one=True, layer=KNOWLEDGE),
     "finish": _Section("finish", None, {
@@ -1048,10 +1050,16 @@ def _decode(r: Any, columns: Columns) -> dict:
     return out
 
 
+def _has(conn: sqlite3.Connection, table: str) -> bool:
+    """Whether the ledger holds `table`. A read-only open adds none, so a ledger of an older schema can lack one, which
+    then reads empty."""
+    return conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)).fetchone() is not None
+
+
 def _read(conn: sqlite3.Connection, s: _Section, observed: bool = False) -> list[dict]:
-    # a read-only open adds no table: a ledger of schema 110 lacks `goal_results`
-    kept = [ch for ch in s.children if (observed or not ch.observed)
-            and conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (ch.table,)).fetchone()]
+    if not _has(conn, s.table):
+        return []
+    kept = [ch for ch in s.children if (observed or not ch.observed) and _has(conn, ch.table)]
     kids: dict[str, dict[Any, list]] = {}
     for ch in kept:
         by = kids[ch.field] = {}

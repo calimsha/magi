@@ -331,7 +331,8 @@ def _turn(st: dict, rnd: random.Random, i: int) -> Iterator[Recorded]:
             "session_id": f"plan{i % 3}", "binding": rnd.choice(BINDINGS), "records": rnd.randrange(5),
             "started_at": max(0, seen - rnd.randrange(4))}
     if rnd.random() < 0.5:
-        yield {"kind": "picture.set", "text": f"picture {i}", "started_at": seen}, "planner"
+        told = {"status": {"where": f"step {i}", "next": f"step {i + 1}"}} if rnd.random() < 0.5 else {}
+        yield {"kind": "picture.set", "text": f"picture {i}", "started_at": seen, **told}, "planner"
     yield turn, None
 
 

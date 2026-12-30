@@ -1,5 +1,5 @@
-"""What carries over from one planner session to the next: the standing orders and the planner's picture. Both are
-ledger events, and no file holds either.
+"""What carries over from one planner session to the next: the standing orders, the planner's picture and its status for
+the operator. All are ledger events, and no file holds any.
 
 A standing order is a restriction meant to last, the operator's or the planner's, for the engagement or for the rows it
 names. It binds the planner's directives and the worker sessions of those rows until the operator withdraws it. The
@@ -9,7 +9,8 @@ no gate, approves nothing and changes no scope.
 
 A limit is a restriction that a steer or a stage of the planner's carries, one sentence under the source it comes from,
 and that source must resolve. The picture is the planner's reading of the engagement in one prose text, which each new
-one replaces whole; the log keeps every version, and the operator can empty it."""
+one replaces whole; the log keeps every version, and the operator can empty it. The status is what it tells the operator
+of the run in plain words, written with a picture; it stands until a later picture brings another."""
 from __future__ import annotations
 
 import re
@@ -129,6 +130,12 @@ def limit_lines(limits: Iterable[Mapping[str, Any]]) -> list[str]:
 def picture(st: Mapping[str, Any]) -> dict | None:
     """The planner's picture, its `text` and its `ts`."""
     return next(iter(st.get("picture") or ()), None)
+
+
+def status(st: Mapping[str, Any]) -> dict | None:
+    """What the planner last told the operator of the run: `where` it is, what comes `next`, and where given `why` and
+    what `holds` it up, with its `ts`."""
+    return next(iter(st.get("planner_status") or ()), None)
 
 
 def pictures(store: EventStore, upto: int) -> list[dict]:

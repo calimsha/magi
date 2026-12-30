@@ -1,5 +1,5 @@
-"""The planner's records (`state/standing.py`): its turns, its picture, the standing orders, and the messages
-the operator writes to it.
+"""The planner's records (`state/standing.py`): its turns, its picture and its status for the operator, the standing
+orders, and the messages the operator writes to it.
 
 A turn's record changes nothing but the queue, which it may lapse; the newest turn is read from the log. A
 turn that started before the operator reset the picture keeps no session and records no picture, so the reset
@@ -46,9 +46,11 @@ def _planner_turn(st, mp, ev: M.PlannerTurn, ts: str) -> str:
             f"{ev.tool_calls} call(s), {ev.directives} directive(s)" + QU.turned(st, ev.started_at))
 
 
-@fold("picture.set", picture=WHOLE)
+@fold("picture.set", picture=WHOLE, planner_status=WHOLE)
 def _picture(st, mp, ev: M.PictureSet, ts: str) -> str:
     st["picture"] = [{"text": ev.text, "ts": ts}]
+    if ev.status is not None:
+        st["planner_status"] = [{**ev.status.model_dump(exclude_none=True), "ts": ts}]
     return f"the planner's picture rewritten ({len(ev.text)} characters)"
 
 
@@ -136,8 +138,9 @@ PR.table(MESSAGES, reads=(), kinds=("message",), version=1,
          tables=(("p_messages", "id"),), rows=_messages_rows, update=_messages_update, view=Messages)
 
 
-@fold("picture.reset", picture=WHOLE, picture_reset=WHOLE)
+@fold("picture.reset", picture=WHOLE, planner_status=WHOLE, picture_reset=WHOLE)
 def _reset(st, mp, ev: M.PictureReset, ts: str) -> str:
     st.pop("picture", None)
+    st.pop("planner_status", None)
     st["picture_reset"] = [{"after_seq": st["last_seq"]}]
     return "the planner's picture reset: its next turn is a fresh session"

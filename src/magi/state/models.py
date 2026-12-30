@@ -165,6 +165,7 @@ LIMIT_TEXT_MAX = 300                          # a limit's sentence
 # denied gate of the row by its step; `standing.limit_refusal` holds the name to what exists
 LIMIT_SOURCE_RE = r"^(?:O-[1-9][0-9]*|§[0-9]+[a-z]?|roe\.[A-Za-z0-9_.-]+|scope|gate:.+)$"
 PICTURE_MAX = 8000                            # the planner's picture's characters
+STATUS_LINE_MAX, STATUS_TEXT_MAX = 140, 300   # a line and a sentence of the planner's status for the operator
 QUEUE_MAX = 20                                # the rows one planner queue names (`coverage.queue`)
 # Whose doing an ending is: `provider` the model's service, `runner` the agent process, its transport or its stored
 # session, `harness` its sizing, direction, refusal or restart (`runtime/ending.py::cause_of`)
@@ -1910,11 +1911,26 @@ class OrderWithdraw(_Ev):
     id: str = Field(min_length=1)
 
 
+class PlannerStatus(BaseModel):
+    """Where the run stands, as the planner tells the operator, each text on one line."""
+    model_config = ConfigDict(extra="forbid")
+    where: str = Field(min_length=1, max_length=STATUS_LINE_MAX, description="how far the run is, in one line")
+    next: str = Field(min_length=1, max_length=STATUS_LINE_MAX, description="what comes next, in one line")
+    why: str | None = Field(default=None, min_length=1, max_length=STATUS_TEXT_MAX, description="why this comes next, in a sentence")
+    holds: str | None = Field(default=None, min_length=1, max_length=STATUS_TEXT_MAX, description="what holds it up, in a sentence")
+
+    @field_validator("*", mode="before")
+    @classmethod
+    def _spacing(cls, v: Any) -> Any:
+        return _spaced(v)
+
+
 class PictureSet(_Ev):
-    """The planner's picture, which replaces the one before whole. One whose turn started (`started_at`) before a reset is
-    refused."""
+    """The planner's picture, which replaces the one before whole, and with `status` what it tells the operator of the
+    run; without one the status before it stands. One whose turn started (`started_at`) before a reset is refused."""
     kind: Literal["picture.set"] = "picture.set"
     text: str = Field(min_length=1, max_length=PICTURE_MAX)
+    status: PlannerStatus | None = Field(default=None, exclude_if=lambda v: v is None)
     started_at: int = Field(ge=0)
 
 
@@ -2784,7 +2800,7 @@ def parse_recorded(row: dict) -> Any:
 
 # The version this MAGI writes on each event: a new kind, field or value and a changed shape bump it, and an event above
 # it is refused on read
-EVENT_VERSION = 165
+EVENT_VERSION = 166
 # The oldest version this MAGI reads: a ledger with an event below it is refused at open, so no model or fold keeps a
 # shape that only an older one recorded (ADR-0006)
 EVENT_FLOOR = 156

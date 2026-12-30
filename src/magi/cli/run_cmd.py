@@ -15,6 +15,7 @@ from magi.engagement.loader import EngagementError
 from magi.state import EventStore, Refused
 from magi.state import receipts as RC
 from magi.state import requests as RQ
+from magi.state import standing as SD
 from magi.state.tracks import host_of
 from magi.state.views import viewed
 
@@ -144,13 +145,15 @@ def run(dir: Path | None = DirOpt, eng: str | None = EngOpt,
 
 
 def status(dir: Path | None = DirOpt, eng: str | None = EngOpt) -> None:
-    """Brief (the run's phase and the goals among it) + sessions + usage for an engagement, the phase and the live
-    workers of a running coordinator, and the requests not yet settled and the open gates with their standing
+    """What the planner last told of the run, then the brief (the run's phase and the goals among it) + sessions + usage
+    for an engagement, the phase and the live workers of a running coordinator, and the requests not yet settled and the open gates with their standing
     (`coordinator.gates.standing`)."""
     from magi.engagement.layout import coordinator_status, worker_lines
     from magi.runtime.ending import limiter_tag
     d = eng_dir(dir, eng)
     s = EventStore(d, readonly=True)
+    if (told := SD.status(s.state)) is not None:
+        typer.echo(f"PLANNER ({told['ts']}): {told['where']}\n  next: {told['next']}")
     typer.echo(viewed(s, "brief"))
     sess = s.runs.sessions()
     if sess:

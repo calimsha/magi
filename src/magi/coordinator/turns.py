@@ -213,13 +213,16 @@ def _positions(store: EventStore, said: Sequence[Mapping[str, Any]]) -> dict[str
 
 
 def _memory(st: Mapping[str, Any]) -> list[FR.Part]:
-    """What a fresh session reads of the active standing orders and of the planner's own picture."""
+    """What a fresh session reads of the active standing orders, of the planner's own picture and of its status."""
     parts = []
     if orders := SD.active(st):
         parts.append((ORDERS_HEAD, on_lines(SD.order_line(o) for o in orders)))
     if (pic := SD.picture(st)) is not None:
         parts.append((f"YOUR PICTURE (your own earlier reading, written {pic['ts']}: check it against the ledger)",
                       pic["text"]))
+    if (told := SD.status(st)) is not None:
+        parts.append((f"YOUR STATUS (what the operator reads of the run, written {told['ts']})",
+                      on_lines(f"{k}: {told[k]}" for k in M.PlannerStatus.model_fields if told.get(k))))
     return parts
 
 
@@ -277,7 +280,7 @@ def _hooks(store: EventStore, eff: Effective, came: _Came, log: Log, said: Answe
     def directed(ctx: WorkerContext, name: str, args: dict[str, Any]) -> str:
         if name == PICTURE:
             ctx.live()
-            store.apply(M.PictureSet(text=args["text"], started_at=started_at), actor=DR.ACTOR)
+            store.apply(M.PictureSet(text=args["text"], status=args.get("status"), started_at=started_at), actor=DR.ACTOR)
             said.picture = True
             return KEPT
         if name == CLASSIFY:

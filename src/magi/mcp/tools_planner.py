@@ -505,16 +505,27 @@ class PlannerTools(Bodies):
         return self._directed("promote", assets=_promotion_keys(assets), reason=reason)
 
     def picture(self, text: Annotated[str, Field(min_length=1, description=(
-            "your picture, whole: what of your reading of the engagement the ledger's records do not hold"))]) -> str:
+            "your picture, whole: what of your reading of the engagement the ledger's records do not hold"))],
+                status: Annotated[M.PlannerStatus | None, Field(description=(
+            "where the run stands, for the operator, worded as your role file says under \"How you write to the "
+            "operator\"; left out, the one before stands"))] = None) -> str:
         """Replace your picture whole. It is recorded at once, a later call replaces it, and a fresh session of yours
         reads it before the ledger's digest. On an engagement that
-        gates secrets a value that reads as a secret is redacted, and the result says how many were. Refused past
-        8,000 characters, the redacted text counted."""
-        text, n = SD.redacted(text, self.st.secret_gated())
+        gates secrets a value that reads as a secret is redacted, in the status too, and the result says how many were.
+        Refused past 8,000 characters, the redacted text counted."""
+        gated = self.st.secret_gated()
+        text, n = SD.redacted(text, gated)
         if len(text) > M.PICTURE_MAX:
             raise ToolRefused(f"the picture is {len(text)} characters as it is recorded, past {M.PICTURE_MAX}: "
                               "shorten it")
-        kept = self._directed("picture", text=text)
+        if status is not None:
+            told = {k: SD.redacted(v, gated) for k, v in status if v}
+            n += sum(hidden for _, hidden in told.values())
+            try:
+                status = M.PlannerStatus(**{k: v for k, (v, _) in told.items()})
+            except ValueError:
+                raise ToolRefused("a text of the status is past its bound once its secrets are redacted: shorten it") from None
+        kept = self._directed("picture", text=text, status=status)
         return kept + (f"; {n} value(s) that read as a secret redacted" if n else "")
 
     def classify(self, message: Annotated[str, Field(min_length=1, max_length=64, description=(
