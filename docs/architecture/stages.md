@@ -148,12 +148,12 @@ When a hand-back states a coverage verdict, such as `clean`, the ledger does not
 
 ## A row left with no plan
 
-A hand-back may end a stage and name no next one, without a verdict. The row then takes whatever its order gives next: a CVE stage or a stage for open facets, for example, or, when nothing else applies, its own stage again. It does the last once in a row. The next hand-back that leaves nothing to do ends the row's work.
+A hand-back may end a stage and name no next one, without a verdict. The row then takes whatever its order gives next: a CVE stage or a stage for open facets, for example, or, when nothing else applies, its own stage again. It does the last once in a row. The next hand-back that leaves nothing to do ends the row's work. A row that has only work waiting for a dead end's condition left has ended already and does not repeat its stage.
 
 The work of a row is ended mainly in one of these cases, read from the ledger each time:
 
 - it carries a verdict;
-- no facet that blocks its close is left open, and those an attempt can close are closed or ruled out, none of them achieved;
+- no facet that blocks its close is left open, and those an attempt can close are closed, ruled out or dormant, with something of the row waiting for a dead end's condition or none of them achieved;
 - too many hand-backs in a row left it with no plan.
 
 It is not ended as long as a CVE stage or an open facet is still owed, a question is unanswered, or the hand-back is waiting. A row whose work is ended closes in the same pass if nothing else holds it, and that needs no session. The verdict review, owed records, a gate or an unread steer that is not the planner's would hold it. It closes under the verdict it carries, or as `exhausted_transient` when it was worked and has none.
@@ -194,9 +194,11 @@ A handler that asks for a gate waits a few seconds in the same call, since many 
 
 A handler that cannot go on for a reason only the operator can remove hands back with `blocked_on`. The ledger opens the ask in the same write: a `choice` ask when the hand-back offers choices, else an `access` gate. The row is not held. It can still run a stage the hand-back named, a CVE stage or its open facets; it only does not repeat the same stage, and it does not close, until the answer is there. The answer reaches the row's next session.
 
+An access is anything a step needs that the run does not hold, such as an account, a token, a route or a build of a program. It is asked for only where somebody is still to answer. Where the gate policy denies such asks, as on a lab, or the operator already answered this one with `not provided`, the hand-back is refused. The session then records what needs the access as a [dead end with a condition](#dead-ends), and hands back with the work that does without it or with its verdict. The row goes on with its open facets, or closes when only such dead ends are left, and it reopens when a record meets the condition. The same access asked for in other words is a new question to the operator.
+
 A scout has no stage to go back to, so its `blocked_on` holds the row behind a `target-block` ask. On the row of a range, a domain or a list, a scout may instead name the one host that refuses it. That host and its group are then closed, and the row goes on.
 
-*In the code:* `state/fold/gates.py`, `state/gate_ask.py` (`blocked_ask`), `coordinator/owed.py` (`_Row.answer`), `coordinator/gate_kinds.py` (`target_block_gate`), `coordinator/seeding.py`.
+*In the code:* `mcp/handback.py` (`_access_refusal`), `state/fold/gates.py`, `state/gate_ask.py` (`blocked_ask`, `not_provided`), `coordinator/owed.py` (`_Row.answer`), `coordinator/gate_kinds.py` (`target_block_gate`), `coordinator/seeding.py`.
 
 ## A hand-back that waits for a test account, a session, a port or a decision
 

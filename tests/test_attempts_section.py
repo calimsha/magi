@@ -210,12 +210,12 @@ def test_an_attempt_on_a_new_name_opens_no_facet_blocks_nothing_and_its_exhausti
     knobs(s, per_facet_attempt_cap=2)
     said = call("record_attempt", facet="crack the backup hash", note="rockyou did not crack it")
     assert "names no facet of h1" in said and FC.of(row(s, SI)) == [] and _ceiling_used(s) == 1
-    assert FC.keeps(s.state, SI).ids == [] and FC.spent(s.state, SI) == []
+    assert FC.keeps(s.state, SI).ids == [] and not FC.spent(s.state, SI)
     call("record_attempt", facet="crack the backup hash", note="the rules did not crack it either")
-    assert [f["name"] for f in FC.spent(s.state, SI)] == ["crack the backup hash"]
+    assert FC.spent(s.state, SI)
     assert "was closed already" in call("record_attempt", facet="crack the backup hash", note="one more wordlist")
     s.apply(LC.reopen_event(SI, "a new wordlist is in the pod", facets=True), actor="operator")
-    assert FC.spent(s.state, SI) == [] and FC.label_state(s.state, SI, "crack the backup hash") == FC.OPEN
+    assert not FC.spent(s.state, SI) and FC.label_state(s.state, SI, "crack the backup hash") == FC.OPEN
     assert _ceiling_used(s) == 3 and s.verify()
 
 

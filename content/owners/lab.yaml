@@ -32,5 +32,5 @@ gate_policy:
   destructive: block
   checkpoint: block
   promote: deny              # the planner's ask that inventory assets become targets: a lab admits by the map; ctf approves it as every kind
-  access: deny               # an access to the target a hand-back is blocked on, in every mode: the target's to yield, so a lead
+  access: deny               # an access to the target, in every mode: the target's to yield, so a hand-back blocked on one is refused and what needs it is a dead end with `unless`
   pipeline: block            # that a check for default logins run on one seed: the operator's word per seed, in every mode (roe.auto_approve may not name it)

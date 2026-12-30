@@ -197,7 +197,8 @@ def test_a_session_that_never_hands_back_is_nudged_with_its_wait_and_ends_waitin
             assert all(GA.asked_first(gate) in p for p in session.prompts[1:])
 
 
-@pytest.mark.parametrize("wrote", [{"coverage_verdict": "clean"}, {"blocked_on": "an account of the portal"}, NEXT,
+@pytest.mark.parametrize("wrote", [{"coverage_verdict": "clean"}, {"blocked_on": "which portal first?", "choices": [
+    {"label": "the public one", "effect": "go on"}, {"label": "neither", "effect": "set aside"}]}, NEXT,
                                    {**WAITS, "guardrail_blocked": True}])
 def test_a_hand_back_waits_only_when_it_says_so_and_the_ledger_takes_the_wait_the_tool_took(tmp_path, wrote):
     """What the session wrote is all that makes its row wait. One that reports a refusal beside the wait is recorded

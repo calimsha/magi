@@ -213,8 +213,11 @@ def not_tested(store: EventStore, st: dict, mp: Mapping) -> NotTested:
                 for n in RW.names_of(r["scope_item"])}
     looked = {p.si: p.host for p in picks if p.state not in PK.UNSEEN or _closed(store, p.si)}
     groups, alone, bare = _groups(store, st, mp, seeds, verdicts, looked.values()) if seeds else ((), 0, 0)
-    return NotTested(tuple(_host(read, mp, si, rows[si], mapped[si], _runs(st, si)) for si in rows), _looked(picks, looked),
-                     tuple(Question(p.host, PK.seen(d), q, (p.id, f"on {p.si}", d["id"])) for p in picks for d in p.asks for q in d["unless"]),
+    asks = [Question(p.host, PK.seen(d), q, (p.id, f"on {p.si}", d["id"])) for p in picks for d in p.asks for q in d["unless"]]
+    waited = PK.waits(store.log)            # a target's dead end asks the client only where it says that it waits for him
+    asks += [Question(TR.host_of(d["target"]), PK.seen(d), q, (f"on {d['target']}", d["id"])) for d in st["dead_ends"]
+             if waited.get(d["id"]) == PK.CLIENT and DE.conditional(d) and not TR.hostless(st, d["target"]) for q in d["unless"]]
+    return NotTested(tuple(_host(read, mp, si, rows[si], mapped[si], _runs(st, si)) for si in rows), _looked(picks, looked), tuple(asks),
                      tuple(CT.untested(st, store.projected(CVES))), _seeds(store, read, mp, seeds, verdicts), groups, alone, bare, (picked, others))
 
 

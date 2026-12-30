@@ -1,5 +1,5 @@
 """The joins across the ledger (`chain`), a line per target (`seed_summary`), a repository's audit surfaces (`surfaces`)
-and what the planner's session reads of the rows (`reading`, `open_facets`).
+and what the planner's session reads of the rows (`reading`, `open_facets`) and of the dead ends that wait (`conditions`).
 
 With `planner=True`, `chain` names what a worker's text is about in place of the text (`neutral`). It shows two such
 texts whole: what the scouts read of a list or a range, and the preconditions of accepted findings. A credential's
@@ -22,6 +22,7 @@ from magi.redaction import looks_like_secret
 from .. import access as AC
 from .. import capability as CP
 from .. import chain_links as CL
+from .. import dead_ends as DE
 from .. import directory as D
 from .. import environment as EN
 from .. import facets as FC
@@ -779,6 +780,14 @@ def reading(st: dict, mp: Mapping, history: GT.History, gained: Mapping[str, Seq
     if len(gained) > READING_ROWS:
         out.append(f"(+{len(gained) - READING_ROWS} more rows: spawn-brief <row> reads each)")
     return on_lines(out)
+
+
+def conditions(st: dict, most: int = PLANNER_ROWS) -> str:
+    """The dead ends that wait for a condition, the newest `most`, each with its row and its numbered conditions."""
+    waiting = [d for d in reversed(st["dead_ends"]) if DE.conditional(d)]
+    more = [f"  (+{len(waiting) - most} older: spawn-brief <row> lists a row's)"] if len(waiting) > most else []
+    return on_lines([*(f"  {d['target']}: {short_name(d['objective'], d.get('name'))!r}, {DE.waiting_words([d])}"
+                       for d in waiting[:most]), *more])
 
 
 def open_facets(st: dict, mp: Mapping, *, planner: bool, most: int = 40) -> str:

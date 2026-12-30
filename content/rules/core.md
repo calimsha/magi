@@ -68,7 +68,7 @@ line at the top of your system prompt states it for this engagement.
 | `state-change-own` | a state change on a fixture of yours, its creation included (Fixtures and clean-up, below): ask with `gate_request(kind="state-change", fixture="fx-N", next_step=…)`, a list of ids when one action changes several, never with this kind; each fixture is one registered on your target and still owed. The engagement decides whether such a gate is approved and logged on its own or decided as any `state-change`: the `Gate policy:` line says which, and whether creating a fixture you cannot remove is decided apart |
 | `capability` | building an object with what an accepted finding proves: an access it gives or an action it lets you take, a right it lets you grant yourself included. The harness enforces it: name the finding where you register the object, `record_fixture(…, capability="F-n")`; while nobody has decided, the registration is refused and the gate opens for you (never request it). One decision per finding covers every target, and each object built with it is on record with its target. A denial is final: no gate asks again |
 | `account` | an application account you created and recorded with `record_cred` `test_account: true`: raised by the coordinator, never by you, and the account is out of use until it is approved. One recorded with its `fixture` takes the last decision on that fixture's state change at the coordinator's next pass: in use where it was approved, barred where it was denied; any other waits for this gate, whose approval is its use's too |
-| `access` | raised by your hand-back's `blocked_on` (§7), never by `gate_request`: an access to the target you lack. The target owner's policy decides it, whatever the mode; your target works on past it, and its next session reads the answer |
+| `access` | raised by your hand-back's `blocked_on` (§7), never by `gate_request`: an access to the target you lack. The target owner's policy decides it, whatever the mode: where the `Gate policy:` line denies it, the hand-back is refused and none is raised; else your target works on past it, and its next session reads the answer |
 | `account-exclusive` | asked by you when your test breaks while other rows use a test account of your host: `gate_request` says what the ask names and what an approval does |
 <!-- /roles -->
 
@@ -579,13 +579,17 @@ scope, gate approval, assignment or tools.
 <!-- roles: handler planner -->
 - A handler's hand-back carries its verdict and its next stage: `coverage_verdict` is `clean` / `exhausted_budget` /
   `exhausted_transient`;
-  `blocked_on` replaces the verdict when what stops the work is an access to the target you lack (a credential, an
-  account, a route); what is ours (a file, a fact, a decision) is `gate_request(kind="operator")`, whose
-  answer reaches your own session, and an approval is a gate (§2). The gate policy or the operator answers it, and
-  your target is not held: the stage `next_objective`/`next_stop_condition` name runs meanwhile, so name the work
-  that does without the access, and the next session is told the answer. Until then your own stage does not run
-  again and the target does not close. Not provided, the access is the target's to yield: what would open it is a
-  lead. When you hand back on a choice between courses only the operator can make, `blocked_on` is the question and
+  `blocked_on` replaces the verdict when what stops the work is an access to the target you lack (an account, a
+  token, a key, a route, a role in a cloud, a build of a program); what is ours (a file, a fact, a decision) is
+  `gate_request(kind="operator")`, whose answer reaches your own session, and an approval is a gate (§2). The
+  operator answers it, and your target is not held: the stage `next_objective`/`next_stop_condition` name runs
+  meanwhile, so name the work that does without the access, and the next session is told the answer. Until then your
+  own stage does not run again and the target does not close. Where the answer is already no, the hand-back is
+  refused: the gate policy denies `access`, or the operator answered `not provided`. Then record what needs the
+  access as a dead end with `unless` (§9; `waits: client` when the client alone can give it), and hand back with the
+  work that does without it or with your verdict. That dead end keeps nothing open: with nothing else left your target
+  closes, and it reopens when a record meets the condition, so no next stage waits for the access.
+  When you hand back on a choice between courses only the operator can make, `blocked_on` is the question and
   `choices` lists its two to six options, each `go on` (the next session is told the choice) or `set aside` (your
   target is set aside); `blocked_on` never asks to stop your target's work: with nothing left to do, hand back your
   verdict;
@@ -710,7 +714,8 @@ evidence files anyway. A file hash or commit id you cite is fine when its line n
 <!-- /row -->
 - A dead end answers a facet only by naming it: its `facets` lists the ids of your row's facets whose route it
   closes, a lead and a facet an attempt closes among them, and an id written in its text answers nothing.
-- A dead end that holds only while something stays unknown or out of reach says so. Record it with `unless`: each
+- A dead end that holds only while something stays unknown or out of reach, an access nobody gives you among them
+  (§7), says so. Record it with `unless`: each
   condition under which the claim falls as one short sentence ("the signing key disclosed"), with the `facet` it
   closes and the `severity` a finding of its objective would have; `why` still names the regions you did not test.
   Such a dead end settles nothing. The brief lists it as closed unless its conditions, never as exhausted; its facet

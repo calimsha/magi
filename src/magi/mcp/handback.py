@@ -20,6 +20,7 @@ from pydantic import Field
 from magi.addresses import host_of
 from magi.state import facets as FC
 from magi.state import fixtures as FX
+from magi.state import gate_ask as GA
 from magi.state import gates as GT
 from magi.state import leases as LS
 from magi.state import obligations as OB
@@ -92,7 +93,8 @@ _HANDLER_SLOTS = (
         "verdict is carried once each is closed or ruled out.")),
     Slot("blocked_on", str | None, None, (
         f"The access to the target you lack, in at most {BLOCKED_ON_MAX} characters (rules/core.md §7), or, with "
-        "`choices`, the question. It replaces coverage_verdict (never both)."), BLOCKED_ON_MAX),
+        "`choices`, the question. It replaces coverage_verdict (never both). An access is refused where the answer is "
+        "already no: the gate policy denies it, or the operator answered this one `not provided`."), BLOCKED_ON_MAX),
     Slot("choices", list[HandbackChoice] | None, None, (
         f"With blocked_on as the question, its {CHOICES_MIN} to {CHOICES_MAX} options (rules/core.md §7), each its "
         f"words (at most {CHOICE_MAX} characters) and its effect: `go on`, the stage that starts next is told the "
@@ -337,7 +339,7 @@ def _wait_refusal(store: EventStore, scope_item: str | None, wait: str,
     if scope_item is None or not LS.others(st, scope_item):
         return ("waiting_for=account waits for an account another row holds, and no test account of your host is "
                 "leased to another row: none will come free — nothing was handed back: name the account you need in "
-                "`blocked_on` instead (the operator is asked for it) and call handback again")
+                "`blocked_on` instead and call handback again")
     if (mine := len(LS.held(st, scope_item))) >= LS.PER_ROW:
         return (f"you hold {mine} test account(s), the limit for a row: no further one is leased to it — nothing was "
                 "handed back: work with those, or name what you need in `blocked_on` and call handback again")
@@ -358,10 +360,27 @@ def _session_wait_refusal(st: Mapping[str, Any], scope_item: str | None) -> str 
     return None
 
 
+def _access_refusal(store: EventStore, scope_item: str | None, blocked_on: str, no_access: bool) -> str | None:
+    """Why a hand-back on target `scope_item` cannot ask for the access `blocked_on`: the gate policy denies every such
+    ask (`no_access`), or the operator said no to this one. None when somebody is still to answer."""
+    if no_access:
+        said = "the gate policy of this engagement denies it"
+    elif scope_item and GA.not_provided(store, scope_item, blocked_on):
+        said = "the operator answered that it is not provided"
+    else:
+        return None
+    return (f"blocked_on asks for an access, and {said} — nothing was handed back: record what needs the access with "
+            "record_deadend, its `unless` saying what would bring it and its `facets` or `facet` what you worked "
+            "(rules/core.md §9), then call handback again without blocked_on: with the work that does without the "
+            "access as next_objective, or with your coverage_verdict when none is left")
+
+
 def record(role: str, given: Mapping[str, Any], store: EventStore, scope_item: str | None, *,
-           obligations: bool = True, waits_on: Mapping[str, list[str]] = MappingProxyType({})) -> dict[str, Any]:
+           obligations: bool = True, waits_on: Mapping[str, list[str]] = MappingProxyType({}),
+           no_access: bool = False) -> dict[str, Any]:
     """The hand-back that `given` makes for `role`: every field of its shape, normalised (`_NORMAL`), or a refusal.
-    With `obligations` False (a wrap-up turn) the records its row owes do not refuse it: the next brief has them."""
+    With `obligations` False (a wrap-up turn) the records its row owes do not refuse it: the next brief has them.
+    `no_access`: the gate policy denies a handler's ask for an access."""
     shape = SHAPES[role]
     rec: dict[str, Any] = {}
     for s in shape:
@@ -387,6 +406,9 @@ def record(role: str, given: Mapping[str, Any], store: EventStore, scope_item: s
         raise ToolRefused(f"blocked_on and coverage_verdict={rec['coverage_verdict']} exclude each other: a hand-back "
                           "blocked on an access states no verdict (the target stays open) — nothing was handed back: "
                           "keep the one that holds and call handback again")
+    if (role == "handler" and rec["blocked_on"] and not choices
+            and (why := _access_refusal(store, scope_item, rec["blocked_on"], no_access)) is not None):
+        raise ToolRefused(why)
     if rec.get("waiting_for"):
         if beside := [k for k in ("blocked_on", "coverage_verdict") if rec.get(k)]:
             raise ToolRefused(f"waiting_for and {' and '.join(beside)} exclude each other: a hand-back that waits for a "
@@ -470,7 +492,7 @@ def handback_tool(ctx: WorkerContext) -> Callable[..., str] | None:
     def handback(**given: Any) -> str:
         cut = _clip_given(shape, given, ctx.store, every=ctx.wrapping_up)
         rec = record(ctx.role, given, ctx.store, ctx.scope_item,
-                     obligations=not ctx.wrapping_up,
+                     obligations=not ctx.wrapping_up, no_access=ctx.no_access,
                      waits_on=ctx.waits_on_ports() if given.get("waiting_for") == "port" else ctx.waits_on())
         if ctx.settles and not (ctx.leads_asked or ctx.wrapping_up or rec.get("blocked_on")) and (
                 left := PK.unended(ctx.store.state, ctx.scope_item or "")):

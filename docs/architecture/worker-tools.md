@@ -423,6 +423,7 @@ A hand-back that is refused records nothing, and the session can call again. The
 
 - **It contradicts itself.** A coverage verdict, `blocked_on` and `waiting_for` exclude each other.
 - **It waits for nothing.** `waiting_for` is taken only when what it names can come: an account or a session that another row holds, a port the session was refused and another row still holds, or the decision of another row's gate.
+- **It asks for an access nobody gives.** The gate policy denies such an ask, or the operator answered this one with `not provided`. The refusal names the record that takes its place ([`stages.md`](stages.md#a-blocked-hand-back)).
 - **Its row owes records.** A handler settles them first ([`stages.md`](stages.md#owed-records)). A handler that is blocked, that waits, or whose model refused the work is let through.
 - **A text that carries a decision is too long.** A cut could lose a condition at its end, so the session shortens it. A summary and the notes are cut instead, and the reply says so.
 - **A text holds a secret**, on an engagement that gates secrets.

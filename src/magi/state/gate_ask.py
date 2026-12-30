@@ -498,6 +498,13 @@ def blocked_ask(si: str, blocked_on: str, choices: Iterable[Mapping[str, Any]] |
         "options": choice_options(choices)}
 
 
+def not_provided(store: EventStore, si: str, blocked_on: str) -> bool:
+    """Whether the operator's last answer to what row `si`'s hand-back blocked on the access `blocked_on` asks was no."""
+    step = blocked_ask(si, blocked_on)["next_step"]
+    said = [r for r in GT.recorded(store, lambda h: h.rulings(handler=si)) if r.gate["next_step"] == step]
+    return bool(said) and said[-1].status == "denied" and not said[-1].by_policy
+
+
 def accounts_ask(held: Mapping[str, Mapping[str, Any]], given: int) -> dict[str, Any]:
     """The run's question for accounts: `held` is each host's row with what it holds, `given` how many provided
     accounts the ledger holds. Its step is fixed, so asking again with another host is the same gate."""

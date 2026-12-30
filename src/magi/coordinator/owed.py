@@ -331,7 +331,8 @@ class _Row:
         elif (left := read.left_on.get(si)) and LN.removed(left, self._last_cleanup):    # a stage names its row's items
             why = "no item its cleanup stage removes is owed any more and no stage is due — its work is done"
         elif LC.state(self.row) != LC.REVISIT and FC.spent(st, si, read.mp):     # a revisit is owed its stage
-            why = "its facets are all closed with none achieved and no stage is due — its work is exhausted"
+            why = ("none of its facets is left to try, each closed or waiting for a dead end's condition, and no stage is "
+                   "due — its work is done")
         elif (n := self.row.get("unplanned", 0)) > P.RETRIES:
             why = f"{n} endings in a row left it no plan and the planner staged none — its work is exhausted"
         else:

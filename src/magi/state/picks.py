@@ -243,7 +243,7 @@ def of(st: Mapping, waited: Mapping[str, str], running: Collection[str] = ()) ->
 
 def _other(st: Mapping, waited: Mapping[str, str], f: Mapping, owes: bool, proof: dict | None) -> Pick:
     """How lead `f` of no picked host stands. No finding but one with a checked proof (`proof`) settles it, and what it
-    waits for is its target's to meet and no question for the client."""
+    waits for is its target's to meet, so it reads DORMANT (`not_tested` asks the client what its dead end says he gives)."""
     fid, si, host = f["id"], FC.owing(st, f) or "", f.get("affected") or f["scope_item"]
     p = Pick(si, fid, f, OPEN, at=f["scope_item"] if TR.host_of(f["scope_item"]) == host else host)      # a repository's surface
     if owes:

@@ -8,5 +8,5 @@ finding's entry point and prove it with the least intrusive request that shows t
 Record each live reproduction with record_finding giving that finding's root_cause and fix_site exactly and the page or
 route it went through in `affected`: the first is filed as that finding's instance on this target, each further one
 through another page as that instance's entry point, never a new finding. One whose preconditions need a login waits for
-a provided credential: with none provided, hand back with blocked_on naming it. One that does not reproduce: record what
+a provided credential: with none provided, it is an access you lack (`rules/core.md` §7). One that does not reproduce: record what
 was tried and why it is unreachable here.

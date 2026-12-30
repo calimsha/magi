@@ -90,17 +90,6 @@ def test_a_spent_row_with_no_stage_written_closes_and_the_unattended_run_ends(tm
     assert (row["state"], row["verdict"]) == ("covered", "exhausted_transient") and s.verify()
 
 
-def test_a_spent_row_reads_the_denial_of_the_access_it_is_blocked_on_before_it_closes(tmp_path):
-    """A spent row blocked on an access the lab's policy denies gets one more session, which reads the denial."""
-    d = lab(tmp_path)
-    blocked = handback("upload route dead", emit=[attempt_event(SI, "web-foothold", "structural")],
-                       blocked_on="a VPN account")
-    script, calls = handler_script(blocked, CLEAN)
-    assert run_to_end(d, FakeRuntime(script), wait_for_operator=False) == "done"
-    assert len(calls) == 2 and "Not provided" in calls[1]["extra"]
-    assert rows_of(d)[SI]["state"] == "covered" and EventStore(d).verify()
-
-
 def test_a_stage_the_planner_wrote_for_a_spent_row_runs(tmp_path):
     d = lab(tmp_path)
     with EventStore(d) as s:
