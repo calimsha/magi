@@ -140,9 +140,9 @@ class RequestTools(Bodies):
         scope holds it, or it is an address `check_destination` passed because a name of the scope leads to it."""
         scope = self.ctx.scope
         self.ctx.check_destination(place)
-        key = address_key(place)
-        if scope.holds(place) or key is not None and scope.classify(place) == "unknown" and not (
-                implicit(key, network(key)) or scope.is_self(key)):
+        net = network(key := address_key(place) or "")
+        if scope.holds(place) or net is not None and scope.classify(place) == "unknown" and not (
+                implicit(key, net) or scope.is_self(key) or scope.nobodys(net)):
             return
         raise ToolRefused(f"{place} is no host of the scope, which a command may reach and a request may not: name one a scope "
                           "entry or an operator's allow covers")

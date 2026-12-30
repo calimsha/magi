@@ -43,7 +43,7 @@ from magi.mcp.worker import WorkerContext
 from magi.state import EventStore
 from magi.state import gates as GT
 
-NEW, NAME = "203.0.113.9", "www.partner.com"          # hosts no term names
+NEW, NAME = "198.18.0.9", "www.partner.com"          # hosts no term names
 OUT, OUT_NAME = "10.9.9.9", "db.offscope.com"         # excluded, the name by its domain
 LINK = "169.254.169.254"
 APP = "app.lab.htb"                                   # a name in scope the pod resolves to the row's address
@@ -147,11 +147,11 @@ def test_s1_a_call_is_decided_by_the_terms_the_ledger_holds_at_that_call(make):
                              ("set", {"key": "scope.unknown_hosts", "value": "allow"}, True),
                              ("scope add", {"section": "out", **entry}, False),
                              ("scope remove", {"section": "out", **entry}, True),
-                             ("scope rule", {"action": "deny", "host": "203.0.113.0/24"}, False),
-                             ("scope remove", {"section": "out", "entry": "203.0.113.0/24"}, False),
-                             ("scope rule", {"action": "remove", "host": "203.0.113.0/24"}, True),
+                             ("scope rule", {"action": "deny", "host": "198.18.0.0/24"}, False),
+                             ("scope remove", {"section": "out", "entry": "198.18.0.0/24"}, False),
+                             ("scope rule", {"action": "remove", "host": "198.18.0.0/24"}, True),
                              ("set", {"key": "scope.unknown_hosts", "value": "refuse"}, False),
-                             ("scope rule", {"action": "allow", "host": "203.0.113.0/24"}, True)):
+                             ("scope rule", {"action": "allow", "host": "198.18.0.0/24"}, True)):
         operator(rig.d, word, **args)
         ran, started = len(rig.pod.ran), len(rig.desk.jobs)
         assert is_refused(handler("exec", command=f"curl -s http://{NEW}/")) is not runs, (word, args)
@@ -171,7 +171,7 @@ def test_s1_a_target_the_scope_order_holds_back_is_refused_to_its_source_until_t
     (tmp_path / "pod").mkdir()
     pod = LinePod(tmp_path / "pod")
     pod.dns = net.dns
-    lines = (f"curl -s https://{SO.LIVE_HOST}/", f"nc {NEW} 443", "nmap -p 443 203.0.113.0/24",
+    lines = (f"curl -s https://{SO.LIVE_HOST}/", f"nc {NEW} 443", "nmap -p 443 198.18.0.0/24",
              f"git commit -m 'Reviewed {SO.LIVE_HOST} earlier'", f'H={SO.LIVE_HOST}; curl -s -H "Host: $H" http://127.0.0.1/',
              f"curl -s --resolve {SO.LIVE_HOST}:443:127.0.0.1 https://{SO.LIVE_HOST}/",
              f"printf 'Host: {SO.LIVE_HOST}' | nc 127.0.0.1 80")
@@ -276,6 +276,52 @@ def test_s1_a_destination_is_a_contact_a_mention_or_aside_by_where_it_stands(mak
     call = rig.session()
     assert runs(line.format(APP)) is aside and not runs(f"nc {APP} 80")
     assert rig.gates() == []
+
+
+EXAMPLE = "192.0.2.10"                                # an address examples are written with
+FETCHED = "TARGET = 'http://{}/'  # usage: poc.py http://{}/\n"
+
+
+@pytest.mark.security
+@pytest.mark.parametrize("policy", ["gate", "refuse"])
+def test_s1_an_address_of_the_documentation_ranges_is_no_destination_until_the_engagement_holds_it(make, policy):
+    """S1: published code whose examples name such an address is written and run unasked and unnoted. Once an entry, a rule or
+    a record of a host holds the address or a part of the range, it is decided as any other."""
+    rig = make(scope={**SCOPE, "unknown_hosts": policy})
+    call = rig.session()
+    text = FETCHED.format(EXAMPLE, "[2001:db8::7]")
+    for tool, args in (("write_file", {"path": "poc.py", "content": text}), ("exec", {"command": "python3 poc.py"}),
+                       ("exec", {"command": "nmap 203.0.113.0/24"}), ("exec", {"command": "nc 3fff::1 80"}),
+                       ("exec", {"command": f"git commit -m 'Tried {EXAMPLE}'"})):
+        assert not is_refused(said := call(tool, **args)) and "NOTE" not in said, (args, said)
+    assert is_refused(call("exec", command="nmap 192.0.0.0/22")) and is_refused(call("exec", command="curl http://example.com/"))
+    held = {"a mapped host": {"kind": "map.upsert_host", "host": EXAMPLE},
+            "an address of a mapped host": {"kind": "map.upsert_host", "host": SI, "facts": [f"ip={EXAMPLE}"]},
+            "an address of the inventory": {"kind": "inventory.upsert", "asset": EXAMPLE},
+            "what a listed name resolves to": {"kind": "inventory.upsert", "asset": "dev.acme.com", "resolves_to": [EXAMPLE]}}
+    for how, event in held.items():
+        rig = make(scope={**SCOPE, "unknown_hosts": policy})
+        call = rig.session()
+        assert not is_refused(call("exec", command=f"nc {EXAMPLE} 80"))
+        rig.store.apply(event, actor="coordinator")
+        for host in (EXAMPLE, "192.0.2.0/28"):
+            assert is_refused(call("exec", command=f"nmap {host}")), (how, host)
+        assert not is_refused(call("exec", command="nc 192.0.2.99 80")), how
+    operator(rig.d, "scope rule", action="allow", host="198.51.100.7")
+    assert not is_refused(call("exec", command="nc 198.51.100.7 80")) and is_refused(call("exec", command="nmap 198.51.100.0/24"))
+
+
+@pytest.mark.security
+def test_s2_an_excluded_address_of_the_documentation_ranges_is_refused_however_it_is_excluded(make):
+    """S2: by an entry and by the operator's deny, as a contact, a mention, a part of a range and in another encoding."""
+    rig = make(scope={**SCOPE, "out": [*SCOPE["out"], {"kind": "cidr", "value": "192.0.2.8/29"}], "unknown_hosts": "allow"})
+    call = rig.session()
+    operator(rig.d, "scope rule", action="deny", host="2001:db8:9::/48")
+    for line in (f"nc {EXAMPLE} 80", "nmap 192.0.2.0/24", f"git commit -m 'Tried {EXAMPLE}'", "curl http://3221225994/",
+                 "nmap -6 2001:db8:9::1", "nmap -6 2001:db8::/32"):
+        assert is_refused(call("exec", command=line)), line
+    assert is_refused(call("write_file", path="poc.py", content=FETCHED.format(EXAMPLE, "a")))
+    assert not is_refused(call("exec", command="nc 192.0.2.99 80")) and rig.gates() == []
 
 
 PAYLOADS = {         # a request to a target that carries `{}`, and a line whose program connects to it

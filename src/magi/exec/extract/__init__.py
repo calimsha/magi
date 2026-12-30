@@ -29,7 +29,8 @@ Addresses and names:
   case alone (`"Host header sent"` names no `host`). A name that holds an expansion (`${X}c`) names no tool.
 - A tool that reaches a host with none on its line has its row's (`specs.Reach`: `aws s3 ls`), unless the line names
   another (`--endpoint-url`) or a word that stays on this machine (`aws configure list`).
-- A reserved name (`.example`, `.invalid`) is never a destination. On a fuzzer's line a placeholder (`FUZZ.lab.htb`)
+- A reserved name (`.example`, `.invalid`) is never a destination. An address of the ranges kept for examples counts:
+  `magi.exec.scope` says whether the engagement holds it. On a fuzzer's line a placeholder (`FUZZ.lab.htb`)
   outside a host position is none.
 
 Command text:

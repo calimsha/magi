@@ -326,6 +326,11 @@ class Inventory:
         return [(host(asset), bool(live)) for asset, live in self._read(
             lambda c: db.narrow(c, SECTION, ("asset", "live")))]
 
+    def hosts(self) -> set[str]:
+        """The host of every entry, and what each entry resolves to."""
+        return {h for asset, to in self._read(lambda c: db.narrow(c, SECTION, ("asset", "resolves_to")))
+                for h in (host(asset), *json.loads(to or "[]"))}
+
     def entries(self) -> list[dict]:
         """Every entry, by asset. A wide scope has tens of thousands, too many for a page."""
         return self._read(lambda c: recorded_by(c, None))

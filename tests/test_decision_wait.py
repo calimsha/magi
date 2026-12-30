@@ -42,7 +42,7 @@ KEY, CVE = "evidence/found/svc.key", "CVE-2024-0001"
 USE = ("exec", {"command": f"curl -s http://{SI}/session -d @{KEY}"})
 BURST = ("exec", {"command": LOGIN_BURST})
 BUILD = ("gate_request", {"kind": "state-change", "next_step": "run the build", "build": CVE})
-FAR = ("exec", {"command": "curl -s -m 1 http://203.0.113.9/"})
+FAR = ("exec", {"command": "curl -s -m 1 http://198.18.0.9/"})
 HOSTS, ONE_HOST = (SI, "10.0.0.6"), (SI, f"http://{SI}:8080")
 ASKS = {"a credential": (USE, HOSTS, "lab"), "a burst": (BURST, ONE_HOST, "lab"), "a build": (BUILD, ONE_HOST, "lab"),
         "a destination": (FAR, HOSTS, "client")}

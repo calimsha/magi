@@ -194,7 +194,8 @@ Each contact of a call is decided in this order, and the first step that applies
    - for a cve session, a host of `pods.advisory_hosts`.
 
    Tooling hosts come from `pod.extra_allow`, `pods.incidental_hosts` and the target owner's egress extras. A name the pod does not resolve is refused as unread where an exclusion or a held target could hide behind it.
-5. **Undeclared.** The unknown-host policy decides the rest: `scope.unknown_hosts`, else `add` in `ctf` and the target owner's policy in any other mode.
+5. **Of nobody.** An address of the ranges kept for examples in documentation (`192.0.2.0/24`, `198.51.100.0/24`, `203.0.113.0/24`, `2001:db8::/32`, `3fff::/20`) passes unsaid: published code and templates are full of them, and no network routes one. As soon as an entry of the scope, an operator's rule, the map or the inventory holds the address, or an address of the range named, it is decided like any other. The names `example.com`, `example.net` and `example.org` have hosts and are no such case.
+6. **Undeclared.** The unknown-host policy decides the rest: `scope.unknown_hosts`, else `add` in `ctf` and the target owner's policy in any other mode.
 
 | Policy | An undeclared destination | Default for |
 |---|---|---|
@@ -213,7 +214,7 @@ A line that contacts any destination takes one token of the rate limit, `roe.rat
 
 An OSINT engagement has no scope check, so nothing detects that a line contacts its subject. Its gates and guards stand in for the check only where a session asks or a guard reads the line.
 
-*In the code:* `exec/scope.py` (`TABLE`, `ScopeCheck.rows`, `ScopeCheck.decide`, `ScopeCheck.from_engagement`, `resolved`), `mcp/worker.py` (`_enforce`), `exec/takein.py`, `state/modes.py`, `state/reactions.py`, `engagement/loader.py` (`record_scope_rule`), `exec/ratebucket.py`.
+*In the code:* `addresses.py` (`documentation`), `exec/scope.py` (`TABLE`, `ScopeCheck.rows`, `ScopeCheck.decide`, `ScopeCheck.nobodys`, `ScopeCheck.from_engagement`, `resolved`), `mcp/worker.py` (`_enforce`), `exec/takein.py`, `state/modes.py`, `state/reactions.py`, `engagement/loader.py` (`record_scope_rule`), `exec/ratebucket.py`.
 
 ## The gateway's rules
 

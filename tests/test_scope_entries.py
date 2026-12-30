@@ -24,16 +24,16 @@ def test_a_login_only_host_passes_a_workers_scope_check_and_is_no_declared_scope
     rules: list[dict] = []
     e = engagement_model("client", "c", scope={
         "in": [{"kind": "host", "value": "app.acme.test"}], "out": [{"kind": "host", "value": "admin.idp.test"}],
-        "login_only": ["SSO.Acme-IdP.test.", "*.idp.test", "::FFFF:203.0.113.20"]})
-    assert e.scope.login_only == ["sso.acme-idp.test", "*.idp.test", "203.0.113.20"]
+        "login_only": ["SSO.Acme-IdP.test.", "*.idp.test", "::FFFF:198.18.0.20"]})
+    assert e.scope.login_only == ["sso.acme-idp.test", "*.idp.test", "198.18.0.20"]
     worker = ScopeCheck.from_engagement(e, *sides("client"), CFG["pods"], rules={"scope_rules": rules})
     declared = ScopeCheck.from_engagement(e, rules={"scope_rules": rules})
     assert worker is not None
     for cmd in ("curl -s https://sso.acme-idp.test/login", "curl https://login.idp.test/authorize",
-                "nc 203.0.113.20 443", "curl http://203.0.113.20/", "curl 'http://[::ffff:203.0.113.20]/'",
+                "nc 198.18.0.20 443", "curl http://198.18.0.20/", "curl 'http://[::ffff:198.18.0.20]/'",
                 "curl https://app.acme.test/ -H 'Origin: https://sso.acme-idp.test'"):
         assert worker.verdict(cmd) is None, cmd
-    for h in ("sso.acme-idp.test", "login.idp.test", "203.0.113.20", "::ffff:203.0.113.20"):
+    for h in ("sso.acme-idp.test", "login.idp.test", "198.18.0.20", "::ffff:198.18.0.20"):
         assert worker.classify(h) == declared.classify(h) == "login-only", h
         assert _refusal(declared.destination_verdict(h)) == (hostname(h).removeprefix("::ffff:"), False), h
     assert declared.classify("app.acme.test") == "in"
@@ -70,21 +70,21 @@ def test_classify_answers_excluded_then_login_only_then_in_then_unknown():
 def test_a_host_a_session_reaches_beside_the_scope_is_tooling_until_an_entry_or_a_rule_covers_it():
     """Egress-profile and `pod.extra_allow` hosts are `tooling` to a worker's check and unknown to the declared one."""
     rules: list[dict] = []
-    e = engagement_model("lab", "l", pod={"extra_allow": ["*.tools.test", "203.0.113.9", "198.51.100.0/24"]}, scope={
+    e = engagement_model("lab", "l", pod={"extra_allow": ["*.tools.test", "198.18.0.9", "198.51.100.0/24"]}, scope={
         "in": [{"kind": "host", "value": "app.acme.test"}, {"kind": "host", "value": "git.tools.test"},
                {"kind": "cidr", "value": "198.51.100.64/28"}],
         "out": [{"kind": "host", "value": "old.tools.test"}], "login_only": ["sso.tools.test"]})
     worker = ScopeCheck.from_engagement(e, *sides("lab"), CFG["pods"], rules={"scope_rules": rules})
     declared = ScopeCheck.from_engagement(e, rules={"scope_rules": rules})
     assert worker is not None
-    beside = ["pypi.org", "mirror.tools.test", "203.0.113.9", "198.51.100.7", "198.51.100.0/24"]
+    beside = ["pypi.org", "mirror.tools.test", "198.18.0.9", "198.51.100.7", "198.51.100.0/24"]
     for h in beside:
         assert (worker.classify(h), worker.holds(h), declared.classify(h)) == ("tooling", False, "unknown"), h
         assert worker.verdict(f"nmap {h}") is None, h
     for h, of in (("git.tools.test", "in"), ("198.51.100.65", "in"), ("old.tools.test", "excluded"),
                   ("sso.tools.test", "login-only")):
         assert worker.classify(h) == declared.classify(h) == of and worker.holds(h) is (of == "in"), h
-    worker.resolver = lambda h: ({"203.0.113.9"} if h == "corp.lab" else {"192.0.2.1"}, "")
+    worker.resolver = lambda h: ({"198.18.0.9"} if h == "corp.lab" else {"192.0.2.1"}, "")
     assert worker.nothing_outside("corp.lab") and not worker.nothing_outside("other.lab")
     rules += [{"host": h, "action": "allow"} for h in beside]
     assert all(worker.holds(h) and declared.holds(h) for h in beside)
@@ -218,13 +218,13 @@ def test_a_network_is_special_when_every_address_of_it_is_and_only_then():
 
 
 def test_scope_check_derived_destinations_rules_and_incidental_hosts():
-    dns = {"acme.test": ({"203.0.113.10"}, ""), "portal.acme.test": ({"203.0.113.10", "203.0.113.11"}, "edge-7.cdn.test")}
+    dns = {"acme.test": ({"198.18.0.10"}, ""), "portal.acme.test": ({"198.18.0.10", "198.18.0.11"}, "edge-7.cdn.test")}
     rules = []
     sc = ScopeCheck.from_engagement(acme_engagement(), *sides("client"), CFG["pods"], rules={"scope_rules": rules})
     assert sc is not None
     sc.resolver = lambda h: dns.get(h, (set(), ""))
-    assert sc.verdict("nmap -p 443 203.0.113.10") is None                                   # what an in-scope name resolves to
-    assert sc.verdict("curl -sk https://portal.acme.test/ && nmap 203.0.113.11") is None  # resolved once seen
+    assert sc.verdict("nmap -p 443 198.18.0.10") is None                                   # what an in-scope name resolves to
+    assert sc.verdict("curl -sk https://portal.acme.test/ && nmap 198.18.0.11") is None  # resolved once seen
     assert sc.verdict("curl https://edge-7.cdn.test/ -H 'Host: portal.acme.test'") is None   # its CNAME target
     assert sc.verdict("curl http://abc123.oast.fun/x; curl http://probe.example/payload") is None   # incidental, reserved
     assert _blocked(sc, "curl http://example.com/payload") == ("example.com", False)          # IANA's host: public
@@ -341,7 +341,7 @@ def test_a_url_entry_with_an_ipv6_literal_puts_that_address_in_scope_and_keeps_i
     text = (d / "engagement.yaml").read_text()
     sc = ScopeCheck.from_engagement(load_engagement(d))
     assert sc.verdict("curl http://[2001:db8::1]:8080/x") is None
-    assert _blocked(sc, "curl http://[2001:db8::2]/") == ("2001:db8::2", False)
+    assert _blocked(sc, "curl http://[2001:2::2]/") == ("2001:2::2", False)
     assert (d / "engagement.yaml").read_text() == text and "value: http://[2001:db8::1]:8080/" in text
 
 
@@ -409,7 +409,7 @@ def test_validate_shows_a_ctf_scope_gate_waiting_for_public_hosts(tmp_path):
         res = runner.invoke(app, ["engagement", "validate", "--dir", str(box)])
         return ast.literal_eval(res.output.split("gate policy=", 1)[1].splitlines()[0])
     eng, work, owner, _problems = validate_engagement(box, frozen_cfg())
-    public = open_gate_policy(owner, work.contact, eng, {"kind": "scope", "host": "203.0.113.1"})
+    public = open_gate_policy(owner, work.contact, eng, {"kind": "scope", "host": "198.18.0.1"})
     policy = validated()
     assert public == "block" and policy["scope"].startswith(public) and policy["checkpoint"] == "auto_log"
     assert policy["budget"] == "block"                                   # no spend ceiling: the operator's

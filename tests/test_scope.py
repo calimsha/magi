@@ -50,8 +50,8 @@ def test_scope_check_alternate_ipv4_and_ipv6():
            "nc 3595509255 80": ("214.79.30.7", False),
            "curl http://168427770/": ("10.10.0.250", True),
            "nc 168427770 80": ("10.10.0.250", True),
-           "curl http://[2001:db8::1]/": ("2001:db8::1", False),
-           "nmap -6 2001:db8::1": ("2001:db8::1", False),
+           "curl http://[2001:2::1]/": ("2001:2::1", False),
+           "nmap -6 2001:2::1": ("2001:2::1", False),
            "ping6 fe80::1%eth0": ("fe80::1", False),
            "curl http://[::ffff:214.79.30.7]/": ("214.79.30.7", False),
            "curl http://magi-core:8780/": ("magi-core", False),
@@ -200,7 +200,7 @@ def test_an_ipv6_network_in_host_position_is_a_destination_as_that_network():
     sc = scope_check("cidr 2001:db8:a::/48", out=["cidr 2001:db8:a:bad::/64"])
     for cmd in ("nmap -6 -sn 2001:db8:a:1::/64", "ip -6 route add 2001:db8:a::/56 via 2001:db8:a::1"):
         assert sc.verdict(cmd) is None, cmd
-    for cmd, refused in (("nmap -6 -sn 2001:db8:b::/48", ("2001:db8:b::/48", False, False)),
+    for cmd, refused in (("nmap -6 -sn 2001:2::/48", ("2001:2::/48", False, False)),
                          ("nmap -6 2001:db8:a::/48", ("2001:db8:a::/48", True, False)),
                          ("ip -6 route add ::/0 via 2001:db8:a::1", ("::/0", True, False)),
                          ("nmap -6 -sn fe80::/64", ("fe80::/64", False, True)),
@@ -217,12 +217,12 @@ def test_an_ipv6_network_in_host_position_is_a_destination_as_that_network():
 def test_a_host_positions_ipv6_text_is_read_as_every_comparison_reads_it():
     """`magi.addresses.network` reads it: a network inside `::ffff:0:0/96` is its IPv4 network and a zone is
     dropped, so an exact scope.in entry declares the address on every interface."""
-    sc = scope_check("cidr 198.51.100.0/28", out=["host 198.51.100.9"])
-    for cmd, host in (("nmap -sn ::ffff:198.51.100.0/124", "198.51.100.0/28"), ("nmap -6 -sn ::ffff:0:0/96", "0.0.0.0/0")):
+    sc = scope_check("cidr 198.18.100.0/28", out=["host 198.18.100.9"])
+    for cmd, host in (("nmap -sn ::ffff:198.18.100.0/124", "198.18.100.0/28"), ("nmap -6 -sn ::ffff:0:0/96", "0.0.0.0/0")):
         assert _blocked(sc, cmd) == (host, True), (cmd, sc.verdict(cmd))
-    traced = sc.verdict("N=::ffff:198.51.100.0/124; nmap -sn $N", reader=Reader.SCRIPT, env={})
-    assert _refusal(traced) == ("198.51.100.0/28", True)
-    assert sc.verdict("nmap -sn ::ffff:198.51.100.0/125") is None
+    traced = sc.verdict("N=::ffff:198.18.100.0/124; nmap -sn $N", reader=Reader.SCRIPT, env={})
+    assert _refusal(traced) == ("198.18.100.0/28", True)
+    assert sc.verdict("nmap -sn ::ffff:198.18.100.0/125") is None
     zoned = scope_check("host fe80::1")
     assert zoned.verdict("nc fe80::1%eth-data 80") is None
     v = zoned.verdict("ping6 -c1 fe80::2%eth-data")
@@ -261,27 +261,27 @@ def test_ranges_wildcards_and_octet_lists_are_read_as_the_networks_they_reach():
 def test_every_address_a_range_operand_spells_is_a_contact_its_end_included():
     """The end of a first-to-last range a tool takes is a contact too, never a mere mention. Printed or in a URL's
     path or query the range is a mention, and a name with a `-` is one name."""
-    sc = scope_check("cidr 198.51.100.8/31", "domain my-host.test")
-    for cmd in ("masscan 198.51.100.8-198.51.100.10 -p80", "nmap 198.51.100.8-198.51.100.10",
-                "masscan 198.51.100.9-198.51.100.10 -p80", "nmap 198.51.100.8-10", "fping -g 198.51.100.8 198.51.100.10"):
+    sc = scope_check("cidr 198.18.100.8/31", "domain my-host.test")
+    for cmd in ("masscan 198.18.100.8-198.18.100.10 -p80", "nmap 198.18.100.8-198.18.100.10",
+                "masscan 198.18.100.9-198.18.100.10 -p80", "nmap 198.18.100.8-10", "fping -g 198.18.100.8 198.18.100.10"):
         v = sc.verdict(cmd, reader=Reader.EXEC, env={})
-        assert _refusal(v) == ("198.51.100.10", False), (cmd, v)
-    out = scope_check("cidr 198.51.100.8/31", out=["host 198.51.100.10"])
-    v = out.verdict("masscan 198.51.100.8-198.51.100.10 -p80", reader=Reader.EXEC, env={})
-    assert _refusal(v) == ("198.51.100.10", True), v
-    echo = "echo 198.51.100.8-198.51.100.10"
+        assert _refusal(v) == ("198.18.100.10", False), (cmd, v)
+    out = scope_check("cidr 198.18.100.8/31", out=["host 198.18.100.10"])
+    v = out.verdict("masscan 198.18.100.8-198.18.100.10 -p80", reader=Reader.EXEC, env={})
+    assert _refusal(v) == ("198.18.100.10", True), v
+    echo = "echo 198.18.100.8-198.18.100.10"
     assert sc.verdict(echo, reader=Reader.EXEC, env={}) is None
     for echoed in (assessed(sc, echo, reader=Reader.SCRIPT, env={}), assessed(out, echo, reader=Reader.EXEC, env={})):
-        assert echoed.verdict() is None and "198.51.100.10" in echoed.note()
-    assert _refusal(out.verdict(echo, reader=Reader.SCRIPT, env={})) == ("198.51.100.10", True)
+        assert echoed.verdict() is None and "198.18.100.10" in echoed.note()
+    assert _refusal(out.verdict(echo, reader=Reader.SCRIPT, env={})) == ("198.18.100.10", True)
     assert sc.verdict("curl http://my-host.test/", reader=Reader.EXEC, env={}) is None
     v = sc.verdict("curl http://other-host.test/", reader=Reader.EXEC, env={})
     assert _refusal(v) == ("other-host.test", False), v
-    for cmd in ('curl "https://my-host.test/api?filters=active,198.51.100.8-198.51.100.10"',
-                'curl "https://my-host.test/api/a,198.51.100.8-198.51.100.10/x"',
-                'curl "https://my-host.test/api?filters=active,198.51.100.10"'):
+    for cmd in ('curl "https://my-host.test/api?filters=active,198.18.100.8-198.18.100.10"',
+                'curl "https://my-host.test/api/a,198.18.100.8-198.18.100.10/x"',
+                'curl "https://my-host.test/api?filters=active,198.18.100.10"'):
         queried = assessed(sc, cmd, reader=Reader.EXEC, env={})
-        assert queried.verdict() is None and "198.51.100.10" in queried.note(), (cmd, queried.verdict())
+        assert queried.verdict() is None and "198.18.100.10" in queried.note(), (cmd, queried.verdict())
     listed = scope_check("cidr 110.0.0.8/31").verdict("masscan 10.0.0.8-10.0.0.9,110.0.0.8/31 -p80", reader=Reader.EXEC, env={})
     assert _refusal(listed) == ("10.0.0.8/31", False), listed
 
@@ -397,11 +397,11 @@ def test_scope_check_no_false_positives_from_bare_numbers(command):
 
 def test_scope_check_extras_and_passive_types():
     lab = engagement_model("lab", "l", scope={"in": [{"kind": "host", "value": "10.10.11.5"}]},
-                           pod={"extra_allow": ["203.0.113.9", "*.myvps.test"]})
+                           pod={"extra_allow": ["198.18.0.9", "*.myvps.test"]})
     sc = ScopeCheck.from_engagement(lab, *sides("lab"), CFG["pods"])
     assert sc is not None
     assert sc.verdict("apt-get install -y foo && curl https://deb.debian.org/") is None       # lab egress extras: package mirrors
-    assert sc.verdict("curl http://203.0.113.9:8000/x && nc c2.myvps.test 443") is None
+    assert sc.verdict("curl http://198.18.0.9:8000/x && nc c2.myvps.test 443") is None
     assert sc.verdict("curl https://pypi.org/simple/") is None
     assert _blocked(sc, "curl https://registry.npmjs.org/") == ("registry.npmjs.org", False)  # registries are no extra of a lab's
     osint = engagement_model("osint", "o", scope={"in": [{"kind": "domain", "value": "acme.example"}]})
@@ -470,7 +470,7 @@ def test_scope_check_single_label_hosts_dev_tcp_and_ip_route():
         ("scp file.txt evil-host:/x", "evil-host"),
         ("rsync -a out.txt evil-host:/data/", "evil-host"),
         # socat bracketed IPv6
-        ("socat TCP6:[2001:db8::1]:80 -", "2001:db8::1"),
+        ("socat TCP6:[2001:2::1]:80 -", "2001:2::1"),
         # false positives that must stay allowed
         ("nc -e /bin/sh 10.10.11.5 4444", None),
         ("ssh -o ProxyCommand='nc %h %p' 10.10.11.5", None),
@@ -623,7 +623,7 @@ def test_destination_verdict_canonicalises_a_bare_host_argument():
     assert _refusal(sc.destination_verdict("168430341")) == ("10.10.11.5", True)
     assert _refusal(sc.destination_verdict("012.012.013.005")) == ("10.10.11.5", True)
     assert _refusal(sc.destination_verdict("[::ffff:10.10.11.5]")) == ("10.10.11.5", True)
-    assert _refusal(sc.destination_verdict("2001:db8::1")) == ("2001:db8::1", False)
+    assert _refusal(sc.destination_verdict("2001:2::1")) == ("2001:2::1", False)
     assert _refusal(sc.destination_verdict("10.0.0.9")) == ("10.0.0.9", False)
     for ok in ("10.0.0.1", "0x0a000001", "167772161", "10.1", "127.1", "localhost", "::1"):
         assert sc.destination_verdict(ok) is None, ok
