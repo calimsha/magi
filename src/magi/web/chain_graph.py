@@ -16,6 +16,7 @@ from collections.abc import Collection, Mapping
 from functools import partial
 
 from magi.state import access as AC
+from magi.state import chain_links as CL
 from magi.state import findings as F
 from magi.state import rows as RW
 from magi.state.leases import PROVIDED_FOUND_ON
@@ -217,7 +218,7 @@ def build(state: dict, mp: Mapping, show: Collection[str] = (), focus: str | Non
     summary = {"total": len(findings), "counts": _counts(findings), "shown": shown, "off_path": 0}
     scope: dict = {"min_severity": floor, "limit": limit, "limit_max": CS.CAP_MAX, "hops": hops,
                    "hidden": {"severity": 0, "cap": 0, "kinds": {}}}
-    edges = _path_edges(g, state.get("attack_chain") or [])
+    edges = _path_edges(g, [h for _, h in CL.links(state)])
     if not edges:
         return {"empty": not (g.hosts or g.scope_items or findings), "linked": False, "nodes": [], "edges": [],
                 "width": 0, "height": 0, "findings": summary,
@@ -251,7 +252,7 @@ def find(state: dict, mp: Mapping, needle: str, limit: int = FIND_LIMIT) -> dict
     """The nodes a focus can name that hold `needle`, those on the path first; `total` counts every match, `matches`
     holds at most `limit`."""
     g = _Ledger(state, mp)
-    _path_edges(g, state.get("attack_chain") or [])
+    _path_edges(g, [h for _, h in CL.links(state)])
     on_path = set(g.nodes)
     for ref in (*g.hosts, *sorted(g.scope_items)):
         g.host_node(ref)

@@ -2,6 +2,7 @@
 restart, and the bound of a digest."""
 import asyncio
 
+import pytest
 from fixtures import planner_session as PS
 from fixtures.assistant import ScriptedRt
 from fixtures.coordinator import (
@@ -14,7 +15,7 @@ from fixtures.coordinator import (
     woken,
 )
 from fixtures.engyaml import amend_engagement
-from fixtures.ledger_seed import seed
+from fixtures.ledger_seed import as_worker, finding_event, seed, spawn
 from fixtures.planner_session import OTHER, _digest, _ledger, _seq, _turn, _turns
 from fixtures.runtime import fake_hub  # noqa: F401  (autouse: an in-memory hub serves the tools)
 
@@ -109,3 +110,41 @@ def test_a_digest_over_its_bound_shows_the_oldest_records_and_the_turns_after_it
     for _ in range(len(owed)):
         _turn(rt, d, st)
     assert [n for text in rt.texts for n, _ in _digest(text)] == owed and TU.pending(st) is None
+
+
+@pytest.mark.parametrize(("hop", "opened"), [
+    ({"to": f"{SI} as root"}, []),
+    ({"to": f"deploy@{OTHER}"}, [OTHER]),
+    ({"to": "administrator of the cluster", "reaches": ["10.0.0.0/29"]}, [OTHER, "10.0.0.7"]),
+    ({"to": "owner of the cloud organisation", "reaches": ["*.apps.example"]}, ["10.0.0.7"]),
+    ({"to": "administrator of the fleet", "reaches": ["node7.apps.example", "192.0.2.9"]}, ["10.0.0.7"]),
+], ids=["own target", "another target", "a range", "a name", "a host"])
+def test_a_hop_wakes_the_planner_for_the_other_targets_it_opens_a_goal_on_and_lists_them(seeded, hop, opened):
+    """A planner whose plan rests on nothing else new is woken too, and only while a result goal is unmet."""
+    d, st = seeded
+    seed(st, "10.0.0.7")
+    st.apply({"kind": "map.upsert_host", "host": "10.0.0.7", "hostnames": ["node7.apps.example"]})
+    spawn(st, SI, worker_id="worker:w1")
+    st.apply(finding_event(SI, "key", "exposed-key"))
+    hop = {"kind": "chainlink", "from": "outside", "via": "a leaked key", "finding": "F-001", "status": "confirmed", **hop}
+    rt = ScriptedRt()
+    _turn(rt, d, st)
+    as_worker(st, {**hop, "from": "elsewhere"}, "worker:w1")
+    assert TU.pending(st) is None                                   # no result goal: nothing is new to it
+    st.apply({"kind": "goal.set", "goal_kind": "result", "text": "read the signing key"}, actor="operator")
+    st.apply({"kind": "gate.open", "scope_item": SI, "gate_kind": "state-change", "next_step": "write marker"})
+    _turn(rt, d, st)
+    assert "goal open on" not in rt.texts[-1]
+    as_worker(st, {**hop, "to": hop["to"] + " again"}, "worker:w1")
+    at = st.state["last_seq"]
+    assert (TU.pending(st) == TU.Wake("access")) == bool(opened)
+    if opened:
+        _turn(rt, d, st)
+        assert _digest(rt.texts[-1]) == [(at, "access")]
+        assert rt.texts[-1].endswith(f"goal open on {', '.join(opened)}")
+        as_worker(st, {**hop, "to": hop["to"] + " again", "via": "another route"}, "worker:w1")
+        assert TU.pending(st) is None                               # the same state by another route
+        as_worker(st, {**hop, "to": hop["to"] + " once more"}, "worker:w1")
+        st.apply({"kind": "finding.review", "id": "F-001", "verdict": "reject"})
+        assert TU.pending(st) is None                               # the hop fell away with its finding
+    assert st.verify()

@@ -13,9 +13,13 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any, Final, Literal
 
+from magi.addresses import covers, pattern_term
+
+from . import chain_links as CL
 from . import facets as FC
 from . import lifecycle as LC
-from .tracks import containers
+from . import rows as RW
+from .tracks import containers, host_of, hostkey
 
 # sections of the snapshot
 GOALS = "goals"            # a row a goal
@@ -66,6 +70,33 @@ def met(st: Mapping[str, Any], g: Mapping[str, Any]) -> bool:
 
 def unmet(st: Mapping[str, Any]) -> list[dict]:
     return [g for g in in_force(st) if not met(st, g)]
+
+
+def about(g: Mapping[str, Any], si: str) -> bool:
+    """Whether goal `g` is the engagement's, or names row `si` or its host row."""
+    return not g["rows"] or si in g["rows"] or host_of(si) in g["rows"]
+
+
+def unmet_results(st: Mapping[str, Any], si: str) -> list[dict]:
+    """The results not met that are about row `si` or the engagement."""
+    return [g for g in unmet(st) if g["kind"] == "result" and about(g, si)]
+
+
+def open_targets(st: Mapping[str, Any], mp: Mapping, hop: Mapping[str, Any]) -> list[str]:
+    """The targets but its session's own that the event `hop` gives rights on and that an unmet result is about: those
+    its `to` names, and those its `reaches` names or covers. None once the hop is no longer held as crossed."""
+    open_ = [g for g in unmet(st) if g["kind"] == "result"]
+    if not open_ or CL.ends(hop) not in map(CL.ends, CL.crossed(st)):
+        return []
+    own, reaches = host_of((hop.get("stamp") or {}).get("row") or ""), hop.get("reaches") or ()
+    names = RW.Names(st, mp, vhosts=RW.vhosts(st))
+    named = [names.owners_of(hostkey(word)) for word in (*hop["to"].split(), *reaches)]
+    if terms := [t for x in reaches if (t := pattern_term(x)) is not None]:
+        known = {**{hostkey(r["scope_item"]): () for r in st["coverage"]}, **RW.hostnames(mp)}
+        named += [names.owners_of(host) for host, also in known.items()
+                  if any(covers(t, n) for t in terms for n in (host, *also))]
+    return [t for t in dict.fromkeys(host_of(si) for rows in named if own not in rows for si in rows)
+            if RW.container_kind(st, t) is None and any(about(g, t) for g in open_)]
 
 
 def results(d: Mapping[str, Any]) -> list[dict]:

@@ -332,7 +332,8 @@
   "link-status": {
     "hypothesis": "hypothesis",
     "confirmed": "confirmed",
-    "failed": "✗ failed"
+    "failed": "✗ failed",
+    "waiting": "waiting for finding review"
   },
   "proposal": {
     "open": "Waiting for you",

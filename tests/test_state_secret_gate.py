@@ -19,6 +19,7 @@ from fixtures.coordinator import (
 from fixtures.engyaml import amend_engagement, scoped
 from fixtures.frozen import frozen_cfg
 from fixtures.ledger_seed import (
+    chainlink,
     deadend,
     gate_open,
     gated_store,
@@ -180,8 +181,8 @@ def test_a_credentials_origin_a_chain_hop_and_a_dead_ends_target_are_secret_gate
     refused(s, {"kind": "chainlink", "from": token, "to": "10.0.0.6", "via": "ssh"}, match="chainlink.from_")
     for i, name in enumerate(long_names):
         s.apply({**cred, "cred": f"evidence/{i}.txt", "found_on": name.upper() if i else name})
-        s.apply({"kind": "chainlink", "from": "10.0.0.5", "to": name, "via": "ssh"})
-        s.apply({"kind": "chainlink", "from": name, "to": "10.0.0.5", "via": "ssh"})
+        chainlink(s, {"kind": "chainlink", "from": "10.0.0.5", "to": name, "via": "ssh"})
+        chainlink(s, {"kind": "chainlink", "from": name, "to": "10.0.0.5", "via": "ssh"})
     s.apply({**cred, "cred": "evidence/u.txt", "found_on": "dc01.corp.local"})   # an unknown short name passes the gate
     dead = deadend("h1", objective="o", failure_signature="f")
     refused(s, {**dead, "target": token}, match="deadend.add.target")

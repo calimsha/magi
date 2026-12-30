@@ -4,7 +4,7 @@ import itertools
 import json
 
 from fixtures.engyaml import new_engagement, set_scope
-from fixtures.ledger_seed import seed
+from fixtures.ledger_seed import chainlink, seed
 
 from magi.state import DB_NAME, EventStore
 from magi.web import chain_graph as CG
@@ -24,9 +24,9 @@ def _ledger(d):
              "artifact": "findings/F2.md", "scope_item": "10.0.0.9"})
     s.apply({"kind": "cred.set", "cred": "ref:adm-hash", "type": "hash", "username": "corp/admin",
              "found_on": "10.0.0.5", "valid_on": ["10.0.0.9"], "suspected_on": ["10.0.0.20"]})
-    s.apply({"kind": "chainlink", "from": "internet", "to": "10.0.0.5", "via": "exploit F1 web"})
-    s.apply({"kind": "chainlink", "from": "10.0.0.5", "to": "ref:adm-hash", "via": "lsass dump"})
-    s.apply({"kind": "chainlink", "from": "ref:adm-hash", "to": "10.0.0.9", "via": "pass-the-hash"})
+    chainlink(s, {"kind": "chainlink", "from": "internet", "to": "10.0.0.5", "via": "exploit F1 web"})
+    chainlink(s, {"kind": "chainlink", "from": "10.0.0.5", "to": "ref:adm-hash", "via": "lsass dump"})
+    chainlink(s, {"kind": "chainlink", "from": "ref:adm-hash", "to": "10.0.0.9", "via": "pass-the-hash"})
     s.close()
 
 
@@ -237,7 +237,7 @@ def _audit_chain():
 
 
 def _audit_state(links=None):
-    findings = [{"id": f"F-00{i}", "title": f"finding {i}", "severity": sev}
+    findings = [{"id": f"F-00{i}", "title": f"finding {i}", "severity": sev, "review": "accept"}
                 for i, sev in enumerate(("high", "critical", "medium", "low", "high", "critical"), 1)]
     return {"attack_chain": links if links is not None else _audit_chain(), "findings": findings}
 
@@ -422,7 +422,8 @@ def _large(spine=10, side=60, off=3):
     links = [_hop("internet", hosts[0], finding="F0")]
     links += [_hop(hosts[i], hosts[i + 1], finding=f"F{i + 1}") for i in range(spine - 1)]
     links += [_hop(hosts[k % spine], hosts[spine + k], status="hypothesis", finding=f"F{spine + k}") for k in range(side)]
-    findings = [{"id": f"F{i}", "title": f"issue {i}", "severity": SEV[i % 5], "scope_item": h} for i, h in enumerate(hosts)]
+    findings = [{"id": f"F{i}", "title": f"issue {i}", "severity": SEV[i % 5], "scope_item": h, "review": "accept"}
+                for i, h in enumerate(hosts)]
     return {"attack_chain": links, "findings": findings, "coverage": [{"scope_item": h} for h in hosts]}, hosts
 
 
@@ -456,7 +457,8 @@ def test_a_chain_of_more_nodes_than_the_cap_draws_the_most_relevant_ones_and_cou
 
 def test_the_cap_keeps_the_nodes_of_the_worst_findings_before_the_rest():
     state = {"attack_chain": [_hop("internet", "A"), _hop("A", "X", finding="F-1"), _hop("A", "Y", finding="F-2")],
-             "findings": [{"id": "F-1", "title": "bad", "severity": "critical"}, {"id": "F-2", "title": "meh", "severity": "info"}],
+             "findings": [{"id": "F-1", "title": "bad", "severity": "critical", "review": "accept"},
+                          {"id": "F-2", "title": "meh", "severity": "info", "review": "accept"}],
              "coverage": [{"scope_item": "A"}, {"scope_item": "X"}, {"scope_item": "Y"}]}
     assert {n["id"] for n in CG.build(state, {}, limit=2)["nodes"]} == {"host:a", "host:x"}        # host keys compare lower-case
     assert {n["id"] for n in CG.build(state, {}, limit=3)["nodes"]} == {"host:a", "host:x", "host:y"}
@@ -517,7 +519,7 @@ def test_the_chain_fragment_takes_the_cap_the_focus_the_floor_and_the_width_from
     assert capped["chain"]["scope"]["hidden"]["cap"] == 67 and capped["version"] != full["version"]
     floor = c.get(url, params={"findings": every, "min_severity": "critical"}).json()["chain"]
     assert {n["cls"] for n in floor["nodes"] if n["kind"] == "finding"} == {"cg-sev-critical"}
-    assert floor["scope"]["hidden"]["severity"] == 57
+    assert floor["scope"]["hidden"]["severity"] == 58
     near = c.get(url, params={"focus": "cred:ref:adm-hash", "hops": "1"}).json()
     wide = c.get(url, params={"focus": "cred:ref:adm-hash", "hops": "2"}).json()
     assert near["chain"]["scope"]["hops"] == 1 and near["version"] != wide["version"]

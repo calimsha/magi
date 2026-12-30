@@ -239,11 +239,15 @@ Which row must work a lead is not stored but computed, by `facets.owing`: for ex
 
 ## Chain links
 
-A chain link is one hop of the attack chain. It is identified by where it starts, where it ends and the route between. Recording the same three again updates the link. It can name the accepted finding that makes the hop, and the facet it settles.
+A chain link is a step of the attack path, identified by where it starts, where it ends and the route between. Recording the same three again updates the link. It names the finding that makes the step and may name the facet it settles.
 
-A link stands when it is `confirmed` or has no status. Only standing links count as a route or are shown to the planner. Closing a facet needs more: the link must be `confirmed` and the facet one that a chain link closes. The operator's views and the internal and client documents show every link with its status.
+A link whose finding awaits review waits with it. Acceptance makes the link count without another record; rejection or merge removes it from the path. A lead, a rejected finding and a missing finding are refused. Historical links recorded without a finding retain their standing.
 
-*In the code:* `state/chain_links.py`, `state/fold/findings.py` (`_chainlink_admit`, `_chainlink`), `state/facets.py` (`record_holds`).
+A link stands when its finding is accepted and it is `confirmed` or has no status. Only standing links count as a route or are shown to the planner. Closing a facet also needs the link to be `confirmed` and the facet to be closed by a chain link. Reports, the debrief and the graph leave waiting links out; the operator's list labels them as waiting. All readers retain each link's original number.
+
+A link gives *new rights* when it is recorded as crossed and no other crossed link, accepted or waiting, leads to the same state. While a result goal is unmet, the reply to such a record names the goals of the session's target and of the engagement, and the session looks for them before it goes on. Rights on other targets are the planner's: a link names in `reaches` the targets, the range or the `*.` name they cover, and the planner is woken with those whose goal is open ([`sessions.md`](sessions.md#the-planners-session)). States are compared as they are written, so the same state in other words counts as new.
+
+*In the code:* `state/chain_links.py` (`gains`), `state/goals.py` (`unmet_results`, `open_targets`), `mcp/tools_ledger.py` (`_link_tool`), `state/fold/findings.py` (`_chainlink_admit`, `_chainlink`), `state/facets.py` (`record_holds`).
 
 ## Cleanup items and fixtures
 

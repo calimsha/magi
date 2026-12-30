@@ -7,6 +7,7 @@ ends or of what was not tested go through `scrub.Facts`: one that holds an inter
 says so. The harness's note on a proof is addressed to the worker and is never printed."""
 from __future__ import annotations
 
+from magi.state import chain_links as CL
 from magi.state import cve_tries as CT
 from magi.state import lifecycle as LC
 from magi.state import report as RP
@@ -150,7 +151,7 @@ def _scope(r: Report) -> list[str]:
 
 def _chain(r: Report, facts: Facts) -> list[str]:
     """The attack chain's links in the ledger's order, each with the entry of the finding that makes it."""
-    links = r.state.get("attack_chain") or []
+    links = CL.links(r.state)
 
     def finding(x: dict) -> str:
         if not x.get("finding"):
@@ -158,7 +159,7 @@ def _chain(r: Report, facts: Facts) -> list[str]:
         rid = r.rendered(str(x["finding"]))
         return MD.link(rid) if rid else "outside this selection"
     rows = [[n, *(facts.cell(x[k], "", f"attack chain link {n}") for k in ("from", "to", "via")), finding(x),
-             x.get("status")] for n, x in enumerate(links, 1)]
+             x.get("status")] for n, x in links]
     return ["## Attack chain", "", *MD.table(["#", "From", "To", "Technique", "Finding", "Status"], rows)] if rows else []
 
 

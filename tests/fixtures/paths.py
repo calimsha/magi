@@ -9,7 +9,7 @@ from typing import Any
 
 from fixtures.engyaml import edit_doc, new_engagement
 from fixtures.frozen import frozen_cfg
-from fixtures.ledger_seed import REPO, as_worker, cleaned, private, seed, spawn, surfaces
+from fixtures.ledger_seed import REPO, as_worker, chainlink, cleaned, private, seed, spawn, surfaces
 
 from magi.commands import lifecycle as L
 from magi.engagement import settings as S
@@ -63,7 +63,7 @@ def seeded_root(root: Path) -> Path:
                       "facet": "forge the cookie", "severity": "high"}, WORKER)
         seed(s, REPO)
         surfaces(s, REPO, "auth-session", "file-acl")
-        s.apply({"kind": "chainlink", "from": R6, "to": R5, "via": "a reused ssh key"})
+        chainlink(s, {"kind": "chainlink", "from": R6, "to": R5, "via": "a reused ssh key"})
         s.apply({"kind": "gate.open", "scope_item": R6, "gate_kind": "operator",
                  "next_step": "which VPN profile reaches the lab?"})
         s.apply({"kind": "coverage.stage", "scope_item": R7, "how": "replace", "objective": "map the admin panel",

@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final, Literal, NamedTuple, get_args
 
 from . import attempts as AT
+from . import chain_links as CL
 from . import dead_ends as DE
 from . import facts as FT
 from . import helpers as HS
@@ -405,7 +406,7 @@ def _links(st: Mapping, si: str, f: Mapping) -> list[str]:
     """The confirmed links that settle facet `f` of row `si`: those recorded from a row of `_rows_on` that name its id, by
     their ends and technique."""
     rows = _rows_on(st, si, f)
-    return sorted(f"{x['from']}>{x['to']} via {x['via']}" for x in st.get("attack_chain") or ()
+    return sorted(f"{x['from']}>{x['to']} via {x['via']}" for _, x in CL.standing(st)
                   if x.get("status") == "confirmed" and any(i == f["id"] and by in rows for by, i in x.get("facets") or ()))
 
 
@@ -753,7 +754,7 @@ def link_words(st: dict, si: str, fid: str, was: str) -> str:
     if (now := standing(st, *on)) == CLOSED:
         return f"{fid} was closed already" if was == CLOSED else ""
     return f"it closes nothing: {fid} is {WORDS[now]}" + (
-        "; a confirmed hop closes it, but none it was reopened on" if now in OWES else "")
+        "; a confirmed hop with an accepted finding closes it, but none it was reopened on" if now in OWES else "")
 
 
 def answer_words(st: dict, si: str, fid: str, kind: str) -> str:
