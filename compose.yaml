@@ -68,12 +68,14 @@ services:
       MAGI_AGENT_URL: ${MAGI_AGENT_URL:-}
       MAGI_AGENT_INSTALL_TOKEN: ${MAGI_AGENT_INSTALL_TOKEN:-}
       MAGI_REPO_DIR: ${PWD}             # host path of this checkout: the host agent reads an engagement by its host path
-      # the keys of the keyed sources `ext-dork` and `ext-leaks` (`exec/fetchers.py`): magi-core calls those APIs itself, so these
-      # go to this service alone, never to a runner, a pod or magi-web; with no search service's key set `ext-dork` never runs
+      # the keys of `ext-dork`, `ext-leaks` and a cve helper's look-ups at NVD (`exec/fetchers.py`): magi-core calls those APIs
+      # itself, so these go to this service alone, never to a runner, a pod or magi-web; with no search service's key set
+      # `ext-dork` never runs, and without NVD's the pod asks NVD
       MAGI_SERPAPI_KEY: ${MAGI_SERPAPI_KEY:-}
       MAGI_SERPER_KEY: ${MAGI_SERPER_KEY:-}
       MAGI_BRAVE_KEY: ${MAGI_BRAVE_KEY:-}
       MAGI_GITHUB_TOKEN: ${MAGI_GITHUB_TOKEN:-}
+      MAGI_NVD_KEY: ${MAGI_NVD_KEY:-}
     networks: [magi, magi-runners]
 
   magi-web:

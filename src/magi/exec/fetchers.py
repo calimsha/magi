@@ -1,5 +1,6 @@
-"""Harness-side fetchers: the keyed third-party sources a pipeline of `runs: harness` names. A fetcher returns the bytes
-of an artifact and what it asked and found (`Fetched`); it records nothing and contacts no host of the client.
+"""Harness-side fetchers: the keyed third-party sources a pipeline of `runs: harness` names, and NVD, which the worker
+tool `advisory_fetch` asks (`nvd`). A pipeline's fetcher returns the bytes of an artifact and what it asked and found
+(`Fetched`). None records anything or contacts a host of the client.
 
 - A key is read from magi-core's environment as a fetch starts and goes to the one API it belongs to. It reaches no
   worker, pod, record, artifact, log or tool result.
@@ -43,6 +44,8 @@ FRAGMENTS_MAX = 5                # fragments kept of a code-search hit
 FRAGMENT_MAX = 400
 HITS_PER_TERM = 30
 DORKS_FILE = "dorks.txt"
+NVD_HOST = "services.nvd.nist.gov"
+NVD_KEY = "MAGI_NVD_KEY"
 
 _URL = re.compile(r"https?://[^\s/?#]+\S*\Z", re.IGNORECASE)
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]+")
@@ -174,11 +177,14 @@ def _json(r: httpx.Response) -> dict:
     return body if isinstance(body, dict) else {}
 
 
-def _send(client: httpx.Client, who: str, url: str, **kw: Any) -> httpx.Response:
-    """GET `url`, or POST the `json` given; a transport failure is a `FetchError` that names the exception class and
-    nothing of the request."""
+def _send(client: httpx.Client, who: str, url: str, *, read: Callable[[httpx.Response], object] = httpx.Response.read,
+          **kw: Any) -> httpx.Response:
+    """GET `url`, or POST the `json` given, and take the body by `read`; a transport failure is a `FetchError` that names
+    the exception class and nothing of the request."""
     try:
-        return client.request("POST" if "json" in kw else "GET", url, **kw)
+        with client.stream("POST" if "json" in kw else "GET", url, **kw) as r:
+            read(r)
+            return r
     except httpx.HTTPError as e:
         raise FetchError(f"{who} could not be reached ({type(e).__name__})") from None
 
@@ -348,6 +354,31 @@ def github_code(job: Job) -> Fetched:
     return Fetched([body.encode()], f"ext-leaks {job.now:%Y-%m-%d} {job.seed} searches={searches}",
                    f"{searches} code search(es) of {len(terms)} term(s), {missed and f'{missed}, '}{len(hits)} distinct "
                    f"file(s); organizations: {', '.join(orgs) or 'none'}", note)
+
+
+# ---------------------------------------------------------------------------------------------------------- nvd
+
+def nvd(url: str, *, max_bytes: int, seconds: float) -> tuple[int, str, bytes] | None:
+    """(status, the redirect's target or "", body) of a GET of `url` with the operator's key; None, and nothing sent,
+    when `url` is not on NVD's API or no key is set. The caller has checked `url`: https, in the scope check."""
+    if urlsplit(url).hostname != NVD_HOST or not _set((NVD_KEY,)):
+        return None
+    body, ends = bytearray(), time.monotonic() + seconds
+
+    def read(r: httpx.Response) -> None:
+        for chunk in r.iter_bytes():
+            body.extend(chunk)
+            if len(body) > max_bytes:
+                raise FetchError(f"NVD's answer is larger than {max_bytes} bytes: ask for less of it")
+            if time.monotonic() > ends:
+                raise FetchError(f"NVD's answer took longer than {seconds} seconds")
+
+    with http_client() as client:
+        r = _send(client, "NVD", url, read=read, timeout=seconds,
+                  headers={"apiKey": _env(NVD_KEY).encode(), "User-Agent": "magi", "Accept-Encoding": "identity"})
+    if r.headers.get("message", "").lower().startswith("invalid apikey"):      # its status is 404, as of a CVE NVD does not hold
+        raise FetchError(f"NVD refused {NVD_KEY}: the operator has to correct it in .env. This says nothing of the CVE")
+    return r.status_code, str(r.next_request.url) if r.next_request else "", bytes(body)
 
 
 FETCHERS: dict[str, Fetcher] = {f.name: f for f in (

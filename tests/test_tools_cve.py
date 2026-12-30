@@ -4,11 +4,14 @@ resolves."""
 import asyncio
 import io
 import json
+import logging
 import shutil
 import tarfile
 from typing import Any, cast
 
+import httpx
 import pytest
+from fixtures.http_api import api
 from fixtures.ledger_seed import on_a_line
 from fixtures.perms import mode_of
 from fixtures.poc import (
@@ -397,6 +400,116 @@ def test_advisory_fetch_runs_a_fixed_script_with_the_url_as_an_argument(tmp_path
     assert failed.startswith("ERROR: ") and "curl: (6) Could not resolve host" in failed
     clipped = tool_text(call("advisory_fetch", url=url))
     assert "read a narrower slice" in clipped and "max_chars" not in clipped     # an argument the tool does not take
+
+
+_NVD_KEY = "nvd-key-of-the-test"
+_NVD_URL = f"https://services.nvd.nist.gov/rest/json/cves/2.0?cveId={_CVE}"
+
+
+@pytest.fixture(autouse=True)
+def _no_nvd_key(monkeypatch):
+    monkeypatch.delenv("MAGI_NVD_KEY", raising=False)
+
+
+@pytest.fixture
+def nvd(tmp_path, monkeypatch):
+    """`nvd(handler)`: (ctx, pod, call, the requests magi-core sent) of a cve session with the operator's key, `handler`
+    answering what magi-core asks and the pod answering 200 `of the pod`."""
+    def over(handler):
+        monkeypatch.setenv("MAGI_NVD_KEY", _NVD_KEY)
+        ctx, pod, call = _cve_tools(tmp_path, lambda s, a: (0, "200 \nof the pod", ""))
+        return ctx, pod, call, api(monkeypatch, handler)
+    return over
+
+
+@pytest.mark.security
+def test_c4_the_nvd_key_goes_from_magi_core_to_nvd_and_stands_in_no_result_log_ledger_or_file(tmp_path, nvd, caplog):
+    caplog.set_level(logging.DEBUG)
+    ctx, pod, call, sent = nvd(lambda r: httpx.Response(200, text='{"totalResults": 1}'))
+    said = tool_text(call("advisory_fetch", url=_NVD_URL))
+    assert said == '[http 200]\n{"totalResults": 1}' and pod.calls == []
+    assert [(r.method, str(r.url), r.headers["apiKey"]) for r in sent] == [("GET", _NVD_URL, _NVD_KEY)]
+    kept = [p.read_bytes() for d in {ctx.store.dir, tmp_path} for p in d.rglob("*") if p.is_file()]
+    assert kept and not any(_NVD_KEY.encode() in blob for blob in kept)
+    assert not any(_NVD_KEY in text for text in (said, caplog.text, json.dumps(ctx.store.log.events()), repr(pod.files)))
+    assert ctx.scope is not None
+    ctx.scope.advisory = ctx.scope.advisory - {"services.nvd.nist.gov"}
+    refused_text(call("advisory_fetch", url=_NVD_URL))
+    assert len(sent) == 1 and pod.calls == []                              # the key opens no host the scope check refuses
+
+
+@pytest.mark.parametrize("url", ["https://nvd.nist.gov/vuln/detail/CVE-2021-41773", "https://github.com/o/r",
+                                 "https://services.nvd.nist.gov./rest/json/cves/2.0"])
+def test_with_the_nvd_key_every_other_host_name_is_fetched_by_the_pod_without_it(nvd, url):
+    ctx, pod, call, sent = nvd(lambda r: httpx.Response(200))
+    assert ctx.scope is not None
+    ctx.scope.advisory = ctx.scope.advisory | {"nvd.nist.gov"}
+    assert tool_text(call("advisory_fetch", url=url)) == "[http 200]\nof the pod"
+    assert sent == [] and pod.calls == [(tools_cve._FETCH, [url, "60000", "5000000", ""])]
+
+
+def test_without_the_nvd_key_nvd_is_fetched_by_the_pod_and_so_is_a_poc_with_it(nvd, monkeypatch):
+    _ctx, pod, call, sent = nvd(lambda r: httpx.Response(200))
+    call("poc_fetch", cve_id=_CVE, url=_NVD_URL, name="cve.json")
+    assert sent == [] and [script for script, _ in pod.calls if script == tools_cve._DOWNLOAD]
+    monkeypatch.setenv("MAGI_NVD_KEY", " ")                                # what compose gives for one left out of .env is empty
+    assert tool_text(call("advisory_fetch", url=_NVD_URL)) == "[http 200]\nof the pod"
+    assert sent == [] and pod.calls[-1] == (tools_cve._FETCH, [_NVD_URL, "60000", "5000000", ""])
+
+
+def test_a_redirect_of_nvd_is_named_and_not_followed_with_the_key(nvd):
+    _ctx, pod, call, sent = nvd(lambda r: httpx.Response(301, headers={"location": "https://elsewhere.example.org/x"}))
+    assert tool_text(call("advisory_fetch", url=_NVD_URL)) == "[http 301 redirect to https://elsewhere.example.org/x]\n"
+    assert len(sent) == 1 and pod.calls == []
+
+
+def test_a_key_nvd_refuses_is_told_as_that_and_an_unknown_cve_or_a_spent_limit_as_nvd_answers_it(nvd, monkeypatch):
+    answers = iter([httpx.Response(404, headers={"message": "Invalid apiKey."}),
+                    httpx.Response(404, headers={"message": "Invalid cveId."}), httpx.Response(429, text="error code: 1015")])
+    _ctx, pod, call, sent = nvd(lambda r: next(answers))
+    monkeypatch.setenv("MAGI_NVD_KEY", f"{_NVD_KEY}\u200b")                # a character a paste brought along
+    said = tool_text(call("advisory_fetch", url=_NVD_URL))
+    assert said.startswith("ERROR: ") and on_a_line(said, "NVD refused MAGI_NVD_KEY", ".env", "nothing of the CVE")
+    assert _NVD_KEY not in said and len(sent) == 1
+    assert tool_text(call("advisory_fetch", url=_NVD_URL)) == "[http 404]\n"
+    assert tool_text(call("advisory_fetch", url=_NVD_URL)) == "[http 429]\nerror code: 1015"
+    assert len(sent) == 3 and pod.calls == []
+
+
+def test_an_answer_of_nvd_is_read_up_to_the_pods_limits_of_size_and_time(nvd, monkeypatch):
+    read = []
+
+    def body(pieces):
+        for _ in range(pieces):
+            read.append(1)
+            yield b"a" * 1_000_000
+    answers = iter([httpx.Response(200, content=body(5)), httpx.Response(200, content=body(50)),
+                    httpx.Response(200, content=body(5))])
+    _ctx, pod, call, sent = nvd(lambda r: next(answers))
+    monkeypatch.setattr(tools_cve, "FETCH_CHARS", 100)
+    assert tool_text(call("advisory_fetch", url=_NVD_URL)) == "[http 200]\n" + "a" * 100
+    read.clear()
+    said = tool_text(call("advisory_fetch", url=_NVD_URL))
+    assert said.startswith("ERROR: ") and "larger than 5000000 bytes" in said and len(read) == 6
+    assert sent[0].extensions["timeout"]["read"] == 60
+    read.clear()
+    monkeypatch.setattr(tools_cve, "FETCH_SECONDS", 0)
+    said = tool_text(call("advisory_fetch", url=_NVD_URL))
+    assert said.startswith("ERROR: ") and "0 seconds" in said and len(read) == 1 and pod.calls == []
+
+
+@pytest.mark.parametrize("cut", ["before", "in the body"])
+def test_a_transport_failure_at_nvd_names_neither_the_key_nor_the_query(nvd, cut):
+    def down(request):
+        raise httpx.ReadError(f"{request.url} {request.headers['apiKey']}")
+
+    def half(request):
+        yield b"{"
+        down(request)
+    _ctx, pod, call, _sent = nvd(down if cut == "before" else lambda r: httpx.Response(200, content=half(r)))
+    said = tool_text(call("advisory_fetch", url=_NVD_URL))
+    assert said.startswith("ERROR: ") and "NVD" in said and "ReadError" in said
+    assert _NVD_KEY not in said and _CVE not in said and "cveId" not in said and pod.calls == []
 
 
 @pytest.mark.parametrize("url", [

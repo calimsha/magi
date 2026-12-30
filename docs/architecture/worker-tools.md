@@ -152,7 +152,7 @@ The job of a pipeline's run belongs to the harness, which needs its end to recor
 
 ## The PoC guards
 
-A cve helper downloads public exploit code, which nobody has vetted. It lands in a quarantine, `loot/pocs/<CVE-id>/`. The helper has no shell. `advisory_fetch`, `exploit_search`, `poc_fetch` and `poc_unpack` each run a fixed script in the pod, the file tools do the rest, and it can write only inside that directory. The harness keeps the digest of each file it downloaded or unpacked outside the pod, in the engagement's `poc-hashes/`.
+A cve helper downloads public exploit code, which nobody has vetted. It lands in a quarantine, `loot/pocs/<CVE-id>/`. The helper has no shell. `advisory_fetch`, `exploit_search`, `poc_fetch` and `poc_unpack` each run a fixed script in the pod, the file tools do the rest, and it can write only inside that directory. One fetch leaves the pod out: with the operator's NVD key set, magi-core itself asks `services.nvd.nist.gov` for `advisory_fetch`, after the same checks, and the key reaches neither the pod nor the helper. The harness keeps the digest of each file it downloaded or unpacked outside the pod, in the engagement's `poc-hashes/`.
 
 For the other roles three rules hold:
 
@@ -160,7 +160,7 @@ For the other roles three rules hold:
 - A file may be copied out only while its content still has the digest that was recorded.
 - What is built from such code goes under `builds/<CVE-id>/`. Only a handler runs it, and only once a `state-change` or `destructive` gate on its host that names this CVE as its `build` is approved.
 
-*In the code:* `mcp/pocguard.py`, `mcp/tools_cve.py`, `engagement/pochashes.py`.
+*In the code:* `mcp/pocguard.py`, `mcp/tools_cve.py`, `exec/fetchers.py` (`nvd`), `engagement/pochashes.py`.
 
 ## The account guard
 

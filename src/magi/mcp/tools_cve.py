@@ -16,6 +16,7 @@ from urllib.parse import urlsplit
 
 from magi.addresses import host_of
 from magi.engagement.pochashes import normal_cve, poc_hashes, record_hashes, relative
+from magi.exec.fetchers import FetchError, nvd
 from magi.exec.service import ExecError
 
 from .datarefresh import EXPLOITDB, EXPLOITDB_CHECKOUT, refreshed
@@ -24,7 +25,8 @@ from .refusal import ToolRefused
 from .registry import Bodies
 
 FETCH_CHARS = 60_000                 # an advisory page is clipped to this many bytes
-FETCH_MAX_BYTES = 5_000_000          # curl --max-filesize of an advisory page
+FETCH_MAX_BYTES = 5_000_000          # the size of an advisory page, past which its fetch fails
+FETCH_SECONDS = 60                   # the time one has
 POC_MAX_BYTES = 20_000_000           # the size of one downloaded PoC file
 UNPACK_MAX_MEMBERS = 5_000
 UNPACK_MAX_BYTES = 200_000_000       # the uncompressed size of one archive
@@ -42,8 +44,8 @@ _TAR_LINE = re.compile(r"([-dlhbcps])\S{9}\s+\S+\s+(\d+)\s+\S+\s+\S+\s+(.+)")
 _TAR_EXT = (".tar", ".tar.gz", ".tgz", ".tar.bz2", ".tbz2", ".tar.xz", ".txz")
 
 # $1 the URL, $2 the characters shown, $3 the size cap, $4 the browser's name (its headers are the target's alone)
-_FETCH = r"""t=$(mktemp) || exit 125
-curl -q -A "$4" -g -sS --proto =https --max-redirs 0 --max-time 60 --max-filesize "$3" -o "$t" -w '%{http_code} %{redirect_url}' "$1"
+_FETCH = rf"""t=$(mktemp) || exit 125
+curl -q -A "$4" -g -sS --proto =https --max-redirs 0 --max-time {FETCH_SECONDS} --max-filesize "$3" -o "$t" -w '%{{http_code}} %{{redirect_url}}' "$1"
 rc=$?
 echo
 head -c "$2" "$t"
@@ -198,6 +200,10 @@ def _hashed(out: str, prefix: str) -> dict[str, str]:
     return found
 
 
+def _page(status: str, redirect: str, body: str) -> str:
+    return f"[http {status}{redirect and f' redirect to {redirect}'}]\n{body}"
+
+
 class CveTools(Bodies):
     def _sums(self, cve: str, new: dict[str, str]) -> None:
         if self.ctx.eng_dir is None:
@@ -211,17 +217,23 @@ class CveTools(Bodies):
     def advisory_fetch(self, url: str) -> str:
         """GET one https URL on an advisory host (NVD, CISA, cve.org, GitHub, GitLab, Exploit-DB, OSV) or a read-only
         vendor advisory host (MSRC, Red Hat, CVE Services, Fortinet, Palo Alto, Citrix, SonicWall, Cisco, Siemens,
-        Schneider Electric) from the pod; returns `[http <status>]` and the body, clipped. A redirect is not followed:
+        Schneider Electric); returns `[http <status>]` and the body, clipped. A redirect is not followed:
         the result names it, call again with that URL."""
         url, _host = advisory_url(self.ctx, url, read=True)
+        try:
+            answer = nvd(url, max_bytes=FETCH_MAX_BYTES, seconds=FETCH_SECONDS)
+        except FetchError as e:
+            raise ExecError(f"fetch failed: {e}") from None
+        if answer is not None:
+            status, redirect, page = answer
+            return _page(str(status), redirect, page[:FETCH_CHARS].decode(errors="replace"))
         code, out, err = self.ex.sh(_FETCH, args=[url, str(FETCH_CHARS), str(FETCH_MAX_BYTES),
                                                self.ctx.pipeline_policy.scan.user_agent or ""])
         if code != 0:
             raise ExecError(f"fetch failed: {(err or out).strip()[-300:] or f'exit {code}'}")
         head, _, body = out.partition("\n")
         status, _, redirect = head.partition(" ")
-        note = f" redirect to {redirect.strip()}" if redirect.strip() else ""
-        return f"[http {status}{note}]\n{body}"
+        return _page(status, redirect.strip(), body)
 
     def exploit_search(self, query: str) -> str:
         """Offline `searchsploit` over the Exploit-DB copy in the pod: up to 10 words of letters, digits and . _ + : -

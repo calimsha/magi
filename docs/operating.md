@@ -175,6 +175,10 @@ These keys of `harness.yaml` are rarely changed. The Settings page has a field f
 | `pods.egress_profiles`, `pods.egress_extras` | the hosts of tooling that the commands may reach, by target owner: a profile names sets, and the extras hold the hosts of each | package mirrors and registries; for a client and a program public sources of names too |
 | `pods.advisory_hosts`, `pods.advisory_read_hosts` | the sites of advisories and exploit code that a `cve` helper's commands reach, and the vendors' sites it only reads | the usual ones, listed on the Settings page |
 
+Several `cve` helpers at once soon spend what NVD answers without a key, 5 requests in 30 seconds. With a key it answers
+50. [Ask for one](https://nvd.nist.gov/developers/request-an-api-key), which is free, set it as `MAGI_NVD_KEY` in `.env`
+and run `./start.sh` while no run is live.
+
 ### The planner's session
 
 The **planner** reads what the run records and says what should come next: which row, which stage, which lead. It never

@@ -788,7 +788,7 @@ An engagement's directories and files can be read by the operator's user only. A
 
 Every text that is promoted, rendered for a client or written by the reporter passes one audit, which looks for the value of each registered credential as written, percent-encoded, behind a backslash, and in base64 alone or after its username: a client's document and shipped evidence on every engagement, and on a gated one every text. A credential that only a link of the attack chain names counts as registered. The writer is told which credential it is, by its reference: the reporter as its write is refused, the operator as `report render` writes nothing or as a promoted text stays in the pod. Without the pod `report render` compares a text with the provided credentials alone, and its answer names each found one it did not compare. Elsewhere the operator's own documents may quote a credential, as a lab's writeup does. The values are read anew for each audit and written nowhere. A text that is the value is always kept back. A longer text that contains it is kept back when the value has at least six characters, is not the account's own username and is not one of a few ordinary words such as `password`. Each line of a credential file of two to fifty lines counts as a value too, so one header of a session file is found. A close-out ends by naming to the operator, in one entry, the credentials it did not search for, or not for every line of; the entry gives their references and no reason of any one, which would tell its value. While a provided secret cannot be read, no evidence ships. On a gated engagement the audit also keeps back whatever the secret detector flags, except the names of the engagement's own hosts.
 
-A finding imported from another engagement brings no proof and no credential. The keys of third-party sources go to their provider alone, and the GitHub token to `api.github.com` alone.
+A finding imported from another engagement brings no proof and no credential. The keys of third-party sources go to their provider alone, the GitHub token to `api.github.com` alone and the NVD key to `services.nvd.nist.gov` alone.
 
 *In the code:* `engagement/loader.py::scaffold`, `fileio.py::write_private`, `commands/ops.py::_cred_add`,
 `exec/service.py::ExecService.evidence_bytes`, `web/context.py::WebContext.withheld`, `web/pods.py::_read`,
@@ -821,6 +821,7 @@ A finding imported from another engagement brings no proof and no credential. Th
 `test_gateway_recorder.py::test_c4_an_exchange_is_a_file_of_its_owner_alone_that_the_planner_cannot_read_and_a_purge_removes`,
 `test_keyed_sources.py::test_the_keys_reach_their_search_service_and_nothing_else_not_a_result_a_listing_the_ledger_an_artifact_or_a_log`,
 `test_keyed_sources.py::test_each_key_of_a_source_is_given_to_magi_core_alone_and_dropped_from_an_install`,
+`test_tools_cve.py::test_c4_the_nvd_key_goes_from_magi_core_to_nvd_and_stands_in_no_result_log_ledger_or_file`,
 `test_pods_proxy.py::test_the_build_context_leaves_the_agent_socket_and_the_env_out`.
 
 ### C5. A credential and a test account are used as decided, by the row that holds them
@@ -1522,7 +1523,7 @@ Pods are named `exegol-*` and runners `magi-runner-*`, and a terminal opens only
 
 Limits:
 
-- **KL-53.** Engagements are not kept apart from each other: a command through a proxy runs as any user it asks for, in every pod. A compromised magi-web is root in every pod, in the runners and in magi-core, and holds the token of the host agent. A compromised magi-core is root in the pods, their side containers and the runners. Either can read the providers' keys in the runners; magi-core also holds the keys of the search service and of GitHub. Either also decides what a gateway lets out and can rewrite its record: the rules come from the ledger both write, and both mount the directory they lie in.
+- **KL-53.** Engagements are not kept apart from each other: a command through a proxy runs as any user it asks for, in every pod. A compromised magi-web is root in every pod, in the runners and in magi-core, and holds the token of the host agent. A compromised magi-core is root in the pods, their side containers and the runners. Either can read the providers' keys in the runners; magi-core also holds the keys of the search service, of GitHub and of NVD. Either also decides what a gateway lets out and can rewrite its record: the rules come from the ledger both write, and both mount the directory they lie in.
 
 *In the code:* `docker/docker-proxy/core.cfg`, `docker/docker-proxy/web.cfg`, `compose.yaml`,
 `config/containers.py::POD_CONTAINER`, `config/containers.py::RUNNER_CONTAINER`, `web/terminal_routes.py::pod_target`.

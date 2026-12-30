@@ -10,6 +10,7 @@ import httpx
 import pytest
 import yaml
 from fixtures.autoingest import Worker, last_line, received
+from fixtures.http_api import api
 from fixtures.ledger_seed import each_line, on_a_line
 from fixtures.pipelines import JobPod, scope
 from fixtures.profiles import profiles
@@ -57,18 +58,6 @@ def keys(monkeypatch, service="SerpApi"):
     for var, value in KEYS[service].items():
         monkeypatch.setenv(var, value)
     monkeypatch.setenv("MAGI_GITHUB_TOKEN", TOKEN)
-
-
-def api(monkeypatch, handler) -> list[httpx.Request]:
-    """Every request the fetchers' own client sends goes to `handler`; the list holds the requests it saw."""
-    seen: list[httpx.Request] = []
-
-    def answer(request: httpx.Request) -> httpx.Response:
-        seen.append(request)
-        return handler(request)
-    mock = httpx.MockTransport(answer)
-    monkeypatch.setattr(httpx.HTTPTransport, "handle_request", lambda self, request: mock.handle_request(request))
-    return seen
 
 
 KEYS = {"SerpApi": {"MAGI_SERPAPI_KEY": "serpapi-key-of-the-test"}, "Serper": {"MAGI_SERPER_KEY": "serper-key-of-the-test"},
@@ -337,6 +326,8 @@ def test_each_key_of_a_source_is_given_to_magi_core_alone_and_dropped_from_an_in
     assert {name for name, held in given.items() if held} == {"magi-core"} and given["magi-core"] == named
     assert not [name for name, service in services.items() if "env_file" in service]      # .env holds every key
     assert named <= {*PV._INSTALL_ENV_DROP}
+    assert [name for name, service in services.items() if "MAGI_NVD_KEY" in (service.get("environment") or {})] == ["magi-core"]
+    assert "MAGI_NVD_KEY" in PV._INSTALL_ENV_DROP
 
 
 @pytest.mark.parametrize("service", KEYS)

@@ -239,7 +239,7 @@ INSTALL_KILL_GRACE = 10.0            # seconds a timed-out install's process gro
 INSTALL_TAIL = 4000                  # characters of an install's output its result keeps
 INSTALL_LOCK = Path(".magi") / "install.lock"   # under the repo: the flock of the harness's installs
 _INSTALL_ENV_DROP = ("MAGI_AGENT_TOKEN", "MAGI_AGENT_INSTALL_TOKEN", "MAGI_WEB_TOKEN", "MAGI_SERPAPI_KEY", "MAGI_SERPER_KEY",
-                     "MAGI_BRAVE_KEY", "MAGI_GITHUB_TOKEN")   # an install needs none
+                     "MAGI_BRAVE_KEY", "MAGI_GITHUB_TOKEN", "MAGI_NVD_KEY")   # an install needs none
 
 Audit = Callable[..., None]          # (outcome, detail, status, **extra): writes the audit line of an install
 
