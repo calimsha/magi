@@ -81,7 +81,7 @@ def test_a_ledger_as_the_floor_made_it_opens_in_both_modes_with_every_section_an
              "waiting_on": {"port": ["445"]}})
     assert s.verify()
     s = reopened(s, tmp_path)
-    assert [IT.changed_on(x) for x in s.state["cleanup"]] == [si, si, "shop.lab"]
+    assert [IT.changed_on(x) for x in s.state["cleanup"]] == [si, si, "https://shop.lab"]
     assert s.state["goals_met"][-1]["results"] and CL.reaching(s.state, hop) and s.runs.cracks()["j1"].whole
     s.rebuild()                                                  # each table written whole
     assert reopened(s, tmp_path).verify()

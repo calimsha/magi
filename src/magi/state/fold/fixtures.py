@@ -12,7 +12,7 @@ from .. import models as M
 from .. import tracks as TR
 from ..gates import HISTORY
 from ..refusal import Refused
-from .gates import add_cleanup
+from .gates import add_cleanup, stands_on
 from .registry import Projected, admit_projected, fold, handler_row, key, worker_kind
 
 worker_kind("fixture.add", target="scope_item")
@@ -28,7 +28,8 @@ def _fixture_admit(st, mp, ev: M.FixtureAdd, projected: Projected) -> M.FixtureA
     if ev.capability is not None and (why := CP.use_refusal(
             st, ev.capability, CP.decision(projected(HISTORY), ev.capability))) is not None:
         raise Refused(why)
-    return ev.model_copy(update={"id": FX.next_id(st), "scope_item": si, "created_by": ev.actor})
+    return ev.model_copy(update={"id": FX.next_id(st), "scope_item": si, "created_by": ev.actor,
+                                 "host": stands_on(st, mp, ev.host)})
 
 
 @fold("fixture.add", cleanup=key("id"))

@@ -90,7 +90,7 @@ def open_targets(st: Mapping[str, Any], mp: Mapping, hop: Mapping[str, Any]) -> 
         return []
     own, reaches = host_of((hop.get("stamp") or {}).get("row") or ""), (CL.reaching(st, hop) or {}).get("reaches") or ()
     names = RW.Names(st, mp, vhosts=RW.vhosts(st))
-    named = [names.owners_of(hostkey(word)) for word in (*hop["to"].split(), *reaches)]
+    named = [names.answering(word) for word in (*hop["to"].split(), *reaches)]
     if terms := [t for x in reaches if (t := pattern_term(x)) is not None]:
         known = {**{hostkey(r["scope_item"]): () for r in st["coverage"]}, **RW.hostnames(mp)}
         named += [names.owners_of(host) for host, also in known.items()

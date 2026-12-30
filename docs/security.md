@@ -1186,6 +1186,7 @@ The first message of a fresh handler session holds what binds it: the rules of e
 
 *Tests:* `test_inbox_model.py::test_the_inbox_reads_what_its_model_reads`,
 `test_fixtures.py::test_i3_a_change_is_told_once_to_the_sessions_of_the_target_it_stands_on_and_listed_until_undone`,
+`test_fixtures.py::test_i3_a_change_names_a_target_that_a_row_answers_to_or_is_refused_with_what_to_do`,
 `test_stage_brief.py::test_row_read_returns_its_own_rows_section_and_refuses_another_row`,
 `test_stage_brief.py::test_i3_a_fresh_and_a_resumed_stage_are_sent_the_orders_in_force_on_their_row`.
 

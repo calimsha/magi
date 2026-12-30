@@ -507,5 +507,10 @@ class Names:
             out.append(o)
         return list(dict.fromkeys(out))
 
+    def answering(self, word: str) -> list[str]:
+        """The rows that `word`, what a writer calls a target by, names: by a row's own name, a repository's among them,
+        else by the host in it (a URL, `user@host`)."""
+        return self.owners_of(word) or self.owners_of(hostkey(word))
+
     def owner_of(self, host: str) -> str | None:
         return next(iter(self.owners_of(host)), None)

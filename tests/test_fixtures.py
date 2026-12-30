@@ -18,7 +18,19 @@ from fixtures.coordinator import (
 )
 from fixtures.engyaml import amend_engagement
 from fixtures.gate_rig import SI
-from fixtures.ledger_seed import as_worker, cleaned, cut, host_lead, knobs, lead_rows, on_a_line, seed, spawn
+from fixtures.ledger_seed import (
+    REPO,
+    as_worker,
+    audited,
+    cleaned,
+    cut,
+    host_lead,
+    knobs,
+    lead_rows,
+    on_a_line,
+    seed,
+    spawn,
+)
 from fixtures.profiles import owner_doc, shipped
 from fixtures.worker import caller, context_of, mcp_over, refused_text, tool_text, worker_ctx
 
@@ -30,6 +42,7 @@ from magi.state import EventStore
 from magi.state import fixtures as FX
 from magi.state.fold.control import recorded_settings
 from magi.state.fold.gates import owed_cleanup
+from magi.state.intel import changed_on
 from magi.state.views import spawn as SV
 from magi.state.views import viewed
 
@@ -158,6 +171,27 @@ def test_i3_a_change_is_told_once_to_the_sessions_of_the_target_it_stands_on_and
     _recorded(call("record_cleanup", id=item, status="resolved"))
     assert not any(item in viewed(s, "spawn-brief", si) for si in reads) and s.verify()
     c.close()
+
+
+@pytest.mark.security
+@pytest.mark.parametrize("tool, given", [("record_cleanup", FORWARD), ("record_fixture", USER)])
+def test_i3_a_change_names_a_target_that_a_row_answers_to_or_is_refused_with_what_to_do(tmp_path, tool, given):
+    """I3, C2: a name no row answers to would be told to nobody. The ledger keeps the target by its row's own name, however the
+    record spells it, so nothing beside the host's name stays."""
+    d = lab(tmp_path)
+    s = seed(d, SI, SERVER, SHOP)
+    audited(s)
+    spawn(s, SI, worker_id="worker:w1")
+    call = caller(mcp_over(context_of(d, "handler", "w1", store=s, scope_item=SI)))
+    for host in ("gone.lab", "192.0.2.9", "https://gone.lab/?token=AKIAIOSFODNN7EXAMPLE", "AKIAIOSFODNN7EXAMPLE"):
+        said = refused_text(call(tool, **given, host=host))
+        assert "own target" in said and "`where`" in said and "AKIAIOSFODNN7EXAMPLE" not in said, host
+    assert not s.state.get("cleanup")
+    named = {"https://shop.lab/admin?token=AKIAIOSFODNN7EXAMPLE": SHOP, "10.0.0.7:445": SERVER, REPO: REPO, None: SI}
+    for host in named:
+        _recorded(call(tool, **given, **({"host": host} if host else {})))
+    assert [changed_on(x) for x in s.state["cleanup"]] == list(named.values())
+    assert "AKIAIOSFODNN7EXAMPLE" not in str(s.log.events()) and s.verify()
 
 
 def test_a_long_list_of_changes_is_cut_and_counted_and_one_undone_before_it_was_read_is_not_told(tmp_path):
