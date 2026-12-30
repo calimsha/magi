@@ -856,7 +856,7 @@ A command that sends 100 requests or more to one host with no pause, or 10 that 
 A command that deletes things it does not name one by one, anywhere but among the pod's own working files. It waits for the operator in every mode, unless `roe.refused` rules it out.
 
 **Brute-force guard**:
-The guard that keeps guessing passwords for last, and refuses to crack any until the operator approved it.
+The guard that keeps guessing passwords for last, and refuses to crack any until the operator approved it, at a gate or by a word list his brief names.
 
 **Manual control**:
 The operator's own terminal or desktop in the pod while a run is live. What he types there passes no check.

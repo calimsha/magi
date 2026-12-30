@@ -10,7 +10,7 @@ The same reading holds every ban, the brief's and those of `roe.prohibited`, aga
 words reaches: one that forbids a scan whole joins `roe.scan.never`, any other is the operator's to settle
 (`IntakeResult.unclear`). A brief merged before is read for its bans alone (`Texts`).
 
-Eight more settings are read each with its sentence (`IntakeSetting`) and tried through the settings' own check; one that
+Nine more settings are read each with its sentence (`IntakeSetting`) and tried through the settings' own check; one that
 cannot stand is the operator's. Every setting is applied once for a sentence, so what he takes back or changes is not set
 again (`_Pairs`), and its change is recorded with what each sentence brought of it. So are three lists of the brief's
 sentences, `roe.about`, `roe.rating` and `roe.delivery`. Conduct and hints are standing orders, which
@@ -140,7 +140,7 @@ class IntakeBan(BaseModel):
 
 class IntakeSetting(BaseModel):
     key: Literal["roe.refused", "roe.scan.headers", "roe.scan.user_agent", "roe.forbidden_paths", "roe.depth", "scope.login_only",
-                 "roe.sources.github_orgs", "deliverable.min_severity"]
+                 "roe.sources.github_orgs", "roe.crack_lists", "deliverable.min_severity"]
     value: str                       # one value; of a list one item
     sentence: str                    # what the brief says of it, verbatim
     whole: bool = False              # of `roe.refused`: it forbids every step of the kind, beyond doubt
@@ -519,14 +519,16 @@ class _Written:
         ends = {rule.start, rule.end} - {None}
         return [s for s, w in self._each if ends <= w.instants][:1] or [s for s, w in self._each if ends & w.instants]
 
-    def writes(self, key: str, value: str) -> bool:
-        """Whether the brief writes out `value` of setting `key`. A kind of step, a depth and a severity are read of what a
-        sentence means, and it alone holds them."""
+    def writes(self, key: str, value: str, sentence: str) -> bool:
+        """Whether the brief writes out `value` of setting `key`, read of `sentence`. A kind of step, a depth and a severity are
+        read of what a sentence means, and it alone holds them; a word list is approved by the sentence that names it."""
         match key:
             case "roe.scan.headers":
                 return all(self.phrase(x) for x in value.split(":", 1) if x.strip())
             case "roe.scan.user_agent" | "roe.sources.github_orgs":
                 return self.phrase(value)
+            case "roe.crack_lists":
+                return _phrase(value, sentence) is not None
             case "scope.login_only":
                 return self.name(value)
             case "roe.forbidden_paths":
@@ -832,7 +834,7 @@ def _merge_settings(d: Path, ed: EngagementEdit, read: Iterable[tuple[str, str, 
     for key, value, quoted, whole in read:
         value, sentence, told = value.strip(), brief.source(shown(quoted.strip())), key.removeprefix("roe.") in WORDS
         what, leave = f"{key} {shown(value)}", res.dropped.append if told else res.leave_out       # what only tells asks nobody
-        if sentence is None or shown(value) != value or not brief.writes(key, value):
+        if sentence is None or shown(value) != value or not brief.writes(key, value, sentence):
             leave(f"{what} (the brief does not write it so)")
         elif key == "roe.refused" and not whole:
             res.dropped.append(f'{what} ("{sentence}" forbids a part of these steps, which the sessions are told in its words)')

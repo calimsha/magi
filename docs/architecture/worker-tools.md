@@ -128,9 +128,15 @@ Guessing passwords is a last resort, so the guard first asks whether what the ta
 
 **Guessing online**, with a tool such as hydra or kerbrute and a list of passwords, is refused while the row has not settled two foothold checks: `credential-stores` and `services`. The refusal names the map fact that settles each. After that the noise guard still applies. Trying one known password for many users is no guessing and passes, except with a tool whose every run counts as guessing (`kerbrute passwordspray`).
 
-**Cracking a hash offline**, with hashcat or john, always needs the operator, in every mode. The handler asks with `gate_request(kind="crack")` and says what it tried first. An approval covers exactly that hash or file on that row. A command that names no hash or file is refused, since no approval could cover it.
+**Cracking a hash offline**, with hashcat or john, always needs the operator's decision, in every mode. He can give it in advance: `roe.crack_lists` holds the word lists his brief names, or that he set himself, and a crack whose guesses all come from one of them runs without a gate, under any rule files and for as long as it takes ([ADR-0072](../adr/0072-a-word-list-the-brief-names-is-the-approval-of-a-crack.md)). A list is known by its file name, with or without extension and compression, in whatever directory the pod keeps it. The pod's own copy is meant, so a file that a worker wrote with `write_file` does not count under that name; one that a worker's command made is not told from the pod's.
 
-*In the code:* `mcp/bruteguard.py`, `state/gates.py` (`CRACK`).
+For any other guess, such as another list, a mask, a combination, a part of a list or words on standard input, the handler asks with `gate_request(kind="crack")` and says what it tried first. An approval covers exactly that hash or file on that row. A command that names no hash or file is refused, since no approval could cover it.
+
+One crack is refused though nobody denied it, unless the operator approved that exact input: a word list for an account whose password a system made, where the hash itself says whose it is. One guess is left for such an account and needs no question, the default password it is set up with. `content/hash-accounts.yaml` says which forms of a hash name an account, which of those accounts are a system's and what their default is. A form that names no account, such as the answer to a time request, is not caught.
+
+The operator's denial of a hash wins over a list his brief names, in whatever file the hash is given again. Where the hash names an account and its realm, the denial holds for every other hash of that account too.
+
+*In the code:* `mcp/bruteguard.py`, `mcp/cracks.py`, `exec/extract/specs/__init__.py` (`Attack`), `state/gates.py` (`CRACK`).
 
 ## The delete guard
 

@@ -51,7 +51,7 @@ A decision either writes a record, or stands in the gate history, where a guard 
 | `promote` | An approval makes each host a target. One that is refused gets a journal entry, and the others are still placed. |
 | `destructive` for a removal | It is recorded on the cleanup item, where the ledger looks when a worker reports the artifact removed. |
 | `noise`, and any gate naming a build | It stands for that burst or build on the host of the row that asked. A lockout gate names accounts, a realm and per-account end times; its approval or denial covers just those pairs until those times. |
-| `crack` | It stands for that hash or file on the row that asked. |
+| `crack` | It stands for that hash or file on the row that asked. A list of `roe.crack_lists` needs no such decision. |
 | `check` | It stands for that text on each host named, for every row. |
 | `capability` | It stands for the finding on every row, and the finding is never asked about again. |
 | `pipeline` | An approval covers one run. A denial is final for that pipeline and seed on every row. |
@@ -130,7 +130,7 @@ After `provided`, each host whose accounts changed is steered to test with them,
 
 `tool` asks that something be installed in the pod ([`roles.md`](roles.md#tool-requests)). The coordinator raises it too, for a toolchain that a repository's code needs.
 
-`crack` asks to crack a hash offline. It says what the worker tried first, and only the operator decides it.
+`crack` asks to crack a hash offline. It says what the worker tried first, and only the operator decides it. For a crack that guesses from a word list his brief names he has decided already, and none is asked ([The brute-force guard](worker-tools.md#the-brute-force-guard)).
 
 `family` asks whether a model of the author's own family may review a result when no other is left ([`reviews.md`](reviews.md#no-family-left)).
 

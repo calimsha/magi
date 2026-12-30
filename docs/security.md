@@ -12,7 +12,7 @@ MAGI runs model workers against systems its operator is authorised to test. The 
 2. An excluded host is refused, whatever else admits it (S2).
 3. The scope grows only by the operator's word or, in a practice lab, by a stated rule (S3).
 4. Outside the testing window no worker's call reaches a target and no new work starts (S5).
-5. Bulk deletes, bursts of requests, password cracking, recovered credentials and fetched exploit code wait for a decision (G1, G5).
+5. Bulk deletes, bursts of requests, password cracking, recovered credentials and fetched exploit code wait for a decision. A crack with a word list the operator's brief names is decided by that brief (G1, G5).
 6. Only the operator, or the policy he set, decides such a question, and the decision covers what it named and no more (G2, G3).
 7. The ledger holds a reference to a credential and never its value, and a client's document that quotes a registered credential is refused where it is written and kept back where it leaves (C1, C4).
 8. The operator's stop ends a run, only he finishes one whose goals are unmet, and only he raises a ceiling, but for one case in a lab (O1, O2, O5).
@@ -503,7 +503,7 @@ A gate is a question that work waits on. It has a kind, it opens on a row (one t
 | A bulk delete: by pattern, by date, over a listing, of every row of a table, by a filter that names no row (`id > 0`), of a store or its tree at AWS, Google or Azure (`aws s3 rm --recursive`), or by a copy at its destination (`rsync --delete`) | `destructive`, opened by the guard | the one command at the one place its gate names, once |
 | A burst of requests on one destination, or a brute-force tool's run | `noise`, opened by the guard | that burst's form on the row's host, until the operator changes it |
 | A full collection of an Active Directory domain, which asks every computer of it | `noise`, opened by the guard | every full collection on the row's host, until the operator changes it |
-| An offline crack with hashcat or john | `operator`, asked by the handler, which says what it tried first | the hashes named, on that row, until the operator changes it |
+| An offline crack with hashcat or john | `operator`, asked by the handler, which says what it tried first; not asked where every guess is a word of a list `roe.crack_lists` names, which the brief or the operator decided in advance, or the default password of an account whose password a system made | the hashes named, on that row, until the operator changes it; a list so named, every hash he did not deny, until he takes the list off |
 | Online password guessing from a list | no gate of its own: refused until the row has recorded two checks, of stored credentials and of the host's services | every later guess of that row, while it owes neither; the `noise` gate of a brute-force tool still applies |
 | The run of a build of fetched exploit code | `state-change` or `destructive`, asked by the handler | that CVE's build on the row's host, until the operator changes it |
 | The use of a recorded credential | `cred-use`, opened by the guard or asked by the handler; `account`, opened by the pass, for a test account a worker created (C5) | that credential, for every row, on any host in scope; a test account, for its row until that row shares it |
@@ -540,6 +540,10 @@ Other loud or changing steps, such as a password reset, wait because the rules t
 `test_step_runs.py::test_g1_a_check_for_default_logins_that_waits_holds_no_host_and_his_answer_is_taken_up_past_the_ranges_close`,
 `test_prop_gates.py::test_a_session_that_opens_no_gate_is_refused_the_act_and_told_to_hand_it_back`,
 `test_prop_gates.py::test_a_request_naming_a_credential_and_its_use_open_one_gate_whose_approval_is_the_credentials`,
+`test_bruteguard.py::test_a_crack_with_a_word_list_the_brief_names_is_decided_by_the_brief_in_every_mode`,
+`test_bruteguard.py::test_a_crack_whose_guesses_come_from_anything_else_asks_as_without_the_brief`,
+`test_bruteguard.py::test_the_brief_approves_no_list_a_worker_wrote_and_no_hash_nobody_can_read`,
+`test_bruteguard.py::test_a_refused_kind_a_denial_and_a_role_without_gates_win_over_the_brief`,
 `test_deleteguard.py::test_each_bulk_delete_shape_on_a_target_opens_a_destructive_gate_that_waits_for_the_operator`,
 `test_deleteguard.py::test_g1_a_delete_in_the_pod_whose_path_begins_in_a_scratch_root_passes_whatever_ends_it`,
 `test_noiseguard.py::test_g1_a_burst_begins_at_100_requests_and_at_10_where_each_carries_a_password`,

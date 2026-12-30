@@ -74,6 +74,7 @@ from magi.state.triggers import HARNESS
 from . import accounts as AC
 from . import admission as AD
 from . import checklists as CHK
+from . import cracks as CK
 from . import directives as DR
 from . import driver as DV
 from . import endpoints as EP
@@ -1144,6 +1145,7 @@ class Coordinator:
         ST.allocate(self)
         if self._runner_down_too_long():
             return End("paused", "runner down")
+        await CK.follow(self)
         if (self.running or self.reviewing or self.effects.scouting or self.effects.driving or self.looking
                 or TR.active(st := self.store.state)):
             await self.effects.drain(self.poll)
@@ -1499,6 +1501,8 @@ class Coordinator:
                 self._drain = replace(self._drain, end=end, closing=end.closes)
                 if end == "paused":
                     ST.journal_waits(self)               # no ask names the rows that wait for a test account
+                if not end.closes:
+                    await CK.follow(self, over=True)     # the next run may meet another pod
                 if end.closes:                           # never after an operator stop or budget deny: the next run closes out
                     closed = await closeout(self)
                     if closed is None and not once:      # a gate decided in close-out left review work

@@ -17,7 +17,7 @@ This skill analyses evidence **already in the pod**. Acquisition from a live sys
 | Evidence | Client property and possibly legal evidence: read-only, hashes on intake and at close, personal data beyond the ROE stays unread | A challenge file: hashes make the run reproducible, nothing else rides on them |
 | Acquisition | The client's IR team's step; hand back the runbook (`references/evidence-intake.md` § Live acquisition) | Not applicable, the file is given |
 | Credentials in artifacts | Not extracted. "Was LSASS touched?" is answered from handles, EVTX and malfind, not by dumping secrets | Extraction is usually the objective; values go to `evidence/` files (`rules/core.md` §8) |
-| Cracking a protected archive/hash | `crack` gate: the operator's alone | Same `crack` gate in every mode, `ctf` included: read strings, metadata and the challenge text first and say so in `tried` |
+| Cracking a protected archive/hash | `crack` gate, the operator's alone, but for a word list the rules of engagement name | Same in every mode, `ctf` included: read strings, metadata and the challenge text first and say so in `tried` |
 | Suspect samples | Static only in the pod; no third-party upload without the operator | A challenge binary is `binary-methodology`'s sandboxed run; only a *found-in-the-wild* sample takes `references/malware-isolated-lab.md` |
 | Deliverable | IOC + scope-of-compromise + recommendation handoff | `writeup.md` with the artifacts and commands that led to the flag |
 

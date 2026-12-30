@@ -1,0 +1,25 @@
+# The hashes that name the account they belong to: one row a kind of account, read by mcp/cracks.py. The first row that holds a
+# line of a hash file says whose it is. A hash no row holds names nobody, and is told from others by its own text.
+#
+# id         the kind's name
+# lines      the forms of its hashes, each a Python regular expression matched from the line's start. `account` is the
+#            account's name and `realm` what it is unique in; without a realm the hash itself (`hash`, else the whole line)
+#            tells it from others
+# account    what the name looks like, the whole of it
+# generated  why no person chose its password, for a kind whose password a system makes: no word list is tried on it
+# default    the password such an account has when it was set up in advance: `word` of `account`, in lower case (lower) or as
+#            it stands (same)
+
+- id: domain-computer
+  lines: &domain
+    - '(?:[^:$]*:)?\$krb5(?:tgs|asrep|pa)\$\d+\$\*?(?P<account>[^$*@:]+\$?)\$(?P<realm>[^$*:]+)\$'
+    - '(?:[^:$]*:)?\$krb5asrep\$(?:\d+\$)?(?P<account>[^$*@:]+\$?)@(?P<realm>[^:$]+):'
+    - '(?P<account>[^:\\/$]+\$?)::(?P<realm>[^:]+):[0-9A-Fa-f]+:[0-9A-Fa-f]+'
+    - '(?:(?P<realm>[^:\\/]+)[\\/])?(?P<account>[^:\\/$]+\$?):(?:\d+:)?[0-9A-Fa-f]{32}:(?P<hash>[0-9A-Fa-f]{32}):::'
+    - '(?:(?P<realm>[^:\\/]+)[\\/][^:]*:)?(?P<hash>\$DCC2\$\d+#(?P<account>[^#]+)#[0-9A-Fa-f]+)'
+  account: '(?P<word>.+)\$'
+  generated: it is a computer's own account in a Windows domain, and the computer made its password from 120 random characters
+  default: lower
+- id: domain-account
+  lines: *domain
+  account: '.+'

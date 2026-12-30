@@ -88,7 +88,7 @@ window-bound and, when they cannot be bounded, run on an owned lab device or by 
 | Entering configuration mode, `snmpset`, TFTP/`copy`, creating accounts | `state-change` on a registered fixture | modifies the device |
 | Route/neighbour injection, STP root claim, DHCP/ARP manipulation, DTP trunking | `state-change`, and `destructive` when it can black-hole or loop traffic; never on production without an ROE line and window | affects every host on the segment |
 | Exploit packet against device software | `state-change`/`destructive` + ROE line | crashes or reloads the device |
-| Offline cracking of hashes/captured keys | `crack` | operator's decision in every mode |
+| Offline cracking of hashes/captured keys | `crack` | operator's decision in every mode, taken in advance for a word list the rules of engagement name |
 
 ## Tools
 

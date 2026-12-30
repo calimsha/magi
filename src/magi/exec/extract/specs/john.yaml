@@ -1,10 +1,36 @@
 names: [john]
 pattern: {re: "john(?:-[a-z0-9]+)*(?:\\.(?:bin|exe))?|jtr", ignorecase: true}
 syntax: words
+prefixes: true
+options:
+  "-crack-status": null
+  "-encoding": {kind: setting, value: joined}
+  "-fork": {kind: setting, value: joined}
+  "-format": {kind: setting, value: joined}
+  "-input-encoding": {kind: setting, value: joined}
+  "-log-stderr": null
+  "-max-run-time": {kind: setting, value: joined}
+  "-mem-file-size": {kind: setting, value: joined}
+  "-no-log": null
+  "-pot": {kind: setting, value: joined}
+  "-progress-every": {kind: setting, value: joined}
+  "-rules": {kind: setting, value: joined, part: rules}
+  "-rules-skip-nop": null
+  "-rules-stack": {kind: setting, value: joined, part: rules}
+  "-save-memory": {kind: setting, value: joined}
+  "-session": {kind: setting, value: joined}
+  "-skip-self-tests": null
+  "-verbosity": {kind: setting, value: joined}
+  "-w": {kind: setting, value: joined, part: words}
+  "-wordlist": {kind: setting, value: joined, part: words}
 operands:
   - {kind: credential, part: hash, repeat: true}
 classes:
   - {class: cracker, when: {none: ["--help", "--list", "--show", "--test", "--version", "-h"]}}
+attack:
+  by_list: {given: ["-w", "-wordlist"]}
+  whole: {re: 'Session completed|No password hashes left to crack'}
+  reached: {re: '(?m)^(?:\d+ )?\d+g \S+ ([\d.]+%)'}
 examples:
   - line: "john --show=left hashes.txt"
     runs: [john]

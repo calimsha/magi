@@ -23,7 +23,7 @@ from magi.redaction import redact_command
 from magi.state import listeners as L
 from magi.state import pipeline_runs as RN
 
-from . import census, panes, place
+from . import census, cracks, panes, place
 from .killguard import pipeline_run
 from .linecheck import check_content, check_exec_line
 from .pocguard import write_target
@@ -173,6 +173,8 @@ class ExecTools(Bodies):
             self.ctx.budget.stall.progress()          # a pipeline's run is long and its output grows: waiting is its work
         if clock:
             head = f"[job {job_id} {clock[0]}]\n" + (STALLED_HINT + "\n" if clock[1] else "")
+        if r.status == "done" and (stopped := cracks.stopped(self.ctx, job_id)):
+            head += stopped + "\n"
         matched = "" if r.matched is None else f"[matched: {r.matched}]\n"
         return with_note(place.head(self.ctx, ex, job_id) + head + matched
                          + (note + "\n" if note and r.status == "running" else "") + out, r.note)
