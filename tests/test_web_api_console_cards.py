@@ -450,16 +450,17 @@ def _questions(tmp_path) -> tuple[Path, Path]:
 
 
 def test_every_question_that_waits_is_in_the_thread_the_card_that_needs_you_shows(tmp_path):
-    """The card says who asks and what, without the ledger's mark of the planner's question and without a fact only the
-    harness reads. The thread's file holds no secret that the gate's step does."""
+    """The card says who asks and what, once, without the ledger's mark of a choice or of the planner's question and
+    without a fact only the harness reads. The thread's file holds no secret that the gate's step does."""
     planner_session_in_shadow()
     root, d = _questions(tmp_path)
     with signed_in(root) as c:
         thread, inbox = c.get(f"{CLIENT}/threads/{TH.PLANNER}").json(), c.get("/api/inbox").json()["gates"]
     cards = [x["gate"] for x in thread["messages"] if x["asks"]]
     assert cards == [{k: v for k, v in g.items() if k not in ("engagement", "holds_run")} for g in inbox]
-    _choice, step, question = cards
+    choice, step, question = cards
     assert [g["asker"] for g in cards] == ["worker", "worker", "planner"] and thread["planner_asks"] == 1
+    assert (choice["text"], choice["name"], choice["covers"]) == ("which host comes first?", "Which host comes first?", [])
     assert (question["text"], question["name"], question["covers"]) == (MAY, MAY, []) and LEAKED in step["text"]
     assert [[(a["label"], a["plain"]) for a in g["answers"]] for g in cards] == [
         [(f"work {CLOUD}", False), ("leave it", False)], [("Allow", True), ("Deny", True)], [("answer", False), ("no answer", True)]]

@@ -49,7 +49,7 @@ def pending_gates(store: EventStore, st: dict[str, Any],
         handlers = {h["scope_item"]: h for h in st["handlers"]}
         answered = _answered(store, [g for g, _ in opened])
         actors = {e["seq"]: e["actor"] for e in store.log.events_at(at for _, at in opened)}
-        return [{**g, "text": (text := GT.asked_text(g["next_step"])), "name": short_name(text), "asker": _asker(g, actors[at]),
+        return [{**g, "text": (text := GT.asked_text(g["handler"], g["next_step"])), "name": short_name(text), "asker": _asker(g, actors[at]),
                  "opening": at, "ledger": store.ledger_id, "ctx": handlers.get(g["handler"]),
                  "waits": waits(g), "answered": answered.get(GT.identity(g)), "covers": GA.shown(g),
                  "answers": GA.answers(g)}

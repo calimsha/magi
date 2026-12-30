@@ -112,7 +112,7 @@ def _held_by(x: dict[str, Any], gates: Sequence[dict[str, Any]]) -> str:
         live = x["tracks_live"] + bool(x["workers"])
         runs = f"; {live} run" if live else ""
         return f": {len(held)} of its {x['rollup']['rows']} rows ({', '.join(held[:3])}{more}){runs}."
-    step = short(g["next_step"], 200)
+    step = short(g["text"], 200)
     if yours([g]):
         return f" until you answer {' or '.join(o['label'] for o in g.get('options') or ())}: {step}"
     return f": its gate {_waits(g)}: {step}"
@@ -149,7 +149,7 @@ def _told(x: dict[str, Any], status: str, said: str, gates: Sequence[dict[str, A
         asks = yours(gates)
         if len(asks) > 1:
             return f"{said} on {len(asks)} gates."
-        return f"{said}: {GA.name_of(asks[0])} gate — {short(asks[0]['next_step'], 160)}"
+        return f"{said}: {GA.name_of(asks[0])} gate — {short(asks[0]['text'], 160)}"
     if status == "working":
         if x["workers"]:
             return f"{said}: {'; '.join(_worker_text(w, h.get('binding')) for w in x['workers'])}."

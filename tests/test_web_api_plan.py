@@ -2,7 +2,8 @@
 that await its reading and who produced each running start, and on the Notes page what it decided and its picture."""
 import pytest
 from fixtures.heartbeat import live_heartbeat, worker_status
-from fixtures.plan_ledger import CENSUS, ROW, every_facet
+from fixtures.ledger_seed import attempt
+from fixtures.plan_ledger import CENSUS, ROW, WORKER, every_facet
 from fixtures.web import ENG, HOSTILE_MARKUP, command, seeded_client
 
 from magi.coordinator import directives as DR
@@ -85,3 +86,20 @@ def test_what_the_planner_decided_is_listed_newest_first_with_its_own_reason_and
         s.apply({"kind": "facet.rule", "scope_item": ROW, "accept": [ids["waiting"]]}, actor="planner")
     [ruled] = read(kind="new", since=new["rows"][0]["seq"])["rows"]
     assert (ruled["why"], ruled["says"]) == ("", [{"name": "accept", "value": [f"the host's OS ({ids['waiting']})"]}])     # no reason of its own
+
+
+def test_a_decision_on_a_goal_names_it_by_its_text(plan):
+    c, d, _ids = plan
+    order, export = "another customer's order is read", "the export of the shop is read"
+    with EventStore(d) as s:
+        before = s.state["last_seq"]
+        s.apply({"kind": "goal.set", "goal_kind": "result", "text": order}, actor="operator")
+        s.apply({"kind": "goal.set", "goal_kind": "result", "text": export}, actor="planner")
+        attempt(s, ROW, "read the order of another customer", "achieved", goal="G-1", not_a_finding="a milestone", actor=WORKER)
+        s.apply({"kind": "goal.withdraw", "id": "G-2", "reason": "the shop has no export"}, actor="planner")
+        s.apply({"kind": "goal.met", "id": "G-1", "results": [{"row": ROW, "facet": "read the order of another customer"}]},
+                actor="planner")
+    rows = c.get(f"{ENG}/frags/decisions", params={"kind": "new", "since": before}).json()["rows"]
+    assert [(r["did"], r["target"], r["why"]) for r in rows] == [
+        ("goal_met", order, ""), ("goal", export, "the shop has no export"), ("goal", "", export)]
+    assert [[x["value"] for x in r["says"] if x["name"] == "goal"] for r in rows] == [[order], [export], []]

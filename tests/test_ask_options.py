@@ -48,6 +48,14 @@ ASKS: dict[str, tuple[dict[str, Any], list[tuple[str, str]]]] = {
 }
 
 
+@pytest.mark.parametrize("ask", [
+    GA.blocked_ask(SI, "an account of the shop"), GK.target_block_gate(SI, "a page of the shop's firewall"),
+    GA.blocked_ask(SI, "which shop first?", [{"label": "the old", "effect": "go on"}, {"label": "none", "effect": "set aside"}])],
+    ids=["access", "target-block", "choice"])
+def test_what_a_blocked_session_waits_on_is_said_by_the_step_alone(ask):
+    assert ask["next_step"].endswith(f": {ask['facts']['blocked_on']}") and GA.shown(ask) == []
+
+
 def _ledger(tmp_path) -> EventStore:
     return seeded_store(tmp_path / "eng", (SI,), mode="supervised")
 

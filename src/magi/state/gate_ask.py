@@ -349,7 +349,7 @@ LOCKOUT_SEEN = "lockout_seen"
 # How `shown` names a gate's facts to the operator; one it does not list goes by its own name.
 _LABELS: Mapping[str, str] = {
     "tool": "Tool", "packages": "Packages", "amount": "Grant", "cred": "Credential", "finding": "Finding",
-    "blocked_on": "Waiting on", GT.ACCOUNTS: "Accounts", "cause": "Cause", "families": "Families", "shapes": "Shape", "statements": "Deletes",
+    GT.ACCOUNTS: "Accounts", "cause": "Cause", "families": "Families", "shapes": "Shape", "statements": "Deletes",
     "via": "Where", "reason": "Why", GT.ENDS_WORK: "Its jobs and shells", "template": "Template", "requests": "Sends",
     "to": "Goes to", "rule": "Judges by", "given": "Its own values", "variables": "Variables", "kept": "Whole text", "lead": "Lead",
     "hosts": "Hosts", "left": "Left by the recon", "asks": "Yours to decide", "picked": "Hosts you picked", "leads": "Leads nobody settled",
@@ -365,8 +365,8 @@ _LISTS = frozenset({GT.ACCOUNTS, "hosts", "left", "asks", "picked", "leads", "re
 ANSWERED = "answered"
 # the leads "Recon complete" shows as worth a look, each as `lead settle` takes it, then why
 WORTH = "worth"
-# the facts `shown` does not list by name
-_WORDED = frozenset({*(s.name for s in SUBJECTS.values() if s.until is not None), GT.DRIVEN, GT.GIVEN, GT.SESSION, "subject", ANSWERED, WORTH})
+# the facts `shown` does not list by name; the step of a blocked session's ask is what it is `blocked_on`
+_WORDED = frozenset({*(s.name for s in SUBJECTS.values() if s.until is not None), GT.DRIVEN, GT.GIVEN, GT.SESSION, "subject", "blocked_on", ANSWERED, WORTH})
 
 
 def accounts_words(h: Mapping[str, Any]) -> str:
@@ -494,7 +494,7 @@ def blocked_ask(si: str, blocked_on: str, choices: Iterable[Mapping[str, Any]] |
     line = " ".join(blocked_on.split())
     if not choices:
         return gate(GT.ACCESS, si, f"access for {si}: {line}", blocked_on=blocked_on)
-    return gate("operator", si, f"choice for {si}: {line}", ask=GT.CHOICE, blocked_on=blocked_on) | {
+    return gate("operator", si, GT.choice_mark(si) + line, ask=GT.CHOICE, blocked_on=blocked_on) | {
         "options": choice_options(choices)}
 
 
