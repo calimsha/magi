@@ -911,6 +911,54 @@ def test_a_burst_and_a_build_are_approved_for_the_subject_named_and_for_no_other
     assert [g["facts"] for g in rig.gates() if g["status"] == "pending"] == [{"burst": ["/admin"]}]
 
 
+APART = {           # what a mixed request asks about in a gate of its own: its kind, that gate's kind, the subject's name and id
+    "a removal": ("destructive", "destructive", "cleanup", "cl-1"),
+    "a change on a fixture": ("state-change", "state-change-own", "fixture", "fx-1"),
+}
+
+
+@pytest.mark.security
+@pytest.mark.parametrize("subject", STANDING)
+@pytest.mark.parametrize(("apart", "approved", "by"), [
+    *((apart, approved, "the operator") for apart in APART for approved in ("its own part", "the step's subjects")),
+    ("a change on a fixture", "its own part", "the policy")])
+def test_g3_a_request_of_two_kinds_of_question_opens_a_gate_for_each_and_the_denied_part_does_not_run(
+        tmp_path, apart, approved, by, subject):
+    """G3, G2: each gate names its own part alone and takes its own decision, the operator's or the policy's."""
+    kind, gate, name, item = APART[apart]
+    own = approved == "its own part"
+    rig = GateRig(tmp_path, *(("auto",) if by == "the policy" else ()), roe={"fixtures": "own"})
+    try:
+        rig.built()
+        _artifact_left(rig)
+        call, (command, ask) = rig.tools(), STANDING[subject]
+        call("record_fixture", what="user magi-a", where="/users", removal="DELETE /users/magi-a")
+        value = {k: v for k, v in ask.items() if k in GA.STEP_SUBJECTS}
+        for mixed in ({"cred": KEY}, {"target": "hashes.txt"}, *({n: i} for _, _, n, i in APART.values() if n != name)):
+            assert call("gate_request", kind=kind, next_step="take the step", **mixed, **value).startswith("REFUSED: ")
+        assert rig.openings() == []
+        said = call("gate_request", kind=kind, next_step="take the step", **{name: item}, **value)
+        assert f"{name} {item}\nparked: " in said and f"{subject} {value[subject]}\nparked: " in said
+        first, second = rig.gates()
+        assert (first["kind"], first["facts"]) == (gate, {name: item})
+        assert (second["kind"], second["facts"]) == (kind, {subject: [value[subject]]})
+        assert "take the step" in first["next_step"] and "take the step" in second["next_step"]
+        if by == "the policy":
+            rig.passes()
+        else:
+            rig.operator("approve" if own else "deny", step=first["next_step"])
+            rig.operator("deny" if own else "approve", step=second["next_step"])
+        assert [g["status"] for g in rig.gates()] == (["approved", "denied"] if own else ["denied", "approved"])
+        assert rig.runs(call, command) is not own
+        if name == "cleanup":
+            assert call("record_cleanup", id=item, status="resolved").startswith("REFUSED: ") is not own
+        else:
+            word = GT.recorded(rig.store, lambda h: GA.stands(h, GA.FIXTURE, item, SI))
+            assert word is not None and word.status == ("approved" if own else "denied")
+    finally:
+        rig.close()
+
+
 @pytest.mark.security
 def test_a_pipelines_approval_covers_one_run_on_the_endpoints_it_named_and_a_decision_on_an_earlier_opening_lapses(
         tmp_path):

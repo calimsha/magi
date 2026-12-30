@@ -207,7 +207,7 @@ On a lab or the operator's own target the refused logins are only shown, and not
 
 A **fixture** is an object that a handler is about to create on its target, such as an account or an uploaded file. The handler registers it with `record_fixture` before it exists, and says how it is removed. From then on the row owes its removal. Registering first is what lets the ledger show that the run made the object.
 
-**A change on a fixture**, its creation included, is asked with `gate_request(kind="state-change", fixture=<id>)`. That makes a `state-change-own` gate, which the operator can approve in advance for the whole run with `roe.fixtures`. The fixture has to be on the handler's own row and still owed.
+**A change on a fixture**, its creation included, is asked with `gate_request(kind="state-change", fixture=<id>)`. That makes a `state-change-own` gate, which the operator can approve in advance for the whole run with `roe.fixtures`. The fixture has to be on the handler's own row and still owed. A burst, a build, an endpoint or an object named in the same request gets a gate of its own ([`gates.md`](gates.md#kinds-and-who-raises-them)).
 
 **An object that cannot be removed**, such as an order, is registered with `removable: false` and its type, where the target's owner leaves such objects to the operator. The operator decides each type once per host ([`gates.md`](gates.md#objects-that-stay)).
 
@@ -267,9 +267,11 @@ A worker writes to the ledger through typed tools, such as the `record_*` tools,
 
 Each record of the `record_*` tools, `ingest_file` and the auto-ingest goes through `mcp/recording.py`; the requests and the guards apply their own events. The events of a call are one write, so if the ledger refuses one of them, none is recorded. Where the entries stand for themselves, as in a list of hosts, each is admitted alone and the reply names those left out. The same place notes whether the record was progress. A session that has ended writes nothing.
 
+A text that a model writes for a reader, such as a reason, a claim, a question or what a session saw, takes up to 1,000 characters, one limit for all of them. It is recorded whole, and a brief or a lens that lists many of them cuts each. Some texts keep a shorter limit of their own, because every prompt of a target prints them whole or because they are compared as a key: a goal, a limit's sentence, a dead end's condition, a precondition, a short name, a place in the code, a path. A text over its limit is refused, and the call says so. Only the reasoning of a review and the reason of an install request are cut instead, with a mark at the end.
+
 What the ledger accepts from whom is told in [`ledger.md`](ledger.md#who-records-what). The inventory of a wide scope is described there too ([The inventory](ledger.md#the-inventory)).
 
-*In the code:* `mcp/recording.py` (`recorded`, `recorded_each`), `mcp/tools_ledger.py` (`RECORDS`), `state/fold/registry.py` (`WORKER_KINDS`).
+*In the code:* `mcp/recording.py` (`recorded`, `recorded_each`), `mcp/tools_ledger.py` (`RECORDS`), `state/fold/registry.py` (`WORKER_KINDS`), `state/models.py` (`SAID_MAX`).
 
 ## A finding's proof
 

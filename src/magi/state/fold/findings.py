@@ -90,8 +90,12 @@ _PAREN_SERVICE = re.compile(r"(.*?)\s*\(([^()]+)\)")
 _INSTANCE_ID = re.compile(M.INSTANCE_ID_RE)
 _ENTRY_ID = re.compile(M.ENTRY_ID_RE)
 _DRAFT = re.compile(r"findings/[^/]+\.md")
-REVIEW_NOTE_MAX = 300                      # a verdict's reasoning as its finding's review note and revise note
 REVIEW_HEAD = "\n\n## Review\n"            # what a review block opens with, after the version it judged
+
+
+def review_note(reasoning: str) -> str:
+    """A verdict's `reasoning` as its finding's review note and revise note, a longer one cut and marked so."""
+    return reasoning if len(reasoning) <= M.SAID_MAX else reasoning[:M.SAID_MAX - 1] + "…"
 
 
 def review_block(v: Mapping[str, Any]) -> str:

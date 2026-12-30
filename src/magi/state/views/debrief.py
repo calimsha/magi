@@ -45,7 +45,7 @@ from ..metrics import counts
 from ..models import FACETS_MAX
 from ..queries import NoteLine
 from ..secret_gate import shown_cred
-from ..text import on_lines
+from ..text import cut, on_lines
 from . import plan as PL
 from .common import (
     bounded,
@@ -258,7 +258,7 @@ def facets_lines(st: dict, mp: Mapping | None, row: str | None = None) -> list[s
 
 def _debrief_rank(st: dict) -> list[str]:
     r = PL.rank_data(st)
-    return [f"  RANK by the {r['by']} ({r['ts']}): {' '.join(r['ids'])}" + (f" — {r['reason']}" if r["reason"] else "")] if r else []
+    return [f"  RANK by the {r['by']} ({r['ts']}): {' '.join(r['ids'])}" + (f" — {cut(r['reason'], FC.WHY_SHOWN)}" if r["reason"] else "")] if r else []
 
 
 def _order_line(o: Mapping) -> str:

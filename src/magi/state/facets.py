@@ -97,7 +97,9 @@ LEAD_ORIGINS: Final = ("session", "planner", "operator")
 FACET_ID = re.compile(r"FT-(\d+)")
 _COUNT = re.compile(r"\d{1,9}")
 _VERSION = re.compile(r"\d+(?:\.\d+)*")
-_NAMES_MAX, _NAME_MAX, _VERSION_MAX, _TEXT_MAX = 40, 120, 80, 300
+# the characters bound the list as a whole: an answer about the row is a fact of its host, which every brief prints whole
+_NAMES_MAX, _NAMES_CHARS, _VERSION_MAX = 40, 4800, 80
+WHY_SHOWN = 300             # characters of a ruling's reason, or of a rank's, in a text that lists many
 _FLAG = ("yes", "no")
 # a port's notes that say it could not be identified, which `ports-versioned` takes in place of a product or version
 _UNIDENTIFIED = re.compile(r"\b(?:unidentified|unrecogni[sz]ed|(?:could|can) ?not (?:be )?identif\w*|"
@@ -167,7 +169,7 @@ def is_lead_facet(f: Mapping) -> bool:
     return f.get("origin") in LEAD_ORIGINS and bool(f.get("claim"))
 
 
-def why_words(how: str, record: Mapping, audience: Audience, most: int = M.FACET_REASON_MAX) -> str:
+def why_words(how: str, record: Mapping, audience: Audience, most: int = WHY_SHOWN) -> str:
     """`record`, a ruling made `how` (`ruling`) or (`how` WAITING) a session's "does not apply", as `audience` reads it
     after the facet's state, its reason within `most` characters."""
     return WHY[audience][how].format_map({**record, "reason": cut(record.get("reason") or "", most)})
@@ -498,8 +500,8 @@ def shape_refusal(closes: Mapping, value: str | Sequence[str]) -> str | None:
     shape = closes.get("shape")
     if shape == "names":
         names = [value] if isinstance(value, str) else list(value)
-        if len(names) > _NAMES_MAX or any(len(n) > _NAME_MAX for n in names):
-            return f"a list of at most {_NAMES_MAX} names of at most {_NAME_MAX} characters, empty when there are none"
+        if len(names) > _NAMES_MAX or sum(map(len, names)) > _NAMES_CHARS:
+            return f"a list of at most {_NAMES_MAX} names, {_NAMES_CHARS} characters together, empty when there are none"
         return None
     if not isinstance(value, str):
         return f"one value, not a list: the facet's shape is {shape}"
@@ -514,8 +516,8 @@ def shape_refusal(closes: Mapping, value: str | Sequence[str]) -> str | None:
         return f"at most {_VERSION_MAX} characters holding a dotted number"
     if shape == "path" and not (v.startswith(_POD_PREFIXES) and ".." not in v.split("/")):
         return "a pod reference under evidence/ or loot/"
-    if shape == "text" and not (0 < len(v) <= _TEXT_MAX):
-        return f"a text of at most {_TEXT_MAX} characters"
+    if shape == "text" and not (0 < len(v) <= M.SAID_MAX):
+        return f"a text of at most {M.SAID_MAX} characters"
     return None
 
 

@@ -112,9 +112,11 @@ JOB_STREAMS: tuple[str, ...] = get_args(JobStream)
 ClaimVerdict = Literal["supported", "overstated"]   # a claim review's word on a proof (`finding.review.claim`)
 CLAIM_VERDICTS: tuple[str, ...] = get_args(ClaimVerdict)
 OBSERVED_MIN = 10                                   # a claim review's corrected one-sentence account, in characters
-OBSERVED_MAX = 300
+# The common limit of a text a model writes for a reader: a reason, a claim, a question. It bounds no prompt: a reader that
+# shows many of them cuts each. A text with a limit of its own is printed whole again and again, or compared as a key
+SAID_MAX = 1000
 ProofFloor = Literal["off", "critical", "high", "medium", "low", "info"]   # the lowest severity that needs a checked proof
-PROOF_MARKER_MIN = 6
+PROOF_MARKER_MIN, PROOF_MARKER_MAX = 6, 200         # searched for as it stands in a job's output or a file
 ROOT_CAUSE_RE = r"^[a-z0-9]+(-[a-z0-9]+)*$"   # a finding's root cause: lower-case words joined by dashes
 ROOT_CAUSE_MAX = 48
 # An instance's id, `<finding id>.<k>`, and an entry point's, `<its occurrence's id>.e<n>`
@@ -125,19 +127,17 @@ EntryId = Annotated[str, Field(pattern=ENTRY_ID_RE)]
 CveId = Annotated[str, Field(pattern=r"^CVE-[0-9]{4}-[0-9]{4,7}$")]       # the canonical form (`attempts.canonical_cve`)
 # Where a finding's patch lands, `path:function`: one token. `mcp/codecheck.py` holds it to the repository's code
 FIX_SITE_RE = r"^\S+$"
-FIX_SITE_MAX = 200
+FIX_SITE_MAX = 200                            # a key: records of one place are found by it
 PRECONDITIONS_MAX = 8                         # one record's preconditions
-PRECONDITION_MAX = 120                        # one precondition's characters
+PRECONDITION_MAX = 120                        # one precondition's characters: the planner's lens prints each whole (docs/security.md I5)
 _Precondition = Annotated[str, Field(min_length=1, max_length=PRECONDITION_MAX)]
 _DeadEndId = Annotated[str, Field(pattern=r"^DE-[0-9]+$")]
 FINDING_HOSTS_MAX = 20                        # the hosts beside its own one finding record names (`FindingAdd.hosts`)
 HOST_NAME_MAX = 253                           # a host name's characters
 _HOSTNAME_RE = re.compile(r"[a-z0-9-]+(\.[a-z0-9-]+)*")      # a host name, once `magi.addresses.hostname` read it
 UNLESS_MAX = 4                                # one dead end's conditions
-UNLESS_CHARS = 200                            # one condition's characters
-LEAD_CLAIM_MAX = 300                          # a handed lead's claim, one sentence
-LEAD_SAW_MAX = 600                            # what its recorder read
-RECORD_NAME_MAX = 60                          # the short name of a lead or of a dead end
+UNLESS_CHARS = 200                            # one condition's characters: every brief of the host prints each whole
+RECORD_NAME_MAX = 60                          # the short name of a lead or of a dead end, shown uncut in lists
 ShortName = Annotated[str | None, Field(min_length=1, max_length=RECORD_NAME_MAX, description=(
     "the few words a list calls the record by, in plain text: its subject and what of it (`order export served without "
     "a session`); its id and its host stand beside them"))]
@@ -148,7 +148,7 @@ BASIS_MAX = 8                                 # the ledger records one lead's `b
 FACET_TITLE_MAX = 80                          # a declared facet's title
 FACET_DO_MAX = 200                            # a declared facet's one sentence of what to do
 FACET_SUBJECT_MAX = 200                       # a declared facet's subject key, and the words that show it
-FACET_REASON_MIN, FACET_REASON_MAX = 10, 300  # a "does not apply" or a ruling's reason
+FACET_REASON_MIN = 10                         # a "does not apply" or a ruling's reason, in characters
 FACETS_ANSWERED_MAX = 40                      # the answers, and the "does not apply" entries, one record_answer takes
 FACET_IDS_MAX = 40                            # the facets one record names (a rank, a stage, a dead end, a goal met)
 # A facet's id: `FT-<n>` from the store's series, or the findings id (`F-<n>`) of a lead
@@ -160,7 +160,7 @@ ORDER_MAX = 1000                              # a standing order's characters (`
 REACHES_MAX = 50                              # the entries by which one hop names the targets its rights cover
 ORDER_ROWS_MAX = 20                           # the rows one standing order names (none: the engagement)
 LIMITS_MAX = 8                                # the limits one steer or stage of the planner's carries (`Limit`)
-LIMIT_TEXT_MAX = 300                          # a limit's sentence
+LIMIT_TEXT_MAX = 300                          # a limit's sentence, a restriction no reader may cut: each prompt of its stage holds it
 # What a limit comes from: a standing order, a section of the rules, a key of the rules of engagement, the scope, or a
 # denied gate of the row by its step; `standing.limit_refusal` holds the name to what exists
 LIMIT_SOURCE_RE = r"^(?:O-[1-9][0-9]*|§[0-9]+[a-z]?|roe\.[A-Za-z0-9_.-]+|scope|gate:.+)$"
@@ -183,16 +183,13 @@ DirectedBy = Literal["planner", "operator"]        # who recorded a rank, a ruli
 OrderStatus = Literal["active", "withdrawn"]       # a standing order's (`state/standing.py`)
 GOALS_MAX = 12                                # the goals not withdrawn an engagement holds at once
 GOAL_TEXT_MIN = 10                            # a goal's one sentence, in characters
-GOAL_TEXT_MAX = 300
-GOAL_NOTE_MAX = 300                           # what a declaration notes, in characters (`goal.met`)
+GOAL_TEXT_MAX = 300                           # every session's brief and every turn of the planner's prints each goal whole
 GOAL_ID_RE = r"^G-[0-9]+$"
 GOAL_RECORDS_MAX = 20                         # the records the planner names for one goal (`goal.records`)
-GOAL_RECORD_MAX = 500                         # the characters of a record's name there
+GOAL_RECORD_MAX = 500                         # the characters of a record's name there, looked up as a key
 GOAL_LEADS_MAX = 8                            # the leads the planner names as worth a look there
-LEAD_WHY_MAX = 300                            # what the answer of one would change, one sentence
 GoalId = Annotated[str, Field(pattern=GOAL_ID_RE)]
 QUESTION_MIN = 5                              # a handler's question to the planner, in characters (`handler.ask`)
-QUESTION_MAX = 300
 IDLE_REASONS_MAX = 2000                       # why a run starts nothing, in characters (`run.idle`)
 
 
@@ -388,7 +385,7 @@ class WrapupRecord(BaseModel):
 class HandbackChoice(BaseModel):
     """One option of a blocked hand-back's question, and whether picking it lets the row go on or sets it aside."""
     model_config = ConfigDict(extra="forbid")
-    label: str = Field(min_length=1, max_length=200)
+    label: str = Field(min_length=1, max_length=200)      # the operator's button, never cut (`GateOption.label`)
     effect: Literal["go on", "set aside"]
 
 
@@ -462,7 +459,7 @@ class HandlerAsk(_Ev):
     if any, is a steer of the planner's."""
     kind: Literal["handler.ask"] = "handler.ask"
     scope_item: str = Field(min_length=1)
-    question: str = Field(min_length=QUESTION_MIN, max_length=QUESTION_MAX)
+    question: str = Field(min_length=QUESTION_MIN, max_length=SAID_MAX)
 
     @field_validator("question", mode="before")
     @classmethod
@@ -477,7 +474,7 @@ class HandlerEnd(_Ev):
     scope_item: str | None = Field(default=None, min_length=1)
     worker: str | None = Field(default=None, min_length=1)         # the key of a session that no row names
     how: Literal["retire", "wrap_up", "cancel"]
-    reason: str = Field(min_length=3, max_length=300)
+    reason: str = Field(min_length=3, max_length=SAID_MAX)
 
     @model_validator(mode="after")
     def _names_one(self) -> HandlerEnd:
@@ -510,9 +507,10 @@ class Attempt(_Ev):
     note: str | None = None
     finding: str | None = Field(default=None, min_length=3, max_length=40, description=(
         "achieved only: the id (F-NNN) of the finding that documents this success"))
-    not_a_finding: str | None = Field(default=None, min_length=10, max_length=300, description=(
+    not_a_finding: str | None = Field(default=None, min_length=10, max_length=SAID_MAX, description=(
         "achieved only: why this success is no finding (a milestone such as a flag read, a known accepted finding)"))
-    access: str | None = Field(default=None, min_length=1, max_length=200, description=(
+    # an identity, a name (`accounts.ACCOUNT_MAX`)
+    access: str | None = Field(default=None, min_length=1, max_length=accounts.ACCOUNT_MAX, description=(
         "achieved only: the identity this success gave you (DOMAIN\\user, a local account, a service account)"))
     account: _AccountField | None = Field(default=None, description=(
         "achieved only: the account this success gave; filled at admission when `access` is one account name and "
@@ -578,7 +576,7 @@ class FacetAnswer(_Ev):
     kind: Literal["facet.answer"] = "facet.answer"
     scope_item: str = Field(min_length=1)
     facet: FacetId = Field(description="the facet's id, as your brief lists it")
-    value: str | list[Annotated[str, Field(max_length=120)]] = Field(description=(
+    value: str | list[Annotated[str, Field(max_length=SAID_MAX)]] = Field(description=(
         "the answer, in the facet's shape: `yes`/`no` (flag), one of its words (one-of), a whole number (count), a "
         "dotted version (version), a list of names, empty when there are none (names), an evidence/ or loot/ path "
         "(path), a sentence (text)"))
@@ -599,14 +597,14 @@ class FacetWaive(_Ev):
         "absent: what the step reads is not there; superseded: a higher identity or another answer covers it; "
         "access-lost: the session is gone and regaining it repeats a gated step; barred: the rules of engagement or a "
         "denial forbid it (name the rule or the gate); other"))
-    reason: str = Field(min_length=FACET_REASON_MIN, max_length=FACET_REASON_MAX)
+    reason: str = Field(min_length=FACET_REASON_MIN, max_length=SAID_MAX)
 
 
 class FacetNote(BaseModel):
     """One facet a ruling names, and why."""
     model_config = ConfigDict(extra="forbid")
     id: FacetId
-    reason: str = Field(min_length=FACET_REASON_MIN, max_length=FACET_REASON_MAX)
+    reason: str = Field(min_length=FACET_REASON_MIN, max_length=SAID_MAX)
 
 
 class FacetRuleOut(FacetNote):
@@ -631,7 +629,7 @@ class FacetRank(_Ev):
     """The order of the open facets, unranked ones after it. It replaces the one before whole; no ids clear it."""
     kind: Literal["facet.rank"] = "facet.rank"
     ids: _FacetIds = Field(default_factory=list)
-    reason: str = Field(default="", max_length=FACET_REASON_MAX)
+    reason: str = Field(default="", max_length=SAID_MAX)
 
 
 class FacetWithdraw(_Ev):
@@ -735,14 +733,14 @@ class FindingProof(BaseModel):
                                         "its result); evidence_file: `ref` is the evidence/<file> a command wrote its "
                                         "output to; exchange: `ref` is the id of a web_history line whose contents are kept")
     ref: str = Field(min_length=1, max_length=300, description="the job id, the evidence/<path> of the file, or the exchange's id")
-    marker: str = Field(min_length=PROOF_MARKER_MIN, max_length=200,
+    marker: str = Field(min_length=PROOF_MARKER_MIN, max_length=PROOF_MARKER_MAX,
                         description="a literal string (6+ characters, one line) in that output or file that shows the "
                                     "claim (a flag, an id, a banner line); not text the command itself would echo back")
     shows: ProofShows | None = Field(default=None, description="what that output shows (rules/core.md §7)")
     before: str | None = Field(default=None, min_length=1, max_length=40, description=(
         "for shows=effect: the job id of the control (rules/core.md §7: the read before the change, or the same request "
         "without the flaw), ended before this proof's command started; for an exchange, the control's exchange id"))
-    observed: str | None = Field(default=None, min_length=10, max_length=300, description=(
+    observed: str | None = Field(default=None, min_length=OBSERVED_MIN, max_length=SAID_MAX, description=(
         "one sentence (rules/core.md §7), e.g. \"an anonymous save changed the description of a test site object; a "
         "second anonymous read returned the new value\""))
 
@@ -841,13 +839,13 @@ class LeadAdd(_Ev):
         "where the flaw is, one token: path:function, or a route; only for a claim of a flaw at a place. On a target "
         "with source code it is held to what record_finding holds a fix_site to: the finding that proves the lead is "
         "filed there"))
-    claim: str = Field(min_length=10, max_length=LEAD_CLAIM_MAX, description=(
+    claim: str = Field(min_length=10, max_length=SAID_MAX, description=(
         "what you think is there or would work, in one sentence that asks one question. The same doubt about several "
         "places is one lead that names them. A place that needs another operation, another account or another technique "
         "is a lead of its own, and so is another doubt about a place a lead or a finding already names as its `site`: "
         "leave `site` out and name the place in the claim"))
     name: ShortName = None
-    saw: str = Field(min_length=10, max_length=LEAD_SAW_MAX, description=(
+    saw: str = Field(min_length=10, max_length=SAID_MAX, description=(
         "what you read that makes you think so; on a target with source code, with the path:lines you read"))
     host: str | None = Field(default=None, min_length=1, max_length=253, description=(
         "on a list, a range or a picked host, always: the one host the claim is about, by its name or its address, from a "
@@ -905,7 +903,7 @@ class FindingReviewEv(_Ev):
     # the claim check on the record's checked proof; `overstated` names the grade shown and the corrected account
     claim: ClaimVerdict | None = None
     shown: ProofShows | None = None
-    observed: str | None = Field(default=None, min_length=OBSERVED_MIN, max_length=OBSERVED_MAX)
+    observed: str | None = Field(default=None, min_length=OBSERVED_MIN, max_length=SAID_MAX)
     # on a `revise` or a `reject` recorded while a session of the draft's row runs: the session whose inbox takes it
     scope_item: str | None = Field(default=None, min_length=1, exclude_if=lambda v: v is None)
     worker_id: str | None = Field(default=None, min_length=1, exclude_if=lambda v: v is None)
@@ -1043,7 +1041,7 @@ class DeadendMeet(_Ev):
     on: str | None = Field(default=None, min_length=1, description="the map host or component `fact` is recorded on")
     cred: str | None = Field(default=None, min_length=1, description=(
         "the recorded credential that meets it (an account, a token, a key), by its reference"))
-    reason: str | None = Field(default=None, min_length=3, max_length=300)      # stays on the event: no row keeps it
+    reason: str | None = Field(default=None, min_length=3, max_length=SAID_MAX)      # stays on the event: no row keeps it
 
 class DeadendCondition(_Ev):
     """Adds one condition to a dead end, whose facet is then dormant until a record meets one. The first condition names
@@ -1602,7 +1600,7 @@ class GoalSet(_Ev):
     text: str | None = Field(default=None, min_length=GOAL_TEXT_MIN, max_length=GOAL_TEXT_MAX)
     rows: list[Annotated[str, Field(min_length=1)]] = Field(default_factory=list)
     status: GoalStatus | None = None
-    reason: str | None = Field(default=None, min_length=1, max_length=300)
+    reason: str | None = Field(default=None, min_length=1, max_length=SAID_MAX)
     by: GoalBy | None = None                  # stamped
     confirmed: bool | None = None             # stamped: in force as recorded, else once the operator confirms it
 
@@ -1623,7 +1621,7 @@ class GoalWithdraw(_Ev):
     itself is a `goal.set` in the same write."""
     kind: Literal["goal.withdraw"] = "goal.withdraw"
     id: str = Field(pattern=GOAL_ID_RE)
-    reason: str = Field(min_length=1, max_length=300)
+    reason: str = Field(min_length=1, max_length=SAID_MAX)
 
     @field_validator("reason", mode="before")
     @classmethod
@@ -1646,7 +1644,7 @@ class GoalMet(_Ev):
     results: list[GoalResult] = Field(default_factory=list, max_length=FACET_IDS_MAX)
     facet: str | None = Field(default=None, min_length=1)      # with `row` the one result of an event before v160, now
     row: str | None = Field(default=None, min_length=1)        # read alone
-    note: str | None = Field(default=None, min_length=1, max_length=GOAL_NOTE_MAX)
+    note: str | None = Field(default=None, min_length=1, max_length=SAID_MAX)
     by: DirectedBy | None = None                     # stamped
     cites: int | None = Field(default=None, ge=0)    # stamped: the position the newest result was achieved after
 
@@ -1674,7 +1672,7 @@ class LeadWorth(BaseModel):
     host: str | None = Field(default=None, min_length=1, max_length=253, description=(
         "the host to look at it on, as the inventory lists it: for a lead that names a list or a range alone, or where "
         "another host than the lead's shows it best"))
-    why: str = Field(min_length=10, max_length=LEAD_WHY_MAX, description=(
+    why: str = Field(min_length=10, max_length=SAID_MAX, description=(
         "one sentence: what the answer would change for the client"))
 
     @field_validator("why", mode="before")
@@ -1695,7 +1693,7 @@ class Finish(_Ev):
     """The operator's decision that the engagement is over: this run closes out with the goals as they stand, and so does
     every later one until he withdraws it."""
     kind: Literal["finish"] = "finish"
-    note: str = Field(default="", max_length=300)
+    note: str = Field(default="", max_length=SAID_MAX)
 
     @field_validator("note", mode="before")
     @classmethod
@@ -1725,7 +1723,7 @@ class RunStop(_Ev):
 class FinishWithdraw(_Ev):
     """The operator withdraws the finish that stands: the next pass, or the next run, works again."""
     kind: Literal["finish.withdraw"] = "finish.withdraw"
-    reason: str = Field(min_length=1, max_length=300)
+    reason: str = Field(min_length=1, max_length=SAID_MAX)
 
     @field_validator("reason", mode="before")
     @classmethod
@@ -1898,7 +1896,7 @@ class OrderAdd(_Ev):
     by: Literal["operator", "planner"] | None = None                   # stamped
     rows: list[Annotated[str, Field(min_length=1)]] = Field(default_factory=list, max_length=ORDER_ROWS_MAX)
     # the record a planner's order comes from (`gate:<row>:<step>`, a dead end or a facet); `brief` of one the harness read there
-    source: str | None = Field(default=None, min_length=1, max_length=300)
+    source: str | None = Field(default=None, min_length=1, max_length=SAID_MAX)
     # with `brief`: the sentence it was read from, and the lines of the brief over it that the order uses
     sentence: str | None = Field(default=None, min_length=1, max_length=ORDER_MAX, exclude_if=lambda v: v is None)
     under: list[Annotated[str, Field(min_length=1)]] = Field(default_factory=list, exclude_if=lambda v: not v)
@@ -1928,7 +1926,7 @@ class CoverageQueue(_Ev):
     (`allocation.rank`)."""
     kind: Literal["coverage.queue"] = "coverage.queue"
     rows: list[Annotated[str, Field(min_length=1)]] = Field(min_length=1, max_length=QUEUE_MAX)
-    reason: str = Field(min_length=3, max_length=300)
+    reason: str = Field(min_length=3, max_length=SAID_MAX)
     # how many stages begun, fresh or resumed, it stands for: set by the coordinator, never by the model
     spawns: int | None = Field(default=None, ge=1)
 
@@ -2103,6 +2101,7 @@ class InventoryUpsert(_Ev):
     resolves_to: list[str] = Field(default_factory=list, max_length=64, description=(
         "the IP addresses or CNAME targets it resolves to"))
     mx: list[str] = Field(default_factory=list, max_length=64, description="the hostnames its MX records name")
+    # both names, a column each of the inventory's table
     provider: str | None = Field(default=None, min_length=1, max_length=120, description=(
         "the CDN, hoster or SaaS in front of it"))
     asn_org: str | None = Field(default=None, min_length=1, max_length=120, description=(
@@ -2113,7 +2112,7 @@ class InventoryUpsert(_Ev):
     cls: OwnershipClass | None = Field(default=None, description=(
         "its ownership class: in (a scope entry covers it), owned (the client's, no scope entry covers it), "
         "third-party (a provider's) or unknown, which a new entry starts as"))
-    evidence: str | None = Field(default=None, min_length=3, max_length=300, description=(
+    evidence: str | None = Field(default=None, min_length=3, max_length=SAID_MAX, description=(
         "what shows the class: the scope entry, the registrant, the announcing organisation, the certificate"))
     live: bool | None = Field(default=None, description="whether it answered a probe of the census; unset: not probed")
     services: list[ServiceClass] = Field(default_factory=list, description="the classes of service the census saw on it")
@@ -2124,6 +2123,7 @@ class InventoryUpsert(_Ev):
     confidence: Confidence | None = None
     pointer: ArtifactPointer | None = None    # where in an artifact it was selected from (set by the harness's rules)
     run: str | None = None                    # the pipeline whose run left it, as `MapUpsertHost.run`
+    # the planner's lens prints the reading of each host whole (docs/security.md I5)
     read: str | None = Field(default=None, min_length=3, max_length=300, description=(
         "only for a host of the part your assignment lists: its reading in one line, what you read of it and what stands "
         "out, or that nothing does. `as <host>` for one alike to a host you read, so that one reading stands for both"))
@@ -2784,7 +2784,7 @@ def parse_recorded(row: dict) -> Any:
 
 # The version this MAGI writes on each event: a new kind, field or value and a changed shape bump it, and an event above
 # it is refused on read
-EVENT_VERSION = 165
+EVENT_VERSION = 166
 # The oldest version this MAGI reads: a ledger with an event below it is refused at open, so no model or fold keeps a
 # shape that only an older one recorded (ADR-0006)
 EVENT_FLOOR = 156

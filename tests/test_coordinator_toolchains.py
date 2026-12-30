@@ -148,9 +148,9 @@ def test_the_coordinators_toolchain_gate_names_manifest_ids_only_and_nothing_of_
 
 
 def test_two_repositories_whose_scope_values_differ_past_the_cut_get_a_gate_and_a_hold_each(tmp_path):
-    """The reason is cut at REASON_MAX, and the digest leading it keeps one gate per repository."""
-    a, b = (f"git.example/acme/{'x' * 232}{n}" for n in (1, 2))
-    assert len(a) == len(b) == 250
+    """The reason is cut at SAID_MAX, and the digest leading it keeps one gate per repository."""
+    a, b = (f"git.example/acme/{'x' * 1082}{n}" for n in (1, 2))
+    assert len(a) == len(b) == 1100
     scope = {"in": [{"kind": "repo", "value": v, "commit": "0" * 40} for v in (a, b)]}
     d = amend_engagement(new_engagement(tmp_path / "e", "e", "codeaudit", mode="supervised", cfg=CFG), scope=scope)
     coordinator(d, idle_runtime(), DELIV).close()

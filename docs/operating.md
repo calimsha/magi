@@ -110,7 +110,7 @@ magi facet rule-out 10.0.0.5#f-012 F-012 "<reason>"
 magi facet reopen 10.0.0.5#f-012 F-012 "<reason>"      # then: magi reopen 10.0.0.5#f-012
 ```
 
-The reason takes 10 to 300 characters. The row of a lead that was ruled out closes as `exhausted_transient`, which
+The reason takes 10 to 1,000 characters. The row of a lead that was ruled out closes as `exhausted_transient`, which
 counts as unfinished work, unless a session gave it a verdict before. `hold`, `cancel`, `reopen`, `defer` and `close` on
 a host also act on the rows of its leads that are open or set aside; on a lead's row they act on it alone.
 

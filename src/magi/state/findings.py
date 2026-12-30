@@ -16,7 +16,7 @@ from typing import Any, Self
 
 from .models import PROOF_SHOWS, SEVERITIES
 from .rows import find
-from .text import short_name
+from .text import cut, short_name
 from .tracks import host_of, lead_slug, track_key
 
 PENDING, HOLDS, DETACHED = "pending", "holds", "detached"   # an instance's or entry point's (`models.InstanceStatus`)
@@ -71,13 +71,17 @@ def lead_origin(f: dict) -> str:
     return f"imported from {f.get('lead_from') or 'another engagement'}"
 
 
+CLAIM_SHOWN, SAW_SHOWN = 300, 600      # characters of a lead's claim, and of what its recorder saw, in a list of leads
+
+
 def fmt_lead(f: dict) -> str:
-    """One lead on one line. An imported one is shown with the severity its own engagement rated it (`there`),
-    since this one has not proven it."""
+    """One lead on one line, its texts cut: the stage and the row that work it hold them whole. An imported one is shown
+    with the severity its own engagement rated it (`there`), since this one has not proven it."""
     if by := f.get("lead_by"):
         return "%s [%s] %s %r%s; %s, which saw: %s" % (
             f["id"], f"for {by['for_class']}" if by.get("for_class") else "lead, picked" if by.get("picked") else "lead", f.get("scope_item") or "-",
-            f.get("title"), f": site {f['fix_site']}" if f.get("fix_site") else "", lead_origin(f), by["saw"])
+            cut(f.get("title") or "", CLAIM_SHOWN), f": site {f['fix_site']}" if f.get("fix_site") else "", lead_origin(f),
+            cut(by["saw"], SAW_SHOWN))
     flaw = [f"root cause {f['root_cause']}"] if f.get("root_cause") else []
     if f.get("fix_site"):
         flaw.append(f"fix site {f['fix_site']}")

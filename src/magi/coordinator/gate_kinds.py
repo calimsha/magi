@@ -50,7 +50,7 @@ from magi.state import recon as RCN
 from magi.state import tracks as TR
 from magi.state.attempts import CEILING_GRANTORS
 from magi.state.findings import lead_name
-from magi.state.models import GOAL_NOTE_MAX, PLANNER_QUESTION, GateFact, GateKind, Journal
+from magi.state.models import PLANNER_QUESTION, SAID_MAX, GateFact, GateKind, Journal
 from magi.state.queries import BUDGET_GATE
 from magi.state.rows import find
 from magi.state.secret_gate import shown_cred
@@ -482,7 +482,7 @@ def _decide_inventory(c: Coordinator, g: dict) -> Effect:
         return Effect()
     met = _answered(as_it_declares(c.store, g, _opened_at(c.store, g)))
     return Effect([dict({"kind": "goal.met", "id": gid,
-                         "note": cut(f"on the records Recon complete showed: {', '.join(records)}", GOAL_NOTE_MAX)}, actor="operator")
+                         "note": cut(f"on the records Recon complete showed: {', '.join(records)}", SAID_MAX)}, actor="operator")
                    for gid, records in met.items()], outcome=f"declared met: {', '.join(met)}" if met else None)
 
 

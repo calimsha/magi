@@ -121,18 +121,16 @@ from magi.state.fold.leases import unusable
 from magi.state.landing import scouted
 from magi.state.listeners import ListenerPurpose
 from magi.state.models import (
-    FACET_REASON_MAX,
     FACET_REASON_MIN,
     GOAL_TEXT_MAX,
     GOAL_TEXT_MIN,
     GOALS_MAX,
-    LEAD_CLAIM_MAX,
-    LEAD_SAW_MAX,
     LIMITS_MAX,
     MEMORY_LIST_MAX,
     NO_TARGET,
     ORDER_MAX,
     ORDER_ROWS_MAX,
+    SAID_MAX,
     CleanupWaive,
     CoverageStage,
     CredType,
@@ -769,7 +767,7 @@ class OpenSurfaceArgs(Args):
         [], max_length=MEMORY_LIST_MAX, label="Pages", of="audit-reference",
         help="pages for its first session: the audit skill's, or another's as <skill>/<page>")
     reason: str = Pos(help="what its first session is to do", rest=True,
-                      metavar="reason", min_length=3, max_length=300, label="Why")
+                      metavar="reason", min_length=3, max_length=SAID_MAX, label="Why")
 
 
 def _surface_no(st: Mapping[str, Any], r: Mapping[str, Any]) -> str:
@@ -1746,7 +1744,7 @@ register(Command("findings import", "Bring the accepted findings of another enga
 # No later review of the same version changes the operator's severity (`coordinator/reviews.py::Reviews._rated`). A
 # finding he sends back is worked by its row's revise stage, like one a reviewer sent back.
 
-FINDING_REASON_MAX = 260        # with the words before it, a review note's bound (`fold.findings.REVIEW_NOTE_MAX`)
+FINDING_REASON_MAX = SAID_MAX - 40        # with the words before it, a review note's bound (`fold.findings.review_note`)
 
 
 class FindingArgs(Args):
@@ -2074,7 +2072,7 @@ def _rule(ctx: Ctx, row: str, **ruling: Any) -> str:
 class LeadAddArgs(Args):
     target: str = Pos(help="the coverage row the lead goes to", metavar="scope item", min_length=1, of="row")
     claim: str = Pos(help="what you think is there or would work, in one sentence", rest=True, metavar="claim",
-                     min_length=10, max_length=LEAD_CLAIM_MAX)
+                     min_length=10, max_length=SAID_MAX)
     name: str | None = Opt(None, label="Short name", help="a few words to know it by in the lists")
     topic: str | None = Opt(None, of="topic", help="what it is about: its session is given the pages on that")
     site: str | None = Opt(None, label="Place", help="where the flaw is, without spaces: path:function, or a route")
@@ -2128,7 +2126,7 @@ def _lead_settle(ctx: Ctx, a: LeadSettleArgs) -> str:
     first, looked = PK.looked(ctx.store.log, fid)
     made = ""
     if looked and host not in looked:
-        saw = cut(f"on {first.get('host') or first['scope_item']}: {first['saw']}", LEAD_SAW_MAX)
+        saw = cut(f"on {first.get('host') or first['scope_item']}: {first['saw']}", SAID_MAX)
         at = ctx.store.apply_many([_event(LeadAdd, scope_item=host, claim=first["claim"], name=first.get("name"), saw=saw,
                                           topic=first.get("topic"), site=first.get("site"), basis=[fid], asset=asset)],
                                   actor=ctx.actor).positions
@@ -2166,7 +2164,7 @@ class FacetNoteArgs(Args):
     target: str = Pos(help="the coverage row", metavar="scope item", min_length=1, of="row")
     id: str = Pos(help="the facet (FT-n, F-NNN)", metavar="facet", min_length=1, label="Facet", of="facet")
     reason: str = Pos(help="for the session and the planner", rest=True, metavar="reason", min_length=FACET_REASON_MIN,
-                      max_length=FACET_REASON_MAX, label="Why")
+                      max_length=SAID_MAX, label="Why")
 
 
 class FacetRuleOutArgs(FacetNoteArgs):
