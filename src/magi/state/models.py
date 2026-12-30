@@ -157,6 +157,7 @@ FacetId = Annotated[str, Field(pattern=FACET_ID_RE)]
 # the default is set at each field (`= Field(default_factory=list)`): a checker reads no default from `Annotated`
 _FacetIds = Annotated[list[FacetId], Field(max_length=FACET_IDS_MAX)]
 ORDER_MAX = 1000                              # a standing order's characters (`state/standing.py`)
+REACHES_MAX = 50                              # the entries by which one hop names the targets its rights cover
 ORDER_ROWS_MAX = 20                           # the rows one standing order names (none: the engagement)
 LIMITS_MAX = 8                                # the limits one steer or stage of the planner's carries (`Limit`)
 LIMIT_TEXT_MAX = 300                          # a limit's sentence
@@ -1957,6 +1958,11 @@ class ChainLink(_Ev):
     finding: str | None = Field(default=None, description=(
         "the id (F-n) of the finding that makes this hop, required even while its review is pending; "
         "it counts once accepted and falls away if rejected or merged"))
+    reaches: list[Filled] = Field(default_factory=list, max_length=REACHES_MAX, description=(
+        "the other targets in scope that the new rights cover, when they reach further than your own (the administration "
+        "of an identity service, a cloud organisation, a cluster, a hypervisor, a fleet's management): each a host, a "
+        "range or `*.` and the name its hosts are under"))
+    gains: bool | None = None       # stamped: it led to a state no crossed hop led to, while a result goal was in force
 
 
 Port = Annotated[int, Field(ge=0, le=65535)]
@@ -2764,7 +2770,7 @@ def parse_recorded(row: dict) -> Any:
 
 # The version this MAGI writes on each event: a new kind, field or value and a changed shape bump it, and an event above
 # it is refused on read
-EVENT_VERSION = 161
+EVENT_VERSION = 162
 # The oldest version this MAGI reads: a ledger with an event below it is refused at open, so no model or fold keeps a
 # shape that only an older one recorded (ADR-0006)
 EVENT_FLOOR = 156

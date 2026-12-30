@@ -33,6 +33,24 @@ def stands(link: dict) -> bool:
     return link.get("status") not in _NOT_STANDING
 
 
+def crossed(st: Mapping) -> list[dict]:
+    """The links recorded as crossed whose finding is accepted or awaits its review, each as recorded."""
+    chain = st.get("attack_chain") or ()
+    return [x for n, _ in links(st, waiting=True) if stands(x := chain[n - 1])]
+
+
+def ends(link: Mapping) -> tuple[str, str, str]:
+    """What identifies a link."""
+    return link["from"], link["to"], link["via"]
+
+
+def gains(st: Mapping, hop: Mapping) -> bool:
+    """Whether hop `hop`, not recorded yet, crosses to a state that no crossed link leads to: the same state by another
+    route, or the same hop again, gives nothing more."""
+    known = next((x for x in st.get("attack_chain") or () if ends(x) == ends(hop)), {})
+    return stands({"status": hop.get("status") or known.get("status")}) and hop["to"] not in {x["to"] for x in crossed(st)}
+
+
 def standing(st: Mapping) -> list[tuple[int, dict]]:
     """The links that stand, each with its number, in the chain's order."""
     return [(n, link) for n, link in links(st) if stands(link)]

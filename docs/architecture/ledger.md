@@ -245,7 +245,9 @@ A link whose finding awaits review waits with it. Acceptance makes the link coun
 
 A link stands when its finding is accepted and it is `confirmed` or has no status. Only standing links count as a route or are shown to the planner. Closing a facet also needs the link to be `confirmed` and the facet to be closed by a chain link. Reports, the debrief and the graph leave waiting links out; the operator's list labels them as waiting. All readers retain each link's original number.
 
-*In the code:* `state/chain_links.py`, `state/fold/findings.py` (`_chainlink_admit`, `_chainlink`), `state/facets.py` (`record_holds`).
+A link gives *new rights* when it is recorded as crossed and no other crossed link, accepted or waiting, leads to the same state. While a result goal is unmet, the reply to such a record names the goals of the session's target and of the engagement, and the session looks for them before it goes on. Rights on other targets are the planner's: a link names in `reaches` the targets, the range or the `*.` name they cover, and the planner is woken with those whose goal is open ([`sessions.md`](sessions.md#the-planners-session)). States are compared as they are written, so the same state in other words counts as new.
+
+*In the code:* `state/chain_links.py` (`gains`), `state/goals.py` (`unmet_results`, `open_targets`), `mcp/tools_ledger.py` (`_link_tool`), `state/fold/findings.py` (`_chainlink_admit`, `_chainlink`), `state/facets.py` (`record_holds`).
 
 ## Cleanup items and fixtures
 

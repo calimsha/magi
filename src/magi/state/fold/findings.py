@@ -23,8 +23,10 @@ from typing import TYPE_CHECKING, Any, Literal, NamedTuple
 from magi.addresses import hostname
 
 from .. import accounts, db
+from .. import chain_links as CL
 from .. import dead_ends as DE
 from .. import facets as FC
+from .. import goals as GL
 from .. import inventory as IV
 from .. import leases as LS
 from .. import models as M
@@ -1688,8 +1690,9 @@ def _cred_set(st, mp, ev: M.CredSet, ts: str) -> str:
 
 
 @admit("chainlink")
-def _chainlink_admit(st, mp, ev: M.ChainLink) -> None:
-    """A link names a finding, accepted or awaiting review, and its credential by reference."""
+def _chainlink_admit(st, mp, ev: M.ChainLink) -> M.ChainLink:
+    """A link names a finding, accepted or awaiting review, and its credential by reference. `gains` is stamped only
+    while a result goal is in force, so a hop wakes no planner without one."""
     if ev.credential:
         check_ref("chainlink.credential", ev.credential)
     if ev.finding is None:
@@ -1699,6 +1702,8 @@ def _chainlink_admit(st, mp, ev: M.ChainLink) -> None:
         raise Refused(f"no finding {ev.finding} — `finding` names the id (F-n) a finding's record reply gave")
     if f.get("review") in (LEAD, "reject"):
         raise Refused(f"{ev.finding} is {f.get('review')}, not a finding that can make a hop")
+    return ev.model_copy(update={"gains": True if any(g["kind"] == "result" for g in GL.in_force(st))
+                                 and CL.gains(st, ev.model_dump(by_alias=True)) else None})
 
 
 @fold("chainlink", attack_chain=lambda st, mp, ev: ((ev.from_, ev.to, ev.via),))

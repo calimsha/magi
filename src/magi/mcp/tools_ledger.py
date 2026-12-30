@@ -35,10 +35,12 @@ from magi.skills import topics
 from magi.skills.service import Open
 from magi.state import attempts as AT
 from magi.state import capability as CP
+from magi.state import chain_links as CL
 from magi.state import facets as FC
 from magi.state import fixtures as FX
 from magi.state import gate_ask as GA
 from magi.state import gates as GT
+from magi.state import goals as GL
 from magi.state import helpers as HS
 from magi.state import internal_names as IN
 from magi.state import inventory as IV
@@ -267,7 +269,7 @@ RECORDS: tuple[Record, ...] = (
         "lead's id) or `fact` with the map host or component it is `on`. The facet keeps the counts it had; a held "
         "row, or one set aside with no verdict, waits for the operator's reopen. Refused, nothing recorded: a dead end "
         "of another host, or one that is not closed unless a condition.")),
-    Record("record_chainlink", (M.ChainLink,), doc=(
+    Record("record_chainlink", (M.ChainLink,), omit=frozenset({"gains"}), doc=(
         "Record an attack-chain hop: from one asset to another via a technique, with the credential reference it "
         "used. `from` and `to` each a host, a credential reference or else a short privilege or capability state of a "
         "few words with no finding id or caveat in its name (a caveat goes in `via`, the finding's id in `finding` and "
@@ -276,7 +278,9 @@ RECORDS: tuple[Record, ...] = (
         "failed: that updates the hop (a credential named again replaces its credential), it never adds one. It is "
         "recorded whatever `facet` names, and the reply says when that closes nothing. `finding` is required: a "
         "finding awaiting review leaves the hop waiting; acceptance makes it count without another call, rejection "
-        "or merge removes it. A lead, a rejected finding or an unknown finding is refused.")),
+        "or merge removes it. A lead, a rejected finding or an unknown finding is refused. The reply to a hop that "
+        "gives more than was held names the unmet result goals of your target and of the engagement: look for them "
+        "with it (rules/core.md §7).")),
     Record("record_lead", (M.LeadAdd,), omit=frozenset({"id", "scope_item", "by", "source", "origin", "basis", "asset", "on"}), doc=(
         "Record a lead: a claim that owes its proof, `claim` with what you `saw`, and its `site` when it is a flaw at "
         "a place (rules/core.md §7: when, and what a lead owes the row it lands on). On a host it is the host's, "
@@ -334,14 +338,25 @@ def _record_tool(rec: Record, ctx, st):
     return _typed(rec, fn)
 
 
+LOOK = "This hop gives new rights: before anything else, look with them for each goal below (rules/core.md §7)."
+ENDING_LOOK = ("This hop gives new rights and your turn is ending: make the look for each goal below the next stage your "
+               "hand-back names (rules/core.md §7).")
+
+
 def _link_tool(rec: Record, ctx, st):
-    """`record_chainlink`: the record, then what it did to the facet it names where it closed none (`facets.link_words`)."""
+    """`record_chainlink`: the record, what it did to the facet it names where it closed none (`facets.link_words`), and
+    the unmet goals to look for when it gives more than was held (`chain_links.gains`)."""
     def fn(**given: Any) -> str:
         ev, si = rec.event(given, ctx.scope_item), ctx.scope_item
         fid = ev.get("facet")
         was = FC.label_state(st.state, si, fid, by=FC.CHAIN_LINK) if fid else ""
-        out = recorded(ctx, st, [ev])[0]
-        return f"{out}\n{words}" if fid and (words := FC.link_words(st.state, si, fid, was)) else out
+        gained = CL.gains(st.state, ev)
+        lines = [recorded(ctx, st, [ev])[0]]
+        if fid and (words := FC.link_words(st.state, si, fid, was)):
+            lines.append(words)
+        if gained and (goals := GL.unmet_results(st.state, si)):
+            lines += [ENDING_LOOK if ctx.wrapping_up else LOOK, *(f"  {g['id']}: {g['text']}" for g in goals)]
+        return "\n".join(lines)
     return _typed(rec, fn)
 
 

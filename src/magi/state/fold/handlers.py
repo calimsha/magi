@@ -881,7 +881,7 @@ def _goal_refusal(st: dict, ev: M.Attempt, tried: Mapping) -> str | None:
         return f"no goal {ev.goal} in force: name a goal your brief lists"
     if g["kind"] == "coverage":
         return f"{ev.goal} is the coverage goal: no record shows it"
-    if g["rows"] and ev.scope_item not in g["rows"] and TR.host_of(ev.scope_item) not in g["rows"]:
+    if not GL.about(g, ev.scope_item):
         return f"{ev.goal} is about {', '.join(g['rows'])}, not {ev.scope_item}"
     if tried.get("goal") not in (None, ev.goal):
         return f"facet {ev.facet!r} names goal {tried['goal']} already"

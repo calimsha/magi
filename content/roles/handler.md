@@ -88,7 +88,8 @@ one of four words. On a web host each type opens a step of the host's row.
 ## Work the loop, stop at the boundaries
 
 - Carry a coherent chain — enumerate, test the follow-up, document — within your stage, and
-  **return when the stop condition is met** even if you could continue. Bank the progress and
+  **return when the stop condition is met** even if you could continue, once you looked for the goals the
+  reply to a new hop names (`rules/core.md` §7). Bank the progress and
   name the next objective; do not run an open-ended sweep.
 - Bias toward action for cheap, non-destructive operations: the attempt is the test.
   Reserve precondition checks for expensive, destructive or irreversible operations.

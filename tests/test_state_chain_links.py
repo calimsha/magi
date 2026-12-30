@@ -1,6 +1,7 @@
 """A chain link follows its finding's review without another recording, and keeps its ledger number."""
 import pytest
-from fixtures.ledger_seed import finding_event, mk, refused, reopened, seed
+from fixtures.ledger_seed import attempt, finding_event, mk, refused, reopened, seed
+from fixtures.worker import mcp_over, text_caller, worker_ctx
 
 from magi.state import chain_links as CL
 from magi.state.views import viewed
@@ -86,3 +87,40 @@ def test_a_link_refuses_a_lead_a_rejected_unknown_or_missing_finding(tmp_path):
     refused(s, {**LINK, "finding": "F-009"}, match="no finding")
     refused(s, {k: v for k, v in LINK.items() if k != "finding"}, match="finding")
     assert s.state["attack_chain"] == [] and s.verify()
+
+
+def _goal(s, text: str, **kw) -> str:
+    s.apply({"kind": "goal.set", "goal_kind": "result", "text": text, **kw}, actor="operator")
+    return s.state["goals"][-1]["id"]
+
+
+def test_a_hop_that_gives_more_than_was_held_names_the_unmet_goals_of_its_target_and_of_the_engagement(tmp_path):
+    ctx = worker_ctx(tmp_path, "handler")
+    s, call = ctx.store, text_caller(mcp_over(ctx))
+    seed(s, "h2")
+    for host in ("h1", "h2"):
+        s.apply({"kind": "scope.add", "section": "in", "entry_kind": "host", "value": host, "source": "engagement.yaml"})
+    _finding(s)
+    hop = {"from": "visitor", "to": "shop administrator", "via": "a forged role", "finding": "F-001", "status": "confirmed"}
+
+    def named(**more) -> set[str]:
+        said = call("record_chainlink", **hop | more)
+        assert not said.startswith("REFUSED"), said
+        return {g["id"] for g in s.state.get("goals") or () if f"{g['id']}: {g['text']}" in said}
+    s.apply({"kind": "goal.set", "goal_kind": "coverage", "text": "every target is covered"}, actor="operator")
+    before = call("record_chainlink", **hop | {"to": "shop customer"})
+    assert "goal" not in before and not [e for e in s.log.events(kinds=("chainlink",)) if e.get("gains")]
+    whole, own = _goal(s, "read the unreleased price list"), _goal(s, "export the orders of h1", rows=["h1"])
+    _goal(s, "read the vault of h2", rows=["h2"])
+    assert named(status="hypothesis") == named(status="failed") == set()
+    assert named() == {whole, own}
+    assert named() == named(via="a stolen session") == named(to="shop customer", via="a guess") == set()
+    attempt(s, "h1", "export", "achieved", goal=own, not_a_finding="the goal itself")
+    s.apply({"kind": "goal.met", "id": own, "note": "exported"}, actor="operator")
+    assert named(to="h2 as deploy", via="a build key") == {whole}
+    s.apply({"kind": "finding.review", "id": "F-001", "verdict": "reject"})
+    _finding(s, "other", "other-flaw")
+    assert named(finding="F-002", via="a second flaw") == {whole}
+    ctx.wrapping_up = True                                          # a turn that must end is not told to go on
+    said = call("record_chainlink", **hop | {"to": "the build server", "finding": "F-002"})
+    assert f"{whole}: " in said and "next stage" in said and s.verify()

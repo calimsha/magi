@@ -362,7 +362,7 @@ def _read(eng_dir: Path, store: EventStore, cause: Wake | Said, idle: bool, *, d
             last = filed[-1]["id"]                      # a message waits there, so the file holds a record
         # the snapshot and the position of one head: a reset up to it closes the session there, one after it the
         # turn's admission does (`started_at`)
-        st = store.state
+        st, mp = store.snapshot()
         upto = int(st.get("last_seq") or 0)
         at = W.position(store)
         view = store.projected(W.WAKES)
@@ -375,7 +375,7 @@ def _read(eng_dir: Path, store: EventStore, cause: Wake | Said, idle: bool, *, d
         digest, shown, after = "", 0, at.read_to
         while shown == len(found) < unread and (page := W.waking(store, after, upto, idle=idle, limit=PAGE)):
             waking += page
-            found += W.records(page, st)
+            found += W.records(page, st, mp)
             digest, shown = W.digest(found, later=unread - len(found))
             after = page[-1]["seq"]
         gates = _openings(store, waking[:shown])

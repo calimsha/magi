@@ -6,7 +6,8 @@ The causes of a wake, none of them by a record of the planner's own:
 - `host`: the record that created a row;
 - `stall`: a gate that holds a row, a row's stalled facets, or a "does not apply" while its step waits for a ruling;
 - `idle`: the run's standstill, only while the planner directs;
-- `access`: an achieved attempt, a credential's first record as working, the accept of a finding's own draft;
+- `access`: an achieved attempt, a credential's first record as working, the accept of a finding's own draft, a hop
+  that opens an unmet goal on another target than its session's (`goals.open_targets`);
 - `question`: a handler's question about its row;
 - `gate`: any other gate that is left to the operator, once a gate pass has judged it.
 
@@ -50,6 +51,8 @@ SAID: WakeCause = "said"    # the cause of a turn that the operator's messages o
 OPERATOR = "operator"       # the actor of the operator's own records
 DIGEST_MAX = 12_000         # characters
 VALUE_MAX = 300             # characters of one field's value in a line
+GOAL_ON = "goal open on"    # the field of a hop's line that lists `goals.open_targets`
+TARGETS_SHOWN = 20          # the targets it names, the rest counted
 MORE = "({n} later record(s) follow with your next turn)"
 QUIET: frozenset[WakeCause] = frozenset({"gate", "access"})
 LOUD: frozenset[WakeCause] = frozenset(get_args(WakeCause)) - QUIET
@@ -85,6 +88,7 @@ SHOWN: Mapping[str, _Shown] = MappingProxyType({
     "finding.review": _Shown("finding", "id", (
         "scope_item", "title", "severity", "root_cause", "fix_site", "preconditions")),
     "attempt": _Shown("attempt", "scope_item", ("facet", "outcome", "access", "goal", "cve", "finding")),
+    "chainlink": _Shown("hop", None, ("to", "finding", "reaches", GOAL_ON), cut=TARGETS_SHOWN * 60),
     "cred.set": _Shown("cred", None, ("type", "found_on", "valid_on")),
     "coverage.seed": _Shown("host", None, ("items",)),
     "coverage.decompose": _Shown("host", "scope_item", ("hosts",)),
@@ -106,7 +110,7 @@ MADE = ("coverage.seed", "coverage.decompose", "coverage.set")     # the records
 MEMORY = "target.memory"    # its `rescout` marks that the row waits for its scout
 LOGGED = tuple(dict.fromkeys((*KINDS, *GT.EVENTS, PICTURE)))       # the kinds `logged` reads, which move WAKES
 WAKES = "wakes"             # the name of the projection
-WAKES_VERSION = 10          # its rows' version: bumped with any change of `woken`, of a kind's cause or of `rows_made`
+WAKES_VERSION = 11          # its rows' version: bumped with any change of `woken`, of a kind's cause or of `rows_made`
 # the kinds of which every record that is not the planner's wakes with one cause
 _CAUSE: Mapping[str, WakeCause] = MappingProxyType({
     "coverage.scouted": "map", "coverage.seed": "host", "coverage.decompose": "host",
@@ -169,11 +173,13 @@ def fingerprint(st: dict, mp: Mapping) -> str:
 
 def quiet(store: EventStore, turn: Mapping[str, Any] | None) -> bool:
     """Whether a wake of a cause in `QUIET` opens no turn: the newest one, `turn`, answered, read all there was, still
-    has its session, and what the plan rests on is as it was then. The caller holds the pin `turn` was read at."""
+    has its session, what the plan rests on is as it was then, and no hop since opens a goal on another target. The
+    caller holds the pin `turn` was read at."""
     if (turn is None or not turn.get("answered") or turn.get("fp") is None
             or turn.get("read_to") != turn["started_at"] or position_of(store, turn).session_id is None):
         return False
-    return turn["fp"] == store.read(fingerprint)
+    return turn["fp"] == store.read(fingerprint) and not any(
+        e.get("gains") and _asks(store, e["seq"]) for e in store.log.tail(turn["read_to"], ("chainlink",)))
 
 
 def usage_worker(cause: str) -> str:
@@ -190,13 +196,17 @@ def _value(name: str, v: object, cut: int) -> str:
         v = LD.sinks_line(v)
     elif name == "recorded" and isinstance(v, Mapping):
         v = v.get("kinds") or {}                    # the count of what a helper recorded, by kind
+    elif name == GOAL_ON and isinstance(v, list):
+        v = ", ".join(v[:TARGETS_SHOWN]) + (f" (+{len(v) - TARGETS_SHOWN} more)" if len(v) > TARGETS_SHOWN else "")
     return (" ".join(v.split()) if isinstance(v, str) else json.dumps(v, ensure_ascii=False))[:cut]
 
 
-def _line(e: Mapping, st: Mapping) -> str:
-    """Event `e`'s line; a finding's review shows the finding as snapshot `st` has it."""
+def _line(e: Mapping, st: Mapping, mp: Mapping) -> str:
+    """Event `e`'s line; a finding's review shows the finding, and a hop the targets it opens a goal on, as the snapshot
+    has them."""
     w = SHOWN[e["kind"]]
-    src = next((f for f in findings(dict(st)) if f["id"] == e["id"]), e) if e["kind"] == "finding.review" else e
+    src = next((f for f in findings(dict(st)) if f["id"] == e["id"]), e) if e["kind"] == "finding.review" else (
+        {**e, GOAL_ON: GL.open_targets(st, mp, e)} if e["kind"] == "chainlink" else e)
     subject = "".join(shown_cred(src)) if e["kind"] == "cred.set" else str(src.get(w.subject) or "") if w.subject else ""
     shown = [n if src[n] is True else f"{n} {_value(n, src[n], w.cut)}" for n in w.fields
              if src.get(n) not in (None, "", [], {}, False)]
@@ -245,6 +255,8 @@ def woken(e: Mapping[str, Any], *, named: Callable[[], bool], working: Callable[
         case "finding.review":          # the finding's own draft: no confirmation, no instance (`F-001.2`)
             return ((True, "access") if e.get("verdict") == "accept" and not e.get("confirms")
                     and "." not in str(e.get("id")) else _UNREAD)
+        case "chainlink":
+            return (True, "access") if e.get("gains") else _UNREAD
         case "attempt":
             return (True, "access") if e.get("outcome") == "achieved" else _UNREAD
     return True, None
@@ -268,8 +280,11 @@ def first(store: EventStore, after: int, *, idle: bool = False, judged: int | No
 
 def _asks(store: EventStore, seq: int) -> bool:
     """Whether the waking record at `seq` still asks something: a "does not apply" does while its step waits for a
-    ruling, and only the first since the last ruling; any other record always does. The caller holds a pin."""
+    ruling, and only the first since the last ruling; a hop while it opens a goal on another target; any other record
+    always does. The caller holds a pin."""
     [e] = store.log.recorded_at((seq,))
+    if e["kind"] == "chainlink":
+        return bool(GL.open_targets(*store.snapshot(), e))
     if e["kind"] != "facet.waive":
         return True
     st, mp = store.snapshot()
@@ -327,10 +342,10 @@ def opening(store: EventStore, si: str) -> dict | None:
     return _asked(store, lambda w: w.opened(si))
 
 
-def records(found: Sequence[Mapping], st: Mapping) -> list[Record]:
-    """The events of `waking` as records, their lines read against snapshot `st`. An event without `WOKE` has the one
+def records(found: Sequence[Mapping], st: Mapping, mp: Mapping) -> list[Record]:
+    """The events of `waking` as records, their lines read against the snapshot. An event without `WOKE` has the one
     cause of its kind, if the kind has one."""
-    return [Record(e["seq"], e.get(WOKE, _CAUSE.get(e["kind"])), SHOWN[e["kind"]].word, _line(e, st))
+    return [Record(e["seq"], e.get(WOKE, _CAUSE.get(e["kind"])), SHOWN[e["kind"]].word, _line(e, st, mp))
             for e in found]
 
 
