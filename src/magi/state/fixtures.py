@@ -10,12 +10,15 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping, Sequence
-from typing import Any, Final
+from typing import TYPE_CHECKING, Any, Final
 
 from . import gate_ask as GA
 from . import gates as GT
 from . import models as M
 from .rows import find
+
+if TYPE_CHECKING:
+    from .log import Log
 
 ID_RE: Final = re.compile(r"fx-[1-9][0-9]*")
 ARTIFACT: Final[M.CleanupKind] = "artifact"       # the cleanup kind of an object left on a target
@@ -69,6 +72,12 @@ def registered(st: Mapping[str, Any], si: str, fid: str) -> dict | None:
     item = get(st, fid)
     owed = item is not None and item.get("scope_item") == si and item.get("status") in M.CLEANUP_OWED
     return item if owed else None
+
+
+def names(log: Log, st: Mapping[str, Any]) -> list[tuple[str, str]]:
+    """(name, address) of each name a fixture still owed gives a host, as registered."""
+    return [(e["name"], e["address"]) for e in log.tail(0, ("fixture.add",)) if e.get("name") and e.get("address")
+            and (item := get(st, e["id"])) is not None and item["status"] in M.CLEANUP_OWED]
 
 
 def change_refusal(st: Mapping[str, Any], si: str, fid: object) -> str | None:

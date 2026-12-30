@@ -191,6 +191,7 @@ Each contact of a call is decided in this order, and the first step that applies
    - what a `scope.in` entry covers, or an operator's rule allows;
    - an address or canonical name that a name in scope resolves to in the pod, unless it is private or special;
    - a login-only host, a tooling host, or the pod's own address;
+   - a name the run made for the pod, in full or by its first label alone: a fixture still owed was registered with the name and an address the pod bears now, and the pod resolves the name to nothing else ([`worker-tools.md`](worker-tools.md#fixtures-and-removals)). The label of a name that an exclusion covers, or that another host of the scope, the rules, the map or the inventory bears, is no such name;
    - for a cve session, a host of `pods.advisory_hosts`.
 
    Tooling hosts come from `pod.extra_allow`, `pods.incidental_hosts` and the target owner's egress extras. A name the pod does not resolve is refused as unread where an exclusion or a held target could hide behind it.
@@ -214,7 +215,7 @@ A line that contacts any destination takes one token of the rate limit, `roe.rat
 
 An OSINT engagement has no scope check, so nothing detects that a line contacts its subject. Its gates and guards stand in for the check only where a session asks or a guard reads the line.
 
-*In the code:* `addresses.py` (`documentation`), `exec/scope.py` (`TABLE`, `ScopeCheck.rows`, `ScopeCheck.decide`, `ScopeCheck.nobodys`, `ScopeCheck.from_engagement`, `resolved`), `mcp/worker.py` (`_enforce`), `exec/takein.py`, `state/modes.py`, `state/reactions.py`, `engagement/loader.py` (`record_scope_rule`), `exec/ratebucket.py`.
+*In the code:* `addresses.py` (`documentation`), `exec/scope.py` (`TABLE`, `ScopeCheck.rows`, `ScopeCheck.decide`, `ScopeCheck.nobodys`, `ScopeCheck._is_pod`, `ScopeCheck.from_engagement`, `resolved`), `mcp/worker.py` (`_enforce`), `exec/takein.py`, `state/modes.py`, `state/reactions.py`, `engagement/loader.py` (`record_scope_rule`), `exec/ratebucket.py`.
 
 ## The gateway's rules
 

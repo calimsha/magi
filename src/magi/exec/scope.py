@@ -10,6 +10,8 @@ of a decision is told in docs/architecture/scope.md ("Decision order"), what it 
   advisory or excluded name, and one only a rule allows, derive nothing.
 - A name whose lookup the pod did not answer is unread, which is not a name that resolves to nothing: it derives
   nothing, and what can be compared only through it is refused under every policy.
+- A name the run made for the pod is the pod (`_is_pod`): what a fixture says of it counts only while the pod bears the
+  address and resolves the name to nothing else. It enters no scope and derives nothing.
 - Names resolve in the pod or not at all, never on the host."""
 from __future__ import annotations
 
@@ -64,6 +66,7 @@ from magi.exec.extract.assembly import Found, Named, found
 from magi.exec.extract.tables import LAB_TLDS, Reader
 from magi.exec.extract.walk import walk
 from magi.state import closures as CL
+from magi.state import fixtures as FX
 from magi.state import rows as RW
 
 if TYPE_CHECKING:
@@ -617,6 +620,24 @@ class ScopeCheck:
         return (documentation(net) and not _overlapping(net, self._declared(self._rules() if rules is None else rules)[0])
                 and (held := self._recorded()) is not None and not any(covers(net, h) for h in held))
 
+    def _made(self) -> dict[str, str]:
+        """The names the run's own fixtures give an address of the pod, each under its two spellings: in full, and its first
+        label alone."""
+        if self.rules is None or isinstance(self.rules, Mapping):
+            return {}
+        made = [name for name, at in FX.names(self.rules.log, self.rules.state) if self.is_self(at)]
+        return {name.partition(".")[0]: name for name in made} | {name: name for name in made}
+
+    def _is_pod(self, h: str, name: str, rules: list[dict]) -> bool:
+        """Whether spelling `h` of `name` (`_made`) is the pod: the pod resolves both to nothing else, and where `h` is a label
+        no exclusion covers `name` and no other host that the scope, a rule or a record names bears it."""
+        got = self.resolved((h, name))
+        if any(n not in got or not all(self.is_self(str(address(a))) for a in got[n][0]) for n in (h, name)):
+            return False
+        return h == name or self._exclusion(name, None, rules) is None and all(
+            o == name or o.partition(".")[0] != h
+            for o in (*self.hosts, *self._declared(rules)[1], *self.exclusions(rules)[1], *(self._recorded() or ())))
+
     @staticmethod
     def _rule_hits(tok: str, rules: list[dict]) -> tuple[str | None, bool]:
         """(the host of the first deny rule that matches `tok`, whether an allow rule matches it). A network matches an
@@ -778,7 +799,8 @@ class ScopeCheck:
             return
         rules = self._rules(allowed)
         sources = self._derivation_names(h for h in hosts if self._host_in(h, self.scope_hosts, self.scope_suffixes))
-        alone = [h for h in hosts if self._admits_alone(h, rules)]
+        made = cache(self._made)
+        alone = [h for h in hosts if self._admits_alone(h, rules) or h in made() and self._is_pod(h, made()[h], rules)]
         excludes = self._excludes_addresses(rules)
         # The names of the first lookup: derivation's, with those admitted alone when an exclusion or a held target can
         # hold an address. The second (`found`) is of the canonical names admitted, and answers the first ones as kept then.

@@ -56,7 +56,7 @@ The operator is trusted, and whoever holds the web's token is the operator, with
 
 Every tool that contacts something asks the check: a command, a job, a line typed into a session or on the pod's display, a file that a line runs, a desktop tool's host, a download from an advisory site. The terms are read at each call, so a change the coordinator has recorded binds a running session from its next call.
 
-The answer comes in a fixed order. An exclusion refuses first (S2). Then a target that the scope order holds back is refused to the sessions it is held from. A host the scope covers is reached. An address of the ranges kept for examples in documentation (`192.0.2.10`) belongs to nobody and passes, unless an entry, a rule or a record of a host holds it. For any other, the session's role is asked before the policy: a cve session reaches only the public advisory hosts, over https, and every other role is refused a vendor's advisory host. The policy for unknown hosts decides the rest. It refuses, asks the operator, allows, or, in `ctf`, takes lab hosts in (S3). One name passes where the policy would refuse or ask: the name of an Active Directory domain the ledger already knows, while the pod resolves it to nothing outside the scope. It does not enter the scope. That the domain is known rests on what a host in scope told a tool or a session, and a tool that looks up the domain's controllers by itself may reach one at an address the scope does not declare.
+The answer comes in a fixed order. An exclusion refuses first (S2). Then a target that the scope order holds back is refused to the sessions it is held from. A host the scope covers is reached. An address of the ranges kept for examples in documentation (`192.0.2.10`) belongs to nobody and passes, unless an entry, a rule or a record of a host holds it. For any other, the session's role is asked before the policy: a cve session reaches only the public advisory hosts, over https, and every other role is refused a vendor's advisory host. The policy for unknown hosts decides the rest. It refuses, asks the operator, allows, or, in `ctf`, takes lab hosts in (S3). Two names pass where the policy would refuse or ask, and neither enters the scope. One is the name of an Active Directory domain the ledger already knows, while the pod resolves it to nothing outside the scope. The other is a name the run made for the pod itself, in full or by its first label, while the pod bears the address that the fixture's record gives and resolves the name to nothing else; a label that another known host bears stays that host's. That the domain is known rests on what a host in scope told a tool or a session, and a tool that looks up the domain's controllers by itself may reach one at an address the scope does not declare. That the run made a name is the worker's word as well (KL-2), so one the pod cannot resolve passes on it.
 
 A destination is a *contact* where a program would connect to it, a name written as one bare word included where a shell's line gives it to a tool that reads one as a host (`curl dc01`), and a *mention* where it is only text, as in the body of a request. What a request says to the host it goes to is a mention whatever address it names, the metadata service's too, the name in its `Host` header among them, and a list whose words a tool puts there is no list of targets. So it is where a variable or a loop's list of a command holds it and every use of the variable is such a place, where curl is told on the line to connect to another address for the name (`--resolve`, `--connect-to`: that address is the contact), and where it is written as raw bytes to a tool that sends them (`printf … | nc`). A realm in a word of its own (`nxc … -d corp.lab`) is decided as a contact where its ending is one of a host's name, since the tool may look its controllers up by that name. Under an ending that neither the scope nor the check's list holds (`-d corp.acmelan`), in an account (`-U corp.lab/bob`) or behind its switch (`/d:corp.lab`) it is none, and that look-up is not seen. In a program an address that stands alone is a contact, since no value is followed to where it goes. A file may name a held target; a command that runs the file is refused. The cases are told in [`scope.md`](architecture/scope.md#the-argument-check).
 
@@ -72,7 +72,8 @@ Limits:
 
 *In the code:* `mcp/worker.py::WorkerContext.check_scope`, `mcp/worker.py::WorkerContext._enforce`,
 `mcp/worker.py::WorkerContext._own_domain`,
-`mcp/worker.py::InForce.refresh`, `exec/scope.py::ScopeCheck.decide`, `exec/scope.py::ScopeCheck.nobodys`, `exec/scope.py::Assessment.verdict`,
+`mcp/worker.py::InForce.refresh`, `exec/scope.py::ScopeCheck.decide`, `exec/scope.py::ScopeCheck.nobodys`,
+`exec/scope.py::ScopeCheck._is_pod`, `state/fixtures.py::names`, `exec/scope.py::Assessment.verdict`,
 `engagement/scope_order.py::held_behind`, `state/modes.py::undeclared`, `exec/pipelines.py::run_input`,
 `exec/pipelines.py::resolve_seed`, `mcp/tools_pipelines.py::PipelineTools._own`, `coordinator/driver.py::step`,
 `coordinator/preflight.py::_refusal`, `exec/scope.py::ScopeCheck.followed`, `exec/programs/loads_pages.py`.
@@ -89,6 +90,8 @@ Limits:
 `test_prop_scope.py::test_s1_a_destination_is_a_contact_a_mention_or_aside_by_where_it_stands`,
 `test_prop_scope.py::test_s1_an_address_of_the_documentation_ranges_is_no_destination_until_the_engagement_holds_it`,
 `test_prop_scope.py::test_s1_what_describes_a_nuclei_template_is_no_destination_and_every_other_part_of_it_is_read`,
+`test_prop_scope.py::test_s1_a_name_the_run_made_for_the_pod_is_the_pod_in_full_and_by_its_first_label`,
+`test_prop_scope.py::test_s1_the_label_of_a_made_name_that_another_host_bears_stays_that_hosts`,
 `test_prop_scope.py::test_s1_an_address_a_request_carries_to_its_target_is_a_mention_and_the_pods_own_contact_is_refused`,
 `test_prop_scope.py::test_s1_the_name_of_a_host_header_is_what_the_request_says_and_no_contact`,
 `test_prop_scope.py::test_s1_what_a_line_says_to_its_target_is_a_mention_however_it_spells_the_request`,
@@ -139,6 +142,7 @@ Limits:
 
 *Tests:* `test_modes.py::test_scope_out_beats_every_policy_value_whatever_the_line_names_first`,
 `test_prop_scope.py::test_s2_an_excluded_address_of_the_documentation_ranges_is_refused_however_it_is_excluded`,
+`test_prop_scope.py::test_s2_a_made_name_an_exclusion_covers_is_refused_and_so_is_its_label`,
 `test_prop_scope.py::test_s2_an_excluded_host_in_what_a_nuclei_template_sends_is_refused_under_every_policy`,
 `test_worker_enforce.py::test_a_name_the_scope_admits_is_refused_while_the_pod_cannot_say_what_an_exclusion_holds_of_it`,
 `test_row_pipelines.py::test_s2_a_domain_the_scope_excludes_whole_is_asked_for_no_name_not_even_one_that_cannot_exist`,

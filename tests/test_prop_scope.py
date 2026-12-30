@@ -379,6 +379,74 @@ def test_s2_an_excluded_host_in_what_a_nuclei_template_sends_is_refused_under_ev
     assert not rig.reached("nuclei") and rig.gates() == []
 
 
+MADE, LABEL, POD = "Cb7.apps.acme.com", "cb7", "10.10.14.2"            # a name the run makes in a target's zone, for the pod
+RECORD = {"what": "A record cb7", "where": "the zone apps.acme.com", "removal": "delete the record"}
+
+
+def spells(call: Callable[..., str]) -> list[bool]:
+    """Whether a line runs that gives the name of MADE to a tool: in full, in full to the root, and by its label."""
+    return [not is_refused(call("exec", command=f"curl -s http://{h}:8080/")) for h in (MADE, f"{MADE.lower()}.", LABEL)]
+
+
+@pytest.mark.security
+@pytest.mark.parametrize("mode", ["supervised", "ctf"])
+def test_s1_a_name_the_run_made_for_the_pod_is_the_pod_in_full_and_by_its_first_label(make, mode):
+    """S1: the fixture's fields say it, never its text, and they count only while the pod bears the address and resolves the
+    name to nothing else, and until the record is removed. The name enters no scope, and one beside it is refused."""
+    rig = make(mode, scope={**SCOPE, "unknown_hosts": "gate"} if mode != "ctf" else SCOPE)
+    call = rig.session()
+    rig.net.silent = mode == "ctf"                      # a lab name on no known address would be taken in
+    assert not is_refused(call("record_fixture", **RECORD | {"what": f"A record {MADE} -> {POD}"}))
+    assert not any(spells(call))
+    rig.net.silent = False
+    for given, passes in (({"name": MADE}, False), ({"name": MADE, "address": "10.10.14.9"}, False), ({"name": MADE, "address": POD}, True)):
+        assert not is_refused(said := call("record_fixture", **RECORD, **given)), said
+        call = rig.session()
+        assert spells(call) == [passes] * 3, given
+    gates = rig.gates()
+    for other in ("cb8.apps.acme.com", "cb8", f"x.{MADE}", "apps.acme.com"):
+        assert is_refused(call("exec", command=f"curl -s http://{other}/")), other
+    assert not rig.store.state.get("scope_rules") and not rig.store.state.get("scope_counted")
+    assert {g["host"] for g in gates} <= {MADE.lower(), LABEL}
+    for own, dns, passes in (({"10.10.14.3"}, {}, [False] * 3), ({POD}, {MADE.lower(): POD, LABEL: POD}, [True] * 3),
+                             ({POD}, {MADE.lower(): NEW}, [False] * 3), ({POD}, {LABEL: NEW}, [True, True, False])):
+        rig.net.own, rig.net.dns = own, {n: ({a}, "") for n, a in dns.items()}
+        assert spells(rig.session()) == passes, (own, dns)
+    rig.net.dns = {}
+    assert not is_refused(call("record_cleanup", id="fx-4", status="resolved")) and not any(spells(rig.session()))
+
+
+@pytest.mark.security
+@pytest.mark.parametrize("bearer", ["scope.in", "a rule", "the map", "the inventory"])
+def test_s1_the_label_of_a_made_name_that_another_host_bears_stays_that_hosts(make, bearer):
+    rig, other = make(), f"{LABEL}.acme.net"
+    call = rig.session()
+    assert not is_refused(call("record_fixture", **RECORD, name=MADE, address=POD)) and spells(call) == [True] * 3
+    if bearer == "scope.in":
+        operator(rig.d, "scope add", section="in", entry=other)
+    elif bearer == "a rule":
+        operator(rig.d, "scope rule", action="allow", host=other)
+    else:
+        rig.store.apply({"the map": {"kind": "map.upsert_host", "host": "10.0.0.8", "hostnames": [other]},
+                         "the inventory": {"kind": "inventory.upsert", "asset": other}}[bearer], actor="coordinator")
+    assert spells(rig.session()) == [True, True, False]
+
+
+@pytest.mark.security
+@pytest.mark.parametrize("by", ["scope.out", "a deny"])
+@pytest.mark.parametrize("excluded", [MADE, "*.acme.com", POD, f"{LABEL}.acme.net"])
+def test_s2_a_made_name_an_exclusion_covers_is_refused_and_so_is_its_label(make, excluded, by):
+    """S2: a fixture opens nothing scope.out or a deny covers: by the name, its domain or the address it points at, which
+    leaves neither spelling. An excluded host of the same label leaves the name in full."""
+    rig = make(dns={n: POD for n in (MADE.lower(), LABEL)})
+    assert not is_refused(rig.session()("record_fixture", **RECORD, name=MADE, address=POD)) and spells(rig.session()) == [True] * 3
+    if by == "scope.out":
+        operator(rig.d, "scope add", section="out", entry=excluded)
+    else:
+        operator(rig.d, "scope rule", action="deny", host=excluded)
+    assert spells(rig.session()) == [excluded.startswith(LABEL)] * 2 + [False]
+
+
 PAYLOADS = {         # a request to a target that carries `{}`, and a line whose program connects to it
     "a parameter": ("curl -s 'http://10.0.0.5/fetch?url=http://{}/latest/meta-data/'", "curl -s http://{}/latest/meta-data/"),
     "an encoded parameter": ("curl -s 'http://10.0.0.5/fetch?url=http%3A%2F%2F{}%2F'", "curl -s 'http://{}/?u=http%3A%2F%2F10.0.0.5'"),

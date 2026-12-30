@@ -211,13 +211,15 @@ A **fixture** is an object that a handler is about to create on its target, such
 
 **An object that cannot be removed**, such as an order, is registered with `removable: false` and its type, where the target's owner leaves such objects to the operator. The operator decides each type once per host ([`gates.md`](gates.md#objects-that-stay)).
 
+**A name** that the handler gives a host, by a DNS record for example, is registered with the `name` and the `address` it points at. Where that address is the pod's own, a command may use the name for the pod ([`scope.md`](scope.md#decision-order)). Its text says nothing to the scope check: only the two fields do, and the address is compared with those the pod bears at each call.
+
 **An account** the handler creates is a fixture and also a credential. The first `record_cred` of it says `test_account: true` and names the fixture, and the decision on the fixture's changes then holds for the account.
 
 **An object made with what a finding proves**, for example a user created through an injection, names that finding as its `capability`. Using the finding this way is decided once, for every row. The first registration that names an accepted finding opens its `capability` gate and waits. The decision stands in the gate history, where the next registration finds it. A finding the review has not accepted cannot be named.
 
 **A removal** needs no gate for a fixture, nor for a loose end that is no object, such as a changed setting that is set back. Any other object on the target may not be the run's own, so recording its removal opens a `destructive` gate for the item, and the call waits. Denied, the item stays owed. The harness does not compare a delete command with the fixtures. What it holds is the record of the removal, and the ledger keeps the same rule for every worker ([`ledger.md`](ledger.md#cleanup-items-and-fixtures)).
 
-*In the code:* `mcp/tools_ledger.py` (`_fixture_tool`, `_fixture_request`, `_hold_capability`, `_hold_removal`), `state/fixtures.py`, `state/capability.py`.
+*In the code:* `mcp/tools_ledger.py` (`_fixture_tool`, `_fixture_request`, `_hold_capability`, `_hold_removal`), `state/fixtures.py` (`names`), `state/capability.py`.
 
 ## A listener's port
 
