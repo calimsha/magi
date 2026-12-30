@@ -758,7 +758,8 @@ def link_words(st: dict, si: str, fid: str, was: str) -> str:
     if (now := standing(st, *on)) == CLOSED:
         return f"{fid} was closed already" if was == CLOSED else ""
     return f"it closes nothing: {fid} is {WORDS[now]}" + (
-        "; a confirmed hop with an accepted finding closes it, but none it was reopened on" if now in OWES else "")
+        "; a confirmed hop closes it, once the finding it names, if any, is accepted, but none it was reopened on"
+        if now in OWES else "")
 
 
 def answer_words(st: dict, si: str, fid: str, kind: str) -> str:

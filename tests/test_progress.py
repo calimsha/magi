@@ -83,13 +83,13 @@ STEPS: list[tuple[str, dict[str, Any], bool]] = [
     ("record_cred", {"cred": "evidence/c1.txt", "valid_on": ["h1 ssh"]}, True),               # now known to work on h1
     ("record_cred", {"cred": "evidence/c1.txt", "valid_on": ["h1 ssh"]}, False),
     ("record_cred", {"cred": "evidence/c1.txt", "valid_on": ["h1 smb"]}, True),               # and for one more service
-    ("record_chainlink", {"from": "h1", "to": "h2", "via": "ssh", "credential": "evidence/c1.txt", "finding": "F-001"}, True),
-    ("record_chainlink", {"from": "h1", "to": "h2", "via": "ssh", "credential": "evidence/c1.txt", "finding": "F-001"}, False),
-    ("record_chainlink", {"from": "h1", "to": "h3", "via": "smb", "status": "hypothesis", "finding": "F-001"}, True),
-    ("record_chainlink", {"from": "h1", "to": "h3", "via": "smb", "status": "hypothesis", "finding": "F-001"}, False),
-    ("record_chainlink", {"from": "h1", "to": "h3", "via": "smb", "status": "confirmed", "finding": "F-001"}, True),
-    ("record_chainlink", {"from": "h1", "to": "h3", "via": "smb", "finding": "F-001"}, False),
-    ("record_chainlink", {"from": "h1", "to": "h3", "via": "smb", "status": "failed", "finding": "F-001"}, True),
+    ("record_chainlink", {"from": "h1", "to": "h2", "via": "ssh", "credential": "evidence/c1.txt"}, True),
+    ("record_chainlink", {"from": "h1", "to": "h2", "via": "ssh", "credential": "evidence/c1.txt"}, False),
+    ("record_chainlink", {"from": "h1", "to": "h3", "via": "smb", "status": "hypothesis"}, True),        # a new link
+    ("record_chainlink", {"from": "h1", "to": "h3", "via": "smb", "status": "hypothesis"}, False),
+    ("record_chainlink", {"from": "h1", "to": "h3", "via": "smb", "status": "confirmed"}, True),         # confirmed
+    ("record_chainlink", {"from": "h1", "to": "h3", "via": "smb"}, False),                                # no status named
+    ("record_chainlink", {"from": "h1", "to": "h3", "via": "smb", "status": "failed"}, True),            # failed after all
     ("record_attempt", {"facet": "auth", "outcome": "failed", "note": "default credentials"}, False),
     ("record_attempt", {"facet": "auth", "outcome": "failed", "note": "default credentials"}, False),
     ("record_attempt", {"facet": "web", "outcome": "structural"}, False),

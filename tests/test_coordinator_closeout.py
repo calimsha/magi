@@ -19,7 +19,7 @@ from fixtures.coordinator import (
     verdicts,
     verdicts_on,
 )
-from fixtures.ledger_seed import chainlink, hops_of, on_a_line, seed
+from fixtures.ledger_seed import hops_of, on_a_line
 
 from magi.runtime.base import DriverError
 from magi.state import EventStore
@@ -188,17 +188,16 @@ def test_the_reporters_digest_lists_the_ledgers_chain_links_with_their_status(tm
     d = lab(tmp_path)
     c = coordinator(d, FakeRuntime(_clean_handler), DELIV)
     s = c.store
-    seed(s, "10.0.0.5")
-    chainlink(s, {"kind": "chainlink", "from": "internet", "to": "10.0.0.5", "via": "anonymous ftp"})
-    chainlink(s, {"kind": "chainlink", "from": "10.0.0.5", "to": "root@10.0.0.5", "via": "sudo", "status": "hypothesis"})
-    chainlink(s, {"kind": "chainlink", "from": "10.0.0.5", "to": "root@10.0.0.5", "via": "sudo", "status": "confirmed",
+    s.apply({"kind": "chainlink", "from": "internet", "to": "10.0.0.5", "via": "anonymous ftp"})
+    s.apply({"kind": "chainlink", "from": "10.0.0.5", "to": "root@10.0.0.5", "via": "sudo", "status": "hypothesis"})
+    s.apply({"kind": "chainlink", "from": "10.0.0.5", "to": "root@10.0.0.5", "via": "sudo", "status": "confirmed",
              "credential": "evidence/svc.pw"})
-    chainlink(s, {"kind": "chainlink", "from": "10.0.0.5", "to": "10.0.0.6", "via": "ssh key reuse", "status": "failed"})
+    s.apply({"kind": "chainlink", "from": "10.0.0.5", "to": "10.0.0.6", "via": "ssh key reuse", "status": "failed"})
     lines = _ledger_digest(c).splitlines()
     at = next(i for i, ln in enumerate(lines) if ln.startswith("Attack chain"))
-    assert lines[at + 1:at + 4] == ["- 1. internet > 10.0.0.5 via anonymous ftp (finding F-001)",
-                                    "- 2. 10.0.0.5 > root@10.0.0.5 via sudo (credential evidence/svc.pw) (finding F-001) [confirmed]",
-                                    "- 3. 10.0.0.5 > 10.0.0.6 via ssh key reuse (finding F-001) [failed]"]
+    assert lines[at + 1:at + 4] == ["- 1. internet > 10.0.0.5 via anonymous ftp",
+                                    "- 2. 10.0.0.5 > root@10.0.0.5 via sudo (credential evidence/svc.pw) [confirmed]",
+                                    "- 3. 10.0.0.5 > 10.0.0.6 via ssh key reuse [failed]"]
     assert not lines[at + 4].startswith("- ")
 
 

@@ -5,16 +5,7 @@ from typing import get_args
 
 import pytest
 from fixtures.content import own_tables
-from fixtures.ledger_seed import (
-    chainlink,
-    cleaned,
-    finding_event,
-    mk,
-    on_a_line,
-    proof_checked,
-    refused,
-    seed,
-)
+from fixtures.ledger_seed import cleaned, finding_event, mk, on_a_line, proof_checked, refused, seed
 from fixtures.worker import caller, helper_ctx, mcp_over, refused_text, tool_text
 
 from magi.engagement import render as RD
@@ -170,9 +161,9 @@ def ledger(tmp_path):
     for n in (1, 2, 6):
         s.apply({"kind": "finding.report", "id": f"F-00{n}", **_text(n)})
     s.apply({"kind": "report.summary", "summary": SUMMARY})
-    chainlink(s, {"kind": "chainlink", "from": "internet", "to": B, "via": "item id injection", "finding": "F-002",
+    s.apply({"kind": "chainlink", "from": "internet", "to": B, "via": "item id injection", "finding": "F-002",
              "status": "confirmed"})
-    chainlink(s, {"kind": "chainlink", "from": B, "to": A, "via": "banner", "finding": "F-003", "status": "hypothesis"})
+    s.apply({"kind": "chainlink", "from": B, "to": A, "via": "banner", "finding": "F-003", "status": "hypothesis"})
     cleaned(s, B, {"what": "test order 4711", "where": f"https://{B}/api/orders/4711", "cleanup_kind": "artifact"})
     s.apply({"kind": "coverage.close", "scope_item": A, "verdict": "finding"})
     s.apply({"kind": "coverage.close", "scope_item": B, "verdict": "finding"})
@@ -302,7 +293,7 @@ def test_a_command_a_marker_and_a_secondary_fact_that_hold_an_internal_name_are_
              "observed": "the dump request was answered"}
     _finding(s, B, "dump", "item-id-injection", "low", proof=proof, grade="reached", affected=f"https://{B}/item",
              preconditions=["the session F-001 gives", "a browser"])
-    chainlink(s, {"kind": "chainlink", "from": "internet", "to": B, "via": "the read of F-001", "status": "confirmed"})
+    s.apply({"kind": "chainlink", "from": "internet", "to": B, "via": "the read of F-001", "status": "confirmed"})
     cleaned(s, B, {"what": "test order 4711", "where": "/workspace/evidence/orders.txt", "cleanup_kind": "artifact"})
     _summary, report = render(s, Selection())
     assert report.refused == () and not IN.find(report.text, SLUG)

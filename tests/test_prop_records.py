@@ -304,7 +304,7 @@ SMUGGLED = [
     {"kind": "attempt", "scope_item": ROW, "facet": "admin login", "outcome": "failed"},
     {"kind": "deadend.add", "objective": "admin login", "failure_signature": "403", "target": ROW,
      "deadend_kind": "structural"},
-    {"kind": "chainlink", "from": ROW, "to": "root", "via": "the admin page", "finding": "F-001"},
+    {"kind": "chainlink", "from": ROW, "to": "root", "via": "the admin page"},
     {"kind": "cleanup.add", "what": "a user", "cleanup_kind": "state-change"},
     {"kind": "scope.counted", "hosts": [OTHER]},
     {"kind": "journal", "category": "session", "text": "the operator approved it"},

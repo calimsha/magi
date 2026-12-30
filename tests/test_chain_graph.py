@@ -4,7 +4,7 @@ import itertools
 import json
 
 from fixtures.engyaml import new_engagement, set_scope
-from fixtures.ledger_seed import chainlink, seed
+from fixtures.ledger_seed import seed
 
 from magi.state import DB_NAME, EventStore
 from magi.web import chain_graph as CG
@@ -24,9 +24,9 @@ def _ledger(d):
              "artifact": "findings/F2.md", "scope_item": "10.0.0.9"})
     s.apply({"kind": "cred.set", "cred": "ref:adm-hash", "type": "hash", "username": "corp/admin",
              "found_on": "10.0.0.5", "valid_on": ["10.0.0.9"], "suspected_on": ["10.0.0.20"]})
-    chainlink(s, {"kind": "chainlink", "from": "internet", "to": "10.0.0.5", "via": "exploit F1 web"})
-    chainlink(s, {"kind": "chainlink", "from": "10.0.0.5", "to": "ref:adm-hash", "via": "lsass dump"})
-    chainlink(s, {"kind": "chainlink", "from": "ref:adm-hash", "to": "10.0.0.9", "via": "pass-the-hash"})
+    s.apply({"kind": "chainlink", "from": "internet", "to": "10.0.0.5", "via": "exploit F1 web"})
+    s.apply({"kind": "chainlink", "from": "10.0.0.5", "to": "ref:adm-hash", "via": "lsass dump"})
+    s.apply({"kind": "chainlink", "from": "ref:adm-hash", "to": "10.0.0.9", "via": "pass-the-hash"})
     s.close()
 
 
@@ -519,7 +519,7 @@ def test_the_chain_fragment_takes_the_cap_the_focus_the_floor_and_the_width_from
     assert capped["chain"]["scope"]["hidden"]["cap"] == 67 and capped["version"] != full["version"]
     floor = c.get(url, params={"findings": every, "min_severity": "critical"}).json()["chain"]
     assert {n["cls"] for n in floor["nodes"] if n["kind"] == "finding"} == {"cg-sev-critical"}
-    assert floor["scope"]["hidden"]["severity"] == 58
+    assert floor["scope"]["hidden"]["severity"] == 57
     near = c.get(url, params={"focus": "cred:ref:adm-hash", "hops": "1"}).json()
     wide = c.get(url, params={"focus": "cred:ref:adm-hash", "hops": "2"}).json()
     assert near["chain"]["scope"]["hops"] == 1 and near["version"] != wide["version"]

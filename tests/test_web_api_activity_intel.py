@@ -10,7 +10,7 @@ from fixtures.accounts import CredRig
 from fixtures.engyaml import edit_doc, new_engagement, set_scope
 from fixtures.fake_docker import FakeDocker
 from fixtures.frozen import frozen_cfg
-from fixtures.ledger_seed import chainlink, each_line, journal_of, seed
+from fixtures.ledger_seed import each_line, journal_of, seed
 from fixtures.lifecycle import lifecycle
 from fixtures.trufflehog import script_line, trufflehog_line
 from fixtures.web import (
@@ -331,9 +331,9 @@ def chain_client(tmp_path, slug: str = "chainbox", *scope: str):
                      "artifact": "findings/F2.md", "scope_item": "10.0.0.9"})
             s.apply({"kind": "cred.set", "cred": "ref:adm-hash", "type": "hash", "username": "corp/admin",
                      "found_on": "10.0.0.5", "valid_on": ["10.0.0.9"], "suspected_on": ["10.0.0.20"]})
-            chainlink(s, {"kind": "chainlink", "from": "internet", "to": "10.0.0.5", "via": "exploit F1 web"})
-            chainlink(s, {"kind": "chainlink", "from": "10.0.0.5", "to": "ref:adm-hash", "via": "lsass dump"})
-            chainlink(s, {"kind": "chainlink", "from": "ref:adm-hash", "to": "10.0.0.9", "via": "pass-the-hash"})
+            s.apply({"kind": "chainlink", "from": "internet", "to": "10.0.0.5", "via": "exploit F1 web"})
+            s.apply({"kind": "chainlink", "from": "10.0.0.5", "to": "ref:adm-hash", "via": "lsass dump"})
+            s.apply({"kind": "chainlink", "from": "ref:adm-hash", "to": "10.0.0.9", "via": "pass-the-hash"})
     return signed_in(root), d
 
 
@@ -349,7 +349,7 @@ def test_the_chain_reads_as_nodes_and_labelled_edges_and_polls_by_its_version(tm
     assert not graph["empty"]
     nodes = {n["id"]: n for n in graph["nodes"]}
     assert {nodes[i]["label"] for i in nodes} >= {"internet", "10.0.0.5", "ref:adm-hash"}
-    assert {"F1 · exploit F1 web", "F1 · lsass dump", "F1 · pass-the-hash"} <= {e["label"] for e in graph["edges"]}
+    assert {"exploit F1 web", "lsass dump", "pass-the-hash"} <= {e["label"] for e in graph["edges"]}
     assert "chainlink" not in json.dumps(graph)                                            # no raw event kind in what is drawn
     assert not any("href" in n for n in graph["nodes"])                                    # a node names what it is; the client links it
     frag = c.get(f"{CHAIN}/frags/chain").json()
@@ -390,17 +390,17 @@ def test_a_link_is_drawn_and_listed_by_its_status(tmp_path):
     c, d = chain_client(tmp_path)
     with EventStore(d) as s:
         s.apply({"kind": "finding.review", "id": "F1", "verdict": "accept"})
-        chainlink(s, {"kind": "chainlink", "from": "internet", "to": "10.0.0.5", "via": "exploit F1 web", "finding": "F1"})
-        chainlink(s, {"kind": "chainlink", "from": "10.0.0.5", "to": "ref:adm-hash", "via": "lsass dump", "status": "hypothesis"})
-        chainlink(s, {"kind": "chainlink", "from": "10.0.0.5", "to": "ref:adm-hash", "via": "lsass dump", "status": "confirmed"})
-        chainlink(s, {"kind": "chainlink", "from": "ref:adm-hash", "to": "10.0.0.9", "via": "pass-the-hash", "status": "failed"})
-        chainlink(s, {"kind": "chainlink", "from": "internet", "to": "10.0.0.9", "via": "phishing", "status": "hypothesis"})
+        s.apply({"kind": "chainlink", "from": "internet", "to": "10.0.0.5", "via": "exploit F1 web", "finding": "F1"})
+        s.apply({"kind": "chainlink", "from": "10.0.0.5", "to": "ref:adm-hash", "via": "lsass dump", "status": "hypothesis"})
+        s.apply({"kind": "chainlink", "from": "10.0.0.5", "to": "ref:adm-hash", "via": "lsass dump", "status": "confirmed"})
+        s.apply({"kind": "chainlink", "from": "ref:adm-hash", "to": "10.0.0.9", "via": "pass-the-hash", "status": "failed"})
+        s.apply({"kind": "chainlink", "from": "internet", "to": "10.0.0.9", "via": "phishing", "status": "hypothesis"})
     tab = chain_of(c)
     edges = {e["label"]: (e["from"], e["to"], e["dashed"], e["cls"]) for e in tab["chain"]["edges"]}
     assert edges["F1 · exploit F1 web"] == ("entry:internet", "host:10.0.0.5", False, "")
-    assert edges["F1 · lsass dump"] == ("host:10.0.0.5", "cred:ref:adm-hash", False, "cg-confirmed")
-    assert edges["✗ F1 · pass-the-hash"] == ("cred:ref:adm-hash", "host:10.0.0.9", False, "cg-failed")
-    assert edges["F1 · phishing"] == ("entry:internet", "host:10.0.0.9", True, "")
+    assert edges["lsass dump"] == ("host:10.0.0.5", "cred:ref:adm-hash", False, "cg-confirmed")
+    assert edges["✗ pass-the-hash"] == ("cred:ref:adm-hash", "host:10.0.0.9", False, "cg-failed")
+    assert edges["phishing"] == ("entry:internet", "host:10.0.0.9", True, "")
     assert [e["cls"] for e in tab["chain"]["edges"]].count("cg-confirmed") == 1
     assert [e["cls"] for e in tab["chain"]["edges"]].count("cg-failed") == 1
     groups = {g["key"]: g["rows"] for g in c.get(f"{CHAIN}/frags/hops").json()["groups"]}
@@ -409,9 +409,9 @@ def test_a_link_is_drawn_and_listed_by_its_status(tmp_path):
     hops = {h["via"]: (h["from"], h["to"], h["credential"], h["finding"], h["status"]) for rows in groups.values() for h in rows}
     assert tab["hops"] == 4
     assert hops == {"exploit F1 web": ("internet", "10.0.0.5", None, "F1", None),
-                    "lsass dump": ("10.0.0.5", "ref:adm-hash", None, "F1", "confirmed"),
-                    "pass-the-hash": ("ref:adm-hash", "10.0.0.9", None, "F1", "failed"),
-                    "phishing": ("internet", "10.0.0.9", None, "F1", "hypothesis")}
+                    "lsass dump": ("10.0.0.5", "ref:adm-hash", None, None, "confirmed"),
+                    "pass-the-hash": ("ref:adm-hash", "10.0.0.9", None, None, "failed"),
+                    "phishing": ("internet", "10.0.0.9", None, None, "hypothesis")}
 
 
 def test_the_chains_hops_are_listed_as_recorded_with_credentials_as_references_and_worker_text_as_text(tmp_path):
@@ -420,9 +420,9 @@ def test_the_chains_hops_are_listed_as_recorded_with_credentials_as_references_a
     assert first["hops"] == 0 and [h["host"] for h in first["hosts"]["rows"]] == ["10.0.0.5"]      # no hop recorded: the hosts with a finding
     evil = HOSTILE_MARKUP
     with EventStore(d) as s:
-        chainlink(s, {"kind": "chainlink", "from": "internet", "to": "10.0.0.5", "via": "exploit F1 web"})
-        chainlink(s, {"kind": "chainlink", "from": "10.0.0.5", "to": "10.0.0.99", "via": "pass-the-hash", "credential": "ref:adm-hash"})
-        chainlink(s, {"kind": "chainlink", "from": evil, "to": "10.0.0.9", "via": f"<b>{evil}</b>"})
+        s.apply({"kind": "chainlink", "from": "internet", "to": "10.0.0.5", "via": "exploit F1 web"})
+        s.apply({"kind": "chainlink", "from": "10.0.0.5", "to": "10.0.0.99", "via": "pass-the-hash", "credential": "ref:adm-hash"})
+        s.apply({"kind": "chainlink", "from": evil, "to": "10.0.0.9", "via": f"<b>{evil}</b>"})
     tab = c.get(f"{ENG}/tabs/intel", params={"sub": "chain"}).json()
     [group] = c.get(f"{ENG}/frags/hops").json()["groups"]
     assert (tab["hops"], tab["hosts"], group["total"]) == (3, None, 3)
@@ -442,10 +442,10 @@ def test_a_chain_with_no_hop_draws_nothing_and_an_endpoint_the_ledger_does_not_k
     assert chain_of(c, base)["chain"]["empty"] is True and c.get(f"{base}/frags/chain").json()["chain"]["nodes"] == []
     with EventStore(d) as s:
         seed(s, "10.0.0.99")
-        chainlink(s, {"kind": "chainlink", "from": "internet", "to": "10.0.0.99", "via": "phishing mail"})
+        s.apply({"kind": "chainlink", "from": "internet", "to": "10.0.0.99", "via": "phishing mail"})
     graph = c.get(f"{base}/frags/chain").json()["chain"]
     assert not graph["empty"] and {n["id"]: n["kind"] for n in graph["nodes"]} == {"entry:internet": "entry", "host:10.0.0.99": "host"}
-    assert [e["label"] for e in graph["edges"]] == ["F-001 · phishing mail"]
+    assert [e["label"] for e in graph["edges"]] == ["phishing mail"]
 
 
 def test_a_chain_with_a_labelled_hop_back_draws_both_labels_inside_the_canvas(tmp_path):
@@ -454,11 +454,10 @@ def test_a_chain_with_a_labelled_hop_back_draws_both_labels_inside_the_canvas(tm
     c, d = chain_client(tmp_path, "loop", "10.0.0.5", "10.0.0.9")
     with EventStore(d) as s:
         seed(s, "10.0.0.5", "10.0.0.9")
-        chainlink(s, {"kind": "chainlink", "from": "10.0.0.5", "to": "10.0.0.9", "via": "ssh with leaked key"})
-        chainlink(s, {"kind": "chainlink", "from": "10.0.0.9", "to": "10.0.0.5", "via": "reused password"})
+        s.apply({"kind": "chainlink", "from": "10.0.0.5", "to": "10.0.0.9", "via": "ssh with leaked key"})
+        s.apply({"kind": "chainlink", "from": "10.0.0.9", "to": "10.0.0.5", "via": "reused password"})
     graph = chain_of(c, "/api/e/labs/loop")["chain"]
-    assert not graph["empty"] and sorted(e["label"] for e in graph["edges"]) == [
-        "F-001 · reused password", "F-001 · ssh with leaked key"]
+    assert not graph["empty"] and sorted(e["label"] for e in graph["edges"]) == ["reused password", "ssh with leaked key"]
     for e in graph["edges"]:
         assert 0 <= e["lx"] - e["lw"] / 2 and e["lx"] + e["lw"] / 2 <= graph["width"]
 
@@ -797,7 +796,7 @@ def test_c1_the_credentials_page_withholds_a_reference_and_an_account_name_that_
         other = f"ref:{SECRET[1:]}q"                                           # a link may name one nobody recorded
         for a, b, used in (("internet", f"ref:{SECRET}", None), (f"ref:{SECRET}", DC, f"ref:{SECRET[::-1]}"), (other, FS, other),
                            (DC, "loot/svc.txt", "loot/svc.txt")):
-            chainlink(s, {"kind": "chainlink", "from": a, "to": b, "via": "a login", **({"credential": used} if used else {})})
+            s.apply({"kind": "chainlink", "from": a, "to": b, "via": "a login", **({"credential": used} if used else {})})
     r = c.get(f"{ENG}/tabs/intel", params={"sub": "creds"})
     drawn = c.get(f"{ENG}/tabs/intel", params={"sub": "chain"})
     creds = {n["id"]: n for n in drawn.json()["chain"]["nodes"] if n["kind"] == "cred"}
