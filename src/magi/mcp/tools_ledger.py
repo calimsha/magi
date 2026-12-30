@@ -599,9 +599,13 @@ def _path_request(state: dict, ev: dict[str, Any], fid: str) -> dict[str, Any]:
     return {**ev, "facts": {**(ev.get("facts") or {}), PATH_FACT: fid}}
 
 
+# the parameter a request of each kind asks about in a gate of its own, beside a gate for the subjects of its step
+_APART = {FX.GATE_KIND: "cleanup", "state-change": "fixture"}
+
+
 def _subject_forms(kind: str, given: dict[str, str | list[str]], alone: bool) -> dict[str, list[str]]:
     """The subjects a `gate_request` names, each as the sorted values in the form they are compared in
-    (`gate_ask.subject_form`). `alone`: the request names a subject that no other may stand beside."""
+    (`gate_ask.subject_form`). `alone`: the request names what its kind does not ask beside them (`_APART`)."""
     out: dict[str, list[str]] = {}
     for name, raw in given.items():
         values = [v for v in ([raw] if isinstance(raw, str) else raw) if v.strip()]
@@ -613,8 +617,9 @@ def _subject_forms(kind: str, given: dict[str, str | list[str]], alone: bool) ->
     if not out:
         return out
     if alone:
-        raise ToolRefused("cleanup, fixture, cred and a crack's target each name a request of their own: build, burst, "
-                          "endpoint and object go in another — nothing recorded")
+        raise ToolRefused("cred and a crack's target each name a request of their own, and beside build, burst, endpoint and "
+                          'object a request names cleanup only with kind="destructive" and fixture only with '
+                          'kind="state-change": ask about them in another — nothing recorded')
     if kind not in GA.STEP_KINDS:
         raise ToolRefused(f"build, burst, endpoint and object name what your own step touches, on a gate of kind "
                           f"{', '.join(sorted(GA.STEP_KINDS))}, not {kind} — nothing recorded")
@@ -1262,7 +1267,9 @@ class LedgerTools(Bodies):
         <type>/<name> (user/admin). They combine in one request, decided as a whole: an approval of a burst or a build
         stands on your host for good, of an endpoint or an object for this step. One an approval already covers, or an
         open gate asks about, is left out, and the reply says so. They go on kind noise, state-change, destructive,
-        active-interaction, disclosure or checkpoint, never beside cleanup, fixture, cred or target. kind="scope" (reach
+        active-interaction, disclosure or checkpoint, never beside cred or target. Beside `fixture` (state-change) or
+        `cleanup` (destructive) they get a gate of their own: the reply gives the answer of each gate, and an approval of
+        one lets nothing of the other run. kind="scope" (reach
         a destination outside the declared scope) and kind="new-host" (report a host you found: once approved it joins
         scope) need host=<IP, CIDR or hostname>: one gate per destination. In ctf a range and a neighbour of the target wait
         for the operator, and an address no record of the target names is refused: record first where the target gave it. A new-host hostname takes address=<IP>, the
@@ -1291,9 +1298,19 @@ class LedgerTools(Bodies):
         approved before."""
         _asked_elsewhere(kind, next_step)
         fixtures = [f.strip() for f in ([fixture] if isinstance(fixture, str) else fixture) if f.strip()]
-        alone = bool(cleanup.strip() or fixtures or cred.strip() or target.strip() or kind == GT.CRACK)
+        apart = {k: v for k, v in (("cleanup", [cleanup.strip()] if cleanup.strip() else []), ("fixture", fixtures)) if v}
+        alone = bool(cred.strip() or target.strip() or kind == GT.CRACK or apart and [*apart] != [_APART.get(kind)])
         subjects = _subject_forms(kind, {GA.BUILD: build, GA.BURST: burst, GA.ENDPOINT: endpoint, GA.OBJECT: object},
                                   alone)
+        if subjects and apart:
+            own = ", ".join(*apart.values())
+            both = {"kind": kind, "host": host, "address": address, "tried": tried, "finding": finding}
+            asks = ((apart, {**both, "next_step": next_step, "cleanup": cleanup, "fixture": fixture}),
+                    (subjects, {**both, "next_step": f"{next_step} — but for {own}, which a gate of its own asks about",
+                                **subjects}))
+            return self.ctx.batch("gate_request", [
+                ("; ".join(f"{name} {', '.join(values)}" for name, values in about.items()), ask,
+                 partial(self.gate_request, **ask)) for about, ask in asks])
         # a credential's own guard rules its use: one the client gave is none of those refused
         if kind != _USE_GATE and (why := self.ctx.refused({"kind": kind, "ask": kind, "facts": subjects})):
             raise ToolRefused(why)

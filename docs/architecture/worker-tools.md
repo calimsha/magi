@@ -207,7 +207,7 @@ On a lab or the operator's own target the refused logins are only shown, and not
 
 A **fixture** is an object that a handler is about to create on its target, such as an account or an uploaded file. The handler registers it with `record_fixture` before it exists, and says how it is removed. From then on the row owes its removal. Registering first is what lets the ledger show that the run made the object.
 
-**A change on a fixture**, its creation included, is asked with `gate_request(kind="state-change", fixture=<id>)`. That makes a `state-change-own` gate, which the operator can approve in advance for the whole run with `roe.fixtures`. The fixture has to be on the handler's own row and still owed.
+**A change on a fixture**, its creation included, is asked with `gate_request(kind="state-change", fixture=<id>)`. That makes a `state-change-own` gate, which the operator can approve in advance for the whole run with `roe.fixtures`. The fixture has to be on the handler's own row and still owed. A burst, a build, an endpoint or an object named in the same request gets a gate of its own ([`gates.md`](gates.md#kinds-and-who-raises-them)).
 
 **An object that cannot be removed**, such as an order, is registered with `removable: false` and its type, where the target's owner leaves such objects to the operator. The operator decides each type once per host ([`gates.md`](gates.md#objects-that-stay)).
 
