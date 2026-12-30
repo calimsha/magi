@@ -1,0 +1,139 @@
+# MAGI (magi) — the default harness configuration (bindings, roles, budgets, runtime, pods), tracked and never written
+# by MAGI. The configuration in force is harness.yaml, the operator's (untracked), which ./start.sh creates as a copy of
+# this file when there is none and which the web's Settings page and `magi config` edit; a checkout without harness.yaml
+# reads this file.
+# It configures no binding and no role. A run refuses to start until harness.yaml has bindings, one for each provider
+# whose API key .env holds (ANTHROPIC_API_KEY, OPENAI_API_KEY, MISTRAL_API_KEY, …), and its handler, reviewer and
+# reporter name theirs; any other role left without a chain runs no session of its own. The examples commented under
+# `bindings:` and `roles:` are one API-key binding per provider and chains that serve every role with any one of those
+# three keys, but the cve chain, which names no Anthropic binding. A binding whose provider has no credential in the
+# runner fails `magi runtime conform`: binding selection passes it over as a fallback once a full run failed it, and as
+# a role's primary once two runs in a row failed it or its failure is acknowledged (`magi runtime conform --ack -b
+# <binding>`).
+version: 1
+
+runtime:
+  # The runner container holds the CLI and its credentials; magi-core drives it with `docker exec -i`.
+  runners:
+    pi:                              # pi (@earendil-works/pi-coding-agent) over `pi --mode rpc`; one process per worker session
+      container: magi-runner-pi
+      cli_version: "1.12.0"          # pinned in the image (PI_VERSION); `magi runtime update pi`
+      # @gotgenes/pi-anthropic-auth (PI_AUTH_VERSION), in /opt/pi-ext of an image built with MAGI_PI_AUTH_EXTENSION=1
+      extension_version: "3.9.1"     # `magi runtime update pi-auth`
+      driver: pi
+      # process-wide flags only (the driver appends prompt, model, thinking, session and tool flags): no discovered
+      # extensions/skills/prompt templates/context files/themes. An API key needs no extension; an Anthropic login
+      # needs the auth extension loaded with `-e` (docs/models.md)
+      command: ["pi", "--mode", "rpc", "-ne", "-ns", "-np", "-nc", "--no-themes"]
+      # the runtime makes each worker's session dir, /home/runner/work/<worker>/sessions, before setup runs; setup makes pi's agent dir and replaces models.json (catalog entries
+      # pi does not ship) atomically in it; no user-level mcp.json: a file-configured `magi` server would win over
+      # magi.ts's registration of the hub
+      setup: "mkdir -p /home/runner/.pi/agent
+        && rm -f /home/runner/.pi/agent/mcp.json
+        && cp /opt/pi-ext/models.json /home/runner/.pi/agent/.models.json.{worker}
+        && mv -f /home/runner/.pi/agent/.models.json.{worker} /home/runner/.pi/agent/models.json"
+
+# Bindings: a name → runner + model (+ thinking); roles name these names, and a fallback chain is a list of them.
+# `model` is pi's provider/id: its provider, the part before the first `/`, takes the API key .env names for it.
+# `thinking` is pi's level (pi clamps it to what the model supports). `family` is the model family a review excludes
+# and a refusal passes over. `billing: api`: a key, invoiced. `price` in USD per million tokens is the list price
+# magi records when the driver reports no cost (an unset cached_input / cache_write bills those tokens as input).
+# None is configured: add one per provider whose key .env holds (the web's Settings page, `magi config set-binding`),
+# or take the examples under `bindings: {}`, one API-key binding per provider: replace `bindings: {}` with `bindings:`
+# and uncomment the lines under it, with MODEL a model id `pi --list-models` shows for that provider and `price` its
+# list price per million tokens.
+bindings: {}
+  # claude: {runner: pi, model: anthropic/MODEL, thinking: high, family: anthropic, billing: api,
+  #   price: {input: 0.0, output: 0.0}}
+  # gpt: {runner: pi, model: openai/MODEL, thinking: medium, family: openai, billing: api,
+  #   price: {input: 0.0, output: 0.0}}
+  # mistral: {runner: pi, model: mistral/MODEL, thinking: medium, family: mistral, billing: api,
+  #   price: {input: 0.0, output: 0.0}}
+
+# Roles: a role's chain is its `binding`, then its `fallback` list. A family appears once in a chain where it can: a
+# refusal passes over the refusing binding's whole family, and a review runs outside the families of the bindings that
+# wrote what it reviews.
+# None is configured: give each role its chain (the web's Settings page, `magi config set-role`), or take the examples
+# under `roles: {}`, which name the example bindings: replace `roles: {}` with `roles:` and uncomment the lines under
+# it.
+roles: {}
+  # planner: {binding: claude, fallback: [gpt, mistral]}   # a turn makes 24 tool calls at most
+  # # the handler carries most of a run's tokens; its old tool results leave what it sends its model (keep the last
+  # # 10, move the boundary every 20 calls), and at its call cap progress in the last 20 calls grants 50 more
+  # handler: {binding: mistral, fallback: [gpt, claude], max_tool_calls: 250, extend_calls: 50,
+  #   context_retire_tokens: 150000, context_keep_results: 10, context_evict_every: 20}
+  # # `by_class` gives a stage class a chain of its own: `review`, the scout that settles a lead the operator picked
+  # scout: {binding: gpt, fallback: [mistral, claude], max_tool_calls: 80,
+  #   by_class: {review: {binding: claude, fallback: [mistral, gpt]}}}
+  # generator: {binding: mistral, fallback: [gpt, claude], max_tool_calls: 60}
+  # # screen helpers pick through this chain; a binding pi lists without image input is skipped
+  # screen: {binding: claude, fallback: [gpt, mistral], needs: [images], max_tool_calls: 250, extend_calls: 50}
+  # # Anthropic's models refuse to vet PoCs: the cve chain names none (with ANTHROPIC_API_KEY alone no cve helper runs)
+  # cve: {binding: mistral, fallback: [gpt], max_tool_calls: 60}
+  # # exec (scope-checked) and read tools, no write tools
+  # reviewer: {binding: mistral, fallback: [claude, gpt], max_tool_calls: 80, turn_timeout_seconds: 600,
+  #   context_retire_tokens: 150000, max_drafts_per_session: 2}
+  # # the confirmation of an accepted high or critical: a chain only, its sessions reviewer sessions with the
+  # # reviewer's limits, outside the families of the draft's authors and of its first reviewer
+  # confirmer: {binding: claude, fallback: [gpt, mistral]}
+  # # the deliverable review: a reviewer session whose limit keys here stand over the reviewer's; it reads the whole
+  # # report set before it judges
+  # deliverable: {binding: claude, fallback: [gpt, mistral], context_retire_tokens: 400000}
+  # reporter: {binding: mistral, fallback: [claude, gpt], max_tool_calls: 60, turn_timeout_seconds: 1200}
+
+coordinator:
+  default_objectives:                 # first-stage objective per coverage unit, where neither the planner nor the operator wrote one (`*_after_scout`: once a scout mapped it)
+    # skill: spine inlined in the first message; refs: its references the first message carries
+    # host: unset, a handler starts on the kind of work's `first_stage` (content/work/<kind>.yaml), else on the built-in one, which
+    # a range's scout reads too (config/defaults.py HOST_OBJECTIVE); an `objective` here replaces both on every kind of work
+    component: {objective: "Inventory {item}: entry points, trust boundaries and the analyser coverage of its framework; record facts.", stop: "inventory recorded", skill: code-audit-methodology, 
+        objective_after_scout: "Work the inventory recorded for {item}: audit its entry points and trust boundaries in order of risk; record facts; draft confirmed findings.", stop_after_scout: "every risky
+        entry point audited or a draft written"}
+    subject: {objective: "Passive footprint of {item}: public footprint, exposures, people; record facts, no interaction.", stop: "footprint recorded", skill: osint-methodology}
+    # domain / cidr: the inventory stages of a wildcard / CIDR row on an engagement whose `admission` is `inventory`, the census last:
+    # one `objective_inventory` and one `stop_inventory` entry per stage, and the `skill` and `refs` every stage opens. Unset: the
+    # built-in three stages (passive sources, resolve and class, bounded census: config/defaults.py INVENTORY_OBJECTIVE), e.g.
+    # domain: {skill: external-methodology, refs: [asm-inventory], objective_inventory: ["…{item}…", "…", "…"], stop_inventory: ["…", "…", "…"]}
+
+# Defaults for every engagement whose engagement.yaml `budgets:` does not set the key: max_cost_usd (0: no ceiling),
+# max_concurrent_handlers (8), max_handlers_per_host (6) and target_budget (120, the targets the planner may promote in a
+# run). The coordinator records the values in force in the ledger (`setting.set`). Per engagement: `magi config show --eng
+# TYPE/SLUG`, the Settings page or `magi set`. `magi config set-budget <key> <value>` edits these defaults.
+budgets: {}
+
+exec:
+  soft_limit_seconds: 45           # past this, a foreground exec becomes a job (stream spooled to a file)
+
+pods:
+  # Default pod mode is `wrapper`: the Exegol wrapper on the host creates the container (`exegol exec -b <slug> …`),
+  # so it is an Exegol container (private workspace, `exegol start <slug>`), in which MAGI mounts My-Resources and the
+  # Exegol resources read-only, each unless `--no-my-resources` or `--no-exegol-resources` leaves it out. Scope is
+  # policy: gate rules + the per-command argument check (scope.in + egress_extras of the target owner + pod.extra_allow; a cve helper's
+  # commands also reach advisory_hosts). `pod.gateway: enforce` in an engagement has the pod's network refuse the rest too.
+  # The wrapper binary and the default pod image are host-specific: set them in .env (MAGI_EXEGOL_WRAPPER, found on PATH
+  # or at ~/.local/bin/exegol when unset; MAGI_EXEGOL_IMAGE, `free` when unset: `full` needs an Exegol subscription).
+  wrapper_default_args: []          # e.g. ["--cap", "NET_ADMIN"] for tun/pivot tooling in every pod
+  incidental_hosts: ["*.oast.fun", "*.oast.live", "*.oast.me", "*.oast.pro", "*.oast.site", "*.oast.online", "*.interact.sh", "*.burpcollaborator.net",
+    "*.oastify.com"] # never targets, always allowed in commands: OAST callbacks (reserved .example/.invalid probe names are never destinations)
+  advisory_hosts: [nvd.nist.gov, services.nvd.nist.gov, www.cisa.gov, cve.org, www.cve.org, github.com, api.github.com,
+    raw.githubusercontent.com, objects.githubusercontent.com, codeload.github.com, www.exploit-db.com, gitlab.com, api.osv.dev,
+    osv.dev]   # cve helpers only: the advisory/PoC hosts their commands reach besides scope; never targets or scope; scope.out and operator denies still win
+  # Every other role is refused the names that are not code hosting (config/defaults.py CODE_HOSTING_HOSTS: github, gitlab) and every
+  # advisory_read_hosts name, under every unknown-host policy, unless scope.in or an operator allow rule declares one.
+  # advisory_read_hosts (a cve helper's advisory_fetch only: vendor advisory text): unset, the built-in vendor list in config/defaults.py
+  egress_extras:                    # named tooling hosts an owner's egress profile adds to the per-command argument check
+    package_mirrors: [deb.debian.org, security.debian.org, pypi.org, files.pythonhosted.org, github.com, objects.githubusercontent.com,
+      raw.githubusercontent.com, codeload.github.com, release-assets.githubusercontent.com]   # GitHub's file, archive and release hosts: what a clone of github.com already reaches
+    registries: [pypi.org, files.pythonhosted.org, registry.npmjs.org, repo.maven.apache.org, proxy.golang.org, api.nuget.org,
+      crates.io, index.crates.io, static.crates.io, github.com, objects.githubusercontent.com]   # NuGet: dotnet restore; crates.io with its index and download hosts: cargo
+    # the third-party lookups the external methodology names for a scout's inventory (skills/external-methodology/
+    # references/asm-inventory.md): certificate transparency, RDAP, an ASN's announced prefixes; read-only, never targets
+    # the RIRs' RDAP servers that rdap.org redirects to, and the pinned public resolvers the pipelines use (exec/pipelines.py::RESOLVERS)
+    recon_sources: [crt.sh, rdap.org, rdap.arin.net, rdap.db.ripe.net, rdap.apnic.net, rdap.lacnic.net, rdap.afrinic.net,
+      whois.radb.net, stat.ripe.net, 1.1.1.1, 1.0.0.1, 8.8.8.8, 8.8.4.4]
+  egress_profiles:
+    # an owner's file names its profile. Each takes both sets: a handed-over source is cloned and built the same way on
+    # every owner's target; a client's and a program's also take recon_sources, to map an external surface
+    lab: {extras: [package_mirrors, registries]}
+    client: {extras: [package_mirrors, registries, recon_sources]}
+    bugbounty: {extras: [package_mirrors, registries, recon_sources]}

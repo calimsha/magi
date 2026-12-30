@@ -1,0 +1,22 @@
+names: [aa-exec]
+options:
+  "-n": {kind: setting}
+  "--namespace": {kind: setting}
+  "-p": {kind: setting}
+  "--profile": {kind: setting}
+  "--debug": null
+  "--immediate": null
+  "--verbose": null
+  "-d": null
+  "-i": null
+  "-v": null
+operands:
+  - {kind: argv, where: here}
+examples:
+  - line: "aa-exec -p unconfined -- nc -zv dbhost 80"
+    contacts: [dbhost]
+    files: {}
+    runs: [aa-exec, nc]
+  - line: "aa-exec -iv -p unconfined nc -zv dbhost 80"
+    contacts: [dbhost]
+    runs: [aa-exec, nc]

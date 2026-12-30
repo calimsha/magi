@@ -1,0 +1,154 @@
+names: [mysql, mariadb]
+by: flags
+options:
+  "-#": null
+  "-?": null
+  "-A": null
+  "-B": null
+  "-C": null
+  "-E": null
+  "-G": null
+  "-H": null
+  "-I": null
+  "-L": null
+  "-N": null
+  "-T": null
+  "-U": null
+  "-V": null
+  "-X": null
+  "-b": null
+  "-c": null
+  "-f": null
+  "-i": null
+  "-n": null
+  "-o": null
+  "-q": null
+  "-r": null
+  "-s": null
+  "-t": null
+  "-v": null
+  "-w": null
+  "-h": {kind: host}
+  "--abort-source-on-error": null
+  "--auto-rehash": null
+  "--auto-vertical-output": null
+  "--batch": null
+  "--binary-as-hex": null
+  "--binary-mode": null
+  "--column-names": null
+  "--column-type-info": null
+  "--comments": null
+  "--compress": null
+  "--connect-expired-password": null
+  "--debug": null
+  "--debug-check": null
+  "--debug-info": null
+  "--disable-auto-rehash": null
+  "--disable-named-commands": null
+  "--disable-pager": null
+  "--disable-reconnect": null
+  "--disable-ssl": null
+  "--disable-ssl-verify-server-cert": null
+  "--disable-tee": null
+  "--enable-cleartext-plugin": null
+  "--force": null
+  "--help": null
+  "--html": null
+  "--i-am-a-dummy": null
+  "--ignore-spaces": null
+  "--line-numbers": null
+  "--local-infile": null
+  "--named-commands": null
+  "--no-auto-rehash": null
+  "--no-beep": null
+  "--no-defaults": null
+  "--one-database": null
+  "--pager": null
+  "--print-defaults": null
+  "--print-query-on-error": null
+  "--progress-reports": null
+  "--quick": null
+  "--raw": null
+  "--reconnect": null
+  "--safe-updates": null
+  "--sandbox": null
+  "--secure-auth": null
+  "--show-query-costs": null
+  "--show-warnings": null
+  "--sigint-ignore": null
+  "--silent": null
+  "--skip-auto-rehash": null
+  "--skip-column-names": null
+  "--skip-comments": null
+  "--skip-line-numbers": null
+  "--skip-pager": null
+  "--skip-print-query-on-error": null
+  "--skip-progress-reports": null
+  "--skip-reconnect": null
+  "--skip-ssl": null
+  "--skip-ssl-verify-server-cert": null
+  "--ssl": null
+  "--ssl-verify-server-cert": null
+  "--table": null
+  "--unbuffered": null
+  "--verbose": null
+  "--version": null
+  "--vertical": null
+  "--wait": null
+  "--xml": null
+  "--host": {kind: host}
+  # a password only in the option's own word
+  "-p": {kind: credential, value: joined}
+  "--password": {kind: credential, value: joined}
+  "--defaults-file": {kind: file, role: config}
+  "--defaults-extra-file": {kind: file, role: config}
+  "--tee": {kind: file, role: written}
+  "--user": {kind: credential, part: user}
+  "-u": {kind: credential, part: user}
+  "--execute": &statement {kind: program, where: target, language: sql, commands: [system, source, delimiter, tee, notee, pager, nopager, edit, connect, resetconnection, ssl_session_data_print]}
+  "-e": *statement
+  "--init-command": *statement
+operands:
+  - {kind: text, repeat: true}
+stdin: sent
+classes:
+  - {class: shell-changer, when: {none: ["--execute", "-e"]}}
+examples:
+  - line: "mysql -h 192.0.2.10 -e 'show tables'"
+    contacts: ["192.0.2.10"]
+    pane: kept
+  - line: "mysql -h 192.0.2.10 app"
+    contacts: ["192.0.2.10"]
+    pane: changed
+  - line: "mysql -h 192.0.2.10 -u evil.io --user evil.io -pevil.io --password=evil.io --tee=evil.io"
+    contacts: ["192.0.2.10"]
+    mentions: [evil.io]
+  - line: "mysql --batch --skip-ssl -pTohbs -h dbhost app"
+    contacts: [dbhost]
+    files: {}
+    runs: [mysql]
+    pane: changed
+  # a word apart from `-p` is the database; one that reads as a hostname counts as a contact all the same
+  - line: "mysql -u root -p evil.io -h 192.0.2.10"
+    contacts: ["192.0.2.10", evil.io]
+  - line: "mysql -u root -p app -h evil.io"
+    contacts: [evil.io]
+  - line: "mariadb -u root -p -h dbhost -e 'select 1'"
+    contacts: [dbhost]
+    pane: kept
+  - line: "mariadb --defaults-extra-file=my.cnf -N"
+    contacts: []
+    files: {all: [my.cnf]}
+  # a word the client may take for a command of its own leaves the statement read as the line's other text
+  - line: "mariadb -h 10.0.0.1 -e \"select u.id from users u; source evil.io\""
+    contacts: ["10.0.0.1", evil.io, u.id]
+  - line: "mysql -h 192.0.2.10 -e \"select source from audit.test\""
+    contacts: ["192.0.2.10"]
+    files: {}
+    runs: [mysql]
+  - line: "mysql -h168430341 -u root"
+    contacts: ["10.10.11.5"]
+    files: {}
+    runs: [mysql]
+  - line: "mysql -h db01 2026.1"
+    contacts: [db01]

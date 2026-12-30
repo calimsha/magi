@@ -1,0 +1,58 @@
+names: [zsh]
+options:
+  "-o": {kind: setting}
+  "+o": {kind: setting}
+  "+O": null
+  "+B": null
+  "+C": null
+  "+E": null
+  "+H": null
+  "+P": null
+  "+T": null
+  "+a": null
+  "+b": null
+  "+e": null
+  "+f": null
+  "+h": null
+  "+k": null
+  "+m": null
+  "+n": null
+  "+p": null
+  "+t": null
+  "+u": null
+  "+v": null
+  "+x": null
+  "--rcfile": {kind: setting}
+  "--init-file": {kind: setting}
+  "-a": null
+  "-d": null
+  "-e": null
+  "-f": null
+  "-i": null
+  "-l": null
+  "-n": null
+  "-u": null
+  "-v": null
+  "-x": null
+operands:
+  - {kind: file, role: run-shell}
+  - {kind: text, repeat: true}
+variants:
+  - names: ["-c"]
+    operands:
+      - {kind: line, where: here, shell: sh}
+      - {kind: text, repeat: true}
+  - names: ["-s"]
+    operands:
+      - {kind: text, repeat: true}
+    stdin: program
+stdin: program
+examples:
+  - line: "zsh +O ./report.zsh < records.tsv"
+    contacts: []
+    files: {shell: [./report.zsh]}
+    runs: [zsh]
+  - line: "zsh -O ./report.zsh < records.tsv"
+    contacts: []
+    files: {shell: [./report.zsh]}
+    runs: [zsh]

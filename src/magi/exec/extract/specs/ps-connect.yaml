@@ -1,0 +1,53 @@
+names: [test-netconnection, test-connection, enter-pssession, new-pssession]
+# the cmdlets whose first operand is the computer
+syntax: powershell
+common: cmdlet
+options:
+  "-computername": {kind: host, forms: [bare]}
+  "-cn": {kind: host, forms: [bare]}
+  "-targetname": {kind: host, forms: [bare]}
+  "-source": {kind: host, forms: [bare]}
+  "-name": {kind: setting}
+  "-session": {kind: setting}
+  "-throttlelimit": {kind: setting}
+  "-buffersize": {kind: setting}
+  "-delay": {kind: setting}
+  "-maxhops": {kind: setting}
+  "-mtusize": {kind: setting}
+  "-tcpport": {kind: setting}
+  "-timeoutseconds": {kind: setting}
+  "-timetolive": {kind: setting}
+  "-port": {kind: setting}
+  "-commontcpport": {kind: setting}
+  "-credential": {kind: setting}
+  "-count": {kind: setting}
+  "-informationlevel": {kind: setting}
+  "-interfacealias": {kind: setting}
+  "-interfaceindex": {kind: setting}
+  "-hops": {kind: setting}
+  "-configurationname": {kind: setting}
+  "-authentication": {kind: setting}
+  "-sessionoption": {kind: setting}
+  "-certificatethumbprint": {kind: setting}
+  "-applicationname": {kind: setting}
+  "-connectionuri": {kind: url}
+  "-hostname": {kind: host, forms: [bare]}
+  "-username": {kind: setting}
+  "-keyfilepath": {kind: setting}
+operands:
+  - {kind: host, forms: [bare]}
+examples:
+  - line: "Test-NetConnection -ComputerName fs01 -Port 443"
+    contacts: [fs01]
+  - line: "Enter-PSSession ws01 -Credential $c"
+    contacts: [ws01]
+  - line: "Test-Connection -Count 1 dc01"
+    contacts: [dc01]
+  - line: "Test-Connection -TargetName dc01 -Source ws02 -TcpPort 445"
+    contacts: [dc01, ws02]
+  - line: "New-PSSession -Name x ws01"
+    contacts: [ws01]
+  - line: "Test-NetConnection fs01 -InformationLevel Quiet -ErrorAction SilentlyContinue"
+    contacts: [fs01]
+  - line: "Test-Connection -ErrorAction Stop -ev e -Debug dc01"
+    contacts: [dc01]

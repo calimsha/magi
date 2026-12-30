@@ -1,0 +1,15 @@
+names: [tclsh, wish]
+options:
+  "-encoding": {kind: setting}
+operands:
+  - {kind: file, role: run-program}
+  - {kind: text, repeat: true}
+stdin: program
+examples:
+  - line: "tclsh run.tcl"
+    contacts: []
+    files: {code: [run.tcl]}
+    runs: [tclsh]
+  - line: "tclsh -encoding utf-8 run.tcl"
+    contacts: []
+    files: {code: [run.tcl]}

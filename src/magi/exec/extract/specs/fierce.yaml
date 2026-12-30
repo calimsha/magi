@@ -1,0 +1,14 @@
+names: [fierce]
+options:
+  "--domain": {kind: host, forms: [bare]}
+  "--dns-servers": {kind: host, forms: [bare], repeat: true}
+  "--dns-file": {kind: file, role: config}
+  "--range": {kind: setting}
+  "--search": {kind: setting, repeat: true}
+  "--subdomains": {kind: setting, repeat: true}
+  "--subdomain-file": {kind: setting}
+  "--traverse": {kind: setting}
+  "--delay": {kind: setting}
+examples:
+  - line: "fierce --domain corp.io --dns-servers ns01 ns02"
+    contacts: [corp.io, ns01, ns02]

@@ -1,0 +1,19 @@
+names: [onesixtyone]
+options:
+  "-i": {kind: file, role: list}
+  "-c": {kind: file, role: data}
+  "-o": {kind: file, role: written}
+  "-p": {kind: setting}
+  "-w": {kind: setting}
+examples:
+  - line: "onesixtyone -c community.txt -o evil.io 192.0.2.10"
+    contacts: ["192.0.2.10"]
+    mentions: [evil.io]
+  - line: "onesixtyone -c community.txt -i hosts.txt -o snmp.log"
+    contacts: []
+    files: {all: [hosts.txt], written: [snmp.log]}
+    runs: [onesixtyone]
+  - line: "onesixtyone -c community.txt 192.0.2.10"
+    contacts: ["192.0.2.10"]
+    files: {}
+    runs: [onesixtyone]

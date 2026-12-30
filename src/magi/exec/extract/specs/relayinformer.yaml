@@ -1,0 +1,45 @@
+names: [relayinformer]
+# `ldap`, `http` and `mssql` probe the relay protections of the server `--target` (one, or a file of them), `--url` or,
+# for DNS discovery, `--dc-ip` and `--dns` name; `-u` is the user but for `http`, whose URL it is
+options:
+  "--target": {kind: host, forms: [bare], role: list}
+  "-t": {kind: host, forms: [bare], role: list}
+  "--dc-ip": {kind: host, forms: [bare]}
+  "--dns": {kind: host, forms: [bare]}
+  "--url": {kind: url}
+  "--port": {kind: setting}
+  "--method": {kind: setting}
+  "-u": {kind: credential, part: user}
+  "--user": {kind: credential, part: user}
+  "-p": {kind: credential}
+  "--password": {kind: credential}
+  "--hashes": {kind: credential, part: hash}
+  "-nh": {kind: credential, part: hash}
+  "--nthash": {kind: credential, part: hash}
+  "-d": {kind: setting}
+  "--domain": {kind: setting}
+  "--timeout": {kind: setting}
+operands:
+  - {kind: text, repeat: true}
+variants:
+  - names: [http]
+    options:
+      "-u": {kind: url}
+      "--url": {kind: url}
+      "--user": {kind: credential, part: user}
+      "-p": {kind: credential}
+      "--password": {kind: credential}
+      "--hashes": {kind: credential, part: hash}
+examples:
+  - line: "relayinformer http -u https://web01/certsrv --user evil.io -p evil.io --password evil.io --hashes evil.io"
+    contacts: [web01]
+    mentions: [evil.io]
+  - line: "relayinformer ldap --method BOTH --dc-ip dc01 --dns dns01 -u evil.io --user evil.io -p evil.io --password evil.io --hashes evil.io -nh evil.io --nthash evil.io"
+    contacts: [dc01, dns01]
+    mentions: [evil.io]
+  - line: "relayinformer mssql --target sql01 --port 1434"
+    contacts: [sql01]
+  - line: "relayinformer http --url https://pki.corp.test/certsrv"
+    contacts: [pki.corp.test]
+  - line: "relayinformer 5.1.0 is installed"
+    contacts: []

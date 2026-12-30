@@ -1,0 +1,34 @@
+# A target owner: how careful the harness is with the target, read by code. Prose lives in brief.md / rules.
+description: A client's assets, under a statement of work.
+directory: clients
+modes_allowed:
+- supervised
+- auto
+default_mode: supervised
+secret_gate: true
+egress_profile: client
+unknown_hosts: gate          # CDN edges, API hosts, third parties: one `scope` gate per destination, the answer is a standing rule
+account_logins: 2            # the default logins of one account name one service is sent at most: an account locks at the third failure or later
+scan:                        # the pipelines' rates and policies (roe.scan overrides each field; ADR-0032)
+  tcp_pps: 1000
+  dns_qps: 150
+  http_rps: 50
+  login_rps: 5
+  brute_force: "off"
+  default_credentials: "off"
+  probe: safe
+  never: [ext-dork]          # the pipelines that never start: a search service hears of a client once the operator takes it off
+gate_policy:
+  scope: block
+  noise: block
+  state-change: block
+  out-of-scope: deny
+  cred-use: block
+  new-host: block
+  active-interaction: auto_log
+  disclosure: deny
+  destructive: block
+  checkpoint: block
+  promote: block             # the planner's ask that inventory assets become targets: the operator's, or roe.auto_approve's on an unattended run
+  access: block              # an access to the target a hand-back is blocked on: the operator's word, in every mode
+  pipeline: block            # that a check for default logins run on one seed: the operator's word per seed, in every mode (roe.auto_approve may not name it)

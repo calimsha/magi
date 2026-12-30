@@ -1,0 +1,64 @@
+# What a Linux foothold owes beyond the five foothold checks: the host's discovery stage, then the escalation
+# enumeration for an account that is still a user. A step is opened once the host's operating system is Linux.
+- id: privilege-level
+  title: The account's privilege level
+  phase: post-exploitation
+  per: identity
+  when: {os: linux}
+  closes: {fact: privilege-level, shape: one-of, values: [user, admin, system]}
+  do: Read the account's level on the host and answer `user`, `admin` for root or `system` for a service account, with the output that shows it as evidence.
+  ref: linux-privesc
+
+- id: kernel
+  title: The kernel's release
+  phase: post-exploitation
+  per: row
+  when: {os: linux}
+  closes: {fact: kernel, shape: version}
+  do: Read the running kernel's release and answer it, with the distribution's release in the evidence file.
+  ref: linux-privesc
+
+- id: network-position
+  title: The host's network position
+  phase: post-exploitation
+  per: row
+  when: {os: linux}
+  closes: {fact: interfaces, shape: names}
+  do: Read the host's interfaces, routes and neighbours and answer its addresses and the networks it reaches.
+  ref: linux-discovery
+
+- id: processes
+  title: The processes and services running
+  phase: post-exploitation
+  per: row
+  when: {os: linux}
+  closes: {fact: processes, shape: path}
+  do: List the host's processes, services and listeners, loopback ones included, to a file under `evidence/`, and answer its path.
+  ref: linux-discovery
+
+- id: software
+  title: The installed packages and their versions
+  phase: post-exploitation
+  per: row
+  when: {os: linux}
+  closes: {fact: installed-software, shape: names}
+  do: Read the installed packages and answer each product with its version.
+  ref: linux-discovery
+
+- id: sudo-suid
+  title: The sudo rights and setuid files of the account
+  phase: privilege-escalation
+  per: identity
+  when: {os: linux, facet: privilege-level is user}
+  closes: {fact: sudo-suid, shape: names}
+  do: Read what the account may run with sudo and the setuid and capability-holding files it can run, and answer those an escalation can use, the empty list when none.
+  ref: linux-privesc
+
+- id: timers-writable
+  title: The scheduled jobs and the files they run that the account can write
+  phase: privilege-escalation
+  per: identity
+  when: {os: linux, facet: privilege-level is user}
+  closes: {fact: timers-writable, shape: names}
+  do: Read the cron jobs and timers and the files they run, and answer those this account may write, the empty list when none.
+  ref: linux-privesc

@@ -1,0 +1,36 @@
+# A target owner: how careful the harness is with the target, read by code. Prose lives in brief.md / rules.
+description: A sanctioned, disposable practice target.
+directory: labs
+modes_allowed:
+- supervised
+- auto
+- ctf
+default_mode: ctf
+secret_gate: false
+egress_profile: lab
+provided_sharing: shared      # a provided account whose entry names no `sharing`: several logins at once are safe
+cleanup_at_end: list         # once the goals are met, the debrief lists the cleanup owed and nothing is removed
+unremovable: fixture         # an object its author cannot remove is a fixture like any other: roe.fixtures decides its creation
+lockout_stop: false          # a login near a recorded lockout threshold is shown, and goes on
+account_logins: unbounded    # the default logins of one account name one service is sent: no bound, so a product that takes many is tried
+scan:                        # the pipelines' rates and policies (roe.scan overrides each field; ADR-0032)
+  tcp_pps: 5000
+  dns_qps: 500
+  http_rps: 100
+  login_rps: 25
+  brute_force: permutations
+  default_credentials: gated
+  probe: all
+gate_policy:
+  noise: block
+  state-change: block
+  out-of-scope: deny
+  cred-use: block
+  new-host: block
+  active-interaction: auto_log
+  disclosure: deny
+  destructive: block
+  checkpoint: block
+  promote: deny              # the planner's ask that inventory assets become targets: a lab admits by the map; ctf approves it as every kind
+  access: deny               # an access to the target a hand-back is blocked on, in every mode: the target's to yield, so a lead
+  pipeline: block            # that a check for default logins run on one seed: the operator's word per seed, in every mode (roe.auto_approve may not name it)

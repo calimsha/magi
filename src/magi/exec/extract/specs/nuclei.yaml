@@ -1,0 +1,86 @@
+names: [nuclei]
+syntax: words
+options:
+  "--output": {kind: file, role: written}
+  "-o": {kind: file, role: written}
+  "-output": {kind: file, role: written}
+  "-host": {kind: host}
+  "-target": {kind: host}
+  "-u": {kind: host}
+  "-iserver": {kind: host}
+  "-interactsh-server": {kind: host}
+  "-dtsa": {kind: host}
+  "-dast-server-address": {kind: host}
+  "-cdpe": {kind: host}
+  "-cdp-endpoint": {kind: host}
+  "-turl": {kind: url, role: list}
+  "-template-url": {kind: url, role: list}
+  "-wurl": {kind: url, role: list}
+  "-workflow-url": {kind: url, role: list}
+  "-H": {kind: sent}
+  "-header": {kind: sent}
+  "-sni": {kind: text}
+  # what it leaves out
+  "-eh": {kind: text}
+  "-exclude-hosts": {kind: text}
+  "-cos": {kind: text}
+  "-fuzz-out-scope": {kind: text}
+  "-l": {kind: file, role: list}
+  "-list": {kind: file, role: list}
+  "-resume": {kind: file, role: list}
+  "-config": {kind: file, role: config}
+  "-rc": {kind: file, role: config}
+  "-report-config": {kind: file, role: config}
+  "-srd": {kind: file, role: written}
+  "-store-resp-dir": {kind: file, role: written}
+  "-me": {kind: file, role: written}
+  "-markdown-export": {kind: file, role: written}
+  "-se": {kind: file, role: written}
+  "-sarif-export": {kind: file, role: written}
+  "-je": {kind: file, role: written}
+  "-json-export": {kind: file, role: written}
+  "-jle": {kind: file, role: written}
+  "-jsonl-export": {kind: file, role: written}
+  "-tlog": {kind: file, role: written}
+  "-trace-log": {kind: file, role: written}
+  "-elog": {kind: file, role: written}
+  "-error-log": {kind: file, role: written}
+  "-t": {kind: text, role: list}
+  "-templates": {kind: text, role: list}
+  "-w": {kind: text, role: list}
+  "-workflows": {kind: text, role: list}
+  "-r": {kind: url, role: list}
+  "-resolvers": {kind: url, role: list}
+  "-p": {kind: url, role: list}
+  "-proxy": {kind: url, role: list}
+  "-tp": {kind: text, role: list}
+  "-profile": {kind: text, role: list}
+operands:
+  - {kind: text, repeat: true}
+stdin: list
+examples:
+  - line: "nuclei -u http://198.51.100.7/ -H 'Origin: evil.io' -o evil.io -output evil.io --output evil.io"
+    contacts: ["198.51.100.7"]
+    mentions: [evil.io]
+  - line: "nuclei -u web01 -header 'Origin: evil.io' -sni evil.io -srd evil.io -store-resp-dir evil.io -me evil.io -markdown-export evil.io -se evil.io -sarif-export evil.io -je evil.io -json-export evil.io -jle evil.io -jsonl-export evil.io -tlog evil.io -trace-log evil.io -elog evil.io -error-log evil.io"
+    contacts: [web01]
+    mentions: [evil.io]
+  - line: "nuclei -u web01 -eh evil.io -exclude-hosts evil.io -cos evil.io -fuzz-out-scope evil.io"
+    contacts: [web01]
+    mentions: [evil.io]
+  - line: "nuclei -target web01:8080 -proxy http://proxybox:3128 -iserver https://oast01 -rc report.yaml"
+    contacts: [oast01, proxybox, web01]
+    files: {all: [report.yaml]}
+  - line: "nuclei -l hosts.txt -silent"
+    contacts: []
+    files: {all: [hosts.txt]}
+  - line: "nuclei -u http://198.51.100.7/ -t templates/x.yaml"
+    contacts: ["198.51.100.7"]
+    files: {auto: [templates/x.yaml]}
+    runs: [nuclei]
+  - line: "cat hosts.txt | nuclei -r lists/resolvers.txt -p proxies.txt -tp profiles/web.yml"
+    contacts: []
+    files: {auto: [lists/resolvers.txt, proxies.txt, profiles/web.yml], all: [hosts.txt]}
+    runs: [cat, nuclei]
+  - line: "nuclei 5.1.0 is installed"
+    contacts: []

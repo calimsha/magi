@@ -1,0 +1,18 @@
+name: ext-resolve
+description: >-
+  Resolution of the hosts the scope names one by one: dnsx asks the pinned public resolvers for each name's A, AAAA and
+  CNAME records at dns_qps, and the pod's own alone where a name is of the client's inside network. Contacts no host of the
+  client; records in the inventory what each name resolves to, which ext-ports or int-ports scans. answers.tsv names the hosts
+  no resolver answered for, with why. The first pipeline on the row of the named hosts; the names of a domain seed are
+  ext-passive's.
+words: the automated resolution of the named hosts
+stage: census
+range: any
+contacts: resolvers
+input: named
+rate: dns_qps
+table: answers.tsv
+steps:
+  - run: dnsx -l {input} -a -aaaa -cname -resp -r {resolvers} -rl {rate} -json -silent -o {out}/dnsx.json
+  # dnsx ends 0 with no line for a name that does not exist, whose server fails or refuses, or that nobody answers for
+  - run: python3 -I {asks_dns} {resolvers} {rate} {zones} {exclude_re} {out}/dnsx.json {out}/answers.tsv

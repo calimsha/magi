@@ -1,0 +1,25 @@
+names: [dnsrecon]
+options:
+  "-d": {kind: host, forms: [bare]}
+  "--domain": {kind: host, forms: [bare]}
+  "-n": {kind: host, forms: [bare]}
+  "--name_server": {kind: host, forms: [bare]}
+  "-r": {kind: setting}
+  "--range": {kind: setting}
+  "-D": {kind: setting}
+  "--dictionary": {kind: setting}
+  "-t": {kind: setting}
+  "--type": {kind: setting}
+  "-x": {kind: file, role: written}
+  "--xml": {kind: file, role: written}
+  "-c": {kind: file, role: written}
+  "--csv": {kind: file, role: written}
+  "-j": {kind: file, role: written}
+  "--json": {kind: file, role: written}
+  "--db": {kind: file, role: written}
+examples:
+  - line: "dnsrecon -d corp.io -n ns01 -x evil.io --xml evil.io -c evil.io --csv evil.io -j evil.io --json evil.io --db evil.io"
+    contacts: [corp.io, ns01]
+    mentions: [evil.io]
+  - line: "dnsrecon -r 192.0.2.0/24 --domain corp.io --name_server ns01"
+    contacts: [corp.io, ns01, "192.0.2.0/24"]

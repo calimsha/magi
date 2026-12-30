@@ -1,0 +1,42 @@
+# A kind of work: what an engagement is for and how its work is cut, read by code. Prose lives in brief.md / rules.
+description: An objective reached unnoticed, with no systematic coverage.
+coverage_unit: host
+proof_floor: high            # a high or critical finding is recorded only with a checked proof (roe.proof_floor overrides it)
+finding_sections:            # the headings every finding draft fills (record_finding refuses one missing or empty)
+- Summary
+- Where
+- Impact
+- Reproduction
+- Evidence
+goals:                       # each recorded while the ledger has no goal of its kind (GLOSSARY: Goal)
+- kind: result
+  text: "the objective the brief states is reached"
+scope_kinds:
+- host
+- cidr
+- domain
+- ad_domain                  # an Active Directory domain: in scope with every name under it, no target of its own; its controller's row works it
+- url
+- repo                       # source handed over: its rows are audits (cut into surfaces unless the engagement turns tracks off), the rest keep the work's unit
+- asn                        # an autonomous system: it covers nothing until `magi scope expand` records its prefixes
+deliverables:                # besides analysis.md (GLOSSARY: Deliverable set); a view is rendered from the ledger (GLOSSARY: View)
+- file: executive-summary.md
+  view: executive-summary
+- file: report.md
+  view: report
+- file: inventory.md         # what the recon observed of each host, for the client; none while the inventory is empty
+  view: inventory
+- file: ledger.md            # the internal ledger document: the key from the report's numbering to the ledger
+  view: ledger
+order:
+  steps: [told, waited, directed, course, again, first, facets, retry, records, revise, close, consolidation, cleanup]
+  facets: [ranked, lead]
+facets:                      # the work's own steps: the checklist named after it, in force on every row
+- id: credential-reach
+  title: What the credential opens
+  phase: post-exploitation
+  per: credential
+  closes: {fact: credential-reach, shape: names}
+  do: Use the credential only where it is valid on the row's hosts, record a lead for each way it opens towards the objective, and answer what it opens, the empty list for nothing.
+tools:                       # manifest ids (content/tools.yaml) Pod up installs before it creates the pod
+- gpohound

@@ -1,0 +1,24 @@
+names: [sshpass]
+options:
+  "-P": {kind: setting}
+  "-d": {kind: setting}
+  "-e": {kind: setting, value: joined}
+  "-f": {kind: setting}
+  "-p": {kind: credential}
+  "-v": null
+operands:
+  - {kind: argv, where: here}
+classes:
+  - shell-changer
+examples:
+  - line: "sshpass -p evil.io"
+    contacts: []
+    mentions: [evil.io]
+  - line: "sshpass -eMYPASS ssh u@gw01"
+    contacts: [gw01]
+    runs: [sshpass, ssh]
+  - line: "sshpass -p pw ssh u@203.0.113.9"
+    contacts: ["203.0.113.9"]
+    files: {}
+    runs: [sshpass, ssh]
+    pane: remote

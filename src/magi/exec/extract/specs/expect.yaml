@@ -1,0 +1,26 @@
+names: [expect]
+options:
+  "-c": {kind: program}
+  "-D": {kind: setting}
+  "-f": {kind: file, role: run-program}
+operands:
+  - {kind: file, role: run-program}
+  - {kind: text, repeat: true}
+stdin: program
+examples:
+  - line: "expect -D 0 x.exp"
+    contacts: []
+    files: {code: [x.exp]}
+    runs: [expect]
+  - line: "expect -df x.exp"
+    contacts: []
+    files: {code: [x.exp]}
+    runs: [expect]
+  - line: "expect -f/workspace/rn-ex-joined.txt"
+    contacts: []
+    files: {code: [/workspace/rn-ex-joined.txt]}
+    runs: [expect]
+  - line: "expect -f x.exp"
+    contacts: []
+    files: {code: [x.exp]}
+    runs: [expect]

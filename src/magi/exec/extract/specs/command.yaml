@@ -1,0 +1,25 @@
+names: [command]
+options:
+  "-V": null
+  "-v": null
+operands:
+  - {kind: argv, where: here}
+variants:
+  - names: ["-v", "-V"]
+    operands:
+      - {kind: text, repeat: true}
+    classes: [printer]
+classes:
+  - in-shell
+examples:
+  - line: "command nc -zv dbhost 80"
+    contacts: [dbhost]
+    files: {}
+    runs: [command, nc]
+  - line: "command -v ./x.sh nc"
+    contacts: []
+    files: {}
+    runs: [command]
+  - line: "command -v nc app.target.test 80 | sh"
+    files: {}
+    runs: [command, sh]

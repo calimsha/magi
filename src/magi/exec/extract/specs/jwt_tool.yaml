@@ -1,0 +1,68 @@
+names: [jwt_tool, jwt_tool.py]
+# the token, which it reads and rewrites; `-t` or the raw request of `-r` is where it sends it
+syntax: words
+options:
+  "-t": {kind: host}
+  "--targeturl": {kind: host}
+  "-r": {kind: file, role: config}
+  "--request": {kind: file, role: config}
+  # what the token's header names, which the server that reads the token fetches
+  "-ju": {kind: host}
+  "--jwksurl": {kind: host}
+  "-rt": {kind: setting}
+  "--rate": {kind: setting}
+  "-rc": {kind: sent}
+  "--cookies": {kind: sent}
+  "-rh": {kind: sent}
+  "--headers": {kind: sent}
+  "-pd": {kind: sent}
+  "--postdata": {kind: sent}
+  "-hv": {kind: sent}
+  "--headervalue": {kind: sent}
+  "-pv": {kind: sent}
+  "--payloadvalue": {kind: sent}
+  "-hc": {kind: setting}
+  "--headerclaim": {kind: setting}
+  "-pc": {kind: setting}
+  "--payloadclaim": {kind: setting}
+  "-cv": {kind: setting}
+  "--canaryvalue": {kind: setting}
+  "-M": {kind: setting}
+  "--mode": {kind: setting}
+  "-X": {kind: setting}
+  "--exploit": {kind: setting}
+  "-S": {kind: setting}
+  "--sign": {kind: setting}
+  "-Q": {kind: setting}
+  "--query": {kind: setting}
+  "-p": {kind: setting}
+  "--password": {kind: setting}
+  "-d": {kind: file, role: data}
+  "--dict": {kind: file, role: data}
+  "-kf": {kind: file, role: data}
+  "--keyfile": {kind: file, role: data}
+  "-pr": {kind: file, role: data}
+  "--privkey": {kind: file, role: data}
+  "-pk": {kind: file, role: data}
+  "--pubkey": {kind: file, role: data}
+  "-jw": {kind: file, role: data}
+  "--jwksfile": {kind: file, role: data}
+operands:
+  - {kind: text, repeat: true}
+examples:
+  - line: "jwt_tool -t web01/api -rc a=evil.io --cookies a=evil.io -rh 'Origin: evil.io' --headers 'Origin: evil.io' -pd a=evil.io --postdata a=evil.io -hv evil.io --headervalue evil.io -pv evil.io --payloadvalue evil.io -M at"
+    contacts: [web01]
+    mentions: [evil.io]
+  - line: "jwt_tool.py -X s -ju http://keys01/jwks.json -t http://web01/ -rh 'Authorization: Bearer x'"
+    contacts: [keys01, web01]
+    files: {}
+    runs: [jwt_tool.py]
+  - line: "jwt_tool \"$TOKEN\" -C -d words.txt"
+    contacts: []
+    files: {}
+    runs: [jwt_tool]
+  - line: "jwt_tool 2.2.7 found nothing"
+    contacts: []
+  - line: "jwt_tool -r req.txt -M pb"
+    contacts: []
+    files: {all: [req.txt]}

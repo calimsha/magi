@@ -1,0 +1,71 @@
+names: [frida, frida-trace]
+# a device is USB or the server `-H` names; `-n`, `-N` and `-f` name a process or an app, `-i` a function pattern; `-c`
+# loads a script of Frida CodeShare
+reaches:
+  - {hosts: [codeshare.frida.re], when: {given: ["-c", "--codeshare"]}}
+options:
+  "-H": {kind: host, forms: [bare]}
+  "--host": {kind: host, forms: [bare]}
+  "--stun-server": {kind: host, forms: [bare]}
+  "-n": {kind: text}
+  "--attach-name": {kind: text}
+  "-N": {kind: text}
+  "--attach-identifier": {kind: text}
+  "-f": {kind: text}
+  "--file": {kind: text}
+  "-i": {kind: text}
+  "-W": {kind: text}
+  "--await": {kind: text}
+  "-D": {kind: setting}
+  "--device": {kind: setting}
+  "-p": {kind: setting}
+  "--attach-pid": {kind: setting}
+  "--aux": {kind: setting}
+  "-c": {kind: setting}
+  "--codeshare": {kind: setting}
+  "--certificate": {kind: setting}
+  "--device-option": {kind: setting}
+  "--env": {kind: setting}
+  "--exceptor": {kind: setting}
+  "--keepalive-interval": {kind: setting}
+  "--linker-notifier-offset": {kind: setting}
+  "--origin": {kind: setting}
+  "-P": {kind: setting}
+  "--parameters": {kind: setting}
+  "--realm": {kind: setting}
+  "--relay": {kind: setting}
+  "--runtime": {kind: setting}
+  "--stdio": {kind: setting}
+  "--token": {kind: setting}
+  "--toolchain": {kind: setting}
+  "--ui-host": {kind: setting}
+  "--ui-port": {kind: setting}
+  "-O": {kind: file, role: config}
+  "--options-file": {kind: file, role: config}
+  "-o": {kind: file, role: written}
+  "--output": {kind: file, role: written}
+  "-l": {kind: file, role: run-program}
+  "--load": {kind: file, role: run-program}
+  "-S": {kind: file, role: run-program}
+  "--init-session": {kind: file, role: run-program}
+  "-e": {kind: program}
+  "--eval": {kind: program}
+operands:
+  - {kind: text, repeat: true}
+examples:
+  - line: "frida-trace -H phone01 -n evil.io --attach-name evil.io -N evil.io --attach-identifier evil.io -f evil.io --file evil.io -i evil.io -W evil.io --await evil.io -o evil.io --output evil.io"
+    contacts: [phone01]
+    mentions: [evil.io]
+  - line: "frida -U --host 192.0.2.10 -l hook.js"
+    contacts: ["192.0.2.10"]
+    files: {code: [hook.js]}
+    runs: [frida]
+  - line: "frida --token t --runtime v8 -O frida.args -H phone01 --load hook.js -o out.log app"
+    contacts: [phone01]
+    files: {all: [frida.args], code: [hook.js], written: [out.log]}
+  - line: "frida -U --p2p --stun-server stun01:3478 -f app -e 'new Socket(\"192.0.2.10\", 80)'"
+    contacts: ["192.0.2.10", stun01]
+  - line: "frida -U --codeshare someone/unpinning -f app"
+    contacts: [codeshare.frida.re]
+  - line: "frida -H phone01 app 1.5"
+    contacts: [phone01]

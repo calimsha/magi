@@ -1,0 +1,72 @@
+directory: 10.0.0.10:389
+namingContexts: dc=corp,dc=test
+
+
+directory: 10.0.0.1:389
+namingContexts: dc=corp,dc=test
+numEntries: 50
+objectClass: dcObject
+objectClass: inetOrgPerson
+objectClass: organization
+objectClass: organizationalUnit
+result: 4 Size limit exceeded
+
+directory: 10.0.0.20:389
+
+
+directory: 10.0.0.21:389
+
+
+directory: 10.0.0.2:389
+namingContexts: dc=corp,dc=test
+result: 0 Success
+
+directory: 10.0.0.3:389
+result: 48
+
+directory: 10.0.0.4:389
+namingContexts: dc=corp,dc=test
+numEntries: 5
+objectClass: dcObject
+objectClass: inetOrgPerson
+objectClass: organization
+objectClass: organizationalUnit
+result: 4 Size limit exceeded
+
+directory: 10.0.0.4:389
+namingContexts:: bz1Nw7xsbGVy
+numEntries: 1
+objectClass: organization
+result: 0 Success
+
+directory: 10.0.0.7:389
+result: 53 Server is unwilling to perform
+
+directory: 10.0.0.8:389
+result: 13
+
+directory: 10.0.0.9:389
+namingContexts: dc=corp,dc=test
+numEntries: 1
+objectClass: dcObject
+objectClass: organization
+result: 0 Success
+
+directory: 10.0.0.5:10389
+namingContexts: dc=corp,dc=test
+numEntries: 50
+objectClass: dcObject
+objectClass: inetOrgPerson
+objectClass: organization
+objectClass: organizationalUnit
+result: 4 Size limit exceeded
+
+directory: 10.0.0.6:10636
+namingContexts: dc=corp,dc=test
+numEntries: 50
+objectClass: dcObject
+objectClass: inetOrgPerson
+objectClass: organization
+objectClass: organizationalUnit
+result: 4 Size limit exceeded
+

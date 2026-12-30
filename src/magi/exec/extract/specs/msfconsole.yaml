@@ -1,0 +1,36 @@
+names: [msfconsole]
+syntax: gnu
+options:
+  "-x": {kind: line, where: target, shell: none}
+  "--execute-command": {kind: line, where: target, shell: none}
+  "-r": {kind: file, role: config}
+  "--resource": {kind: file, role: config}
+  "-c": {kind: file, role: config}
+  "-y": {kind: file, role: config}
+  "--yaml": {kind: file, role: config}
+  "-H": {kind: file, role: written}
+  "--history-file": {kind: file, role: written}
+  "-o": {kind: file, role: written}
+  "--output": {kind: file, role: written}
+stdin: sent
+classes:
+  - shell-changer
+examples:
+  - line: "msfconsole -q -o evil.io --output evil.io -H evil.io --history-file evil.io"
+    contacts: []
+    mentions: [evil.io]
+  - line: "msfconsole -q -y database.yml -r scan.rc"
+    contacts: []
+    files: {all: [database.yml, scan.rc]}
+  - line: "msfconsole -q -x 'use auxiliary/scanner/portscan/tcp; set RHOSTS 203.0.113.9; run; exit'"
+    contacts: ["203.0.113.9"]
+    files: {}
+    runs: [msfconsole]
+  - line: "msfconsole -q -o out.txt < scan.rc"
+    contacts: []
+    files: {all: [scan.rc], written: [out.txt]}
+    runs: [msfconsole]
+  - line: "msfconsole -q -x 'use exploit/x; set RHOSTS 203.0.113.9; run'"
+    contacts: ["203.0.113.9"]
+    files: {}
+    runs: [msfconsole]

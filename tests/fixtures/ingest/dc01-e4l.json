@@ -1,0 +1,279 @@
+{
+    "target": {
+        "host": "10.129.231.15"
+    },
+    "credentials": {
+        "auth_method": "password",
+        "user": "svc_backup",
+        "password": "Backup2026!",
+        "domain": "ACME",
+        "ticket_file": "",
+        "nthash": "",
+        "random_user": "lqvzrxmk"
+    },
+    "listeners": {
+        "LDAP": {
+            "port": 389,
+            "accessible": true
+        },
+        "LDAPS": {
+            "port": 636,
+            "accessible": true
+        },
+        "SMB": {
+            "port": 445,
+            "accessible": true
+        },
+        "SMB over NetBIOS": {
+            "port": 139,
+            "accessible": true
+        }
+    },
+    "is_parent_dc": true,
+    "is_child_dc": false,
+    "long_domain": "acme.lab",
+    "domain": "ACME",
+    "nmblookup": [
+        "DC01            <00> -         B <ACTIVE>  Workstation Service",
+        "ACME            <00> - <GROUP> B <ACTIVE>  Domain/Workgroup Name",
+        "ACME            <1c> - <GROUP> B <ACTIVE>  Domain Controllers",
+        "DC01            <20> -         B <ACTIVE>  File Server Service",
+        "ACME            <1b> -         B <ACTIVE>  Domain Master Browser"
+    ],
+    "smb_dialects": {
+        "Supported dialects": {
+            "SMB 1.0": false,
+            "SMB 2.0.2": true,
+            "SMB 2.1": true,
+            "SMB 3.0": true,
+            "SMB 3.1.1": true
+        },
+        "Preferred dialect": "SMB 3.0",
+        "SMB1 only": false,
+        "SMB signing required": true
+    },
+    "smb_domain_info": {
+        "NetBIOS computer name": "DC01",
+        "NetBIOS domain name": "ACME",
+        "DNS domain": "acme.lab",
+        "FQDN": "dc01.acme.lab",
+        "Derived membership": "domain member",
+        "Derived domain": "ACME"
+    },
+    "sessions": {
+        "sessions_possible": true,
+        "null": true,
+        "password": true,
+        "Kerberos": false,
+        "NTLM": false,
+        "guest": false
+    },
+    "rpc_domain_info": {
+        "Domain": "ACME",
+        "Domain SID": "S-1-5-21-1111111111-2222222222-3333333333",
+        "Membership": "domain member"
+    },
+    "os_info": {
+        "OS": "Windows 10, Windows Server 2019, Windows Server 2016",
+        "OS version": "10.0",
+        "OS release": "1809",
+        "OS build": "17763",
+        "Native OS": "not supported",
+        "Native LAN manager": "not supported",
+        "Platform id": "500",
+        "Server type": "0x80102f",
+        "Server type string": "Wk Sv PDC Tim NT     LMB"
+    },
+    "users": {
+        "500": {
+            "username": "Administrator",
+            "name": "(null)",
+            "acb": "0x00000210",
+            "description": "Built-in account for administering the computer/domain"
+        },
+        "501": {
+            "username": "Guest",
+            "name": "(null)",
+            "acb": "0x00000215",
+            "description": "Built-in account for guest access to the computer/domain"
+        },
+        "502": {
+            "username": "krbtgt",
+            "name": "(null)",
+            "acb": "0x00000011",
+            "description": "Key Distribution Center Service Account"
+        },
+        "1103": {
+            "username": "svc_sql",
+            "name": "SQL Service",
+            "acb": "0x00000210",
+            "description": "SQL Server service account - pwd: Winter2026!"
+        },
+        "1104": {
+            "username": "svc_backup",
+            "name": "Backup Service",
+            "acb": "0x00010210",
+            "description": "nightly backup job"
+        },
+        "1105": {
+            "username": "j.doe",
+            "name": "Jane Doe",
+            "acb": "0x00002010",
+            "description": "IT"
+        },
+        "1106": {
+            "username": "svc_web",
+            "name": "Web Service",
+            "acb": "0x00040210",
+            "description": "(null)"
+        },
+        "1107": {
+            "username": "helpdesk",
+            "name": "Help Desk",
+            "acb": "0x00000014",
+            "description": "legacy NTLM aad3b435b51404eeaad3b435b51404ee:c7a03c565c68c6fac5f8913fab576ebd"
+        },
+        "1000": {
+            "username": "ACME\\DC01$"
+        },
+        "1108": {
+            "username": "ACME\\gmsa_sql$"
+        },
+        "1109": {
+            "username": "ACME\\WS01$"
+        }
+    },
+    "groups": {
+        "553": {
+            "groupname": "RAS and IAS Servers",
+            "type": "local",
+            "members": ""
+        },
+        "1101": {
+            "groupname": "DnsAdmins",
+            "type": "local",
+            "members": ""
+        },
+        "544": {
+            "groupname": "Administrators",
+            "type": "builtin",
+            "members": "ACME\\Administrator,ACME\\Enterprise Admins,ACME\\Domain Admins"
+        },
+        "551": {
+            "groupname": "Backup Operators",
+            "type": "builtin",
+            "members": "ACME\\svc_backup"
+        },
+        "554": {
+            "groupname": "Pre-Windows 2000 Compatible Access",
+            "type": "builtin",
+            "members": "NT AUTHORITY\\Authenticated Users"
+        },
+        "580": {
+            "groupname": "Remote Management Users",
+            "type": "builtin",
+            "members": "ACME\\IT Support,ACME\\j.doe"
+        },
+        "512": {
+            "groupname": "Domain Admins",
+            "type": "domain",
+            "members": "ACME\\Administrator"
+        },
+        "513": {
+            "groupname": "Domain Users",
+            "type": "domain",
+            "members": "ACME\\Administrator,ACME\\krbtgt,ACME\\svc_sql,ACME\\svc_backup,ACME\\j.doe,ACME\\svc_web,ACME\\helpdesk"
+        },
+        "1110": {
+            "groupname": "IT Support",
+            "type": "domain",
+            "members": "ACME\\helpdesk,ACME\\j.doe"
+        }
+    },
+    "shares": {
+        "ADMIN$": {
+            "type": "Disk",
+            "comment": "Remote Admin",
+            "access": {
+                "mapping": "denied",
+                "listing": "n/a"
+            }
+        },
+        "Backups": {
+            "type": "Disk",
+            "comment": "Nightly backups, pass Winter2026!",
+            "access": {
+                "mapping": "ok",
+                "listing": "ok"
+            }
+        },
+        "C$": {
+            "type": "Disk",
+            "comment": "Default share",
+            "access": {
+                "mapping": "denied",
+                "listing": "n/a"
+            }
+        },
+        "IPC$": {
+            "type": "IPC",
+            "comment": "Remote IPC",
+            "access": {
+                "mapping": "ok",
+                "listing": "not supported"
+            }
+        },
+        "NETLOGON": {
+            "type": "Disk",
+            "comment": "Logon server share",
+            "access": {
+                "mapping": "ok",
+                "listing": "ok"
+            }
+        },
+        "SYSVOL": {
+            "type": "Disk",
+            "comment": "Logon server share",
+            "access": {
+                "mapping": "ok",
+                "listing": "ok"
+            }
+        },
+        "Transfer": {
+            "type": "Disk",
+            "comment": "",
+            "access": {
+                "mapping": "ok",
+                "listing": "denied"
+            }
+        }
+    },
+    "policy": {
+        "Domain password information": {
+            "Password history length": 24,
+            "Minimum password length": 7,
+            "Maximum password age": "41 days 23 hours 52 minutes",
+            "Password properties": [
+                {
+                    "DOMAIN_PASSWORD_COMPLEX": true
+                }
+            ]
+        },
+        "Domain lockout information": {
+            "Lockout observation window": "30 minutes",
+            "Lockout duration": "30 minutes",
+            "Lockout threshold": "None"
+        },
+        "Domain logoff information": {
+            "Force logoff time": "not set"
+        }
+    },
+    "printers": {},
+    "errors": {
+        "printers": {
+            "enum_printers": [
+                "Could not get printer info via 'enumprinters': STATUS_ACCESS_DENIED"
+            ]
+        }
+    }
+}

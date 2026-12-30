@@ -1,0 +1,13 @@
+names: [gem]
+variants:
+  - {names: [install, i, fetch], classes: [installer]}
+examples:
+  - line: "gem install kestrel --source https://gems.target.test"
+    contacts: [gems.target.test]
+    files: {}
+    runs: [gem]
+    classes: [installer]
+  - line: "gem list"
+    contacts: []
+    runs: [gem]
+    classes: []

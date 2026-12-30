@@ -1,0 +1,13 @@
+name: int-sweep
+description: >-
+  Host discovery of a network seed: one naabu SYN sweep of the whole CIDR, less scope.out, over a short list of
+  management, file, web and database ports at tcp_pps. A host that answers on none is not found (ICMP-only hosts too).
+  The first pipeline on every internal network seed; int-ports runs on what it finds.
+words: the automated discovery of live hosts
+stage: discovery
+range: internal
+contacts: target
+input: cidrs
+rate: tcp_pps
+steps:
+  - run: naabu -list {input} -exclude-file {exclude} -p 21,22,23,25,53,80,110,111,135,139,143,389,443,445,465,587,636,993,995,1433,1521,2049,3306,3389,5432,5900,5985,8080,8443 -rate {rate} -json -silent -o {out}/sweep.json

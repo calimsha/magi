@@ -1,0 +1,13 @@
+# The curated dorks of the `ext-dork` pipeline (`exec/fetchers.py`, `search-engine`): the queries a search service is sent on
+# the names of a seed: `{d}` below is `site:` and a name, or several of them joined with OR. A line is `<pages> <query>`: the
+# pages asked, each a query the service counts. A group of alternatives is one query joined with OR, for the same reason. A
+# dork whose operator the service does not know is not sent to it. A change of the set bumps the version.
+# Dorks on a third party's host (pastebin, trello, github) are left out: their hits are never in scope, so the url-list
+# rules drop them and they only cost queries.
+# version: 1
+2 {d} (filetype:pdf OR filetype:docx OR filetype:doc OR filetype:pptx)
+2 {d} (filetype:xlsx OR filetype:xls OR filetype:csv)
+2 {d} (inurl:admin OR inurl:login OR inurl:portal OR inurl:dashboard)
+1 {d} intitle:"index of"
+2 {d} (ext:env OR ext:sql OR ext:log OR ext:bak OR ext:conf)
+1 {d} ("error" OR "exception" OR "stack trace")

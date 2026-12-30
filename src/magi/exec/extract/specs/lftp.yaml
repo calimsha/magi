@@ -1,0 +1,28 @@
+names: [lftp]
+options:
+  "-c": {kind: line, where: target, shell: none}
+  "-e": {kind: line, where: target, shell: none}
+  "-f": {kind: file, role: config}
+  "-p": {kind: setting}
+  "-u": {kind: setting}
+operands:
+  - {kind: host, forms: [bare]}
+stdin: sent
+classes:
+  - {class: shell-changer, when: {none: ["-c", "-f"]}}
+examples:
+  - line: "lftp -c 'open ftp://192.0.2.10; ls'"
+    pane: kept
+  - line: "lftp -e 'ls' 192.0.2.10"
+    pane: changed
+  - line: "lftp -u svc ftp://192.0.2.10"
+    contacts: ["192.0.2.10"]
+    files: {}
+    runs: [lftp]
+  - line: "lftp -u svc,pw -p 2121 ftpbox"
+    contacts: [ftpbox]
+    runs: [lftp]
+  - line: "lftp -f session.lftp"
+    contacts: []
+    files: {all: [session.lftp]}
+    runs: [lftp]

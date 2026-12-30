@@ -1,0 +1,40 @@
+names: [ruby]
+options:
+  "-e": {kind: program}
+  "-I": {kind: setting}
+  "-r": {kind: text, role: compiled}   # a library it loads before its script, by a name or a path
+  "-C": {kind: setting}
+  "-E": {kind: setting}
+  "-F": {kind: setting}
+  "--backtrace-limit": {kind: setting}
+  "--disable": {kind: setting}
+  "--dump": {kind: setting}
+  "--enable": {kind: setting}
+  "--encoding": {kind: setting}
+  "--external-encoding": {kind: setting}
+  "--internal-encoding": {kind: setting}
+  "-a": null
+  "-l": null
+  "-n": null
+  "-p": null
+  "-s": null
+  "-w": null
+operands:
+  - {kind: file, role: run-program}
+  - {kind: text, repeat: true}
+stdin: program
+classes:
+  - {class: elsewhere, when: {given: ["-C"]}}
+examples:
+  - line: "ruby -r socket x.rb"
+    contacts: []
+    files: {code: [x.rb]}
+    runs: [ruby]
+  - line: "ruby --disable gems -r ./hook.rb x.rb"
+    contacts: []
+    files: {code: [x.rb], auto: [./hook.rb]}
+    runs: [ruby]
+  - line: "ruby -I lib -r socket x.rb"
+    contacts: []
+    files: {code: [x.rb]}
+    runs: [ruby]

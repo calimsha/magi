@@ -1,0 +1,44 @@
+names: [usql]
+options:
+  "-f": {kind: file, role: config}
+  "--file": {kind: file, role: config}
+  "--command": {kind: program, where: target, language: sql}
+  "-c": {kind: program, where: target, language: sql}
+  "-o": {kind: file, role: written}
+  "--out": {kind: file, role: written}
+  "-v": {kind: setting}
+  "--variable": {kind: setting}
+  "--set": {kind: setting}
+  "-N": {kind: setting}
+  "--cset": {kind: setting}
+  "-P": {kind: setting}
+  "--pset": {kind: setting}
+  "-F": {kind: setting}
+  "--field-separator": {kind: setting}
+  "-R": {kind: setting}
+  "--record-separator": {kind: setting}
+  "-T": {kind: setting}
+  "--table-attr": {kind: setting}
+operands:
+  - {kind: url, matches: {re: ".*[:$].*", dotall: true}}
+  - {kind: text, repeat: true}
+stdin: sent
+examples:
+  - line: "usql pg://10.0.0.1/db -o evil.io --out evil.io"
+    contacts: ["10.0.0.1"]
+    mentions: [evil.io]
+  - line: "usql pg://10.0.0.1/db -c 'select h from hosts' -o hosts.txt"
+    contacts: ["10.0.0.1"]
+    files: {written: [hosts.txt]}
+    runs: [usql]
+  - line: "usql 0.19 found nothing"
+    contacts: []
+  - line: "usql -v a=1 pg://db01/app"
+    contacts: [db01]
+  - line: "usql pg://db01/app -f report.sql"
+    contacts: [db01]
+    files: {all: [report.sql]}
+  - line: "usql pg://10.0.0.1/db -c \"select :h, evil.name\""
+    contacts: ["10.0.0.1"]
+    files: {}
+    runs: [usql]

@@ -1,0 +1,23 @@
+name: ext-mail
+description: >-
+  Mail census of a domain seed: dig asks the pinned public resolvers, or the pod's own for an internal domain, one after the
+  other until one answers, for the seed's MX and SPF, for the DMARC policy that holds for it, its own or the one a walk up to
+  the domain it was registered under finds (RFC 9989, section 4.10), unless scope.out holds a name of that walk, and for the
+  key of each DKIM selector the inventory holds under _domainkey.<seed>, twenty at most, at dns_qps. Contacts no host of the
+  client. The MX hosts are recorded on the seed's inventory entry, for ext-mail-probe; the policies are the facts mail:spf, mail:dmarc and mail:dkim of the domain, whose
+  records stand whole in mail.json. The includes of an SPF record are named and not followed: what they hold and how many
+  look-ups they cost is the assessment's to ask. A record nobody answered for is no fact, and mail.tsv names it. Run after ext-passive,
+  which finds the selector names.
+words: the automated reading of mail records
+stage: census
+range: external
+contacts: resolvers
+input: mail
+rate: dns_qps
+table: mail.tsv
+steps:
+  # dig says whether a name has no such record (NOERROR with none, NXDOMAIN) or was not answered for (SERVFAIL, REFUSED, no reply),
+  # which dnsx does not. Where nobody replies to the first question the resolvers are out of reach, and the run fails. `answered`
+  # is empty while the DMARC policy is not known, whatever else is
+  - run: type dig > /dev/null
+  - run: python3 -I {asks_mail} {seed} {resolvers} {rate} {side} {asks_dns} {input} {zones} {exclude_re} {out}/mail.json {out}/mail.tsv

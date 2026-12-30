@@ -1,0 +1,44 @@
+names: [crowbar]
+options:
+  "-C": {kind: setting}
+  "--passwdfile": {kind: setting}
+  "-S": {kind: file, role: list}
+  "--serverfile": {kind: file, role: list}
+  "--server": {kind: setting}
+  "--username": {kind: text}
+  "-U": {kind: setting}
+  "-b": {kind: setting}
+  "-c": {kind: text}
+  "-k": {kind: setting}
+  "-l": {kind: setting}
+  "-m": {kind: setting}
+  "-n": {kind: setting}
+  "--output": {kind: file, role: written}
+  "-o": {kind: file, role: written}
+  "-p": {kind: setting}
+  "-s": {kind: setting}
+  "-t": {kind: setting}
+  "-u": {kind: text}
+classes:
+  - burst
+  - {class: online-guesser, when: {given: ["-C", "--passwdfile"]}}
+examples:
+  - line: "crowbar -b rdp -d -S hosts.txt -u root --passwdfile pass.txt"
+    contacts: []
+    files: {all: [hosts.txt]}
+    classes: [burst, online-guesser]
+  - line: "crowbar -b ssh -s 10.0.0.1/32 -u evil.io -c evil.io --username evil.io -o evil.io --output evil.io"
+    contacts: ["10.0.0.1"]
+    mentions: [evil.io]
+  - line: "crowbar -b ssh -s 10.0.0.1/32 -u root -k keys --output hits.txt"
+    contacts: ["10.0.0.1"]
+    files: {written: [hits.txt]}
+    runs: [crowbar]
+  - line: "crowbar -b rdp -s 10.0.0.1/32 -U users.txt -C pass.txt"
+    contacts: ["10.0.0.1"]
+    files: {}
+    runs: [crowbar]
+    classes: [burst, online-guesser]
+  - line: "crowbar -b rdp -s 10.0.0.1/32 -U users.txt -c Winter2026"
+    runs: [crowbar]
+    classes: [burst]

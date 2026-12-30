@@ -1,0 +1,30 @@
+names: [clickhouse-client]
+options:
+  "-h": {kind: host}
+  "--host": {kind: host}
+  "--port": {kind: setting}
+  "-u": {kind: credential, part: user}
+  "--user": {kind: credential, part: user}
+  "--password": {kind: setting}
+  "-d": {kind: setting}
+  "--database": {kind: setting}
+  "-C": {kind: file, role: config}
+  "--config-file": {kind: file, role: config}
+  "--query": {kind: program, where: target, language: sql}
+  "-q": {kind: program, where: target, language: sql}
+operands:
+  - {kind: url, matches: {re: ".*(?:://|\\$).*", dotall: true}}
+  - {kind: text, repeat: true}
+stdin: sent
+examples:
+  - line: "clickhouse-client -h db01 -u evil.io --user evil.io"
+    contacts: [db01]
+    mentions: [evil.io]
+  - line: "clickhouse-client --host db.target.test -q 'SELECT 1'"
+    contacts: [db.target.test]
+    files: {}
+    runs: [clickhouse-client]
+  - line: "clickhouse-client clickhouse://db01/x"
+    contacts: [db01]
+  - line: "clickhouse-client 5.1.0 is installed"
+    contacts: []

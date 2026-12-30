@@ -1,0 +1,31 @@
+names: [nsenter]
+options:
+  "--net-socket": {kind: setting}
+  "--setgid": {kind: setting}
+  "--setuid": {kind: setting}
+  "--target": {kind: setting}
+  "-G": {kind: setting}
+  "-N": {kind: setting}
+  "-S": {kind: setting}
+  "-t": {kind: setting}
+operands:
+  - {kind: argv, where: here}
+classes:
+  - shell-changer
+  - elsewhere
+examples:
+  - line: "nsenter -t 1 -m rm -rf /workspace/x/y"
+    runs: [nsenter, rm]
+    classes: [shell-changer, deleter, elsewhere]
+  - line: "nsenter -t 1 -N 5 nc -zv dbhost 80"
+    contacts: [dbhost]
+    files: {}
+    runs: [nsenter, nc]
+  - line: "nsenter -t 1 -m"
+    contacts: []
+    files: {}
+    runs: [nsenter]
+  - line: "nsenter --"
+    contacts: []
+    files: {}
+    runs: [nsenter]

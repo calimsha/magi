@@ -1,0 +1,19 @@
+names: [luajit]
+options:
+  "-e": {kind: program}
+  "-l": {kind: setting}
+  "-j": {kind: setting}
+  "-O": {kind: setting, value: joined}
+operands:
+  - {kind: file, role: run-program}
+  - {kind: text, repeat: true}
+stdin: program
+examples:
+  - line: "luajit -Omaxtrace=2000 run.lua"
+    contacts: []
+    files: {code: [run.lua]}
+    runs: [luajit]
+  - line: "luajit -e 'print(1)'"
+    contacts: []
+    files: {}
+    runs: [luajit]

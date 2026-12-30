@@ -1,0 +1,25 @@
+names: [getnthash.py, gettgtpkinit.py]
+# their operand is who asks (`domain/user`), then the ticket cache gettgtpkinit.py writes: the hosts are `-dc-ip`'s
+syntax: words
+prefixes: true
+options:
+  "-dc-ip": {kind: host, forms: [bare]}
+  "-key": {kind: credential}
+  "-pfx-pass": {kind: credential}
+  "-pfx-base64": {kind: setting}
+  "-cert-pem": {kind: setting}
+  "-cert-pfx": {kind: setting}
+  "-key-pem": {kind: setting}
+operands:
+  - {kind: credential, part: user}
+  - {kind: file, role: written}
+examples:
+  - line: "gettgtpkinit.py -cert-pfx user.pfx -pfx-pass evil.io -dc-ip dc01 CORP/u u.ccache"
+    contacts: [dc01]
+    mentions: [evil.io]
+    files: {written: [u.ccache]}
+  - line: "getnthash.py 5.1.0 is installed"
+    contacts: []
+  - line: "getnthash.py -key evil.io -dc-ip dc01 CORP/u"
+    contacts: [dc01]
+    mentions: [evil.io]

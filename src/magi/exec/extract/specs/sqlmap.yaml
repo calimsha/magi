@@ -1,0 +1,71 @@
+names: [sqlmap]
+syntax: gnu
+options:
+  "--output-dir": {kind: file, role: written}
+  "--url": {kind: host}
+  "-u": {kind: host}
+  "-d": {kind: host}
+  "--proxy": {kind: host}
+  "--csrf-url": {kind: host}
+  "--safe-url": {kind: host}
+  "--second-url": {kind: host}
+  "--dns-domain": {kind: host}
+  "-A": {kind: text}
+  "--user-agent": {kind: text}
+  "--referer": {kind: text}
+  # the Host header
+  "--host": {kind: sent}
+  "--data": {kind: sent}
+  "--cookie": {kind: sent}
+  "--headers": {kind: sent}
+  "-H": {kind: sent}
+  "--os-cmd": {kind: line, where: target, shell: none}
+  "--sql-query": {kind: program, where: target, language: sql}
+  # what it runs here on a finding, and the scripts that rewrite a payload
+  "--alert": {kind: line, where: here, shell: none}
+  "--tamper": {kind: file, role: executed}
+  "-m": {kind: file, role: list}
+  "-l": {kind: file, role: list}
+  "-r": {kind: file, role: config}
+  "--safe-req": {kind: file, role: config}
+  "-c": {kind: file, role: config}
+  "-t": {kind: file, role: written}
+  "--har": {kind: file, role: written}
+  "--second-req": {kind: file, role: config}
+  "--proxy-file": {kind: file, role: config}
+operands:
+  - {kind: text, repeat: true}
+stdin: list
+examples:
+  - line: "sqlmap -u http://offscope.test/ --data evil.io --cookie evil.io --headers 'Origin: evil.io' -H 'Origin: evil.io' -A evil.io --user-agent evil.io --referer evil.io -t evil.io --har evil.io --output-dir evil.io"
+    contacts: [offscope.test]
+    mentions: [evil.io]
+  - line: "sqlmap -u http://192.0.2.10/ --host evil.io"
+    contacts: ["192.0.2.10"]
+    mentions: [evil.io]
+  - line: "sqlmap -u http://offscope.test/ --sql-query \"SELECT u.id FROM u JOIN OPENQUERY([sql02.evil.io],'select 1') o\""
+    contacts: [offscope.test, sql02.evil.io]
+    mentions: []
+  - line: "cat urls.txt | sqlmap --batch --proxy-file proxies.txt"
+    contacts: []
+    files: {all: [proxies.txt, urls.txt]}
+    runs: [cat, sqlmap]
+  - line: "sqlmap -u 'web01/item?id=1' --proxy http://proxybox:3128 --csrf-url http://web02/t --alert 'nc evilbox 80' --tamper ./t.py"
+    contacts: [evilbox, proxybox, web01, web02]
+    files: {exec: [./t.py]}
+  - line: "sqlmap -d mysql://sa:pw@db01:3306/app --banner"
+    contacts: [db01]
+  - line: "sqlmap -r req.txt --second-req second.txt"
+    contacts: []
+    files: {all: [req.txt, second.txt]}
+    runs: [sqlmap]
+  - line: "sqlmap -u 'http://offscope.test/item?id=1' --batch"
+    contacts: [offscope.test]
+    files: {}
+    runs: [sqlmap]
+  - line: "sqlmap -u 'http://h:8080/item?id=1' --batch"
+    contacts: [h]
+    files: {}
+    runs: [sqlmap]
+  - line: "sqlmap 5.1.0 is installed"
+    contacts: []

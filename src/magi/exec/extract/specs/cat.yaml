@@ -1,0 +1,13 @@
+names: [cat]
+classes:
+  - printer
+  - pass-through
+examples:
+  - line: "cat /workspace/rn-pp-sh.txt | sh"
+    contacts: []
+    files: {shell: [/workspace/rn-pp-sh.txt]}
+    runs: [cat, sh]
+  - line: "cat f | sh"
+    contacts: []
+    files: {shell: [f]}
+    runs: [cat, sh]

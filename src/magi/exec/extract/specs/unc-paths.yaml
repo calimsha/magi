@@ -1,0 +1,19 @@
+names: [copy, xcopy, robocopy, findstr, dir, copy-item, get-item, get-childitem, get-content, get-acl, icacls,
+        select-string, new-psdrive, crop]
+# the Windows file commands and cmdlets whose paths may be on another machine's share; `crop` (Farmer's) writes its
+# lure into one
+operands:
+  - {kind: host, forms: [unc], repeat: true}
+examples:
+  - line: "copy '\\\\fs01\\share\\tool.exe' C:/Windows/Temp/tool.exe"
+    contacts: [fs01]
+  - line: "robocopy '//fs01/share' ./out /B"
+    contacts: [fs01]
+  - line: "findstr /S /I cpassword '\\\\dc01\\sysvol\\*.xml'"
+    contacts: [dc01]
+  - line: "Get-Item '//fs02/share/file'"
+    contacts: [fs02]
+  - line: "New-PSDrive -Name Z -PSProvider FileSystem -Root '\\\\fs03\\share' -Persist"
+    contacts: [fs03]
+  - line: "crop.exe '\\\\fs04\\common' mdsec.url x.ico"
+    contacts: [fs04]

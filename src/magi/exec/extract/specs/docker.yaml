@@ -1,0 +1,285 @@
+names: [docker, podman]
+options:
+  "--config": {kind: setting}
+  "--context": {kind: setting}
+  # opts/hosts.go: no scheme is `tcp://`; `unix`, `npipe` and `fd` stay on this machine
+  "--host": &daemon {kind: setting, host: {re: "\\A(?!(?:unix|npipe|fd):)(.+)"}}
+  "--log-level": {kind: setting}
+  "--tlscacert": {kind: setting}
+  "--tlscert": {kind: setting}
+  "--tlskey": {kind: setting}
+  "-H": *daemon
+  "-c": {kind: setting}
+  "-l": {kind: setting}
+  # podman's
+  "--cgroup-manager": {kind: setting}
+  "--connection": {kind: setting}
+  "--events-backend": {kind: setting}
+  "--identity": {kind: setting}
+  "--imagestore": {kind: setting}
+  "--module": {kind: setting}
+  "--root": {kind: setting}
+  "--runroot": {kind: setting}
+  "--runtime": {kind: setting}
+  "--storage-driver": {kind: setting}
+  "--storage-opt": {kind: setting}
+  "--tmpdir": {kind: setting}
+  "--url": *daemon
+variants:
+  # an image's registry is what stands before its first slash with a port (distribution/reference, normalize.go); with a
+  # dot it is read anywhere
+  - names: [pull]
+    options: {"--platform": {kind: setting}}
+    operands: [&image {kind: text, host: {re: "\\A([^/:\\s]+):\\d+/"}}]
+  - names: [login]
+    options: {"-u": {kind: credential, part: user}, "--username": {kind: credential, part: user}, "-p": {kind: credential}, "--password": {kind: credential}, "--authfile": {kind: setting}, "--cert-dir": {kind: setting}, "--compat-auth-file": {kind: setting}, "--secret": {kind: setting}}
+    # the registry, whatever its form; a URL is read as one is anywhere
+    operands: [{kind: text, host: {re: "\\A(?!.*://)([^/\\s]+)"}}]
+  - {names: [exec], options: {"--config": {kind: setting}, "--context": {kind: setting}, "--detach-keys": {kind: setting}, "--env": {kind: setting}, "--env-file": {kind: setting}, "--host": *daemon, "--log-level": {kind: setting}, "--user": {kind: setting}, "--workdir": {kind: setting}, "-H": *daemon, "-e": {kind: setting}, "-l": {kind: setting}, "-u": {kind: setting}, "-w": {kind: setting}}, operands: [{kind: text}, {kind: argv, where: here}], classes: [elsewhere, apart]}
+  - names: [run]
+    options: &run
+      "--add-host": {kind: setting}
+      "--annotation": {kind: setting}
+      "--attach": {kind: setting}
+      "--blkio-weight": {kind: setting}
+      "--blkio-weight-device": {kind: setting}
+      "--cap-add": {kind: setting}
+      "--cap-drop": {kind: setting}
+      "--cgroup-parent": {kind: setting}
+      "--cgroupns": {kind: setting}
+      "--cidfile": {kind: setting}
+      "--cpu-period": {kind: setting}
+      "--cpu-quota": {kind: setting}
+      "--cpu-rt-period": {kind: setting}
+      "--cpu-rt-runtime": {kind: setting}
+      "--cpu-shares": {kind: setting}
+      "--cpus": {kind: setting}
+      "--cpuset-cpus": {kind: setting}
+      "--cpuset-mems": {kind: setting}
+      "--detach-keys": {kind: setting}
+      "--device": {kind: setting}
+      "--device-cgroup-rule": {kind: setting}
+      "--device-read-bps": {kind: setting}
+      "--device-read-iops": {kind: setting}
+      "--device-write-bps": {kind: setting}
+      "--device-write-iops": {kind: setting}
+      "--dns": {kind: setting}
+      "--dns-option": {kind: setting}
+      "--dns-search": {kind: setting}
+      "--domainname": {kind: setting}
+      # the program the image's words are given to: the command is read from its name on, the image one of its words
+      "--entrypoint": {kind: argv, where: here}
+      "--env": {kind: setting}
+      "--env-file": {kind: setting}
+      "--env-from-file": {kind: setting}
+      "--expose": {kind: setting}
+      "--gpus": {kind: setting}
+      "--group-add": {kind: setting}
+      "--health-cmd": {kind: setting}
+      "--health-interval": {kind: setting}
+      "--health-retries": {kind: setting}
+      "--health-start-interval": {kind: setting}
+      "--health-start-period": {kind: setting}
+      "--health-timeout": {kind: setting}
+      "--hostname": {kind: setting}
+      "--index": {kind: setting}
+      "--ip": {kind: setting}
+      "--ip6": {kind: setting}
+      "--ipc": {kind: setting}
+      "--isolation": {kind: setting}
+      "--kernel-memory": {kind: setting}
+      "--label": {kind: setting}
+      "--label-file": {kind: setting}
+      "--link": {kind: setting}
+      "--link-local-ip": {kind: setting}
+      "--log-driver": {kind: setting}
+      "--log-opt": {kind: setting}
+      "--mac-address": {kind: setting}
+      "--memory": {kind: setting}
+      "--memory-reservation": {kind: setting}
+      "--memory-swap": {kind: setting}
+      "--memory-swappiness": {kind: setting}
+      "--mount": {kind: setting}
+      "--name": {kind: setting}
+      "--net": {kind: setting}
+      "--net-alias": {kind: setting}
+      "--network": {kind: setting}
+      "--network-alias": {kind: setting}
+      "--oom-score-adj": {kind: setting}
+      "--pid": {kind: setting}
+      "--pids-limit": {kind: setting}
+      "--platform": {kind: setting}
+      "--publish": {kind: setting}
+      "--pull": {kind: setting}
+      "--restart": {kind: setting}
+      "--runtime": {kind: setting}
+      "--security-opt": {kind: setting}
+      "--shm-size": {kind: setting}
+      "--stop-signal": {kind: setting}
+      "--stop-timeout": {kind: setting}
+      "--storage-opt": {kind: setting}
+      "--sysctl": {kind: setting}
+      "--tmpfs": {kind: setting}
+      "--ulimit": {kind: setting}
+      "--user": {kind: setting}
+      "--userns": {kind: setting}
+      "--uts": {kind: setting}
+      "--volume": {kind: setting}
+      "--volume-driver": {kind: setting}
+      "--volumes-from": {kind: setting}
+      "--workdir": {kind: setting}
+      "-a": {kind: setting}
+      "-c": {kind: setting}
+      "-e": {kind: setting}
+      "-h": {kind: setting}
+      "-l": {kind: setting}
+      "-m": {kind: setting}
+      "-p": {kind: setting}
+      "-u": {kind: setting}
+      "-v": {kind: setting}
+      "-w": {kind: setting}
+    operands: [*image, {kind: argv, where: here}]
+    # a directory mounted in, and podman's `--rootfs`, may hold the pod's own files; past `--entrypoint`, the options
+    # that mount one are its program's words
+    classes: &mounts
+      - elsewhere
+      - {class: apart, when: {none: ["--entrypoint", "--mount", "--rootfs", "--volume", "--volumes-from", "-v"]}}
+  # `docker container run`, `docker compose -f c.yml exec`: the words before the subcommand that runs one are passed over
+  - names: [container, compose]
+    options: *run
+    operands:
+      - {kind: text, repeat: true, matches: {re: "(?!(?:exec|run)\\Z).*", dotall: true}}
+      - {kind: text}
+      - {kind: text}
+      - {kind: argv, where: here}
+    classes: *mounts
+  - {names: [attach], options: {"--detach-keys": {kind: setting}}, classes: [shell-changer]}
+# the pane is handed to a program that is given its terminal, and to nothing by any other `docker`
+classes:
+  - {class: shell-changer, when: {given: ["--interactive", "--tty", "-i", "-t"]}}
+operands:
+  - {kind: text, repeat: true}
+examples:
+  - line: "docker -H box:2375 ps"
+    contacts: [box]
+  - line: "docker -H box:2375 exec c nc -zv dbhost 80"
+    contacts: [box, dbhost]
+  - line: "docker -H unix:///var/run/docker.sock ps"
+    contacts: []
+  - line: "docker pull reg01:5000/x"
+    contacts: [reg01]
+  - line: "docker pull library/alpine:3.19"
+    contacts: []
+  - line: "docker run --rm reg01:5000/x id"
+    contacts: [reg01]
+  - line: "docker login -u u -p pw https://reg01.evil.io"
+    contacts: [reg01.evil.io]
+  - line: "docker login -u evil.io --username evil.io -p evil.io --password evil.io reg01:5000"
+    contacts: [reg01]
+    mentions: [evil.io]
+  - line: "docker login -u u -p pw reg01"
+    contacts: [reg01]
+  - line: "podman login --authfile auth --cert-dir certs reg01"
+    contacts: [reg01]
+  - line: "docker login -u u --password-stdin"
+    contacts: []
+  - line: "docker ps -a"
+    contacts: []
+    classes: []
+    pane: kept
+  - line: "docker run -it alpine"
+    classes: [shell-changer, elsewhere, apart]
+    pane: changed
+  - line: "docker attach web"
+    classes: [shell-changer]
+    pane: changed
+  - line: "docker run --rm --entrypoint rm img -rf /workspace/x/y"
+    runs: [docker, rm]
+    classes: [deleter, elsewhere]
+  - line: "docker container run --rm img rm -rf /workspace/x/y"
+    runs: [docker, rm]
+    classes: [deleter, elsewhere, apart]
+  - line: "podman container exec -it c sh -c 'rm -rf /workspace/x/y'"
+    runs: [podman, sh]
+    classes: [shell-changer, deleter, elsewhere, apart]
+  - line: "docker compose -f /srv/c.yml exec -T app rm -rf /workspace/x/y"
+    runs: [docker, rm]
+    classes: [deleter, elsewhere, apart]
+  - line: "docker --tlscacert ca.pem -H tcp://192.0.2.10:2376 exec c nc -zv dbhost 80"
+    contacts: ["192.0.2.10", dbhost]
+    runs: [docker, nc]
+  - line: "podman --root /srv/podman run --name c img nc -zv dbhost 80"
+    contacts: [dbhost]
+    runs: [podman, nc]
+  - line: "docker compose exec --index 2 app nc -zv dbhost 80"
+    contacts: [dbhost]
+    runs: [docker, nc]
+  - line: "docker compose run --rm app nc -zv dbhost 80"
+    contacts: [dbhost]
+    runs: [docker, nc]
+  - line: "docker container cp web:/etc/x /workspace/x"
+    contacts: []
+    files: {}
+    runs: [docker]
+  - line: "docker exec c rm -rf /workspace/x/y"
+    runs: [docker, rm]
+    classes: [deleter, elsewhere, apart]
+  - line: "docker run --rm -v /srv:/m -w /m alpine rm -rf /m/x/y"
+    runs: [docker, rm]
+    classes: [deleter, elsewhere]
+  - line: "podman run --network host img nc -zv dbhost 80"
+    contacts: [dbhost]
+    files: {}
+    runs: [podman, nc]
+  - line: "docker run -d --add-host box:192.0.2.9 nginx"
+    contacts: ["192.0.2.9"]
+    runs: [docker]
+  - line: "docker exec -it c bash"
+    runs: [docker, bash]
+    pane: changed
+  - line: "docker exec c ls"
+    runs: [docker, ls]
+    pane: kept
+  - line: "docker exec c /app/run"
+    contacts: []
+    files: {exec: [/app/run]}
+    runs: [docker, run]
+  - line: "docker exec c bash /app/run.sh"
+    contacts: []
+    files: {shell: [/app/run.sh]}
+    runs: [docker, bash]
+  - line: "docker exec c nc -zv dbhost 80"
+    contacts: [dbhost]
+    files: {}
+    runs: [docker, nc]
+  - line: "docker run --rm image /app/run"
+    contacts: []
+    files: {exec: [/app/run]}
+    runs: [docker, run]
+  - line: "docker run --rm --entrypoint /app/run image -v"
+    contacts: []
+    files: {exec: [/app/run]}
+    runs: [docker, run]
+    classes: [elsewhere]
+  - line: "docker run -itv /workspace:/app image /app/run"
+    contacts: []
+    files: {exec: [/app/run]}
+    runs: [docker, run]
+    classes: [shell-changer, elsewhere]
+  - line: "docker compose run --volume=.:/app app sh /app/run.sh"
+    contacts: []
+    files: {shell: [/app/run.sh]}
+    runs: [docker, sh]
+    classes: [elsewhere]
+  - line: "docker compose exec app /app/run"
+    contacts: []
+    files: {exec: [/app/run]}
+    runs: [docker, run]
+  - line: "docker exec c"
+    contacts: []
+    files: {}
+    runs: [docker]
+  - line: "podman exec c"
+    contacts: []
+    files: {}
+    runs: [podman]

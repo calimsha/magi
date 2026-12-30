@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en" data-theme="{{ theme }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MAGI — sign in</title>
+<link rel="icon" type="image/svg+xml" href="/static/img/favicon.svg">
+<link rel="stylesheet" href="/static/login.css">
+</head>
+<body>
+<main class="login">
+  <div class="hazard"></div>
+  <div class="brand"><span class="mark"></span><span><b>MAGI</b><small>Harness</small></span></div>
+  <form method="post" action="/login">
+    <h1>Sign in</h1>
+    {% if wait %}<p class="bad">Too many failed attempts: try again in {{ wait }} s.</p>{% elif bad %}<p class="bad">Wrong token.</p>{% endif %}
+    <input type="hidden" name="next" value="{{ next }}">
+    <label for="token">Access token</label>
+    <input id="token" type="password" name="token" autofocus autocomplete="current-password" required>
+    <button>Sign in</button>
+  </form>
+</main>
+</body>
+</html>

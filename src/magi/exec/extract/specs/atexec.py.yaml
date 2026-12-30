@@ -1,0 +1,68 @@
+names: [atexec.py, dcomexec.py, goldenpac.py, impacket-atexec, impacket-dcomexec, impacket-goldenpac, impacket-psexec, impacket-smbexec, impacket-wmiexec, psexec.py, smbexec.py, wmiexec.py]
+# the target, then the command it runs. A target of no `@` names no user (`-k`), and the options after it are read still:
+# the first operand takes no word but an empty one, as a first operand that names a host would end the reading
+syntax: words
+prefixes: true
+options:
+  "-dc-ip": {kind: host, forms: [bare]}
+  "-target-ip": {kind: host, forms: [bare]}
+  "-hashes": {kind: credential, part: hash}
+  "-aesKey": {kind: credential}
+  "-A": {kind: setting}
+  "-author-log": {kind: text}
+  "-c": {kind: setting}
+  "-codec": {kind: setting}
+  "-com-version": {kind: setting}
+  "-file": {kind: setting}
+  "-keytab": {kind: setting}
+  "-mode": {kind: setting}
+  "-object": {kind: setting}
+  "-path": {kind: setting}
+  "-port": {kind: setting}
+  "-remote-binary-name": {kind: setting}
+  "-service-name": {kind: setting}
+  "-session-id": {kind: setting}
+  "-share": {kind: setting}
+  "-shell-type": {kind: setting}
+  "-w": {kind: file, role: written}
+operands:
+  - {kind: text, matches: {re: ""}}
+  - {kind: host, forms: [bare], part: user, matches: {re: "[^@]*"}}
+  - {kind: host, forms: [target-spec], matches: {re: ".*@.*", dotall: true}}
+  - {kind: line, where: target, shell: cmd, repeat: true}
+stdin: sent
+classes:
+  - remote-shell
+examples:
+  - line: "atexec.py -author-log evil.io -hashes evil.io -aesKey evil.io acme/u:p@dbhost id"
+    contacts: [dbhost]
+    mentions: [evil.io]
+  - line: "goldenPac.py -w evil.io -dc-ip 192.0.2.5 acme/u:p@dbhost"
+    contacts: ["192.0.2.5", dbhost]
+    mentions: [evil.io]
+  - line: "wmiexec.py -A auth.txt acme/u@dc01 nc evilbox 80"
+    contacts: [dc01, evilbox]
+    runs: [wmiexec.py]
+  - line: "psexec.py -k -no-pass dc01 -dc-ip dc02 whoami"
+    contacts: [dc01, dc02]
+    pane: remote
+  - line: "psexec.py -hashes \"$(cat hash.txt)\" acme/u@dc01"
+    contacts: [dc01]
+    files: {}
+  - line: "psexec.py 'acme/admin:P@ss@dc01' whoami"
+    contacts: [dc01]
+    files: {}
+    runs: [psexec.py]
+  - line: "impacket-psexec svc@db01 cmd.exe /c 'echo ops@team'"
+    contacts: [db01]
+    files: {}
+    runs: [impacket-psexec]
+  - line: "psexec.py -hashes :00 -dc-ip 192.0.2.5 'acme/admin@dc01' whoami"
+    contacts: ["192.0.2.5", dc01]
+    files: {}
+    runs: [psexec.py]
+  - line: "impacket-psexec admin@localhost"
+    contacts: [localhost]
+    files: {}
+    runs: [impacket-psexec]
+    pane: changed

@@ -1,0 +1,223 @@
+# Sessions
+
+A session is one conversation between a model and the harness, held by the `pi` agent in a runner container. This file follows a session from its start to what its ending means for the work. It says when a session is resumed and when a fresh one takes over, what limits it, how work moves to another model, how the planner's session differs, and how a steer reaches a session that is already running.
+
+A *binding* names the model, its provider and the runner a session uses. A role's *chain* is its list of bindings, tried in order.
+
+## A session's life
+
+The coordinator records a handler's start in the ledger first (`handler.spawn`), and that record makes the row active. A start that opens a fresh session or begins a stage counts against the run's spawn allowance. The runtime then checks that the engagement is valid and that the pod and the binding's runner are up, serves the session's tools, builds its prompt ([`stages.md`](stages.md#stages-and-sessions)) and opens `pi`, which is allowed no tool but the harness's. A row in the sessions table, marked `working`, appears once `pi` has opened.
+
+![A model session: which model runs it, a stage, and what happens when it cannot simply go on](../images/session.svg)
+
+The session then takes one turn after another. In a turn the model may make many calls, each of which sends the whole conversation again; the harness records the tokens, the cost and the model that answered. If a model other than the binding's answers in a turn that runs to its end, the session ends as a refusal, because its conversation can no longer be trusted to be that model's.
+
+As the session opens, the runtime leaves a small file in the engagement's `transcripts/` that says what it was started with. At the end it closes `pi`, copies the transcript beside that file, and writes what the session came to in its row of the sessions table: how it ended, the hand-back, the usage, the limit that cut it if one did. It does not write to the ledger. A later pass reads that row and records the `handler.return`, together with everything the ending costs the row.
+
+Because the start and the result are each on record, a coordinator that dies loses neither. The next one settles a session that had ended as it ended, gives back the start of one that was cut, and opens a start that never became a session.
+
+The id of a `pi` session is a random UUID, kept across resumes. A provider can receive it as a cache or routing key, so it names no engagement, target or worker.
+
+The planner's turns and the brief intake are single prompts rather than sessions with a loop, and have no row in the sessions table.
+
+*In the code:* `runtime/worker_run.py` (`Runtime.run_worker`), `runtime/turnloop.py` (`TurnLoop`), `runtime/request.py` (`SessionRequest`), `runtime/pi.py`, `runtime/ending.py` (`write_back`), `coordinator/stages.py` (`start`, `settle`), `state/runs.py`.
+
+## Turn limits
+
+While a session works, its turn may last as long as something happens. It ends after the role's `turn_timeout_seconds` of silence (1800), and a guard that looks every second also ends it when the session has used up its tool calls, had several refused results in a row, only polled or slept for too long, or called no harness tool for too long. [Limiters](#limiters) lists them all. In most of these cases the session gets one last turn, the *wrap-up turn*, to hand back from what it already knows.
+
+A turn that ends by itself without a hand-back is answered with a nudge, twice at most. No nudge is sent when the session has asked for a gate that is still open: it then parks and waits for the answer. An empty turn, in which the model produced tokens but neither text nor a tool call, is counted apart, and the second one ends the session. Two turns in a row without a tool call, the last of which declines the work in words, end it as a refusal. A session has 40 turns, and all these counts begin anew when it is resumed.
+
+*In the code:* `runtime/turnloop.py` (`TurnLimits`, `_TurnGuard`, `prompt_turn`), `mcp/budget.py` (`ToolBudget`, `StallWatch`), `config/defaults.py` (`WORKER_MAX_TURNS`).
+
+## The context line
+
+Every model call sends the whole conversation, so a long session is replaced rather than left to grow. Three thresholds decide when. The mark and the line are compared with the *working context*: the tokens the last call sent and got back, less the fixed prompt, which is the system prompt and the tool definitions. The ceiling is compared with all of them.
+
+| Threshold | Where it lies | What happens there |
+|---|---|---|
+| the mark | half of the line | nothing ends, but the next stage opens a fresh session instead of resuming this one, and skill material met from here on is left to that stage |
+| the line | the lowest of 40% of the room, the role's `context_retire_tokens` if set, and what leaves 12,000 tokens under the ceiling | the session gets a wrap-up turn and is *retired*: it is never resumed |
+| the ceiling | 90% of the whole window | the session is cut at once, with no wrap-up turn |
+
+The room is the model's window less the fixed prompt.
+
+Reaching the line never interrupts a tool call. The calls already issued run to their end, and the session is stopped before the next model call. A session that ends by itself is retired if its last call was at or over the line; one the coordinator cancels is closed without that check.
+
+A wrap-up turn is short: `coordinator.wrapup_timeout_seconds` (300) and four model calls. Text that is too long for a hand-back is cut there instead of refused. If the session still does not hand back, its last words are kept for the next session.
+
+The eviction makes a running session send less. It is off until `context_keep_results` and `context_evict_every` are both set. Older tool results that can be read again, from a job's output file or by the same call, are then sent as a single line that says where to read them. The point behind which results are shortened moves only every few calls, so that the provider's prompt cache stays useful in between. The harness's own words to the session, such as a steer or a refusal, are never shortened, but skill material that came with a steer is.
+
+*In the code:* `runtime/context_budget.py` (`Line`, `context_policy`), `docker/runner-pi/stop.ts`, `runtime/ending.py` (`write_back`), `mcp/registry.py` (`Tool.reread`), `mcp/results.py` (`HELD`).
+
+## Resume
+
+A hand-back ends a stage but not the session, which is stored. When the row starts again, one rule decides between resuming the stored session and opening a fresh one. The conditions are asked in this order, and the start's record keeps the answer in `why`:
+
+| Condition | Answer | `why` |
+|---|---|---|
+| the row has no stored session | fresh | `first`, or `retired` or `ending` when an ending took it away |
+| the session was retired | fresh | `retired` |
+| the start runs on another binding than the session's | fresh | `binding` |
+| the start begins a stage, and the session is past the mark or its size is unknown | fresh | `mark` |
+| the start goes on with the stage in course or answers a review's revise, and the session is at the line | fresh | `line` |
+| none of these | resumed | `course` when it goes on with the stage in course, `begins` when it begins a stage or answers a review's revise |
+
+A start that goes on with what is in course, after a gate's answer for instance, stays on the session's own binding as long as that session was not retired and the binding is usable for the row, even when the session is at its line and a fresh one must be opened. Otherwise it picks a binding as any start does. A start that begins a stage picks its binding first, and the rule then compares the two.
+
+A stored session is dropped, so that the next start is fresh, after a refusal, empty turns, a rate limit or a billing refusal, after a retired session that failed or gave no hand-back, after a stage aside when the row's own stage is still in course, and after a hand-back that left its stage *spent* ([`stages.md`](stages.md#a-spent-stage)).
+
+A fresh session reads a first message with its assignment and the row's brief. A resumed one reads a shorter continuation, with the standing orders of its row as they stand. When it begins a stage, that is the new stage, what others recorded about its row since its last turn, and the skill files it has not opened. When it goes on with a stage, it is the reason it goes on and what waits for it, such as a decision or a steer.
+
+*In the code:* `coordinator/launch.py` (`resume`, `wake_binding`), `coordinator/memory.py` (`TargetMemory`), `runtime/prompt.py` (`build_first_message`, `build_continuation`).
+
+## Endings
+
+Every session ends in one of the ways below. Each ending also has a *cause*: the work, the provider, the runner, the harness or the operator. Only an ending the work caused counts against the row.
+
+| Ending | What it means | What happens to the work |
+|---|---|---|
+| hand-back | the worker finished its stage | the next stage is derived from it; the session is kept unless it was retired. One that reports a refusal of the model counts as a refusal |
+| parked | the session waits for a gate | it is resumed with the decision |
+| retired | a limit, or the word of the operator or the planner, ended the session before it handed back | the stage goes on in a fresh session |
+| error, no hand-back, cancelled, reply cut at its length limit | the session broke off | the stage goes on. When the work caused it, the row counts an error, and the second in a row holds it for the operator by a `fault` ask |
+| refusal | the provider's safety filter or the model declined | the row passes over the whole model family until the operator vouches for the work |
+| empty turns | the model answered nothing, twice | the binding is passed over for this stage |
+| rate limited, billing | the provider refused the call | the provider is left alone for a while ([Provider cool-downs](#provider-cool-downs)) |
+| unavailable, resume failed, not started | the infrastructure failed, or the run was stopping | nothing is charged, and the stage goes on at a later pass |
+
+An error the provider or the runner caused does not count against the row. The same binding is tried again, and once it has failed twice in a row it is passed over for the stage. When no binding is left, the row is held and the operator is asked. The harness's own failures are counted apart and end the same way.
+
+The text the harness keeps of a session that did not hand back passes the secret gate where the target owner gates secrets.
+
+*In the code:* `runtime/ending.py` (`Ending`, `cause_of`, `kept_text`), `coordinator/stages.py` (`_charges`, `_uncharged`, `_errored`, `_pass_on`), `coordinator/chain.py` (`passed_over`).
+
+## Limiters
+
+When the harness ends a session, the *limiter* names the limit that did. If a second limit cuts the wrap-up turn, the first is kept. The defaults stand in brackets.
+
+| Limiter | What was reached | Cause |
+|---|---|---|
+| `retire_line` | the context line | harness |
+| `context_ceiling` | the context ceiling | harness |
+| `turn_cap` | the number of turns | harness |
+| `turn_timeout` | silence for `turn_timeout_seconds` (1800), or a wrap-up turn past its time | harness |
+| `wall_time` | the total time of a reviewer's or reporter's session | harness |
+| `tool_error_streak` | 6 broken tool results in a row | harness |
+| `tool_budget` | the number of tool calls | work |
+| `refusal_streak` | 6 refused results in a row | work |
+| `magi_idle` | no call to a harness tool for `magi_idle_cancel_seconds` (300) | work |
+| `poll_timeout` | only polling or sleeping for 600 seconds | work |
+| `stall` | the last 25 calls recorded nothing new, and half or more only polled or repeated | work |
+| `drain` | the time a run gives its sessions as it ends | harness, or operator when he stopped or finished the run |
+| `roe_grace` | the grace after the rules of engagement closed the window | operator |
+| `operator` | the operator's stop, cancel, hold, set-aside or close | operator |
+| `restart` | the coordinator died while the session ran | harness |
+
+The work is charged only for limits the model reached by its own conduct. A limit that comes from the harness's sizes and clocks is not the row's fault.
+
+*In the code:* `runtime/ending.py` (`Limiter`, `LIMIT_CAUSE`), `runtime/control.py` (`WorkerControl.cut`), `coordinator/reconcile.py`.
+
+## Pod work
+
+Jobs and terminal sessions that a handler starts in the pod outlive its session. The row's next handler session takes over those that still run, before its first prompt, and is told what it now owns.
+
+They are ended when the row gives them up: when it is closed with a verdict, when the operator cancels it, or when the rules-of-engagement window cut its session. A row that is only held or set aside keeps them. A stop of the run and close-out end the pod work of every row, and the start of a run ends what no row keeps any more.
+
+Ending a job may fail. The coordinator tries again at each pass, ten times, and then every half hour. The listener ports of a closed or cancelled row go back to the pool only once nothing of its pod work is left. One case stays open: a process that detached from its job is not seen, so it can still listen on a port that has been given back.
+
+*In the code:* `coordinator/reconcile.py` (`given_up`), `coordinator/loop.py` (`Coordinator.reap_left`, `reap_start`), `exec/service.py` (`take_over`), `state/listeners.py`.
+
+## The chain walk
+
+A role's chain is its `binding` followed by its `fallback` list. A handler, a scout or a helper can also name another chain for a class of stage, under `by_class`: a revise stage is of class `review`, a CVE stage of class `cve`, a stage with a recon or the OSINT skill of class `recon`, any other `exploit`. The planner, the reviewers and the reporter have one chain for all they do. On a repository and its surfaces every stage is of class `audit` once the role has a chain for it. An engagement that sets a role's `binding` or `fallback` for itself drops that role's `by_class`: its own chain then serves every class.
+
+A pick takes the first binding of the chain that can be used. It leaves out those this work has passed over, those a conformance check has taken out ([Binding health](#binding-health)), those that lack something the role needs (a screen helper needs images), and, for a review, the authors' families. Bindings whose provider is cooling down are left out too, unless no other remains.
+
+What makes the work move on differs by role:
+
+- **A handler** gets one session per start, and its next start reads from the ledger what to pass over. A refusal rules out the model family for the row, empty turns rule out the binding for the stage, and a provider's or runner's error does so only after its retries.
+- **A helper** moves on when its binding stopped it: a refusal, empty turns or billing. **A scout** moves on also after an error that was not its own doing.
+- **A reviewer** and **the reporter** move on when the session did not finish the job, and a turn of **the planner** when it gave no answer. A review of drafts does not move on for the rest once some verdicts stand: the drafts left over stay owed. Each of the three has two sessions at most for one walk of its chain. A review that the operator then opens to the author's family walks again.
+
+A move is written to the ledger as a `hop`, of kind `fallback`, `stuck-escalation`, `retired` (a session was retired, and a fresh one goes on) or `rate-limited` (a handler's session ended so).
+
+*In the code:* `coordinator/chain.py` (`ChainWalk`, `ended`, `passed_over`), `coordinator/policy.py` (`pick_binding`, `row_stage_class`, `refused_bindings`), `coordinator/capacity.py` (`Capacity`).
+
+## Stuck escalation
+
+A handler role can name a second list, `stuck_escalation`, usually of stronger models. A row looks stuck after a hand-back, or a retirement the work caused, when one of three things holds: two hand-backs or retirements in a row brought no new evidence, one of its open facets is one attempt short of its cap, or the row has used 60% of its attempts without a finding.
+
+The next start of a stuck row that picks a binding takes the first usable one of that list. A row escalates at most twice over its whole life. If no binding of the list is usable just then, the row runs on its ordinary chain and the escalation stays owed. Stages that say nothing about the row's coverage, such as a revise stage, never mark it stuck, and neither does a session that ran on a binding of that list.
+
+*In the code:* `coordinator/policy.py` (`stuck_reason`, `escalation`), `coordinator/stages.py` (`_weigh_stuck`), `coordinator/memory.py` (`TargetMemory.progressed`).
+
+## Provider cool-downs
+
+When a provider or a runner fails, its bindings are left out of the picks for a while:
+
+| Cause | What cools | For how long |
+|---|---|---|
+| billing: the account's spend, credit or login was refused | every binding of the provider | six hours |
+| rate limit | every binding of the provider, or only those of the model where the provider limits each model apart | the wait the provider names, seven days at most; an hour for a spent allowance of one model that names none; else ten minutes |
+| outage: the provider is down or overloaded | every binding of the provider | two minutes |
+| the runner is unavailable | every binding on the runner | one minute |
+
+A cool-down starts when a session ends for that cause. An error text the harness does not recognise starts none. A second failure can lengthen a cool-down and never shortens it. Those of providers and models are saved with the runner, so `magi web` and a later run honour them. The System page and `magi runtime cooldowns` list them, and the operator can end one from either, during a run too.
+
+*In the code:* `runtime/ending.py` (`provider_cause`), `coordinator/capacity.py` (`Capacity.provider_failed`), `runtime/health.py`, `runtime/provider_errors.py`, `commands/host.py` (`_end_cooldown`).
+
+## Binding health
+
+`magi runtime conform` checks that each binding behaves as the harness needs, and its results stay with the runner. They decide whether a binding is picked:
+
+| State | Meaning | Picked |
+|---|---|---|
+| ok | the last check passed | yes |
+| stale | it passed, before the runner's last update | yes, with a notice |
+| not run | the runner has no result for it | yes, with a notice |
+| failed once | the last check failed | only as a role's first binding |
+| failed | two checks in a row failed, or the operator acknowledged a failure | no |
+| unreadable | the runner's record cannot be read | no, for every binding of that runner |
+
+The coordinator checks a failed binding again by itself when a pick would have wanted it: after half an hour, twice as long after each further failure, six hours at most. This smaller check covers three things: that a session opens, that a turn ends, and that `pi`'s own tools are refused. One pass makes the binding usable again.
+
+*In the code:* `runtime/health.py` (`Health`, `skipped`, `HEAL_FACETS`), `runtime/conform.py`, `coordinator/capacity.py` (the heal probe).
+
+## The planner's session
+
+The planner has one conversation per engagement, taken up again for each turn. Only one turn runs at a time, whether the coordinator or a `magi turns` process runs it. The newest `planner.turn` record says how far into the ledger the planner has read and which session to resume, so a restart needs nothing else.
+
+A turn starts for one of two reasons. The operator wrote in the planner's thread, or the ledger gained a record that calls for a decision, such as a hand-back, a hold, a handler's question or a scout's result. The planner's own records start none, nor does the hand-back of a stage aside. A gate left to the operator, or a new access, starts none while what the plan rests on is as the last turn read it. While the rules of engagement or the spend hold the run, only messages start a turn.
+
+The turn's prompt gives the planner the records it has not read and what changed on the rows they name. A fresh session is first given the brief, up to 4,000 characters and with the call that reads the rest, a picture of the run, the open facets, the standing orders, and the picture its predecessor wrote with the `picture` tool.
+
+A turn has two bindings at most, 600 seconds for all of it, and one budget of tool calls. A turn opens a fresh session when the last one ended at its context line or was lost, when it runs on another binding than the last, and when the operator has reset the picture. A session that fails makes the turn try the next binding. A turn no binding answers is recorded without an answer, and the next reason starts another. If the turn breaks on an error of the harness, or the ledger refuses its record, the planner takes no further turn in this run, which goes on without it.
+
+`coordinator.planner_session` says how much of this is on:
+
+| Value | Effect |
+|---|---|
+| `off` | no turn runs; the value when unset and the planner role has no binding |
+| `shadow` | the planner reads and answers, and its directives are journaled but change nothing |
+| `direct` | the directives listed in `coordinator.planner_directs` take effect; the value when unset otherwise |
+
+By default that list leaves out `open_surface`, `retire` and `promote`. A turn that runs outside a run has no directives at all. In `supervised` mode what changes the plan of a row or ends a session's turn becomes a card the operator approves or refuses: `order`, `stage` unless it keeps the stage, `open_surface`, `interrupt`, `wrap_up`, `retire` and `promote`.
+
+*In the code:* `coordinator/turns.py` (`turn`, `pending`), `coordinator/planner.py` (`LlmPlanner`, `Outside`), `coordinator/directives.py`, `state/wakes.py` (`WAKES`), `config/schema.py` (`planner_session`), `config/defaults.py` (`planner_directs`).
+
+## Steers
+
+A steer is a short instruction to the session that works a row. The operator, the planner, the coordinator or the harness writes it to the ledger, for one row and the rows made under it; the operator's may also address every row (`*`).
+
+Each session keeps its place in the ledger and reads a steer when it passes it. A running session gets it with the result of the next tool it calls; a session that starts or resumes finds it in its first message. An urgent one, such as an interruption, ends the running turn and becomes the next prompt. A steer counts as read once the text that carried it has reached the model, so it may be delivered twice, but it is not lost.
+
+A steer belongs to the stage during which it was written. If that stage ends before anyone read it, the planner's and the harness's lapse, while the operator's and the coordinator's are carried to the next stage. The operator's word ranks first: the text names his steer as authoritative, and the planner's is shown apart from it.
+
+An unread steer that is not the planner's keeps an open row from closing. No steer releases a held row or reopens a closed one.
+
+What other rows record can reach a session the same way ([`tracks.md`](tracks.md#shared-intel)), and so can a review ([`reviews.md`](reviews.md#revise-stage)).
+
+*In the code:* `state/steers.py` (`LAPSING`, `cursor`), `coordinator/inbox.py` (`SessionInbox`), `state/inbox.py`, `coordinator/live_commands.py`, `state/fold/control.py` (what a planner's steer may address), `mcp/results.py`.
+
+*Read next:* [`stages.md`](stages.md), [`worker-tools.md`](worker-tools.md), [`gates.md`](gates.md).

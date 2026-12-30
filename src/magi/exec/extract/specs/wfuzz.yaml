@@ -1,0 +1,91 @@
+names: [wfuzz]
+options:
+  "-u": {kind: host}
+  # `address:port:type`
+  "-p": {kind: host, forms: [field], fields: {"": [0]}}
+  "--ip": {kind: host}
+  "--oF": {kind: file, role: written}
+  "--dump-recipe": {kind: file, role: written}
+  "-d": {kind: sent}
+  "-H": {kind: sent}
+  "-b": {kind: sent}
+  "--recipe": {kind: file, role: config}
+  "-w": {kind: wordlist, keyword: {re: 'FUZ\d*Z'}}
+  "-z": {kind: wordlist}
+  "--zP": {kind: wordlist}
+  "--zD": {kind: wordlist}
+  # the others that take a value (ui/console/clparser.py): one unlisted would leave its value to be read as the URL
+  "-D": {kind: setting}
+  "-R": {kind: setting}
+  "-V": {kind: setting}
+  "-X": {kind: setting}
+  "-e": {kind: setting}
+  "-f": {kind: setting}
+  "-m": {kind: setting}
+  "-o": {kind: setting}
+  "-r": {kind: setting}
+  "-s": {kind: setting}
+  "-t": {kind: setting}
+  "--basic": {kind: setting}
+  "--conn-delay": {kind: setting}
+  "--digest": {kind: setting}
+  "--ee": {kind: setting}
+  "--efield": {kind: setting}
+  "--field": {kind: setting}
+  "--filter": {kind: setting}
+  "--hc": {kind: setting}
+  "--hh": {kind: setting}
+  "--hl": {kind: setting}
+  "--hs": {kind: setting}
+  "--hw": {kind: setting}
+  "--ntlm": {kind: setting}
+  "--prefilter": {kind: setting}
+  "--req-delay": {kind: setting}
+  "--sc": {kind: setting}
+  "--script": {kind: setting}
+  "--script-args": {kind: setting}
+  "--script-help": {kind: setting}
+  "--sh": {kind: setting}
+  "--sl": {kind: setting}
+  "--slice": {kind: setting}
+  "--ss": {kind: setting}
+  "--sw": {kind: setting}
+  "--zE": {kind: setting}
+operands:
+  # `http://` goes before a word with no scheme, but one that starts with the placeholder: the list holds the URLs
+  - {kind: url, forms: [bare], repeat: true, matches: {re: "(?!FUZ\\d*Z(?:[:/?#]|$)).*"}}
+stdin: list
+examples:
+  - line: "wfuzz -w w.txt -H 'Host:x.evil.io' http://10.0.0.1/"
+    contacts: ["10.0.0.1"]
+    mentions: [x.evil.io]
+  - line: "wfuzz -d evil.io -b evil.io -H 'Origin: evil.io' --oF evil.io --dump-recipe evil.io http://10.0.0.1/"
+    contacts: ["10.0.0.1"]
+    mentions: [evil.io]
+  - line: "wfuzz -z range,1-9 -p proxybox:8080:HTTP --ip web02:80 -u web01/FUZZ"
+    contacts: [proxybox, web01, web02]
+  - line: "cat subs.txt | wfuzz -z stdin http://FUZZ.target.test/"
+    files: {all: [subs.txt]}
+    runs: [cat, wfuzz]
+  - line: "wfuzz -c -X POST --hc 404 -f out,raw -w paths.txt web01:8080/FUZZ"
+    contacts: [web01]
+    files: {}
+  - line: "wfuzz -w urls.txt FUZZ"
+    contacts: []
+    files: {auto: [urls.txt]}
+  - line: "wfuzz -w -- http://FUZZ/"
+    contacts: [fuzz]
+    files: {auto: ["--"]}
+    runs: [wfuzz]
+  - line: "wfuzz -w h.txt http://FUZZ/"
+    contacts: [fuzz]
+    files: {auto: [h.txt]}
+    runs: [wfuzz]
+  - line: "wfuzz -w paths.txt http://10.0.0.1/FUZZ"
+    contacts: ["10.0.0.1"]
+    files: {}
+    runs: [wfuzz]
+  - line: "wfuzz -z file,x -w h.txt -H 'Host: FUZZ' http://10.0.0.1/"
+    contacts: ["10.0.0.1"]
+    files: {auto: [h.txt]}
+    runs: [wfuzz]

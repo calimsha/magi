@@ -1,0 +1,17 @@
+names: [shuf]
+syntax: gnu
+options:
+  "-o": {kind: file, role: written}
+  "--output": {kind: file, role: written}
+examples:
+  - line: "shuf users.txt -o evil.io --output evil.io"
+    contacts: []
+    mentions: [evil.io]
+  - line: "shuf hosts.txt -o mixed.txt && nmap -iL mixed.txt"
+    contacts: []
+    files: {all: [mixed.txt], written: [mixed.txt]}
+    runs: [shuf, nmap]
+  - line: "shuf -n 5 users.txt"
+    contacts: []
+    files: {}
+    runs: [shuf]

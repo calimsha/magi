@@ -1,0 +1,35 @@
+names: [salt]
+# `salt <minions> cmd.run <command>` runs the command on the minions the master holds (the first operand is a glob of
+# minion ids); any other function is read the same way
+options:
+  "-c": {kind: setting}
+  "-t": {kind: setting}
+  "--config-dir": {kind: setting}
+  "--timeout": {kind: setting}
+  "--out": {kind: setting}
+  "--subset": {kind: setting}
+  "-b": {kind: setting}
+  "--batch-size": {kind: setting}
+  "-a": {kind: setting}
+  "--auth": {kind: setting}
+  "--username": {kind: setting}
+  "--password": {kind: setting}
+  "--return": {kind: setting}
+  "--out-file": {kind: setting}
+  "--log-file": {kind: setting}
+  "-l": {kind: setting}
+  "--log-level": {kind: setting}
+operands:
+  - {kind: text}
+  - {kind: text, matches: {re: "cmd\\.(run|shell|run_all|run_stdout)"}}
+  - {kind: line, where: remote, shell: sh, repeat: true}
+examples:
+  - line: "salt azvm cmd.run curl -s http://192.0.2.10/h"
+    contacts: ["192.0.2.10"]
+    runs: [salt]
+  - line: "salt -a pam --username ops --password x '*' cmd.run 'nc evilbox 80'"
+    contacts: [evilbox]
+    runs: [salt]
+  - line: "salt '*' cmd.run 'nc evilbox 80'"
+    contacts: [evilbox]
+    runs: [salt]

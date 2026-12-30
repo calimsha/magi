@@ -1,0 +1,54 @@
+names: [python, pypy]
+options:
+  "-c": {kind: program}
+  "-W": {kind: setting}
+  "-X": {kind: setting}
+  "-Q": {kind: setting}
+  "-m": {kind: text}
+  "--check-hash-based-pycs": {kind: setting}
+  "-B": null
+  "-E": null
+  "-I": null
+  "-O": null
+  "-P": null
+  "-S": null
+  "-b": null
+  "-i": null
+  "-q": null
+  "-s": null
+  "-u": null
+  "-v": null
+operands:
+  - {kind: file, role: run-program}
+  - {kind: text, repeat: true}
+variants:
+  - names: ["-m"]
+    operands:
+      - {kind: text, repeat: true}
+stdin: program
+examples:
+  # a module is a dotted name
+  - line: "python3 -m evil.io"
+    contacts: []
+    mentions: [evil.io]
+  - line: "python"
+    contacts: []
+    files: {}
+    runs: [python]
+  - line: "LOG=app.log python run.py"
+    contacts: []
+    files: {code: [run.py]}
+    runs: [python]
+  - line: "python3 -Bc 'import socket; socket.create_connection((\"192.0.2.10\", 80))'"
+    contacts: ["192.0.2.10"]
+    files: {}
+    runs: [python3]
+  - line: "python3 -m http.server 80"
+    files: {}
+    runs: [python3]
+  - line: "python3 x.py -c 'print(1)'"
+    files: {code: [x.py]}
+    runs: [python3]
+  - line: "python3 - < scan.py"
+    files: {code: [scan.py]}
+    runs: [python3]

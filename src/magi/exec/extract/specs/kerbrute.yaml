@@ -1,0 +1,50 @@
+names: [kerbrute, kerbrute_linux_amd64]
+pattern: {re: "kerbrute.*"}
+options: &options
+  "--dc": {kind: host}
+  "--delay": {kind: setting}
+  "--domain": {kind: setting}
+  "--hash-file": {kind: file, role: written}
+  "--output": {kind: file, role: written}
+  "--threads": {kind: setting}
+  "-d": {kind: setting}
+  "-o": {kind: file, role: written}
+  "-t": {kind: setting}
+operands:
+  - {kind: text, repeat: true}
+variants:
+  - names: [bruteforce, bruteuser, passwordspray]
+    options: *options
+    classes: [online-guesser]
+examples:
+  - line: "kerbrute --dc 10.0.0.1 --hash-file evil.io -o evil.io --output evil.io userenum users.txt"
+    contacts: ["10.0.0.1"]
+    mentions: [evil.io]
+  - line: "kerbrute bruteuser --dc 10.0.0.1 --hash-file evil.io -o evil.io --output evil.io users.txt svc"
+    contacts: ["10.0.0.1"]
+    mentions: [evil.io]
+  - line: "kerbrute userenum --dc 10.0.0.1 users.txt -o valid.txt"
+    contacts: ["10.0.0.1"]
+    files: {written: [valid.txt]}
+    runs: [kerbrute]
+  - line: "kerbrute passwordspray --dc 10.0.0.1 -o hits.txt users.txt Spring2026"
+    contacts: ["10.0.0.1"]
+    files: {written: [hits.txt]}
+    runs: [kerbrute]
+  - line: "kerbrute userenum --dc 10.0.0.1 users.txt"
+    contacts: ["10.0.0.1"]
+    files: {}
+    runs: [kerbrute]
+    classes: []
+  - line: "kerbrute bruteuser --dc 10.0.0.1 users.txt pass.txt"
+    contacts: ["10.0.0.1"]
+    files: {}
+    runs: [kerbrute]
+    classes: [online-guesser]
+  - line: "kerbrute_linux_amd64 -d corp.htb --dc 10.0.0.1 passwordspray users.txt Winter2026"
+    runs: [kerbrute_linux_amd64]
+    classes: [online-guesser]
+  - line: "kerbrute_linux_amd64 userenum --dc dc01 users.txt"
+    contacts: [dc01]
+  - line: "kerbrute passwordspray --dc dc01 users.txt 2026.1"
+    contacts: [dc01]

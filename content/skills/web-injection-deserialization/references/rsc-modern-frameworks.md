@@ -1,0 +1,28 @@
+# React Server Components / Server Actions — Flight Protocol Deserialization
+
+Applies to React 19 server-rendering frameworks (Next.js App Router, React Router RSC, Waku, Parcel/Vite RSC plugins, Redwood SDK, Expo server components): the browser and server exchange **Flight**-serialised data, and server functions ("Server Actions") decode client-supplied Flight payloads. A decoding flaw there is deserialization-class RCE reached by an ordinary HTTP POST, with no gadget library involved.
+
+**Gate and safety**: React2Shell is unauthenticated RCE with public exploits. In an engagement: establish exposure by **version and framework fingerprint first**; do not run exploit payloads against real targets without an approved gate naming the request and the marker; use a vendor/community detection that executes nothing, run it once, and prefer a patched-vs-vulnerable differential in a **lab copy** of the identified version. Never run a shell-spawning chain.
+
+## 1. React2Shell — CVE-2025-55182 (and Next.js CVE-2025-66478)
+
+- **What**: unauthenticated RCE (CVSS 10.0) from unsafe handling of payloads sent to React Server Function endpoints; **an app is exposed even if it implements no Server Function endpoints** as long as it supports React Server Components. Reached by a crafted HTTP request that React's server-side decoder deserialises.
+- **Affected**: `react-server-dom-webpack`, `react-server-dom-parcel`, `react-server-dom-turbopack` at **19.0, 19.1.0, 19.1.1, 19.2.0**. Fixed in **19.0.1, 19.1.2, 19.2.1**. Affected frameworks include `next`, `react-router` (unstable RSC APIs), `waku`, `@parcel/rsc`, `@vitejs/plugin-rsc`, `rwsdk`.
+- **Next.js**: App Router apps on 15.x, 16.x, and 14.3.0-canary.77+ are exposed (13.x, 14.x stable, Pages Router apps and the Edge Runtime are not). First patched releases: 15.0.5, 15.1.9, 15.2.6, 15.3.6, 15.4.8, 15.5.7, 16.0.7; the follow-on advisories below have later cumulative releases per line (for example 14.2.35, 15.5.10, 16.0.11, 16.1.5). Read the current Next.js advisory for the line you are on instead of trusting this list.
+- **Follow-on advisories in the same component** (check each against the version): CVE-2025-55184 and CVE-2025-67779 (DoS, high), CVE-2025-55183 (source-code exposure, medium), CVE-2026-23864 (DoS, high). Handle DoS-class ones as version checks, not tests.
+- **Fingerprint (no payload)**: `X-Powered-By: Next.js`, `/_next/static/` assets, HTML containing `self.__next_f.push(` (Flight stream), App Router routes returning `Content-Type: text/x-component` for `RSC: 1` requests (`framework-cache.md` in `web-injection-http`), POSTs carrying a `Next-Action` header (server action id), and the exact `next`/`react` versions from `package.json`/SBOM/lockfile if you have source or from `/_next/` build artefacts. Hand the pinned version to `cve-research` as `component=next@<ver>` or `component=react-server-dom-webpack@<ver>`.
+- **Detection ladder**: (1) version evidence maps to an affected range → report as *potentially vulnerable by version*; (2) a published non-executing check (community nuclei template or vendor scanner that sends a malformed Flight body and distinguishes the patched decoder from the vulnerable one by response behaviour) — read its request before running and run it once, gated for production; (3) a lab replica of the same version for the exploit-level proof if the engagement needs one. A WAF block of the check is not evidence of a patched app (hosting-provider mitigations are not a fix).
+- **Hand-off after confirmed RCE**: host in scope → `skill_ref('internal-methodology', 'c2-shells')`; container → `skill_ref('containers-methodology', 'docker-fingerprint')`; secrets in the environment or build output are credentials for the provider that issued them (`skill_ref('cloud-aws-methodology', 'compute-ec2-access')` / `skill_ref('cloud-azure-methodology', 'compute-vms')` / `skill_ref('cloud-gcp-methodology', 'compute-engine')`), recorded per the engagement's credential rules, not used here.
+
+## 2. Testing RSC/Server Actions that are *not* React2Shell
+
+1. **Action inventory**: grep client bundles and HTML for action ids (`$ACTION_ID_<hash>` form fields, `Next-Action` header values, `createServerReference("<id>")`). Every action is a public POST endpoint regardless of whether the UI shows it.
+2. **Authorization per action**: call each id with no session, a low-privilege session and another user's object ids (`skill_ref('web-authz', 'access-control')`). "Hidden" UI is not an access control.
+3. **Closure variables**: actions bound to server-side variables are encrypted/signed in the page; tampering and replay across builds/users is the check, using your own two accounts.
+4. **CSRF/origin handling**: actions rely on origin/host comparison; test cross-origin `POST` with `Origin`/`Host` variants on a fixture action (`skill_ref('web-session', 'csrf-puzzling')`).
+5. **Information exposure**: source-code or environment disclosure through server-action error responses, source maps and flight payloads (CVE-2025-55183 is of this class); record only what the finding needs.
+6. **Cache/response differentials**: representation selectors (`RSC`, `_rsc`, `Next-Router-*`) are `skill_ref('web-injection-http', 'framework-cache')`.
+
+## 3. Completion
+
+Record: framework and exact package versions, whether the app uses RSC/App Router, which detection tier established exposure (version, non-executing check, lab), the exploit-level actions *not* taken without a gate, the action inventory with authz results, and remediation (upgrade `react-server-dom-*` and the framework to the fixed lines, treat WAF rules as temporary, rotate secrets if exploitation is suspected, audit action authorization).

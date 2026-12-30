@@ -1,0 +1,157 @@
+names: [find]
+syntax: words
+options:
+  "-exec": {kind: argv, where: here}
+  "-execdir": {kind: argv, where: here}
+  "-ok": {kind: argv, where: here}
+  "-okdir": {kind: argv, where: here}
+  "-delete": null
+  "--": null
+  "-H": null
+  "-L": null
+  "-P": null
+  "-O1": null
+  "-O2": null
+  "-O3": null
+  "-a": null
+  "-and": null
+  "-daystart": null
+  "-depth": null
+  "-empty": null
+  "-executable": null
+  "-follow": null
+  "-ignore_readdir_race": null
+  "-ls": null
+  "-mount": null
+  "-nogroup": null
+  "-noleaf": null
+  "-not": null
+  "-nouser": null
+  "-nowarn": null
+  "-o": null
+  "-or": null
+  "-print": null
+  "-print0": null
+  "-prune": null
+  "-quit": null
+  "-readable": null
+  "-true": null
+  "-writable": null
+  "-xdev": null
+  "-D": {kind: text}
+  "-amin": {kind: text}
+  "-anewer": {kind: text}
+  "-atime": {kind: text}
+  "-cmin": {kind: text}
+  "-cnewer": {kind: text}
+  "-context": {kind: text}
+  "-ctime": {kind: text}
+  "-files0-from": {kind: text}
+  "-fls": {kind: file, role: written}
+  "-fprint": {kind: file, role: written}
+  "-fprint0": {kind: file, role: written}
+  "-fprintf": {kind: text, repeat: true}
+  "-fstype": {kind: text}
+  "-gid": {kind: text}
+  "-group": {kind: text}
+  "-ilname": {kind: text}
+  "-iname": {kind: text}
+  "-inum": {kind: text}
+  "-ipath": {kind: text}
+  "-iregex": {kind: text}
+  "-iwholename": {kind: text}
+  "-links": {kind: text}
+  "-lname": {kind: text}
+  "-maxdepth": {kind: text}
+  "-mindepth": {kind: text}
+  "-mmin": {kind: text}
+  "-mtime": {kind: text}
+  "-name": {kind: text}
+  "-newer": {kind: text}
+  "-neweraa": {kind: text}
+  "-neweraB": {kind: text}
+  "-newerac": {kind: text}
+  "-neweram": {kind: text}
+  "-newerat": {kind: text}
+  "-newerBa": {kind: text}
+  "-newerBB": {kind: text}
+  "-newerBc": {kind: text}
+  "-newerBm": {kind: text}
+  "-newerBt": {kind: text}
+  "-newerca": {kind: text}
+  "-newercB": {kind: text}
+  "-newercc": {kind: text}
+  "-newercm": {kind: text}
+  "-newerct": {kind: text}
+  "-newerma": {kind: text}
+  "-newermB": {kind: text}
+  "-newermc": {kind: text}
+  "-newermm": {kind: text}
+  "-newermt": {kind: text}
+  "-path": {kind: text}
+  "-perm": {kind: text}
+  "-printf": {kind: text}
+  "-regex": {kind: text}
+  "-regextype": {kind: text}
+  "-samefile": {kind: text}
+  "-size": {kind: text}
+  "-type": {kind: text}
+  "-uid": {kind: text}
+  "-used": {kind: text}
+  "-user": {kind: text}
+  "-wholename": {kind: text}
+  "-xtype": {kind: text}
+operands:
+  - {kind: path, repeat: true, matches: {re: "[^(),!].*", dotall: true}}
+# what an action or a format prints is no path it walks; -files0-from reads the paths to walk from a file
+classes:
+  - class: printer
+    when: {none: ["-exec", "-execdir", "-ok", "-okdir", "-fprint", "-fprint0", "-fprintf", "-fls", "-delete"]}
+  - {class: lister, when: {none: ["-exec", "-execdir", "-files0-from", "-ls", "-ok", "-okdir", "-printf"]}}
+  - fan-out
+  - {class: deleter, when: {given: ["-delete"]}}
+  - {class: elsewhere, when: {given: ["-execdir", "-files0-from", "-okdir"]}}
+  - {class: by-date, when: {given: [
+      "-amin", "-anewer", "-atime", "-cmin", "-cnewer", "-ctime", "-mmin", "-mtime", "-newer", "-neweraa", "-neweraB",
+      "-newerac", "-neweram", "-newerat", "-newerBa", "-newerBB", "-newerBc", "-newerBm", "-newerBt", "-newerca",
+      "-newercB", "-newercc", "-newercm", "-newerct", "-newerma", "-newermB", "-newermc", "-newermm", "-newermt",
+      "-used"]}}
+examples:
+  - line: "find /workspace -maxdepth 0 -execdir rm -f x \\;"
+    runs: [find, rm]
+    classes: [fan-out, deleter, elsewhere]
+  - line: "find /workspace/x -name 'mtime-report*' -delete"
+    classes: [lister, fan-out, deleter]
+  - line: "find . -name '*.log' -exec nc -zv dbhost 80 \\;"
+    contacts: [dbhost]
+    files: {}
+    runs: [find, nc]
+    classes: [fan-out, remote-shell]
+  - line: "find / -type f -executable -exec nc -zv dbhost 80 \\;"
+    contacts: [dbhost]
+    files: {}
+    runs: [find, nc]
+  - line: "find /tmp -exec true \\; -exec nc -zv dbhost 80 \\;"
+    contacts: [dbhost]
+    files: {}
+    runs: [find, nc, "true"]
+  - line: "find /tmp -exec bash a.sh {} + -exec python3 b.py {} \\;"
+    contacts: []
+    files: {code: [b.py], shell: [a.sh]}
+    runs: [find, python3, bash]
+  - line: "find /workspace/x ! -newermt 2026-01-01 -exec true \\; -delete"
+    contacts: []
+    files: {}
+    classes: [fan-out, deleter, by-date]
+  - line: "find /workspace/x -name '*.key' -fprint keys.txt -fprint0 keys.0"
+    contacts: []
+    files: {written: [keys.txt, keys.0]}
+    classes: [lister, fan-out]
+  - line: "find -- /workspace/x -delete"
+    contacts: []
+    files: {}
+    classes: [lister, fan-out, deleter]
+  - line: "find /workspace/x -name -delete"
+    contacts: []
+    files: {}
+    classes: [printer, lister, fan-out]

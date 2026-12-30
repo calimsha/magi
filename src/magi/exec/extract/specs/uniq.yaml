@@ -1,0 +1,31 @@
+names: [uniq]
+syntax: gnu
+options:
+  "-f": {kind: text}
+  "--skip-fields": {kind: text}
+  "-s": {kind: text}
+  "--skip-chars": {kind: text}
+  "-w": {kind: text}
+  "--check-chars": {kind: text}
+operands:
+  - {kind: file, role: data}
+  - {kind: file, role: written}
+classes:
+  - printer
+  - filter
+  - pass-through
+examples:
+  - line: "uniq in out"
+    contacts: []
+    files: {written: [out]}
+    runs: [uniq]
+  - line: "uniq -f 1 evil.io"
+    contacts: []
+    mentions: [evil.io]
+  - line: "uniq in evil.io"
+    contacts: [evil.io]
+    files: {written: [evil.io]}
+  - line: "sort hosts.txt | uniq"
+    contacts: []
+    files: {}
+    runs: [sort, uniq]

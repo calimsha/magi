@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="660" viewBox="0 0 880 660" role="img" aria-labelledby="t d">
+<title id="t">How a change is recorded</title>
+<desc id="d">Every change of the shared state goes through one way in: its shape, who records it, the rules of its kind and, for a client, a look for secrets. The new state is computed and checked, then event and state are stored together. The log can be replayed and compared with the state.</desc>
+<style>text{font:15px -apple-system,"Segoe UI","Noto Sans",Roboto,Ubuntu,Arial,sans-serif}.h{font-weight:600}.H{font-weight:700;font-size:17px}.s{font-size:13.5px}.a{fill:none;stroke-width:1.7}.bg{fill:#ffffff;stroke:#d8dee4}.panel{fill:#f6f8fa}.box{fill:#ffffff;stroke:#c3ccd6}.sep{stroke:#c3ccd6}text{fill:#16202c}.m{fill:#51606f}.t-grey{fill:#6b7a89}.b-grey{stroke:#6b7a89}.w-grey{fill:#6b7a89;fill-opacity:.1}.t-blue{fill:#0b62a8}.b-blue{stroke:#0b62a8}.w-blue{fill:#0b62a8;fill-opacity:.1}.t-green{fill:#0b6e4f}.b-green{stroke:#0b6e4f}.w-green{fill:#0b6e4f;fill-opacity:.1}.t-amber{fill:#8a5300}.b-amber{stroke:#8a5300}.w-amber{fill:#8a5300;fill-opacity:.1}.t-red{fill:#b3261e}.b-red{stroke:#b3261e}.w-red{fill:#b3261e;fill-opacity:.1}.t-violet{fill:#6a3fc0}.b-violet{stroke:#6a3fc0}.w-violet{fill:#6a3fc0;fill-opacity:.1}.t-pink{fill:#a82a6a}.b-pink{stroke:#a82a6a}.w-pink{fill:#a82a6a;fill-opacity:.1}@media (prefers-color-scheme:dark){.bg{fill:#0d1117;stroke:#2b3440}.panel{fill:#151b24}.box{fill:#1d2632;stroke:#3f4c5c}.sep{stroke:#3f4c5c}text{fill:#e6edf3}.m{fill:#9dabb9}.t-grey{fill:#8796a6}.b-grey{stroke:#8796a6}.w-grey{fill:#8796a6;fill-opacity:.1}.t-blue{fill:#5cb3f5}.b-blue{stroke:#5cb3f5}.w-blue{fill:#5cb3f5;fill-opacity:.1}.t-green{fill:#3fd09c}.b-green{stroke:#3fd09c}.w-green{fill:#3fd09c;fill-opacity:.1}.t-amber{fill:#f5b83d}.b-amber{stroke:#f5b83d}.w-amber{fill:#f5b83d;fill-opacity:.1}.t-red{fill:#ff8b80}.b-red{stroke:#ff8b80}.w-red{fill:#ff8b80;fill-opacity:.1}.t-violet{fill:#b294f7}.b-violet{stroke:#b294f7}.w-violet{fill:#b294f7;fill-opacity:.1}.t-pink{fill:#f285b9}.b-pink{stroke:#f285b9}.w-pink{fill:#f285b9;fill-opacity:.1}}</style>
+<defs><marker id="green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="t-green"/></marker><marker id="grey" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="t-grey"/></marker></defs>
+<rect x="0.5" y="0.5" width="879" height="659" rx="12" class="bg"/>
+<rect x="30" y="28" width="190" height="60" rx="8" class="box" stroke-width="1.2"/>
+<path d="M125 88L125 123" class="a b-grey" marker-end="url(#grey)"/>
+<rect x="240" y="28" width="190" height="60" rx="8" class="box" stroke-width="1.2"/>
+<path d="M335 88L335 123" class="a b-grey" marker-end="url(#grey)"/>
+<rect x="450" y="28" width="190" height="60" rx="8" class="box" stroke-width="1.2"/>
+<path d="M545 88L545 123" class="a b-grey" marker-end="url(#grey)"/>
+<rect x="660" y="28" width="190" height="60" rx="8" class="box" stroke-width="1.2"/>
+<path d="M755 88L755 123" class="a b-grey" marker-end="url(#grey)"/>
+<rect x="30" y="126" width="820" height="190" rx="11" class="panel b-blue" stroke-width="2"/>
+<rect x="50" y="172" width="148" height="84" rx="8" class="box" stroke-width="1.2"/>
+<rect x="208" y="172" width="148" height="84" rx="8" class="box" stroke-width="1.2"/>
+<path d="M198 214L206 214" class="a b-grey" marker-end="url(#grey)"/>
+<rect x="366" y="172" width="148" height="84" rx="8" class="box" stroke-width="1.2"/>
+<path d="M356 214L364 214" class="a b-grey" marker-end="url(#grey)"/>
+<rect x="524" y="172" width="148" height="84" rx="8" class="box" stroke-width="1.2"/>
+<path d="M514 214L522 214" class="a b-grey" marker-end="url(#grey)"/>
+<rect x="682" y="172" width="148" height="84" rx="8" class="box" stroke-width="1.2"/>
+<path d="M672 214L680 214" class="a b-grey" marker-end="url(#grey)"/>
+<path d="M440 316L440 351" class="a b-green" marker-end="url(#green)"/>
+<rect x="30" y="354" width="820" height="140" rx="11" class="panel b-green" stroke-width="2"/>
+<rect x="50" y="400" width="380" height="72" rx="8" class="box" stroke-width="1.2"/>
+<rect x="450" y="400" width="380" height="72" rx="8" class="box" stroke-width="1.2"/>
+<path d="M640 494L640 531" class="a b-grey" marker-end="url(#grey)"/>
+<path d="M240 494L240 531" class="a b-grey" marker-end="url(#grey)"/>
+<rect x="50" y="534" width="380" height="98" rx="8" class="box" stroke-width="1.2"/>
+<rect x="450" y="534" width="380" height="98" rx="8" class="box" stroke-width="1.2"/>
+<text x="125" y="54" class="h" text-anchor="middle">Workers</text>
+<text x="125" y="73" class="m s" text-anchor="middle">typed tools only</text>
+<text x="335" y="54" class="h" text-anchor="middle">Coordinator</text>
+<text x="335" y="73" class="m s" text-anchor="middle">starts, ends, results</text>
+<text x="545" y="54" class="h" text-anchor="middle">Planner</text>
+<text x="545" y="73" class="m s" text-anchor="middle">directives</text>
+<text x="755" y="54" class="h" text-anchor="middle">You</text>
+<text x="755" y="73" class="m s" text-anchor="middle">decisions, orders</text>
+<text x="48" y="155" class="H">One way in</text>
+<text x="832" y="155" class="m s" text-anchor="end">for everybody</text>
+<text x="124" y="201" class="h" text-anchor="middle">Its shape</text>
+<text x="124" y="220" class="m s" text-anchor="middle">a known kind,</text>
+<text x="124" y="238" class="m s" text-anchor="middle">the right fields</text>
+<text x="282" y="201" class="h" text-anchor="middle">Who records it</text>
+<text x="282" y="220" class="m s" text-anchor="middle">each kind names</text>
+<text x="282" y="238" class="m s" text-anchor="middle">who may</text>
+<text x="440" y="201" class="h" text-anchor="middle">Its own rules</text>
+<text x="440" y="220" class="m s" text-anchor="middle">and for a client a</text>
+<text x="440" y="238" class="m s" text-anchor="middle">look for secrets</text>
+<text x="598" y="201" class="h" text-anchor="middle">The new state</text>
+<text x="598" y="220" class="m s" text-anchor="middle">computed from</text>
+<text x="598" y="238" class="m s" text-anchor="middle">the event</text>
+<text x="756" y="201" class="h" text-anchor="middle">Does it hold?</text>
+<text x="756" y="220" class="m s" text-anchor="middle">a check of every</text>
+<text x="756" y="238" class="m s" text-anchor="middle">row it changed</text>
+<text x="52" y="292" class="t-red">No to any of them: nothing is recorded, and the caller is told why.</text>
+<text x="452" y="338" class="t-green s">stored in one step</text>
+<text x="48" y="383" class="H">magi.db</text>
+<text x="832" y="383" class="m s" text-anchor="end">one file for each engagement</text>
+<text x="240" y="432" class="h" text-anchor="middle">Log of events</text>
+<text x="240" y="451" class="m s" text-anchor="middle">only ever added to: the truth</text>
+<text x="640" y="432" class="h" text-anchor="middle">Snapshot</text>
+<text x="640" y="451" class="m s" text-anchor="middle">the present state, computed from the log</text>
+<text x="240" y="570" class="h" text-anchor="middle">magi state verify</text>
+<text x="240" y="589" class="m s" text-anchor="middle">plays the whole log again and compares:</text>
+<text x="240" y="607" class="m s" text-anchor="middle">a state changed behind its back shows</text>
+<text x="640" y="570" class="h" text-anchor="middle">Read by everybody</text>
+<text x="640" y="589" class="m s" text-anchor="middle">the coordinator, the sessions, the web</text>
+<text x="640" y="607" class="m s" text-anchor="middle">and the documents</text>
+</svg>

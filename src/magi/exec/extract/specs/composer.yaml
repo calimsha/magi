@@ -1,0 +1,14 @@
+names: [composer]
+variants:
+  - {names: [create-project, require, install, update], classes: [installer]}
+examples:
+  - line: "composer create-project --repository-url=https://repo.target.test kestrel/app"
+    contacts: [repo.target.test]
+    files: {}
+    runs: [composer]
+    classes: [installer]
+  - line: "composer show kestrel/app"
+    contacts: []
+    files: {}
+    runs: [composer]
+    classes: []

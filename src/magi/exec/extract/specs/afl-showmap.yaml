@@ -1,0 +1,35 @@
+names: [afl-showmap]
+options:
+  "-o": {kind: file, role: written}
+  "-H": &value {kind: setting}
+  "-I": *value
+  "-f": *value
+  "-i": *value
+  "-m": *value
+  "-t": *value
+  "-A": null
+  "-C": null
+  "-O": null
+  "-Q": null
+  "-U": null
+  "-W": null
+  "-X": null
+  "-Y": null
+  "-Z": null
+  "-b": null
+  "-c": null
+  "-e": null
+  "-h": null
+  "-q": null
+  "-r": null
+  "-s": null
+operands:
+  - {kind: argv, where: here}
+examples:
+  - line: "afl-showmap -C -i seeds -o map.txt -- ./nc evilbox 80"
+    contacts: [evilbox]
+    files: {exec: [./nc], written: [map.txt]}
+    runs: [afl-showmap, nc]
+  - line: "afl-showmap -o evil.io"
+    contacts: []
+    mentions: [evil.io]

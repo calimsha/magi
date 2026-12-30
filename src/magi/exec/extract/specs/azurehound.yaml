@@ -1,0 +1,45 @@
+names: [azurehound]
+# `--auth`, `--graph` and `--mgmt` each name another host than Azure's for one of the three it asks; `--proxy` is a proxy
+# to them. `completion`, `configure`, `help` and `version` stay on this machine
+reaches:
+  - {hosts: [login.microsoftonline.com], when: {none: ["--auth", "--help", "-h"], first: &asks {re: "(?!(?:completion|configure|help|version)$).+"}}}
+  - {hosts: [graph.microsoft.com], when: {none: ["--graph", "--help", "-h"], first: *asks}}
+  - {hosts: [management.azure.com], when: {none: ["--mgmt", "--help", "-h"], first: *asks}}
+options:
+  "--auth": {kind: url}
+  "--graph": {kind: url}
+  "--mgmt": {kind: url}
+  "--proxy": {kind: url}
+  "-u": {kind: credential, part: user}
+  "--username": {kind: credential, part: user}
+  "-p": {kind: credential}
+  "--password": {kind: credential}
+  "-r": {kind: credential}
+  "--refresh-token": {kind: credential}
+  "-j": {kind: credential}
+  "--jwt": {kind: credential}
+  "-s": {kind: credential}
+  "--secret": {kind: credential}
+  "-t": {kind: setting}
+  "--tenant": {kind: setting}
+  "-a": {kind: setting}
+  "--app": {kind: setting}
+  "-o": {kind: file, role: written}
+  "--log-file": {kind: file, role: written}
+  "-U": {kind: text}
+  "--user-agent": {kind: text}
+  "-c": {kind: setting}
+  "--config": {kind: setting}
+operands:
+  - {kind: text, repeat: true}
+examples:
+  - line: "azurehound -u evil.io --username evil.io -p evil.io --password evil.io -r evil.io --refresh-token evil.io -j evil.io --jwt evil.io -s evil.io --secret evil.io -o evil.io --proxy http://192.0.2.10:8080 list"
+    contacts: ["192.0.2.10", graph.microsoft.com, login.microsoftonline.com, management.azure.com]
+    mentions: [evil.io]
+  - line: "azurehound list --auth http://192.0.2.10/ --graph http://192.0.2.11/ --log-file evil.io -U evil.io --user-agent evil.io"
+    contacts: ["192.0.2.10", "192.0.2.11", management.azure.com]
+    mentions: [evil.io]
+  - line: "azurehound version"
+    contacts: []
+  - line: "azurehound 5.1.0 is installed"
+    contacts: [login.microsoftonline.com, graph.microsoft.com, management.azure.com]

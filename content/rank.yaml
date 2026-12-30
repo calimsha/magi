@@ -1,0 +1,195 @@
+# The order of the hosts, read by state/rank.py. A host stands at the first signal of this file that a scan's record shows
+# on it, and moving a row moves the hosts. Of two hosts at one signal, the one that shows more other signals goes first,
+# then the name decides. No severity is read, no record of a session, and nothing here is a number of points.
+#
+# id        the row's name, used once in the file
+# band      this row opens a band, and this is its heading: the signals below it are of it, down to the next band
+# floor     promotion by itself takes the bands above this row and none below it. It stands between two bands
+# reported  the families of families.yaml that the report holds and that raise nobody
+# says      this row is a signal, and this is what the operator, the planner and the client read of it. What shows it:
+#   families  a record of one of these families of families.yaml, each named once in this file
+#   facts     a record of a parser, as families.yaml names one: how its name opens, or `name=how its value opens`
+#   replied   the same of a record named by a URL, held only where a scan's reply at that URL is a 2xx, was led to no
+#             other address and is no page the host gives at another path
+#   ports     one of these ports is open
+#   scripts   the host's scripts build at least this many distinct requests to the host itself that take a parameter
+#   reads     what no pattern says: `client`, an entry of the scope marked `first` names it, or is a domain or a network
+#             that holds it and a run recorded it; `odd`, its certificate names two other hosts of the list or more that
+#             are of one kind, and it is of another
+# A record shows the first row that holds it.
+#
+# The bands below the signals hold none. A host that shows no signal stands in the first of them that something it gave is
+# of: by its best answer, whatever else it gave.
+# statuses  the web replies that are of this band: a status, a class of them (`4*`) or every other one (`*`), the narrower
+#           before the wider. A redirect to the host itself is no reply: what it leads to is
+# asks      what the operator can do with the hosts of the band, said once beside the heading
+# skip      `true`: the scans stored nothing of the band's hosts, so no scout is given one to read
+# The four with no `statuses` are placed by the harness, which knows them by id: `port`, a port is open that serves no web,
+# or no reply is recorded but redirects to the host itself; `nothing-answers`, `not-seen` and `found`, where no scan
+# recorded a port or a reply.
+
+- {id: named, band: The client named it}
+
+- id: client
+  says: the client named it among the hosts to look at first
+  reads: client
+
+- {id: seen, band: A flaw was seen}
+
+# Only ext-default-login and int-default-login record one, each once its gate is approved under default_credentials: gated
+- id: login-landed
+  says: a login a product ships with was accepted
+  families: [default-login]
+
+- id: secret-live
+  says: a secret anyone can read there works, its provider confirmed it
+  facts: ["leaked-secret=verified "]
+
+- id: known-flaw
+  says: a known vulnerability or a known flaw matched
+  families: [known-vulnerability, known-flaw]
+
+# Proposed place
+- id: dangling-name
+  says: its name points at a service nobody holds, and another may claim it
+  families: [dangling-name]
+
+- id: installer
+  says: a product's setup page is open, and whoever finishes it owns the product
+  families: [installer]
+
+- id: malware-server
+  says: it answers as a server that controls malware does
+  families: [malware-server]
+
+- id: exposed-file
+  says: a file, a configuration or data that is not meant for the public is served
+  families: [exposed-file]
+  replied: ["http*=archived sensitive-extension", "http*=archived api-doc"]
+
+# Proposed place
+- id: writable-share
+  says: anyone may write to one of its shares without a login
+  families: [writable-share]
+
+# The reasons of ingest/spiderplus.py that are of a credential; a file has them in that parser's order
+- id: cred-file
+  says: a file that usually holds credentials lies on one of its shares
+  facts: ["*/*=gpp-xml", "*/*=unattend", "*/*=key-material", "*/*=keepass", "*/*=config", "*/*=git-credentials",
+          "*/*=ovpn", "*/*=credential-name", "*/*=logon-script, credential-name", "*/*=backup-image, credential-name",
+          "*/*=rdp, credential-name", "*/*=vnc, credential-name"]
+
+- {id: signs, band: A sign of a flaw was seen}
+
+- id: debug
+  says: a debug page or the output of a debug mode is served
+  families: [debug]
+
+- id: listing
+  says: a directory or a store lists what it holds
+  families: [listing]
+
+# Proposed place
+- id: readable-share
+  says: anyone may read one of its shares without a login
+  families: [readable-share]
+
+# Proposed place
+- id: readable-directory
+  says: its directory service lists entries to anyone without a login
+  families: [readable-directory]
+
+- id: error-text
+  says: an error page shows a stack trace, a path or other inner text
+  families: [error-text]
+
+- id: end-of-life
+  says: a product or a release its maker no longer supports answers
+  families: [end-of-life]
+
+- id: old-protocol
+  says: it still accepts the first version of SMB
+  facts: ["smbv1=enabled"]
+
+- id: scripts
+  says: its scripts build many requests that take a parameter
+  scripts: 10
+
+- id: secret
+  says: what looks like a secret stands where anyone can read it, and nobody confirmed that it works
+  families: [leaked-secret]
+
+# Proposed place
+- id: unanswered-name
+  says: the servers that hold its name's records fail or refuse to answer for it
+  families: [unanswered-name]
+
+- {id: floor, floor: Promotion by itself stops here}
+
+- {id: hints, band: "Something to look at, no sign of a flaw"}
+
+- id: default-login-product
+  says: it runs a product that ships with a default login
+  facts: ["default-login *=none tried"]
+
+- id: panel
+  says: the login or administration page of a product answers
+  families: [panel]
+
+- id: login
+  says: it asks for credentials
+  facts: ["http*=status 401"]
+  replied: ["http*/.well-known/openid-configuration=status 200, *content-type application/json",
+            "http*/.well-known/oauth-authorization-server=status 200, *content-type application/json",
+            "http*/saml/metadata=status 200, *content-type application/samlmetadata+xml",
+            "http*/saml/metadata=status 200, *content-type application/xml",
+            "http*/saml/metadata=status 200, *content-type text/xml"]
+
+- id: misconfiguration
+  says: a service shows or allows more than it should
+  families: [misconfiguration]
+
+- id: metrics
+  says: a service's measurements are open to anyone
+  families: [metrics]
+
+# Databases, caches, search engines, queues and file stores
+- id: data-service
+  says: a data service is reachable, and whether it asks for credentials was not tried
+  ports: [111, 623, 873, 1433, 1521, 2049, 2375, 2379, 3306, 5432, 5984, 6379, 8086, 9042, 9200, 11211, 27017]
+
+# Proposed place
+- id: odd
+  says: it is unlike the other hosts its certificate names
+  reads: odd
+
+# Proposed place
+- id: signing
+  says: it does not require SMB messages to be signed
+  facts: ["smb-signing=not required"]
+
+# 401: it asks for credentials, which is the signal `login`, and no error and no refusal
+- {id: page, band: "It shows a page, and nothing above was seen", statuses: ["2*", 401]}
+
+- {id: port, band: A port is open that serves no web page}
+
+- {id: redirects, band: It only sends on to another address, statuses: ["3*"]}
+
+- {id: errors, band: It answers with an error alone, statuses: ["*"]}
+
+# 403: a firewall's block page, a browser check, a gateway's rule, an application that is switched off. 429: too many requests.
+# 451: withheld for a legal reason. 503: a browser check of an older make, or a service that is closed
+- {id: refused, band: "It refused every page asked of it, and what is behind was not seen", statuses: [403, 429, 451, 503], skip: true}
+
+- {id: nothing-answers, band: Nothing answers, skip: true}
+
+- {id: not-seen, band: "Not seen: a look that was meant to reach it has not, and none recorded anything", skip: true}
+
+- id: found
+  band: "Found on the way: no entry of the scope names it as a target, and nobody looked"
+  asks: "add it to the scope, in Settings under Scope or with magi scope add in, or leave it"
+  skip: true
+
+- id: reported
+  reported: [missing-headers, weak-tls, weak-ssh, tenant, no-tenant, forgeable-mail, mail-records, certificate, technology, archived-address,
+             archived-exposure]

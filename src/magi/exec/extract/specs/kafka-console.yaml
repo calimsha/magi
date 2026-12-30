@@ -1,0 +1,15 @@
+names: [kafka-console-consumer.sh, kafka-console-consumer, kafka-console-producer.sh, kafka-console-producer]
+options:
+  "--bootstrap-server": {kind: host, forms: [bare]}
+  "--broker-list": {kind: host, forms: [bare]}
+  "--topic": {kind: setting}
+  "--group": {kind: setting}
+  "--consumer.config": {kind: setting}
+  "--producer.config": {kind: setting}
+  "--command-config": {kind: setting}
+  "--property": {kind: setting}
+examples:
+  - line: "kafka-console-consumer.sh --bootstrap-server kafka01:9092,kafka02:9092 --consumer.config client.properties --topic t"
+    contacts: [kafka01, kafka02]
+  - line: "kafka-console-producer.sh --broker-list 192.0.2.10:9092 --topic t"
+    contacts: ["192.0.2.10"]

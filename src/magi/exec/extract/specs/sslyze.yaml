@@ -1,0 +1,29 @@
+names: [sslyze]
+options:
+  "--targets_in": {kind: file, role: list}
+  "--https_tunnel": {kind: host}
+  "--json_out": {kind: file, role: written}
+  "--sni": {kind: text}
+  "--xmpp_to": {kind: text}
+  "--cert": {kind: file, role: data}
+  "--key": {kind: file, role: data}
+  "--keyform": {kind: setting}
+  "--pass": {kind: setting}
+  "--certinfo_ca_file": {kind: file, role: data}
+  "--custom_tls_config": {kind: file, role: data}
+  "--tls_config": {kind: setting}
+  "--mozilla_config": {kind: setting}
+  "--starttls": {kind: setting}
+  "--resum_attempts": {kind: setting}
+operands:
+  - {kind: host, forms: [bare, remote], repeat: true}
+examples:
+  - line: "sslyze --sni evil.io --xmpp_to evil.io --json_out evil.io web01:443 web02"
+    contacts: [web01, web02]
+    mentions: [evil.io]
+  - line: "sslyze --resum --starttls smtp --https_tunnel http://proxybox:3128 mail01:25"
+    contacts: [mail01, proxybox]
+  - line: "sslyze --targets_in hosts.txt"
+    contacts: []
+    files: {all: [hosts.txt]}
+    runs: [sslyze]

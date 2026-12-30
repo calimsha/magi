@@ -1,0 +1,14 @@
+names: [type, whereis, which]
+operands:
+  - {kind: text, repeat: true}
+classes:
+  - printer
+examples:
+  - line: "which nc; nc ncat 80"
+    contacts: [ncat]
+    files: {}
+    runs: [which, nc]
+  - line: "which nc && nc evilbox 80"
+    contacts: [evilbox]
+    files: {}
+    runs: [which, nc]

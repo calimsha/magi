@@ -1,0 +1,31 @@
+names: [interactsh-client]
+# `-server` the interaction server it registers with; with none, ProjectDiscovery's own, on no line
+syntax: words
+options:
+  "-server": {kind: host, forms: [bare]}
+  "-s": {kind: host, forms: [bare]}
+  "-token": {kind: credential}
+  "-t": {kind: credential}
+  "-o": {kind: file, role: written}
+  "-n": {kind: setting}
+  "-number": {kind: setting}
+  "-sf": {kind: file, role: config}
+  "-session-file": {kind: file, role: config}
+  "-psf": {kind: file, role: written}
+  "-payload-store-file": {kind: file, role: written}
+  "-fsf": {kind: file, role: written}
+  "-file-store-file": {kind: file, role: written}
+  "-config": {kind: file, role: config}
+  "-pi": {kind: setting}
+  "-poll-interval": {kind: setting}
+operands:
+  - {kind: text, repeat: true}
+examples:
+  - line: "interactsh-client -server oast.corp.test -token evil.io -t evil.io -o evil.io -psf evil.io -payload-store-file evil.io -fsf evil.io -file-store-file evil.io -n 1"
+    contacts: [oast.corp.test]
+    mentions: [evil.io]
+  - line: "interactsh-client -s oast01 -sf session.yaml"
+    contacts: [oast01]
+    files: {all: [session.yaml]}
+  - line: "interactsh-client 5.1.0 is installed"
+    contacts: []

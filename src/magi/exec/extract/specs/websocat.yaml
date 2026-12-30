@@ -1,0 +1,29 @@
+names: [websocat]
+# `--protocol` is a subprotocol name (`v4.channel.k8s.io`), no host; `-H` and `--origin` go in the request
+options:
+  "--protocol": {kind: text}
+  "--server-protocol": {kind: text}
+  "--origin": {kind: text}
+  "-H": {kind: sent}
+  "--header": {kind: sent}
+  "--server-header": {kind: sent}
+  "--ws-c-uri": {kind: url}
+  "--socks5": {kind: host, forms: [bare]}
+  "--socks5-destination": {kind: host, forms: [bare]}
+  "--ua": {kind: text}
+  "--basic-auth": {kind: setting}
+  "-B": {kind: setting}
+  "-p": {kind: sent}
+  "--preamble": {kind: sent}
+  "-P": {kind: sent}
+  "--preamble-reverse": {kind: sent}
+operands:
+  - {kind: url, repeat: true}
+examples:
+  - line: "websocat --protocol evil.io --server-protocol evil.io --origin evil.io -H evil.io --header evil.io --server-header evil.io --ua evil.io -p evil.io --preamble evil.io -P evil.io --preamble-reverse evil.io ws://192.0.2.10/s"
+    contacts: ["192.0.2.10"]
+    mentions: [evil.io]
+  - line: "websocat -k -n web01.weird/s"
+    contacts: [web01.weird]
+  - line: "websocat --ws-c-uri ws://app.corp.test/x --socks5 192.0.2.10:1080 ws-c:tcp:192.0.2.11:80"
+    contacts: [app.corp.test, "192.0.2.10", "192.0.2.11"]

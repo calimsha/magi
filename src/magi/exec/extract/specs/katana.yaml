@@ -1,0 +1,53 @@
+names: [katana]
+syntax: words
+options:
+  "-o": {kind: file, role: written}
+  "-output": {kind: file, role: written}
+  "-u": {kind: url, role: list}
+  "-list": {kind: file, role: list}
+  "-H": {kind: sent}
+  "-r": {kind: url, role: list}
+  "-resolvers": {kind: url, role: list}
+  "-proxy": {kind: host}
+  "-cwu": {kind: host}
+  "-chrome-ws-url": {kind: host}
+  "-ai-url": {kind: host}
+  "-headers": {kind: sent}
+  # what it leaves out
+  "-e": {kind: text}
+  "-exclude": {kind: text}
+  "-cos": {kind: text}
+  "-crawl-out-scope": {kind: text}
+  "-resume": {kind: file, role: list}
+  "-srd": {kind: file, role: written}
+  "-store-response-dir": {kind: file, role: written}
+  "-sfd": {kind: file, role: written}
+  "-store-field-dir": {kind: file, role: written}
+  "-elog": {kind: file, role: written}
+  "-error-log": {kind: file, role: written}
+  "-config": {kind: file, role: config}
+operands:
+  - {kind: text, repeat: true}
+stdin: list
+examples:
+  - line: "katana -u http://web01/ -H 'Origin: evil.io' -o evil.io -output evil.io"
+    contacts: [web01]
+    mentions: [evil.io]
+  - line: "katana -u http://web01/ -headers 'Origin: evil.io' -srd evil.io -store-response-dir evil.io -sfd evil.io -store-field-dir evil.io -elog evil.io -error-log evil.io"
+    contacts: [web01]
+    mentions: [evil.io]
+  - line: "katana -u http://web01/ -e evil.io -exclude evil.io -cos evil.io -crawl-out-scope evil.io"
+    contacts: [web01]
+    mentions: [evil.io]
+  - line: "katana -u http://web01/ -r 192.0.2.53 -proxy proxybox:3128 -cwu ws://chrome01:9222/x"
+    contacts: ["192.0.2.53", chrome01, proxybox, web01]
+  - line: "katana -u urls.txt -d 3 -r lists/resolvers.txt -o found.txt"
+    contacts: []
+    files: {auto: [urls.txt, lists/resolvers.txt], written: [found.txt]}
+    runs: [katana]
+  - line: "katana -u http://web01/ -d 3"
+    contacts: [web01]
+    files: {}
+    runs: [katana]
+  - line: "katana 5.1.0 is installed"
+    contacts: []

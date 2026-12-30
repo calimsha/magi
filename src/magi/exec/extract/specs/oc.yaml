@@ -1,0 +1,129 @@
+names: [oc]
+options: &options
+  "--annotations": {kind: setting}
+  "--as": {kind: setting}
+  "--as-group": {kind: setting}
+  "--as-uid": {kind: setting}
+  "--as-user": {kind: setting}
+  "--as-user-extra": {kind: setting}
+  "--cache-dir": {kind: setting}
+  "--certificate-authority": {kind: setting}
+  "--client-certificate": {kind: setting}
+  "--client-key": {kind: setting}
+  "--cluster": {kind: setting}
+  "--container": {kind: setting}
+  "--context": {kind: setting}
+  "--env": {kind: setting}
+  "--filename": {kind: setting}
+  "--image": {kind: setting}
+  "--image-pull-policy": {kind: setting}
+  "--image-stream": {kind: setting}
+  "--kubeconfig": {kind: setting}
+  "--kustomize": {kind: setting}
+  "--labels": {kind: setting}
+  "--namespace": {kind: setting}
+  "--node-name": {kind: setting}
+  "--output": {kind: setting}
+  "--overrides": {kind: setting}
+  "--password": {kind: setting}
+  "--pod-running-timeout": {kind: setting}
+  "--port": {kind: setting}
+  "--request-timeout": {kind: setting}
+  "--restart": {kind: setting}
+  "--server": &server {kind: setting, host: {re: "\\A(.+)"}}
+  "--shell": {kind: setting}
+  "--template": {kind: setting}
+  "--timeout": {kind: setting}
+  "--tls-server-name": {kind: setting}
+  "--to-namespace": {kind: setting}
+  "--token": {kind: setting}
+  "--user": {kind: setting}
+  "--username": {kind: setting}
+  "-c": {kind: setting}
+  "-f": {kind: setting}
+  "-k": {kind: setting}
+  "-l": {kind: setting}
+  "-n": {kind: setting}
+  "-o": {kind: setting}
+  "-s": *server
+variants:
+  # `oc login [URL]` (pkg/cli/login/login.go), with no scheme or port too
+  - names: [login]
+    options:
+      "-u": {kind: credential, part: user}
+      "--username": {kind: credential, part: user}
+      "-p": {kind: credential}
+      "--password": {kind: credential}
+      "--token": {kind: setting}
+      "--server": *server
+      "-s": *server
+      "-c": {kind: setting}
+      "--callback-port": {kind: setting}
+      "--certificate-authority": {kind: setting}
+      "--kubeconfig": {kind: setting}
+      "-n": {kind: setting}
+      "--namespace": {kind: setting}
+      "--as": {kind: setting}
+      "--as-group": {kind: setting}
+      "--as-uid": {kind: setting}
+      "--cache-dir": {kind: setting}
+      "--client-certificate": {kind: setting}
+      "--client-key": {kind: setting}
+      "--cluster": {kind: setting}
+      "--context": {kind: setting}
+      "--request-timeout": {kind: setting}
+      "--tls-server-name": {kind: setting}
+      "--user": {kind: setting}
+    operands: [{kind: text, host: {re: "\\A(.+)"}}]
+  # `oc exec` and `oc rsh` run their words in a pod, `oc run` in a new one, `oc debug node/x -- …` on the node; the pane is
+  # handed to what they run there, and to nothing by any other `oc`
+  - {names: [exec, rsh, debug, run], options: *options, operands: [{kind: text}, {kind: argv, where: here}], classes: [elsewhere, apart]}
+operands:
+  - {kind: text, repeat: true}
+examples:
+  - line: "oc get pods -n ns"
+    contacts: []
+    classes: []
+    pane: kept
+  - line: "oc login api01:6443 --username evil.io -u evil.io -p evil.io --password evil.io"
+    contacts: [api01]
+    mentions: [evil.io]
+  - line: "oc login --context dev -u u -p pw api01"
+    contacts: [api01]
+  - line: "oc login --token sha256~x"
+    contacts: []
+  - line: "oc --server api01:6443 get pods"
+    contacts: [api01]
+  - line: "oc login --server=https://192.0.2.10:6443 --token sha256~x"
+    contacts: ["192.0.2.10"]
+  - line: "oc --server https://api.corp.io:6443 -s 192.0.2.11 get pods"
+    contacts: [api.corp.io, "192.0.2.11"]
+  - line: "oc exec -n ns pod -- sh"
+    runs: [oc, sh]
+    pane: changed
+  - line: "oc rsh web-0 rm -rf /workspace/x/y"
+    runs: [oc, rm]
+    classes: [deleter, elsewhere, apart]
+  - line: "oc debug node/n1 -- sh -c 'rm -rf /workspace/x/y'"
+    runs: [oc, sh]
+    classes: [deleter, elsewhere, apart]
+  - line: "oc exec -n ns pod -- nc -zv dbhost 80"
+    contacts: [dbhost]
+    files: {}
+    runs: [oc, nc]
+  - line: "oc debug --image busybox --as-user 0 node/n1 -- nc -zv dbhost 80"
+    contacts: [dbhost]
+    files: {}
+    runs: [oc, nc]
+  - line: "oc run box --image=alpine -- nc -zv dbhost 80"
+    contacts: [dbhost]
+    files: {}
+    runs: [oc, nc]
+  - line: "oc rsh web-0 /app/run"
+    contacts: []
+    files: {exec: [/app/run]}
+    runs: [oc, run]
+  - line: "oc debug node/n1 -- chroot /host bash /app/run.sh"
+    contacts: []
+    files: {shell: [/app/run.sh]}
+    runs: [oc, chroot, bash]

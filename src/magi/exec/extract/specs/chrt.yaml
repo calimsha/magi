@@ -1,0 +1,25 @@
+names: [chrt]
+options:
+  "--sched-deadline": {kind: setting}
+  "--sched-period": {kind: setting}
+  "--sched-runtime": {kind: setting}
+  "-D": {kind: setting}
+  "-P": {kind: setting}
+  "-T": {kind: setting}
+  "-R": null
+  "-a": null
+  "-b": null
+  "-d": null
+  "-f": null
+  "-i": null
+  "-o": null
+  "-r": null
+  "-v": null
+operands:
+  - {kind: text}
+  - {kind: argv, where: here}
+examples:
+  - line: "chrt -f 10"
+    contacts: []
+    files: {}
+    runs: [chrt]

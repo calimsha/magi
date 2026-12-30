@@ -1,0 +1,50 @@
+names: [sqlcmd]
+options:
+  # `[protocol:]server[\instance][,port]`; a named pipe's `np:\\server\pipe\…`
+  "-S": {kind: host, host: {re: "\\A(?:(?:tcp|np|lpc|admin):)?(?:\\\\\\\\)?([^\\\\,]+)"}}
+  "-U": {kind: credential, part: user}
+  "-P": {kind: credential}
+  "-d": {kind: setting}
+  "-v": {kind: setting}
+  "-i": {kind: file, role: config}
+  "-Q": {kind: program, where: target, language: sql}
+  "-q": {kind: program, where: target, language: sql}
+  "-o": {kind: file, role: written}
+operands:
+  - {kind: text, repeat: true}
+stdin: sent
+examples:
+  - line: "sqlcmd -S 'sql01\\INST' -Q 'select 1'"
+    contacts: [sql01]
+  - line: "sqlcmd -S tcp:sql01,1433 -Q 'select 1'"
+    contacts: [sql01]
+  - line: "sqlcmd -S 'np:\\\\sql01\\pipe\\sql\\query'"
+    contacts: [sql01]
+  - line: "sqlcmd -S sql01,1433 -U sa -P pw -i q.sql"
+    contacts: [sql01]
+    files: {all: [q.sql]}
+  - line: "sqlcmd -S 192.0.2.10 -U evil.io -P evil.io -o evil.io"
+    contacts: ["192.0.2.10"]
+    mentions: [evil.io]
+  # a column's name is the statement's own; a linked server's, a quoted one and what sqlcmd runs itself are not
+  - line: "sqlcmd.exe -S 192.0.2.10 -Q \"SELECT u.id FROM db.dbo.u u JOIN evil.db.dbo.io\""
+    contacts: ["192.0.2.10", evil.db.dbo.io]
+    mentions: []
+  - line: "sqlcmd -S 192.0.2.10 -Q \"SELECT u.id FROM [evil.io].db.dbo.u\""
+    contacts: ["192.0.2.10", evil.io]
+  - line: "sqlcmd -S 192.0.2.10 -Q \"SELECT u.id; :connect evil.io\""
+    contacts: ["192.0.2.10", evil.io, u.id]
+  - line: "sqlcmd -S 192.0.2.10 -Q 'SELECT name FROM hosts' -o hosts.txt"
+    contacts: ["192.0.2.10"]
+    files: {written: [hosts.txt]}
+    runs: [sqlcmd]
+  - line: "sqlcmd -S 192.0.2.10 -Q \"SELECT name FROM audit.test\""
+    contacts: ["192.0.2.10"]
+    files: {}
+    runs: [sqlcmd]
+  - line: "sqlcmd -Q 'SELECT 1 & ping evil.name'"
+    contacts: [evil.name]
+    files: {}
+    runs: [sqlcmd]
+  - line: "sqlcmd 5.1.0 is installed"
+    contacts: []

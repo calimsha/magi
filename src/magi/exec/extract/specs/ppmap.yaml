@@ -1,0 +1,10 @@
+names: [ppmap]
+# the URLs it tests arrive on its standard input
+stdin: list
+examples:
+  - line: "echo http://192.0.2.10/ | ppmap"
+    contacts: ["192.0.2.10"]
+  - line: "ppmap < urls.txt"
+    contacts: []
+    files: {all: [urls.txt]}
+    runs: [ppmap]

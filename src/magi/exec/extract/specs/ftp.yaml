@@ -1,0 +1,45 @@
+names: [ftp]
+by: flags
+options:
+  "-4": null
+  "-6": null
+  "-A": null
+  "-R": null
+  "-V": null
+  "-a": null
+  "-d": null
+  "-e": null
+  "-f": null
+  "-g": null
+  "-i": null
+  "-n": null
+  "-p": null
+  "-t": null
+  "-u": null
+  "-v": null
+  "-o": {kind: file, role: written}
+operands:
+  - {kind: host, forms: [bare], repeat: false}
+stdin: sent
+classes:
+  - shell-changer
+examples:
+  - line: "ftp -o evil.io http://192.0.2.10/h"
+    contacts: ["192.0.2.10"]
+    mentions: [evil.io]
+  - line: "ftp -o hosts.txt http://192.0.2.10/hosts.txt"
+    contacts: ["192.0.2.10"]
+    files: {written: [hosts.txt]}
+    runs: [ftp]
+  - line: "ftp into the box"
+    contacts: [into]
+    files: {}
+    runs: [ftp]
+  - line: "ftp -n < session.ftp"
+    contacts: []
+    files: {all: [session.ftp]}
+    runs: [ftp]
+  - line: "ftp write enabled"
+    contacts: [write]
+    files: {}
+    runs: [ftp]

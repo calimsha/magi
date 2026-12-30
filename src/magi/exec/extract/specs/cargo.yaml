@@ -1,0 +1,14 @@
+names: [cargo]
+variants:
+  - {names: [install, add], classes: [installer]}
+examples:
+  - line: "cargo install --git https://git.target.test/a/b"
+    contacts: [git.target.test]
+    files: {}
+    runs: [cargo]
+    classes: [installer]
+  - line: "cargo build --release"
+    contacts: []
+    files: {}
+    runs: [cargo]
+    classes: []

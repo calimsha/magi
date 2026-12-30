@@ -1,0 +1,124 @@
+names: [hashcat]
+pattern: {re: "(?:cuda|ocl)?hashcat\\d*(?:\\.(?:bin|exe))?", ignorecase: true}
+options:
+  "--attack-mode": {kind: setting}
+  "--backend-devices": {kind: setting}
+  "--backend-vector-width": {kind: setting}
+  "--bitmap-max": {kind: setting}
+  "--bitmap-min": {kind: setting}
+  "--brain-client-features": {kind: setting}
+  "--brain-host": {kind: host}
+  "--brain-password": {kind: setting}
+  "--brain-port": {kind: setting}
+  "--brain-server-timer": {kind: setting}
+  "--brain-session": {kind: setting}
+  "--brain-session-whitelist": {kind: setting}
+  "--cpu-affinity": {kind: setting}
+  "--custom-charset1": {kind: setting}
+  "--custom-charset2": {kind: setting}
+  "--custom-charset3": {kind: setting}
+  "--custom-charset4": {kind: setting}
+  "--debug-file": {kind: file, role: written}
+  "--debug-mode": {kind: setting}
+  "--encoding-from": {kind: setting}
+  "--encoding-to": {kind: setting}
+  "--generate-rules": {kind: setting}
+  "--generate-rules-func-max": {kind: setting}
+  "--generate-rules-func-min": {kind: setting}
+  "--generate-rules-func-sel": {kind: setting}
+  "--generate-rules-seed": {kind: setting}
+  "--hash-type": {kind: setting}
+  "--hccapx-message-pair": {kind: setting}
+  "--hook-threads": {kind: setting}
+  "--hwmon-temp-abort": {kind: setting}
+  "--increment-max": {kind: setting}
+  "--increment-min": {kind: setting}
+  "--induction-dir": {kind: setting}
+  "--kernel-accel": {kind: setting}
+  "--kernel-loops": {kind: setting}
+  "--kernel-threads": {kind: setting}
+  "--keyboard-layout-mapping": {kind: setting}
+  "--limit": {kind: setting}
+  "--markov-hcstat2": {kind: setting}
+  "--markov-threshold": {kind: setting}
+  "--nonce-error-corrections": {kind: setting}
+  "--opencl-device-types": {kind: setting}
+  "--outfile": {kind: file, role: written}
+  "--outfile-check-dir": {kind: setting}
+  "--outfile-check-timer": {kind: setting}
+  "--outfile-format": {kind: setting}
+  "--potfile-path": {kind: setting}
+  "--remove-timer": {kind: setting}
+  "--restore-file-path": {kind: setting}
+  "--rule-left": {kind: setting}
+  "--rule-right": {kind: setting}
+  "--rules-file": {kind: setting}
+  "--runtime": {kind: setting}
+  "--scrypt-tmto": {kind: setting}
+  "--segment-size": {kind: setting}
+  "--separator": {kind: setting}
+  "--session": {kind: setting}
+  "--skip": {kind: setting}
+  "--spin-damp": {kind: setting}
+  "--status-timer": {kind: setting}
+  "--stdin-timeout-abort": {kind: setting}
+  "--truecrypt-keyfiles": {kind: setting}
+  "--veracrypt-keyfiles": {kind: setting}
+  "--veracrypt-pim-start": {kind: setting}
+  "--veracrypt-pim-stop": {kind: setting}
+  "--workload-profile": {kind: setting}
+  "-1": {kind: setting}
+  "-2": {kind: setting}
+  "-3": {kind: setting}
+  "-4": {kind: setting}
+  "-D": {kind: setting}
+  "-T": {kind: setting}
+  "-a": {kind: setting}
+  "-c": {kind: setting}
+  "-d": {kind: setting}
+  "-g": {kind: setting}
+  "-j": {kind: setting}
+  "-k": {kind: setting}
+  "-l": {kind: setting}
+  "-m": {kind: setting}
+  "-n": {kind: setting}
+  "-o": {kind: file, role: written}
+  "-p": {kind: setting}
+  "-r": {kind: setting}
+  "-s": {kind: setting}
+  "-t": {kind: setting}
+  "-u": {kind: setting}
+  "-w": {kind: setting}
+operands:
+  - {kind: credential, part: hash}
+  - {kind: text, repeat: true}
+classes:
+  - {class: cracker, when: {none: ["--backend-info", "--benchmark", "--benchmark-all", "--example-hashes", "--hash-info", "--help", "--identify", "--keyspace", "--left", "--progress-only", "--show", "--speed-only", "--stdout", "--usage", "--version", "-I", "-V", "-b", "-h"]}}
+examples:
+  - line: "hashcat -m 0 -o evil.io --outfile evil.io --debug-file evil.io h.txt w.txt"
+    contacts: []
+    mentions: [evil.io]
+  - line: "hashcat -m 0 --runtime 60 --kernel-accel 8 --brain-host brain01 h.txt w.txt"
+    contacts: [brain01]
+    classes: [cracker]
+  - line: "hashcat -m 0 123456789 w.txt"
+    contacts: []
+  - line: "hashcat -m 1000 h.txt rockyou.txt"
+    contacts: []
+    files: {}
+    runs: [hashcat]
+    classes: [cracker]
+  - line: "hashcat64.bin -m1000 -a 3 h.txt '?a?a?a'"
+    runs: [hashcat64.bin]
+    classes: [cracker]
+  - line: "hashcat -m 1000 --show h.txt"
+    runs: [hashcat]
+    classes: []
+  - line: "hashcat -m 0 "
+    contacts: []
+    files: {}
+    runs: [hashcat]
+  - line: "hashcat -m 0 - w.txt"
+    contacts: []
+    files: {}
+    runs: [hashcat]

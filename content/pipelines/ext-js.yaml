@@ -1,0 +1,58 @@
+name: ext-js
+description: >-
+  Script crawl of a seed's web hosts, for the endpoints, requests and secrets their JavaScript carries. httpx keeps the
+  inputs that answer, with the scheme they answer on; katana then crawls each on its own name only, roe.scan.crawl_depth
+  links deep for roe.scan.crawl_seconds per host (defaults 2 and 180), at http_rps and at most 200 requests per host,
+  reading the endpoints the scripts name and storing the first 200 responses of each host. A crawl starts at the address
+  the redirects of a site's root end on, on that host alone; where that is another port or scheme of the host, only if the
+  run was given that endpoint too and it answered, else the crawl reads the redirect and no more. katana itself follows no
+  redirect. With no request more, the crawled replies are read for open listings, error pages that show a trace
+  or a path and debug pages, facts of the host; trufflehog scans the stored responses for secrets, testing them against their providers only under
+  roe.scan.verify_leaks. jsluice reads the crawled scripts, with no request more, for the requests they build and for the secrets trufflehog does not name. The
+  endpoints are facts of the host, and so is a count of what its scripts ask for: the requests to the host itself that
+  take a parameter, all its endpoints and the other hosts they name, which scripts.tsv lists. The secrets are an artifact
+  whose matches are recorded without their value, and which counts per host the responses past the 200 that were not
+  scanned. Needs ext-passive on a domain seed.
+words: the automated reading of scripts
+stage: census
+range: external
+contacts: target
+input: web
+after: [ext-ports, ext-web]
+rate: http_rps
+table: scripts.tsv
+steps:
+  # the job's output is read by the ingest as a file is: neither the list of live hosts nor the bodies go there
+  - run: httpx -l {input} -r {resolvers} -json -silent -fhr -rl {rate} -o {work}/live.json > /dev/null
+  # a line's `final_url` is where the redirects httpx followed ended, absent where there was none. It is held to the
+  # endpoints of the input, which passed the scope check, by the origins httpx reached them on (pass `starts` of the filter)
+  - run: touch {work}/live.json && jq -rn --arg pass starts -f {crawl} {work}/live.json > {work}/starts.txt
+  # -ob would stop katana reading the scripts it fetches for endpoints. Its lines, bodies and all, stay in the work
+  # directory: the ingest is given each without its body and the headers no parser reads. The step's exit is katana's
+  # -dr: katana follows no redirect and takes no link of one. -mdp 200 bounds katana's requests per input hostname. katana
+  # stores a host's responses under responses/<host>/: past its first 200 they are removed before trufflehog reads them, and a cut line per host that had any
+  # (`ingest/trufflehog.py`) opens trufflehog's file with how many. -duf: without it katana drops every reply whose body
+  # it has read before, on any host of the run, so of the hosts that serve one page only the first is crawled
+  - run: ( test ! -s {work}/starts.txt || katana -list {work}/starts.txt -r {resolvers} -jc -d {crawl_depth} -ct {crawl_seconds}s -fs fqdn -dr -iqp -duf -ef png,jpg,jpeg,gif,svg,ico,css,woff,woff2,ttf,eot,webp,mp4 -rl {rate} -c 5 -p 5 -mdp 200 -mrs "$(jq -rn --arg pass bytes -f {crawl})" -sr -srd {work}/responses -or -jsonl -silent -o {work}/katana.jsonl > /dev/null; code=$?; test ! -s {work}/katana.jsonl || jq -c 'del(.response.body) | if .response.headers then .response.headers |= with_entries(select(.key | ascii_downcase | . == "content-type" or . == "location")) else . end' {work}/katana.jsonl > {out}/katana.jsonl; exit $code ) && for d in {work}/responses/*/; do test -d "$d" || continue; ls -tr "$d" | tail -n +201 | sed "s|^|$d|" > {work}/cut.txt; n=$(wc -l < {work}/cut.txt); if test "$n" -gt 0; then xargs -r rm -f < {work}/cut.txt && printf '{{"cut":"ext-js","dir":"%s","responses":%d}}\n' "$(basename "$d")" "$n" >> {out}/trufflehog-js.json; fi; done
+  # each reply's body as the crawl's own output holds it, its first 262,144 characters, read with the patterns of
+  # content/families.yaml: a line a reply and family, its URL and status and no text of the page. A reply that takes over
+  # a second is left unread; a reading that left one or ended early says so in a file of its own, which the ingest reports
+  - run: |-
+      test ! -s {work}/katana.jsonl || timeout 3600 python3 -I {reads_replies} {replies} {work}/katana.jsonl > {out}/replies.jsonl 2> {work}/replies.log || printf '{{"reply":"","unread":"exit %d, replies.log of the run says why"}}\n' "$?" > {out}/replies-unread.jsonl
+    tolerate: true
+  # each result with the URL its reply was served at. The step's exit is trufflehog's
+  - run: test ! -d {work}/responses || ( trufflehog filesystem {work}/responses {verify} --json --no-update > {work}/leaks.json 2> {work}/trufflehog.log; code=$?; touch {work}/responses/index.txt && jq -Rrn --arg pass placed --rawfile index {work}/responses/index.txt -f {crawl} {work}/leaks.json >> {out}/trufflehog-js.json && exit $code )
+  # each script the crawl fetched as a file, as app-inputs keeps it. A script of another host is none of the crawl's
+  - run: mkdir -p {work}/scripts {work}/described {work}/cut && touch {work}/katana.jsonl {work}/cut/index.tsv && jq -rn --arg pass kept -f {crawl} {work}/katana.jsonl > {work}/kept.tsv && while IFS="$(printf '\t')" read -r to file status url body; do mkdir -p "$(dirname {work}/"$to/$file")" && {{ test "$body" = - || printf %s "$body" | base64 -d > {work}/"$to/$file"; }} && printf '%s\t%s\t%s\n' "$file" "$status" "$url" >> {work}/"$to"/index.tsv; done < {work}/kept.tsv; rm -f {work}/kept.tsv
+    tolerate: true
+  # what each host's scripts ask for, a directory at a time so that one that holds the reader up costs no other its
+  # record: jsluice is given names of files, one a process, since it keeps what it read; it fetches a word that opens with http. A directory whose reading was stopped
+  # leaves a last line cut, which goes, and is told in its host's count, as a script katana cut is, which has a line of its
+  # own in the table (pass `cut` of the filter)
+  - run: ( cd {work} && true > stopped.txt && for d in scripts/*/; do test -d "$d" || continue; n=$(basename "$d"); grep "^$n/" scripts/index.tsv > pages.tsv; find {work}/scripts/"$n" -name '*.js' | timeout 120 xargs -r -n 1 jsluice urls -P MAGIEXPR > jsluice-urls.jsonl 2>> jsluice.log || {{ sed -i '$d' jsluice-urls.jsonl; echo "$n" >> stopped.txt; }}; timeout 120 jq -rn --arg pass scripts --rawfile scripts pages.tsv -f {crawl} jsluice-urls.jsonl || echo "$n" >> stopped.txt; done > scripts.tsv )
+    tolerate: true
+  - run: test ! -s {work}/scripts/index.tsv || {{ LC_ALL=C sort -u -o {work}/scripts.tsv {work}/scripts.tsv && cut -d / -f 1 {work}/cut/index.tsv >> {work}/stopped.txt && jq -Rrn --arg pass counts --rawfile scripts {work}/scripts/index.tsv --rawfile stopped {work}/stopped.txt -f {crawl} {work}/scripts.tsv > {out}/scripts.jsonl && {{ printf 'host\tto\tmethod\tpath\tparams\tstate\n'; sed 's/$/\tlisted/' {work}/scripts.tsv; jq -Rrn --arg pass cut -f {crawl} {work}/cut/index.tsv; }} > {out}/scripts.tsv; }}
+    tolerate: true
+  # a secret's value stays in the script it stands in, and one trufflehog named of the host is not named twice
+  - run: touch {work}/scripts/index.tsv; ( cd {work} && for d in scripts/*/; do test ! -d "$d" || find {work}/"$d" -name '*.js' | timeout 120 xargs -r -n 1 jsluice secrets 2>> jsluice.log; done | jq -Rrn --arg pass secrets --rawfile found {out}/trufflehog-js.json --rawfile scripts {work}/scripts/index.tsv -f {crawl} > {out}/jsluice-secrets.json ); test -s {out}/jsluice-secrets.json || rm -f {out}/jsluice-secrets.json
+    tolerate: true

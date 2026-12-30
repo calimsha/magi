@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="800" viewBox="0 0 880 800" role="img" aria-labelledby="t d">
+<title id="t">A host, from the scope to covered</title>
+<desc id="d">The harness takes the first look with scans of its own. Handler sessions then work the row stage by stage; each hands back what it did, from which drafts go to a reviewer, leads get rows of their own and the next stage starts. The row is covered when every step that must be settled is, or when the operator closes it.</desc>
+<style>text{font:15px -apple-system,"Segoe UI","Noto Sans",Roboto,Ubuntu,Arial,sans-serif}.h{font-weight:600}.H{font-weight:700;font-size:17px}.s{font-size:13.5px}.a{fill:none;stroke-width:1.7}.bg{fill:#ffffff;stroke:#d8dee4}.panel{fill:#f6f8fa}.box{fill:#ffffff;stroke:#c3ccd6}.sep{stroke:#c3ccd6}text{fill:#16202c}.m{fill:#51606f}.t-grey{fill:#6b7a89}.b-grey{stroke:#6b7a89}.w-grey{fill:#6b7a89;fill-opacity:.1}.t-blue{fill:#0b62a8}.b-blue{stroke:#0b62a8}.w-blue{fill:#0b62a8;fill-opacity:.1}.t-green{fill:#0b6e4f}.b-green{stroke:#0b6e4f}.w-green{fill:#0b6e4f;fill-opacity:.1}.t-amber{fill:#8a5300}.b-amber{stroke:#8a5300}.w-amber{fill:#8a5300;fill-opacity:.1}.t-red{fill:#b3261e}.b-red{stroke:#b3261e}.w-red{fill:#b3261e;fill-opacity:.1}.t-violet{fill:#6a3fc0}.b-violet{stroke:#6a3fc0}.w-violet{fill:#6a3fc0;fill-opacity:.1}.t-pink{fill:#a82a6a}.b-pink{stroke:#a82a6a}.w-pink{fill:#a82a6a;fill-opacity:.1}@media (prefers-color-scheme:dark){.bg{fill:#0d1117;stroke:#2b3440}.panel{fill:#151b24}.box{fill:#1d2632;stroke:#3f4c5c}.sep{stroke:#3f4c5c}text{fill:#e6edf3}.m{fill:#9dabb9}.t-grey{fill:#8796a6}.b-grey{stroke:#8796a6}.w-grey{fill:#8796a6;fill-opacity:.1}.t-blue{fill:#5cb3f5}.b-blue{stroke:#5cb3f5}.w-blue{fill:#5cb3f5;fill-opacity:.1}.t-green{fill:#3fd09c}.b-green{stroke:#3fd09c}.w-green{fill:#3fd09c;fill-opacity:.1}.t-amber{fill:#f5b83d}.b-amber{stroke:#f5b83d}.w-amber{fill:#f5b83d;fill-opacity:.1}.t-red{fill:#ff8b80}.b-red{stroke:#ff8b80}.w-red{fill:#ff8b80;fill-opacity:.1}.t-violet{fill:#b294f7}.b-violet{stroke:#b294f7}.w-violet{fill:#b294f7;fill-opacity:.1}.t-pink{fill:#f285b9}.b-pink{stroke:#f285b9}.w-pink{fill:#f285b9;fill-opacity:.1}}</style>
+<defs><marker id="amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="t-amber"/></marker><marker id="green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="t-green"/></marker><marker id="grey" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="t-grey"/></marker></defs>
+<rect x="0.5" y="0.5" width="879" height="799" rx="12" class="bg"/>
+<rect x="30" y="28" width="330" height="62" rx="8" class="box b-blue" stroke-width="2"/>
+<rect x="520" y="28" width="330" height="62" rx="8" class="box" stroke-width="1.2" stroke-dasharray="7 5"/>
+<path d="M520 59L363 59" class="a b-grey" marker-end="url(#grey)"/>
+<path d="M195 90L195 121" class="a b-grey" marker-end="url(#grey)"/>
+<rect x="30" y="124" width="820" height="144" rx="11" class="panel b-blue" stroke-width="2"/>
+<rect x="50" y="164" width="186" height="78" rx="8" class="box" stroke-width="1.2"/>
+<rect x="248" y="164" width="186" height="78" rx="8" class="box" stroke-width="1.2"/>
+<path d="M236 203L246 203" class="a b-grey" marker-end="url(#grey)"/>
+<rect x="446" y="164" width="186" height="78" rx="8" class="box" stroke-width="1.2"/>
+<path d="M434 203L444 203" class="a b-grey" marker-end="url(#grey)"/>
+<rect x="644" y="164" width="186" height="78" rx="8" class="box" stroke-width="1.2" stroke-dasharray="7 5"/>
+<path d="M143 242L143 255L737 255L737 245" class="a b-grey" marker-end="url(#grey)" stroke-dasharray="6 5"/>
+<path d="M195 268L195 299" class="a b-grey" marker-end="url(#grey)"/>
+<rect x="30" y="302" width="820" height="304" rx="11" class="panel b-violet" stroke-width="2"/>
+<rect x="50" y="348" width="248" height="62" rx="8" class="box" stroke-width="1.2"/>
+<rect x="316" y="348" width="248" height="62" rx="8" class="box" stroke-width="1.2"/>
+<path d="M299 379L314 379" class="a b-grey" marker-end="url(#grey)"/>
+<rect x="582" y="348" width="248" height="62" rx="8" class="box" stroke-width="1.2"/>
+<path d="M565 379L580 379" class="a b-grey" marker-end="url(#grey)"/>
+<path d="M50 454H830" class="sep"/>
+<path d="M50 491H830" class="sep"/>
+<path d="M50 528H830" class="sep"/>
+<path d="M50 565H830" class="sep"/>
+<path d="M195 606L195 641" class="a b-green" marker-end="url(#green)"/>
+<rect x="30" y="644" width="330" height="128" rx="8" class="box b-green" stroke-width="2"/>
+<rect x="400" y="644" width="450" height="128" rx="11" class="panel b-amber" stroke-width="2"/>
+<path d="M660 606L660 641" class="a b-amber" marker-end="url(#amber)"/>
+<text x="195" y="64" class="h" text-anchor="middle">A host in the scope</text>
+<text x="685" y="55" class="h" text-anchor="middle">A range, a wildcard, a repository</text>
+<text x="685" y="74" class="m s" text-anchor="middle">a scout maps it first</text>
+<text x="441" y="50" class="m s" text-anchor="middle">what it finds</text>
+<text x="48" y="153" class="H">1  The first look</text>
+<text x="832" y="153" class="m s" text-anchor="end">scans of the harness, no model</text>
+<text x="143" y="199" class="h" text-anchor="middle">Ports</text>
+<text x="143" y="218" class="m s" text-anchor="middle">and what answers</text>
+<text x="341" y="190" class="h" text-anchor="middle">Web inputs</text>
+<text x="341" y="209" class="m s" text-anchor="middle">the pages, forms and</text>
+<text x="341" y="227" class="m s" text-anchor="middle">parameters it finds</text>
+<text x="539" y="190" class="h" text-anchor="middle">A probe</text>
+<text x="539" y="209" class="m s" text-anchor="middle">test values, as far as</text>
+<text x="539" y="227" class="m s" text-anchor="middle">the scan policy allows</text>
+<text x="737" y="190" class="h" text-anchor="middle">Further names</text>
+<text x="737" y="209" class="m s" text-anchor="middle">looked for beside</text>
+<text x="737" y="227" class="m s" text-anchor="middle">the other scans</text>
+<text x="48" y="331" class="H">2  Stage by stage</text>
+<text x="832" y="331" class="m s" text-anchor="end">a handler session, a model</text>
+<text x="174" y="375" class="h" text-anchor="middle">One objective</text>
+<text x="174" y="394" class="m s" text-anchor="middle">and what ends it</text>
+<text x="440" y="375" class="h" text-anchor="middle">Work</text>
+<text x="440" y="394" class="m s" text-anchor="middle">only with MAGI's tools</text>
+<text x="706" y="375" class="h" text-anchor="middle">Hand-back</text>
+<text x="706" y="394" class="m s" text-anchor="middle">what was done, what comes next</text>
+<text x="52" y="440" class="h">What a hand-back brings</text>
+<text x="52" y="477.5">The next stage</text>
+<text x="400" y="477.5" class="t-violet">the same row goes on</text>
+<text x="52" y="514.5">The draft of a finding</text>
+<text x="400" y="514.5" class="t-blue">goes to a reviewer</text>
+<text x="52" y="551.5">A lead, a claim nobody has proved yet</text>
+<text x="400" y="551.5" class="t-blue">gets a row of its own, within the host's limit</text>
+<text x="52" y="588.5">Something blocks the work</text>
+<text x="400" y="588.5" class="t-amber">the row waits, the others go on</text>
+<text x="207" y="628" class="t-green s">nothing left to settle</text>
+<text x="195" y="695" class="h" text-anchor="middle">Covered</text>
+<text x="195" y="714" class="m s" text-anchor="middle">every step that must be settled is,</text>
+<text x="195" y="732" class="m s" text-anchor="middle">or you closed it yourself</text>
+<text x="418" y="673" class="H">Waits for a decision, after</text>
+<text x="420" y="700" class="m">12 attempts that count, more if granted</text>
+<text x="420" y="724" class="m">8 sessions without progress, faults not counted</text>
+<text x="420" y="748" class="m">3 stages in a row without progress</text>
+</svg>

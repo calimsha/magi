@@ -1,0 +1,48 @@
+names: [traceroute, traceroute6]
+by: flags
+options:
+  "-4": null
+  "-6": null
+  "-A": null
+  "-D": null
+  "-F": null
+  "-I": null
+  "-L": null
+  "-T": null
+  "-U": null
+  "-V": null
+  "-d": null
+  "-e": null
+  "-n": null
+  "-r": null
+  "-g": {kind: host}
+  "--debug": null
+  "--dont-fragment": null
+  "--icmp": null
+  "--tcp": null
+  "--udp": null
+  "--dccp": null
+  "--extensions": null
+  "--as-path-lookups": null
+  "--mtu": null
+  "--back": null
+  "--version": null
+  "--help": null
+  "--gateway": {kind: host}
+  "-s": {kind: text}
+  "--source": {kind: text}
+operands:
+  - {kind: host, forms: [bare], repeat: false}
+examples:
+  - line: "traceroute -gevilbox 10.10.11.5"
+    contacts: ["10.10.11.5", evilbox]
+    files: {}
+    runs: [traceroute]
+  - line: "traceroute -g evilbox 10.10.11.5"
+    contacts: ["10.10.11.5", evilbox]
+    files: {}
+    runs: [traceroute]
+  # the address it sends from
+  - line: "traceroute -UL -s 203.0.113.5 --source=203.0.113.5 --sport 53 gw01"
+    contacts: [gw01]
+    mentions: ["203.0.113.5"]

@@ -1,0 +1,16 @@
+name: ext-tls
+description: >-
+  Certificate census of a seed's TLS endpoints: tlsx on every resolved name and on host:port of the TLS ports the map
+  holds, recording issuer, subject, SANs, expiry, version and the self-signed, expired and mismatched flags. SANs
+  name hosts the inventory may not hold yet. Needs ext-passive on a domain seed.
+words: the automated reading of certificates
+stage: census
+range: any
+contacts: target
+input: tls
+# ext-web names the ports that answered over https, ext-mail-probe opens the mail servers' 465
+after: [ext-ports, int-ports, ext-web, ext-mail-probe]
+rate: tcp_pps
+steps:
+  # -json carries the subject CN and SANs on its own; -san / -cn are display modes tlsx refuses beside other probes
+  - run: tlsx -l {input} -r {resolvers} -so -tv -ex -ss -mm -c {threads} -json -silent -o {out}/tlsx.json

@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="770" viewBox="0 0 880 770" role="img" aria-labelledby="t d">
+<title id="t">A model session</title>
+<desc id="d">Each role has a chain of models. A session that works on a target starts from the ledger, uses MAGI&#x27;s tools and hands back. It is parked while it waits for an answer, and a fresh session takes over once it has used its share of the context.</desc>
+<style>text{font:15px -apple-system,"Segoe UI","Noto Sans",Roboto,Ubuntu,Arial,sans-serif}.h{font-weight:600}.H{font-weight:700;font-size:17px}.s{font-size:13.5px}.a{fill:none;stroke-width:1.7}.bg{fill:#ffffff;stroke:#d8dee4}.panel{fill:#f6f8fa}.box{fill:#ffffff;stroke:#c3ccd6}.sep{stroke:#c3ccd6}text{fill:#16202c}.m{fill:#51606f}.t-grey{fill:#6b7a89}.b-grey{stroke:#6b7a89}.w-grey{fill:#6b7a89;fill-opacity:.1}.t-blue{fill:#0b62a8}.b-blue{stroke:#0b62a8}.w-blue{fill:#0b62a8;fill-opacity:.1}.t-green{fill:#0b6e4f}.b-green{stroke:#0b6e4f}.w-green{fill:#0b6e4f;fill-opacity:.1}.t-amber{fill:#8a5300}.b-amber{stroke:#8a5300}.w-amber{fill:#8a5300;fill-opacity:.1}.t-red{fill:#b3261e}.b-red{stroke:#b3261e}.w-red{fill:#b3261e;fill-opacity:.1}.t-violet{fill:#6a3fc0}.b-violet{stroke:#6a3fc0}.w-violet{fill:#6a3fc0;fill-opacity:.1}.t-pink{fill:#a82a6a}.b-pink{stroke:#a82a6a}.w-pink{fill:#a82a6a;fill-opacity:.1}@media (prefers-color-scheme:dark){.bg{fill:#0d1117;stroke:#2b3440}.panel{fill:#151b24}.box{fill:#1d2632;stroke:#3f4c5c}.sep{stroke:#3f4c5c}text{fill:#e6edf3}.m{fill:#9dabb9}.t-grey{fill:#8796a6}.b-grey{stroke:#8796a6}.w-grey{fill:#8796a6;fill-opacity:.1}.t-blue{fill:#5cb3f5}.b-blue{stroke:#5cb3f5}.w-blue{fill:#5cb3f5;fill-opacity:.1}.t-green{fill:#3fd09c}.b-green{stroke:#3fd09c}.w-green{fill:#3fd09c;fill-opacity:.1}.t-amber{fill:#f5b83d}.b-amber{stroke:#f5b83d}.w-amber{fill:#f5b83d;fill-opacity:.1}.t-red{fill:#ff8b80}.b-red{stroke:#ff8b80}.w-red{fill:#ff8b80;fill-opacity:.1}.t-violet{fill:#b294f7}.b-violet{stroke:#b294f7}.w-violet{fill:#b294f7;fill-opacity:.1}.t-pink{fill:#f285b9}.b-pink{stroke:#f285b9}.w-pink{fill:#f285b9;fill-opacity:.1}}</style>
+<defs><marker id="grey" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="t-grey"/></marker></defs>
+<rect x="0.5" y="0.5" width="879" height="769" rx="12" class="bg"/>
+<rect x="30" y="28" width="820" height="246" rx="11" class="panel b-violet" stroke-width="2"/>
+<rect x="50" y="74" width="248" height="44" rx="8" class="box" stroke-width="1.2"/>
+<rect x="316" y="74" width="248" height="44" rx="8" class="box" stroke-width="1.2"/>
+<path d="M298 96L314 96" class="a b-grey" marker-end="url(#grey)"/>
+<rect x="582" y="74" width="248" height="44" rx="8" class="box" stroke-width="1.2"/>
+<path d="M564 96L580 96" class="a b-grey" marker-end="url(#grey)"/>
+<path d="M50 138H830" class="sep"/>
+<path d="M50 178H830" class="sep"/>
+<path d="M50 218H830" class="sep"/>
+<path d="M195 274L195 309" class="a b-grey" marker-end="url(#grey)"/>
+<rect x="30" y="312" width="820" height="148" rx="11" class="panel b-blue" stroke-width="2"/>
+<rect x="50" y="358" width="248" height="80" rx="8" class="box" stroke-width="1.2"/>
+<rect x="316" y="358" width="248" height="80" rx="8" class="box" stroke-width="1.2"/>
+<path d="M298 398L314 398" class="a b-grey" marker-end="url(#grey)"/>
+<rect x="582" y="358" width="248" height="80" rx="8" class="box b-green" stroke-width="2"/>
+<path d="M564 398L580 398" class="a b-grey" marker-end="url(#grey)"/>
+<path d="M195 460L195 495" class="a b-grey" marker-end="url(#grey)"/>
+<rect x="30" y="498" width="820" height="242" rx="11" class="panel b-amber" stroke-width="2"/>
+<path d="M50 542H830" class="sep"/>
+<path d="M50 580H830" class="sep"/>
+<path d="M50 618H830" class="sep"/>
+<path d="M50 656H830" class="sep"/>
+<path d="M50 694H830" class="sep"/>
+<text x="48" y="57" class="H">1  Which model</text>
+<text x="832" y="57" class="m s" text-anchor="end">each role has a chain of them</text>
+<text x="174" y="101" class="h" text-anchor="middle">First choice</text>
+<text x="440" y="101" class="h" text-anchor="middle">Second</text>
+<text x="706" y="101" class="h" text-anchor="middle">Third …</text>
+<text x="52" y="163">The model fails</text>
+<text x="320" y="163" class="t-blue">the next one takes over, and the ledger records it</text>
+<text x="52" y="203">It refuses</text>
+<text x="320" y="203" class="t-amber">its whole family is passed over for that target</text>
+<text x="52" y="243">Rate limit, unpaid bill, outage</text>
+<text x="320" y="243" class="t-amber">the model or its provider rests for a while, for every run</text>
+<text x="48" y="341" class="H">2  A stage</text>
+<text x="832" y="341" class="m s" text-anchor="end">one objective</text>
+<text x="174" y="385" class="h" text-anchor="middle">Start</text>
+<text x="174" y="404" class="m s" text-anchor="middle">the rules, the objective,</text>
+<text x="174" y="422" class="m s" text-anchor="middle">what the ledger knows</text>
+<text x="440" y="385" class="h" text-anchor="middle">Work</text>
+<text x="440" y="404" class="m s" text-anchor="middle">calls a tool, reads the</text>
+<text x="440" y="422" class="m s" text-anchor="middle">result, and again</text>
+<text x="706" y="385" class="h" text-anchor="middle">Hand-back</text>
+<text x="706" y="404" class="m s" text-anchor="middle">what was done,</text>
+<text x="706" y="422" class="m s" text-anchor="middle">what should come next</text>
+<text x="48" y="527" class="H">When it cannot simply go on</text>
+<text x="52" y="566">It needs an answer of yours</text>
+<text x="330" y="566" class="t-amber">it is parked, its jobs run on, and the next start has the answer</text>
+<text x="52" y="604">Its share of the context is used</text>
+<text x="330" y="604" class="t-blue">one short turn to hand back, then a fresh session goes on</text>
+<text x="52" y="642">You say stop</text>
+<text x="330" y="642" class="t-red">it is asked to hand back; what runs after five minutes is cut</text>
+<text x="52" y="680">You say stop --now</text>
+<text x="330" y="680" class="t-red">it is cancelled at once</text>
+<text x="52" y="718">The next stage has the same model</text>
+<text x="330" y="718" class="t-green">the session goes on, if it has used less than half its share</text>
+</svg>

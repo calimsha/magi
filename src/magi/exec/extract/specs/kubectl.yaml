@@ -1,0 +1,87 @@
+names: [kubectl]
+options:
+  "--as": {kind: setting}
+  "--as-group": {kind: setting}
+  "--as-uid": {kind: setting}
+  "--as-user-extra": {kind: setting}
+  "--cache-dir": {kind: setting}
+  "--certificate-authority": {kind: setting}
+  "--client-certificate": {kind: setting}
+  "--client-key": {kind: setting}
+  "--cluster": {kind: setting}
+  "--context": {kind: setting}
+  "--kubeconfig": {kind: setting}
+  "--kuberc": {kind: setting}
+  "--log-flush-frequency": {kind: setting}
+  "--namespace": {kind: setting}
+  "--password": {kind: setting}
+  "--profile": {kind: setting}
+  "--profile-output": {kind: setting}
+  "--request-timeout": {kind: setting}
+  # a URL or `host:port` (client-go, rest/url_utils.go)
+  "--server": &server {kind: setting, host: {re: "\\A(.+)"}}
+  "--tls-server-name": {kind: setting}
+  "--token": {kind: setting}
+  "--user": {kind: setting}
+  "--username": {kind: setting}
+  "--vmodule": {kind: setting}
+  "-n": {kind: setting}
+  "-s": *server
+variants:
+  - {names: [exec], options: {"--as": {kind: setting}, "--as-group": {kind: setting}, "--as-uid": {kind: setting}, "--cache-dir": {kind: setting}, "--certificate-authority": {kind: setting}, "--client-certificate": {kind: setting}, "--client-key": {kind: setting}, "--cluster": {kind: setting}, "--container": {kind: setting}, "--context": {kind: setting}, "--filename": {kind: setting}, "--kubeconfig": {kind: setting}, "--log-flush-frequency": {kind: setting}, "--namespace": {kind: setting}, "--password": {kind: setting}, "--pod-running-timeout": {kind: setting}, "--profile": {kind: setting}, "--profile-output": {kind: setting}, "--request-timeout": {kind: setting}, "--server": *server, "--tls-server-name": {kind: setting}, "--token": {kind: setting}, "--user": {kind: setting}, "--username": {kind: setting}, "--vmodule": {kind: setting}, "-c": {kind: setting}, "-f": {kind: setting}, "-n": {kind: setting}, "-s": *server}, operands: &child [{kind: text}, {kind: argv, where: here}], classes: [elsewhere, apart]}
+  # `run` gives its words to a new pod, `debug` to one beside a pod or on a node
+  - names: [run, debug]
+    options: {"--annotations": &value {kind: setting}, "--as": *value, "--as-group": *value, "--as-uid": *value, "--as-user-extra": *value, "--cache-dir": *value, "--certificate-authority": *value, "--client-certificate": *value, "--client-key": *value, "--cluster": *value, "--container": *value, "--context": *value, "--copy-to": *value, "--custom": *value, "--env": *value, "--field-manager": *value, "--filename": *value, "--grace-period": *value, "--image": *value, "--image-pull-policy": *value, "--kubeconfig": *value, "--kuberc": *value, "--kustomize": *value, "--labels": *value, "--log-flush-frequency": *value, "--namespace": *value, "--output": *value, "--override-type": *value, "--overrides": *value, "--password": *value, "--pod-running-timeout": *value, "--port": *value, "--profile": *value, "--profile-output": *value, "--request-timeout": *value, "--restart": *value, "--server": *server, "--set-image": *value, "--target": *value, "--template": *value, "--timeout": *value, "--tls-server-name": *value, "--token": *value, "--user": *value, "--username": *value, "--vmodule": *value, "-c": *value, "-f": *value, "-k": *value, "-l": *value, "-n": *value, "-o": *value, "-s": *server}
+    operands: *child
+    classes: [elsewhere, apart]
+# the pane is handed to a program that is given its terminal, and to nothing by any other `kubectl`
+classes:
+  - {class: shell-changer, when: {given: ["--stdin", "--tty", "-i", "-t"]}}
+operands:
+  - {kind: text, repeat: true}
+examples:
+  - line: "kubectl --server api01:6443 get pods"
+    contacts: [api01]
+  - line: "kubectl -s api01 exec p -- nc -zv dbhost 80"
+    contacts: [api01, dbhost]
+  - line: "kubectl get pods -n ns"
+    contacts: []
+    classes: []
+    pane: kept
+  - line: "kubectl run -it box --image=alpine"
+    classes: [shell-changer, elsewhere, apart]
+    pane: changed
+  - line: "kubectl run box --image alpine -l app=x --restart=Never -- nc -zv dbhost 80"
+    contacts: [dbhost]
+    files: {}
+    runs: [kubectl, nc]
+  - line: "kubectl debug node/n1 --image busybox --profile sysadmin -- chroot /host bash /app/run.sh"
+    contacts: []
+    files: {shell: [/app/run.sh]}
+    runs: [kubectl, chroot, bash]
+  - line: "kubectl exec -it web-0 -- sh"
+    runs: [kubectl, sh]
+    pane: changed
+  - line: "kubectl exec web-0 -- sh -c 'rm -rf /workspace/x/y'"
+    runs: [kubectl, sh]
+    classes: [deleter, elsewhere, apart]
+  - line: "kubectl exec p --"
+    contacts: []
+    files: {}
+    runs: [kubectl]
+  - line: "kubectl -n ns exec -it p -c app --"
+    contacts: []
+    files: {}
+    runs: [kubectl]
+  - line: "kubectl exec --request-timeout 10s -it pod -- nc -zv dbhost 80"
+    contacts: [dbhost]
+    files: {}
+    runs: [kubectl, nc]
+  - line: "kubectl exec p -- /app/run"
+    contacts: []
+    files: {exec: [/app/run]}
+    runs: [kubectl, run]
+  - line: "kubectl exec p -- bash /app/run.sh"
+    contacts: []
+    files: {shell: [/app/run.sh]}
+    runs: [kubectl, bash]

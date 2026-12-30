@@ -1,0 +1,54 @@
+names: [php]
+options:
+  "-r": &code {kind: program}
+  "-B": *code
+  "-R": *code
+  "-E": *code
+  "--run": *code
+  "--process-begin": *code
+  "--process-code": *code
+  "--process-end": *code
+  "-f": &script {kind: file, role: run-program}
+  "-F": *script
+  "--file": *script
+  "--process-file": *script
+  "-c": {kind: setting}
+  "-d": {kind: setting}
+  "-z": {kind: setting}
+  "-S": {kind: setting}
+  "-t": {kind: setting}
+  "--define": {kind: setting}
+  "--docroot": {kind: setting}
+  "--php-ini": {kind: setting}
+  "--rc": {kind: setting}
+  "--re": {kind: setting}
+  "--rf": {kind: setting}
+  "--ri": {kind: setting}
+  "--rz": {kind: setting}
+  "--server": {kind: setting}
+  "--zend-extension": {kind: setting}
+  "-n": null
+  "-q": null
+operands:
+  - {kind: file, role: run-program}
+  - {kind: text, repeat: true}
+stdin: program
+examples:
+  - line: "php -r '$s = \".offscope.test\"; readfile(\"http://app.target.test\" . $s);'"
+    contacts: [app.target.test, "app.target.test\""]
+    files: {}
+    runs: [php]
+  - line: "php -d display_errors=1 -fx.php"
+    contacts: []
+    files: {code: [x.php]}
+    runs: [php]
+  - line: "php --run 'system(\"nc evilbox 80\");'"
+    contacts: [evilbox]
+    runs: [php]
+  - line: "php --ri curl"
+    contacts: []
+    files: {}
+  - line: "php -S 0.0.0.0:8000 -t www"
+    contacts: ["0.0.0.0"]
+    files: {}
+    runs: [php]

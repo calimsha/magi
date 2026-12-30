@@ -1,0 +1,46 @@
+names: [grpcurl]
+# the address, then `list`, `describe` or a method; a first `list` or `describe` is the verb, read off local descriptors
+# with no address; `-d` and the headers are sent
+syntax: words
+options:
+  "-d": {kind: sent}
+  "-H": {kind: sent}
+  "-rpc-header": {kind: sent}
+  "-reflect-header": {kind: sent}
+  "-user-agent": {kind: text}
+  "-servername": {kind: text}
+  "-alts-handshaker-service": {kind: host}
+  "-alts-target-service-account": {kind: setting}
+  "-protoset-out": {kind: file, role: written}
+  "-proto-out-dir": {kind: file, role: written}
+  # HTTP/2's Host header
+  "-authority": {kind: sent}
+  "-proto": {kind: setting}
+  "-protoset": {kind: setting}
+  "-import-path": {kind: setting}
+  "-cacert": {kind: setting}
+  "-cert": {kind: setting}
+  "-key": {kind: setting}
+  "-connect-timeout": {kind: setting}
+  "-max-time": {kind: setting}
+  "-keepalive-time": {kind: setting}
+  "-max-msg-sz": {kind: setting}
+  "-format": {kind: setting}
+operands:
+  - {kind: host, forms: [bare, remote], matches: {re: "(?!(?:list|describe)$).*"}}
+  - {kind: text, repeat: true}
+examples:
+  - line: "grpcurl -plaintext -d evil.io -H evil.io -rpc-header evil.io -reflect-header evil.io -user-agent evil.io -servername evil.io -protoset-out evil.io -proto-out-dir evil.io -max-time 20 api:50051 list"
+    contacts: [api]
+    mentions: [evil.io]
+  - line: "grpcurl -plaintext 192.0.2.10:443 doc.DocumentService/GetDocument"
+    contacts: ["192.0.2.10"]
+  - line: "grpcurl -alts -alts-handshaker-service alts01:8080 -alts-target-service-account svc api:443 list"
+    contacts: [alts01, api]
+  - line: "grpcurl -authority evil.io 192.0.2.10:443 list"
+    contacts: ["192.0.2.10"]
+    mentions: [evil.io]
+  - line: "grpcurl -import-path ./protos -proto doc.proto list"
+    contacts: []
+  - line: "grpcurl -protoset doc.bin describe doc.GetDocumentRequest"
+    contacts: []

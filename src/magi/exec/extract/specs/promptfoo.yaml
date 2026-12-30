@@ -1,0 +1,24 @@
+names: [promptfoo]
+# the providers and targets it calls are in its config files
+options:
+  "-c": {kind: file, role: config, repeat: true}
+  "--config": {kind: file, role: config, repeat: true}
+  "-o": {kind: file, role: written, repeat: true}
+  "--output": {kind: file, role: written, repeat: true}
+  "--env-file": {kind: file, role: config}
+  "--env-path": {kind: file, role: config}
+  "-r": {kind: setting}
+  "--providers": {kind: setting}
+  "-t": {kind: setting}
+  "--target": {kind: setting}
+examples:
+  - line: "promptfoo redteam run -c promptfooconfig.yaml -o evil.io --output evil.io"
+    contacts: []
+    mentions: [evil.io]
+    files: {all: [promptfooconfig.yaml], written: [evil.io]}
+    runs: [promptfoo]
+  - line: "promptfoo eval --env-path prod.env"
+    contacts: []
+    files: {all: [prod.env]}
+  - line: "promptfoo eval --config http://192.0.2.10/cfg.yaml"
+    contacts: ["192.0.2.10"]

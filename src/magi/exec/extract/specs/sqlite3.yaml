@@ -1,0 +1,59 @@
+names: [sqlite3]
+syntax: words
+options:
+  "-cmd": {kind: setting}
+  "-init": {kind: setting}
+  "-newline": {kind: setting}
+  "-nullvalue": {kind: setting}
+  "-separator": {kind: setting}
+  "-vfs": {kind: setting}
+  "-append": null
+  "-ascii": null
+  "-bail": null
+  "-batch": null
+  "-box": null
+  "-column": null
+  "-csv": null
+  "-deserialize": null
+  "-echo": null
+  "-header": null
+  "-html": null
+  "-interactive": null
+  "-json": null
+  "-line": null
+  "-list": null
+  "-markdown": null
+  "-memtrace": null
+  "-nofollow": null
+  "-noheader": null
+  "-quote": null
+  "-readonly": null
+  "-safe": null
+  "-stats": null
+  "-table": null
+  "-tabs": null
+operands:
+  - {kind: file, role: data}
+# a command or a file run first may open another database
+classes:
+  - shell-changer
+  - {class: elsewhere, when: {given: ["-cmd", "-init"]}}
+examples:
+  - line: "sqlite3 -batch -noheader app.db 'DELETE FROM users'"
+    contacts: []
+    files: {}
+    runs: [sqlite3]
+    classes: [shell-changer]
+  - line: "sqlite3 -cmd '.open other.db' app.db 'DELETE FROM users'"
+    contacts: []
+    files: {}
+    runs: [sqlite3]
+    classes: [shell-changer, elsewhere]
+  - line: "sqlite3 $HOME/staging.db 'DELETE FROM users'"
+    contacts: []
+    files: {}
+    runs: [sqlite3]
+  - line: "sqlite3 $HOME/production.db 'DELETE FROM users'"
+    contacts: []
+    files: {}
+    runs: [sqlite3]

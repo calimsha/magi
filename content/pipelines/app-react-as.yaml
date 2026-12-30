@@ -1,0 +1,25 @@
+name: app-react-as
+description: >-
+  app-react as an account: sends the inputs the host's tables list for it, those of its own crawl, of nobody's and of
+  a document or a description, the fixed values with the session file's headers. What another account listed is left
+  to app-access, and no cookie takes a value. At most 200 inputs, 15 seconds a request, no sign-out path; scan.probe
+  says which methods: safe GET alone, forms the POSTs too, all every one, GraphQL mutations among them. A POST may create
+  an object at the target in the account's name, under forms already: the session names in its hand-back what the run may
+  have left. The result is reactions.tsv; a line that differs is no finding.
+words: the automated probe of inputs as an account
+stage: row
+range: any
+contacts: target
+input: table
+reads: [app-inputs, app-inputs-as]
+after: [app-inputs-as, app-inputs]
+needs: [app-inputs-as]
+gate: probe
+session: true
+rate: http_rps
+table: reactions.tsv
+probes: app-react.probes
+# the order inputs are sent in, so that what the bound on a run leaves out stands last: what the operator wrote first, a
+# path a script only holds and a guessed one last
+first: [document, source, described, form, link, browser, cookie, script, string, discovery, socket]
+steps_of: app-react

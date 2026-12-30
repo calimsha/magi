@@ -1,0 +1,57 @@
+name: ext-tenant
+description: >-
+  Which Microsoft tenant a domain has and how it signs in, asked of Microsoft's public sign-in service: the OpenID
+  document of the domain, for the tenant's id, its cloud and its region, and its realm, which says whether sign-in is
+  Microsoft's or handed to another server. Asked of a domain seed itself and of the domain each name of the seed was
+  registered under, unless it is a cloud's own (content/labels.yaml) or scope.out holds it, twenty domains at most, those
+  that hold most names first. The pinned public resolvers are asked where autodiscover and the two DKIM selectors of
+  Exchange Online of each point, and which names the tenant exists by, from the name a DKIM record gives it: its
+  onmicrosoft.com names with an MX and its SharePoint. Contacts no host of the client: two GET requests a domain, one
+  after the other and a second apart, each once more where it failed, and none more once Microsoft refuses for its rate.
+  They name the domain alone, no account and no credential, and never one of the client's inside network. The answer is the fact tenant:microsoft of the domain, `none`
+  where it has no tenant. The server a domain hands its sign-in to is an entry of the inventory. tenants.tsv says for each
+  name which domain was asked, what came of it and what was not answered.
+words: the automated question whether a domain has a Microsoft tenant
+stage: discovery
+range: external
+contacts: third-party
+input: searched
+rate: dns_qps
+table: tenants.tsv
+steps:
+  # a pod that holds no curl fails here, as any pipeline whose tool is missing: it is no silence of Microsoft's
+  - run: type curl > /dev/null
+  # each name with a domain asked for it: a domain seed's own, and the one it was registered under. Then the domains, the one
+  # that holds most names first
+  - run: |-
+      awk -F '\t' -v OFS='\t' '{{ own = $1; if (sub(/^\*\./, "", own)) print own, own; if ($2 != "" && ($2 != own || $1 == own)) print own, $2 }}' {zones} > {work}/pairs.tsv
+  - run: |-
+      cut -f2 {work}/pairs.tsv | LC_ALL=C sort | uniq -c | LC_ALL=C sort -k1,1nr -k2 | awk '{{ print $2 }}' | grep -v -E -x -f {exclude_re} > {work}/domains.txt || test $? = 1
+  # Microsoft's service is held to the exclusions too: excluded, it is asked nothing and every name is told as not asked. `-q`:
+  # the pod's file for curl holds the headers that name the tester, which are the target's alone
+  - run: echo login.microsoftonline.com | grep -v -E -x -f {exclude_re} > {work}/service.txt || test $? = 1
+  - run: python3 -I {asks_microsoft} {work}/domains.txt {work}/service.txt {work}/body {user_agent} > {work}/microsoft.jsonl
+  # where autodiscover and the two DKIM selectors of Exchange Online point. A selector's target holds the tenant's own name, in
+  # either form of it: a record of the client's, so nothing but the characters of one is taken. dnsx prints a name that has a
+  # record asked for, and ends 0 where no resolver answered too, which its warning alone tells
+  - run: |-
+      jq -r 'select(.asked).domain as $d | ("autodiscover.", "selector1._domainkey.", "selector2._domainkey.") + $d' {work}/microsoft.jsonl |
+      grep -v -E -x -f {exclude_re} > {work}/public.txt || test $? = 1
+  - run: touch {work}/public.json {work}/own.json {work}/dnsx.log
+  - run: test ! -s {work}/public.txt || dnsx -l {work}/public.txt -a -cname -resp -r {resolvers} -rl {rate} -json -silent -o {work}/public.json 2> {work}/dnsx.log
+  # the names a tenant of that name may have: a domain, the part of its fact and the name, a line each
+  - run: |-
+      jq -r '(.host | capture("^selector[12]\\._domainkey\\.(?<of>.+)$").of) as $domain | .cname[]? | ascii_downcase
+      | capture("^selector[12]-[a-z0-9-]+\\._domainkey\\.(?<name>[a-z0-9-]+)\\.(onmicrosoft\\.com|[a-z0-9-]+-v1\\.dkim\\.mail\\.microsoft)$").name as $name
+      | ["name", ".onmicrosoft.com"], ["mail", ".onmicrosoft.com"], ["mail", ".mail.onmicrosoft.com"], ["sharepoint", ".sharepoint.com"], ["sharepoint", "-my.sharepoint.com"]
+      | [$domain, .[0], $name + .[1]] | @tsv' {work}/public.json | LC_ALL=C sort -u > {work}/own.tsv
+  - run: cut -f3 {work}/own.tsv | LC_ALL=C sort -u | grep -v -E -x -f {exclude_re} > {work}/own.txt || test $? = 1
+  - run: test ! -s {work}/own.txt || dnsx -l {work}/own.txt -a -cname -mx -resp -r {resolvers} -rl {rate} -json -silent -o {work}/own.json 2>> {work}/dnsx.log
+  - run: |-
+      cat {work}/public.json {work}/own.json > {work}/dns.json &&
+      jq -c --slurpfile dns {work}/dns.json --rawfile own {work}/own.tsv --rawfile log {work}/dnsx.log -f {ext_tenant} {work}/microsoft.jsonl > {out}/tenant.json
+  - run: |-
+      jq -rs --rawfile pairs {work}/pairs.tsv '(map({{(."tenant-of"): .}}) | add // {{}}) as $of
+      | ["host", "domain", "state", "answered", "unanswered"],
+        ($pairs / "\n" | .[] | select(. != "") / "\t" | . as [$host, $domain] | $of[$domain] | select(.) | [$host, $domain, .state, .answered, .unanswered])
+      | @tsv' {out}/tenant.json > {out}/tenants.tsv

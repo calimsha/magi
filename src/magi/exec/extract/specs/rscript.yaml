@@ -1,0 +1,12 @@
+names: [rscript]
+options:
+  "-e": {kind: program}
+operands:
+  - {kind: file, role: run-program}
+  - {kind: text, repeat: true}
+stdin: program
+examples:
+  - line: "rscript -e 'print(1)'"
+    contacts: []
+    files: {}
+    runs: [rscript]

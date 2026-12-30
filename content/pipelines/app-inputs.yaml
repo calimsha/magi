@@ -1,0 +1,94 @@
+name: app-inputs
+description: >-
+  Lists the inputs of one web port: httpx keeps the endpoints that answer and names their technologies, one request to
+  a path that does not exist gives the baseline, katana crawls each on its own name (robots, sitemap, scripts, forms),
+  from its root and from the address the root's redirects end on where that is an endpoint of the run too, and ffuf
+  tries the common-paths list. Each cookie a page sets is an input too, by its name. jsluice reads the crawled scripts
+  for the requests they make, whose number is a fact of the host, and for secrets, recorded without their value. The
+  usual paths of an API description and a GraphQL schema are asked, and the harness lists what one served there names.
+  Where a script was kept, a browser loads the pages and presses what they show: its reads go, to this host and to others of
+  the scope, and what would change something is listed and never sent. A WebSocket a script names is asked for its handshake alone. GET only, but for one fixed query a GraphQL endpoint is
+  asked its schema with by POST where GET gives none and scan.probe is not off. The result is inputs.tsv.
+words: the automated listing of inputs
+stage: row
+range: any
+contacts: target
+input: subject
+after: [host-ports, host-ports-all]
+rate: http_rps
+table: inputs.tsv
+described: app-described.txt
+# app-inputs-as takes these steps too: a step says `only` where one of the two runs it
+steps:
+  - run: httpx -l {input} -r {resolvers} -title -tech-detect -status-code -web-server -tls-grab -fhr -rl {rate} -json -silent -o {out}/httpx.json
+  - run: touch {out}/httpx.json && jq -r .url {out}/httpx.json | sort -u > {work}/live.txt
+  - run: test ! -s {work}/live.txt || httpx -l {work}/live.txt -r {resolvers} -path /magi-not-here-7f3a9c -status-code -content-length -rl {rate} -json -silent -o {out}/httpx-notfound.json
+  # where the crawl starts (pass `starts` of the filter, as ext-js): each origin, since katana asks for robots.txt and the
+  # sitemap beside the start it is given, and the address the redirects httpx followed ended on
+  - run: "{{ cat {out}/httpx.json; jq -c '{{url}}' {out}/httpx.json; }} | jq -rn --arg pass starts -f {crawl} > {work}/starts.txt"
+  # no -ob: it would stop katana reading the scripts it fetches for endpoints; the bodies stay in the work directory,
+  # which no ingest reads. -do prints what the crawl leaves unvisited: katana takes what robots.txt and the sitemap (-kf)
+  # name for another host's, so they are listed and not asked for; the filter drops a real other host. -mrs is the
+  # filter's own number (pass `bytes`), by which it knows a script that was cut. -duf as in ext-js: two pages of one body
+  # have links and forms of their own
+  - run: test ! -s {work}/starts.txt || katana -list {work}/starts.txt -r {resolvers} -jc -kf all -fx -d {crawl_depth} -ct {crawl_seconds}s -fs fqdn -dr -do -iqp -duf -ef png,jpg,jpeg,gif,svg,ico,css,woff,woff2,ttf,eot,webp,mp4 -rl {rate} -c 5 -p 5 -mdp 200 -mrs "$(jq -rn --arg pass bytes -f {crawl})" -or -jsonl -silent -o {work}/katana.jsonl
+    only: nobody
+  # the headers are read from the session file, one a line, after the browser's name and the tester's: a session that names
+  # its own goes under that. A sign-out address asked for would end the session the crawl runs on: -cos leaves the links
+  # alone and not a start, which grep does
+  - run: test ! -s {work}/starts.txt || ( leaves={leaves}; grep -vP "$leaves" {work}/starts.txt > {work}/asked.txt; katana -list {work}/asked.txt -r {resolvers} -H User-Agent:{user_agent}{tester} -H {session} -cos "$leaves" -jc -kf all -fx -d {crawl_depth} -ct {crawl_seconds}s -fs fqdn -dr -do -iqp -duf -ef png,jpg,jpeg,gif,svg,ico,css,woff,woff2,ttf,eot,webp,mp4 -rl {rate} -c 5 -p 5 -mdp 200 -mrs "$(jq -rn --arg pass bytes -f {crawl})" -or -jsonl -silent -o {work}/katana.jsonl )
+    only: account
+  - run: while IFS= read -r o; do ffuf -u "$o/FUZZ" -w /opt/lists/seclists/Discovery/Web-Content/common.txt -ac -sa -rate {rate} -t {threads} -maxtime 1200 -s -noninteractive -of json -o {work}/ffuf-$(printf %s "$o" | md5sum | cut -c1-8).json < /dev/null; done < {work}/live.txt
+    only: nobody
+    tolerate: true
+  # each script the crawl fetched, and each reply that may be an API description, as a file under a name of ours, with an
+  # index of its URL beside it (pass `kept` of the filter), and an index of the scripts katana cut. No request is made
+  - run: mkdir -p {work}/scripts {work}/described {work}/cut && touch {work}/katana.jsonl {work}/browser.jsonl {work}/cut/index.tsv && jq -rn --arg pass kept -f {crawl} {work}/katana.jsonl > {work}/kept.tsv && while IFS="$(printf '\t')" read -r to file status url body; do mkdir -p "$(dirname {work}/"$to/$file")" && {{ test "$body" = - || printf %s "$body" | base64 -d > {work}/"$to/$file"; }} && printf '%s\t%s\t%s\n' "$file" "$status" "$url" >> {work}/"$to"/index.tsv; done < {work}/kept.tsv; rm -f {work}/kept.tsv
+    tolerate: true
+  # the pages in a browser, on each origin a script was kept of: what they ask as they are drawn, and what a press of each thing
+  # to press on them would. Nothing but a read leaves (the program says how). The bounds, measured on a loopback: a page takes about
+  # a second and so does a press, so 180 seconds load the 60 pages and press what 7 kinds of page show, 15 things on each; a page
+  # beside two alike shows what they did; one that asks without end is left after 10 seconds, or 40 while
+  # its requests wait for their turns at the rate. A process of the browser's is
+  # held to 1 GB of data: an ordinary page needs a third
+  - run: test ! -s {work}/scripts/index.tsv || ( ulimit -d 1048576; timeout --foreground -k 10 "$(({crawl_seconds} + 60))" python3 -I {loads_pages} chromium {work}/starts.txt {work}/scripts/index.tsv {reach} - {shown} {rate} {leaves} {work}/browser.jsonl seconds={crawl_seconds} pages=60 alike=3 presses=15 wait=10 bytes="$(jq -rn --arg pass bytes -f {crawl})" 2> {work}/loads-pages.log || ls {work}/scripts > {work}/stopped.txt )
+    only: nobody
+    tolerate: true
+  # the program gives the session file's headers to the origin whose pages it loads, and to no other
+  - run: test ! -s {work}/scripts/index.tsv || ( ulimit -d 1048576; timeout --foreground -k 10 "$(({crawl_seconds} + 60))" python3 -I {loads_pages} chromium {work}/asked.txt {work}/scripts/index.tsv {reach} {session} {shown} {rate} {leaves} {work}/browser.jsonl seconds={crawl_seconds} pages=60 alike=3 presses=15 wait=10 bytes="$(jq -rn --arg pass bytes -f {crawl})" 2> {work}/loads-pages.log || ls {work}/scripts > {work}/stopped.txt )
+    only: account
+    tolerate: true
+  # jsluice fetches a word that opens with http: it is given the names of files, one a process, since it keeps what it read
+  # (4 GB for 20 scripts of 9 MiB). It runs in the run's directory, where its shim finds it. A run stopped at its time leaves a last line cut, which goes
+  - run: ( cd {work} && find {work}/scripts -name '*.js' | timeout 600 xargs -r -n 1 jsluice urls -P MAGIEXPR > {work}/jsluice-urls.jsonl 2> {work}/jsluice.log || {{ sed -i '$d' {work}/jsluice-urls.jsonl; ls {work}/scripts >> {work}/stopped.txt; }} )
+    tolerate: true
+  # what the scripts ask for, counted for the host's record (passes `scripts` and `counts` of the filter), and told as a
+  # count of what was read where katana cut a script
+  - run: test ! -s {work}/scripts/index.tsv || {{ cut -d / -f 1 {work}/cut/index.tsv >> {work}/stopped.txt && jq -rn --arg pass scripts --rawfile scripts {work}/scripts/index.tsv -f {crawl} {work}/jsluice-urls.jsonl {work}/browser.jsonl > {work}/scripts.tsv && LC_ALL=C sort -u {work}/scripts.tsv | jq -Rrn --arg pass counts --rawfile scripts {work}/scripts/index.tsv --rawfile stopped {work}/stopped.txt -f {crawl} > {out}/scripts.jsonl; }}
+    tolerate: true
+  # a secret's value stays in the script it stands in
+  - run: ( cd {work} && find {work}/scripts -name '*.js' | timeout 600 xargs -r -n 1 jsluice secrets 2>> {work}/jsluice.log | jq -c 'del(.data, .context)' > {out}/jsluice-secrets.json ); test -s {out}/jsluice-secrets.json || rm -f {out}/jsluice-secrets.json
+    tolerate: true
+  # each WebSocket address a script holds whole, the first twenty asked once for the handshake alone: no message is sent, and
+  # curl leaves an open one after its five seconds. jsluice lists none of them
+  - run: ( cd {work}/scripts && touch index.tsv && {{ grep -roE --include='*.js' "$(jq -rn --arg pass spells -f {crawl})" . || true; cat {work}/browser.jsonl; }} | jq -Rrn --arg pass sockets --rawfile live {work}/live.txt --rawfile scripts index.tsv -f {crawl} > {work}/sockets.jsonl; head -n 20 {work}/sockets.jsonl | jq -r '"url = \(.socket | @json)\noutput = \"/dev/null\""' > {work}/sockets.curl; test ! -s {work}/sockets.curl || curl -q -A {user_agent}{tester} -sS -k -g --http1.1{headers} -H 'Connection:Upgrade' -H 'Upgrade:websocket' -H 'Sec-WebSocket-Version:13' -H 'Sec-WebSocket-Key:MDEyMzQ1Njc4OWFiY2RlZg==' --rate {rate}/s --max-time 5 --proto =http,https -w '%{{json}}\n' -K {work}/sockets.curl > {work}/handshakes.jsonl 2> {work}/sockets.log )
+    tolerate: true
+  # an empty file where a tool wrote none: the table is its header alone where nothing answers
+  - run: mkdir -p {work}/scripts && touch {out}/httpx-notfound.json {work}/katana.jsonl {work}/ffuf-none.json {work}/jsluice-urls.jsonl {work}/sockets.jsonl {work}/handshakes.jsonl {work}/scripts/index.tsv && jq -rn --arg pass table --rawfile live {work}/live.txt --rawfile scripts {work}/scripts/index.tsv -f {crawl} {out}/httpx-notfound.json {work}/katana.jsonl {work}/ffuf-*.json {work}/jsluice-urls.jsonl {work}/browser.jsonl {work}/sockets.jsonl {work}/handshakes.jsonl > {out}/inputs.tsv
+    only: nobody
+  - run: mkdir -p {work}/scripts && touch {out}/httpx-notfound.json {work}/katana.jsonl {work}/jsluice-urls.jsonl {work}/sockets.jsonl {work}/handshakes.jsonl {work}/scripts/index.tsv && jq -rn --arg pass table --rawfile live {work}/live.txt --rawfile scripts {work}/scripts/index.tsv -f {crawl} {out}/httpx-notfound.json {work}/katana.jsonl {work}/jsluice-urls.jsonl {work}/browser.jsonl {work}/sockets.jsonl {work}/handshakes.jsonl > {out}/inputs.tsv
+    only: account
+  # the paths of the list on each origin: no redirect followed, no text of the target in the config
+  - run: test ! -s {work}/live.txt || ( cd {work}/described && n=0 && while IFS= read -r o; do while IFS= read -r p; do printf 'url = "%s/%s"\noutput = "%s"\n' "$o" "$p" "$n"; n=$((n+1)); done < {described}; done < {work}/live.txt > {work}/described.curl; curl -q -A {user_agent}{tester} -sS -k -g{headers} --rate {rate}/s --max-time 15 --max-filesize 4194304 --proto =http,https --remove-on-error -w '%{{urlnum}}\t%{{response_code}}\t%{{url}}\n' -K {work}/described.curl >> index.tsv 2> {work}/described.log )
+    tolerate: true
+  # and each GraphQL endpoint, a usual path or one the table names, for its schema
+  - run: ( cd {work}/described && jq -Rrn --arg pass schemas --arg by GET --rawfile live {work}/live.txt --rawfile kept /dev/null -f {crawl} {out}/inputs.tsv > schemas.curl && test ! -s schemas.curl || curl -q -A {user_agent}{tester} -sS -k -g{headers} --rate {rate}/s --max-time 15 --max-filesize 4194304 --proto =http,https --remove-on-error -w 'GET%{{urlnum}}\t%{{response_code}}\t%{{url}}\n' -K {work}/described/schemas.curl >> index.tsv 2>> {work}/described.log )
+    tolerate: true
+  # an application may answer 200 to every path: the index keeps the replies that name `openapi`, `swagger` or `__schema`, and those
+  # with no file beside it, which were cut and are not read in part
+  - run: ( cd {work}/described && touch index.tsv && while IFS="$(printf '\t')" read -r file status url; do test "$status" = 200 && {{ test ! -e "$file" || grep -qE '(openapi|swagger|__schema).?[[:space:]]*:' "$file"; }} && printf '%s\t%s\t%s\n' "$file" "$status" "$url"; done < index.tsv > kept.tsv; mv kept.tsv index.tsv )
+    tolerate: true
+  # the one request that is no GET: each GraphQL endpoint that gave no schema so, asked once by POST with a fixed body
+  - run: ( cd {work}/described && jq -Rrn --arg pass schemas --arg by POST --rawfile live {work}/live.txt --rawfile kept index.tsv -f {crawl} {out}/inputs.tsv > schemas.curl && test ! -s schemas.curl || curl -q -A {user_agent}{tester} -sS -k -g{headers} --rate {rate}/s --max-time 15 --max-filesize 4194304 --proto =http,https --remove-on-error -H Content-Type:application/json --data-raw "$(jq -rn --arg pass question -f {crawl})" -w 'POST%{{urlnum}}\t%{{response_code}}\t%{{url}}\n' -K {work}/described/schemas.curl > posted.tsv 2>> {work}/described.log; while IFS="$(printf '\t')" read -r file status url; do test "$status" = 200 && {{ test ! -e "$file" || grep -qE '__schema.?[[:space:]]*:' "$file"; }} && printf '%s\t%s\t%s\n' "$file" "$status" "$url"; done < posted.tsv >> index.tsv )
+    posts: true
+    tolerate: true

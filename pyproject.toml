@@ -1,0 +1,89 @@
+[project]
+name = "magi"
+version = "0.1.0"
+description = "MAGI — client- and model-agnostic security-assessment harness; `magi` is its CLI"
+readme = "README.md"
+license = "AGPL-3.0-or-later"
+license-files = ["LICENSE", "NOTICE"]
+requires-python = ">=3.14"     # the standard library's zstd (`compression.zstd`) keeps the artifacts
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Environment :: Console",
+  "Environment :: Web Environment",
+  "Intended Audience :: Information Technology",
+  "Operating System :: POSIX :: Linux",
+  "Programming Language :: Python :: 3.14",
+  "Topic :: Security",
+]
+dependencies = [
+  "pydantic>=2.12",
+  "pyyaml>=6",
+  "typer>=0.12",
+  "rich>=13",
+  "httpx>=0.27",
+  "docker>=7",
+  "mcp>=2,<3",
+  "fastapi>=0.115",
+  "uvicorn[standard]>=0.30",
+  "jinja2>=3.1",
+  "python-multipart>=0.0.9",
+  "markdown>=3.6",
+  "ruamel.yaml>=0.18",
+  "nh3>=0.3.7",
+]
+
+[project.scripts]
+magi = "magi.cli.main:app"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/magi"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py314"
+
+[tool.ruff.per-file-target-version]
+"src/magi/exec/programs/*.py" = "py311"     # the older python3 of the pod, which runs them
+
+[tool.ruff.lint]
+# printf-style in ported views; typer Option defaults; tests open(); a quoted annotation, a generator's spelled-out None
+ignore = ["UP031", "B008", "SIM115", "UP037", "UP043"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["security: guards a property of docs/security.md; its body changes only by an added assertion",
+           "tool_bug: calls a worker tool that breaks, which fails any other test (`conftest.no_tool_breaks`)"]
+# a passing test's tmp_path is deleted at its teardown, a failing one's kept: the suite's /tmp (a tmpfs in the
+# sandbox, sized by the machine's RAM) peaks at what the running tests hold, not at what the whole run wrote
+tmp_path_retention_policy = "failed"
+# a test past its limit fails with its stack (pytest-timeout) instead of holding the run; `--timeout N` overrides it
+timeout = 300
+
+[dependency-groups]
+# the one dev toolchain (scripts/check.sh); `uv sync` installs it by default, `--no-dev` leaves it out
+dev = [
+    "pytest>=8",
+    "ruff>=0.6",
+    "basedpyright>=1.40.2",
+    "types-pyyaml>=6.0.12.20260906",
+    "pytest-xdist>=3.8.0",
+    "httpx2>=2",                     # starlette.testclient's client; the code itself uses httpx
+    "coverage>=7.17.0",
+    "pytest-timeout>=2.4.0",
+]
+
+[tool.basedpyright]
+venvPath = "."
+venv = ".venv"
+pythonVersion = "3.14"
+include = ["src", "tests", "docker", "scripts/bench", "scripts/mutation", "scripts/plannercheck", "scripts/skillmeasure"]
+extraPaths = ["tests/scale", "scripts/bench", "scripts/mutation", "scripts/plannercheck", "scripts/skillmeasure"]
+typeCheckingMode = "standard"
+
+[[tool.basedpyright.executionEnvironments]]
+root = "src/magi/exec/programs"
+pythonVersion = "3.11"           # as ruff's `per-file-target-version`

@@ -1,0 +1,37 @@
+names: [plink]
+# PuTTY's command-line connection: an ssh of single-dash words
+syntax: words
+options:
+  "-l": {kind: credential, part: user}
+  "-pw": {kind: credential}
+  "-L": {kind: host, forms: [field], fields: {"": [-2]}}
+  "-R": {kind: host, forms: [field], fields: {"": [-2]}}
+  "-nc": {kind: host, forms: [bare]}
+  "-proxycmd": {kind: line, where: here, shell: none}
+  "-P": {kind: setting}
+  "-D": {kind: setting}
+  "-i": {kind: setting}
+  "-m": {kind: file, role: config}
+  "-load": {kind: setting}
+  "-hostkey": {kind: setting}
+  "-pwfile": {kind: setting}
+  "-sercfg": {kind: setting}
+  "-sshlog": {kind: file, role: written}
+  "-sshrawlog": {kind: file, role: written}
+operands:
+  - {kind: host, forms: [bare]}
+  - {kind: line, where: remote, shell: sh, repeat: true}
+stdin: sent
+classes:
+  - remote-shell
+examples:
+  - line: "plink.exe -ssh -l evil.io -pw evil.io -sshlog evil.io -sshrawlog evil.io -P 22 u@192.0.2.10 id"
+    contacts: ["192.0.2.10"]
+    mentions: [evil.io]
+    runs: [plink]
+    pane: remote
+  - line: "plink -batch -m cmds.txt gw"
+    contacts: [gw]
+    files: {all: [cmds.txt]}
+  - line: "plink -L 8080:web01:80 -R 9000:db01:5432 -nc jump:22 gw nc evilbox 80"
+    contacts: [web01, db01, jump, gw, evilbox]

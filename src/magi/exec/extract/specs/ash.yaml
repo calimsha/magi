@@ -1,0 +1,105 @@
+names: [ash, bash, csh, dash, fish, ksh, mksh, rbash, sh, tcsh]
+options:
+  "-o": {kind: setting}
+  "-O": {kind: setting}
+  "+o": {kind: setting}
+  "+O": {kind: setting}
+  "+B": null
+  "+C": null
+  "+E": null
+  "+H": null
+  "+P": null
+  "+T": null
+  "+a": null
+  "+b": null
+  "+e": null
+  "+f": null
+  "+h": null
+  "+k": null
+  "+m": null
+  "+n": null
+  "+p": null
+  "+t": null
+  "+u": null
+  "+v": null
+  "+x": null
+  # a file it sources before its prompt
+  "--rcfile": &startup {kind: text, role: compiled}
+  "--init-file": *startup
+  "--login": null
+  "--noprofile": null
+  "--norc": null
+  "--posix": null
+  "-B": null
+  "-C": null
+  "-E": null
+  "-H": null
+  "-P": null
+  "-T": null
+  "-a": null
+  "-b": null
+  "-e": null
+  "-f": null
+  "-h": null
+  "-i": null
+  "-k": null
+  "-l": null
+  "-m": null
+  "-n": null
+  "-p": null
+  "-t": null
+  "-u": null
+  "-v": null
+  "-x": null
+operands:
+  - {kind: file, role: run-shell}
+  - {kind: text, repeat: true}
+variants:
+  - names: ["-c"]
+    operands:
+      - {kind: line, where: here, shell: sh}
+      - {kind: text, repeat: true}
+  - names: ["-s"]
+    operands:
+      - {kind: text, repeat: true}
+    stdin: program
+stdin: program
+examples:
+  - line: "bash -c 'x=$(curl -s http://192.0.2.10)'"
+    contacts: ["192.0.2.10"]
+    files: {}
+    runs: [bash]
+  - line: "sh < $F"
+    contacts: []
+    files: {unreadable: ["$F"]}
+    runs: [sh]
+  - line: "bash -eo pipefail -lc 'nc -zv 192.0.2.10 80'"
+    contacts: ["192.0.2.10"]
+    files: {}
+    runs: [bash]
+  - line: "bash x.sh -c 'nc 192.0.2.10 80'"
+    files: {shell: [x.sh]}
+    runs: [bash]
+  - line: "bash -s -- 192.0.2.10 < scan.sh"
+    files: {shell: [scan.sh]}
+    runs: [bash]
+  - line: "bash - < scan.sh"
+    files: {shell: [scan.sh]}
+    runs: [bash]
+  - line: "bash --rcfile ./env.sh -i"
+    contacts: []
+    files: {auto: [./env.sh]}
+    pane: changed
+  - line: "bash +O extglob ./collect.sh"
+    files: {shell: [./collect.sh]}
+    runs: [bash]
+  - line: "bash +x -e ./collect.sh"
+    files: {shell: [./collect.sh]}
+    runs: [bash]
+  - line: "sh +euo pipefail x.sh"
+    files: {shell: [x.sh]}
+    runs: [sh]
+  - line: "strace -f bash x.sh"
+    contacts: []
+    files: {shell: [x.sh]}
+    runs: [strace, bash]

@@ -1,0 +1,25 @@
+names: [net]
+# Samba's `net`, whose server is an option's, and Windows' own, whose paths name one
+options:
+  "-S": {kind: host, forms: [bare]}
+  "--server": {kind: host, forms: [bare]}
+  "-I": {kind: host, forms: [bare]}
+  "--ipaddress": {kind: host, forms: [bare]}
+  "--destination": {kind: host, forms: [bare]}
+  "-U": {kind: credential, part: user}
+  "--user": {kind: credential, part: user}
+operands:
+  - {kind: host, forms: [unc], repeat: true}
+stdin: sent
+examples:
+  - line: "net rpc group members admins -U evil.io/svc%pw --user evil.io -S 192.0.2.10"
+    contacts: ["192.0.2.10"]
+    mentions: [evil.io]
+  - line: "net rpc user -S dc01 -I dc02 -U 'u%pw'"
+    contacts: [dc01, dc02]
+  - line: "net rpc share migrate all --server=fs01 --destination fs02 --ipaddress fs03"
+    contacts: [fs01, fs02, fs03]
+  - line: "n'e't view //fs01"
+    contacts: [fs01]
+    files: {}
+    runs: [net]

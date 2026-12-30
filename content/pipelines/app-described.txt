@@ -1,0 +1,9 @@
+openapi.json
+openapi.yaml
+swagger.json
+swagger/v1/swagger.json
+v2/api-docs
+v3/api-docs
+api-docs
+api/openapi.json
+api/swagger.json

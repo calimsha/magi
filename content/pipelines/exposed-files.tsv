@@ -1,0 +1,18 @@
+# The files and pages a recon asks each web endpoint that answers for (`ext-exposed`): a row a nuclei template, its id, the
+# pages it asks for and why it is there. Every request of the scan is a page of this file: a template that asks for another
+# one, as its makers may change it to, is left out and named in the run's end, as is one the pod's nuclei does not hold or
+# that sends a login. No page stands twice; the two the scan asks first (ext-exposed.yaml) are asked again with their rows. A
+# row with a name that begins with a dot is asked of no server that refuses every such name, so other names stand in rows of
+# their own. `exposed-dot-files` and `exposed-files` are the harness's own templates (exposed-files.nuclei).
+git-config	/.git/config	a repository's configuration: the source and its history can be read, and a remote's address may hold a password
+svn-wc-db	/.svn/wc.db,/wc.db	the working copy's database of Subversion 1.7 and later, which names every file and where its text lies
+exposed-svn	/.svn/entries	the same of the older working copies, which old servers still have
+exposed-hg	/.hg/hgrc	a Mercurial repository's configuration, with the address it was cloned from
+git-credentials-disclosure	/.git-credentials	the passwords git stores in clear for a remote
+npmrc-authtoken	/.npmrc	a registry's token, which often lets one publish
+htpasswd-detection	/.htpasswd	account names with the hashes of their passwords
+appsettings-file-disclosure	/appsettings.json,/appsettings.Production.json	the connection strings of an ASP.NET Core application
+ds-store-file	/.DS_Store	the names of a directory's files, copied to the server from a Mac
+apache-server-status	/server-info,/server-status	the requests Apache is answering, addresses and queries included, and how it is configured
+exposed-dot-files	/.git/HEAD,/.env,/.env.local,/.env.production,/.env.bak	the same as the next row, of the names that begin with a dot
+exposed-files	/web.config,/docker-compose.yml,/config.json,/backup.zip,/www.zip,/backup.tar.gz,/backup.sql,/dump.sql,/database.sql,/phpinfo.php,/info.php,/actuator	what none of nuclei's judges, or only one that asks for many pages more: the file says it of each

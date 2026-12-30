@@ -1,0 +1,8 @@
+names: [ps]
+options:
+  "-o": {kind: setting}
+examples:
+  - line: "); ps -o stat= -g $pid 2>/dev/null | grep -qv '^Z' && echo alive || echo dead"
+    contacts: []
+    files: {written: [/dev/null]}
+    runs: [ps, grep, echo]

@@ -1,0 +1,92 @@
+names: [gobuster]
+syntax: words
+options:
+  "--output": {kind: file, role: written}
+  "-o": {kind: file, role: written}
+  "-output": {kind: file, role: written}
+  "--url": {kind: host}
+  "-u": {kind: host}
+  "-url": {kind: host}
+  # `dns`: the zone it asks the resolver of; `tftp`: the server, whose `-s` is a status code of `dir`
+  "-domain": {kind: host}
+  "-do": {kind: host}
+  "-resolver": {kind: host}
+  "-server": {kind: host}
+  "-proxy": {kind: host}
+  "-useragent": {kind: text}
+  "-a": {kind: text}
+  "-cookies": {kind: text}
+  "-c": {kind: text}
+  "-body": {kind: sent}
+  "-B": {kind: sent}
+  "-discover-pattern": {kind: text, role: list}
+  "-pd": {kind: text, role: list}
+  "-H": {kind: sent}
+  "-w": {kind: wordlist, role: data, keyword: {re: FUZZ}}
+  "--wordlist": {kind: wordlist, role: data, keyword: {re: FUZZ}}
+  "-wordlist": {kind: wordlist, role: data, keyword: {re: FUZZ}}
+  "-p": {kind: text, role: list}
+  "--pattern": {kind: text, role: list}
+  "-pattern": {kind: text, role: list}
+  "--headers": {kind: sent}
+  "-headers": {kind: sent}
+operands:
+  - {kind: text, repeat: true}
+variants:
+  # cli/tftp/tftp.go and the options every mode takes (cli/options.go)
+  - names: [tftp]
+    options:
+      "-s": {kind: host}
+      "-server": {kind: host}
+      "-w": {kind: wordlist, role: data, keyword: {re: FUZZ}}
+      "-wordlist": {kind: wordlist, role: data, keyword: {re: FUZZ}}
+      "-p": {kind: text, role: list}
+      "-pattern": {kind: text, role: list}
+      "-o": {kind: file, role: written}
+      "-output": {kind: file, role: written}
+      "-t": {kind: setting}
+      "-threads": {kind: setting}
+      "-to": {kind: setting}
+      "-timeout": {kind: setting}
+      "-d": {kind: setting}
+      "-delay": {kind: setting}
+examples:
+  - line: "gobuster tftp -s tftp01 -w w.txt -o evil.io -output evil.io"
+    contacts: [tftp01]
+    mentions: [evil.io]
+  - line: "gobuster dir -u http://10.0.0.1 -H 'Origin: evil.io' --headers 'Origin: evil.io' -headers 'Origin: evil.io' -o evil.io -output evil.io --output evil.io -useragent evil.io -a evil.io -cookies evil.io -c evil.io -body evil.io -B evil.io"
+    contacts: ["10.0.0.1"]
+    mentions: [evil.io]
+  - line: "gobuster vhost -u http://10.0.0.1 -w w.txt"
+    contacts: ["10.0.0.1"]
+    files: {}
+    runs: [gobuster]
+  - line: "gobuster vhost -u http://10.0.0.1 -w lists/subdomains.txt"
+    contacts: ["10.0.0.1"]
+    files: {}
+    runs: [gobuster]
+  - line: "gobuster vhost -u http://10.0.0.1 -w 'lists/hosts-14:30,all.txt'"
+    contacts: ["10.0.0.1"]
+    files: {}
+    runs: [gobuster]
+  - line: "gobuster vhost -u http://web01/ -np -w lists/hosts.txt"
+    contacts: [web01]
+    files: {}
+    runs: [gobuster]
+  - line: "gobuster vhost -u http://10.0.0.1 -w w.txt -p patterns.txt"
+    contacts: ["10.0.0.1"]
+    files: {auto: [patterns.txt, w.txt]}
+    runs: [gobuster]
+  - line: "gobuster dir -u web01:8080 -s 200,301-302 --proxy http://proxybox:3128"
+    contacts: [proxybox, web01]
+  - line: "gobuster dns --domain corp.weird --resolver ns01:53 -c -w w.txt"
+    contacts: [corp.weird, ns01]
+    files: {}
+  - line: "gobuster tftp --server tftp01 -w w.txt"
+    contacts: [tftp01]
+  - line: "gobuster fuzz -u http://10.0.0.1/FUZZ -w words.txt"
+    contacts: ["10.0.0.1"]
+    files: {}
+    runs: [gobuster]
+  - line: "gobuster 5.1.0 is installed"
+    contacts: []

@@ -1,0 +1,82 @@
+names: [mongo, mongosh]
+by: flags
+options:
+  "-4": null
+  "-6": null
+  "-h": null
+  "-n": null
+  "--apideprecationerrors": null
+  "--apistrict": null
+  "--build-info": null
+  "--deep-inspect": null
+  "--help": null
+  "--ipv6": null
+  "--json": null
+  "--nodb": null
+  "--norc": null
+  "--oidcdumptokens": null
+  "--oidcflows": null
+  "--oidcidtokenasaccesstoken": null
+  "--oidcnononce": null
+  "--oidcredirecturi": null
+  "--oidctrustedendpoint": null
+  "--quiet": null
+  "--retrywrites": null
+  "--shell": null
+  "--ssl": null
+  "--tls": null
+  "--tlsallowinvalidcertificates": null
+  "--tlsallowinvalidhostnames": null
+  "--tlsfipsmode": null
+  "--tlsusesystemca": null
+  "--verbose": null
+  "--version": null
+  "--host": {kind: host}
+  "--kmsurl": {kind: host}
+  "--eval": {kind: program}
+  "-f": {kind: file, role: run-program}
+  "--file": {kind: file, role: run-program}
+operands:
+  # a word with no port, path or dot is a database of this machine
+  - {kind: file, role: run-program, matches: {re: "[^:]*\\.js"}}
+  - {kind: host, forms: [bare, remote], matches: {re: "[^:/]+:[0-9]+(/.*)?"}}
+  - {kind: url, matches: {re: "(?![^:]*\\.js$).*"}}
+  - {kind: file, role: run-program, matches: {re: "[^:]*\\.js"}, repeat: true}
+stdin: sent
+classes:
+  - {class: shell-changer, when: {none: ["--eval"]}}
+examples:
+  - line: "mongosh 192.0.2.10 --eval 'db.stats()'"
+    contacts: ["192.0.2.10"]
+    pane: kept
+  - line: "mongosh 192.0.2.10"
+    contacts: ["192.0.2.10"]
+    pane: changed
+  - line: "mongosh --host 10.10.11.5"
+    contacts: ["10.10.11.5"]
+    files: {}
+    runs: [mongosh]
+  - line: "mongosh --quiet --tls --tlsAllowInvalidCertificates --host dbhost --norc --eval 'db.stats()'"
+    contacts: [dbhost]
+    pane: kept
+  - line: "mongosh --quiet dbhost:27017/admin -f run.js"
+    contacts: [dbhost]
+    files: {code: [run.js]}
+  - line: "mongosh app"
+    contacts: []
+  - line: "mongosh 10.0.0.5 --eval 'db.version()'"
+    contacts: ["10.0.0.5"]
+    files: {}
+    runs: [mongosh]
+  - line: "mongosh run.js"
+    contacts: []
+    files: {code: [run.js]}
+    runs: [mongosh]
+  - line: "mongosh 10.0.0.5 run.js"
+    contacts: ["10.0.0.5"]
+    files: {code: [run.js]}
+    runs: [mongosh]
+  - line: "mongosh \"mongodb://u:pw@10.10.11.5/admin\""
+    contacts: ["10.10.11.5"]
+    files: {}
+    runs: [mongosh]

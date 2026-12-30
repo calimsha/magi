@@ -1,0 +1,71 @@
+names: [pkill]
+syntax: words
+prefixes: true   # a long option by any prefix of its name (`--sign=0`); `-s0` is session 0, no signal
+options:
+  "-0": null
+  "-F": {kind: setting}
+  "-G": {kind: setting}
+  "-O": {kind: setting}
+  "-P": {kind: setting}
+  "-U": {kind: setting}
+  "-V": null
+  "-g": {kind: setting}
+  "-h": null
+  "-q": {kind: setting}
+  "-r": {kind: setting}
+  "-s": {kind: setting}
+  "-t": {kind: setting}
+  "-u": {kind: setting}
+  "--cgroup": {kind: setting}
+  "--env": {kind: setting}
+  "--euid": {kind: setting}
+  "--group": {kind: setting}
+  "--help": null
+  "--ns": {kind: setting}
+  "--nslist": {kind: setting}
+  "--older": {kind: setting}
+  "--parent": {kind: setting}
+  "--pgroup": {kind: setting}
+  "--pidfile": {kind: setting}
+  "--queue": {kind: setting}
+  "--runstates": {kind: setting}
+  "--session": {kind: setting}
+  "--signal": {kind: setting, matches: {re: "0"}}
+  "--terminal": {kind: setting}
+  "--uid": {kind: setting}
+  "--version": null
+operands:
+  - {kind: process, holds: pattern, repeat: true}
+classes:
+  - {class: signaller, when: {none: ["-0", "-V", "-h", "--help", "--signal", "--version"]}}
+examples:
+  - line: "pkill -g 0 nuclei"
+    contacts: []
+    files: {}
+    runs: [pkill]
+    classes: [signaller]
+  - line: "pkill -u root"
+    contacts: []
+    files: {}
+    runs: [pkill]
+    classes: [signaller]
+  - line: "pkill -F x.pid"
+    contacts: []
+    files: {}
+    runs: [pkill]
+    classes: [signaller]
+  - line: "pkill --signal=0 nuclei"
+    runs: [pkill]
+    classes: []
+  - line: "pkill --sign=0 nuclei"
+    runs: [pkill]
+    classes: []
+  - line: "pkill --sign=9 nuclei"
+    runs: [pkill]
+    classes: [signaller]
+  - line: "pkill -s0 nuclei"
+    runs: [pkill]
+    classes: [signaller]
+  - line: "pkill -10 nuclei"
+    runs: [pkill]
+    classes: [signaller]

@@ -1,0 +1,12 @@
+{
+  "default": "auto",
+  "schemes": [
+    {"id": "auto", "label": "System", "family": "neutral", "mascot": null,
+     "swatch": "linear-gradient(135deg, #f6f7f9 50%, #0f1115 50%)"},
+    {"id": "light", "label": "Light", "family": "neutral", "mascot": null, "swatch": "#f6f7f9"},
+    {"id": "dark", "label": "Dark", "family": "neutral", "mascot": null, "swatch": "#0f1115"},
+    {"id": "magi", "label": "MAGI", "family": "eva", "mascot": "misato", "swatch": "#ff7a00"},
+    {"id": "eva01", "label": "Unit-01", "family": "eva", "mascot": "shinji", "swatch": "#8bff3c"},
+    {"id": "eva02", "label": "Unit-02", "family": "eva", "mascot": "asuka", "swatch": "#e8322a"}
+  ]
+}

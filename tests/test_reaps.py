@@ -1,0 +1,391 @@
+"""The pod work a pass ends: what each row gave up, read from the ledger and the sessions table
+(`reconcile.given_up`), ended by one reap and marked on the sessions rows, its listener given back after. The pod
+outlives the coordinator (`KeptPod`), so a run killed anywhere is restarted over the pod work the kill left."""
+from __future__ import annotations
+
+import ast
+import asyncio
+import json
+import threading
+from collections.abc import Callable, Iterable
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any, cast
+
+import pytest
+from fixtures.content import SRC
+from fixtures.coordinator import (
+    CLEAN,
+    DELIV,
+    SI,
+    FakeRuntime,
+    calls_of,
+    coordinator,
+    handback,
+    handler_script,
+    hold_handlers,
+    hold_target,
+    lab,
+    on_row,
+    run_coordinator,
+    run_until,
+)
+from fixtures.engyaml import amend_engagement
+from fixtures.kill import kills
+from fixtures.ledger_seed import private, ret, seed, spawn
+from fixtures.pod import FakeExec
+from fixtures.tuned import tuned
+from fixtures.wait import eventually, until
+
+from magi.coordinator import driver as DV
+from magi.coordinator import loop as L
+from magi.coordinator import preflight as PF
+from magi.coordinator import reconcile as R
+from magi.coordinator.commands import append_command
+from magi.exec import side as SD
+from magi.exec.service import REAP_LEFT
+from magi.runtime.ending import Limiter
+from magi.state import EventStore
+
+OTHER = "10.0.0.6"
+ONGOING = handback("a shell is up", next_objective="use it", next_stop_condition="user flag")
+
+
+class KeptPod(FakeExec):
+    """A pod whose work is a file of the engagement `d`, so the copy a kill leaves holds it as it stood. `fail`: what
+    the next reaps come to in place of ending anything, an exception raised or a job left alive."""
+
+    def __init__(self, d: Path):
+        super().__init__(dict(DELIV))
+        self._kept = d / "pod.json"
+        self.work = json.loads(self._kept.read_text()) if self._kept.exists() else {}
+        self.fail: list[Exception | str] = []
+
+    def leave(self, worker: str, *items: str) -> None:
+        self.work.setdefault(worker, []).extend(items)
+        self._keep()
+
+    def _keep(self) -> None:
+        self._kept.write_text(json.dumps(self.work))
+
+    def _failed(self) -> list[str] | None:
+        if not self.fail:
+            return None
+        if isinstance(bad := self.fail.pop(0), Exception):
+            raise bad
+        return [f"{REAP_LEFT}job {bad}"]
+
+    def reap_owner(self, *worker_ids: str) -> list[str]:
+        if (left := self._failed()) is not None:
+            return left
+        ended = super().reap_owner(*worker_ids)
+        self._keep()
+        return ended
+
+    def reap_unkept(self, keep: Iterable[str], jobs: Iterable[str]) -> list[str]:
+        if (left := self._failed()) is not None:
+            return left
+        ended = super().reap_unkept(keep, jobs)
+        self._keep()
+        return ended
+
+
+def _leaves(pod: KeptPod, ending: Any) -> Callable[[dict], Any]:
+    """A handler session's answer that leaves a shell of its own in `pod`."""
+    def answer(call: dict) -> Any:
+        pod.leave(call["worker_id"], f"session sh-{len(pod.work)}")
+        return ending
+    return answer
+
+
+def _log(d: Path, *kinds: str) -> list[dict]:
+    with EventStore(d) as s:
+        return list(s.log.events(kinds=kinds or None))
+
+
+def _sessions(d: Path) -> dict[str, dict]:
+    with EventStore(d) as s:
+        return {x["worker_id"]: x for x in s.runs.sessions()}
+
+
+def _held_beside(tmp_path: Path) -> Path:
+    """A run of this engagement pauses once SI closes, for the operator holds OTHER, which keeps a shell and a
+    listener. The pod also holds work of an ended scout, of a worker unknown to the ledger and of the operator."""
+    d = lab(tmp_path, hosts=(SI, OTHER), mode="supervised")
+    with private(d) as s:
+        seed(s, SI, OTHER)
+        spawn(s, OTHER, worker_id="worker:handler-o")
+        ret(s, OTHER, status="idle", summary="mapped", ending="handback")
+        s.runs.upsert_session(worker_id="scout-1", role="scout", binding="b", session_id="x", status="done", scope_item=SI)
+        for port, si in ((443, SI), (8443, OTHER)):
+            s.apply({"kind": "listener.alloc", "port": port, "handler": si, "purpose": "shell"})
+    on_row(d, "hold", OTHER)
+    pod = KeptPod(d)
+    for worker in ("handler-o", "scout-1", "handler-gone", "operator"):
+        pod.leave(worker, f"session of-{worker}")
+    return d
+
+
+def _pauses(d: Path, *answers: Any) -> tuple[KeptPod, FakeRuntime]:
+    pod = KeptPod(d)
+    rt = FakeRuntime(handler_script(*(_leaves(pod, a) for a in answers or (CLEAN,)))[0])
+    assert run_coordinator(coordinator(d, rt, pod=pod, wait_for_operator=False)) == "paused"
+    return pod, rt
+
+
+@pytest.mark.security
+def test_a_side_container_that_never_answers_holds_no_run_up(tmp_path, monkeypatch):
+    """A target can write to the side container, its shell included, so a run's start and end must not wait on it."""
+    d = _held_beside(tmp_path)
+    asked, never = threading.Event(), threading.Event()
+
+    def stuck(*_a: Any) -> list[str]:
+        asked.set()
+        never.wait()
+        return []
+    aside = SimpleNamespace(client=None, container_name="magi-side-x", reap_owner=stuck, reap_unkept=stuck, reap_workers=stuck)
+    monkeypatch.setattr(SD, "by_name", lambda *_a: SimpleNamespace(status="running"))
+    pod = KeptPod(d)
+    c = coordinator(d, FakeRuntime(handler_script(_leaves(pod, CLEAN))[0]), pod=pod, wait_for_operator=False)
+    c.aside = lambda: cast(Any, aside)
+    monkeypatch.setattr(PF, "_side", lambda _c: [])                 # it stands apart, as the run start asks
+    try:
+        assert run_coordinator(c) == "paused"
+        assert asked.is_set() and set(pod.work) == {"handler-o", "operator"}
+    finally:
+        never.set()
+
+
+def test_a_run_killed_after_any_write_ends_a_closed_rows_pod_work_and_gives_its_listener_back_once(tmp_path):
+    """I4: after a kill at any write, the next run leaves nothing of the closed row in the pod and records one release
+    of its listener. The held row keeps its shell and listener, the operator his session."""
+    d = _held_beside(tmp_path / "live")
+    made = kills(d, tmp_path, lambda: _pauses(d))
+    assert {"coverage.close", "pod work ended", "sessions marked", "listener.release"} <= {k.after for k in made}
+    for k in [*made, *made[-1:]]:
+        pod, _ = _pauses(k.dir)
+        assert set(pod.work) == {"handler-o", "operator"}, k.after
+        assert [e["port"] for e in _log(k.dir, "listener.release")] == [443], k.after
+        with EventStore(k.dir) as s:
+            assert [x["handler"] for x in s.state["listeners"]] == [OTHER], k.after
+        assert {w: x["reaped"] for w, x in _sessions(k.dir).items() if x["role"] == "handler"} == {
+            w: int(x["scope_item"] == SI) for w, x in _sessions(k.dir).items() if x["role"] == "handler"}, k.after
+
+
+def test_a_session_resumed_after_its_row_was_reaped_has_the_work_it_left_since_reaped_again(tmp_path):
+    """I4: a resumed session keeps its worker id, so an earlier reap's mark must not spare a shell opened since."""
+    d = _held_beside(tmp_path)
+
+    async def cancelled(rt: FakeRuntime, pod: KeptPod, seen: int) -> None:
+        hold_target(rt, SI)
+        run = await run_until(coordinator(d, rt, pod=pod, wait_for_operator=False), lambda: len(calls_of(rt, "handler")) > seen)
+        pod.leave(rt.calls[-1]["worker_id"], "session revshell")
+        on_row(d, "cancel")
+        assert await asyncio.wait_for(run, 20) == "paused"
+
+    rt = FakeRuntime(handler_script(ONGOING, CLEAN)[0])
+    pod = KeptPod(d)
+    asyncio.run(cancelled(rt, pod, 0))
+    [first] = calls_of(rt, "handler")
+    assert set(pod.work) == {"handler-o", "operator"} and _sessions(d)[first["worker_id"]]["reaped"] == 1
+    on_row(d, "reopen")
+    asyncio.run(cancelled(rt, pod, 1))
+    again = calls_of(rt, "handler")[-1]
+    assert again["worker_id"] == first["worker_id"] and again["resume"]
+    assert set(pod.work) == {"handler-o", "operator"} and _sessions(d)[first["worker_id"]]["reaped"] == 1
+
+
+@pytest.mark.parametrize("word", ["defer", "reopen"])
+def test_what_a_cancel_ends_is_ended_though_its_hold_is_answered_while_the_session_unwinds(tmp_path, word):
+    """I4: `/cancel`, then `/defer` or `/reopen` before the cut session closed its row: the row's shell still ends,
+    also in a run killed anywhere after the answer."""
+    d = _held_beside(tmp_path / "live")
+    pod = KeptPod(d)
+
+    def live() -> None:
+        rt = FakeRuntime(handler_script(ONGOING, CLEAN)[0])
+        hold_target(rt, SI)
+        run_worker, answered = rt.run_worker, asyncio.Event()
+
+        async def slow(*a: Any, **kw: Any) -> Any:
+            try:
+                if rt.calls:                                       # the reopened row's session finds the shell gone
+                    await eventually(lambda: set(pod.work) == {"handler-o", "operator"})
+                return await run_worker(*a, **kw)
+            except asyncio.CancelledError:
+                await answered.wait()
+                raise
+        rt.run_worker = slow                                       # type: ignore[method-assign]
+
+        async def drive() -> str:
+            c = coordinator(d, rt, pod=pod, wait_for_operator=False)
+            run = await run_until(c, lambda: calls_of(rt, "handler"))
+            pod.leave(rt.calls[0]["worker_id"], "session revshell")
+            on_row(d, "cancel")
+            await eventually(lambda: c.effects.works["handler:" + SI].cut)
+            on_row(d, word)
+            await eventually(lambda: any(e["scope_item"] == SI for e in c.store.log.events(kinds=("gate.decide",))))
+            rt.block[SI].set()
+            answered.set()
+            return await asyncio.wait_for(run, 20)
+        assert asyncio.run(drive()) == "paused"
+    made = kills(d, tmp_path, live)
+    assert set(pod.work) == {"handler-o", "operator"}
+    assert [e["port"] for e in _log(d, "listener.release")] == [443]
+    decided = next(i for i, k in enumerate(made) if "gate.decide" in k.after)
+    for k in made[decided:]:
+        after, _ = _pauses(k.dir)
+        assert set(after.work) == {"handler-o", "operator"}, k.after
+
+
+@pytest.mark.parametrize(("word", "kept"), [("hold", True), ("defer", True), ("cancel", False)])
+def test_a_row_held_or_set_aside_keeps_its_shell_through_a_restart_and_a_cancelled_one_none(tmp_path, word, kept):
+    """I4: the word is given with no run live, so the next run's first comparison reads it."""
+    d = _held_beside(tmp_path)
+    pod = KeptPod(d)
+    c = coordinator(d, FakeRuntime(handler_script(_leaves(pod, ONGOING))[0]), pod=pod, wait_for_operator=False, max_spawns=1)
+    run_coordinator(c, once=True)
+    [worker] = [w for w, x in _sessions(d).items() if x["role"] == "handler" and x["scope_item"] == SI]
+    assert worker in pod.work
+    on_row(d, word)
+    after, rt = _pauses(d)
+    assert (worker in after.work) is kept and not calls_of(rt, "handler")
+    with EventStore(d) as s:
+        assert {x["handler"] for x in s.state["listeners"]} == ({SI, OTHER} if kept else {OTHER})
+
+
+T_IN = datetime(2026, 10, 10, 9, 0, tzinfo=UTC)
+WINDOW = {"window": {"start": "2026-10-10T08:00:00Z", "end": "2026-10-10T18:00:00Z"}}
+
+
+def test_the_windows_cut_ends_its_rows_pod_work_a_kill_between_the_two_included_and_the_row_keeps_its_listener(tmp_path):
+    """S5: the shells of a row's sessions, earlier ones too, end as the window closes on the session at work,
+    though the row stays open."""
+    d = _held_beside(tmp_path / "live")
+    amend_engagement(d, roe=WINDOW)
+    clock, pod = [T_IN], KeptPod(d)
+    with private(d) as s:
+        spawn(s, SI, worker_id="worker:handler-e", session_id="gone")
+        ret(s, SI, status="idle", summary="mapped", ending="handback")
+    pod.leave("handler-e", "session early")
+
+    def live() -> None:
+        rt = FakeRuntime(handler_script(CLEAN)[0])
+        hold_handlers(rt)
+
+        async def drive() -> str:
+            clock[0] = T_IN
+            c = coordinator(d, rt, pod=pod, clock=lambda: clock[0])
+            tuned("coordinator.loop.DRAIN_S", 1)
+            run = await run_until(c, lambda: calls_of(rt, "handler"))
+            pod.leave(rt.calls[0]["worker_id"], "session revshell")
+            clock[0] += timedelta(hours=10)
+            return await asyncio.wait_for(run, 20)
+        assert asyncio.run(drive()) == "paused"
+    made = kills(d, tmp_path, live)
+    assert _log(d, "listener.release") == []
+    cut = next(i for i, k in enumerate(made) if k.after == "handler interrupted")
+    for k in [*made[cut:]]:
+        end = KeptPod(k.dir)
+        c = coordinator(k.dir, FakeRuntime(handler_script(CLEAN)[0]), pod=end, clock=lambda: clock[0])
+        assert run_coordinator(c) == "paused"
+        assert set(end.work) == {"handler-o", "operator"}, k.after
+        assert next(x["limiter"] for x in _sessions(k.dir).values() if x["status"] == "interrupted") == Limiter.ROE_GRACE
+
+
+def test_a_reap_that_fails_or_leaves_a_job_alive_is_sent_again_and_its_listener_waits_for_the_one_that_took(
+        tmp_path, monkeypatch):
+    """I4: the pod does not answer, then a job outlives the kill, then a reap takes.
+    No listener is given back before that."""
+    d = _held_beside(tmp_path)
+    pod = KeptPod(d)
+    rt = FakeRuntime(handler_script(_leaves(pod, CLEAN))[0])
+    hold_target(rt, OTHER)
+    c = coordinator(d, rt, pod=pod, wait_for_operator=True)
+    sent: list[tuple[tuple[str, ...], bool]] = []
+    send = pod.reap_owner
+
+    def watched(*worker_ids: str) -> list[str]:
+        sent.append((worker_ids, any(x["handler"] == SI for x in c.store.state["listeners"])))
+        return send(*worker_ids)
+    monkeypatch.setattr(pod, "reap_owner", watched)
+
+    async def go() -> str:
+        run = await run_until(c, lambda: calls_of(rt, "handler"))
+        pod.fail = [RuntimeError("no answer"), "j1"]
+        await eventually(lambda: not any(x["handler"] == SI for x in c.store.state["listeners"]))
+        assert not c.effects.tried and set(pod.work) == {"handler-o", "operator"}
+        on_row(d, "reopen", OTHER)
+        rt.block.clear()
+        return await asyncio.wait_for(run, 20)
+    assert asyncio.run(go()) == "done"
+    assert sent[:3] == [((rt.calls[0]["worker_id"],), True)] * 3 and [w for w, _ in sent].count(sent[0][0]) == 3
+
+
+def test_a_stop_now_admitted_during_the_runs_last_reap_ends_every_rows_pod_work(tmp_path, monkeypatch):
+    """O1: `/stop now` typed while the end of a pausing run waits for a row's reap makes the run end stopped, with the
+    held row's shell ended too."""
+    d = _held_beside(tmp_path)
+    pod = KeptPod(d)
+    c = coordinator(d, FakeRuntime(handler_script(_leaves(pod, CLEAN))[0]), pod=pod, wait_for_operator=False)
+    send, ending = pod.reap_owner, list[bool]()
+
+    def stopped(*workers: str) -> list[str]:
+        if not ending:
+            ending.append(c._drain is not None)
+            append_command(d, {"cmd": "stop", "now": True})
+            until(lambda: bool(_log(d, "run.stop")), 5)
+        return send(*workers)
+    monkeypatch.setattr(pod, "reap_owner", stopped)
+    assert run_coordinator(c) == "stopped" and ending == [True]
+    assert set(pod.work) == {"operator"}
+    assert [(e["status"], e["why"]) for e in _log(d, "run.end")] == [("stopped", "stop")]
+
+
+def test_the_loop_alone_stops_a_work_or_ends_pod_work():
+    """What stops a work and what a row gave up are each asked at one place, so no second path can race it."""
+    sites = [(node.func.attr, path.name) for path in sorted((SRC / "coordinator").glob("*.py"))
+             for node in ast.walk(ast.parse(path.read_text(), str(path)))
+             if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr in ("stop", "reap")
+             and isinstance(node.func.value, ast.Attribute) and node.func.value.attr == "effects"]
+    assert sorted(sites) == [("reap", "loop.py"), ("stop", "loop.py")]
+
+
+def test_what_failed_is_tried_at_each_look_ten_times_then_every_half_hour_by_the_one_clock(monkeypatch):
+    """`Effects.due`: a key is due `CUT_TRIES` times, then once each `RECUT_S` seconds,
+    and each key is counted on its own."""
+    now = [1000.0]
+    monkeypatch.setattr(R.time, "monotonic", lambda: now[0])
+    e = R.Effects(None, lambda _m: None, lambda: 0)          # pyright: ignore[reportArgumentType]
+    for n in range(DV.CUT_TRIES):
+        assert e.due("handler-1", DV.CUT_TRIES, DV.RECUT_S) and e.count("handler-1") == n + 1
+    assert not e.due("handler-1", DV.CUT_TRIES, DV.RECUT_S) and e.due("handler-2", DV.CUT_TRIES, DV.RECUT_S)
+    now[0] += DV.RECUT_S
+    assert e.due("handler-1", DV.CUT_TRIES, DV.RECUT_S)
+
+
+def test_no_cut_stops_a_reap_in_flight_and_the_runs_drain_waits_for_it(tmp_path):
+    """`stop now` is read while a reap waits for the pod: what that reap ends must still be recorded."""
+    d = _held_beside(tmp_path)
+
+    async def go() -> None:
+        c = coordinator(d, FakeRuntime(handler_script(CLEAN)[0]), pod=KeptPod(d))
+        done = asyncio.Event()
+        loop = asyncio.get_running_loop()
+
+        def slow() -> list[str]:
+            asyncio.run_coroutine_threadsafe(done.wait(), loop).result(10)
+            return ["session revshell"]
+        ended: list[list[str]] = []
+        c.effects.reap(slow, lambda w: ended.append(w.task.result()))
+        c.apply({"kind": "run.stop", "why": "stop", "now": True})
+        c._drain = c._draining(L.End("stopped", "stop"))
+        drain = asyncio.create_task(c.drain())
+        await asyncio.sleep(0.1)
+        assert not drain.done() and "reap" not in c.workers
+        done.set()
+        await asyncio.wait_for(drain, 5)
+        assert ended == [["session revshell"]]
+        c.close()
+    asyncio.run(go())

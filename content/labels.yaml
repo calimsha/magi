@@ -1,0 +1,86 @@
+# What a host of the list is, read by state/labels.py: words beside its line to know it and to filter by. A label moves no
+# host, and none comes of a record of a session. A host has every label that something shows, in the order of this file.
+#
+# id        the label's name, used once in the file
+# group     environment, kind or software. The page filters by one label of each
+# says      the words the reader sees
+# What shows it, any one of these:
+#   words    a whole word of the host's name, its top-level domain aside (`.dev`): what stands between dots, dashes,
+#            underscores and digits. One written with a dash is two words that follow each other, and takes both
+#   names    how the host's name reads, `*` for any text: the end of a cloud's own names. The domain it ends in is the
+#            cloud's: the archives are asked for no whole one (pipelines/ext-archive.yaml)
+#   signals  the host shows one of these signals of rank.yaml
+#   facts, replied, ports  as in rank.yaml
+#   reads    `version`, a port, a technology or a server header states one
+# A name that holds no word of an environment has no such label, and a kind is here only where what shows it is certain.
+
+- id: test
+  group: environment
+  says: test or pre-production
+  words: [dev, test, uat, sit, qa, stg, staging, preprod, pre-prod, non-prod, np, sandbox, demo]
+
+- id: production
+  group: environment
+  says: production
+  words: [prod, prd, live]
+
+- id: sign-in
+  group: kind
+  says: sign-in
+  signals: [login]
+
+# An error told in JSON; a description of an API that a template matched, or that answers now at an address of an archive;
+# the names of AWS's and Azure's API gateways
+- id: api
+  group: kind
+  says: API
+  facts: ["http*=status 4*, content-type application/json", "http*=status 5*, content-type application/json",
+          "http*=status *, content-type application/problem+json", "nuclei:*=*, class http/exposures/apis"]
+  replied: ["http*=archived *api-doc"]
+  names: ["*.execute-api.*.amazonaws.com", "*.azure-api.net"]
+
+# FTP, rsync, NFS; the object stores of AWS, Azure and Google by their server header or name
+- id: files
+  group: kind
+  says: file store
+  ports: [21, 873, 2049]
+  facts: ["http*=status *, server AmazonS3", "http*=status *, server Windows-Azure-Blob/"]
+  names: ["*.s3.amazonaws.com", "*.s3.*.amazonaws.com", "*.s3-*.amazonaws.com", "*.blob.core.windows.net",
+          "*.file.core.windows.net", "*.dfs.core.windows.net", "*.storage.googleapis.com"]
+
+- id: keys
+  group: kind
+  says: key store
+  names: ["*.vault.azure.net", "*.vaultcore.azure.net", "*.managedhsm.azure.net"]
+
+- id: cloud-app
+  group: kind
+  says: hosted application of a cloud
+  names: ["*.azurewebsites.net", "*.cloudapp.azure.com", "*.azurecontainerapps.io", "*.azurestaticapps.net",
+          "*.elasticbeanstalk.com", "*.awsapprunner.com", "*.amplifyapp.com", "*.lambda-url.*.on.aws", "*.run.app",
+          "*.appspot.com", "*.cloudfunctions.net", "*.web.app", "*.firebaseapp.com", "*.herokuapp.com", "*.vercel.app",
+          "*.netlify.app"]
+
+# The names of a cloud's content network or traffic router, which stands before an application
+- id: cloud-front
+  group: kind
+  says: front of a cloud
+  names: ["*.azurefd.net", "*.azureedge.net", "*.trafficmanager.net", "*.cloudfront.net"]
+
+# SMTP, POP3, IMAP; Exchange Online's own names
+- id: mail
+  group: kind
+  says: mail
+  ports: [25, 110, 143, 465, 587, 993, 995]
+  names: ["*.mail.protection.outlook.com"]
+
+# SSH, Telnet, RDP, VNC, WinRM
+- id: remote
+  group: kind
+  says: remote access
+  ports: [22, 23, 3389, 5900, 5985, 5986]
+
+- id: version
+  group: software
+  says: states a version
+  reads: version

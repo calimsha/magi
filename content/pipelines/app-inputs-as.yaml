@@ -1,0 +1,18 @@
+name: app-inputs-as
+description: >-
+  Lists the inputs every web port of one host shows to an account: app-inputs with the session file's headers on
+  katana's crawl and the browser's pages, which leave sign-out links alone, and on the requests for an API description, a GraphQL schema and
+  a WebSocket's handshake. Discovery is as nobody only: ffuf does not run, and both httpx requests go as nobody, so
+  where a root redirects is learnt as nobody: one that redirects the account alone is crawled no further than that
+  reply. GET only, but for the POST app-inputs says. The result is inputs.tsv.
+words: the automated listing of inputs as an account
+stage: row
+range: any
+contacts: target
+input: web
+after: [host-ports, host-ports-all]
+session: true
+rate: http_rps
+table: inputs.tsv
+described: app-described.txt
+steps_of: app-inputs

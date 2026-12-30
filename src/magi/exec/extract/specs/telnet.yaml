@@ -1,0 +1,50 @@
+names: [telnet]
+by: flags
+options:
+  "-4": null
+  "-6": null
+  "-8": null
+  "-?": null
+  "-E": null
+  "-K": null
+  "-L": null
+  "-V": null
+  "-a": null
+  "-c": null
+  "-d": null
+  "-r": null
+  "-x": null
+  "--binary": null
+  "--binary-output": null
+  "--debug": null
+  "--encrypt": null
+  "--help": null
+  "--ipv4": null
+  "--ipv6": null
+  "--login": null
+  "--no-escape": null
+  "--no-login": null
+  "--no-rc": null
+  "--rlogin": null
+  "--usage": null
+  "--version": null
+operands:
+  - {kind: host, forms: [bare], repeat: false}
+stdin: raw
+classes:
+  - remote-shell
+examples:
+  - line: "(printf 'GET /?u=http://evil.io/ HTTP/1.1\\r\\nHost: y.evil.io\\r\\n\\r\\n'; sleep 1) | telnet 192.0.2.10 80"
+    contacts: ["192.0.2.10"]
+    mentions: [evil.io, y.evil.io]
+  # given no host it reads its own commands
+  - line: "echo 'open evil.io 80' | telnet"
+    contacts: [evil.io]
+  - line: "telnet internal-box 4444"
+    contacts: [internal-box]
+    files: {}
+    runs: [telnet]
+  - line: "telnet ::1"
+    contacts: ["::1"]
+    files: {}
+    runs: [telnet]

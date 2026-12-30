@@ -1,0 +1,20 @@
+names: [git-dumper]
+options:
+  "--proxy": {kind: host, forms: [bare]}
+  "-u": {kind: text}
+  "--user-agent": {kind: text}
+  "-H": {kind: sent}
+  "--header": {kind: sent}
+  "-j": {kind: setting}
+  "--jobs": {kind: setting}
+  "-r": {kind: setting}
+  "--retry": {kind: setting}
+  "-t": {kind: setting}
+  "--timeout": {kind: setting}
+operands:
+  - {kind: url}
+  - {kind: file, role: written}
+examples:
+  - line: "git-dumper -u evil.io --user-agent evil.io -H evil.io --header evil.io --proxy 192.0.2.10:8080 http://app.corp.test/.git/ ./repo"
+    contacts: ["192.0.2.10", app.corp.test]
+    mentions: [evil.io]

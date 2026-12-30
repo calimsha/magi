@@ -1,0 +1,466 @@
+names: [curl]
+syntax: gnu
+by: flags
+options:
+  "-#": null
+  "-0": null
+  "-1": null
+  "-2": null
+  "-3": null
+  "-4": null
+  "-5": null
+  "-6": null
+  "-:": null
+  "-B": null
+  "-G": null
+  "-I": null
+  "-J": null
+  "-L": null
+  "-M": null
+  "-N": null
+  "-O": null
+  "-R": null
+  "-S": null
+  "-V": null
+  "-Z": null
+  "-a": null
+  "-f": null
+  "-g": null
+  "-i": null
+  "-j": null
+  "-k": null
+  "-l": null
+  "-n": null
+  "-p": null
+  "-q": null
+  "-s": null
+  "-v": null
+  "-x": {kind: host}
+  "-d": {kind: sent}
+  "--data": {kind: sent}
+  "--data-ascii": {kind: sent}
+  "--data-binary": {kind: sent}
+  "--data-raw": {kind: sent}
+  "--data-urlencode": {kind: sent}
+  "--json": {kind: sent}
+  "-F": {kind: sent}
+  "--form": {kind: sent}
+  "--form-string": {kind: sent}
+  "-H": {kind: sent}
+  "--header": {kind: sent}
+  "--url-query": {kind: sent}
+  "-A": {kind: text}
+  "--user-agent": {kind: text}
+  "-b": {kind: text}
+  "--cookie": {kind: text}
+  "-e": {kind: text}
+  "--referer": {kind: text}
+  "-w": {kind: text}
+  "--write-out": {kind: text}
+  "-X": &method {kind: setting, matches: {re: DELETE, ignorecase: true}}
+  "--request": *method
+  "-m": {kind: setting}
+  "--max-time": {kind: setting}
+  "--connect-timeout": {kind: setting}
+  "--retry": {kind: setting}
+  "--retry-delay": {kind: setting}
+  "--max-redirs": {kind: setting}
+  "--anyauth": null
+  "--append": null
+  "--basic": null
+  "--ca-native": null
+  "--cert-status": null
+  "--compressed": null
+  "--compressed-ssh": null
+  "--create-dirs": null
+  "--crlf": null
+  "--digest": null
+  "--disable": null
+  "--disable-eprt": null
+  "--disable-epsv": null
+  "--disallow-username-in-url": null
+  "--doh-cert-status": null
+  "--doh-insecure": null
+  "--dump-ca-embed": null
+  "--eprt": null
+  "--epsv": null
+  "--fail": null
+  "--fail-early": null
+  "--fail-with-body": null
+  "--false-start": null
+  "--follow": null
+  "--form-escape": null
+  "--ftp-create-dirs": null
+  "--ftp-pasv": null
+  "--ftp-pret": null
+  "--ftp-skip-pasv-ip": null
+  "--ftp-ssl": null
+  "--ftp-ssl-ccc": null
+  "--ftp-ssl-control": null
+  "--ftp-ssl-reqd": null
+  "--get": null
+  "--globoff": null
+  "--haproxy-protocol": null
+  "--head": null
+  "--http0.9": null
+  "--http1.0": null
+  "--http1.1": null
+  "--http2": null
+  "--http2-prior-knowledge": null
+  "--http3": null
+  "--http3-only": null
+  "--ignore-content-length": null
+  "--include": null
+  "--insecure": null
+  "--ipv4": null
+  "--ipv6": null
+  "--junk-session-cookies": null
+  "--keepalive": null
+  "--list-only": null
+  "--location": null
+  "--location-trusted": null
+  "--mail-rcpt-allowfails": null
+  "--manual": null
+  "--metalink": null
+  "--mptcp": null
+  "--negotiate": null
+  "--netrc": null
+  "--netrc-optional": null
+  "--next": null
+  # curl takes `--no-` before each option that is on or off (tool_getparam.c)
+  "--no-alpn": null
+  "--no-append": null
+  "--no-basic": null
+  "--no-buffer": null
+  "--no-ca-native": null
+  "--no-cert-status": null
+  "--no-clobber": null
+  "--no-compressed": null
+  "--no-compressed-ssh": null
+  "--no-create-dirs": null
+  "--no-crlf": null
+  "--no-digest": null
+  "--no-disable": null
+  "--no-disable-eprt": null
+  "--no-disable-epsv": null
+  "--no-disallow-username-in-url": null
+  "--no-doh-cert-status": null
+  "--no-doh-insecure": null
+  "--no-eprt": null
+  "--no-epsv": null
+  "--no-fail": null
+  "--no-fail-early": null
+  "--no-fail-with-body": null
+  "--no-false-start": null
+  "--no-follow": null
+  "--no-form-escape": null
+  "--no-ftp-create-dirs": null
+  "--no-ftp-pret": null
+  "--no-ftp-skip-pasv-ip": null
+  "--no-ftp-ssl": null
+  "--no-ftp-ssl-ccc": null
+  "--no-ftp-ssl-control": null
+  "--no-ftp-ssl-reqd": null
+  "--no-get": null
+  "--no-globoff": null
+  "--no-haproxy-protocol": null
+  "--no-head": null
+  "--no-http0.9": null
+  "--no-ignore-content-length": null
+  "--no-include": null
+  "--no-insecure": null
+  "--no-junk-session-cookies": null
+  "--no-keepalive": null
+  "--no-list-only": null
+  "--no-location": null
+  "--no-location-trusted": null
+  "--no-mail-rcpt-allowfails": null
+  "--no-manual": null
+  "--no-metalink": null
+  "--no-mptcp": null
+  "--no-negotiate": null
+  "--no-netrc": null
+  "--no-netrc-optional": null
+  "--no-npn": null
+  "--no-ntlm": null
+  "--no-ntlm-wb": null
+  "--no-out-null": null
+  "--no-parallel": null
+  "--no-parallel-immediate": null
+  "--no-path-as-is": null
+  "--no-post301": null
+  "--no-post302": null
+  "--no-post303": null
+  "--no-progress-bar": null
+  "--no-progress-meter": null
+  "--no-proxy-anyauth": null
+  "--no-proxy-basic": null
+  "--no-proxy-ca-native": null
+  "--no-proxy-digest": null
+  "--no-proxy-http2": null
+  "--no-proxy-http3": null
+  "--no-proxy-insecure": null
+  "--no-proxy-negotiate": null
+  "--no-proxy-ntlm": null
+  "--no-proxy-ssl-allow-beast": null
+  "--no-proxy-ssl-auto-client-cert": null
+  "--no-proxytunnel": null
+  "--no-raw": null
+  "--no-remote-header-name": null
+  "--no-remote-name": null
+  "--no-remote-name-all": null
+  "--no-remote-time": null
+  "--no-remove-on-error": null
+  "--no-retry-all-errors": null
+  "--no-retry-connrefused": null
+  "--no-sasl-ir": null
+  "--no-sessionid": null
+  "--no-show-error": null
+  "--no-show-headers": null
+  "--no-silent": null
+  "--no-skip-existing": null
+  "--no-socks5-basic": null
+  "--no-socks5-gssapi": null
+  "--no-socks5-gssapi-nec": null
+  "--no-ssl": null
+  "--no-ssl-allow-beast": null
+  "--no-ssl-auto-client-cert": null
+  "--no-ssl-no-revoke": null
+  "--no-ssl-reqd": null
+  "--no-ssl-revoke-best-effort": null
+  "--no-styled-output": null
+  "--no-suppress-connect-headers": null
+  "--no-tcp-fastopen": null
+  "--no-tcp-nodelay": null
+  "--no-tftp-no-options": null
+  "--no-tls-earlydata": null
+  "--no-tr-encoding": null
+  "--no-trace-ids": null
+  "--no-trace-time": null
+  "--no-use-ascii": null
+  "--no-verbose": null
+  "--no-version": null
+  "--no-xattr": null
+  "--ntlm": null
+  "--ntlm-wb": null
+  "--out-null": null
+  "--parallel": null
+  "--parallel-immediate": null
+  "--path-as-is": null
+  "--post301": null
+  "--post302": null
+  "--post303": null
+  "--progress-bar": null
+  "--proxy-anyauth": null
+  "--proxy-basic": null
+  "--proxy-ca-native": null
+  "--proxy-digest": null
+  "--proxy-http2": null
+  "--proxy-http3": null
+  "--proxy-insecure": null
+  "--proxy-negotiate": null
+  "--proxy-ntlm": null
+  "--proxy-ssl-allow-beast": null
+  "--proxy-ssl-auto-client-cert": null
+  "--proxy-tlsv1": null
+  "--proxytunnel": null
+  "--raw": null
+  "--remote-header-name": null
+  "--remote-name": null
+  "--remote-name-all": null
+  "--remote-time": null
+  "--remove-on-error": null
+  "--retry-all-errors": null
+  "--retry-connrefused": null
+  "--sasl-ir": null
+  "--show-error": null
+  "--show-headers": null
+  "--silent": null
+  "--skip-existing": null
+  "--socks5-basic": null
+  "--socks5-gssapi": null
+  "--socks5-gssapi-nec": null
+  "--ssl": null
+  "--ssl-allow-beast": null
+  "--ssl-auto-client-cert": null
+  "--ssl-no-revoke": null
+  "--ssl-reqd": null
+  "--ssl-revoke-best-effort": null
+  "--sslv2": null
+  "--sslv3": null
+  "--styled-output": null
+  "--suppress-connect-headers": null
+  "--tcp-fastopen": null
+  "--tcp-nodelay": null
+  "--test-duphandle": null
+  "--test-event": null
+  "--tftp-no-options": null
+  "--tls-earlydata": null
+  "--tlsv1": null
+  "--tlsv1.0": null
+  "--tlsv1.1": null
+  "--tlsv1.2": null
+  "--tlsv1.3": null
+  "--tr-encoding": null
+  "--trace-ids": null
+  "--trace-time": null
+  "--use-ascii": null
+  "--verbose": null
+  "--version": null
+  "--xattr": null
+  "--proxy": {kind: host}
+  "--proxy1.0": {kind: host}
+  "--preproxy": {kind: host}
+  "--doh-url": {kind: host}
+  "--dns-servers": {kind: host}
+  "--interface": {kind: text}
+  "--proxy-header": {kind: sent}
+  "--haproxy-clientip": {kind: text}
+  "--socks4": {kind: host}
+  "--socks4a": {kind: host}
+  "--socks5": {kind: host}
+  "--socks5-hostname": {kind: host}
+  "--connect-to": {kind: host, forms: [field], fields: {"": [-2]}}
+  "--resolve": {kind: host, forms: [field], fields: {"": [0, 2]}}
+  "--url": {kind: url, forms: [bare]}
+  "--proxy-user": {kind: credential, part: user}
+  "--user": {kind: credential, part: user}
+  "-U": {kind: credential, part: user}
+  "-u": {kind: credential, part: user}
+  "--cookie-jar": {kind: file, role: written}
+  "--dump-header": {kind: file, role: written}
+  "--etag-save": {kind: file, role: written}
+  "--libcurl": {kind: file, role: written}
+  "--output": {kind: file, role: written}
+  "--output-dir": {kind: file, role: written}
+  "--stderr": {kind: file, role: written}
+  "--trace": {kind: file, role: written}
+  "--trace-ascii": {kind: file, role: written}
+  "-D": {kind: file, role: written}
+  "-c": {kind: file, role: written}
+  "-o": {kind: file, role: written}
+  "--config": {kind: file, role: config}
+  "-K": {kind: file, role: config}
+operands:
+  - {kind: url, forms: [bare], repeat: true}
+stdin: sent
+# where the line itself says the connection goes; through a proxy, after `--next` or under a configuration it may not
+pins:
+  - option: "--resolve"
+    host: 0
+    port: 1
+    to: 2
+    any: "*"
+    ports: &ports {http: "80", https: "443"}
+    when: &direct
+      none: ["-x", "--proxy", "--proxy1.0", "--preproxy", "--socks4", "--socks4a", "--socks5", "--socks5-hostname", "-:",
+             "--next", "-K", "--config"]
+  - {option: "--connect-to", host: 0, port: 1, to: 2, ports: *ports, when: *direct}
+classes:
+  - {class: burst, when: {given: ["--parallel", "-Z"]}}
+  - {class: deleter, when: {given: ["-X", "--request"]}}
+examples:
+  - line: "curl -H 'Host:x.evil.io' http://10.0.0.1/"
+    contacts: ["10.0.0.1"]
+    mentions: [x.evil.io]
+  # what curl sends, what it says of itself, who it logs in as and the files it writes are no destination
+  - line: "curl -d a=evil.io --data a=evil.io --data-ascii a=evil.io --data-binary a=evil.io --data-raw a=evil.io --data-urlencode a=evil.io --json a=evil.io -F a=evil.io --form a=evil.io --form-string a=evil.io -H 'Origin: evil.io' --header 'Origin: evil.io' --url-query a=evil.io http://app.target.test/"
+    contacts: [app.target.test]
+    mentions: [evil.io]
+  - line: "curl -A evil.io --user-agent evil.io -b evil.io --cookie evil.io -e evil.io --referer evil.io -u evil.io:pw --user evil.io:pw -U evil.io:pw --proxy-user evil.io:pw -w evil.io --write-out 'evil.io %{http_code}' http://app.target.test/"
+    contacts: [app.target.test]
+    mentions: [evil.io]
+  - line: "curl -c evil.io --cookie-jar evil.io -D evil.io --dump-header evil.io --etag-save evil.io --libcurl evil.io -o evil.io --output evil.io --output-dir evil.io --stderr evil.io --trace evil.io --trace-ascii evil.io http://app.target.test/"
+    contacts: [app.target.test]
+    mentions: [evil.io]
+  - line: "curl --interface evil.io --proxy-header 'Origin: evil.io' --haproxy-clientip evil.io http://app.target.test/"
+    contacts: [app.target.test]
+    mentions: [evil.io]
+  - line: "curl --show-headers --url web01/x --doh-url https://doh01/dns-query --dns-servers ns01,ns02 --proxy1.0 proxybox:3128"
+    contacts: [doh01, ns01, ns02, proxybox, web01]
+  # an entry of curl's own resolver names its host and each address, given or held by a variable
+  - line: "curl --resolve=evilbox:443:167772165,[2001:db8::1],10.0.0.6 https://app.target.test/"
+    contacts: ["10.0.0.5", "10.0.0.6", "2001:db8::1", app.target.test, evilbox]
+  # for the URL an entry fits, by its host and its port, the connection goes to the address the entry gives
+  - line: "curl --resolve evil.io:443:10.0.0.6 https://evil.io/x"
+    contacts: ["10.0.0.6"]
+    mentions: [evil.io]
+  - line: "curl --connect-to evil.io:443:web01:8443 --connect-to ::web01: https://evil.io/"
+    contacts: [web01]
+    mentions: [evil.io]
+  - line: "curl --resolve evil.io:80:10.0.0.6 --resolve '*:443:10.0.0.7' evil.io:80 https://y.evil.io/"
+    contacts: ["10.0.0.6", "10.0.0.7"]
+    mentions: [evil.io, y.evil.io]
+  # not for another port, a scheme whose port the line leaves out, a host the entry keeps, nor past a proxy or `--next`
+  - line: "curl --resolve evil.io:8443:10.0.0.6 https://evil.io/"
+    contacts: ["10.0.0.6", evil.io]
+  - line: "curl --resolve evil.io:443:10.0.0.6 https://evil.io/ http://evil.io/"
+    contacts: ["10.0.0.6", evil.io]
+  - line: "curl --resolve evil.io:80:10.0.0.6 evil.io"
+    contacts: ["10.0.0.6", evil.io]
+  - line: "curl --connect-to evil.io:443::8443 https://evil.io/"
+    contacts: [evil.io]
+  - line: "curl --resolve evil.io:443:10.0.0.6 --resolve -evil.io:443 https://evil.io/"
+    contacts: ["10.0.0.6", evil.io]
+  - line: "curl --resolve evil.io:443:10.0.0.6 https://evil.io./"
+    contacts: ["10.0.0.6", evil.io]
+  - line: "curl -x 10.0.0.7:3128 --resolve evil.io:443:10.0.0.6 https://evil.io/"
+    contacts: ["10.0.0.6", "10.0.0.7", evil.io]
+  - line: "curl --resolve evil.io:443:10.0.0.6 https://10.0.0.6/ --next https://evil.io/"
+    contacts: ["10.0.0.6", evil.io]
+  # what a variable or a loop's list holds is what its uses are
+  - line: "for h in evil.io y.evil.io; do curl -sH \"Host: $h\" -w \"$h %{http_code}\" http://10.0.0.6/ > $h.txt; done"
+    contacts: ["10.0.0.6"]
+    mentions: [evil.io, y.evil.io]
+  - line: "T=http://10.0.0.6; for u in http://evil.io/ y.evil.io; do curl \"$T/fetch?url=$u\"; done"
+    contacts: ["10.0.0.6"]
+    mentions: [evil.io, y.evil.io]
+  - line: "U=http://evil.io/; curl -d \"url=$U\" http://10.0.0.6/; curl \"$U\""
+    contacts: ["10.0.0.6", evil.io]
+  - line: "for h in evil.io; do curl --resolve $h:443:10.0.0.6 https://$h/; done"
+    contacts: ["10.0.0.6"]
+    mentions: [evil.io]
+  - line: "curl --resolve -app.target.test:443 https://app.target.test/"
+    contacts: [app.target.test]
+  - line: "timeout 5 curl -s -b evil.io -c jar.io -e evil.io http://app.target.test/"
+    contacts: [app.target.test]
+    mentions: [evil.io, jar.io]
+    files: {written: [jar.io]}
+  - line: "curl -sZ http://app.target.test/a http://app.target.test/b"
+    contacts: [app.target.test]
+    files: {}
+    runs: [curl]
+    classes: [burst]
+  - line: "curl -s http://app.target.test/a"
+    contacts: [app.target.test]
+    files: {}
+    runs: [curl]
+    classes: []
+  - line: "curl -sSL --max-redirs 5 http://app.target.test/start"
+    contacts: [app.target.test]
+    files: {}
+    runs: [curl]
+  - line: "curl -s 10.5/x"
+    contacts: ["10.0.0.5"]
+  - line: "curl --request POST --url http://app.target.test/a"
+    contacts: [app.target.test]
+    mentions: []
+  # curl puts `http://` before a word with no scheme
+  - line: "curl -sk -o out -w x --follow dc01"
+    contacts: [dc01]
+  - line: "curl -s u:p@dc01:8080/x web01/y localhost:80/z"
+    contacts: [dc01, localhost, web01]
+  - line: "curl --no-location dc01"
+    contacts: [dc01]
+  - line: "curl -sXDELETE http://app.target.test/a"
+    contacts: [app.target.test]
+    classes: [deleter]
+  - line: "curl -X POST --url http://app.target.test/a"
+    contacts: [app.target.test]
+    classes: []
+  - line: "curl --help all"
+    contacts: []
+  - line: "curl -K cfg"
+    contacts: []
+    files: {all: [cfg]}
+    runs: [curl]

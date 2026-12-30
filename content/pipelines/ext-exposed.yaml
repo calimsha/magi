@@ -1,0 +1,70 @@
+name: ext-exposed
+description: >-
+  Look for files that should not be served, on each web endpoint of a seed the runs found answering: version control,
+  environment and credential files, configuration, backups and dumps at the root, status pages. nuclei asks each endpoint
+  for the pages of a fixed list (exposed-files.tsv), thirty GETs in all, by the templates that judge the
+  body, at http_rps, following no redirect and without out-of-band interaction: a server that answers every path alike
+  matches none. A firewall may refuse such a page for its name, so two of them are asked first, of one host at a time among
+  those behind the same address or CDN, and where one is refused, now or in any look before, a made-up name that begins with a
+  dot. Where that is answered, a firewall goes by the name: none of these hosts is asked for another, and the run says of them
+  "refused by a firewall, not seen". Where it is refused too, the server refuses every such name: it is asked the
+  rows of the list that hold none, no other host is left out for it, and the run says which names it was not asked for. A host
+  that refused every page the runs asked of it, one that stands closed and a key store are asked nothing, and a template that
+  sends a login or asks for a page outside the list is left out. A result is the address of a file, none of its text: a
+  handler reads it, proves and records the finding. It goes last, since a firewall sees it as what it is. Needs ext-web first.
+words: the automated look for files left on the servers
+stage: detection
+range: external
+contacts: target
+input: answering
+after: [ext-web, ext-tls, ext-js, ext-archive-check, ext-auth-surface, ext-detect, ext-takeover]
+needs: [ext-web]
+rate: http_rps
+listed: exposed-files.tsv
+own: exposed-files.nuclei
+steps:
+  # the scan's own copy of the templates of the list, the harness's beside nuclei's, whose directory is its class, removed as
+  # the job ends (`exec/pipelines.py`, "Logins")
+  - run: |-
+      trap 'setsid rm -rf {work}/templates' EXIT
+      mkdir -p {work}/templates/http/exposures
+      grep -v '^#' {listed} | cut -f 1 > {work}/ids.txt
+      from=$(nuclei -tl -tags none -duc -silent < /dev/null | sed -n 's/^Listing available .*nuclei templates for //p')
+      nuclei -tl -id {work}/ids.txt -duc -silent < /dev/null | sed -n '/[.]yaml$/p' > {work}/held.txt
+      export NUCLEI_TEMPLATES_DIR={work}/templates
+      ( cd "$from" && xargs -rd '\n' cp --parents -t {work}/templates -- ) < {work}/held.txt &&
+      awk -v to={work}/templates/http/exposures '/^--- # /{{ id = $3; next }} id {{ print > (to "/" id ".yaml") }}' {own} &&
+      nuclei -tl -t {work}/templates -tc {tag_condition} -etags {exclude_tags} -duc -silent > {work}/picked.txt < /dev/null
+  # each row by itself, so that its template is held to the pages of its own row. A row with no template, and one whose
+  # template asks for another page, are told in the run's end with those that send a login. The rows that hold a name that
+  # begins with a dot are kept apart: their pages (dot-names.txt) and their templates (dot-templates.txt)
+  - run: |-
+      true > {work}/apart.txt; true > {work}/missing.txt; true > {work}/dot-names.txt; true > {work}/dot-templates.txt
+      grep -v '^#' {listed} > {work}/rows.tsv
+      while IFS="$(printf '\t')" read -r id pages why; do
+        case "$pages" in
+          */.*) dots={work}/dot-templates.txt; printf '%s\n' "$pages" | tr , '\n' >> {work}/dot-names.txt;;
+          *) dots=/dev/null;;
+        esac
+        ( cd {work}/templates && sed -n '/[.]yaml$/p' {work}/picked.txt | xargs -rd '\n' grep -lx "id: $id" -- ) > {work}/row.txt
+        if test ! -s {work}/row.txt; then echo "$id.yaml" >> {work}/missing.txt; continue; fi
+        python3 -I {sends_login} {work}/templates {work}/row.txt {work}/elsewhere.txt "$pages" > {work}/logins.txt 2> {work}/unread.txt ||
+        {{ cat {work}/unread.txt >&2; exit 1; }}
+        cat {work}/elsewhere.txt >> {work}/apart.txt
+        cat {work}/row.txt >> "$dots"
+      done < {work}/rows.tsv
+      cat {work}/apart.txt >> {work}/logins.txt && xargs -rd '\n' rm -- < {work}/logins.txt &&
+      cat {work}/missing.txt >> {work}/picked.txt &&
+      while read -r name; do echo {work}/templates/"$name"; done < {work}/missing.txt >> {work}/logins.txt
+  # the endpoints the whole list is asked of (left.txt), those asked the rows with no dot name (ruled.txt), and the hosts asked
+  # none of it, for a firewall refuses one of these names there (unseen.txt)
+  - run: >-
+      python3 -I {asks_first} {fronts} /.env,/.git/config {dot_name} {work}/left.txt {work}/ruled.txt {work}/unseen.txt
+      httpx -r {resolvers} -mc {refusing} -rl {rate} -json -silent > {out}/refused-names.json
+  # `-or` and jq: what a file holds stays on its server, and the credential a template reads out of it goes nowhere
+  - run: |-
+      for asked in {work}/left.txt {work}/ruled.txt; do
+        test "$asked" = {work}/left.txt || ( cd {work}/templates && xargs -rd '\n' rm -f -- < {work}/dot-templates.txt ) || exit 1
+        test ! -s "$asked" || ( set -o pipefail; nuclei -l "$asked" -t {work}/templates -tc {tag_condition} -etags {exclude_tags} -rl {rate} -nh -ni -duc -dr -retries 0 -or -jsonl -silent < /dev/null |
+          jq --unbuffered -c 'del(.["extracted-results"])' >> {out}/nuclei.jsonl ) || exit 1
+      done

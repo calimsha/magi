@@ -1,0 +1,40 @@
+names: [rusthound-ce]
+options:
+  "-f": {kind: host, forms: [bare]}
+  "--ldapfqdn": {kind: host, forms: [bare]}
+  "-i": {kind: host, forms: [bare]}
+  "--ldapip": {kind: host, forms: [bare]}
+  "-n": {kind: host, forms: [bare]}
+  "--name-server": {kind: host, forms: [bare]}
+  "-u": {kind: credential, part: user}
+  "--ldapusername": {kind: credential, part: user}
+  "-p": {kind: credential}
+  "--ldappassword": {kind: credential}
+  "-H": {kind: credential, part: hash}
+  "--hashes": {kind: credential, part: hash}
+  "--pfx-pass": {kind: credential}
+  "-o": {kind: file, role: written}
+  "--output": {kind: file, role: written}
+  "-d": {kind: setting}
+  "--domain": {kind: setting}
+  "-P": {kind: setting}
+  "--ldapport": {kind: setting}
+  # these read the controller alone; every other, and none given, asks each computer of the domain
+  "-c": &method {kind: setting, matches: {re: "dconly|ldaponly|soaponly|gpolocalgroup", ignorecase: true}}
+  "--collectionmethod": *method
+  "-t": {kind: setting}
+  "--transport": {kind: setting}
+  "--ldap-filter": {kind: text}
+  "--pfx": {kind: setting}
+  "--crt": {kind: setting}
+  "--key": {kind: setting}
+classes:
+  - {class: sweep, when: {none: ["-c", "--collectionmethod", "-h", "--help"]}}
+examples:
+  - line: "rusthound-ce -d corp.io -i 192.0.2.10 -u svc -p pw -z"
+    classes: [sweep]
+  - line: "rusthound-ce -d corp.io -i 192.0.2.10 -u svc -p pw -c DCOnly -z"
+    classes: []
+  - line: "rusthound-ce -d corp.io -f dc01 --ldapfqdn dc02 -i 192.0.2.10 --ldapip 192.0.2.11 -n 192.0.2.12 --name-server 192.0.2.13 -u evil.io --ldapusername evil.io -p evil.io --ldappassword evil.io -H evil.io --hashes evil.io --pfx-pass evil.io -o evil.io --output evil.io --ldap-filter evil.io"
+    contacts: [corp.io, dc01, dc02, "192.0.2.10", "192.0.2.11", "192.0.2.12", "192.0.2.13"]
+    mentions: [evil.io]

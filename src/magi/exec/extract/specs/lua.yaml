@@ -1,0 +1,13 @@
+names: [lua, osascript]
+options:
+  "-e": {kind: program}
+  "-l": {kind: setting}
+operands:
+  - {kind: file, role: run-program}
+  - {kind: text, repeat: true}
+stdin: program
+examples:
+  - line: "lua -e 'print(1)'"
+    contacts: []
+    files: {}
+    runs: [lua]

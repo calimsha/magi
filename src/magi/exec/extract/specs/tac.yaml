@@ -1,0 +1,9 @@
+names: [tac]
+classes:
+  - filter
+  - pass-through
+examples:
+  - line: "tac scan.log"
+    contacts: []
+    files: {}
+    runs: [tac]

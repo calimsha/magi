@@ -1,0 +1,118 @@
+# What a Windows foothold owes beyond the five foothold checks: the host's discovery stage, then the escalation
+# enumeration for an account that is still a user. A step is opened once the host's operating system is Windows.
+- id: privilege-level
+  title: The account's privilege level
+  phase: post-exploitation
+  per: identity
+  when: {os: windows}
+  closes: {fact: privilege-level, shape: one-of, values: [user, admin, system]}
+  do: Read the account's level on the host and answer `user`, `admin` or `system`, with the output that shows it as evidence.
+  ref: windows-discovery
+
+- id: patch-level
+  title: The installed updates of the system
+  phase: post-exploitation
+  per: row
+  when: {os: windows}
+  closes: {fact: os-patches, shape: names}
+  do: Read the host's installed updates and answer their KB ids, the empty list when none is installed; with the build they say which advisories apply.
+  ref: windows-discovery
+
+- id: network-position
+  title: The host's network position
+  phase: post-exploitation
+  per: row
+  when: {os: windows}
+  closes: {fact: interfaces, shape: names}
+  do: Read the host's interfaces, routes and neighbours and answer its addresses and the networks it reaches.
+  ref: windows-discovery
+
+- id: domain-context
+  title: The host's domain membership
+  phase: post-exploitation
+  per: row
+  when: {os: windows}
+  closes: {fact: domain-membership, shape: one-of, values: [domain, workgroup]}
+  do: Read whether the host is joined to a domain and answer `domain` or `workgroup`.
+  ref: windows-discovery
+
+- id: processes
+  title: The processes and services running
+  phase: post-exploitation
+  per: row
+  when: {os: windows}
+  closes: {fact: processes, shape: path}
+  do: List the host's processes and services, including those that listen on loopback only, to a file under `evidence/`, and answer its path.
+  ref: windows-discovery
+
+- id: software
+  title: The installed software and its versions
+  phase: post-exploitation
+  per: row
+  when: {os: windows}
+  closes: {fact: installed-software, shape: names}
+  do: Read the installed software and answer each product with its version.
+  ref: windows-discovery
+
+- id: shares
+  title: The shares the host offers
+  phase: post-exploitation
+  per: row
+  when: {os: windows}
+  closes: {fact: shares, shape: names}
+  do: List the host's shares and answer their names, the empty list when it offers none.
+  ref: windows-discovery
+
+- id: av-edr
+  title: The antivirus and endpoint products on the host
+  phase: post-exploitation
+  per: row
+  when: {os: windows}
+  closes: {fact: av-edr, shape: names}
+  do: Identify the antivirus and endpoint-detection products the host runs and answer their names, the empty list when none is found.
+  ref: windows-discovery
+
+- id: environment
+  title: The environment variables
+  phase: post-exploitation
+  per: row
+  when: {os: windows}
+  closes: {fact: environment, shape: path}
+  do: Save the environment variables the session sees to a file under `evidence/` and answer its path.
+  ref: windows-discovery
+
+- id: firewall
+  title: The host firewall's state
+  phase: post-exploitation
+  per: row
+  when: {os: windows}
+  closes: {fact: firewall, shape: one-of, values: [filtering, open, unreadable]}
+  do: Read the host firewall's state and answer `filtering`, `open` or `unreadable` when the account may not read it.
+  ref: windows-discovery
+
+- id: app-configs
+  title: The installed applications' configuration files
+  phase: post-exploitation
+  per: row
+  when: {os: windows}
+  closes: {fact: app-configs, shape: names}
+  do: Read the configuration files of the installed applications and answer the ones that hold a secret, each by its `evidence/` reference; never the secret.
+  ref: windows-discovery
+
+- id: autoruns
+  title: The autoruns, services and tasks of the system
+  phase: privilege-escalation
+  per: identity
+  when: {os: windows, facet: privilege-level is user}
+  closes: {fact: autoruns, shape: names}
+  do: Enumerate the services, scheduled tasks and autoruns and any stored credentials, and answer the ones this account may change, the empty list when none.
+  ref: windows-privesc
+
+- id: token-privileges
+  title: The token privileges of the account
+  phase: privilege-escalation
+  per: identity
+  when: {os: windows, facet: privilege-level is user}
+  closes: {fact: token-privileges, shape: names}
+  do: Read the account's token privileges and answer those an escalation can use, the empty list when none is enabled.
+  ref: windows-privesc

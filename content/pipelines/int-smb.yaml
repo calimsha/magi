@@ -1,0 +1,28 @@
+name: int-smb
+description: >-
+  SMB sweep of a network seed with nxc, at a connection count of a tenth of tcp_pps: OS and build, SMB signing, SMBv1
+  and domain name from the negotiation, then what the guest and a null session are given, each asked once a host with an
+  empty password. Of each: the shares it is shown and whether the server lets it read or write there, by how it answers
+  the opening of the share's root, no file opened or written. Of the null session: the password policy. Relay surfaces
+  (signing not required), legacy hosts (SMBv1) and shares anyone reads or writes come out of it. It reads the range alone.
+words: the automated look at file-sharing services
+stage: census
+range: internal
+contacts: target
+depth: testing
+input: cidrs
+rate: tcp_pps
+steps:
+  # an nxc that has `--no-write-check` writes to a share to learn whether it may, unless given it; one that has
+  # `--file-write-check` does only when given that. One that has neither is asked nothing
+  - run: |-
+      case $(nxc smb --help) in *--no-write-check*) unwritten=--no-write-check ;; *--file-write-check*) unwritten= ;;
+      *) echo 'nxc has neither --no-write-check nor --file-write-check: it may write to a share, so nothing was asked' >&2; exit 1 ;; esac
+  # The first line of a log says whose answers it holds (`ingest/nxc.py`). `--local-auth`: each host's own guest, not one
+  # account of the domain asked once a member. nxc then keeps the host under no domain, which the next step sets right
+  - run: |-
+      {{ echo 'nxc smb as guest'; nxc smb {input} -t {threads} -u guest -p '' --local-auth --shares $unwritten; }} > {out}/smb-guest.log 2>&1
+    tolerate: true
+  - run: |-
+      {{ echo 'nxc smb as anonymous'; nxc smb {input} -t {threads} -u '' -p '' --shares $unwritten --pass-pol; }} > {out}/smb-null.log 2>&1
+    tolerate: true

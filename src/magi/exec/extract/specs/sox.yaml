@@ -1,0 +1,29 @@
+names: [sox, play, rec]
+options:
+  "-o": {kind: file, role: written}      # an effect's: the spectrogram's picture
+  "-C": &value {kind: setting}
+  "-b": *value
+  "-c": *value
+  "-e": *value
+  "-r": *value
+  "-t": *value
+  "-v": *value
+# a file, or a command whose output is read as one (the group), up to three of them
+operands:
+  - &file {kind: file, role: data, repeat: true, matches: {re: '(?!\|).*', dotall: true}}
+  - &command {kind: line, where: here, shell: sh, matches: {re: '\|(.*)', dotall: true}}
+  - *file
+  - *command
+  - *file
+  - *command
+examples:
+  - line: "sox -m a.wav '|nc evilbox 80' -t raw -r 8000 '|./gen.sh' out.wav gain -3"
+    contacts: [evilbox]
+    files: {exec: [./gen.sh]}
+    runs: [sox]
+  - line: "sox in.wav -n spectrogram -o spec.png"
+    contacts: []
+    files: {written: [spec.png]}
+  - line: "sox in.wav -n spectrogram -o evil.io"
+    contacts: []
+    mentions: [evil.io]

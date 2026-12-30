@@ -1,0 +1,37 @@
+names: [aria2c]
+syntax: gnu
+options:
+  "--output": {kind: file, role: written}
+  "-o": {kind: file, role: written}
+  "-output": {kind: file, role: written}
+  "--all-proxy": {kind: host}
+  "--http-proxy": {kind: host}
+  "--https-proxy": {kind: host}
+  "--ftp-proxy": {kind: host}
+  "--conf-path": {kind: file, role: config}
+  "--dir": {kind: file, role: written}
+  "-d": {kind: file, role: written}
+  "--log": {kind: file, role: written}
+  "-l": {kind: file, role: written}
+  "--user-agent": {kind: text}
+  "-U": {kind: text}
+  "--referer": {kind: text}
+  "--header": {kind: sent}
+  "-i": {kind: file, role: list}
+  "--input-file": {kind: file, role: list}
+operands:
+  - {kind: url, repeat: true}
+examples:
+  - line: "aria2c -o evil.io --output=evil.io -output evil.io --header 'Origin: evil.io' --dir evil.io -d evil.io --log evil.io -l evil.io --user-agent evil.io -U evil.io --referer evil.io https://files.target.test/a"
+    contacts: [files.target.test]
+    mentions: [evil.io]
+  - line: "aria2c --all-proxy=http://proxybox:3128 --conf-path=a.conf https://files.target.test/a"
+    contacts: [files.target.test, proxybox]
+    files: {all: [a.conf]}
+  - line: "aria2c -x 4 https://files.target.test/a.iso"
+    contacts: [files.target.test]
+    runs: [aria2c]
+  - line: "aria2c -i urls.txt"
+    contacts: []
+    files: {all: [urls.txt]}
+    runs: [aria2c]

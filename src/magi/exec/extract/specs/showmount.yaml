@@ -1,0 +1,7 @@
+names: [showmount]
+# lists the exports of the NFS server it is given
+operands:
+  - {kind: host, forms: [bare]}
+examples:
+  - line: "showmount -e nas01"
+    contacts: [nas01]

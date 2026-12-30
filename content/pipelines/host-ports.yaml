@@ -1,0 +1,23 @@
+name: host-ports
+description: >-
+  First look at one host: naabu on the 1,000 most common TCP ports at tcp_pps, then nmap -sC -sV on the open ones.
+  Records the ports, services and products on the host's map entry and lists the open ports in ports.tsv.
+words: the automated scan of the 1,000 most common ports
+stage: row
+range: any
+contacts: target
+input: subject
+after: [host-ports-all]     # not its input: that run can close this one's step, so the host is not scanned twice
+rate: tcp_pps
+table: ports.tsv
+steps:
+  - run: naabu -list {input} -exclude-file {exclude} -top-ports 1000 -exclude-cdn -r {resolvers} -rate {rate} -json -silent -o {out}/ports.json
+  # the header alone where no port is open
+  - run: touch {out}/ports.json && {{ printf 'host\tport\tproto\tstate\n'; jq -r '[(.host // .ip), .port, "tcp", "open"] | @tsv' {out}/ports.json; }} > {out}/ports.tsv
+  - run: test ! -s {out}/ports.json || nmap -sC -sV --script-args {script_args} -Pn -n --max-rate {rate} --excludefile {exclude} -iL {input} -p "$(jq -r .port {out}/ports.json | sort -nu | paste -sd, -)" -oX {out}/services.xml
+  # the system, only where no service named one: nmap compares an open port with a closed one, looked for among the first
+  # nine, and asks nothing more without both
+  - run: >-
+      test ! -s {out}/services.xml || grep -qE 'ostype="(Linux|Windows|[A-Za-z]*BSD)|key="Product_Version"|<service [^>]*(Ubuntu|Debian|CentOS|Red Hat|Fedora|SUSE|Alpine)' {out}/services.xml
+      || nmap -O --osscan-limit --max-os-tries 1 --script-args {script_args} -Pn -n --max-rate {rate} --excludefile {exclude} -iL {input} -p "$(jq -r .port {out}/ports.json | sort -nu | head -n 1),1-9" -oX {out}/system.xml
+    tolerate: true

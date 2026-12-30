@@ -1,0 +1,28 @@
+names: [osql]
+options:
+  "-S": {kind: host}
+  "-U": {kind: credential, part: user}
+  "-P": {kind: credential}
+  "-d": {kind: setting}
+  "-i": {kind: file, role: config}
+  "-Q": {kind: program, where: target, language: sql}
+  "-q": {kind: program, where: target, language: sql}
+  "-o": {kind: file, role: written}
+operands:
+  - {kind: text, repeat: true}
+examples:
+  - line: "osql -S sql01 -Q 'SELECT 1'"
+    contacts: [sql01]
+  - line: "osql -S 192.0.2.10 -U evil.io -P evil.io -o evil.io"
+    contacts: ["192.0.2.10"]
+    mentions: [evil.io]
+  - line: "osql -S 192.0.2.10 -i q.sql -o out.txt"
+    contacts: ["192.0.2.10"]
+    files: {all: [q.sql], written: [out.txt]}
+    runs: [osql]
+  - line: "osql -S 192.0.2.10 -Q 'SELECT 1'"
+    contacts: ["192.0.2.10"]
+    files: {}
+    runs: [osql]
+  - line: "osql 5.1.0 is installed"
+    contacts: []

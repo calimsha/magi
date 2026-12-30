@@ -1,0 +1,83 @@
+names: [netcat]
+by: flags
+options:
+  "-4": null
+  "-6": null
+  "-C": null
+  "-D": null
+  "-F": null
+  "-N": null
+  "-S": null
+  "-U": null
+  "-b": null
+  "-h": null
+  "-k": null
+  "-l": null
+  "-n": null
+  "-r": null
+  "-t": null
+  "-u": null
+  "-v": null
+  "-z": null
+  "--listen": null
+  "--keep-open": null
+  "--nodns": null
+  "--udp": null
+  "--sctp": null
+  "--crlf": null
+  "--telnet": null
+  "--unixsock": null
+  "--vsock": null
+  "--broker": null
+  "--chat": null
+  "--ssl": null
+  "--ssl-verify": null
+  "--send-only": null
+  "--recv-only": null
+  "--no-shutdown": null
+  "--append-output": null
+  "--verbose": null
+  "--version": null
+  "--help": null
+  "--proxy": {kind: host}
+  "-g": {kind: host}
+  "--ssl-servername": {kind: text}
+  "--hex-dump": {kind: file, role: written}
+  "-s": {kind: text}
+  "--source": {kind: text}
+  "--exec": {kind: line, where: here, shell: sh}
+  "--sh-exec": {kind: line, where: here, shell: sh}
+  "--lua-exec": {kind: line, where: here, shell: sh}
+  "-c": {kind: line, where: here, shell: sh}
+  "-e": {kind: line, where: here, shell: sh}
+  "--output": {kind: file, role: written}
+  "-o": {kind: file, role: written}
+operands:
+  - {kind: host, forms: [bare], repeat: false}
+variants:
+  - names: ["-l", "--listen"]
+    operands:
+      - {kind: host, forms: [bare], repeat: false}
+    stdin: raw
+    classes: [remote-shell]
+stdin: raw
+classes:
+  - remote-shell
+examples:
+  - line: "printf 'GET /?u=http://evil.io/ HTTP/1.1\\r\\nHost: y.evil.io\\r\\n\\r\\n' | netcat 192.0.2.10 80"
+    contacts: ["192.0.2.10"]
+    mentions: [evil.io, y.evil.io]
+  - line: "netcat -s evil.io --source evil.io -o evil.io --output evil.io --hex-dump evil.io --ssl-servername evil.io 192.0.2.10 80"
+    contacts: ["192.0.2.10"]
+    mentions: [evil.io]
+  - line: "netcat -g hop01,hop02 web01 80"
+    contacts: [hop01, hop02, web01]
+  - line: "netcat -o dump.txt 192.0.2.10 80"
+    contacts: ["192.0.2.10"]
+    files: {written: [dump.txt]}
+    runs: [netcat]
+  - line: "ne't'cat evilbox 80"
+    contacts: [evilbox]
+    files: {}
+    runs: [netcat]
+    pane: remote

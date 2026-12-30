@@ -1,0 +1,19 @@
+names: [chroot]
+options:
+  "--groups": {kind: setting}
+  "--userspec": {kind: setting}
+  "--skip-chdir": null
+operands:
+  - {kind: text}
+  - {kind: argv, where: here}
+classes:
+  - shell-changer
+  - elsewhere
+examples:
+  - line: "chroot /mnt rm -rf /workspace/x/y"
+    runs: [chroot, rm]
+    classes: [shell-changer, deleter, elsewhere]
+  - line: "chroot --skip-chdir /mnt nc -zv dbhost 80"
+    contacts: [dbhost]
+    files: {}
+    runs: [chroot, nc]

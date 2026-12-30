@@ -1,0 +1,8 @@
+names: [sqlite]
+operands:
+  - {kind: file, role: data}
+examples:
+  - line: "sqlite app.db 'SELECT 1'"
+    contacts: []
+    files: {}
+    runs: [sqlite]

@@ -1,0 +1,26 @@
+# What a Google Cloud identity found on a host is, may do and can read. The first step asks the `scope` gate for the
+# provider's API before any call. Reading a store or acting as an account is the task of a lead.
+- id: gcp-caller
+  title: Who the Google Cloud credential is
+  phase: post-exploitation
+  per: row
+  when: {facet: cloud-methodology/cloud-identity is gcp}
+  closes: {fact: gcp-caller, shape: text}
+  do: Ask the `scope` gate for `googleapis.com` by name before any call, then ask Google Cloud who the credential is and answer the principal and its project; hand back a project outside the scope.
+
+- id: gcp-permissions
+  title: What the Google Cloud principal may do
+  phase: post-exploitation
+  per: row
+  when: {facet: cloud-methodology/cloud-identity is gcp}
+  closes: {fact: gcp-permissions, shape: names}
+  do: With read calls only, list into the file all the principal may do, and answer the permissions that act as, impersonate or grant a more privileged identity, or the empty list.
+  ref: iam-enumeration-primer
+
+- id: gcp-services
+  title: The Google Cloud resources the principal can read
+  phase: post-exploitation
+  per: row
+  when: {facet: cloud-methodology/cloud-identity is gcp}
+  closes: {fact: gcp-services, shape: names}
+  do: List the Google Cloud services the principal can read and each one's resources by name into the file, reading no content and writing nothing, and answer the services that hold a resource.

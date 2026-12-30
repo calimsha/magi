@@ -1,0 +1,16 @@
+names: [subzy]
+# `subzy run`: the subdomains of `--target` (a comma list) or of the file `--targets` are requested
+options:
+  "--target": {kind: host, forms: [bare]}
+  "--targets": {kind: file, role: list}
+  "--concurrency": {kind: setting}
+  "--timeout": {kind: setting}
+operands:
+  - {kind: setting}
+examples:
+  - line: "subzy run --target app01,app.corp.test"
+    contacts: [app.corp.test, app01]
+  - line: "subzy run --targets subdomains.txt"
+    contacts: []
+    files: {all: [subdomains.txt]}
+    runs: [subzy]

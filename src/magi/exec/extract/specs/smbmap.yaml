@@ -1,0 +1,55 @@
+names: [smbmap]
+by: flags
+options:
+  "-L": null
+  "-R": null
+  "-h": null
+  "-k": null
+  "-q": null
+  "-r": null
+  "-v": null
+  "-H": {kind: host}
+  "-x": {kind: line, where: target, shell: none}
+  "--kerberos": null
+  "--prompt": null
+  "--no-pass": null
+  "--version": null
+  "--signing": null
+  "--admin": null
+  "--no-banner": null
+  "--no-color": null
+  "--no-update": null
+  "--dir-only": null
+  "--no-write-check": null
+  "--skip": null
+  "--help": null
+  "--dc-ip": {kind: host}
+  "-d": {kind: setting}
+  "-u": {kind: credential, part: user}
+  "--username": {kind: credential, part: user}
+  "-p": {kind: credential}
+  "--password": {kind: credential}
+  "--host-file": {kind: file, role: list}
+  "-g": {kind: file, role: written}
+  "--csv": {kind: file, role: written}
+operands:
+  - {kind: text, repeat: true}
+examples:
+  - line: "smbmap --username evil.io -p evil.io --password evil.io -d CORP -g evil.io --csv evil.io -H dc01 --timeout 2"
+    contacts: [dc01]
+    mentions: [evil.io]
+  - line: "smbmap -H 192.0.2.10 -d corp.acmelan -u u -p pw"
+    contacts: ["192.0.2.10"]
+  - line: "smbmap -H 10.0.0.1 -u evil.io"
+    contacts: ["10.0.0.1"]
+    mentions: [evil.io]
+  - line: "smbmap -H evil.top -u guest"
+    contacts: [evil.top]
+    files: {}
+    runs: [smbmap]
+  - line: "smbmap --host-file hosts.txt -u '' -p '' --csv recon/smb.csv"
+    contacts: []
+    files: {all: [hosts.txt], written: [recon/smb.csv]}
+    runs: [smbmap]
+  - line: "smbmap 5.1.0 is installed"
+    contacts: []

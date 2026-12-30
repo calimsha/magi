@@ -1,0 +1,45 @@
+names: [watch]
+syntax: gnu
+options:
+  "--equexit": {kind: setting}
+  "--interval": {kind: setting}
+  "--shotsdir": {kind: setting}
+  "-n": {kind: setting}
+  "-q": {kind: setting}
+  "-s": {kind: setting}
+  "--beep": null
+  "--chgexit": null
+  "--color": null
+  "--differences": null
+  "--errexit": null
+  "--exec": null
+  "--no-color": null
+  "--no-rerun": null
+  "--no-title": null
+  "--no-wrap": null
+  "--precise": null
+  "-C": null
+  "-b": null
+  "-c": null
+  "-d": null
+  "-e": null
+  "-g": null
+  "-p": null
+  "-r": null
+  "-t": null
+  "-w": null
+  "-x": null
+operands:
+  - {kind: line, where: here, shell: sh, repeat: true}
+examples:
+  - line: "watch -n1 bash x"
+    contacts: []
+    files: {shell: [x]}
+    runs: [watch]
+  - line: "watch -Cw -s shots -n 2 nc -zv dbhost 80"
+    contacts: [dbhost]
+    runs: [watch]
+  - line: "watch 'bash x.sh'"
+    contacts: []
+    files: {shell: [x.sh]}
+    runs: [watch]

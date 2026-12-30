@@ -1,0 +1,18 @@
+names: [killall5]
+syntax: words
+options:
+  "-0": null
+  "-o": {kind: setting}
+classes:
+  - {class: signaller, when: {none: ["-0"]}}
+examples:
+  - line: "killall5 -15 -o 900"
+    contacts: []
+    files: {}
+    runs: [killall5]
+    classes: [signaller]
+  - line: "killall5 -0"
+    contacts: []
+    files: {}
+    runs: [killall5]
+    classes: []

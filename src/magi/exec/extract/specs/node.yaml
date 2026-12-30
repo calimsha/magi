@@ -1,0 +1,82 @@
+names: [node, nodejs]
+options:
+  "-e": {kind: program, first: 0}
+  "-p": {kind: program, first: 0}
+  "--eval": {kind: program, first: 0}
+  "--print": {kind: program, first: 0}
+  # a module it loads before its script, by a name or a path
+  "-r": &module {kind: text, role: compiled}
+  "--require": *module
+  "--import": *module
+  "--loader": *module
+  "--experimental-loader": *module
+  "-C": {kind: setting}
+  "--build-snapshot-config": {kind: setting}
+  "--conditions": {kind: setting}
+  "--cpu-prof-dir": {kind: setting}
+  "--cpu-prof-interval": {kind: setting}
+  "--cpu-prof-name": {kind: setting}
+  "--debug-port": {kind: setting}
+  "--diagnostic-dir": {kind: setting}
+  "--disable-proto": {kind: setting}
+  "--disable-warning": {kind: setting}
+  "--dns-result-order": {kind: setting}
+  "--env-file": {kind: setting}
+  "--env-file-if-exists": {kind: setting}
+  "--experimental-default-type": {kind: setting}
+  "--experimental-sea-config": {kind: setting}
+  "--heap-prof-dir": {kind: setting}
+  "--heap-prof-interval": {kind: setting}
+  "--heap-prof-name": {kind: setting}
+  "--heapsnapshot-near-heap-limit": {kind: setting}
+  "--heapsnapshot-signal": {kind: setting}
+  "--icu-data-dir": {kind: setting}
+  "--input-type": {kind: setting}
+  "--inspect-port": {kind: setting}
+  "--inspect-publish-uid": {kind: setting}
+  "--max-http-header-size": {kind: setting}
+  "--openssl-config": {kind: setting}
+  "--redirect-warnings": {kind: setting}
+  "--report-dir": {kind: setting}
+  "--report-directory": {kind: setting}
+  "--report-filename": {kind: setting}
+  "--report-signal": {kind: setting}
+  "--secure-heap": {kind: setting}
+  "--secure-heap-min": {kind: setting}
+  "--snapshot-blob": {kind: setting}
+  "--test-concurrency": {kind: setting}
+  "--test-name-pattern": {kind: setting}
+  "--test-reporter": {kind: setting}
+  "--test-reporter-destination": {kind: setting}
+  "--test-shard": {kind: setting}
+  "--test-timeout": {kind: setting}
+  "--title": {kind: setting}
+  "--tls-cipher-list": {kind: setting}
+  "--tls-keylog": {kind: setting}
+  "--trace-event-categories": {kind: setting}
+  "--trace-event-file-pattern": {kind: setting}
+  "--unhandled-rejections": {kind: setting}
+  "--use-largepages": {kind: setting}
+  "--v8-pool-size": {kind: setting}
+  "--watch-path": {kind: setting}
+operands:
+  - {kind: file, role: run-program}
+  - {kind: text, repeat: true}
+stdin: program
+examples:
+  - line: "node --loader ./l.mjs app.js"
+    contacts: []
+    files: {code: [app.js], auto: [./l.mjs]}
+    runs: [node]
+  - line: "node --env-file .env --title app --watch app.js"
+    contacts: []
+    files: {code: [app.js]}
+    runs: [node]
+  - line: "node -r dotenv/config app.js"
+    contacts: []
+    files: {code: [app.js], auto: [dotenv/config]}
+    runs: [node]
+  - line: "node --eval='require(\"http\").get(\"http://192.0.2.10/\")'"
+    contacts: ["192.0.2.10"]
+    files: {}
+    runs: [node]

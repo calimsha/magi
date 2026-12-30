@@ -1,0 +1,132 @@
+"""The engagement's goals, which of them are met, and the phase of the run they and the operator's finish put it in.
+docs/architecture/run.md (How a run ends) tells what each phase allows.
+
+A result is met by its declaration, a `goal.met` recorded after the operator's last reopen of the goal. Where a goal has
+an evidence facet, such as a captured flag's, the planner may not declare it while that facet is still owed on the row
+it cites (`evidence`).
+
+The coverage goal is never declared. It is met once no row is open and every row that takes work of its own is covered,
+or was set aside by the operator, by an inventory admission or by a split into its hosts. A row the coordinator set
+aside for another reason leaves it unmet."""
+from __future__ import annotations
+
+from collections.abc import Mapping
+from typing import Any, Final, Literal
+
+from . import facets as FC
+from . import lifecycle as LC
+from .tracks import containers
+
+# sections of the snapshot
+GOALS = "goals"            # a row a goal
+GOALS_MET = "goals_met"    # a result's newest `goal.met`
+FINISH = "finish"          # one row (note, ts, after_seq) while the operator's finish stands
+STOP = "stop"              # one row (why) from the run's `run.stop` to its `run.end`
+KINDS = ("goal.set", "goal.confirm", "goal.met", "goal.withdraw")     # the records of a goal
+
+
+def goals(st: Mapping[str, Any]) -> list[dict]:
+    return list(st.get(GOALS) or ())
+
+
+def find(st: Mapping[str, Any], gid: str) -> dict | None:
+    return next((g for g in goals(st) if g["id"] == gid), None)
+
+
+def in_force(st: Mapping[str, Any]) -> list[dict]:
+    """The goals confirmed and not withdrawn."""
+    return [g for g in goals(st) if g.get("confirmed") and g["status"] != "withdrawn"]
+
+
+def _settled(r: Mapping[str, Any]) -> bool:
+    if LC.state(r) == LC.COVERED:
+        return True
+    return LC.done(r) and (bool(r.get(LC.BY_OPERATOR)) or LC.decomposed(r) or bool(r.get(LC.BY_INVENTORY)))
+
+
+def covered(st: Mapping[str, Any]) -> bool:
+    """Whether the coverage goal is met (the module docstring); never by a ledger without a row that takes work."""
+    if not LC.all_done(st):
+        return False
+    boxes = containers(st)
+    rows = [r for r in st["coverage"] if r["scope_item"] not in boxes]
+    return bool(rows) and all(_settled(r) for r in rows)
+
+
+def declared(st: Mapping[str, Any], g: Mapping[str, Any]) -> dict | None:
+    """The declaration that result `g` is met: its newest `goal.met`, unless the operator reopened `g` since."""
+    d = next((m for m in st.get(GOALS_MET) or () if m["id"] == g["id"]), None)
+    after = g.get("reopened_after")
+    return d if d is not None and (after is None or d["after_seq"] > after) else None
+
+
+def met(st: Mapping[str, Any], g: Mapping[str, Any]) -> bool:
+    return covered(st) if g["kind"] == "coverage" else declared(st, g) is not None
+
+
+def unmet(st: Mapping[str, Any]) -> list[dict]:
+    return [g for g in in_force(st) if not met(st, g)]
+
+
+def citable(g: Mapping[str, Any], f: Mapping[str, Any]) -> bool:
+    """Whether `f`, what stands of a facet's tries, shows goal `g` met: it was achieved for `g`, and since the
+    operator's last reopen of `g`."""
+    after = g.get("reopened_after")
+    return bool(f.get("achieved")) and f.get("goal") == g["id"] and (
+        after is None or (f.get("achieved_after") is not None and f["achieved_after"] > after))
+
+
+def evidence(st: dict, gid: str, si: str | None = None, mp: Mapping | None = None) -> list[tuple[str, dict]]:
+    """The evidence facets of goal `gid` still open or waiting, on row `si` or on all, each with its row: the declared
+    facets about the goal. They bar the planner's `goal.met` that cites the row, and not the operator's."""
+    rows = st.get("coverage") or () if si is None else [r for r in (FC.row_of(st, si),) if r is not None]
+    return [(r["scope_item"], f) for r in rows for f in FC.of(r)
+            if FC.declared(f) and (f.get("subject") or {}).get("per") == "goal"
+            and (f.get("subject") or {}).get("key") == gid and FC.standing(st, r["scope_item"], f, mp) in FC.OWES]
+
+
+Standing = Literal["met", "unmet", "proposed", "withdrawn"]
+
+
+def standing(st: Mapping[str, Any], g: Mapping[str, Any]) -> Standing:
+    """Where goal `g` stands; a `proposed` one waits for the operator's confirmation."""
+    if g["status"] == "withdrawn":
+        return "withdrawn"
+    if not g.get("confirmed"):
+        return "proposed"
+    return "met" if met(st, g) else "unmet"
+
+
+Phase = Literal["working", "settling", "finishing"]
+WORKING: Final = "working"
+SETTLING: Final = "settling"
+FINISHING: Final = "finishing"
+
+
+def goals_met(st: Mapping[str, Any]) -> bool:
+    """Whether every goal in force is met, and there is one."""
+    force = in_force(st)
+    return bool(force) and all(met(st, g) for g in force)
+
+
+def finish(st: Mapping[str, Any]) -> dict | None:
+    """The operator's finish, None once it was withdrawn."""
+    return next(iter(st.get(FINISH) or ()), None)
+
+
+def stop(st: Mapping[str, Any]) -> dict | None:
+    """The run's stop, from its `run.stop` to its `run.end`: no further session starts and the run does not close out."""
+    return next(iter(st.get(STOP) or ()), None)
+
+
+def closes_out(st: Mapping[str, Any]) -> bool:
+    """Whether the run closes out: nothing but the operator's finish and the goals met ends its work."""
+    return finish(st) is not None or goals_met(st)
+
+
+def phase(st: Mapping[str, Any]) -> Phase:
+    """The run's phase, read anew each time: a goal added or reopened, or a row reopened under a coverage goal, puts a
+    settling run back to work."""
+    if finish(st) is not None:
+        return FINISHING
+    return SETTLING if goals_met(st) else WORKING

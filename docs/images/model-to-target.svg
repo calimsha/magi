@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="612" viewBox="0 0 880 612" role="img" aria-labelledby="t d">
+<title id="t">How a model reaches a target</title>
+<desc id="d">The model only sends text that names a tool, and reads the result as text or a picture. magi-core checks the call and runs it in the pod, whose traffic can pass a gateway.</desc>
+<style>text{font:15px -apple-system,"Segoe UI","Noto Sans",Roboto,Ubuntu,Arial,sans-serif}.h{font-weight:600}.H{font-weight:700;font-size:17px}.s{font-size:13.5px}.a{fill:none;stroke-width:1.7}.bg{fill:#ffffff;stroke:#d8dee4}.panel{fill:#f6f8fa}.box{fill:#ffffff;stroke:#c3ccd6}.sep{stroke:#c3ccd6}text{fill:#16202c}.m{fill:#51606f}.t-grey{fill:#6b7a89}.b-grey{stroke:#6b7a89}.w-grey{fill:#6b7a89;fill-opacity:.1}.t-blue{fill:#0b62a8}.b-blue{stroke:#0b62a8}.w-blue{fill:#0b62a8;fill-opacity:.1}.t-green{fill:#0b6e4f}.b-green{stroke:#0b6e4f}.w-green{fill:#0b6e4f;fill-opacity:.1}.t-amber{fill:#8a5300}.b-amber{stroke:#8a5300}.w-amber{fill:#8a5300;fill-opacity:.1}.t-red{fill:#b3261e}.b-red{stroke:#b3261e}.w-red{fill:#b3261e;fill-opacity:.1}.t-violet{fill:#6a3fc0}.b-violet{stroke:#6a3fc0}.w-violet{fill:#6a3fc0;fill-opacity:.1}.t-pink{fill:#a82a6a}.b-pink{stroke:#a82a6a}.w-pink{fill:#a82a6a;fill-opacity:.1}@media (prefers-color-scheme:dark){.bg{fill:#0d1117;stroke:#2b3440}.panel{fill:#151b24}.box{fill:#1d2632;stroke:#3f4c5c}.sep{stroke:#3f4c5c}text{fill:#e6edf3}.m{fill:#9dabb9}.t-grey{fill:#8796a6}.b-grey{stroke:#8796a6}.w-grey{fill:#8796a6;fill-opacity:.1}.t-blue{fill:#5cb3f5}.b-blue{stroke:#5cb3f5}.w-blue{fill:#5cb3f5;fill-opacity:.1}.t-green{fill:#3fd09c}.b-green{stroke:#3fd09c}.w-green{fill:#3fd09c;fill-opacity:.1}.t-amber{fill:#f5b83d}.b-amber{stroke:#f5b83d}.w-amber{fill:#f5b83d;fill-opacity:.1}.t-red{fill:#ff8b80}.b-red{stroke:#ff8b80}.w-red{fill:#ff8b80;fill-opacity:.1}.t-violet{fill:#b294f7}.b-violet{stroke:#b294f7}.w-violet{fill:#b294f7;fill-opacity:.1}.t-pink{fill:#f285b9}.b-pink{stroke:#f285b9}.w-pink{fill:#f285b9;fill-opacity:.1}}</style>
+<defs><marker id="blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="t-blue"/></marker><marker id="green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="t-green"/></marker></defs>
+<rect x="0.5" y="0.5" width="879" height="611" rx="12" class="bg"/>
+<rect x="30" y="74" width="180" height="72" rx="8" class="box" stroke-width="1.2"/>
+<rect x="270" y="28" width="580" height="142" rx="11" class="panel b-violet" stroke-width="2"/>
+<rect x="290" y="74" width="190" height="72" rx="8" class="box" stroke-width="1.2"/>
+<rect x="560" y="74" width="270" height="72" rx="8" class="box" stroke-width="1.2"/>
+<path d="M210 96L287 96" class="a b-blue" marker-end="url(#blue)"/>
+<path d="M287 124L213 124" class="a b-green" marker-end="url(#green)"/>
+<path d="M480 96L557 96" class="a b-blue" marker-end="url(#blue)"/>
+<path d="M557 124L483 124" class="a b-green" marker-end="url(#green)"/>
+<rect x="30" y="228" width="820" height="200" rx="11" class="panel b-blue" stroke-width="2"/>
+<rect x="560" y="274" width="228" height="58" rx="8" class="box" stroke-width="1.2"/>
+<rect x="310" y="274" width="200" height="58" rx="8" class="box" stroke-width="1.2"/>
+<rect x="50" y="274" width="210" height="58" rx="8" class="box" stroke-width="1.2"/>
+<rect x="310" y="352" width="520" height="56" rx="8" class="box" stroke-width="1.2"/>
+<rect x="50" y="352" width="210" height="56" rx="8" class="box b-green" stroke-width="2"/>
+<path d="M640 146L640 271" class="a b-blue" marker-end="url(#blue)"/>
+<path d="M560 303L513 303" class="a b-blue" marker-end="url(#blue)"/>
+<path d="M310 303L263 303" class="a b-blue" marker-end="url(#blue)"/>
+<path d="M310 380L263 380" class="a b-green" marker-end="url(#green)"/>
+<path d="M810 352L810 149" class="a b-green" marker-end="url(#green)"/>
+<rect x="30" y="484" width="520" height="104" rx="11" class="panel b-pink" stroke-width="2"/>
+<rect x="50" y="506" width="190" height="60" rx="8" class="box" stroke-width="1.2"/>
+<rect x="330" y="500" width="200" height="72" rx="8" class="box" stroke-width="1.2"/>
+<rect x="660" y="506" width="190" height="60" rx="8" class="box b-green" stroke-width="2"/>
+<path d="M110 332L110 340L40 340L40 460L110 460L110 503" class="a b-blue" marker-end="url(#blue)"/>
+<path d="M240 524L327 524" class="a b-blue" marker-end="url(#blue)"/>
+<path d="M327 550L243 550" class="a b-green" marker-end="url(#green)"/>
+<path d="M530 524L657 524" class="a b-blue" marker-end="url(#blue)"/>
+<path d="M657 550L533 550" class="a b-green" marker-end="url(#green)"/>
+<path d="M200 506L200 446L480 446L480 411" class="a b-green" marker-end="url(#green)"/>
+<text x="120" y="106" class="h" text-anchor="middle">Model provider</text>
+<text x="120" y="125" class="m s" text-anchor="middle">Claude, GPT, Mistral …</text>
+<text x="288" y="57" class="H">Runner and its proxy</text>
+<text x="832" y="57" class="m s" text-anchor="end">no other way out</text>
+<text x="385" y="97" class="h" text-anchor="middle">Runner's proxy</text>
+<text x="385" y="116" class="m s" text-anchor="middle">public names, or your</text>
+<text x="385" y="134" class="m s" text-anchor="middle">own model server</text>
+<text x="695" y="106" class="h" text-anchor="middle">Model session</text>
+<text x="695" y="125" class="m s" text-anchor="middle">the talk, no access to a target</text>
+<text x="48" y="257" class="H">magi-core</text>
+<text x="150" y="257" class="m s">checks each call and runs it</text>
+<text x="674" y="299" class="h" text-anchor="middle">MAGI's tools</text>
+<text x="674" y="318" class="m s" text-anchor="middle">exec, read_file, record_finding …</text>
+<text x="410" y="299" class="h" text-anchor="middle">Checks</text>
+<text x="410" y="318" class="m s" text-anchor="middle">scope, logins, noise, rate</text>
+<text x="155" y="299" class="h" text-anchor="middle">Runs it</text>
+<text x="155" y="318" class="m s" text-anchor="middle">through Docker</text>
+<text x="570" y="376" class="h" text-anchor="middle">The result, text or a picture</text>
+<text x="570" y="395" class="m s" text-anchor="middle">cut to size; the whole output of a job stays in a file</text>
+<text x="155" y="376" class="h" text-anchor="middle">Ledger</text>
+<text x="155" y="395" class="m s" text-anchor="middle">what the harness reads in it</text>
+<text x="630" y="206" class="t-blue s" text-anchor="end">1  “run nmap on 10.0.0.5”</text>
+<text x="800" y="206" class="t-green s" text-anchor="end">6  the result</text>
+<text x="145" y="532" class="h" text-anchor="middle">Pod</text>
+<text x="145" y="551" class="m s" text-anchor="middle">nmap, curl, browser …</text>
+<text x="430" y="523" class="h" text-anchor="middle">Gateway</text>
+<text x="430" y="542" class="m s" text-anchor="middle">if you set one, checks</text>
+<text x="430" y="560" class="m s" text-anchor="middle">each connection</text>
+<text x="755" y="541" class="h" text-anchor="middle">Target</text>
+<text x="50" y="452" class="t-blue s">2  the command</text>
+<text x="560" y="516" class="t-blue s">3  packets</text>
+<text x="560" y="570" class="t-green s">4  answers</text>
+<text x="330" y="464" class="t-green s">5  the output</text>
+</svg>

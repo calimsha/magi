@@ -1,0 +1,178 @@
+names: [wget]
+syntax: gnu
+by: flags
+options:
+  "-4": null
+  "-6": null
+  "-E": null
+  "-F": null
+  "-H": null
+  "-K": null
+  "-L": null
+  "-N": null
+  "-S": null
+  "-V": null
+  "-b": null
+  "-c": null
+  "-d": null
+  "-h": null
+  "-k": null
+  "-m": null
+  "-n": null
+  "-p": null
+  "-q": null
+  "-r": null
+  "-v": null
+  "-x": null
+  "--adjust-extension": null
+  "--ask-password": null
+  "--auth-no-challenge": null
+  "--background": null
+  "--backup-converted": null
+  "--content-disposition": null
+  "--content-on-error": null
+  "--continue": null
+  "--convert-file-only": null
+  "--convert-links": null
+  "--debug": null
+  "--delete-after": null
+  "--follow-ftp": null
+  "--force-directories": null
+  "--force-html": null
+  "--ftps-clear-data-connection": null
+  "--ftps-fallback-to-ftp": null
+  "--ftps-implicit": null
+  "--ftps-resume-ssl": null
+  "--help": null
+  "--https-only": null
+  "--ignore-case": null
+  "--ignore-length": null
+  "--inet4-only": null
+  "--inet6-only": null
+  "--keep-session-cookies": null
+  "--mirror": null
+  "--no-cache": null
+  "--no-check-certificate": null
+  "--no-clobber": null
+  "--no-config": null
+  "--no-cookies": null
+  "--no-directories": null
+  "--no-dns-cache": null
+  "--no-glob": null
+  "--no-host-directories": null
+  "--no-hsts": null
+  "--no-http-keep-alive": null
+  "--no-if-modified-since": null
+  "--no-iri": null
+  "--no-netrc": null
+  "--no-parent": null
+  "--no-passive-ftp": null
+  "--no-proxy": null
+  "--no-remove-listing": null
+  "--no-use-server-timestamps": null
+  "--no-verbose": null
+  "--no-warc-compression": null
+  "--no-warc-digests": null
+  "--no-warc-keep-log": null
+  "--page-requisites": null
+  "--preserve-permissions": null
+  "--protocol-directories": null
+  "--quiet": null
+  "--random-wait": null
+  "--recursive": null
+  "--relative": null
+  "--retr-symlinks": null
+  "--retry-connrefused": null
+  "--retry-on-host-error": null
+  "--save-headers": null
+  "--server-response": null
+  "--show-progress": null
+  "--span-hosts": null
+  "--spider": null
+  "--strict-comments": null
+  "--timestamping": null
+  "--trust-server-names": null
+  "--unlink": null
+  "--verbose": null
+  "--version": null
+  "--warc-cdx": null
+  "--xattr": null
+  "--ftp-user": {kind: credential, part: user}
+  "--http-user": {kind: credential, part: user}
+  "--proxy-user": {kind: credential, part: user}
+  "--user": {kind: credential, part: user}
+  "--append-output": {kind: file, role: written}
+  "--directory-prefix": {kind: file, role: written}
+  "--output-document": {kind: file, role: written}
+  "--output-file": {kind: file, role: written}
+  "--save-cookies": {kind: file, role: written}
+  "-O": {kind: file, role: written}
+  "-P": {kind: file, role: written}
+  "-a": {kind: file, role: written}
+  "-o": {kind: file, role: written}
+  "--rejected-log": {kind: file, role: written}
+  "--warc-file": {kind: file, role: written}
+  "--base": {kind: host}
+  "-B": {kind: host}
+  "--bind-address": {kind: text}
+  "--exclude-domains": {kind: text}
+  "--use-askpass": {kind: file, role: executed}
+  "--config": {kind: file, role: config}
+  # a wgetrc command, whose name is read without its case, `_` and `-` (init.c)
+  "-e": &wgetrc {kind: setting, host: {re: "\\A\\s*(?:https?|ftp)[-_]?proxy\\s*=\\s*(.+)", ignorecase: true}}
+  "--execute": *wgetrc
+  "--password": {kind: credential}
+  "--http-password": {kind: credential}
+  "--method": {kind: setting, matches: {re: DELETE, ignorecase: true}}
+  "-U": {kind: text}
+  "--user-agent": {kind: text}
+  "--referer": {kind: text}
+  "-T": {kind: setting}
+  "--timeout": {kind: setting}
+  "-t": {kind: setting}
+  "--tries": {kind: setting}
+  "--max-redirect": {kind: setting}
+  "--post-data": {kind: sent}
+  "--body-data": {kind: sent}
+  "--header": {kind: sent}
+  "--input-file": {kind: file, role: list}
+  "-i": {kind: file, role: list}
+operands:
+  - {kind: url, forms: [bare], repeat: true}
+classes:
+  - {class: deleter, when: {given: ["--method"]}}
+  - {class: bulk, when: {given: ["-i", "--input-file"]}}
+examples:
+  - line: "wget --method=DELETE http://web01/a"
+    contacts: [web01]
+    classes: [deleter]
+  - line: "wget -q --method DELETE -i urls.txt"
+    files: {all: [urls.txt]}
+    classes: [deleter, bulk]
+  - line: "wget --method=PUT http://web01/a"
+    contacts: [web01]
+    classes: []
+  - line: "wget -e use_proxy=on -e http_proxy=proxybox:3128 http://web01/"
+    contacts: [proxybox, web01]
+  - line: "wget --post-data a=evil.io --body-data a=evil.io --header 'Origin: evil.io' -U evil.io --user-agent evil.io --referer evil.io --user evil.io --password evil.io --http-user evil.io --http-password evil.io --ftp-user evil.io --proxy-user evil.io http://app.target.test/"
+    contacts: [app.target.test]
+    mentions: [evil.io]
+  - line: "wget -O evil.io --output-document evil.io -P evil.io --directory-prefix evil.io -a evil.io --append-output evil.io -o evil.io --output-file evil.io --save-cookies evil.io --rejected-log evil.io --warc-file evil.io --bind-address evil.io http://app.target.test/"
+    contacts: [app.target.test]
+    mentions: [evil.io]
+  - line: "wget -r -H --exclude-domains evil.io http://web01/"
+    contacts: [web01]
+    mentions: [evil.io]
+  - line: "wget --retry-on-host-error -i links.html -F -B http://web01/ --use-askpass=./ask.sh"
+    contacts: [web01]
+    files: {exec: [./ask.sh], all: [links.html]}
+  - line: "wget --max-redirect=0 -q http://dbhost/x"
+    contacts: [dbhost]
+    files: {}
+    runs: [wget]
+  - line: "wget -q -np -O out dc01:8080/x web01"
+    contacts: [dc01, web01]
+  - line: "wget -nv -H evil.top"
+    contacts: [evil.top]
+    files: {}
+    runs: [wget]

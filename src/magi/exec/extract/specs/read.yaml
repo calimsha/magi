@@ -1,0 +1,24 @@
+names: [read]
+options:
+  "-e": null
+  "-r": null
+  "-s": null
+  "-a": {kind: setting}
+  "-d": {kind: setting}
+  "-i": {kind: setting}
+  "-n": {kind: setting}
+  "-N": {kind: setting}
+  "-p": {kind: setting}
+  "-t": {kind: setting}
+  "-u": {kind: setting}
+operands:
+  - {kind: text, repeat: true}
+stdin: list
+examples:
+  - line: "read -d '' f"
+    contacts: []
+    files: {}
+    runs: [read]
+  - line: "read -r h < hosts.txt; nc $h 80"
+    files: {all: [hosts.txt]}
+    runs: [read, nc]

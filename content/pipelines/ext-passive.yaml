@@ -1,0 +1,19 @@
+name: ext-passive
+description: >-
+  Passive discovery of a domain seed's names: subfinder with every source, kept to the names under the seed and outside
+  scope.out, then resolved against the pinned public resolvers. Contacts no host of the client; records inventory
+  names with what they resolve to. Where none does, answers.tsv says whether a resolver answers for the domain. The first pipeline on every domain seed but an internal one, whose name none of these
+  sources is told.
+words: the automated discovery of host names
+stage: discovery
+range: external
+contacts: third-party
+input: seed
+rate: dns_qps
+table: answers.tsv
+steps:
+  - run: subfinder -dL {input} -all -silent -o {work}/subfinder.txt
+  - run: grep -E -x -f {seed_re} {work}/subfinder.txt | grep -v -E -x -f {exclude_re} | sort -u > {out}/names.txt
+  - run: test ! -s {out}/names.txt || dnsx -l {out}/names.txt -a -aaaa -cname -resp -r {resolvers} -rl {rate} -json -silent -o {out}/dnsx.json
+  # where none of them has a record, the resolvers are asked for one of each domain, as in ext-resolve.yaml
+  - run: test -s {out}/dnsx.json || awk -v OFS='\t' -v zone={seed} '{{ print $0, zone }}' {out}/names.txt | python3 -I {asks_dns} {resolvers} {rate} /dev/stdin {exclude_re} /dev/null {out}/answers.tsv

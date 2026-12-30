@@ -1,0 +1,12 @@
+names: [exit, logout, newgrp]
+classes:
+  - shell-changer
+examples:
+  - line: "exit 0, 12s"
+    contacts: []
+    files: {}
+    runs: [exit]
+  - line: "exit 0, 42s"
+    contacts: []
+    files: {}
+    runs: [exit]

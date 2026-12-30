@@ -1,0 +1,22 @@
+names: [tftp]
+by: flags
+options:
+  "-4": null
+  "-6": null
+  "-V": null
+  "-l": null
+  "-v": null
+operands:
+  - {kind: host, forms: [bare], repeat: false}
+stdin: sent
+classes:
+  - shell-changer
+examples:
+  - line: "command -v tftp atftp"
+    contacts: []
+    files: {}
+    runs: [command]
+  - line: "command tftp evilbox"
+    contacts: [evilbox]
+    files: {}
+    runs: [command, tftp]

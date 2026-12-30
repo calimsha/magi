@@ -1,0 +1,34 @@
+names: [nmblookup]
+options:
+  "-U": {kind: host, forms: [bare]}
+  "--unicast": {kind: host, forms: [bare]}
+  "-B": {kind: host}
+  "--broadcast": {kind: host}
+  "-s": {kind: setting}
+  "-R": {kind: setting}
+  "--name-resolve": {kind: setting}
+  "-W": {kind: setting}
+  "--workgroup": {kind: setting}
+  "-d": {kind: setting}
+  "--debuglevel": {kind: setting}
+  "--configfile": {kind: setting}
+  "--option": {kind: setting}
+  "-l": {kind: setting}
+  "--log-basename": {kind: setting}
+  "-O": {kind: setting}
+  "--socket-options": {kind: setting}
+  "-m": {kind: setting}
+  "--max-protocol": {kind: setting}
+  "-n": {kind: setting}
+  "--netbiosname": {kind: setting}
+  "--netbios-scope": {kind: setting}
+  "--realm": {kind: setting}
+operands:
+  - {kind: host, forms: [bare]}
+examples:
+  - line: "nmblookup -A dc01"
+    contacts: [dc01]
+  - line: "nmblookup -s smb.conf -B 192.0.2.255 fs01"
+    contacts: ["192.0.2.255", fs01]
+  - line: "nmblookup -U 192.0.2.10 -R fs01"
+    contacts: ["192.0.2.10"]

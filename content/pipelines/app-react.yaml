@@ -1,0 +1,27 @@
+name: app-react
+description: >-
+  Sends each input app-inputs listed, or a document, the source code or a description the port serves names, a fixed
+  set of values, one a class, and says which answers differ from the input's own baseline and which give the value
+  back as sent. At most 200 inputs, 15 seconds a request, no sign-out path; scan.probe says which methods: safe GET
+  alone, forms the POSTs too, all every one, GraphQL mutations among them. A POST may create an object at the target (an
+  order, an account), under forms already: the session names in its hand-back what the run may have left. The result is
+  reactions.tsv; a line that differs is no finding.
+words: the automated probe of inputs
+stage: row
+range: any
+contacts: target
+input: table
+reads: [app-inputs]
+after: [app-inputs]
+needs: [app-inputs]
+gate: probe
+rate: http_rps
+table: reactions.tsv
+probes: app-react.probes
+# the order inputs are sent in, so that what the bound on a run leaves out stands last: what the operator wrote first, a
+# path a script only holds and a guessed one last
+first: [document, source, described, form, link, browser, cookie, script, string, discovery, socket]
+steps:
+  - run: curl -q -sS --rate {rate}/s -K {requests} > {work}/replies.tsv 2> {work}/curl.log
+    tolerate: true
+  - run: jq -rRn --rawfile order {order} -f {app_react} {work}/replies.tsv > {out}/reactions.tsv

@@ -1,0 +1,28 @@
+names: [cut, echo, head, tail, tr, wc]
+classes:
+  - printer
+examples:
+  # a line's other commands change nothing of what a printer mentions; a name the line defines has no row
+  - line: "export PATH=$PATH:/opt/x; echo evil.io; x=$(id)"
+    contacts: []
+    mentions: [evil.io]
+  - line: "f() { id; }; echo evil.io"
+    contacts: []
+    mentions: [evil.io]
+  - line: "echo() { nc \"$@\"; }; echo evil.io 80"
+    contacts: [evil.io]
+  - line: "echo \"evil.io $(date)\" | sort"
+    contacts: []
+    mentions: [evil.io]
+  - line: "echo \"evil.io $(date)\" | sort | sh"
+    contacts: [evil.io]
+  - line: "echo hi > /dev/tcp/evil.io/80"
+    contacts: [evil.io]
+  - line: "echo '192.0.2.10 app.target.test' >> /etc/hosts"
+    contacts: ["192.0.2.10"]
+    files: {written: [/etc/hosts]}
+    runs: [echo]
+  - line: "echo $(nc h 80)"
+    contacts: [h]
+    files: {}
+    runs: [echo, nc]

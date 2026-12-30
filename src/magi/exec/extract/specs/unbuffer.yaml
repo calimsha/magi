@@ -1,0 +1,10 @@
+names: [unbuffer]
+options:
+  "-p": null
+operands:
+  - {kind: argv, where: here}
+examples:
+  - line: "unbuffer -p nc -zv dbhost 80"
+    contacts: [dbhost]
+    files: {}
+    runs: [unbuffer, nc]

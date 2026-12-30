@@ -1,0 +1,17 @@
+names: [ouned, ouned.py]
+# the config file names the targets (`[GENERAL]` domain, dc-fqdn, dc-ip and `[SMB]` smb-ip); `--clean` takes a directory
+syntax: words
+options:
+  "--config": {kind: file, role: config}
+  "--clean": {kind: setting}
+  "--verbose": null
+  "-v": null
+examples:
+  - line: "ouned --config config.ini"
+    contacts: []
+    files: {all: [config.ini]}
+    runs: [ouned]
+  - line: "OUned.py --config lab.ini --clean cleaning/2026_07_31_064102_036100/"
+    contacts: []
+    files: {all: [lab.ini]}
+    runs: [ouned.py]

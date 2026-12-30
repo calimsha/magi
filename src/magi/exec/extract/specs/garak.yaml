@@ -1,0 +1,35 @@
+names: [garak]
+# the target is what `-G` and `--config` say, or the module `--target_type` names; probe names are no hosts
+options:
+  "-G": {kind: file, role: config}
+  "--generator_option_file": {kind: file, role: config}
+  "--config": {kind: file, role: config}
+  "--generator_options": {kind: setting}
+  "-t": {kind: setting}
+  "--target_type": {kind: setting}
+  "--model_type": {kind: setting}
+  "-m": {kind: setting}
+  "-n": {kind: setting}
+  "--target_name": {kind: setting}
+  "--model_name": {kind: setting}
+  "-p": {kind: text}
+  "--probes": {kind: text}
+  "-S": {kind: text}
+  "--spec": {kind: text}
+  "--probe_tags": {kind: text}
+  "-d": {kind: text}
+  "--detectors": {kind: text}
+  "--buffs": {kind: text}
+  "-g": {kind: setting}
+  "--generations": {kind: setting}
+  "--report_prefix": {kind: setting}
+  "--parallel_requests": {kind: setting}
+  "--parallel_attempts": {kind: setting}
+examples:
+  - line: "garak -p evil.io --probes evil.io -S evil.io --spec evil.io --probe_tags evil.io -d evil.io --detectors evil.io --buffs evil.io"
+    contacts: []
+    mentions: [evil.io]
+  - line: "garak --target_type rest -G rest.json --config run.yaml"
+    contacts: []
+    files: {all: [rest.json, run.yaml]}
+    runs: [garak]

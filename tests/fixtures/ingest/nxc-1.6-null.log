@@ -1,0 +1,46 @@
+nxc smb as anonymous
+SMB                      10.0.0.3        445    BOX              [*] Unix - Samba (name:BOX) (domain:BOX) (signing:False) (SMBv1:True) (Null Auth:True)
+SMB                      10.0.0.1        445    BOX              [*] Unix - Samba (name:BOX) (domain:BOX) (signing:False) (SMBv1:False) (Null Auth:True)
+SMB                      10.0.0.2        445    BOX              [*] Unix - Samba (name:BOX) (domain:BOX) (signing:False) (SMBv1:False) (Null Auth:True)
+SMB                      10.0.0.3        445    BOX              [+] BOX\: 
+SMB                      10.0.0.1        445    BOX              [+] BOX\: 
+SMB                      10.0.0.2        445    BOX              [+] BOX\: 
+SMB                      10.0.0.2        445    BOX              [-] Error enumerating shares: STATUS_ACCESS_DENIED
+SMB                      10.0.0.3        445    BOX              [*] Enumerated shares
+SMB                      10.0.0.3        445    BOX              Share           Permissions     Type       Remark
+SMB                      10.0.0.3        445    BOX              -----           -----------     ----       ------
+SMB                      10.0.0.3        445    BOX              public          READ            DISKTREE   Files for all READ,WRITE pass Winter2026!
+SMB                      10.0.0.3        445    BOX              drop            READ            DISKTREE   
+SMB                      10.0.0.3        445    BOX              Backup files 2026 of all READ            DISKTREE   
+SMB                      10.0.0.3        445    BOX              private                         DISKTREE   
+SMB                      10.0.0.3        445    BOX              IPC$                            IPC        IPC Service (Samba 4.25.4)
+SMB                      10.0.0.1        445    BOX              [*] Enumerated shares
+SMB                      10.0.0.1        445    BOX              Share           Permissions     Type       Remark
+SMB                      10.0.0.1        445    BOX              -----           -----------     ----       ------
+SMB                      10.0.0.1        445    BOX              public          READ            DISKTREE   Files for all READ,WRITE pass Winter2026!
+SMB                      10.0.0.1        445    BOX              drop            READ,WRITE      DISKTREE   
+SMB                      10.0.0.1        445    BOX              Backup files 2026 of all READ            DISKTREE   
+SMB                      10.0.0.1        445    BOX              private                         DISKTREE   
+SMB                      10.0.0.1        445    BOX              IPC$                            IPC        IPC Service (Samba 4.25.4)
+SMB                      10.0.0.1        445    BOX              [+] Dumping password info for domain: FS01
+SMB                      10.0.0.1        445    BOX              Minimum password length: 5
+SMB                      10.0.0.1        445    BOX              Password history length: None
+SMB                      10.0.0.1        445    BOX              Maximum password age: 37 days 6 hours 21 minutes 
+SMB                      10.0.0.1        445    BOX              
+SMB                      10.0.0.1        445    BOX              Password Complexity Flags: 000000
+SMB                      10.0.0.1        445    BOX                 Domain Refuse Password Change: 0
+SMB                      10.0.0.1        445    BOX                 Domain Password Store Cleartext: 0
+SMB                      10.0.0.1        445    BOX                 Domain Password Lockout Admins: 0
+SMB                      10.0.0.1        445    BOX                 Domain Password No Clear Change: 0
+SMB                      10.0.0.1        445    BOX                 Domain Password No Anon Change: 0
+SMB                      10.0.0.1        445    BOX                 Domain Password Complex: 0
+SMB                      10.0.0.1        445    BOX              
+SMB                      10.0.0.1        445    BOX              Minimum password age: None
+SMB                      10.0.0.1        445    BOX              Reset Account Lockout Counter: 30 minutes 
+SMB                      10.0.0.1        445    BOX              Locked Account Duration: 30 minutes 
+SMB                      10.0.0.1        445    BOX              Account Lockout Threshold: None
+SMB                      10.0.0.1        445    BOX              Forced Log off Time: 37 days 6 hours 21 minutes 
+SMB                      10.0.0.5        445    BOX              [*] Unix - Samba (name:BOX) (domain:BOX) (signing:False) (SMBv1:False) (Null Auth:True)
+SMB                      10.0.0.5        445    BOX              [+] BOX\: 
+SMB                      10.0.0.5        445    BOX              [-] Error enumerating shares: The NETBIOS connection with the remote host timed out.
+Running nxc against 7 targets ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 0:00:00

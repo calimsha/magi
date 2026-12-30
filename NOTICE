@@ -1,0 +1,55 @@
+MAGI
+Copyright (C) 2026 the MAGI authors
+
+This program is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General
+Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any
+later version. It is distributed without any warranty; the full terms are in LICENSE.
+
+Works the skill corpus refers to
+--------------------------------
+
+The skill corpus under content/skills/ is written for MAGI and is covered by the licence above. It orders its tests by,
+and cites the identifiers of, the works below. Their text is not reproduced.
+
+- OWASP Web Security Testing Guide (WSTG), OWASP Foundation, CC BY-SA 4.0.
+  https://owasp.org/www-project-web-security-testing-guide/
+- OWASP Mobile Application Security Testing Guide and Verification Standard (MASTG, MASVS), OWASP Foundation,
+  CC BY-SA 4.0. https://mas.owasp.org/
+- PayloadsAllTheThings, Swissky and contributors, MIT. https://github.com/swisskyrepo/PayloadsAllTheThings
+
+The corpus also draws on the published method of public security-testing harnesses — Strix (Apache-2.0), RedAmon
+(MIT), Shannon and ARTEX (AGPL-3.0) — for ideas and structure only; none of their text is reproduced, and the skill
+corpus remains written for MAGI and covered by the licence above.
+
+The corpus also names other projects and publications as places a worker may consult, among them MITRE ATT&CK,
+GTFOBins, LOLBAS, SecLists, FuzzDB and the PortSwigger Web Security Academy. They belong to their authors and none of
+their content is included.
+
+Third-party software
+--------------------
+
+No third-party code or font is stored in this repository. A build of the stack fetches what follows, and the images
+and the web client it produces contain it, each part under its own licence.
+
+Fonts bundled in the web client, from the Fontsource packages, all under the SIL Open Font License 1.1:
+
+- Inter, The Inter Project Authors. https://github.com/rsms/inter
+- JetBrains Mono, The JetBrains Mono Project Authors. https://github.com/JetBrains/JetBrainsMono
+- Oswald, The Oswald Project Authors. https://github.com/googlefonts/OswaldFont
+
+The web client's `src/components/ui/` and `src/variants.css` hold code from shadcn-vue, MIT.
+https://github.com/unovue/shadcn-vue
+
+Libraries bundled in the web client: Vue, Vue Router, VueUse, Reka UI, xterm.js with its fit and WebGL
+add-ons, clsx, tailwind-merge and tw-animate-css (MIT), Lucide (ISC) and class-variance-authority (Apache-2.0). The
+exact versions are locked in src/magi/web/client/package-lock.json; every package it locks is under MIT, ISC,
+Apache-2.0, a BSD licence, BlueOak-1.0.0, MPL-2.0, 0BSD or OFL-1.1.
+
+Python packages installed in the magi-core image: pydantic, PyYAML, jsonschema, typer, rich, mcp, FastAPI, ruamel.yaml
+and nh3 (MIT), httpx, uvicorn, Jinja2 and Markdown (BSD), docker and python-multipart (Apache-2.0), and what they
+depend on. The exact versions are locked in uv.lock; every package it locks is under MIT, a BSD licence, Apache-2.0,
+ISC, MPL-2.0 or the PSF licence.
+
+Fetched at build or install time and not part of MAGI: the pi coding agent and, when the runner image is built with
+it, the Anthropic login extension; the Docker socket proxy; the Exegol wrapper and images; and the tools of
+content/tools.yaml, which the operator installs.

@@ -1,0 +1,81 @@
+names: [httpx, naabu]
+syntax: words
+options:
+  "-x": {kind: setting}
+  "-path": {kind: setting}
+  "-unsafe": null
+  # its results into a database: the flag that turns it on
+  "-rdb": null
+  "-result-db": null
+  "-sf": {kind: setting}
+  "-secret-file": {kind: setting}
+  "-jsc": {kind: setting}
+  "-javascript-code": {kind: setting}
+  "-nmap": null
+  "-nmap-cli": {kind: setting}
+  "--output": {kind: file, role: written}
+  "-o": {kind: file, role: written}
+  "-output": {kind: file, role: written}
+  "-host": {kind: host}
+  "-target": {kind: host}
+  "-u": {kind: host}
+  "-proxy": {kind: host}
+  "-http-proxy": {kind: host}
+  "-H": {kind: sent}
+  "-header": {kind: sent}
+  "-body": {kind: sent}
+  "-sni": {kind: text}
+  "-sni-name": {kind: text}
+  # the hosts httpx, then naabu, leaves out
+  "-e": {kind: text}
+  "-exclude": {kind: text}
+  "-deny": {kind: text}
+  "-eh": {kind: text}
+  "-exclude-hosts": {kind: text}
+  "-srd": {kind: file, role: written}
+  "-store-response-dir": {kind: file, role: written}
+  "-result-db-conn": {kind: host}
+  "-rdbcs": {kind: host}
+  "-rdbc": {kind: file, role: config}
+  "-result-db-config": {kind: file, role: config}
+  "-l": {kind: file, role: list}
+  "-list": {kind: file, role: list}
+  "-r": {kind: url, role: list}
+  "-resolvers": {kind: url, role: list}
+  "-rr": {kind: file, role: config}
+  "-request": {kind: file, role: config}
+  "-config": {kind: file, role: config}
+operands:
+  - {kind: text, repeat: true}
+stdin: list
+examples:
+  - line: "httpx -u http://10.0.0.1 -H 'Origin: evil.io' -header 'Origin: evil.io' -body evil.io -sni evil.io -sni-name evil.io -srd evil.io -store-response-dir evil.io -o evil.io -output evil.io --output evil.io"
+    contacts: ["10.0.0.1"]
+    mentions: [evil.io]
+  - line: "httpx -u web01,web02:8080 -http-proxy http://proxybox:3128 -silent"
+    contacts: [proxybox, web01, web02]
+  - line: "httpx -u web01 -e 192.0.2.20 -exclude 192.0.2.20 -deny 192.0.2.20"
+    contacts: [web01]
+    mentions: ["192.0.2.20"]
+  - line: "naabu -host web01 -eh 192.0.2.20,evil.io -exclude-hosts 192.0.2.20"
+    contacts: [web01]
+    mentions: ["192.0.2.20", evil.io]
+  - line: "naabu -host web01 -p 80 -silent"
+    contacts: [web01]
+    runs: [naabu]
+  - line: "naabu -host web01 -proxy proxybox:1080"
+    contacts: [proxybox, web01]
+  - line: "httpx < hosts.txt"
+    contacts: []
+    files: {all: [hosts.txt]}
+    runs: [httpx]
+  - line: "httpx -l hosts.txt -r lists/resolvers.txt -silent"
+    contacts: []
+    files: {all: [hosts.txt], auto: [lists/resolvers.txt]}
+    runs: [httpx]
+  - line: "httpx -rr req.txt"
+    contacts: []
+    files: {all: [req.txt]}
+    runs: [httpx]
+  - line: "httpx 5.1.0 is installed"
+    contacts: []

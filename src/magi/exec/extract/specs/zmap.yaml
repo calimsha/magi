@@ -1,0 +1,94 @@
+names: [zmap]
+syntax: gnu
+options:
+  "--output": {kind: file, role: written}
+  "-o": {kind: file, role: written}
+  "-output": {kind: file, role: written}
+  "--header": {kind: sent}
+  "-w": {kind: file, role: list}
+  "--allowlist-file": {kind: file, role: list}
+  "-I": {kind: file, role: list}
+  "--list-of-ips-file": {kind: file, role: list}
+  "-C": {kind: file, role: config}
+  "--config": {kind: file, role: config}
+  "-b": {kind: file, role: data}
+  "--blocklist-file": {kind: file, role: data}
+  # the others that take a value (zopt.ggo.in): one unlisted would leave its value to be read as a target
+  "-L": {kind: setting}
+  "--output-file": {kind: setting}
+  "--log-directory": {kind: setting}
+  "-l": {kind: setting}
+  "--log-file": {kind: setting}
+  "-m": {kind: setting}
+  "--metadata-file": {kind: setting}
+  "-u": {kind: setting}
+  "--status-updates-file": {kind: setting}
+  "-B": {kind: setting}
+  "--bandwidth": {kind: setting}
+  "-G": {kind: setting}
+  "--gateway-mac": {kind: setting}
+  "-M": {kind: setting}
+  "--probe-module": {kind: setting}
+  "-N": {kind: setting}
+  "--max-results": {kind: setting}
+  "-O": {kind: setting}
+  "--output-module": {kind: setting}
+  "-P": {kind: setting}
+  "--probes": {kind: setting}
+  "-S": {kind: setting}
+  "--source-ip": {kind: setting}
+  "-T": {kind: setting}
+  "--sender-threads": {kind: setting}
+  "-c": {kind: setting}
+  "--cooldown-time": {kind: setting}
+  "-e": {kind: setting}
+  "--seed": {kind: setting}
+  "-f": {kind: setting}
+  "--output-fields": {kind: setting}
+  "-i": {kind: setting}
+  "--interface": {kind: setting}
+  "-n": {kind: setting}
+  "--max-targets": {kind: setting}
+  "-p": {kind: setting}
+  "--target-ports": {kind: setting}
+  "-r": {kind: setting}
+  "--rate": {kind: setting}
+  "-s": {kind: setting}
+  "--source-port": {kind: setting}
+  "-t": {kind: setting}
+  "--max-runtime": {kind: setting}
+  "-v": {kind: setting}
+  "--verbosity": {kind: setting}
+  "--batch": {kind: setting}
+  "--cores": {kind: setting}
+  "--dedup-method": {kind: setting}
+  "--dedup-window-size": {kind: setting}
+  "--max-sendto-failures": {kind: setting}
+  "--min-hitrate": {kind: setting}
+  "--notes": {kind: setting}
+  "--output-args": {kind: setting}
+  "--output-filter": {kind: setting}
+  "--probe-args": {kind: setting}
+  "--probe-ttl": {kind: setting}
+  "--retries": {kind: setting}
+  "--shard": {kind: setting}
+  "--shards": {kind: setting}
+  "--source-mac": {kind: setting}
+  "--user-metadata": {kind: setting}
+  "--validate-source-port": {kind: setting}
+operands:
+  # an address, a network or a name the resolver knows
+  - {kind: url, forms: [bare], repeat: true}
+examples:
+  - line: "zmap -p 443 --header 'Origin: evil.io' -o evil.io -output evil.io --output evil.io 192.0.2.0/24"
+    contacts: ["192.0.2.0/24"]
+    mentions: [evil.io]
+  - line: "zmap -p 443 -o out.csv 192.0.2.0/24"
+    contacts: ["192.0.2.0/24"]
+    runs: [zmap]
+  - line: "zmap -p 80 -i eth0 -B 10M -O csv -r 1000 web01 192.0.2.0/28"
+    contacts: ["192.0.2.0/28", web01]
+  - line: "zmap -p 80 -w allow.txt"
+    contacts: []
+    files: {all: [allow.txt]}
+    runs: [zmap]

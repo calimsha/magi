@@ -1,0 +1,40 @@
+names: [evil-winrm, evil-winrm.rb]
+syntax: gnu
+options:
+  "--ip": {kind: host}
+  "-i": {kind: host}
+  "-u": {kind: credential}
+  "--user": {kind: credential}
+  "-p": {kind: credential}
+  "--password": {kind: credential}
+  "-H": {kind: credential, part: hash}
+  "--hash": {kind: credential, part: hash}
+  "-a": {kind: text}
+  "--user-agent": {kind: text}
+operands:
+  - {kind: text, repeat: true}
+stdin: sent
+classes:
+  - remote-shell
+examples:
+  - line: "evil-winrm -i 10.0.0.1 -u evil.io --user evil.io -p evil.io --password evil.io -H evil.io --hash evil.io -a evil.io --user-agent evil.io"
+    contacts: ["10.0.0.1"]
+    mentions: [evil.io]
+  - line: "evil-winrm -i10.0.0.1 -u a"
+    contacts: ["10.0.0.1"]
+    files: {}
+    runs: [evil-winrm]
+    pane: remote
+  - line: "evil-winrm -i=10.0.0.1 -u a"
+    contacts: ["10.0.0.1"]
+    files: {}
+    runs: [evil-winrm]
+  # an interpreter's program file is the tool of its name
+  - line: "/opt/x/wrappers/ruby /opt/x/bin/evil-winrm -i dc01 -u a"
+    contacts: [dc01]
+    files: {exec: [/opt/x/wrappers/ruby], code: [/opt/x/bin/evil-winrm]}
+    runs: [ruby, evil-winrm]
+    classes: [remote-shell]
+    pane: remote
+  - line: "evil-winrm 5.1.0 is installed"
+    contacts: []

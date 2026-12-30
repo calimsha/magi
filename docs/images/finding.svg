@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="812" viewBox="0 0 880 812" role="img" aria-labelledby="t d">
+<title id="t">From a lead to the report</title>
+<desc id="d">A lead becomes a finding once a session has written it up and the harness has found the proof it cites. A reviewer accepts it, sends it back or rejects it. High and critical findings get a second opinion. The operator has the last word.</desc>
+<style>text{font:15px -apple-system,"Segoe UI","Noto Sans",Roboto,Ubuntu,Arial,sans-serif}.h{font-weight:600}.H{font-weight:700;font-size:17px}.s{font-size:13.5px}.a{fill:none;stroke-width:1.7}.bg{fill:#ffffff;stroke:#d8dee4}.panel{fill:#f6f8fa}.box{fill:#ffffff;stroke:#c3ccd6}.sep{stroke:#c3ccd6}text{fill:#16202c}.m{fill:#51606f}.t-grey{fill:#6b7a89}.b-grey{stroke:#6b7a89}.w-grey{fill:#6b7a89;fill-opacity:.1}.t-blue{fill:#0b62a8}.b-blue{stroke:#0b62a8}.w-blue{fill:#0b62a8;fill-opacity:.1}.t-green{fill:#0b6e4f}.b-green{stroke:#0b6e4f}.w-green{fill:#0b6e4f;fill-opacity:.1}.t-amber{fill:#8a5300}.b-amber{stroke:#8a5300}.w-amber{fill:#8a5300;fill-opacity:.1}.t-red{fill:#b3261e}.b-red{stroke:#b3261e}.w-red{fill:#b3261e;fill-opacity:.1}.t-violet{fill:#6a3fc0}.b-violet{stroke:#6a3fc0}.w-violet{fill:#6a3fc0;fill-opacity:.1}.t-pink{fill:#a82a6a}.b-pink{stroke:#a82a6a}.w-pink{fill:#a82a6a;fill-opacity:.1}@media (prefers-color-scheme:dark){.bg{fill:#0d1117;stroke:#2b3440}.panel{fill:#151b24}.box{fill:#1d2632;stroke:#3f4c5c}.sep{stroke:#3f4c5c}text{fill:#e6edf3}.m{fill:#9dabb9}.t-grey{fill:#8796a6}.b-grey{stroke:#8796a6}.w-grey{fill:#8796a6;fill-opacity:.1}.t-blue{fill:#5cb3f5}.b-blue{stroke:#5cb3f5}.w-blue{fill:#5cb3f5;fill-opacity:.1}.t-green{fill:#3fd09c}.b-green{stroke:#3fd09c}.w-green{fill:#3fd09c;fill-opacity:.1}.t-amber{fill:#f5b83d}.b-amber{stroke:#f5b83d}.w-amber{fill:#f5b83d;fill-opacity:.1}.t-red{fill:#ff8b80}.b-red{stroke:#ff8b80}.w-red{fill:#ff8b80;fill-opacity:.1}.t-violet{fill:#b294f7}.b-violet{stroke:#b294f7}.w-violet{fill:#b294f7;fill-opacity:.1}.t-pink{fill:#f285b9}.b-pink{stroke:#f285b9}.w-pink{fill:#f285b9;fill-opacity:.1}}</style>
+<defs><marker id="green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="t-green"/></marker><marker id="grey" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="t-grey"/></marker></defs>
+<rect x="0.5" y="0.5" width="879" height="811" rx="12" class="bg"/>
+<rect x="30" y="28" width="220" height="80" rx="8" class="box" stroke-width="1.2"/>
+<rect x="290" y="28" width="300" height="80" rx="8" class="box" stroke-width="1.2"/>
+<path d="M250 68L287 68" class="a b-grey" marker-end="url(#grey)"/>
+<rect x="630" y="28" width="220" height="80" rx="8" class="box b-blue" stroke-width="2"/>
+<path d="M590 68L627 68" class="a b-grey" marker-end="url(#grey)"/>
+<path d="M740 108L740 143" class="a b-grey" marker-end="url(#grey)"/>
+<rect x="30" y="146" width="820" height="208" rx="11" class="panel b-violet" stroke-width="2"/>
+<path d="M50 190H830" class="sep"/>
+<path d="M50 228H830" class="sep"/>
+<path d="M50 266H830" class="sep"/>
+<path d="M50 304H830" class="sep"/>
+<path d="M195 354L195 391" class="a b-green" marker-end="url(#green)"/>
+<rect x="30" y="394" width="820" height="170" rx="11" class="panel b-amber" stroke-width="2"/>
+<path d="M50 438H830" class="sep"/>
+<path d="M50 476H830" class="sep"/>
+<path d="M50 514H830" class="sep"/>
+<path d="M195 564L195 601" class="a b-grey" marker-end="url(#grey)"/>
+<rect x="30" y="604" width="380" height="118" rx="11" class="panel b-blue" stroke-width="2"/>
+<path d="M410 663L467 663" class="a b-green" marker-end="url(#green)"/>
+<rect x="470" y="604" width="380" height="118" rx="8" class="box b-green" stroke-width="2"/>
+<text x="140" y="55" class="h" text-anchor="middle">Lead</text>
+<text x="140" y="74" class="m s" text-anchor="middle">a claim nobody</text>
+<text x="140" y="92" class="m s" text-anchor="middle">has proved yet</text>
+<text x="440" y="55" class="h" text-anchor="middle">Draft</text>
+<text x="440" y="74" class="m s" text-anchor="middle">a session shows it and writes it up,</text>
+<text x="440" y="92" class="m s" text-anchor="middle">one root cause on one host</text>
+<text x="740" y="55" class="h" text-anchor="middle">Finding</text>
+<text x="740" y="74" class="m s" text-anchor="middle">the harness found the</text>
+<text x="740" y="92" class="m s" text-anchor="middle">proof the draft cites</text>
+<text x="48" y="175" class="H">1  The reviewer</text>
+<text x="832" y="175" class="m s" text-anchor="end">a session of its own, another model family if one is left</text>
+<text x="52" y="214">accept</text>
+<text x="210" y="214" class="t-green">goes on, at the severity the reviewer gives it</text>
+<text x="52" y="252">revise</text>
+<text x="210" y="252" class="t-amber">back to the handler, two rounds at most, one in ctf</text>
+<text x="52" y="290">reject</text>
+<text x="210" y="290" class="t-red">goes no further</text>
+<text x="52" y="328">no verdict</text>
+<text x="210" y="328" class="t-grey">stays UNREVIEWED and never counts as accepted</text>
+<text x="207" y="378" class="t-green s">accepted</text>
+<text x="48" y="423" class="H">2  High or critical: a second opinion</text>
+<text x="832" y="423" class="m s" text-anchor="end">neither the author's family nor the first reviewer's</text>
+<text x="52" y="462">It agrees</text>
+<text x="250" y="462" class="t-green">the rating stands</text>
+<text x="52" y="500">It disagrees</text>
+<text x="250" y="500" class="t-amber">lowers the rating or sends the draft back, and can never raise it</text>
+<text x="52" y="538">Nobody is left to ask</text>
+<text x="250" y="538" class="t-grey">stays accepted, marked unconfirmed</text>
+<text x="48" y="633" class="H">3  Your word</text>
+<text x="392" y="633" class="m s" text-anchor="end">during a run or after it</text>
+<text x="50" y="666" class="m">Your severity stands for that version.</text>
+<text x="50" y="690" class="m">Or send it back to be worked again.</text>
+<text x="660" y="659" class="h" text-anchor="middle">In the report</text>
+<text x="660" y="678" class="m s" text-anchor="middle">only accepted findings are counted</text>
+<text x="52" y="760" class="m s">A reviewer then reads each report text. A document that no review accepted says so on its first lines,</text>
+<text x="52" y="780" class="m s">and one that still holds an internal name does not go to a client.</text>
+</svg>

@@ -1,0 +1,95 @@
+names: [smbclient]
+# a service (`//host/share`) then its password; `-L` and `-M` take the machine, as a name alone or as `//host`
+options:
+  "-L": &machine {kind: host, forms: [unc]}
+  "--list": *machine
+  "-M": *machine
+  "--message": *machine
+  "-I": {kind: host, forms: [bare]}
+  "--ip-address": {kind: host, forms: [bare]}
+  "-U": {kind: credential, part: user}
+  "--user": {kind: credential, part: user}
+  "--password": {kind: credential}
+  "-A": &setting {kind: setting}
+  "--authentication-file": *setting
+  "-D": *setting
+  "--directory": *setting
+  "-O": *setting
+  "--socket-options": *setting
+  "-R": *setting
+  "--name-resolve": *setting
+  "-T": *setting
+  "--tar": *setting
+  "-W": *setting
+  "--workgroup": *setting
+  "-b": *setting
+  "--send-buffer": *setting
+  "-c": *setting
+  "--command": *setting
+  "--client-protection": *setting
+  "-d": *setting
+  "--debuglevel": *setting
+  "-l": *setting
+  "--log-basename": *setting
+  "-m": *setting
+  "--max-protocol": *setting
+  "-n": *setting
+  "--netbiosname": *setting
+  "--netbios-scope": *setting
+  "--option": *setting
+  "-p": *setting
+  "--port": *setting
+  "--realm": *setting
+  "-s": *setting
+  "--configfile": *setting
+  "--simple-bind-dn": *setting
+  "-t": *setting
+  "--timeout": *setting
+  "--use-kerberos": *setting
+  "--use-krb5-ccache": *setting
+operands:
+  - {kind: host, forms: [unc], repeat: true}
+stdin: sent
+classes:
+  - {class: shell-changer, when: {none: ["--command", "--list", "-L", "-c"]}}
+examples:
+  - line: "smbclient -N -L dc01 -W CORP -m SMB3 -I dc02"
+    contacts: [dc01, dc02]
+    pane: kept
+  - line: "smbclient -L //dc01 -N"
+    contacts: [dc01]
+  - line: "smbclient --list=dc01 -N"
+    contacts: [dc01]
+    pane: kept
+  - line: "smbclient -Ldc01 -N"
+    contacts: [dc01]
+    pane: kept
+  - line: "smbclient --message=dc01"
+    contacts: [dc01]
+  - line: "smbclient -Mdc01"
+    contacts: [dc01]
+  - line: "smbclient -U 'u%pw' -c 'ls' //dc01/c$ --ip-address dc02"
+    contacts: [dc01, dc02]
+  - line: "smbclient //dc01/c$ Passw0rd"
+    contacts: [dc01]
+  - line: "smbclient //dc01/c$ 2026.1"
+    contacts: [dc01]
+  - line: "smbclient 4.21 found nothing"
+    contacts: []
+  - line: "smbclient //192.0.2.10/c$ -N -c 'ls'"
+    contacts: ["192.0.2.10"]
+    pane: kept
+  - line: "smbclient //192.0.2.10/c$ -N"
+    contacts: ["192.0.2.10"]
+    pane: changed
+  - line: "smbclient -U evil.io/svc%pw --user evil.io --password evil.io //dbhost/c$"
+    contacts: [dbhost]
+    mentions: [evil.io]
+  - line: "smbclient //dbhost/c$ -N"
+    contacts: [dbhost]
+    files: {}
+    runs: [smbclient]
+  - line: "smbclient //10.10.0.250/c$ -N"
+    contacts: ["10.10.0.250"]
+    files: {}
+    runs: [smbclient]

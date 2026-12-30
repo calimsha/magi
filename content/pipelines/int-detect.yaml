@@ -1,0 +1,25 @@
+name: int-detect
+description: >-
+  Detection at scale on the open TCP services the map holds in a network seed: nuclei tcp (network) templates with the
+  kind of work's detection tags, never the intrusive, dos, fuzz, bruteforce, rce or sqli tags, never default-login and
+  never a template that sends a login of its own, whatever its tags, or that cannot be judged, at tcp_pps without
+  out-of-band interaction. Results are observations.
+words: the automated detection of known flaws on network services
+stage: detection
+range: internal
+contacts: target
+input: services
+after: [int-ports]
+rate: tcp_pps
+steps:
+  # the scan's own copy of the pod's templates (`exec/pipelines.py`, "Logins"), removed as the job ends
+  - run: |-
+      trap 'setsid rm -rf {work}/templates' EXIT
+      from=$(nuclei -tl -tags none -duc -silent < /dev/null | sed -n 's/^Listing available .*nuclei templates for //p')
+      export NUCLEI_TEMPLATES_DIR={work}/templates
+      {{ cp -rH "$from" {work}/templates && python3 -I {sends_login} {work}/templates > {work}/logins.txt; }} 2> {work}/unread.txt ||
+      {{ cat {work}/unread.txt >&2; exit 1; }}
+  - run: >-
+      nuclei -tl -t {work}/templates -type tcp -tags {tags} -etags {exclude_tags} -duc -silent > {work}/picked.txt < /dev/null
+      && xargs -rd '\n' rm -- < {work}/logins.txt
+  - run: nuclei -l {input} -t {work}/templates -type tcp -tags {tags} -etags {exclude_tags} -rl {rate} -nh -ni -duc -dr -jsonl -silent -o {out}/nuclei-network.jsonl

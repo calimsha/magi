@@ -1,0 +1,7 @@
+names: [getwebdavstatus]
+# which of the hosts it is given run the WebClient service
+operands:
+  - {kind: host, forms: [bare]}
+examples:
+  - line: "GetWebDAVStatus.exe ws01"
+    contacts: [ws01]

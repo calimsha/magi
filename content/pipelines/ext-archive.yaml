@@ -1,0 +1,36 @@
+name: ext-archive
+description: >-
+  URLs the web archives hold for a seed: the Wayback Machine, Common Crawl (gau) and urlscan,
+  kept to the hosts of the seed outside scope.out, one URL per line. A domain is asked for with all under it. Of the hosts
+  the scope names, a registered domain that holds several is asked for once, with all under it, unless it is a cloud's
+  own (content/labels.yaml), and every other host by its name: the domains first, the names of the clouds last. Third-party
+  archives only: no request goes to a host of the client, and each archive is told what is asked for, so no name of the client's
+  inside network is asked for. A search ends at 100000 addresses of Wayback's, the newest
+  100 scans of the last 30 days of urlscan's, or two minutes where there are five or more; the run asks nothing after ten. Each archive is
+  asked once more for what it failed for, but one that refuses for its rate for nothing more. One that failed, refused or
+  answered in part is named in the run's record, with the names it gave no full answer for (answers.tsv) and, of a refusal,
+  until when; a run no archive answered has failed.
+  The list is a url-list artifact the harness keeps whole and reads with its
+  rules, recording as facts (method archive) the URLs worth a look per host (sensitive files, API docs, admin and debug
+  paths, interesting parameters, tokens in query strings, JS files) with a pointer into it, and new names for the
+  inventory, which on a domain hold before its first scout, so they are resolved and scanned with the others. The rest is
+  read with artifact_query. ext-archive-check probes what was kept.
+words: the automated search of web archives
+stage: discovery
+range: external
+contacts: third-party
+input: searched
+rate: dns_qps
+table: answers.tsv
+steps:
+  # a pod that holds no gau fails here, as any pipeline whose tool is missing
+  - run: gau --version > /dev/null
+  # urlscan and Wayback are asked by a plain request, which tells a refusal and keeps what came before a bound: gau ends 0
+  # whatever failed and says "non-200" of any refusal, waits 45 s for a whole page of Wayback's and gets no second page of
+  # urlscan's. Common Crawl is asked by gau, whose warning of a missing configuration file is no failure; `--retries 0`
+  # reads as unset, which is 5. gau also knows AlienVault OTX, which answers 403 to a request with no key and is not asked.
+  # `-q`: the pod's file for curl holds the headers that name the tester, which are the target's alone
+  - run: python3 -I {asks_archives} {zones} {work}/gau {threads} {user_agent} > {out}/answers.tsv
+  - run: find {work}/gau -name '*.urls' -exec cat {{}} + | grep -E -i '^https?://[^[:space:]]+$' | sed -E 's,^[A-Za-z]+://([^/:?#@]*@)?([^/:?#]+).*,\L\2\E &,' | LC_ALL=C sort -u > {work}/archived.txt
+  - run: cut -d ' ' -f1 {work}/archived.txt | LC_ALL=C sort -u | grep -E -x -f {seed_re} | grep -v -E -x -f {exclude_re} | LC_ALL=C sort -u > {work}/hosts.txt
+  - run: LC_ALL=C join {work}/hosts.txt {work}/archived.txt | cut -d ' ' -f2- > {out}/urls.txt

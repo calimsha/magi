@@ -1,0 +1,18 @@
+name: ext-archive-check
+description: >-
+  HTTP check of the archived URLs the runs recorded for a seed (the facts of method archive that the selection of
+  ext-archive's and ext-dork's lists recorded on its hosts): httpx on each one, with title, status and server,
+  following redirects on the same host only, at http_rps. No favicon hash. This contacts the client's hosts, one
+  request per URL, and records the replies as the census does; a host whose archived sensitive file or API doc still
+  answers moves up in the list of hosts. A host that refused every page the runs asked of it is left out: its
+  archived URLs are read and not asked for, and so is an address ext-exposed would ask for where a firewall refused
+  one of those names. Needs ext-archive.
+words: the automated check of archived addresses
+stage: census
+range: external
+contacts: target
+input: archived
+after: [ext-archive, ext-dork, ext-web, ext-auth-surface]
+rate: http_rps
+steps:
+  - run: httpx -l {input} -r {resolvers} -title -status-code -web-server -fhr -rl {rate} -json -silent -o {out}/httpx.json

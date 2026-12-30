@@ -1,0 +1,18 @@
+names: [trap]
+options:
+  "-l": null
+  "-p": null
+operands:
+  # the shell runs it where a signal named after it arrives, or as it ends
+  - {kind: line, where: here, shell: sh}
+  - {kind: text, repeat: true}
+examples:
+  - line: "trap 'nc -zv dbhost 80' EXIT"
+    contacts: [dbhost]
+    runs: [trap]
+  - line: "trap - INT TERM"
+    contacts: []
+    runs: [trap]
+  - line: "trap 'kill $PID' EXIT; echo evil.io"
+    contacts: []
+    mentions: [evil.io]

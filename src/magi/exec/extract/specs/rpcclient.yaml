@@ -1,0 +1,50 @@
+names: [rpcclient]
+options:
+  "-I": {kind: host, forms: [bare]}
+  "--dest-ip": {kind: host, forms: [bare]}
+  "-U": {kind: credential, part: user}
+  "--user": {kind: credential, part: user}
+  "--password": {kind: credential}
+  "-A": &setting {kind: setting}
+  "--authentication-file": *setting
+  "-O": *setting
+  "--socket-options": *setting
+  "-R": *setting
+  "--name-resolve": *setting
+  "-W": *setting
+  "--workgroup": *setting
+  "-c": *setting
+  "--command": *setting
+  "--client-protection": *setting
+  "-d": *setting
+  "--debuglevel": *setting
+  "-l": *setting
+  "--log-basename": *setting
+  "-m": *setting
+  "--max-protocol": *setting
+  "-n": *setting
+  "--netbiosname": *setting
+  "--netbios-scope": *setting
+  "--option": *setting
+  "-p": *setting
+  "--port": *setting
+  "--realm": *setting
+  "-s": *setting
+  "--configfile": *setting
+  "--simple-bind-dn": *setting
+  "--use-kerberos": *setting
+  "--use-krb5-ccache": *setting
+operands:
+  - {kind: host, forms: [unc], matches: {re: "[/\\\\].*"}}
+  - {kind: host, forms: [bare]}
+stdin: sent
+classes:
+  - {class: shell-changer, when: {none: ["--command", "-c"]}}
+examples:
+  - line: "rpcclient -U evil.io/svc%pw --user evil.io --password evil.io -W CORP -p 445 dc01 -c 'enumdomusers' -I dc02"
+    contacts: [dc01, dc02]
+    mentions: [evil.io]
+    pane: kept
+  - line: "rpcclient -N '\\\\dc01' --dest-ip dc02"
+    contacts: [dc01, dc02]
+    pane: changed

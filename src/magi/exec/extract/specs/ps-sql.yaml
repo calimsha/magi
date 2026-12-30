@@ -1,0 +1,13 @@
+names: [get-dbadbtable, get-sqlinstancedomain, get-sqlinstancelocal, get-sqlserverinfo, get-sqldatabase]
+# `-SqlInstance` (dbatools) and `-Instance` (PowerUpSQL) name the server, with its instance after a `\` or `,`
+syntax: powershell
+common: cmdlet
+options:
+  "-sqlinstance": {kind: host, forms: [bare, remote]}
+  "-instance": {kind: host, forms: [bare, remote]}
+  "-database": {kind: setting}
+examples:
+  - line: "Get-DbaDbTable -SqlInstance sql01 -Database d"
+    contacts: [sql01]
+  - line: "Get-SQLServerInfo -Instance sql02"
+    contacts: [sql02]

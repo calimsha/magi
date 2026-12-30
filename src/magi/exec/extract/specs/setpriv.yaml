@@ -1,0 +1,41 @@
+names: [setpriv]
+options:
+  "--ambient-caps": {kind: setting}
+  "--apparmor-profile": {kind: setting}
+  "--bounding-set": {kind: setting}
+  "--egid": {kind: setting}
+  "--euid": {kind: setting}
+  "--groups": {kind: setting}
+  "--inh-caps": {kind: setting}
+  "--landlock-access": {kind: setting}
+  "--landlock-rule": {kind: setting}
+  "--pdeathsig": {kind: setting}
+  "--ptracer": {kind: setting}
+  "--regid": {kind: setting}
+  "--reuid": {kind: setting}
+  "--rgid": {kind: setting}
+  "--ruid": {kind: setting}
+  "--seccomp-filter": {kind: setting}
+  "--securebits": {kind: setting}
+  "--selinux-label": {kind: setting}
+  "--clear-groups": null
+  "--init-groups": null
+  "--keep-groups": null
+  "--nnp": null
+  "--no-new-privs": null
+  "--reset-env": null
+operands:
+  - {kind: argv, where: here}
+examples:
+  - line: "setpriv --euid 1000"
+    contacts: []
+    files: {}
+    runs: [setpriv]
+  - line: "setpriv --ptracer any --no-new-privs nc -zv dbhost 80"
+    contacts: [dbhost]
+    files: {}
+    runs: [setpriv, nc]
+  - line: "setpriv --reuid 1 --init-groups"
+    contacts: []
+    files: {}
+    runs: [setpriv]

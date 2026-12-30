@@ -1,0 +1,51 @@
+names: [screen]
+options:
+  "-Logfile": {kind: file, role: written}
+  "-S": {kind: setting}
+  "-T": {kind: setting}
+  "-c": {kind: setting}
+  "-e": {kind: setting}
+  "-h": {kind: setting}
+  "-p": {kind: setting}
+  "-s": {kind: setting}
+  "-t": {kind: setting}
+  "-A": null
+  "-D": null
+  "-L": null
+  "-O": null
+  "-U": null
+  "-a": null
+  "-d": null
+  "-m": null
+  "-q": null
+operands:
+  - {kind: argv, where: here}
+# -X hands a session that is there a command of screen's: the keys it types there, or a command it runs
+variants:
+  - names: ["-X"]
+    operands:
+      - {kind: text, matches: {re: "stuff"}}
+      - {kind: line, where: here, shell: sh, repeat: true}
+    classes: [elsewhere]
+classes:
+  - shell-changer
+examples:
+  - line: "screen -S work -p 0 -X stuff 'rm -rf /workspace/x/y'"
+    runs: [screen]
+    classes: [shell-changer, deleter, elsewhere]
+    pane: kept
+  - line: "screen -S work -X screen nc -zv dbhost 80"
+    contacts: [dbhost]
+    runs: [screen]
+  - line: "screen -L -Logfile evil.io"
+    contacts: []
+    mentions: [evil.io]
+  - line: "screen -L -Logfile pane.log -dmS work nc -zv dbhost 80"
+    contacts: [dbhost]
+    files: {written: [pane.log]}
+    runs: [screen, nc]
+  - line: "screen -dmS work nmap 192.0.2.10"
+    contacts: ["192.0.2.10"]
+    files: {}
+    runs: [screen, nmap]
+    pane: kept

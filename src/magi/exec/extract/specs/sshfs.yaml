@@ -1,0 +1,21 @@
+names: [sshfs]
+options:
+  "-o": {kind: setting, host: {re: "\\A\\s*(?:proxyjump|hostname)(?:\\s*=\\s*|\\s+)[\"']?(?!none\\b)([^\"']+)", ignorecase: true},
+         keys: {proxycommand: line, identityfile: text}}
+  "-F": {kind: file, role: config}
+  "-p": {kind: setting}
+operands:
+  - {kind: text, repeat: true, matches: {re: "[^:$]*"}}
+  - {kind: host, forms: [remote], matches: {re: ".*[:$].*", dotall: true}}
+  - {kind: path}
+examples:
+  - line: "sshfs -p 2222 -o IdentityFile=evil.io root@fs01:/srv /mnt/srv"
+    contacts: [fs01]
+    mentions: [evil.io]
+    files: {}
+    runs: [sshfs]
+  - line: "sshfs -F ssh.conf -o ProxyJump=jump01 fs01: /mnt/srv"
+    contacts: [fs01, jump01]
+    files: {all: [ssh.conf]}
+  - line: "sshfs 3.7 found nothing"
+    contacts: []

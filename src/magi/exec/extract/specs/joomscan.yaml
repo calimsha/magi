@@ -1,0 +1,26 @@
+names: [joomscan, joomscan.pl]
+# Getopt::Long (core/header.pl): a target with no scheme is `http://`
+syntax: words
+prefixes: true
+options:
+  "-u": {kind: host}
+  "-url": {kind: host}
+  "-m": {kind: file, role: list}
+  "-mass": {kind: file, role: list}
+  "-proxy": {kind: host}
+  "-a": {kind: text}
+  "-user-agent": {kind: text}
+  "-cookie": {kind: sent}
+  "-timeout": {kind: setting}
+operands:
+  - {kind: text, repeat: true}
+examples:
+  - line: "joomscan -u web01 -ec --proxy http://proxybox:3128 -a evil.io --user-agent evil.io --cookie evil.io"
+    contacts: [proxybox, web01]
+    mentions: [evil.io]
+  - line: "perl /opt/tools/joomscan/joomscan.pl --url web01/joomla"
+    contacts: [web01]
+    files: {code: [/opt/tools/joomscan/joomscan.pl]}
+  - line: "joomscan -m targets.txt"
+    contacts: []
+    files: {all: [targets.txt]}

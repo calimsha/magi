@@ -1,0 +1,34 @@
+names: [deno]
+options: &options
+  "--cert": {kind: setting}
+  "--config": {kind: setting}
+  "--ext": {kind: setting}
+  "--import-map": {kind: setting}
+  "--location": {kind: setting}
+  "--log-level": {kind: setting}
+  "--port": {kind: setting}
+  "--seed": {kind: setting}
+  "-L": {kind: setting}
+  "-c": {kind: setting}
+operands:
+  - {kind: file, role: run-program, matches: {re: "-|.*[/.].*"}}
+  - {kind: text, repeat: true}
+variants:
+  - names: [run, serve]
+    options: *options
+    operands:
+      - {kind: file, role: run-program, matches: {re: "-|.*[/.].*"}}
+      - {kind: text, repeat: true}
+examples:
+  - line: "deno run -A x.ts"
+    contacts: []
+    files: {code: [x.ts]}
+    runs: [deno]
+  - line: "deno run --config deno.json --cert ./ca.pem x.ts"
+    contacts: []
+    files: {code: [x.ts]}
+    runs: [deno]
+  - line: "deno task build"
+    contacts: []
+    files: {}
+    runs: [deno]

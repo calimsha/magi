@@ -1,0 +1,26 @@
+names: [rdesktop]
+options:
+  "-u": {kind: credential, part: user}
+  "-p": {kind: credential}
+  "-n": {kind: text}
+  "-A": {kind: setting}
+  "-L": {kind: setting}
+  "-S": {kind: setting}
+  "-T": {kind: setting}
+  "-V": {kind: setting}
+  "-X": {kind: setting}
+  "-a": {kind: setting}
+  "-c": {kind: setting}
+  "-d": {kind: setting}
+  "-g": {kind: setting}
+  "-k": {kind: setting}
+  "-o": {kind: setting}
+  "-r": {kind: setting}
+  "-s": {kind: setting}
+  "-x": {kind: setting}
+operands:
+  - {kind: host, forms: [bare, remote]}
+examples:
+  - line: "rdesktop -u evil.io -p evil.io -n evil.io -d CORP -g 1280x800 -r disk:x=/tmp srv01:3389"
+    contacts: [srv01]
+    mentions: [evil.io]

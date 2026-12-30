@@ -1,0 +1,26 @@
+names: [dpapi.py, impacket-dpapi]
+# the value of `-t` or `--target` is a target spec, which no option slot reads, so neither is listed and it is an operand; the
+# options that take another value with an `@` are. The rest reads files of the pod
+syntax: words
+prefixes: true
+options:
+  "-dc-ip": {kind: host, forms: [bare]}
+  "-hashes": {kind: credential, part: hash}
+  "-aesKey": {kind: credential}
+  "-password": {kind: credential}
+  "-key": {kind: credential}
+  "-entropy": {kind: setting}
+  "-entropy-file": {kind: setting}
+  "-outfile": {kind: file, role: written}
+operands:
+  - {kind: text, matches: {re: "[^@]*"}, repeat: true}
+  - {kind: host, forms: [target-spec]}
+examples:
+  - line: "dpapi.py backupkeys -t corp.io/u:pw@192.0.2.10 --export"
+    contacts: ["192.0.2.10", corp.io]
+  - line: "dpapi.py backupkeys --target corp/u:pw@dc01 -dc-ip dc02 -hashes evil.io -aesKey evil.io"
+    contacts: [dc01, dc02]
+    mentions: [evil.io]
+  - line: "dpapi.py unprotect -file blob -password evil.io -key evil.io -outfile evil.io"
+    contacts: []
+    mentions: [evil.io]

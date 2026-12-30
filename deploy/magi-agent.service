@@ -1,0 +1,20 @@
+# systemd --user unit for the magi host agent (pods via the Exegol wrapper, compose rebuilds, wrapper upgrades).
+#   Template: start.sh substitutes @REPO@ (the checkout) and @UV@ (the uv binary) and installs it as
+#   ~/.config/systemd/user/magi-agent.service. Do not copy it by hand.
+# Listens on the unix socket .magi/agent.sock in WorkingDirectory (0600 in a 0700 dir: host-side `magi` and start.sh)
+# and on the magi compose network gateway :8790 (followed as the network comes and goes), where it answers only
+# magi-web's own address, and magi-core's on /pod/install alone; MAGI_AGENT_ALLOW in .env (comma-separated CIDRs, never
+# loopback) replaces magi-web's address. MAGI_AGENT_INSTALL_TOKEN in .env is the token that reaches /pod/install alone.
+[Unit]
+Description=magi host agent (unix socket + magi network gateway :8790)
+After=docker.service
+
+[Service]
+WorkingDirectory=@REPO@
+EnvironmentFile=@REPO@/.env
+ExecStart="@UV@" run magi agent
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

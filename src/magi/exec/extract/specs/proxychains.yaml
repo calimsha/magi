@@ -1,0 +1,15 @@
+names: [proxychains, proxychains4]
+options:
+  "-f": {kind: file, role: config}
+  "-q": null
+operands:
+  - {kind: argv, where: here}
+examples:
+  - line: "proxychains4 -q -f pc.conf"
+    contacts: []
+    files: {all: [pc.conf]}
+    runs: [proxychains4]
+  - line: "proxychains -f pc.conf curl http://10.0.0.1/"
+    contacts: ["10.0.0.1"]
+    files: {all: [pc.conf]}
+    runs: [proxychains, curl]

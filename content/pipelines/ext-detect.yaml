@@ -1,0 +1,79 @@
+name: ext-detect
+description: >-
+  Detection at scale on what the runs already call each endpoint of a seed: the web endpoints ext-web's httpx found
+  answering (by the technologies httpx named, the products ext-auth-surface recognised by their sign-in pages and what
+  they recorded of their port) and the other open TCP ports
+  int-ports, int-ssh or ext-mail-probe recorded a service or product on (rdp, a database, ssh, a mail daemon). Nuclei
+  runs on each endpoint only the templates of the products it is called, those that carry one of the kind of work's
+  detection tags (exposure, misconfiguration, panel, cve and vkev templates by default), never the intrusive, dos, fuzz,
+  bruteforce, rce or sqli tags, never default-login and never a template that sends a login of its own, whatever its
+  tags, or that cannot be judged, at http_rps without out-of-band interaction. An endpoint nothing is recorded of runs
+  no template: but for the files ext-exposed asks every endpoint for, the generic exposure,
+  misconfiguration and panel templates are its handler's, on the host once promoted.
+  It also records, with no request, each endpoint called by the name of a product nuclei holds a default-login template
+  of: that the product ships a default login, none tried, and which may be. Results are observations; a handler proves and records the
+  finding. Needs ext-web first.
+words: the automated detection of known flaws
+stage: detection
+range: any
+contacts: target
+input: fingerprints
+after: [ext-web, int-ssh, ext-mail-probe, ext-archive-check, ext-auth-surface]
+needs: [ext-web]
+rate: http_rps
+steps:
+  # the tags this nuclei's templates carry: a product no template is tagged with picks none, and a nuclei that lists no
+  # tag carries no template, which fails the run
+  - run: nuclei -tgl -duc -silent | grep -E '^[a-z0-9_.-]+ [(][0-9]+[)]$' | cut -d ' ' -f 1 | sort -u > {work}/tags.known && test -s {work}/tags.known
+  # the products that ship a default login: a listing of the web templates that would try one, and of those of either protocol
+  # that a scan may run, which sends nothing (`exec/pipelines.py`, "Default logins")
+  - run: |-
+      nuclei -tl -type http -tags default-login -duc -silent < /dev/null > {work}/logins.known &&
+      nuclei -tl -type http,tcp -tags default-login -etags "$(printf %s {exclude_tags} | sed 's/,default-login$//')" -duc -silent < /dev/null > {work}/logins.may &&
+      from=$(sed -n 's/^Listing available .*nuclei templates for //p' {work}/logins.known) &&
+      python3 -I {sends_login} ships "$from" {work}/logins.known {work}/logins.may {groups} {services} {logins} {work}/untried.txt > {out}/default-logins.json 2> {work}/unread.txt ||
+      {{ cat {work}/unread.txt >&2; exit 1; }}
+  # the scan's own copy of the pod's templates (`exec/pipelines.py`, "Logins"), removed as the job ends
+  - run: |-
+      trap 'setsid rm -rf {work}/templates {work}/named' EXIT
+      from=$(nuclei -tl -tags none -duc -silent < /dev/null | sed -n 's/^Listing available .*nuclei templates for //p')
+      export NUCLEI_TEMPLATES_DIR={work}/templates
+      {{ cp -rH "$from" {work}/templates && python3 -I {sends_login} {work}/templates > {work}/logins.txt; }} 2> {work}/unread.txt ||
+      {{ cat {work}/unread.txt >&2; exit 1; }}
+  # what the scans below pick, each template once: one listing a protocol, by every tag their groups give it
+  - run: |-
+      for kind in http tcp; do
+        known=$(while IFS="$(printf '\t')" read -r proto tags list; do
+          if test "$proto" = tcp; then test "$kind" = tcp; else test "$kind" = http; fi && printf '%s\n' "$tags"
+        done < {groups} | tr , '\n' | sort -u | grep -Fxf {work}/tags.known | paste -s -d , -)
+        test -z "$known" || nuclei -tl -t {work}/templates -type "$kind" -tags "$known" -tc {tag_condition} -etags {exclude_tags} -duc -silent < /dev/null || exit 1
+      done > {work}/picked.txt
+  - run: xargs -rd '\n' rm -- < {work}/logins.txt
+  # the templates that send a name of their own, moved beside the others (`exec/pipelines.py`, "Name")
+  - run: |-
+      ( cd {work}/templates && {{ grep -rlZEi --include='*.yaml' "^[[:space:]]*[\"']?User-Agent[\"']?[[:space:]]*:" . > ../named.lst || test $? = 1; }} &&
+        {{ test ! -s ../named.lst || {{ mkdir ../named && xargs -0 cp --parents -t ../named -- < ../named.lst && xargs -0 rm -- < ../named.lst; }}; }} )
+  - run: true > {out}/nuclei.jsonl
+  # one scan per set of tags: its endpoints are the lines of a file the harness wrote, its tags those among them the
+  # templates carry; the templates of `named` go in a scan of their own, which costs a group a second start of nuclei.
+  # nuclei reads targets from a stdin that is not a terminal, so each scan gets /dev/null: otherwise
+  # the first one reads the rest of {groups} and the loop ends after it. A scan that fails does not stop the next one,
+  # and fails the run once every group was scanned; a {groups} the loop cannot read fails it too. A scan whose tags
+  # select no template among the work's categories for its protocol is no failure: nuclei ends it with "no templates
+  # provided for scan", having nothing to run
+  - run: |-
+      failed=0
+      while IFS="$(printf '\t')" read -r proto tags list; do
+        known=$(printf '%s\n' "$tags" | tr , '\n' | grep -Fxf {work}/tags.known | paste -s -d , -)
+        test -n "$known" || continue
+        if test "$proto" = tcp; then kind=tcp; else kind=http; fi
+        for from in templates named; do
+          if test "$from" = templates; then set --
+          elif test "$kind" = http && test -d {work}/named; then set -- -H Accept-Language:en{tester}
+          else continue; fi
+          nuclei -l "$list" -t {work}/"$from" "$@" -type "$kind" -tags "$known" -tc {tag_condition} -etags {exclude_tags} -rl {rate} -nh -ni -duc -dr -jsonl -silent 2> {work}/nuclei.err < /dev/null >> {out}/nuclei.jsonl && continue
+          cat {work}/nuclei.err >&2
+          grep -Fq 'no templates provided for scan' {work}/nuclei.err || failed=1
+        done
+      done < {groups} || failed=1
+      test "$failed" = 0

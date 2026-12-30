@@ -1,0 +1,27 @@
+names: [invoke-msolspray]
+# password spraying against Entra ID, or against the relay to it that `-URL` names
+reaches:
+  - {hosts: [login.microsoft.com], when: {none: ["-url"]}}
+syntax: powershell
+common: cmdlet
+options:
+  "-url": {kind: url, forms: [bare]}
+  "-password": {kind: credential}
+  "-userlist": {kind: setting}
+  "-outfile": {kind: file, role: written}
+operands:
+  - {kind: text, repeat: true}
+classes:
+  - online-guesser
+examples:
+  - line: "Invoke-MSOLSpray -UserList ./u.txt -Password evil.io -OutFile evil.io"
+    contacts: [login.microsoft.com]
+    mentions: [evil.io]
+    classes: [online-guesser]
+  - line: "Invoke-MSOLSpray -UserList ./u.txt -Password x -URL http://192.0.2.10/"
+    contacts: ["192.0.2.10"]
+    classes: [online-guesser]
+  - line: "Invoke-MSOLSpray -UserList ./u.txt -Password x -URL relay01/fireprox"
+    contacts: [relay01]
+  - line: "invoke-msolspray 5.1.0 is installed"
+    contacts: [login.microsoft.com]

@@ -1,0 +1,13 @@
+# The small rewriters of a stream: each prints what it reads in another shape, and runs and writes nothing.
+names: [base64, column, fold, nl, od, paste, rev]
+classes:
+  - filter
+examples:
+  - line: "grep evil.io notes | nl | column -t | head -3"
+    contacts: []
+    mentions: [evil.io]
+    files: {}
+    runs: [grep, nl, column, head]
+    classes: [printer, filter]
+  - line: "echo evil.io | base64 | base64 -d | xargs nc"
+    contacts: [evil.io]

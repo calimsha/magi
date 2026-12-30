@@ -1,0 +1,15 @@
+names: [goldengmsa]
+# `--domain` and `--forest` name a domain or a controller to query
+syntax: words
+options:
+  "-d": {kind: host, forms: [bare]}
+  "--domain": {kind: host, forms: [bare]}
+  "-f": {kind: host, forms: [bare]}
+  "--forest": {kind: host, forms: [bare]}
+  "-s": {kind: setting}
+  "--sid": {kind: setting}
+  "--kdskey": {kind: setting}
+  "--pwdid": {kind: setting}
+examples:
+  - line: "GoldenGMSA.exe compute -d dc01 --domain dc02 -f child01 --forest child02 -s S-1-5-21 --sid S-1-5-21"
+    contacts: [dc01, dc02, child01, child02]

@@ -1,0 +1,62 @@
+names: [fping]
+options:
+  "--generate": {kind: host, forms: [range-pair], value: false}
+  "-g": {kind: host, forms: [range-pair], value: false}
+  "-f": {kind: file, role: list}
+  "--file": {kind: file, role: list}
+  "-B": {kind: setting}
+  "-C": {kind: setting}
+  "-H": {kind: setting}
+  "-I": {kind: setting}
+  "-O": {kind: setting}
+  "-Q": {kind: setting}
+  "-S": {kind: text}
+  "-T": {kind: setting}
+  "-X": {kind: setting}
+  "-b": {kind: setting}
+  "-c": {kind: setting}
+  "-i": {kind: setting}
+  "-k": {kind: setting}
+  "-p": {kind: setting}
+  "-r": {kind: setting}
+  "-t": {kind: setting}
+  "-x": {kind: setting}
+  "--backoff": {kind: setting}
+  "--count": {kind: setting}
+  "--fast-reachable": {kind: setting}
+  "--fwmark": {kind: setting}
+  "--iface": {kind: setting}
+  "--interval": {kind: setting}
+  "--period": {kind: setting}
+  "--reachable": {kind: setting}
+  "--size": {kind: setting}
+  "--squiet": {kind: setting}
+  "--src": {kind: text}
+  "--timeout": {kind: setting}
+  "--tos": {kind: setting}
+  "--ttl": {kind: setting}
+  "--vcount": {kind: setting}
+operands:
+  - {kind: host, forms: [bare], repeat: true}
+stdin: list
+examples:
+  # the address it sends from
+  - line: "fping -S 203.0.113.5 --src 203.0.113.5 192.0.2.10"
+    contacts: ["192.0.2.10"]
+    mentions: ["203.0.113.5"]
+  - line: "fping -g 198.51.100.8 198.51.100.12"
+    contacts: ["198.51.100.12", "198.51.100.8", "198.51.100.8/30"]
+    files: {}
+    runs: [fping]
+  - line: "fping -q -c 3 -t 100 web01 web02"
+    contacts: [web01, web02]
+    files: {}
+    runs: [fping]
+  - line: "fping -ag 10.10.0.0/24"
+    contacts: ["10.10.0.0/24"]
+    files: {}
+    runs: [fping]
+  - line: "fping -a < targets.txt"
+    contacts: []
+    files: {all: [targets.txt]}
+    runs: [fping]

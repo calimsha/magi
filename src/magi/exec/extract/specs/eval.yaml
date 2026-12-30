@@ -1,0 +1,15 @@
+names: [eval]
+operands:
+  - {kind: line, where: here, shell: sh, repeat: true}
+examples:
+  - line: "eval \"nc -zv dbhost 80\""
+    contacts: [dbhost]
+    files: {}
+    runs: [eval]
+  - line: "eval echo hi\\; nc dbhost 80"
+    contacts: [dbhost]
+    runs: [eval]
+  - line: "eval bash x.sh"
+    contacts: []
+    files: {shell: [x.sh]}
+    runs: [eval]

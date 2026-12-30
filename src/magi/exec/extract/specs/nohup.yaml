@@ -1,0 +1,8 @@
+names: [nohup]
+operands:
+  - {kind: argv, where: here}
+examples:
+  - line: "nohup nc -zv dbhost 80"
+    contacts: [dbhost]
+    files: {}
+    runs: [nohup, nc]

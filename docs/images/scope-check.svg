@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="926" viewBox="0 0 880 926" role="img" aria-labelledby="t d">
+<title id="t">What a call passes before it reaches a target</title>
+<desc id="d">MAGI reads the destinations a call names and refuses, asks or lets pass, before anything is sent. The command then runs in the pod, or in a side container without a network. With a gateway, each real connection is checked a second time.</desc>
+<style>text{font:15px -apple-system,"Segoe UI","Noto Sans",Roboto,Ubuntu,Arial,sans-serif}.h{font-weight:600}.H{font-weight:700;font-size:17px}.s{font-size:13.5px}.a{fill:none;stroke-width:1.7}.bg{fill:#ffffff;stroke:#d8dee4}.panel{fill:#f6f8fa}.box{fill:#ffffff;stroke:#c3ccd6}.sep{stroke:#c3ccd6}text{fill:#16202c}.m{fill:#51606f}.t-grey{fill:#6b7a89}.b-grey{stroke:#6b7a89}.w-grey{fill:#6b7a89;fill-opacity:.1}.t-blue{fill:#0b62a8}.b-blue{stroke:#0b62a8}.w-blue{fill:#0b62a8;fill-opacity:.1}.t-green{fill:#0b6e4f}.b-green{stroke:#0b6e4f}.w-green{fill:#0b6e4f;fill-opacity:.1}.t-amber{fill:#8a5300}.b-amber{stroke:#8a5300}.w-amber{fill:#8a5300;fill-opacity:.1}.t-red{fill:#b3261e}.b-red{stroke:#b3261e}.w-red{fill:#b3261e;fill-opacity:.1}.t-violet{fill:#6a3fc0}.b-violet{stroke:#6a3fc0}.w-violet{fill:#6a3fc0;fill-opacity:.1}.t-pink{fill:#a82a6a}.b-pink{stroke:#a82a6a}.w-pink{fill:#a82a6a;fill-opacity:.1}@media (prefers-color-scheme:dark){.bg{fill:#0d1117;stroke:#2b3440}.panel{fill:#151b24}.box{fill:#1d2632;stroke:#3f4c5c}.sep{stroke:#3f4c5c}text{fill:#e6edf3}.m{fill:#9dabb9}.t-grey{fill:#8796a6}.b-grey{stroke:#8796a6}.w-grey{fill:#8796a6;fill-opacity:.1}.t-blue{fill:#5cb3f5}.b-blue{stroke:#5cb3f5}.w-blue{fill:#5cb3f5;fill-opacity:.1}.t-green{fill:#3fd09c}.b-green{stroke:#3fd09c}.w-green{fill:#3fd09c;fill-opacity:.1}.t-amber{fill:#f5b83d}.b-amber{stroke:#f5b83d}.w-amber{fill:#f5b83d;fill-opacity:.1}.t-red{fill:#ff8b80}.b-red{stroke:#ff8b80}.w-red{fill:#ff8b80;fill-opacity:.1}.t-violet{fill:#b294f7}.b-violet{stroke:#b294f7}.w-violet{fill:#b294f7;fill-opacity:.1}.t-pink{fill:#f285b9}.b-pink{stroke:#f285b9}.w-pink{fill:#f285b9;fill-opacity:.1}}</style>
+<defs><marker id="green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="t-green"/></marker><marker id="grey" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="t-grey"/></marker></defs>
+<rect x="0.5" y="0.5" width="879" height="925" rx="12" class="bg"/>
+<rect x="30" y="26" width="330" height="46" rx="8" class="box" stroke-width="1.2"/>
+<path d="M195 72L195 99" class="a b-grey" marker-end="url(#grey)"/>
+<rect x="30" y="102" width="820" height="372" rx="11" class="panel b-blue" stroke-width="2"/>
+<path d="M50 146H830" class="sep"/>
+<path d="M50 186H830" class="sep"/>
+<path d="M50 226H830" class="sep"/>
+<path d="M50 266H830" class="sep"/>
+<path d="M50 306H830" class="sep"/>
+<path d="M50 346H830" class="sep"/>
+<path d="M50 386H830" class="sep"/>
+<path d="M50 426H830" class="sep"/>
+<path d="M195 474L195 511" class="a b-green" marker-end="url(#green)"/>
+<path d="M660 474L660 511" class="a b-grey" marker-end="url(#grey)"/>
+<rect x="30" y="514" width="390" height="70" rx="8" class="box b-pink" stroke-width="2"/>
+<rect x="460" y="514" width="390" height="70" rx="8" class="box b-pink" stroke-width="2" stroke-dasharray="7 5"/>
+<path d="M195 584L195 621" class="a b-grey" marker-end="url(#grey)"/>
+<rect x="30" y="624" width="820" height="206" rx="11" class="panel b-amber" stroke-width="2"/>
+<path d="M50 666H830" class="sep"/>
+<path d="M50 700H830" class="sep"/>
+<path d="M50 734H830" class="sep"/>
+<path d="M50 768H830" class="sep"/>
+<path d="M195 830L195 857" class="a b-green" marker-end="url(#green)"/>
+<rect x="30" y="860" width="390" height="42" rx="8" class="box b-green" stroke-width="2"/>
+<text x="195" y="54" class="h" text-anchor="middle">An AI worker calls a tool</text>
+<text x="48" y="131" class="H">1  MAGI reads what the call names</text>
+<text x="832" y="131" class="m s" text-anchor="end">the call has not run yet</text>
+<text x="52" y="171">Outside the testing window, or a test in a look-only run</text>
+<text x="490" y="171" class="t-red">refused</text>
+<text x="52" y="211">Excluded, or a name of the scope that leads there</text>
+<text x="490" y="211" class="t-red">refused, whatever else allows it</text>
+<text x="52" y="251">A target that has to wait for another one</text>
+<text x="490" y="251" class="t-red">refused until its turn</text>
+<text x="52" y="291">A failed look-up, where an exclusion may hide</text>
+<text x="490" y="291" class="t-red">refused, may try again</text>
+<text x="52" y="331">In the scope, a tool's own server, a login-only host</text>
+<text x="490" y="331" class="t-green">passes</text>
+<text x="52" y="371">Anything the scope does not know</text>
+<text x="490" y="371" class="t-amber">your setting: refuse, ask, add or allow</text>
+<text x="52" y="411">Loud, destructive, or with a login that was found</text>
+<text x="490" y="411" class="t-amber">waits for a decision</text>
+<text x="52" y="451">Scripts the call runs</text>
+<text x="490" y="451" class="t-blue">are read too, but for compiled programs</text>
+<text x="207" y="498" class="t-green s">all passed</text>
+<text x="648" y="498" class="m s" text-anchor="end">names what was taken from a target</text>
+<text x="225" y="545" class="h" text-anchor="middle">Pod</text>
+<text x="225" y="564" class="m s" text-anchor="middle">tools and browser, the command runs here</text>
+<text x="655" y="545" class="h" text-anchor="middle">Side container</text>
+<text x="655" y="564" class="m s" text-anchor="middle">for a target's own code, no network at all</text>
+<text x="207" y="608" class="m s">every connection</text>
+<text x="48" y="653" class="H">2  The gateway looks at the real connections</text>
+<text x="832" y="653" class="m s" text-anchor="end">only with pod.gateway</text>
+<text x="52" y="688">Its rules are more than a minute old</text>
+<text x="490" y="688" class="t-red">no new connection</text>
+<text x="52" y="722">Excluded, or anything the rules do not open</text>
+<text x="490" y="722" class="t-red">blocked</text>
+<text x="52" y="756">A foreign name at a shared web address, a forbidden path</text>
+<text x="490" y="756" class="t-red">blocked</text>
+<text x="52" y="790">What the scope opens</text>
+<text x="490" y="790" class="t-green">passes</text>
+<text x="52" y="818" class="m s">enforce blocks; record lets it pass and writes it down</text>
+<text x="225" y="886" class="h" text-anchor="middle">Target</text>
+</svg>

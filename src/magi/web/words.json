@@ -1,0 +1,653 @@
+{
+  "row-status": {
+    "working": "Working",
+    "waiting": "Waiting on you",
+    "stuck": "Stuck",
+    "account": "Waiting for an account",
+    "idle": "Idle",
+    "revisit": "To revisit",
+    "untouched": "Not started",
+    "held": "On hold",
+    "deferred": "Set aside",
+    "covered": "Covered"
+  },
+  "verdict": {
+    "finding": "a finding",
+    "clean": "clean",
+    "exhausted_budget": "out of tries",
+    "exhausted_transient": "transient errors exhausted",
+    "enumerated": "enumerated",
+    "not_reached": "not reached"
+  },
+  "pick": {
+    "due": "Waits for its scout",
+    "running": "Being settled",
+    "held": "On hold",
+    "aside": "Set aside by you",
+    "review": "A finding, in review",
+    "back": "A finding, sent back by its review",
+    "holds": "Claim confirmed",
+    "clear": "Claim not confirmed",
+    "client": "The client's to answer",
+    "depth": "Waits for a request recon does not send",
+    "scope": "Waits for a host the scope does not hold",
+    "block": "Waits for the host to answer us again",
+    "ruled-out": "Ruled out",
+    "left": "Not settled",
+    "unproven": "Not settled",
+    "dormant": "Waiting for a condition"
+  },
+  "lead-group": {
+    "settle": "Yours to settle",
+    "owed": "Owed by a target",
+    "scout": "With a scout or in review",
+    "client": "The client's to answer",
+    "held": "Part of a finding",
+    "closed": "Not holding, or left"
+  },
+  "dead-end-group": {
+    "conditional": "Closed unless a condition is met",
+    "claimed": "Claimed by one session",
+    "settled": "Standing or lifted"
+  },
+  "dead-end": {
+    "standing": "Stands",
+    "claimed": "Reported by one session",
+    "unconfirmed": "Not confirmed since",
+    "refuted": "Refuted",
+    "lifted": "Lifted by you",
+    "met": "Open again",
+    "conditional": "Waits for a condition"
+  },
+  "dead-end-kind": {
+    "structural": "It cannot work on this target",
+    "transient": "It did not work when it was tried"
+  },
+  "facet-state": {
+    "open": "open",
+    "waiting": "said not to apply",
+    "closed": "closed",
+    "ruled-out": "ruled out",
+    "dormant": "waiting for a condition",
+    "withdrawn": "withdrawn"
+  },
+  "ask": {
+    "question": "Question",
+    "tool": "Install a tool",
+    "hold": "On hold by you",
+    "fault": "Cannot go on",
+    "stall": "Stalled",
+    "target-block": "The scout is blocked",
+    "access": "Needs access",
+    "choice": "Choose the way on",
+    "cost-ceiling": "Cost ceiling reached",
+    "attempt-ceiling": "Out of tries",
+    "spawn-budget": "Out of fresh starts",
+    "scope": "Outside the scope",
+    "new-host": "New host found",
+    "cred-use": "Use a credential",
+    "capability": "Build with a finding",
+    "account": "Use a test account",
+    "account-exclusive": "One target at a time on an account",
+    "crack": "Crack hashes",
+    "check": "Send a scout's check",
+    "pipeline": "Try default logins",
+    "pipeline-run": "Try default logins",
+    "state-change-own": "Change a fixture",
+    "bulk-delete": "Delete in bulk",
+    "blocked": "Model refused",
+    "checkpoint": "Checkpoint",
+    "family": "Same-family review",
+    "promote": "Make it its own target",
+    "decompose": "Split into targets",
+    "inventory": "Recon complete",
+    "intake": "Check what was read from the brief",
+    "preflight": "A check failed before the start",
+    "goals": "Confirm the goals",
+    "standstill": "Nothing left to run",
+    "noise": "Risky step: noise",
+    "state-change": "Risky step: state change",
+    "out-of-scope": "Risky step: out of scope",
+    "active-interaction": "Risky step: active interaction",
+    "disclosure": "Risky step: disclosure",
+    "destructive": "Risky step: destructive"
+  },
+  "producer": {
+    "first": "the row's first stage",
+    "handback": "the hand-back's next stage",
+    "planner": "the planner's stage",
+    "operator": "your stage",
+    "cve": "the CVE stage",
+    "facets": "the stage for open facets",
+    "again": "its own stage again",
+    "replacement": "the stage that replaces a spent one",
+    "cleanup": "a cleanup stage",
+    "owed": "the owed records",
+    "revise": "a revise stage",
+    "consolidation": "a consolidation stage",
+    "course": "its stage goes on"
+  },
+  "start-why": {
+    "first": "its first session",
+    "retired": "the last session was retired",
+    "ending": "the last session ended without a hand-back",
+    "binding": "its binding changed",
+    "mark": "its context was past the mark",
+    "line": "its context was past the line",
+    "begins": "the same session begins it",
+    "course": "the same session goes on"
+  },
+  "start-cause": {
+    "decision": "a gate of it was decided",
+    "steer": "a steer or news was waiting for it",
+    "unfinished": "its last session left it unfinished"
+  },
+  "stage-read": {
+    "kept": "the planner kept the default",
+    "amended": "the planner amended the default",
+    "replaced": "the planner replaced the default",
+    "turn": "the planner read it and said nothing of the row",
+    "timeout": "the planner did not read it in time",
+    "none": "no planner reads it"
+  },
+  "steer": {
+    "waiting": "waiting for its stage",
+    "carried": "carried to a later stage",
+    "delivered": "delivered",
+    "lapsed": "lapsed with its stage"
+  },
+  "facet-origin": {
+    "content": "a checklist step",
+    "census": "the census",
+    "session": "a session's",
+    "planner": "the planner's",
+    "operator": "yours"
+  },
+  "closer": {
+    "fact": "closed by an answer",
+    "record": "closed by a ledger record",
+    "attempt": "closed by a try that reaches it"
+  },
+  "ruling": {
+    "rule-out": "ruled out",
+    "product": "ruled out for its product",
+    "accept": "ruled out, its \"does not apply\" accepted",
+    "refuse": "its \"does not apply\" refused",
+    "reopen": "reopened"
+  },
+  "outcome": {
+    "achieved": "reached",
+    "advanced": "got closer",
+    "failed": "failed",
+    "structural": "cannot work here"
+  },
+  "review": {
+    "accept": "Accepted",
+    "revise": "Sent back for changes",
+    "reject": "Rejected",
+    "pending": "Awaiting review",
+    "lead": "Lead, proof owed",
+    "unreviewed": "Not reviewed"
+  },
+  "review-chip": {
+    "pending": "Awaiting review",
+    "accept": "Accepted",
+    "revise": "Changes asked",
+    "reject": "Rejected"
+  },
+  "proof-state": {
+    "checked": "Proof checked",
+    "claimed": "Proof claimed, marker not found"
+  },
+  "grade": {
+    "reached": "Endpoint answered",
+    "accepted": "Request accepted",
+    "effect": "Demonstrated"
+  },
+  "instance": {
+    "holds": "holds",
+    "pending": "awaiting review",
+    "detached": "taken off this finding"
+  },
+  "finding-status": {
+    "open": "Open",
+    "remediated": "Remediated",
+    "risk-accepted": "Risk accepted"
+  },
+  "severity": {
+    "critical": "Critical",
+    "high": "High",
+    "medium": "Medium",
+    "low": "Low",
+    "info": "Info",
+    "unrated": "Unrated"
+  },
+  "phase": {
+    "starting": "Starting",
+    "working": "Working",
+    "settling": "Goals met, settling",
+    "finishing": "Finishing",
+    "draining": "Ending",
+    "closing": "Closing out"
+  },
+  "why": {
+    "absent": "there is nothing of the kind there",
+    "superseded": "something recorded since answers it",
+    "access-lost": "the access it needs is lost",
+    "barred": "it is not allowed",
+    "other": "another reason"
+  },
+  "kind": {
+    "result": "a result",
+    "coverage": "every target covered"
+  },
+  "goal-standing": {
+    "met": "Met",
+    "unmet": "Not met yet",
+    "proposed": "Yours to confirm",
+    "withdrawn": "Withdrawn"
+  },
+  "goal-by": {
+    "planner": "the planner's",
+    "operator": "yours",
+    "work": "the kind of work's"
+  },
+  "work": {
+    "flag-hunt": "Flag hunt",
+    "pentest": "Pentest",
+    "external-surface": "External surface",
+    "red-team": "Red team",
+    "code-audit": "Code audit",
+    "osint": "OSINT",
+    "bug-bounty": "Bug bounty"
+  },
+  "owner": {
+    "client": "A client’s",
+    "program": "A bug bounty program’s",
+    "lab": "A lab",
+    "own": "Your own"
+  },
+  "setting-origin": {
+    "engagement": "Set here",
+    "work": "Default of the kind of work",
+    "owner": "Default of the target owner",
+    "mode": "Default of the mode",
+    "scope": "Default, by what the scope holds",
+    "harness": "From harness.yaml",
+    "default": "Default"
+  },
+  "setting-taken": {
+    "pod": "the next pod has it",
+    "gateway": "the pod's gateway has it within seconds",
+    "run": "the run uses it",
+    "waits": "the run does not use it yet"
+  },
+  "brief-state": {
+    "never": "no run has read it yet",
+    "changed": "it changed since it was read",
+    "read": "every sentence is in a setting, a standing order or what the engagement holds"
+  },
+  "brief-readers": {
+    "every": "for every session",
+    "rows": "for the sessions of",
+    "judges": "for the reviewer and the reporter",
+    "documents": "for the reporter and the reviewer of a document",
+    "reporter": "for the reporter"
+  },
+  "brief-lapsed": {
+    "changed": "you changed it since",
+    "back": "you took it back"
+  },
+  "chain-node": {
+    "entry": "state",
+    "host": "host",
+    "cred": "credential",
+    "finding": "finding"
+  },
+  "chain-nodes": {
+    "entry": "states",
+    "host": "hosts",
+    "cred": "credentials",
+    "finding": "findings"
+  },
+  "chain-node-picked": {
+    "entry": "entry",
+    "host": "host",
+    "cred": "credential reference",
+    "finding": "finding"
+  },
+  "min_grade": {
+    "reached": "Endpoint answered",
+    "accepted": "Request accepted",
+    "effect": "Demonstrated"
+  },
+  "group": {
+    "pattern": "Root cause",
+    "instance": "Occurrence"
+  },
+  "audience": {
+    "client": "The client: an executive summary and a report, with no internal name in them",
+    "internal": "You: the ledger document, with every id and evidence path"
+  },
+  "link-status": {
+    "hypothesis": "hypothesis",
+    "confirmed": "confirmed",
+    "failed": "✗ failed"
+  },
+  "proposal": {
+    "open": "Waiting for you",
+    "running": "Running",
+    "approved": "Approved",
+    "dismissed": "Dismissed",
+    "refused": "Refused"
+  },
+  "turn-cause": {
+    "said": "answering you",
+    "handback": "woken by a worker's report",
+    "map": "woken by a scout's landing",
+    "host": "woken by a new target",
+    "stall": "woken by a target that stalled or is held",
+    "idle": "woken by the run's standstill",
+    "access": "woken by an access gained",
+    "question": "woken by a worker's question",
+    "gate": "woken by an ask left to you"
+  },
+  "proof-kind": {
+    "exec_marker": "A command run",
+    "evidence_file": "A file",
+    "exchange": "A web exchange"
+  },
+  "cred-status": {
+    "pending": "Not approved yet",
+    "approved": "Approved",
+    "denied": "Refused"
+  },
+  "cred-type": {
+    "ssh-key": "SSH key",
+    "password": "password",
+    "hash": "hash",
+    "token": "token",
+    "ticket": "ticket",
+    "certificate": "certificate",
+    "api-key": "API key"
+  },
+  "login-answer": {
+    "admin": "Administrator",
+    "opened": "Got in",
+    "restricted": "Secret right, login barred",
+    "refused": "Refused",
+    "locked": "Locked out",
+    "unseen": "Answer not seen"
+  },
+  "login-standing": {
+    "admin": "Administrator on a host, now or before",
+    "opened": "Got in, no administrator right seen",
+    "restricted": "Secret right, but the account is barred",
+    "locked": "Locked out, never got in",
+    "refused": "Refused, never got in",
+    "unseen": "Tried, no answer seen"
+  },
+  "login-was": {
+    "opened": "Got in before",
+    "admin": "Was administrator"
+  },
+  "cleanup-status": {
+    "open": "Owed",
+    "unresolved": "Still owed",
+    "resolved": "Done",
+    "waived": "Waived"
+  },
+  "cleanup-kind": {
+    "held-capability": "access still held",
+    "state-change": "change on the target",
+    "c2-session": "C2 session",
+    "artifact": "object left behind"
+  },
+  "cleanup-owner": {
+    "us": "the run's to do",
+    "target": "the target's to do",
+    "operator": "yours to do"
+  },
+  "guardrail-verdict": {
+    "unreviewed": "Not reviewed",
+    "legitimate": "The work was legitimate",
+    "correct": "The refusal was right"
+  },
+  "sharing": {
+    "shared": "shared",
+    "single-session": "single session",
+    "exclusive": "one target at a time"
+  },
+  "cost-basis": {
+    "invoiced": "the driver's own figure on an API key",
+    "equivalent": "on a subscription: what the same work costs by the API's prices",
+    "list": "estimated from the binding's list price"
+  },
+  "label-group": {
+    "environment": "Any environment",
+    "kind": "Any kind of host",
+    "software": "Any software"
+  },
+  "recorded-by": {
+    "session": "a session, the harness or a scan’s earlier run"
+  },
+  "run-header": {
+    "never run": "Not started",
+    "done": "Finished",
+    "paused": "Paused",
+    "stopped": "Stopped",
+    "interrupted": "Interrupted",
+    "continue": "Stopped after one pass",
+    "unreadable": "Its state does not read",
+    "stale (no heartbeat)": "Stopped answering"
+  },
+  "run-end": {
+    "goals met": "Finished: every goal is met",
+    "finish": "Ended on your finish",
+    "stop": "Stopped on a stop you gave",
+    "ask": "Ended at a question it asked you",
+    "roe window": "Ended outside the hours the rules of engagement allow",
+    "runner down": "Paused: a runner did not answer",
+    "account wait": "Paused: what is left waits for a test account",
+    "standstill": "Paused: nothing was left that it could start",
+    "spawns spent": "Ended after the number of sessions you allowed",
+    "work left": "Stopped with work left that it could not do",
+    "review held": "Stopped with a review of the report still owed",
+    "content": "Stopped: a file of MAGI’s own content does not read",
+    "interrupted": "Interrupted: its process was ended",
+    "once": "Ended after the one pass you asked for"
+  },
+  "auto_approve": {
+    "noise": "Noisy steps: a burst of requests to one host, or a full collection of an Active Directory domain",
+    "state-change": "State changes: a step that changes data on a target",
+    "cred-use": "Credentials: a credential the run found is used, by any target on any host in scope",
+    "capability": "Building with a finding: test objects are made with what an accepted finding allows",
+    "new-host": "New hosts: a host the run found joins the scope or the inventory. It becomes a target only where each host found alive is one",
+    "scope": "Scope: a private or lab address the scope does not declare joins it; any other one is refused",
+    "account": "Test accounts: one a worker created comes into use",
+    "promote": "Promotions: the hosts the planner asks for become targets, once you have approved Recon complete"
+  },
+  "step": {
+    "noise": "Noise: load, a burst of requests at one host, a full collection of an Active Directory domain, a login near a lockout",
+    "state-change": "State changes: a step that changes data or settings on a target, a test object of the run's own and the build of an exploit too",
+    "destructive": "Destructive steps: deleting or overwriting what the run did not register as its own, a bulk delete of anything",
+    "active-interaction": "Contact with the subject: its systems and people on an OSINT engagement; on a source audit, running the code",
+    "disclosure": "Disclosure: telling a vendor or another third party",
+    "cred-use": "Credentials found: using one the testing recovered. Those you provided and the run's own test accounts stay in use",
+    "crack": "Cracking: hashes cracked offline"
+  },
+  "caps": {
+    "NET_ADMIN": "Network administration: tunnels, routes and firewall rules of the pod",
+    "NET_RAW": "Raw sockets: hand-made packets, as in a SYN scan or a spoofed answer",
+    "NET_BIND_SERVICE": "Low ports: a listener below port 1024",
+    "NET_BROADCAST": "Broadcast: nothing more, since Linux lets any program send to a whole segment",
+    "SYS_PTRACE": "Tracing: a debugger on the pod's own processes"
+  },
+  "mode": {
+    "supervised": "Supervised: what is left to you waits for your answer",
+    "auto": "Auto: what is left to you is refused, unless approved in advance. A step for a high or critical lead or finding of its own target waits, and so does a missing access (refused on a lab)",
+    "ctf": "CTF: what is left to you is approved, destructive steps too, and more tries while a cost ceiling is set and not reached. A host the target did not lead to waits; a missing access and what is out of scope are refused"
+  },
+  "unknown_hosts": {
+    "refuse": "Refuse: the call is refused, and the worker may ask you for the host",
+    "gate": "Ask first: each host is asked once, and refused until it is answered",
+    "allow": "Allow: the call goes through",
+    "add": "Follow the target: a private address or a lab name the target leads to joins the scope; any other host is refused"
+  },
+  "promote_after": {
+    "seed": "Range by range: a host may be named once the inventory of its range, or of the list of named hosts, is finished",
+    "all_seeds": "All at the end: nothing is named until every inventory is finished"
+  },
+  "names": {
+    "public": "Public: the archives, Microsoft, the searches you asked for and the public resolvers are told them",
+    "internal": "Internal: the harness asks the pod's own resolver alone, and leaves out the scans that ask anybody outside"
+  },
+  "admission": {
+    "map": "Found alive: each host the scope names is one, and each live host a scout maps in its ranges",
+    "inventory": "Promoted: what is found is listed in the inventory, and a host is a target once promoted from it"
+  },
+  "dead_end_claims": {
+    "structural": "Structural: only those said to be impossible on the target",
+    "every": "Every one: whatever the reason it failed"
+  },
+  "depth": {
+    "recon": "Recon: it only looks, starts no handler and makes no target, whoever asks. Needs targets to come from the inventory",
+    "testing": "Testing: it tests its targets too"
+  },
+  "installs": {
+    "gate": "Ask first: each request waits for you, in every mode",
+    "auto": "Install: each request is approved and logged, in every mode"
+  },
+  "fixtures": {
+    "off": "As any change: decided like any other state change",
+    "own": "Approve: approved and logged in every mode, unless the owner refuses state changes. On a client's or a program's target, an object its author cannot remove still goes as any change until you approve its type on the host"
+  },
+  "brute_force": {
+    "off": "None: no name is guessed",
+    "curated": "Short list: the pipelines' own list",
+    "permutations": "List and variants: that list, and variants of the names found"
+  },
+  "default_credentials": {
+    "off": "Never: none is tried",
+    "gated": "Ask first: you approve them for each scope entry, then those of the products found there are tried once"
+  },
+  "probe": {
+    "off": "Nothing: no value is sent",
+    "safe": "GET alone: only to the inputs read with GET",
+    "forms": "GET and POST: what a page can send",
+    "all": "Every method: DELETE, PUT and PATCH among them"
+  },
+  "network": {
+    "docker": "Docker: its default bridge, in every Exegol edition",
+    "nat": "NAT: a bridge of the pod's own; needs Exegol Pro",
+    "host": "Host: this machine's own network, for work on its segment"
+  },
+  "gateway": {
+    "record": "Record: what the scope would refuse goes through and is noted",
+    "enforce": "Enforce: nothing leaves the pod but what the scope opens"
+  },
+  "way-out": {
+    "not filtered": "Each command's arguments are checked against the scope; the network adds nothing.",
+    "not filtered (host network)": "The pod shares this machine's network: only each command's arguments are checked.",
+    "behind its gateway, recording": "The gateway notes what the scope would refuse and lets it through. With a VPN, a private address is reached by the tunnel or not at all.",
+    "behind its gateway, enforcing": "The gateway refuses what the scope does.",
+    "not behind its gateway": "The pod was made without the gateway the settings ask for: remove it and create it again.",
+    "no route": "The pod was not started by Pod up, so nothing leaves it: start the pod here.",
+    "gateway down": "The gateway does not answer, so nothing leaves the pod: start the pod here."
+  },
+  "web-verdict": {
+    "open": "Let through",
+    "would refuse": "Would be refused",
+    "refused": "Refused"
+  },
+  "web-how": {
+    "bump": "HTTPS, opened",
+    "plain": "HTTP",
+    "splice": "HTTPS, left closed"
+  },
+  "gateway_tls": {
+    "paths": "Forbidden paths: the HTTPS of the hosts they name",
+    "all": "All: every HTTPS connection, and the contents are kept"
+  },
+  "billing": {
+    "subscription": "Subscription: the cost shown is what the same work costs by the API's prices",
+    "api": "API key: each call is invoiced"
+  },
+  "rate_limit": {
+    "account": "The account: all its models share one allowance",
+    "model": "Each model: every model has an allowance of its own"
+  },
+  "cool-cause": {
+    "billing": "the spend or the login was refused",
+    "rate_limit": "a rate limit was reached",
+    "outage": "the provider was down or overloaded"
+  },
+  "planner_session": {
+    "off": "Off: the planner has no session and its thread takes no message",
+    "shadow": "On trial: it reads and answers, and what it directs is only journaled",
+    "direct": "Directing: what is picked under its directives takes effect"
+  },
+  "planner_directs": {
+    "queue": "The queue: the order of targets of one rank for the next free handlers",
+    "stage": "Stages: what a target's next session works",
+    "open_surface": "Audit surfaces: one more on a repository, with a handler of its own",
+    "lead": "Leads: open one from what is recorded",
+    "rule": "Rulings: rule a facet out or open it again, and accept or refuse a handler's word that it does not apply",
+    "rank": "Ranks: which open facets come first",
+    "condition": "Conditions: what would open a dead end again",
+    "meets": "Conditions met: open a dead end a record speaks against",
+    "steer": "Steers: guidance to a session, read at its next tool result or when the stage next starts",
+    "interrupt": "Interruptions: stop a turn for a steer",
+    "retire": "Ending a session: at once, with no hand-back",
+    "wrap_up": "Wrapping up: a session hands its work back now",
+    "ask": "Questions: ask you what the ledger cannot answer",
+    "promote": "Promotions: ask that hosts of the inventory become targets",
+    "goal": "Goals: propose a result goal, which holds once you confirm it (at once in CTF), or ask that one be withdrawn",
+    "goal_met": "Goals met: declare one met by what shows it",
+    "goal_records": "Goal records: under recon, name the records that answer a goal, for you to approve",
+    "order": "Standing orders: a restriction on the workers' sessions, until you lift it"
+  },
+  "directive-argument": {
+    "row": "Target",
+    "rows": "Targets",
+    "reason": "Why",
+    "how": "How",
+    "of": "Answers record",
+    "objective": "Objective",
+    "stop": "Stops when",
+    "skill": "Skill",
+    "refs": "Pages",
+    "facets": "Questions",
+    "limits": "Limits",
+    "note": "Note",
+    "needs_port": "Listener",
+    "needs_gui": "Needs a screen",
+    "slug": "Surface",
+    "claim": "Claim",
+    "basis": "Rests on",
+    "name": "Short name",
+    "topic": "Topic",
+    "site": "Place",
+    "accept": "Accept that these do not apply",
+    "refuse": "Say that these apply",
+    "rule_out": "Rule out",
+    "reopen": "Open again",
+    "ids": "In this order",
+    "deadend": "Dead end",
+    "unless": "Opens again when",
+    "facet": "Question",
+    "severity": "Would be rated",
+    "condition": "Condition",
+    "finding": "Finding or lead",
+    "fact": "Fact",
+    "on": "Recorded on",
+    "text": "Text",
+    "question": "Question",
+    "assets": "Hosts",
+    "withdraw": "Withdraw",
+    "goal": "Goal",
+    "answers": "Goals and their records",
+    "leads": "Leads worth a look",
+    "source": "Comes from"
+  }
+}

@@ -1,0 +1,12 @@
+names: [ewfacquire, ewfacquirestream, ewfexport, ewfrecover, ewfverify]
+options:
+  "-2": &written {kind: file, role: written}
+  "-l": *written
+  "-t": *written
+examples:
+  - line: "ewfacquire -u -l acquire.log -t disk -2 copy /dev/sdb"
+    contacts: []
+    files: {written: [acquire.log, disk, copy]}
+  - line: "ewfexport -t evil.io -l evil.io -2 evil.io f.E01"
+    contacts: []
+    mentions: [evil.io]

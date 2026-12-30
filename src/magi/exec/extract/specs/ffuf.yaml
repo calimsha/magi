@@ -1,0 +1,57 @@
+names: [ffuf]
+syntax: words
+options:
+  "--output": {kind: file, role: written}
+  "-o": {kind: file, role: written}
+  "-output": {kind: file, role: written}
+  "-u": {kind: url}
+  "-H": {kind: sent}
+  "-d": {kind: sent}
+  "-data": {kind: sent}
+  "-data-ascii": {kind: sent}
+  "-data-binary": {kind: sent}
+  "-b": {kind: sent}
+  "-cookie": {kind: sent}
+  "-w": {kind: wordlist, forms: [field], keyword: {re: FUZZ}}
+  "-input-cmd": {kind: wordlist}
+  "-x": {kind: host}
+  "-replay-proxy": {kind: host}
+  "-sni": {kind: text}
+  "-audit-log": {kind: file, role: written}
+  "-debug-log": {kind: file, role: written}
+  "-od": {kind: file, role: written}
+  "-preflight": {kind: file, role: config}
+  "-postflight": {kind: file, role: config}
+  "-request": {kind: file, role: config}
+  "-config": {kind: file, role: config}
+operands:
+  - {kind: text, repeat: true}
+examples:
+  - line: "ffuf -u http://10.0.0.1/ -H 'Host:FUZZ.evil.io' -w w.txt"
+    contacts: ["10.0.0.1"]
+  - line: "ffuf -u http://10.0.0.1/FUZZ -H 'Origin: evil.io' -d evil.io -data evil.io -data-ascii evil.io -data-binary evil.io -b evil.io -cookie evil.io -o evil.io -output evil.io --output evil.io -od evil.io -audit-log evil.io -debug-log evil.io -sni evil.io"
+    contacts: ["10.0.0.1"]
+    mentions: [evil.io]
+  - line: "ffuf -u http://app.target.test/ -H 'Host: FUZZ.offscope.test' -w /usr/share/wordlists/subdomains.txt"
+    contacts: [app.target.test]
+    files: {}
+    runs: [ffuf]
+  - line: "ffuf -w subs.txt:FUZZ -u http://FUZZ.target.test/"
+    files: {auto: [subs.txt]}
+    runs: [ffuf]
+  - line: "ffuf -w words.txt:FUZZ -u http://10.0.0.1/FUZZ"
+    contacts: ["10.0.0.1"]
+    files: {}
+    runs: [ffuf]
+  - line: "ffuf -w words.txt -u http://10.0.0.1/FUZZ -x http://proxybox:3128 -replay-proxy socks5://burp01:8080"
+    contacts: ["10.0.0.1", burp01, proxybox]
+  - line: "ffuf -preflight login.txt -w words.txt -u http://10.0.0.1/FUZZ"
+    files: {all: [login.txt], auto: [words.txt]}
+  - line: "ffuf -w a.txt:A,b.txt:B -u http://A/B"
+    files: {auto: [a.txt]}
+    runs: [ffuf]
+  - line: "ffuf -request req.txt -w words.txt -u http://10.0.0.1/FUZZ"
+    files: {all: [req.txt], auto: [words.txt]}
+    runs: [ffuf]
+  - line: "ffuf 5.1.0 is installed"
+    contacts: []

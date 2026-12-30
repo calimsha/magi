@@ -1,0 +1,69 @@
+names: [roadtx]
+# `-r` is the resource a token is for. Before the subcommand `-p` is a proxy to Entra ID and `-a` another authority in its
+# place (a host, or a cloud's alias); after one, `-p` is a password or a passkey and `-a` an action. `graphrequest` asks
+# Microsoft Graph with a token it holds, a device or a key is registered with Entra's registration service, and the words
+# that read a token or a file stay on this machine
+syntax: words
+reaches:
+  - {hosts: [login.microsoftonline.com], when: {none: ["--help", "-h", "-a", "--authority"], first: {re: "(?!(?:decrypt|decryptadfskey|describe|device|findscope|getotp|getscope|graphrequest|hybriddevice|listaliases|registerpasskey|samltoken|winhello)$).+"}}}
+  - {hosts: [graph.microsoft.com], when: {none: ["--help", "-h"], first: {re: "graphrequest|registerpasskey"}}}
+  - {hosts: [enterpriseregistration.windows.net], when: {none: ["--help", "-h"], first: {re: "device|hybriddevice|winhello"}}}
+options:
+  "-p": {kind: url, forms: [bare]}
+  "--proxy": {kind: host, forms: [bare]}
+  "-pt": {kind: setting}
+  "--proxy-type": {kind: setting}
+  "-a": {kind: url, matches: {re: ".*\\..*"}}
+  "--authority": {kind: url, matches: {re: ".*\\..*"}}
+  "-u": {kind: credential, part: user}
+  "--username": {kind: credential, part: user}
+  "--password": {kind: credential}
+  "-r": {kind: setting}
+  "--resource": {kind: setting}
+  "-t": {kind: setting}
+  "--tenant": {kind: setting}
+operands:
+  - {kind: text, repeat: true}
+variants:
+  - names: [agentauth, appauth, appauthobo, auth, browserprtinject, codeauth, desktopsso, devicelessprt, fidoauth, gettoken,
+            gettokens, interactiveauth, prt, refreshtokento]
+    options:
+      "-u": {kind: credential, part: user}
+      "--username": {kind: credential, part: user}
+      "-p": {kind: credential}
+      "--password": {kind: credential}
+      "--passkey": {kind: credential}
+      "-a": {kind: setting, matches: {re: "(?!)"}}   # an action or an assertion: no authority is given
+examples:
+  - line: "roadtx -p 192.0.2.10:8080 -pt socks5 gettokens -u evil.io --username evil.io -p evil.io --password evil.io -r msgraph"
+    contacts: ["192.0.2.10", login.microsoftonline.com]
+    mentions: [evil.io]
+  - line: "roadtx --proxy px01:8080 --proxy-type http keepassauth -u evil.io --username evil.io --password evil.io"
+    contacts: [px01, login.microsoftonline.com]
+    mentions: [evil.io]
+  - line: "roadtx -p px01:8080 describe -t token"
+    contacts: [px01]
+  - line: "roadtx fidoauth --passkey evil.io -p evil.io"
+    contacts: [login.microsoftonline.com]
+    mentions: [evil.io]
+  - line: "roadtx -a login.corp.test gettokens -u a -p \"$(cat pw.txt)\""
+    contacts: [login.corp.test]
+    files: {}
+  - line: "roadtx --authority login.corp.test prt -a renew"
+    contacts: [login.corp.test]
+  - line: "roadtx prt -a renew"
+    contacts: [login.microsoftonline.com]
+  - line: "roadtx -p 192.0.2.10:8080 device -a join -n pc1"
+    contacts: ["192.0.2.10", enterpriseregistration.windows.net]
+  - line: "roadtx registerpasskey -n x"
+    contacts: [graph.microsoft.com]
+  - line: "roadtx graphrequest https://graph.microsoft.com/v1.0/me"
+    contacts: [graph.microsoft.com]
+  - line: "roadtx device -n pc1"
+    contacts: [enterpriseregistration.windows.net]
+  - line: "roadtx describe -t token"
+    contacts: []
+  - line: "roadtx prt --help"
+    contacts: []
+  - line: "roadtx 5.1.0 is installed"
+    contacts: [login.microsoftonline.com]

@@ -1,0 +1,21 @@
+# An industrial device's identity and the path to it. In force only where an engagement's own `checklists` names this
+# skill: that is its word that a controller may be asked.
+- id: ot-identity
+  title: The industrial device's vendor, model and firmware
+  phase: foothold
+  per: port
+  when:
+    service: [modbus, mbap, s7, s7comm, iso-tsap, enip, ethernetip, ethernet/ip, dnp3, bacnet, opc ua, opcua]
+  closes: {fact: ot-identity, shape: text}
+  do: With the protocol's own read-only identification request and nothing else, read the device's vendor, model and firmware and answer them.
+  ref: protocols
+
+- id: ot-zone
+  title: The device's level and the path to it
+  phase: foothold
+  per: port
+  when:
+    service: [modbus, mbap, s7, s7comm, iso-tsap, enip, ethernetip, ethernet/ip, dnp3, bacnet, opc ua, opcua]
+  closes: {fact: ot-zone, shape: text}
+  do: State the level the device sits at and the path by which you reached it from the IT side, from what the run holds already; send nothing.
+  ref: safety-and-scoping

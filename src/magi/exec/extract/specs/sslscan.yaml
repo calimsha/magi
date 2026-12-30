@@ -1,0 +1,28 @@
+names: [sslscan]
+options:
+  "--targets": {kind: file, role: list}
+  "--sni-name": {kind: text}
+  "--pk": {kind: file, role: data}
+  "--pkpass": {kind: setting}
+  "--certs": {kind: file, role: data}
+  "--xml": {kind: file, role: written}
+  "--sleep": {kind: setting}
+  "--timeout": {kind: setting}
+  "--connect-timeout": {kind: setting}
+operands:
+  # the scheme of a URL is taken off
+  - {kind: url, matches: {re: ".*://.*"}}
+  - {kind: host, forms: [bare, remote]}
+examples:
+  - line: "sslscan --sni-name=evil.io --xml=evil.io web01:443"
+    contacts: [web01]
+    mentions: [evil.io]
+  - line: "sslscan evil.top:443"
+    contacts: [evil.top]
+    files: {}
+    runs: [sslscan]
+  - line: "sslscan --no-colour https://web01/"
+    contacts: [web01]
+  - line: "sslscan --targets=hosts.txt"
+    contacts: []
+    files: {all: [hosts.txt]}

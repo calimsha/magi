@@ -1,0 +1,39 @@
+names: [bun]
+options:
+  "-e": {kind: program, first: 0}
+  "-p": {kind: program, first: 0}
+  "--eval": {kind: program, first: 0}
+  "--print": {kind: program, first: 0}
+  "-r": &module {kind: text, role: compiled}
+  "--preload": *module
+  "--require": *module
+  "--import": *module
+  "--config": {kind: setting}
+  "--cwd": {kind: setting}
+  "--env-file": {kind: setting}
+  "--port": {kind: setting}
+operands:
+  - {kind: file, role: run-program, matches: {re: "-|.*[/.].*"}}
+  - {kind: text, repeat: true}
+variants:
+  - names: [run]
+    operands:
+      - {kind: file, role: run-program, matches: {re: "-|.*[/.].*"}}
+      - {kind: text, repeat: true}
+examples:
+  - line: "bun install"
+    contacts: []
+    files: {}
+    runs: [bun]
+  - line: "bun src/x.ts"
+    contacts: []
+    files: {code: [src/x.ts]}
+    runs: [bun]
+  - line: "bun --preload ./hook.ts --env-file .env src/x.ts"
+    contacts: []
+    files: {code: [src/x.ts], auto: [./hook.ts]}
+    runs: [bun]
+  - line: "bun run dev"
+    contacts: []
+    files: {}
+    runs: [bun]

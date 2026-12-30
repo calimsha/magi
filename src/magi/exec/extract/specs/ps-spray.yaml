@@ -1,0 +1,19 @@
+names: [invoke-passwordsprayews, invoke-passwordsprayowa]
+# password spraying against Exchange (`-ExchHostname`)
+syntax: powershell
+common: cmdlet
+options:
+  "-exchhostname": {kind: host, forms: [bare]}
+  "-password": {kind: credential}
+  "-userlist": {kind: setting}
+  "-passwordlist": {kind: setting}
+  "-threads": {kind: setting}
+  "-domain": {kind: setting}
+  "-outfile": {kind: file, role: written}
+classes:
+  - online-guesser
+examples:
+  - line: "Invoke-PasswordSprayOWA -ExchHostname mail01 -UserList ./u.txt -Password evil.io -OutFile evil.io"
+    contacts: [mail01]
+    mentions: [evil.io]
+    classes: [online-guesser]

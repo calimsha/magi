@@ -1,0 +1,25 @@
+name: host-udp
+description: >-
+  The 100 most common UDP ports of one host: nmap -sU with the light version probes, at tcp_pps. Records the ports that
+  answered, with their services, on the host's map entry and lists each port asked in ports-udp.tsv: `open`, `closed`, or
+  `no answer`, which is no open port. Behind a CDN nothing is asked. No session waits for it.
+words: the automated scan of the most common UDP ports
+stage: row
+range: any
+contacts: target
+aside: true
+input: subject
+rate: tcp_pps
+table: ports-udp.tsv
+steps:
+  - run: httpx -l {input} -r {resolvers} -cdn -fhr -rl {rate} -json -silent -o {work}/front.json
+    tolerate: true
+  # -d has nmap write each port by itself, where it else counts those of one state together. No --host-timeout: nmap ends a
+  # host it gave up on with exit 0 and no port, as it does one it could not resolve, and the last test fails both
+  - run: >-
+      touch {work}/front.json && if jq -se 'any(.[]; .cdn_type == "cdn" or .cdn_type == "waf")' {work}/front.json > {work}/fronted;
+      then printf '%s\t\tudp\tnot asked: behind a cdn\n' {seed} > {work}/ports.tsv;
+      else nmap -sU -sV --version-light --top-ports 100 -d --script-args {script_args} -Pn -n --max-rate {rate} --excludefile {exclude} -iL {input} -oX {out}/udp.xml > {work}/nmap.log 2>&1
+      && sed -nE 's/^.*<port protocol="udp" portid="([0-9]+)"><state state="([a-z|]+)".*$/\1\tudp\t\2/p' {out}/udp.xml
+      | sed -e 's/open|filtered$/no answer/' -e "s/^/$(printf %s {seed})\t/" > {work}/ports.tsv; fi && test -s {work}/ports.tsv
+  - run: "{{ printf 'host\\tport\\tproto\\tstate\\n'; cat {work}/ports.tsv; }} > {out}/ports-udp.tsv"

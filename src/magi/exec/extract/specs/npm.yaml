@@ -1,0 +1,14 @@
+names: [npm, pnpm, yarn]
+variants:
+  - {names: [install, i, add, ci, exec, create, init, dlx], classes: [installer]}
+examples:
+  - line: "npm install --registry https://npm.target.test/ @kestrel/sdk"
+    contacts: [npm.target.test]
+    files: {}
+    runs: [npm]
+    classes: [installer]
+  - line: "npm view lodash.merge"
+    contacts: []
+    files: {}
+    runs: [npm]
+    classes: []

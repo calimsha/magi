@@ -1,0 +1,181 @@
+names: [az]
+# `az rest` alone names another host than Azure's, where its `--uri`, `--url` or `-u` (a user of `az login`) spells a URL:
+# a path there is the resource manager's, and a variable may hold one; `--repo-url` is a URL the service fetches, and a
+# `--command`, `--command-line`, `--exec-command` or `--scripts` a line the resource it names runs. `az ad` asks Microsoft
+# Graph
+reaches:
+  - {hosts: [login.microsoftonline.com, management.azure.com], when: {none: ["--uri", "--url", "-u", "--help", "-h"], first: {re: "rest"}}}
+  - {hosts: [login.microsoftonline.com], when: {none: ["--help", "-h"], first: {re: "(?!(?:cache|config|configure|logout|rest|version)$).+"}}}
+  - {hosts: [management.azure.com], when: {none: ["--help", "-h"], first: {re: "(?!(?:ad|cache|config|configure|logout|rest|version)$).+"}}}
+  - {hosts: [graph.microsoft.com], when: {none: ["--help", "-h"], first: {re: "ad"}}}
+options:
+  "--uri": {kind: url, matches: &named {re: "https?://.*"}}
+  "--url": {kind: url, matches: *named}
+  "-u": {kind: setting, matches: *named}
+  "--repo-url": {kind: url}
+  "--command": {kind: line, where: remote, shell: sh}
+  "--command-line": {kind: line, where: remote, shell: sh}
+  "--exec-command": {kind: line, where: remote, shell: sh}
+  "--scripts": {kind: line, where: target, shell: sh, repeat: true}
+  "--body": {kind: sent}
+  "--headers": {kind: sent, repeat: true}
+  "--description": {kind: sent}
+  "--version": {kind: text}
+  "--password": {kind: credential}
+  "--username": {kind: credential, part: user}
+  "--method": {kind: setting}
+  <<: &global
+    "--output": {kind: setting}
+    "--query": {kind: text}
+    "--subscription": {kind: setting}
+    "-o": {kind: setting}
+variants:
+  # what it deletes is named by an option and lies at the service, so no slot holds it. An option that takes a value stands
+  # here, as a class goes by the words that are left: the command
+  - names: [storage]
+    options:
+      <<: *global
+      "--blob-endpoint": {kind: url}
+      "--file-endpoint": {kind: url}
+      "--queue-endpoint": {kind: url}
+      "--table-endpoint": {kind: url}
+      "--delete-destination": {kind: setting, matches: {re: "false", ignorecase: true}}
+      "--ids": {kind: setting, repeat: true}
+      "--account-key": {kind: setting}
+      "--account-name": {kind: setting}
+      "--auth-mode": {kind: setting}
+      "--connection-string": {kind: setting}
+      "--container": {kind: setting}
+      "--container-name": {kind: setting}
+      "--delete-snapshots": {kind: setting}
+      "--destination": {kind: setting}
+      "--directory-path": {kind: setting}
+      "--exclude-path": {kind: setting}
+      "--exclude-pattern": {kind: setting}
+      "--file-system": {kind: setting}
+      "--if-match": {kind: setting}
+      "--if-modified-since": {kind: setting}
+      "--if-none-match": {kind: setting}
+      "--if-unmodified-since": {kind: setting}
+      "--include": {kind: setting}
+      "--include-path": {kind: setting}
+      "--include-pattern": {kind: setting}
+      "--lease-id": {kind: setting}
+      "--name": {kind: setting}
+      "--path": {kind: setting}
+      "--pattern": {kind: setting}
+      "--queue-name": {kind: setting}
+      "--resource-group": {kind: setting}
+      "--sas-token": {kind: setting}
+      "--share-name": {kind: setting}
+      "--snapshot": {kind: setting}
+      "--source": {kind: setting}
+      "--storage-account": {kind: setting}
+      "--timeout": {kind: setting}
+      "-c": {kind: setting}
+      "-d": {kind: setting}
+      "-f": {kind: setting}
+      "-g": {kind: setting}
+      "-n": {kind: setting}
+      "-p": {kind: setting}
+      "-q": {kind: setting}
+      "-s": {kind: setting}
+    classes:
+      - bulk
+      - {class: deleter, when: {given: ["-r", "--recursive"], none: &shows ["--dryrun", "--help", "-h"], every: {re: "storage|remove"}}}
+      - {class: deleter, when: {none: *shows, every: {re: "storage|blob|file|delete-batch|message|clear"}}}
+      - {class: deleter, when: {none: *shows, every: {re: "storage|account|(?:container|share)(?:-rm)?|fs|queue|table|delete"}}}
+      - {class: deleter, when: {given: ["-d", "--directory-path", "-f", "--file-system"], none: *shows, every: {re: "storage|blob|fs|directory|delete"}}}
+      # it deletes at its destination unless told not to; what follows a `--` is azcopy's
+      - {class: deleter, when: {none: ["--delete-destination", "--dryrun", "--help", "-h"], every: {re: "storage|blob|sync|-.*"}}}
+examples:
+  - line: "az rest --method PUT --uri http://192.0.2.10/sub"
+    contacts: ["192.0.2.10"]
+    mentions: []
+  - line: "az rest -u http://192.0.2.10/sub"
+    contacts: ["192.0.2.10"]
+  - line: "az rest --method get --url /subscriptions/0/resourceGroups"
+    contacts: [login.microsoftonline.com, management.azure.com]
+  - line: "U=/subscriptions/0; az rest --url $U"
+    contacts: [login.microsoftonline.com, management.azure.com]
+  - line: "az acr webhook create -r reg -n hook --uri https://hook.example.com/x --actions push"
+    contacts: [hook.example.com, login.microsoftonline.com, management.azure.com]
+  - line: "az vm list -o table"
+    contacts: [login.microsoftonline.com, management.azure.com]
+    mentions: []
+    files: {}
+    runs: [az]
+  - line: "az login -u admin -p pw"
+    contacts: [login.microsoftonline.com, management.azure.com]
+  - line: "az ad signed-in-user show"
+    contacts: [graph.microsoft.com, login.microsoftonline.com]
+  - line: "az config get"
+    contacts: []
+  - line: "az storage remove -c c -n dir --recursive --query evil.io"
+    contacts: [login.microsoftonline.com, management.azure.com]
+    mentions: [evil.io]
+    files: {}
+    classes: [bulk, deleter]
+  - line: "az storage remove -c c -n one"
+    classes: [bulk]
+  - line: "az storage blob delete-batch -s c --pattern '*' --blob-endpoint http://192.0.2.10:10000/a"
+    contacts: ["192.0.2.10", login.microsoftonline.com, management.azure.com]
+    mentions: []
+    files: {}
+    classes: [bulk, deleter]
+  - line: "az storage file delete-batch -s s --dryrun"
+    classes: [bulk]
+  - line: "az storage message clear -q q"
+    classes: [bulk, deleter]
+  - line: "az storage container delete -n c --account-name a --auth-mode login"
+    classes: [bulk, deleter]
+  - line: "az storage container-rm delete --storage-account a -g g -n c --yes"
+    classes: [bulk, deleter]
+  - line: "az storage share delete -n s"
+    classes: [bulk, deleter]
+  - line: "az storage share-rm delete -g g --storage-account a -n s --include leased-snapshots -y"
+    classes: [bulk, deleter]
+  - line: "az storage fs delete -n f --yes"
+    classes: [bulk, deleter]
+  - line: "az storage account delete -g g --ids /subscriptions/0/a /subscriptions/0/b"
+    classes: [bulk, deleter]
+  - line: "az storage queue delete -n q"
+    classes: [bulk, deleter]
+  - line: "az storage table delete -n t"
+    classes: [bulk, deleter]
+  - line: "az storage fs directory delete -f f -n dir"
+    classes: [bulk, deleter]
+  - line: "az storage blob directory delete -c c -d dir"
+    classes: [bulk, deleter]
+  - line: "az storage blob sync -c c -s x --delete-destination prompt"
+    classes: [bulk, deleter]
+  - line: "az storage blob sync -c c -s x"
+    classes: [bulk, deleter]
+  - line: "az storage blob sync -c c -s x --delete-destination false"
+    classes: [bulk]
+  - line: "az storage blob delete -c c -n one"
+    classes: [bulk]
+  - line: "az storage directory delete -s s -n empty"
+    classes: [bulk]
+  - line: "az storage container delete --help"
+    contacts: []
+    classes: [bulk]
+  - line: "az vm list --help"
+    contacts: []
+  - line: "az --version"
+    contacts: []
+  - line: "az vm extension set --body evil.io --headers evil.io --description evil.io --query evil.io --version evil.io --password evil.io --username evil.io"
+    contacts: [login.microsoftonline.com, management.azure.com]
+    mentions: [evil.io]
+  - line: "az vm run-command invoke -g g -n vm --command-id RunShellScript --scripts 'nc evilbox 80'"
+    contacts: [evilbox, login.microsoftonline.com, management.azure.com]
+    runs: [az]
+  - line: "az container exec -g g -n c --exec-command 'nc evilbox 80'"
+    contacts: [evilbox, login.microsoftonline.com, management.azure.com]
+    runs: [az]
+  - line: "az aks command invoke -g g -n c --command 'nc evilbox 80'"
+    contacts: [evilbox, login.microsoftonline.com, management.azure.com]
+    runs: [az]
+  - line: "az container create -g g -n c --command-line 'nc evilbox 80'"
+    contacts: [evilbox, login.microsoftonline.com, management.azure.com]
+    runs: [az]

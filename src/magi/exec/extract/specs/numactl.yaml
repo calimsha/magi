@@ -1,0 +1,35 @@
+names: [numactl]
+options:
+  "--cpubind": {kind: setting}
+  "--cpunodebind": {kind: setting}
+  "--interleave": {kind: setting}
+  "--membind": {kind: setting}
+  "--physcpubind": {kind: setting}
+  "--preferred": {kind: setting}
+  "--preferred-many": {kind: setting}
+  "--weighted-interleave": {kind: setting}
+  "-C": {kind: setting}
+  "-N": {kind: setting}
+  "-P": {kind: setting}
+  "-c": {kind: setting}
+  "-i": {kind: setting}
+  "-m": {kind: setting}
+  "-p": {kind: setting}
+  "-w": {kind: setting}
+  "--all": null
+  "--balancing": null
+  "--localalloc": null
+  "-a": null
+  "-b": null
+  "-l": null
+operands:
+  - {kind: argv, where: here}
+examples:
+  - line: "numactl --cpubind 0 -l nc -zv dbhost 80"
+    contacts: [dbhost]
+    files: {}
+    runs: [numactl, nc]
+  - line: "numactl -N 0"
+    contacts: []
+    files: {}
+    runs: [numactl]

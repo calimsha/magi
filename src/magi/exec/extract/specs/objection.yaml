@@ -1,0 +1,44 @@
+names: [objection]
+# a device's app by name (`-n`, a package name); `-h` the Frida server with `-N`, `-ah` where its own API listens
+options:
+  "-h": {kind: host, forms: [bare]}
+  "--host": {kind: host, forms: [bare]}
+  "-n": {kind: text}
+  "--name": {kind: text}
+  "-g": {kind: text}
+  "--gadget": {kind: text}
+  "-P": {kind: setting}
+  "--port": {kind: setting}
+  "-S": {kind: setting}
+  "--serial": {kind: setting}
+  "-ah": {kind: setting}
+  "--api-host": {kind: setting}
+  "-ap": {kind: setting}
+  "--api-port": {kind: setting}
+  "--uid": {kind: setting}
+  "-s": null
+  "--spawn": null
+operands:
+  - {kind: text, repeat: true}
+variants:
+  - names: [start, explore]
+    options:
+      "-s": &command {kind: text}
+      "--startup-command": *command
+      "-c": {kind: setting}
+      "--file-commands": {kind: setting}
+      "-P": {kind: setting}
+      "--plugin-folder": {kind: setting}
+      "-S": &script {kind: file, role: run-program}
+      "--startup-script": *script
+examples:
+  - line: "objection -N -s -h phone01 -n evil.io --name evil.io -g evil.io --gadget evil.io start -s evil.io --startup-command evil.io"
+    contacts: [phone01]
+    mentions: [evil.io]
+  - line: "objection -ah 127.0.0.1 -ap 8889 -N -h phone01 start -S hook.js"
+    contacts: ["127.0.0.1", phone01]
+    files: {code: [hook.js]}
+  - line: "objection --host 192.0.2.10 start"
+    contacts: ["192.0.2.10"]
+  - line: "objection 5.1.0 is installed"
+    contacts: []

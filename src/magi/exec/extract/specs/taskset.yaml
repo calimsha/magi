@@ -1,0 +1,18 @@
+names: [taskset, gosu, su-exec]
+options:
+  "--all-tasks": null
+  "--cpu-list": null
+  "-a": null
+  "-c": null
+operands:
+  - {kind: text}
+  - {kind: argv, where: here}
+examples:
+  - line: "gosu nobody nc -zv dbhost 80"
+    contacts: [dbhost]
+    files: {}
+    runs: [gosu, nc]
+  - line: "taskset -c 0"
+    contacts: []
+    files: {}
+    runs: [taskset]

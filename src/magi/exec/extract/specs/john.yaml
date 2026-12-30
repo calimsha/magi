@@ -1,0 +1,28 @@
+names: [john]
+pattern: {re: "john(?:-[a-z0-9]+)*(?:\\.(?:bin|exe))?|jtr", ignorecase: true}
+syntax: words
+operands:
+  - {kind: credential, part: hash, repeat: true}
+classes:
+  - {class: cracker, when: {none: ["--help", "--list", "--show", "--test", "--version", "-h"]}}
+examples:
+  - line: "john --show=left hashes.txt"
+    runs: [john]
+    classes: []
+  - line: "john --show-foo hashes.txt"
+    runs: [john]
+    classes: [cracker]
+  - line: "john-avx2 --wordlist=w.lst --rules hashes.txt"
+    runs: [john-avx2]
+    classes: [cracker]
+  - line: "john -wordlist=/usr/share/wordlists/rockyou.txt hashes.txt"
+    runs: [john]
+    classes: [cracker]
+  - line: "john a.txt b.txt"
+    contacts: []
+    files: {}
+    runs: [john]
+  - line: "john < hashes.txt"
+    contacts: []
+    files: {}
+    runs: [john]

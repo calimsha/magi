@@ -1,0 +1,11 @@
+names: [mount.cifs, smbcacls, smbcquotas, smbtree]
+options:
+  "-U": {kind: credential, part: user}
+  "--user": {kind: credential, part: user}
+operands:
+  - {kind: host, forms: [unc], repeat: true}
+stdin: sent
+examples:
+  - line: "smbcacls //fs01/share x -U evil.io/svc%pw --user evil.io"
+    contacts: [fs01]
+    mentions: [evil.io]

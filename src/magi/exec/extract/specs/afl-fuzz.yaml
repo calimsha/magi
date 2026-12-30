@@ -1,0 +1,56 @@
+names: [afl-fuzz]
+options:
+  "-I": {kind: line, where: here, shell: sh}
+  "-c": {kind: file, role: executed}
+  "-f": {kind: file, role: written}
+  "-o": {kind: file, role: written}
+  "-B": &value {kind: setting}
+  "-E": *value
+  "-F": *value
+  "-G": *value
+  "-L": *value
+  "-M": *value
+  "-P": *value
+  "-S": *value
+  "-T": *value
+  "-V": *value
+  "-a": *value
+  "-b": *value
+  "-e": *value
+  "-g": *value
+  "-i": *value
+  "-l": *value
+  "-m": *value
+  "-p": *value
+  "-s": *value
+  "-t": *value
+  "-x": *value
+  "-A": null
+  "-C": null
+  "-D": null
+  "-N": null
+  "-O": null
+  "-Q": null
+  "-R": null
+  "-U": null
+  "-W": null
+  "-X": null
+  "-Y": null
+  "-Z": null
+  "-d": null
+  "-h": null
+  "-n": null
+  "-z": null
+operands:
+  - {kind: argv, where: here}
+examples:
+  - line: "afl-fuzz -Q -i seeds -o out -c ./cmplog -m none -- ./nc evilbox 80"
+    contacts: [evilbox]
+    files: {exec: [./cmplog, ./nc], written: [out]}
+    runs: [afl-fuzz, nc]
+  - line: "afl-fuzz -i seeds -o out -I 'nc 192.0.2.10 80' ./target @@"
+    contacts: ["192.0.2.10"]
+    files: {exec: [./target], written: [out]}
+  - line: "afl-fuzz -i seeds -o evil.io -f evil.io"
+    contacts: []
+    mentions: [evil.io]

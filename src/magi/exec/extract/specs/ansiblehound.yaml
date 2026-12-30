@@ -1,0 +1,8 @@
+names: [ansiblehound]
+options:
+  "-u": {kind: url}
+  "-t": {kind: credential}
+examples:
+  - line: "ansiblehound -u http://192.0.2.10/ -t evil.io"
+    contacts: ["192.0.2.10"]
+    mentions: [evil.io]

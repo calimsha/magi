@@ -1,0 +1,18 @@
+names: [pip, pip3, pipx]
+variants:
+  - {names: [install, download, wheel, run], classes: [installer]}
+examples:
+  - line: "pip install --index-url https://pkgs.target.test/simple/ kestrel-sdk"
+    contacts: [pkgs.target.test]
+    files: {}
+    runs: [pip]
+    classes: [installer]
+  - line: "pip3 install git+https://git.target.test/a/b.git"
+    contacts: [git.target.test]
+    runs: [pip3]
+    classes: [installer]
+  - line: "pip show zope.interface"
+    contacts: []
+    files: {}
+    runs: [pip]
+    classes: []

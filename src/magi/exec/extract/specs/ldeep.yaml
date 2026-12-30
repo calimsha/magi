@@ -1,0 +1,26 @@
+names: [ldeep]
+# `ldeep ldap -s ldap://dc …`: `-s` the server; `-b` a search base, `-d` the domain it authenticates to
+options:
+  "-s": {kind: host, forms: [bare]}
+  "--ldapserver": {kind: host, forms: [bare]}
+  "-b": {kind: text}
+  "--base": {kind: text}
+  "-u": {kind: credential, part: user}
+  "--username": {kind: credential, part: user}
+  "-p": {kind: credential}
+  "--password": {kind: credential}
+  "-H": {kind: credential, part: hash}
+  "--ntlm": {kind: credential, part: hash}
+  "-o": {kind: file, role: written}
+  "--outfile": {kind: file, role: written}
+  "-d": {kind: setting}
+  "--domain": {kind: setting}
+  "--pfx-file": {kind: setting}
+  "--cert-pem": {kind: setting}
+  "--key-pem": {kind: setting}
+examples:
+  - line: "ldeep ldap -s ldap://dc01 -d corp.io -u evil.io --username evil.io -p evil.io --password evil.io -H evil.io --ntlm evil.io -b evil.io --base evil.io -o evil.io --outfile evil.io trusts"
+    contacts: [dc01, corp.io]
+    mentions: [evil.io]
+  - line: "ldeep ldap --ldapserver dc01 users"
+    contacts: [dc01]

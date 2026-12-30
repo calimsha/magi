@@ -1,0 +1,113 @@
+names: [strace]
+options:
+  "--abbrev": {kind: setting}
+  "--argv0": {kind: setting}
+  "--attach": {kind: setting}
+  "--columns": {kind: setting}
+  "--const-print-style": {kind: setting}
+  "--decode-pids": {kind: setting}
+  "--detach-on": {kind: setting}
+  "--env": {kind: setting}
+  "--fault": {kind: setting}
+  "--inject": {kind: setting}
+  "--interruptible": {kind: setting}
+  "--kvm": {kind: setting}
+  "--output": {kind: file, role: written}
+  "--raw": {kind: setting}
+  "--read": {kind: setting}
+  "--signal": {kind: setting}
+  "--silence": {kind: setting}
+  "--silent": {kind: setting}
+  "--stack-trace-frame-limit": {kind: setting}
+  "--status": {kind: setting}
+  "--string-limit": {kind: setting}
+  "--summary-columns": {kind: setting}
+  "--summary-sort-by": {kind: setting}
+  "--summary-syscall-overhead": {kind: setting}
+  "--syscall-limit": {kind: setting}
+  "--trace": {kind: setting}
+  "--trace-fds": {kind: setting}
+  "--trace-path": {kind: setting}
+  "--user": {kind: setting}
+  "--verbose": {kind: setting}
+  "--write": {kind: setting}
+  "-E": {kind: setting}
+  "-I": {kind: setting}
+  "-O": {kind: setting}
+  "-P": {kind: setting}
+  "-S": {kind: setting}
+  "-U": {kind: setting}
+  "-X": {kind: setting}
+  "-a": {kind: setting}
+  "-b": {kind: setting}
+  "-e": {kind: setting}
+  "-o": {kind: file, role: written}
+  "-p": {kind: setting}
+  "-s": {kind: setting}
+  "-u": {kind: setting}
+  "--absolute-timestamps": null
+  "--always-show-pid": null
+  "--daemonize": null
+  "--decode-fds": null
+  "--failed-only": null
+  "--follow-forks": null
+  "--instruction-pointer": null
+  "--kill-on-exit": null
+  "--no-abbrev": null
+  "--output-append-mode": null
+  "--output-separately": null
+  "--quiet": null
+  "--relative-timestamps": null
+  "--seccomp-bpf": null
+  "--stack-trace": null
+  "--strings-in-hex": null
+  "--successful-only": null
+  "--summary": null
+  "--summary-only": null
+  "--summary-wall-clock": null
+  "--syscall-number": null
+  "--syscall-times": null
+  "--timestamps": null
+  "-A": null
+  "-C": null
+  "-D": null
+  "-F": null
+  "-T": null
+  "-Y": null
+  "-Z": null
+  "-c": null
+  "-d": null
+  "-f": null
+  "-i": null
+  "-k": null
+  "-n": null
+  "-q": null
+  "-r": null
+  "-t": null
+  "-v": null
+  "-w": null
+  "-x": null
+  "-y": null
+  "-z": null
+operands:
+  - {kind: argv, where: here}
+examples:
+  - line: "strace -o evil.io --output evil.io"
+    contacts: []
+    mentions: [evil.io]
+  - line: "strace -D -x nc -zv dbhost 80"
+    contacts: [dbhost]
+    files: {}
+    runs: [strace, nc]
+  - line: "strace --trace network --string-limit 200 -cw nc -zv dbhost 80"
+    contacts: [dbhost]
+    files: {}
+    runs: [strace, nc]
+  - line: "strace -f -e trace=network -o out.txt"
+    contacts: []
+    files: {written: [out.txt]}
+    runs: [strace]
+  - line: "strace -fe trace=network -o out nc h"
+    contacts: [h]
+    files: {written: [out]}
+    runs: [strace, nc]

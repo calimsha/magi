@@ -1,0 +1,20 @@
+names: [ldapdomaindump]
+options:
+  "-u": {kind: credential, part: user}
+  "--user": {kind: credential, part: user}
+  "-p": {kind: credential}
+  "--password": {kind: credential}
+  "-o": {kind: file, role: written}
+  "--outdir": {kind: file, role: written}
+  "-at": {kind: setting}
+  "--authtype": {kind: setting}
+  "-d": {kind: setting}
+  "--delimiter": {kind: setting}
+  "-n": {kind: host, forms: [bare]}
+  "--dns-server": {kind: host, forms: [bare]}
+operands:
+  - {kind: host, forms: [bare]}
+examples:
+  - line: "ldapdomaindump -u evil.io --user evil.io -p evil.io --password evil.io -o evil.io --outdir evil.io dc01"
+    contacts: [dc01]
+    mentions: [evil.io]

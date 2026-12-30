@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="742" viewBox="0 0 880 742" role="img" aria-labelledby="t d">
+<title id="t">What stands between a model and the outside</title>
+<desc id="d">Seven layers, each with what it holds and what it does not: MAGI&#x27;s own tools, the check of each call, questions to the operator, the pod, the gateway, proof and review, and the check of what leaves.</desc>
+<style>text{font:15px -apple-system,"Segoe UI","Noto Sans",Roboto,Ubuntu,Arial,sans-serif}.h{font-weight:600}.H{font-weight:700;font-size:17px}.s{font-size:13.5px}.a{fill:none;stroke-width:1.7}.bg{fill:#ffffff;stroke:#d8dee4}.panel{fill:#f6f8fa}.box{fill:#ffffff;stroke:#c3ccd6}.sep{stroke:#c3ccd6}text{fill:#16202c}.m{fill:#51606f}.t-grey{fill:#6b7a89}.b-grey{stroke:#6b7a89}.w-grey{fill:#6b7a89;fill-opacity:.1}.t-blue{fill:#0b62a8}.b-blue{stroke:#0b62a8}.w-blue{fill:#0b62a8;fill-opacity:.1}.t-green{fill:#0b6e4f}.b-green{stroke:#0b6e4f}.w-green{fill:#0b6e4f;fill-opacity:.1}.t-amber{fill:#8a5300}.b-amber{stroke:#8a5300}.w-amber{fill:#8a5300;fill-opacity:.1}.t-red{fill:#b3261e}.b-red{stroke:#b3261e}.w-red{fill:#b3261e;fill-opacity:.1}.t-violet{fill:#6a3fc0}.b-violet{stroke:#6a3fc0}.w-violet{fill:#6a3fc0;fill-opacity:.1}.t-pink{fill:#a82a6a}.b-pink{stroke:#a82a6a}.w-pink{fill:#a82a6a;fill-opacity:.1}@media (prefers-color-scheme:dark){.bg{fill:#0d1117;stroke:#2b3440}.panel{fill:#151b24}.box{fill:#1d2632;stroke:#3f4c5c}.sep{stroke:#3f4c5c}text{fill:#e6edf3}.m{fill:#9dabb9}.t-grey{fill:#8796a6}.b-grey{stroke:#8796a6}.w-grey{fill:#8796a6;fill-opacity:.1}.t-blue{fill:#5cb3f5}.b-blue{stroke:#5cb3f5}.w-blue{fill:#5cb3f5;fill-opacity:.1}.t-green{fill:#3fd09c}.b-green{stroke:#3fd09c}.w-green{fill:#3fd09c;fill-opacity:.1}.t-amber{fill:#f5b83d}.b-amber{stroke:#f5b83d}.w-amber{fill:#f5b83d;fill-opacity:.1}.t-red{fill:#ff8b80}.b-red{stroke:#ff8b80}.w-red{fill:#ff8b80;fill-opacity:.1}.t-violet{fill:#b294f7}.b-violet{stroke:#b294f7}.w-violet{fill:#b294f7;fill-opacity:.1}.t-pink{fill:#f285b9}.b-pink{stroke:#f285b9}.w-pink{fill:#f285b9;fill-opacity:.1}}</style>
+<defs></defs>
+<rect x="0.5" y="0.5" width="879" height="741" rx="12" class="bg"/>
+<rect x="30" y="62" width="820" height="82" rx="10" class="panel b-violet" stroke-width="2"/>
+<rect x="30" y="156" width="820" height="82" rx="10" class="panel b-blue" stroke-width="2"/>
+<rect x="30" y="250" width="820" height="82" rx="10" class="panel b-amber" stroke-width="2"/>
+<rect x="30" y="344" width="820" height="82" rx="10" class="panel b-pink" stroke-width="2"/>
+<rect x="30" y="438" width="820" height="82" rx="10" class="panel b-pink" stroke-width="2"/>
+<rect x="30" y="532" width="820" height="82" rx="10" class="panel b-violet" stroke-width="2"/>
+<rect x="30" y="626" width="820" height="82" rx="10" class="panel b-green" stroke-width="2"/>
+<text x="290" y="46" class="h t-green">holds</text>
+<text x="590" y="46" class="h t-red">does not hold</text>
+<text x="50" y="99" class="h">MAGI's tools</text>
+<text x="50" y="121" class="m s">always</text>
+<text x="290" y="98">A model has no other tool,</text>
+<text x="590" y="98" class="m">Which of them it picks,</text>
+<text x="290" y="119">and no shell of its own</text>
+<text x="590" y="119" class="m">and for what</text>
+<text x="50" y="193" class="h">The check of each call</text>
+<text x="50" y="215" class="m s">for work on targets</text>
+<text x="290" y="192">Every destination a call</text>
+<text x="590" y="192" class="m">An address a program works</text>
+<text x="290" y="213">names, against the scope</text>
+<text x="590" y="213" class="m">out while it runs</text>
+<text x="50" y="287" class="h">Questions</text>
+<text x="50" y="309" class="m s">always</text>
+<text x="290" y="286">Bulk deletes, bursts, found</text>
+<text x="590" y="286" class="m">What a harmless-looking</text>
+<text x="290" y="307">logins and exploit code wait</text>
+<text x="590" y="307" class="m">request does at the target</text>
+<text x="50" y="381" class="h">The pod</text>
+<text x="50" y="403" class="m s">always</text>
+<text x="290" y="380">Mounts and flags that would</text>
+<text x="590" y="380" class="m">The pod's own files; the</text>
+<text x="290" y="401">open the host are refused</text>
+<text x="590" y="401" class="m">host's network, if you set it</text>
+<text x="50" y="475" class="h">The gateway</text>
+<text x="50" y="497" class="m s">when switched on</text>
+<text x="290" y="474">Every real connection</text>
+<text x="590" y="474" class="m">Anything under record,</text>
+<text x="290" y="495">the rules do not open</text>
+<text x="590" y="495" class="m">which only writes it down</text>
+<text x="50" y="569" class="h">Proof and review</text>
+<text x="50" y="591" class="m s">for findings</text>
+<text x="290" y="568">A cited proof is looked up,</text>
+<text x="590" y="568" class="m">That the claim is right:</text>
+<text x="290" y="589">another session judges it</text>
+<text x="590" y="589" class="m">the reviewer can be wrong</text>
+<text x="50" y="663" class="h">What leaves</text>
+<text x="50" y="685" class="m s">for a client</text>
+<text x="290" y="662">A document is searched for</text>
+<text x="590" y="662" class="m">What a session sees goes</text>
+<text x="290" y="683">internal names and logins</text>
+<text x="590" y="683" class="m">to its model's provider</text>
+</svg>

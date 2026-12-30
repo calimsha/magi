@@ -1,0 +1,25 @@
+names: [sg]
+# its command, with `-c` or without, is one word, which a shell reads
+options:
+  "-c": {kind: line, where: here, shell: sh}
+operands:
+  - {kind: text, matches: {re: "-"}}
+  - {kind: text}
+  - {kind: line, where: here, shell: sh}
+classes:
+  - shell-changer
+examples:
+  - line: "sg docker -c 'nc -zv dbhost 80'"
+    contacts: [dbhost]
+    files: {}
+    runs: [sg]
+  - line: "sg docker -c id"
+    runs: [sg]
+    pane: kept
+  - line: "sg - docker 'bash x.sh'"
+    contacts: []
+    files: {shell: [x.sh]}
+    runs: [sg]
+  - line: "sg docker"
+    runs: [sg]
+    pane: changed

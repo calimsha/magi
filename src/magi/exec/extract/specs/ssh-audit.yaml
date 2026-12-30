@@ -1,0 +1,34 @@
+names: [ssh-audit]
+options:
+  "-T": {kind: file, role: list}
+  "--targets": {kind: file, role: list}
+  "-p": {kind: setting}
+  "--port": {kind: setting}
+  "-l": {kind: setting}
+  "--level": {kind: setting}
+  "-M": {kind: file, role: written}
+  "--make-policy": {kind: file, role: written}
+  "-P": {kind: setting}
+  "--policy": {kind: setting}
+  "-t": {kind: setting}
+  "--timeout": {kind: setting}
+  "-g": {kind: setting}
+  "--gex-test": {kind: setting}
+  "--conn-rate-test": {kind: setting}
+  "--dheat": {kind: setting}
+  "--get-hardening-guide": {kind: setting}
+  "--lookup": {kind: setting}
+  "--socks5": {kind: host, forms: [bare, remote]}
+  "--threads": {kind: setting}
+operands:
+  - {kind: host, forms: [bare, remote]}
+examples:
+  - line: "ssh-audit -p 22 -M evil.io --make-policy evil.io gitbox"
+    contacts: [gitbox]
+    mentions: [evil.io]
+  - line: "ssh-audit gitbox:2222"
+    contacts: [gitbox]
+  - line: "ssh-audit -T hosts.txt"
+    contacts: []
+    files: {all: [hosts.txt]}
+    runs: [ssh-audit]

@@ -1,0 +1,39 @@
+names: [subfinder]
+syntax: words
+options:
+  "-o": {kind: file, role: written}
+  "-output": {kind: file, role: written}
+  "-d": {kind: host}
+  "-domain": {kind: host}
+  "-dL": {kind: file, role: list}
+  "-list": {kind: file, role: list}
+  "-r": {kind: host}
+  "-proxy": {kind: host}
+  "-oD": {kind: file, role: written}
+  "-output-dir": {kind: file, role: written}
+  "-rL": {kind: text, role: list}
+  "-rlist": {kind: text, role: list}
+  "-config": {kind: file, role: config}
+operands:
+  - {kind: text, repeat: true}
+stdin: list
+examples:
+  - line: "subfinder -d offscope.test -o evil.io -output evil.io -oD evil.io -output-dir evil.io"
+    contacts: [offscope.test]
+    mentions: [evil.io]
+  - line: "subfinder -d offscope.test -r ns01 -proxy http://proxybox:3128"
+    contacts: [ns01, offscope.test, proxybox]
+  - line: "subfinder -d offscope.test -silent -o subs.txt && httpx -l subs.txt"
+    contacts: [offscope.test]
+    files: {all: [subs.txt], written: [subs.txt]}
+    runs: [subfinder, httpx]
+  - line: "subfinder -dL domains.txt -rL resolvers.txt"
+    contacts: []
+    files: {all: [domains.txt], auto: [resolvers.txt]}
+    runs: [subfinder]
+  - line: "cat domains.txt | subfinder -silent"
+    contacts: []
+    files: {all: [domains.txt]}
+    runs: [cat, subfinder]
+  - line: "subfinder 5.1.0 is installed"
+    contacts: []

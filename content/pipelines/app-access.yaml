@@ -1,0 +1,26 @@
+name: app-access
+description: >-
+  Compares what accounts may read: takes the GET requests this account's pages listed and nobody else's did, two of each
+  kind of record, asks each as this account, as each other account in use that app-inputs-as listed the host as, under
+  the session of its newest listing, and as nobody, and those of the other accounts as this one. Says of each reply
+  whether it is refused, the page anybody gets or the owner's record. What a listing names below a path that refused
+  an account goes to that account and to nobody. Start it once the account's app-inputs-as ended; the second account's
+  run holds the pair whole. At most 200 of these requests, no value sent, no sign-out path. The result is access.tsv.
+words: the automated comparison of accounts
+stage: row
+range: any
+contacts: target
+input: table
+reads: [app-inputs, app-inputs-as]
+after: [app-inputs-as, app-inputs]
+needs: [app-inputs-as]
+compares: app-inputs-as
+# with nothing to ask the table is left with no line
+empty_ok: true
+gate: probe
+session: true
+rate: http_rps
+table: access.tsv
+steps:
+  # the replies may hold a client's records: they go through the pipe to the comparison, and no file ever holds one
+  - run: "{{ curl -q -sS --rate {rate}/s -K {requests} 2> {work}/curl.log || true; }} | tr -s '\\0\\t\\r ' ' ' | jq -rRn --rawfile order {order} -f {app_access} > {out}/access.tsv"

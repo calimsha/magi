@@ -1,0 +1,37 @@
+name: int-default-login
+description: >-
+  Vendor default-credential check of the network services the census recognised: each port that is no web port and that
+  ext-detect recorded as one whose default login may be tried is sent the default logins of its own service or product, by
+  nuclei's tcp default-login templates, and of no other, once, with no retry, at login_rps, never by an intrusive, dos, fuzz,
+  bruteforce, rce or sqli template. On a client's and a program's target one account name is tried twice at most at one service,
+  whatever name it is listed under, and a template that would try it more is left out; a lab's and the operator's own have no
+  such bound. A template whose logins cannot be counted is left out everywhere. It tries a credential, so it runs only where
+  the engagement's default_credentials policy is gated, once the operator approved the seed's gate, and an approval covers
+  one run. A result is an observation; a handler proves and records the finding.
+words: the automated check of network services for default logins
+stage: detection
+range: internal
+contacts: target
+depth: testing
+input: fingerprinted
+after: [ext-detect]
+needs: [ext-detect]
+rate: login_rps
+gate: default_credentials
+steps:
+  # the templates of the products of each group of endpoints, as they were read (`exec/pipelines.py`, "Default logins"). The
+  # start recorded every endpoint as tried: what no scan of the run begins is given back at its end, so that it can be asked again
+  - run: |-
+      cp {asked} {out}/default-logins.json &&
+      nuclei -tl -type tcp -tags default-login -etags {exclude_tags} -duc -silent < /dev/null > {work}/logins.may &&
+      from=$(sed -n 's/^Listing available .*nuclei templates for //p' {work}/logins.may) &&
+      python3 -I {sends_login} tries "$from" {work}/logins.may {groups} {services} {logins} {logins_each} {work}/untried.txt {work}/tries > {work}/tries.tsv 2> {work}/unread.txt ||
+      {{ cat {work}/unread.txt >&2; exit 1; }}
+  # what a scan tries is told before it starts, however the run ends
+  - run: |-
+      failed=0
+      while IFS="$(printf '\t')" read -r kind from own list told; do
+        cat "$told" >> {out}/default-logins.json &&
+        NUCLEI_TEMPLATES_DIR="$from" nuclei -l "$list" -t "$from" -type "$kind" -tags default-login -etags {exclude_tags} -rl {rate} -retries 0 -nh -ni -duc -dr -jsonl -silent < /dev/null >> {out}/nuclei-login-tcp.jsonl || failed=1
+      done < {work}/tries.tsv || failed=1
+      test "$failed" = 0

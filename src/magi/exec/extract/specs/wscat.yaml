@@ -1,0 +1,34 @@
+names: [wscat]
+options:
+  "-c": {kind: url, forms: [bare]}
+  "--connect": {kind: url, forms: [bare]}
+  "--proxy": {kind: host, forms: [bare]}
+  "--auth": {kind: credential}
+  "-H": {kind: sent}
+  "--header": {kind: sent}
+  "-o": {kind: text}
+  "--origin": {kind: text}
+  "-x": {kind: sent}
+  "--execute": {kind: sent}
+  # the Host header
+  "--host": {kind: sent}
+  "-s": {kind: setting}
+  "--subprotocol": {kind: setting}
+  "-l": {kind: setting}
+  "--listen": {kind: setting}
+  "-p": {kind: setting}
+  "--protocol": {kind: setting}
+  "-w": {kind: setting}
+  "--wait": {kind: setting}
+  "--ca": {kind: setting}
+  "--cert": {kind: setting}
+  "--key": {kind: setting}
+examples:
+  - line: "wscat -c ws://192.0.2.10/graphql --auth evil.io -H evil.io --header evil.io -o evil.io --origin evil.io -x evil.io --execute evil.io"
+    contacts: ["192.0.2.10"]
+    mentions: [evil.io]
+  - line: "wscat -c ws://192.0.2.10/ --host evil.io"
+    contacts: ["192.0.2.10"]
+    mentions: [evil.io]
+  - line: "wscat -c web01/ws"
+    contacts: [web01]

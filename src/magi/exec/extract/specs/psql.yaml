@@ -1,0 +1,112 @@
+names: [psql]
+by: flags
+options:
+  "-0": null
+  "-1": null
+  "-?": null
+  "-A": null
+  "-E": null
+  "-H": null
+  "-S": null
+  "-V": null
+  "-W": null
+  "-X": null
+  "-a": null
+  "-b": null
+  "-e": null
+  "-l": null
+  "-n": null
+  "-q": null
+  "-s": null
+  "-t": null
+  "-w": null
+  "-x": null
+  "-z": null
+  "-h": {kind: host}
+  "--csv": null
+  "--echo-all": null
+  "--echo-errors": null
+  "--echo-hidden": null
+  "--echo-queries": null
+  "--expanded": null
+  "--field-separator-zero": null
+  "--html": null
+  "--list": null
+  "--no-align": null
+  "--no-password": null
+  "--no-psqlrc": null
+  "--no-readline": null
+  "--password": null
+  "--quiet": null
+  "--record-separator-zero": null
+  "--single-line": null
+  "--single-step": null
+  "--single-transaction": null
+  "--tuples-only": null
+  "--version": null
+  "--host": {kind: host}
+  "--username": {kind: credential, part: user}
+  "-U": {kind: credential, part: user}
+  "--command": {kind: program, where: target, language: sql}
+  "-c": {kind: program, where: target, language: sql}
+  # a connection string of `key=value` pairs, or a URI, stands where a database's name does
+  "-d": &database {kind: setting, host: {re: "(?:\\A|\\s)host(?:addr)?\\s*=\\s*'?([^\\s']+)"}}
+  "--dbname": *database
+  "--file": {kind: file, role: config}
+  "-f": {kind: file, role: config}
+  "--output": {kind: file, role: written}
+  "-o": {kind: file, role: written}
+  "--log-file": {kind: file, role: written}
+  "-L": {kind: file, role: written}
+operands:
+  - {kind: url, host: &pairs {re: "(?:\\A|\\s)host(?:addr)?\\s*=\\s*'?([^\\s']+)"}, matches: {re: ".*(?:://|\\$).*", dotall: true}}
+  - {kind: text, host: *pairs, repeat: true}
+stdin: sent
+classes:
+  - {class: shell-changer, when: {none: ["--command", "--file", "-c", "-f"]}}
+examples:
+  - line: "psql 'host=db01 user=x dbname=y'"
+    contacts: [db01]
+  - line: "psql -d 'user=x host=db01,db02 port=5432' -c 'select 1'"
+    contacts: [db01, db02]
+  - line: "psql -d postgresql://app@db01/app -c 'select 1'"
+    contacts: [db01]
+  # a database's name in a variable is none
+  - line: "DB=appdb; psql -h 192.0.2.10 -U app -d \"$DB\" -c '\\dt'"
+    contacts: ["192.0.2.10"]
+  - line: "psql -h 192.0.2.10 -tAc 'select 1'"
+    contacts: ["192.0.2.10"]
+    pane: kept
+  - line: "psql -h 192.0.2.10 app"
+    contacts: ["192.0.2.10"]
+    pane: changed
+  - line: "psql -h 10.0.0.1 -U evil.io --username evil.io -o evil.io --output evil.io -L evil.io --log-file evil.io"
+    contacts: ["10.0.0.1"]
+    mentions: [evil.io]
+  - line: "psql -h 10.0.0.1 -c \"SELECT u.id, source FROM users u\""
+    contacts: ["10.0.0.1"]
+    mentions: []
+  - line: "psql -h 192.0.2.10 -tAc 'select h from hosts' -o hosts.txt"
+    contacts: ["192.0.2.10"]
+    files: {written: [hosts.txt]}
+    runs: [psql]
+  - line: "psql -h 10.0.0.1 -d staging"
+    contacts: ["10.0.0.1"]
+    files: {}
+    runs: [psql]
+  - line: "psql -h 10.0.0.1 -d production"
+    contacts: ["10.0.0.1"]
+    files: {}
+    runs: [psql]
+  - line: "psql 16.4 found nothing"
+    contacts: []
+  - line: "psql postgresql://db01/app"
+    contacts: [db01]
+  - line: "psql -h db01 -f report.sql"
+    contacts: [db01]
+    files: {all: [report.sql]}
+    runs: [psql]
+  - line: "psql \"postgresql://u:pw@10.0.0.1/app\""
+    contacts: ["10.0.0.1"]
+    files: {}
+    runs: [psql]

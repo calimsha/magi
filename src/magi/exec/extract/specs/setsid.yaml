@@ -1,0 +1,15 @@
+names: [setsid]
+options:
+  "--ctty": null
+  "--fork": null
+  "--wait": null
+  "-c": null
+  "-f": null
+  "-w": null
+operands:
+  - {kind: argv, where: here}
+examples:
+  - line: "setsid -f nc -zv dbhost 80"
+    contacts: [dbhost]
+    files: {}
+    runs: [setsid, nc]

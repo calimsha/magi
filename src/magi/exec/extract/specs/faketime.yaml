@@ -1,0 +1,20 @@
+names: [faketime]
+options:
+  "--date-prog": {kind: text, role: executed}
+  "-p": {kind: setting}
+  "--disable-shm": null
+  "--exclude-monotonic": null
+  "-f": null
+  "-m": null
+operands:
+  - {kind: text}
+  - {kind: argv, where: here}
+examples:
+  - line: "faketime -f '+2h x10' nc -zv dbhost 80"
+    contacts: [dbhost]
+    files: {}
+    runs: [faketime, nc]
+  - line: "faketime -m -p 900 --date-prog ./gdate '2026-01-01' nc -zv dbhost 80"
+    contacts: [dbhost]
+    files: {exec: [./gdate]}
+    runs: [faketime, nc]

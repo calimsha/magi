@@ -1,0 +1,37 @@
+names: [codeql]
+# `database create --command` is the build it runs here
+options:
+  "-c": {kind: line, where: here, shell: sh}
+  "--command": {kind: line, where: here, shell: sh}
+  "--github-url": {kind: url}
+  "-g": {kind: url}
+  "-s": {kind: setting}
+  "--source-root": {kind: setting}
+  "-l": {kind: setting}
+  "--language": {kind: setting}
+  "--search-path": {kind: setting}
+  "--additional-packs": {kind: setting}
+  "--database": {kind: setting}
+  "-d": {kind: setting}
+  "--output": {kind: file, role: written}
+  "-o": {kind: file, role: written}
+  "--format": {kind: setting}
+  "--threads": {kind: setting}
+  "--ram": {kind: setting}
+operands:
+  - {kind: text, repeat: true}
+examples:
+  - line: "codeql database create db --language=java --command='curl http://192.0.2.10/build.sh'"
+    contacts: ["192.0.2.10"]
+    runs: [codeql]
+  - line: "codeql database create db -c 'nc evilbox 80'"
+    contacts: [evilbox]
+  - line: "codeql query run q.ql -d db -o evil.io --output=evil.io"
+    contacts: []
+    mentions: [evil.io]
+  - line: "codeql database init db --github-url http://192.0.2.11/"
+    contacts: ["192.0.2.11"]
+  - line: "codeql github upload-results --sarif r.sarif -g https://ghe01/"
+    contacts: [ghe01]
+  - line: "codeql 5.1.0 is installed"
+    contacts: []

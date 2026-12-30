@@ -1,0 +1,46 @@
+names: [sharphound]
+# collects from the domain (`--domain`) through the controller named; `--computerfile` lists the machines it visits. Its
+# options are read in any case
+syntax: powershell
+options:
+  "--domaincontroller": {kind: host, forms: [bare]}
+  "--computerfile": {kind: file, role: list}
+  "--ldapusername": {kind: credential, part: user}
+  "--ldappassword": {kind: credential}
+  "--localadminusername": {kind: credential, part: user}
+  "--localadminpassword": {kind: credential}
+  "--zippassword": {kind: credential}
+  # these read the controllers alone; every other, and none given, visits each computer of the domain
+  "-c": &method {kind: setting, matches: {re: "(?:dconly|group|trusts|acl|objectprops|container|gpolocalgroup|certservices)(?:,(?:dconly|group|trusts|acl|objectprops|container|gpolocalgroup|certservices))*", ignorecase: true}}
+  "--collectionmethods": *method
+  "--collectionmethod": *method
+  "-d": {kind: setting}
+  "--domain": {kind: setting}
+  "-f": {kind: text}
+  "--ldapfilter": {kind: text}
+  "--distinguishedname": {kind: text}
+  "--outputdirectory": {kind: file, role: written}
+  "--outputprefix": {kind: setting}
+  "--zipfilename": {kind: setting}
+  "--cachename": {kind: setting}
+  "--ldapport": {kind: setting}
+  "--ldapsslport": {kind: setting}
+  "--loopduration": {kind: setting}
+  "--loopinterval": {kind: setting}
+classes:
+  - {class: sweep, when: {none: ["-c", "--collectionmethods", "--collectionmethod", "--computerfile", "--help"]}}
+examples:
+  - line: "SharpHound.exe -c All,GPOLocalGroup"
+    classes: [sweep]
+  - line: "SharpHound.exe --CollectionMethods DCOnly"
+    classes: []
+  - line: "SharpHound.exe -c Session --DomainController dc01 --ComputerFile hosts.txt"
+    contacts: [dc01]
+    files: {all: [hosts.txt]}
+  - line: "SharpHound.exe -c All --domaincontroller dc01 --ldapusername evil.io --ldappassword evil.io --localadminusername evil.io --localadminpassword evil.io --zippassword evil.io -f evil.io --ldapfilter evil.io --distinguishedname evil.io --outputdirectory evil.io"
+    contacts: [dc01]
+    mentions: [evil.io]
+  - line: "SharpHound.exe --computerfile hosts.txt"
+    contacts: []
+    files: {all: [hosts.txt]}
+    runs: [sharphound]

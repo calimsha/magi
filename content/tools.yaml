@@ -1,0 +1,395 @@
+# The operator's tool manifest, machine-readable: every tool id scripts/provision-tools.sh installs into the Exegol
+# My-Resources directory (mounted at /opt/my-resources in every pod), with its install method, its pin (`version`, with
+# it a download's `sha256` and the `provenance` that vouches for it, or the `tag` a commit is of), the hosts its install
+# contacts, and how a pod finds it once installed (`command`: linked into /opt/my-resources/bin, on the pod's PATH;
+# `venv`: a Python venv in /opt/my-resources/venvs, run through its `python`, bin/python3 unless given). The pin is
+# written here alone: the script reads `version` and `sha256` with awk, each on one line as `  <field>: "<value>"`.
+# `provenance`: "vendor" = the release publishes a checksum file that the script cross-checks; "recorded" = the sha256
+# was computed from the downloaded file when pinned (trust on first use, then fixed).
+# docs/provisioning.md explains each entry. A worker asks for one of these ids with `tool_request`; the operator
+# decides at an `operator` gate and the host agent runs `provision-tools.sh --only <id> --apply`. A kind of work
+# (content/work/<kind>.yaml, `tools:`) names the ids its pods need: Pod up installs the ones My-Resources lacks before
+# it creates the container. A `toolchain-*` entry lists under `languages` the lower-case names a component of a
+# repository's map may record as its language: on a kind of work that sets `scout_toolchains`, the coordinator asks
+# for the toolchain of each language a repository's map names before that repository's first handler stage. A name is
+# listed under one toolchain at most.
+# tests/test_content.py fails when this file, the script's registry, its install_<id> functions, their download
+# hosts or docs/provisioning.md disagree. `upstream` is where an entry's releases are listed (`none`: no release line,
+# the reason beside it; never on an apt entry); `magi runtime tools` reports the pins behind it and
+# `magi runtime tools --bump <id>` moves one pin.
+
+gcloud:
+  method: release
+  version: "596.0.2"
+  sha256: "afa23b16c3c9fafd20eaab4b538d945584d8d5696adcd4a4183f0cc878ca974b"
+  provenance: "recorded"
+  upstream: {url: "https://dl.google.com/dl/cloudsdk/channels/rapid/components-2.json", reader: gcloud}
+  hosts: [dl.google.com]
+  command: gcloud
+azurehound:
+  method: release
+  version: "3.1.6"
+  sha256: "42a374587947aaeee82753a57b8940bba342886bbb182bb930c5b33f8960a037"
+  provenance: "vendor"
+  upstream: {github: SpecterOps/AzureHound}
+  hosts: [github.com, release-assets.githubusercontent.com]
+  command: azurehound
+garak:
+  method: pip
+  version: "garak==0.18.0"
+  upstream: {pypi: garak}
+  hosts: [pypi.org, files.pythonhosted.org]
+  command: garak
+promptfoo:
+  method: source
+  version: "promptfoo@0.128.0"
+  upstream: {npm: promptfoo}
+  hosts: [registry.npmjs.org]
+  command: promptfoo
+picklescan:
+  method: pip
+  version: "picklescan==1.0.5"
+  upstream: {pypi: picklescan}
+  hosts: [pypi.org, files.pythonhosted.org]
+  command: picklescan
+spikee:
+  method: pip
+  version: "spikee==0.9.6"
+  upstream: {pypi: spikee}
+  hosts: [pypi.org, files.pythonhosted.org]
+  command: spikee
+skillspector:
+  method: source
+  version: "507556b02a3025923859f9e6bc3b539d46ef8c4e py=/root/.pyenv/versions/3.13.15/bin/python3"
+  tag: "v2.14.0"
+  upstream: {github: NVIDIA/SkillSpector}
+  hosts: [github.com, pypi.org, files.pythonhosted.org]
+  command: skillspector
+ai-redteam:
+  method: venv
+  version: "torch==2.14.1 torchvision==0.29.1+cpu transformers==5.19.0 safetensors==0.8.0 peft==0.21.2 tiktoken==0.14.0 pyyaml==6.0.3 pillow==12.3.0 python-docx==1.2.0 python-pptx==1.0.2 reportlab==5.0.1 cryptography==50.0.2 jsonschema==4.26.0 pydub==0.25.1 adversarial-robustness-toolbox==1.20.1 openai-whisper==20250625 librosa==0.11.0 scipy==1.16.3 pyrit==1.2.1 gtts==2.5.4"
+  upstream: none    # twenty libraries, each with a version of its own: they move by hand
+  hosts: [pypi.org, files.pythonhosted.org, download.pytorch.org, download-r2.pytorch.org]
+  venv: ai-redteam
+cloud-libs:
+  method: venv
+  version: "boto3==1.43.112 msal==1.39.0 azure-servicebus==7.15.0 google-auth==2.62.0"
+  upstream: none    # four libraries, each with a version of its own: they move by hand
+  hosts: [pypi.org, files.pythonhosted.org]
+  venv: cloud
+grpcurl:
+  method: release
+  version: "1.9.4"
+  sha256: "97e13d58d2733a0e62cd2571d1d5f0c02823f0d25282f08bddedf1ad9c5d1736"
+  provenance: "vendor"
+  upstream: {github: fullstorydev/grpcurl}
+  hosts: [github.com, release-assets.githubusercontent.com]
+  command: grpcurl
+grpc-python:
+  method: venv
+  version: "grpcio==1.86.1 grpcio-tools==1.86.1 grpcio-reflection==1.86.1"
+  upstream: {pypi: grpcio}    # grpcio-tools and grpcio-reflection are pinned at grpcio's version
+  hosts: [pypi.org, files.pythonhosted.org]
+  venv: grpc
+  python: bin/python
+interactsh-client:
+  method: release
+  version: "1.4.1"
+  sha256: "1b7e2f1c2f61b36b8d3ce9857f0f338ad7dba47c32274465c77e868bcbc5eeeb"
+  provenance: "vendor"
+  upstream: {github: projectdiscovery/interactsh}
+  hosts: [github.com, release-assets.githubusercontent.com]
+  command: interactsh-client
+sstimap:
+  method: source
+  version: "1c27fdb4a4cc7d55b66fc0e16937ee7de7047490"
+  tag: "v1.4"
+  upstream: {github: vladko312/SSTImap}
+  hosts: [github.com, pypi.org, files.pythonhosted.org]
+  command: sstimap
+ppmap:
+  method: source
+  version: "a7b07e1a13156338e2b5e4e34853b915b67eac57 chromedp=v0.14.1"
+  tag: "v1.2.0"
+  upstream: {github: kleiton0x00/ppmap}
+  hosts: [github.com, proxy.golang.org, sum.golang.org]
+  command: ppmap
+adfsrelay:
+  method: source
+  version: "1786138e68c22f5d052cf6e067b07c6b294e0cb7"
+  tag: "v1.0"
+  upstream: {github: praetorian-inc/ADFSRelay}
+  hosts: [github.com, proxy.golang.org, sum.golang.org]
+  command: adfsrelay
+ppfuzz:
+  method: release
+  version: "1.0.2"
+  sha256: "e4f591ac6a561d61312fc4742664d6246209479936f4e1817ae2f2bba725b194"
+  provenance: "recorded"
+  upstream: {github: dwisiswant0/ppfuzz}
+  hosts: [github.com, release-assets.githubusercontent.com]
+  command: ppfuzz
+recollapse:
+  method: pip
+  version: "recollapse==1.0.0"
+  upstream: {pypi: recollapse}
+  hosts: [pypi.org, files.pythonhosted.org]
+  command: recollapse
+codeql:
+  method: release
+  version: "2.27.7"
+  sha256: "3305b7323394d5a0e31b1804bdb6869ecb79417d14b8a7d1ae66e5fdc347ff60"
+  provenance: "vendor (bundle: CLI + query packs)"
+  upstream: {github: github/codeql-action}
+  hosts: [github.com, release-assets.githubusercontent.com]
+  command: codeql
+bandit:
+  method: pip
+  version: "bandit==1.9.4"
+  upstream: {pypi: bandit}
+  hosts: [pypi.org, files.pythonhosted.org]
+  command: bandit
+pip-audit:
+  method: pip
+  version: "pip-audit==2.10.1"
+  upstream: {pypi: pip-audit}
+  hosts: [pypi.org, files.pythonhosted.org]
+  command: pip-audit
+trivy:
+  method: release
+  version: "0.77.0"
+  sha256: "c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6"
+  provenance: "vendor"
+  upstream: {github: aquasecurity/trivy}
+  hosts: [github.com, release-assets.githubusercontent.com]
+  command: trivy
+oc:
+  method: release
+  version: "5.0.7"
+  sha256: "71f76a42f733c72fb9e438dc6cd43631a453994db38ff75ad2b54a0538dfdfab"
+  provenance: "vendor"
+  upstream: {url: "https://mirror.openshift.com/pub/openshift-v4/clients/ocp/", reader: openshift}
+  hosts: [mirror.openshift.com]
+  command: oc
+kubeletctl:
+  method: release
+  version: "1.13"
+  sha256: "b721ed13564c035d7e454be29b8cafd1fe6fc604af3bdd4ac8ea285fea3113cd"
+  provenance: "recorded"
+  upstream: {github: cyberark/kubeletctl}
+  hosts: [github.com, release-assets.githubusercontent.com]
+  command: kubeletctl
+peirates:
+  method: release
+  version: "1.1.35"
+  sha256: "da4cb966ad7b2f9995c3a751b6cbd0e88dbe0c629854fd42a76d9d055bdcace8"
+  provenance: "GitHub asset digest"
+  upstream: {github: inguardians/peirates}
+  hosts: [github.com, release-assets.githubusercontent.com]
+  command: peirates
+websocat:
+  method: release
+  version: "1.14.2"
+  sha256: "cd26f92cb507f620e2d54fe6e126f4dc191f3eee90f2b53bccf07eac0645ec84"
+  provenance: "GitHub asset digest"
+  upstream: {github: vi/websocat}
+  hosts: [github.com, release-assets.githubusercontent.com]
+  command: websocat
+kubescape:
+  method: release
+  version: "4.0.23"
+  sha256: "f45a23693afc143b0930bc8980c392f575fb9f833e17322ea8ba6e90aa4083b2"
+  provenance: "vendor"
+  upstream: {github: kubescape/kubescape}
+  hosts: [github.com, release-assets.githubusercontent.com]
+  command: kubescape
+mongosh:
+  method: release
+  version: "2.14.4"
+  sha256: "1af802ab2bc0230487001d1920fd7ef36bce7088812958e24e84d2b42e36c81d"
+  provenance: "GitHub asset digest"
+  upstream: {github: mongodb-js/mongosh}
+  hosts: [github.com, release-assets.githubusercontent.com]
+  command: mongosh
+beanshooter:
+  method: release
+  version: "4.1.0"
+  sha256: "fc9830784690a79f0fddf98f076ba1d07e7d09859c7d1082b7db54d2ac119ba9"
+  provenance: "recorded"
+  upstream: {github: qtc-de/beanshooter}
+  hosts: [github.com, release-assets.githubusercontent.com]
+  command: beanshooter
+rmg:
+  method: release
+  version: "5.1.0"
+  sha256: "437d04da9a3af2c6148ed203192f44688f4481bf8cd385f4a6ed5590000436e4"
+  provenance: "recorded"
+  upstream: {github: qtc-de/remote-method-guesser}
+  hosts: [github.com, release-assets.githubusercontent.com]
+  command: rmg
+sslyze:
+  method: pip
+  version: "sslyze==7.1.0"
+  upstream: {pypi: sslyze}
+  hosts: [pypi.org, files.pythonhosted.org]
+  command: sslyze
+ropper:
+  method: pip
+  version: "ropper==1.13.13"
+  upstream: {pypi: ropper}
+  hosts: [pypi.org, files.pythonhosted.org]
+  command: ropper
+one_gadget:
+  method: source
+  version: "2.1.1"
+  sha256: "198b16f086f3acf52b48452d3c346f1654d9a265339c51c92c3347f5ee44177b"
+  provenance: "rubygems index"
+  upstream: {rubygems: one_gadget}
+  hosts: [rubygems.org]
+  command: one_gadget
+unblob:
+  method: pip
+  version: "unblob==26.11.26"
+  upstream: {pypi: unblob}
+  hosts: [pypi.org, files.pythonhosted.org]
+  command: unblob
+nord-stream:
+  method: source
+  version: "d10336f8e6a6691edecd5cb3f5d82842104e8ad2"
+  upstream: none    # an untagged commit of main: no release to follow
+  hosts: [github.com, pypi.org, files.pythonhosted.org]
+  command: nord-stream
+gpohound:
+  method: source
+  version: "096d0effbee28653c4705a9ea973266b24d6e2a5"
+  upstream: none    # an untagged commit of main: no release to follow
+  hosts: [github.com, pypi.org, files.pythonhosted.org]
+  command: gpohound
+wtftp:
+  method: source
+  version: "30111209681e2735bc8fea8e5218fde09ff53c8a python-registry==1.3.1 requests==2.32.5 scapy==2.6.1 tftpy==0.8.6"
+  upstream: none    # an untagged commit of main: no release to follow
+  hosts: [github.com, pypi.org, files.pythonhosted.org]
+  command: wtftp
+ouned:
+  method: source
+  version: "7c442cc240c8470478f7efe56db65a8eebfacff3 typer==0.29.5 gssapi==1.12.0 ldap3-bleeding-edge==2.10.1.1338 gpblib @ git+https://github.com/synacktiv/gpblib@2e0cedcd647d38a87458af54e67f65bc8ac6f416 impacket==0.13.1"
+  upstream: none    # an untagged commit of master: no release to follow
+  hosts: [github.com, pypi.org, files.pythonhosted.org]
+  command: ouned
+seamlesspass:
+  method: pip
+  version: "seamlesspass==0.0.1"
+  upstream: {pypi: seamlesspass}
+  hosts: [pypi.org, files.pythonhosted.org]
+  command: seamlesspass
+s3-account-search:
+  method: pip
+  version: "s3-account-search==0.2.1"
+  upstream: {pypi: s3-account-search}
+  hosts: [pypi.org, files.pythonhosted.org]
+  command: s3-account-search
+sigma-cli:
+  method: pip
+  version: "sigma-cli==4.2.0 pysigma-backend-splunk==3.3.0 pysigma-backend-sqlite==2.3.0"
+  upstream: none    # the command and its two backends, each with a version of its own: they move by hand
+  hosts: [pypi.org, files.pythonhosted.org]
+  command: sigma
+apt-packages:
+  method: apt
+  version: "hostapd bluez arp-scan dsniff oathtool poppler-utils libplist-utils gnutls-bin"
+  hosts: [deb.debian.org]
+toolchain-c:
+  method: apt
+  version: "build-essential autoconf automake libtool libtool-bin bison flex gperf pkg-config gawk libssl-dev zlib1g-dev libreadline-dev libxml2-dev libpcre2-dev libffi-dev cmake ninja-build clang lld gdb"
+  hosts: [deb.debian.org]
+  languages: [c, c++, cpp, objective-c]
+toolchain-java:
+  method: apt
+  version: "default-jdk maven gradle"
+  hosts: [deb.debian.org]
+  languages: [java, kotlin, scala, groovy]
+toolchain-node:
+  method: apt
+  version: "nodejs npm"
+  hosts: [deb.debian.org]
+  languages: [javascript, typescript, js, ts, node, nodejs]
+toolchain-python:
+  method: apt
+  version: "python3-dev python3-venv python3-pip"
+  hosts: [deb.debian.org]
+  languages: [python, py]
+toolchain-go:
+  method: apt
+  version: "golang-go"
+  hosts: [deb.debian.org]
+  languages: [go, golang]
+toolchain-rust:
+  method: apt
+  version: "rustc cargo"
+  hosts: [deb.debian.org]
+  languages: [rust]
+toolchain-php:
+  method: apt
+  version: "php-cli composer php-xml php-mbstring"
+  hosts: [deb.debian.org]
+  languages: [php]
+toolchain-ruby:
+  method: apt
+  version: "ruby-full bundler"
+  hosts: [deb.debian.org]
+  languages: [ruby]
+cloc:
+  method: apt
+  version: "cloc"
+  hosts: [deb.debian.org]
+faketime:
+  method: apt
+  version: "faketime"
+  hosts: [deb.debian.org]
+msitools:
+  method: apt
+  version: "msitools"
+  hosts: [deb.debian.org]
+osslsigncode:
+  method: apt
+  version: "osslsigncode"
+  hosts: [deb.debian.org]
+mingw-w64:
+  method: apt
+  version: "gcc-mingw-w64-x86-64 gcc-mingw-w64-i686"
+  hosts: [deb.debian.org]
+aflplusplus:
+  method: apt
+  version: "afl++"
+  hosts: [deb.debian.org]
+forensics-tools:
+  method: apt
+  version: "plaso ewf-tools e2fsprogs yara qemu-utils pngcheck sox"
+  hosts: [deb.debian.org]
+firmware-tools:
+  method: apt
+  version: "u-boot-tools device-tree-compiler"
+  hosts: [deb.debian.org]
+foreign-arch:
+  method: apt
+  version: "qemu-user gdb-multiarch"
+  hosts: [deb.debian.org]
+toolchain-dotnet:
+  method: release
+  version: "10.0.405"
+  sha256: "503f51433c556f1e9c7dacfd2f30d0c77fa4a4d0d9fb0d80859255a15f7fd56f"
+  provenance: "recorded (the vendor's sha512 in releases.json matched when pinned)"
+  upstream: {url: "https://builds.dotnet.microsoft.com/dotnet/release-metadata/10.0/releases.json", reader: dotnet}
+  hosts: [builds.dotnet.microsoft.com]
+  command: dotnet
+  languages: [csharp, "c#", cs, fsharp, "f#", vb.net, dotnet, ".net"]
+toolchain-solidity:
+  method: release
+  version: "1.11.0 slither-analyzer==0.11.6"
+  sha256: "efd0d8fedb6d8d07c33a66ce3743fe146b63d5f7f673f3e5b77538a0e9088b99"
+  provenance: "vendor"
+  upstream: {github: foundry-rs/foundry}    # Foundry's releases; slither-analyzer moves by hand
+  hosts: [github.com, release-assets.githubusercontent.com, pypi.org, files.pythonhosted.org]
+  command: forge
+  languages: [solidity, vyper]

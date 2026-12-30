@@ -1,0 +1,253 @@
+names: [nxc, netexec, crackmapexec, cme]
+# nxc/protocols/*/proto_args.py: `--get-file` and its like take two values; one that may go without its value (`--shares`)
+# takes the next word that is no option. `--shares`, `--sam`, `--lsa` and `--ntds` are flags in some protocols and releases,
+# and elsewhere may take a word of a closed list: that word is no target and any other is
+options: &options
+  "-X": {kind: line, where: target, shell: powershell}
+  "-x": {kind: line, where: target, shell: cmd}
+  # --bloodhound's methods that read the controller alone; every other, and none given, asks each computer of the domain
+  "-c": &method {kind: setting, matches: {re: "(?:dconly|group|trusts|acl|objectprops|container)(?:,(?:dconly|group|trusts|acl|objectprops|container))*", ignorecase: true}}
+  "--collection": *method
+  "--bloodhound": null
+  "--aesKey": {kind: credential, repeat: true}
+  "--amsi-bypass": {kind: setting}
+  "--base-dn": {kind: setting}
+  "--cat": {kind: setting}
+  "--check-proto": {kind: setting, repeat: true}
+  "--clipboard-delay": {kind: setting}
+  "--cmd-delay": {kind: setting}
+  "--codec": {kind: setting}
+  "--dcom-timeout": {kind: setting}
+  "--delegate": {kind: text}
+  "--depth": {kind: setting}
+  "--dns-server": {kind: host}
+  "--dns-timeout": {kind: setting}
+  "--domain": {kind: setting}
+  "--dump-method": {kind: setting}
+  "--exclude-dirs": {kind: setting}
+  "--exclude-hosts": {kind: text, repeat: true}
+  "--exclude-shares": {kind: setting, repeat: true}
+  "--exec-method": {kind: setting}
+  "--exec-timeout": {kind: setting}
+  "--fail-limit": {kind: setting}
+  "--filter-shares": {kind: setting, repeat: true}
+  "--gen-relay-list": {kind: file, role: written}
+  "--generate-hosts-file": {kind: file, role: written}
+  "--generate-krb5-file": {kind: file, role: written}
+  "--generate-st": {kind: file, role: written}
+  "--generate-tgt": {kind: file, role: written}
+  "--get": {kind: setting}
+  "--get-file": &pair {kind: setting, repeat: 2}
+  "--get-folder": *pair
+  "--chmod": *pair
+  "--put": *pair
+  "--computers": &maybe {kind: setting, value: maybe}
+  "--database": *maybe
+  "--dir": *maybe
+  "--enum-shares": *maybe
+  "--groups": *maybe
+  "--laps": *maybe
+  "--list-modules": *maybe
+  "--list-snapshots": *maybe
+  "--local-groups": *maybe
+  "--loggedon-users": *maybe
+  "--ls": *maybe
+  "--ous": *maybe
+  "--qwinsta": *maybe
+  "--reg-sessions": *maybe
+  "--rid-brute": *maybe
+  "--tasklist": *maybe
+  "-L": *maybe
+  "--active-users": &any {kind: setting, value: maybe, repeat: true}
+  "--dpapi": *any
+  "--klist-dump": *any
+  "--users": *any
+  "--get-output-tries": {kind: setting}
+  "--gfail-limit": {kind: setting}
+  "--gmsa-convert-id": {kind: setting}
+  "--gmsa-decrypt-lsa": {kind: setting}
+  "--hash": {kind: credential, part: hash, repeat: true}
+  "--http-timeout": {kind: setting}
+  "--jitter": {kind: setting}
+  "--kdcHost": {kind: host}
+  "--key-file": {kind: setting}
+  "--ldap-timeout": {kind: setting}
+  "--log": {kind: file, role: written}
+  "--loggedon-users-filter": {kind: text}
+  "--mkfile": {kind: setting}
+  "--module": {kind: setting}
+  "--mssql-timeout": {kind: setting}
+  "--nfs-timeout": {kind: setting}
+  "--password": {kind: credential, repeat: true}
+  "--pattern": {kind: setting, repeat: true}
+  "--pem-cert": {kind: setting}
+  "--pem-key": {kind: setting}
+  "--pfx-base64": {kind: setting}
+  "--pfx-cert": {kind: setting}
+  "--pfx-pass": {kind: credential}
+  "--port": {kind: setting}
+  "--put-file": *pair
+  "--pvk": {kind: setting}
+  "--query": {kind: program, where: target, language: sql}
+  "--rdp-logon-timeout": {kind: setting}
+  "--rdp-timeout": {kind: setting}
+  "--regex": {kind: setting, repeat: true}
+  "--res": {kind: setting}
+  "--rpc-timeout": {kind: setting}
+  "--screentime": {kind: setting}
+  "--share": {kind: setting}
+  "--shell-type": {kind: setting}
+  "--smb-server-port": {kind: setting}
+  "--smb-timeout": {kind: setting}
+  "--spider": {kind: setting}
+  "--spider-folder": {kind: setting}
+  "--spn": {kind: text}
+  "--ssh-timeout": {kind: setting}
+  "--sudo-check-method": {kind: setting}
+  "--taskkill": {kind: text}
+  "--threads": {kind: setting}
+  "--timeout": {kind: setting}
+  "--ufail-limit": {kind: setting}
+  "--use-snapshot-id": {kind: setting}
+  "--user": {kind: text}
+  "--username": {kind: credential, part: user, repeat: true}
+  "--users-export": {kind: file, role: written}
+  "--vnc-sleep": {kind: setting}
+  "--vnc-timeout": {kind: setting}
+  "--wmi-namespace": {kind: setting}
+  "--wmi-query": {kind: text}
+  "-H": {kind: credential, part: hash, repeat: true}
+  "-M": {kind: setting}
+  "-d": {kind: setting}
+  "-id": {kind: setting, repeat: true}
+  "-o": {kind: setting, repeat: true}
+  "-p": {kind: credential, repeat: true}
+  "-q": {kind: program, where: target, language: sql}
+  "-t": {kind: setting}
+  "-u": {kind: credential, part: user, repeat: true}
+operands:
+  - {kind: text, matches: {re: "ftp|ldap|mssql|nfs|rdp|smb|ssh|vnc|winrm|wmi"}}
+  # the words of up to four such options, given before the target
+  - &word {kind: setting, matches: {re: "(?:read|write)(?:,(?:read|write))?|regdump|secdump|vss|drsuapi", ignorecase: true}}
+  - *word
+  - *word
+  - *word
+  - {kind: host, forms: [bare], repeat: true, role: list, matches: {re: "(?!(?:(?:read|write)(?:,(?:read|write))?|regdump|secdump|vss|drsuapi)$).*", ignorecase: true}}
+variants:
+  # `--query` is a filter and its attributes, `--computers` a flag
+  - names: [ldap]
+    options:
+      <<: *options
+      "--asreproast": {kind: file, role: written}
+      "--kerberoast": {kind: file, role: written}
+      "--kerberoast-account": {kind: text, repeat: true}
+      "--kerberoasting": {kind: file, role: written}
+      "--no-preauth-targets": {kind: text}
+      "--targeted-kerberoast": {kind: text, repeat: true}
+      "--query": {kind: text, repeat: 2}
+      "--computers": null
+    operands:
+      - {kind: host, forms: [bare], repeat: true, role: list}
+classes:
+  - {class: online-guesser, when: {several: ["--hash", "--password", "-H", "-p"]}}
+  - {class: sweep, when: {given: ["--bloodhound"], none: ["-c", "--collection"]}}
+examples:
+  - line: "nxc --threads 5 --dns-timeout 3 --exclude-hosts 192.0.2.20 ws09 --log evil.io smb dc01"
+    contacts: [dc01]
+    mentions: [evil.io, "192.0.2.20"]
+    files: {written: [evil.io]}
+  - line: "nxc smb dc01 -u u -p p --module spider_plus -o A=1 B=2 --pattern pass cred --exclude-shares print x --user evil.io --delegate evil.io --spn evil.io --taskkill evil.io --wmi-query evil.io --loggedon-users-filter evil.io --pfx-pass evil.io"
+    contacts: [dc01]
+    mentions: [evil.io]
+  - line: "nxc smb dc01 -u u -p p --gen-relay-list evil.io --generate-hosts-file evil.io --generate-krb5-file evil.io --generate-tgt evil.io --generate-st evil.io --users-export evil.io"
+    contacts: [dc01]
+    mentions: [evil.io]
+  - line: "nxc ldap dc01 -u u -p p --asreproast evil.io --kerberoast evil.io --kerberoasting evil.io --kerberoast-account evil.io svc --targeted-kerberoast evil.io svc --no-preauth-targets evil.io"
+    contacts: [dc01]
+    mentions: [evil.io]
+  - line: "nxc mssql db01 -u sa -p pw --query \"SELECT u.id FROM u JOIN OPENQUERY([sql02.evil.io],'select 1') o\""
+    contacts: [db01, sql02.evil.io]
+    mentions: []
+  - line: "nxc ldap 192.0.2.10 -u svc -p pw --bloodhound --dns-server 192.0.2.10"
+    contacts: ["192.0.2.10"]
+    classes: [sweep]
+  - line: "nxc ldap 192.0.2.10 -u svc -p pw --bloodhound --collection All"
+    contacts: ["192.0.2.10"]
+    classes: [sweep]
+  - line: "nxc ldap 192.0.2.10 -u svc -p pw --bloodhound -c DCOnly"
+    contacts: ["192.0.2.10"]
+    classes: []
+  - line: "nxc smb 192.0.2.10 -u evil.io --username evil.io -p evil.io --password evil.io -H evil.io --hash evil.io --aesKey evil.io"
+    contacts: ["192.0.2.10"]
+    mentions: [evil.io]
+  # the PowerShell -X runs: a variable's member and a column of a statement in it are its own names, a host is a contact
+  - line: "nxc winrm 192.0.2.10 -u u -H 00 -X 'foreach($x in $f){ $x.id }; sqlcmd -S . -Q \"SELECT u.id FROM sys.sql_logins u\"'"
+    contacts: ["192.0.2.10"]
+    mentions: []
+  - line: "nxc winrm 192.0.2.10 -u u -H 00 -X '$sc = \"C:\\Program Files\\sqlcmd.exe\"; & $sc -S . -Q \"SELECT u.id FROM users u\"'"
+    contacts: ["192.0.2.10"]
+    mentions: []
+  # the statement -q runs on the target: a linked server is a contact, a column is none
+  - line: "nxc mssql 192.0.2.10 -u sa -p pw -q \"SELECT u.id FROM u JOIN OPENQUERY([sql02.evil.io],'select 1') o\""
+    contacts: ["192.0.2.10", sql02.evil.io]
+    mentions: []
+  - line: "nxc winrm 192.0.2.10 -u u -H 00 -X 'Test-Connection \"$x.evil.io\"; Test-Connection dc02.evil.io'"
+    contacts: ["192.0.2.10", "$x.evil.io", dc02.evil.io, x.evil.io]
+  - line: "nxc smb 192.0.2.10 -u svc admin -p Winter1 Winter2"
+    contacts: ["192.0.2.10"]
+    files: {}
+    runs: [nxc]
+    classes: [online-guesser]
+  - line: "nxc smb 192.0.2.10 -u users.txt -p Winter1 --shares"
+    runs: [nxc]
+    classes: []
+  - line: "cme smb 192.0.2.10 -u svc -p pw"
+    contacts: ["192.0.2.10"]
+    files: {}
+    runs: [cme]
+    classes: []
+  - line: "nxc winrm 192.0.2.10 -u u -H 00 -X \"\\$r = Invoke-WebRequest -Uri ('https://app.target.test' + \\$x)\""
+    contacts: ["192.0.2.10", app.target.test, "app.target.test'"]
+    files: {}
+    runs: [nxc]
+  - line: "nxc mssql db01 -u svc -p pw -q 'SELECT @@VERSION'"
+    contacts: [db01]
+    files: {}
+    runs: [nxc]
+  - line: "nxc smb dc01 -u u -p p --get-file a loot"
+    contacts: [dc01]
+  - line: "nxc smb dc01 -u u -p p --shares read --local-groups Administrators --users svc adm"
+    contacts: [dc01]
+  - line: "nxc smb --shares dc01"
+    contacts: [dc01]
+  - line: "cme smb --shares READ,WRITE dc01 dc02"
+    contacts: [dc01, dc02]
+  - line: "nxc smb dc01 -u u -p p --ntds vss --sam --lsa secdump"
+    contacts: [dc01]
+  - line: "nxc smb --shares read --sam regdump --lsa secdump --ntds vss dc01 web02"
+    contacts: [dc01, web02]
+  - line: "nxc winrm --sam dc01"
+    contacts: [dc01]
+  - line: "nxc ldap --computers dc01 -u u -p p --query '(sAMAccountName=svc)' 'cn mail'"
+    contacts: [dc01]
+  - line: "nxc ldap dc01 --query f cn"
+    contacts: [dc01]
+  # the options the variant lowers too
+  - line: "nxc ldap dc01 --query evil.io cn --aesKey evil.io --delegate evil.io --exclude-hosts evil.io --gen-relay-list evil.io --generate-hosts-file evil.io --generate-krb5-file evil.io --generate-st evil.io --generate-tgt evil.io --hash evil.io --log evil.io --loggedon-users-filter evil.io --password evil.io --pfx-pass evil.io --spn evil.io --taskkill evil.io --user evil.io --username evil.io --users-export evil.io --wmi-query evil.io -H evil.io -p evil.io -u evil.io"
+    contacts: [dc01]
+    mentions: [evil.io]
+  - line: "nxc ldap dc01 -u svc -p pw --query f cn --bloodhound --dns-server ns01"
+    contacts: [dc01, ns01]
+    classes: [sweep]
+  - line: "nxc smb --shares -u u -p p dc01"
+    contacts: []
+  - line: "nxc smb hosts.txt"
+    contacts: []
+    files: {auto: [hosts.txt]}
+    runs: [nxc]
+  - line: "nxc smb dc01 -u svc -p pw -d corp.htb --shares"
+    contacts: [dc01]
+    runs: [nxc]
+  - line: "nxc winrm dc01 -u svc -H 00 --shell-type powershell -x whoami"
+    contacts: [dc01]
+    runs: [nxc]

@@ -1,0 +1,11 @@
+Host,Share,Privs,Comment
+10.129.231.15,ADMIN$,NO_ACCESS,Remote Admin
+10.129.231.15,Backups,READ_WRITE,"Nightly backups, pass Winter2026!"
+10.129.231.15,C$,NO_ACCESS,Default share
+10.129.231.15,IPC$,READ_ONLY,Remote IPC
+10.129.231.15,NETLOGON,READ_ONLY,Logon server share 
+10.129.231.15,SYSVOL,READ_ONLY,Logon server share 
+10.129.231.22,ADMIN$,NO_ACCESS,Remote Admin
+10.129.231.22,C$,NO_ACCESS,Default share
+10.129.231.22,IPC$,READ_ONLY,Remote IPC
+10.129.231.22,Users,READ_ONLY,

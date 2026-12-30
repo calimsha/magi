@@ -1,0 +1,54 @@
+names: [kr]
+# `kr scan|brute <input>`: the input is a host, a URL or a file of them; `kr kb …` works on wordlist files
+options:
+  "-w": {kind: file, role: data}
+  "--kitebuilder-list": {kind: file, role: data}
+  "--wordlist": {kind: file, role: data}
+  "-A": {kind: setting}
+  "--assetnote-wordlist": {kind: setting}
+  "-H": {kind: sent}
+  "--header": {kind: sent}
+  "--user-agent": {kind: text}
+  "--blacklist-domain": {kind: text}
+  "-x": {kind: setting}
+  "--max-connection-per-host": {kind: setting}
+  "-j": {kind: setting}
+  "--max-parallel-hosts": {kind: setting}
+  "-o": {kind: setting}
+  "--output": {kind: setting}
+  "--fail-status-codes": {kind: setting}
+  "--success-status-codes": {kind: setting}
+  "--delay": {kind: setting}
+  "--filter-api": {kind: setting}
+  "--force-method": {kind: setting}
+  "--ignore-length": {kind: setting}
+  "--max-redirects": {kind: setting}
+  "-d": {kind: setting}
+  "--preflight-depth": {kind: setting}
+  "--profile-name": {kind: setting}
+  "--quarantine-threshold": {kind: setting}
+  "-t": {kind: setting}
+  "--timeout": {kind: setting}
+  "-v": {kind: setting}
+  "--verbose": {kind: setting}
+  "--config": {kind: setting}
+  "-e": {kind: setting}
+  "--extensions": {kind: setting}
+operands:
+  - {kind: setting}
+  # the words of `kr kb …` are passed over
+  - {kind: url, role: list, matches: {re: ".*://.*|[^:]+/.*"}}
+  - {kind: host, forms: [bare, remote], role: list, matches: {re: "(?!(?:compile|convert|parse|replay)$).*"}}
+examples:
+  - line: "kr scan app01 -w routes.kite -H evil.io --header evil.io --user-agent evil.io --blacklist-domain evil.io"
+    contacts: [app01]
+    mentions: [evil.io]
+  - line: "kr brute http://app.corp.test/subapp/ -A=aspx-210328:20000"
+    contacts: [app.corp.test]
+  - line: "kr --output json scan app01:8080 -w routes.kite --max-parallel-hosts 5"
+    contacts: [app01]
+  - line: "kr scan ./hosts.txt -w routes.kite"
+    contacts: []
+    files: {auto: [./hosts.txt]}
+  - line: "kr kb compile routes.json routes.kite"
+    contacts: []

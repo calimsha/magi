@@ -1,0 +1,16 @@
+names: [stdbuf]
+syntax: gnu
+options:
+  "--error": {kind: setting}
+  "--input": {kind: setting}
+  "--output": {kind: setting}
+  "-e": {kind: setting}
+  "-i": {kind: setting}
+  "-o": {kind: setting}
+operands:
+  - {kind: argv, where: here}
+examples:
+  - line: "stdbuf -o L nc -zv dbhost 80"
+    contacts: [dbhost]
+    files: {}
+    runs: [stdbuf, nc]

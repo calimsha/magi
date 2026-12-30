@@ -1,0 +1,35 @@
+names: [install]
+syntax: gnu
+options:
+  "-S": {kind: setting}
+  "-t": {kind: file, role: written}
+  "-m": {kind: setting}
+  "-o": {kind: setting}
+  "-g": {kind: setting}
+  "--group": {kind: setting}
+  "--mode": {kind: setting}
+  "--owner": {kind: setting}
+  "--strip-program": {kind: setting}
+  "--suffix": {kind: setting}
+  "--target-directory": {kind: file, role: written}
+operands:
+  - {kind: file, role: copied-from, repeat: true}
+  - {kind: file, role: written}
+variants:
+  - {names: ["-t", "--target-directory"], operands: [{kind: file, role: copied-from, repeat: true}]}
+examples:
+  - line: "install --target-directory=evil.io -t evil.io a"
+    contacts: []
+    mentions: [evil.io]
+  - line: "install h /etc/hosts"
+    contacts: []
+    files: {written: [/etc/hosts]}
+    runs: [install]
+  - line: "install toolchain-go for repo-a"
+    contacts: []
+    files: {written: [repo-a]}
+    runs: [install]
+  - line: "install -o root -m 755 x /usr/local/bin/x"
+    contacts: []
+    files: {written: [/usr/local/bin/x]}
+    runs: [install]

@@ -1,0 +1,30 @@
+names: [odat, odat.py]
+# `-s` the database server; `passwordguesser` tries accounts against it
+syntax: gnu
+options:
+  "-s": {kind: host, forms: [bare]}
+  "-l": {kind: file, role: list}
+  "-U": {kind: credential, part: user}
+  "-P": {kind: credential}
+  "-p": {kind: setting}
+  "-d": {kind: setting}
+  "-n": {kind: setting}
+  "--accounts-file": {kind: setting}
+operands:
+  - {kind: text, repeat: true}
+variants:
+  - {names: [passwordguesser], options: {"-s": {kind: host, forms: [bare]}, "-p": {kind: setting}, "-d": {kind: setting},
+      "--accounts-file": {kind: setting}}, classes: [online-guesser]}
+examples:
+  - line: "odat sidguesser -s db01 -p 1521 -U evil.io -P evil.io"
+    contacts: [db01]
+    mentions: [evil.io]
+    classes: []
+  - line: "odat tnscmd -l hosts.txt -p 1521"
+    contacts: []
+    files: {all: [hosts.txt]}
+  - line: "odat passwordguesser -s db01 -p 1521 -d XE"
+    contacts: [db01]
+    classes: [online-guesser]
+  - line: "odat 5.1.0 is installed"
+    contacts: []

@@ -1,0 +1,45 @@
+names: [sed]
+# It only prints what `sed -n 320,350p f` asks: another option or script may write a file or run a command (`-i`, `w`, `e`)
+# and is none of the variant's, so the command contacts what it names (`walk.only_mentions`).
+variants:
+  - names: ["-n"]
+    operands:
+      - {kind: text, matches: {re: "(?:\\d+|\\$)(?:,(?:\\d+|\\$|\\+\\d+))?p"}}
+      - {kind: file, role: data, repeat: true}
+    classes: [printer]
+classes:
+  # substitutions, deletions and prints, each under an address or none: no `w`, `e` or `r`, whose file or command it runs
+  - class: filter
+    when:
+      none: ["-e", "--expression", "-f", "--file", "-i", "--in-place"]
+      first:
+        re: '(?:[\s;{}]*(?:(?:\d+|\$|/(?:\\.|[^/\\\n])*/I?)(?:,\s*(?:\+?\d+|\$|/(?:\\.|[^/\\\n])*/I?))?\s*!?[\s{]*)?(?:s([^\w\s\\])(?:\\.|(?!\1)[^\\])*\1(?:\\.|(?!\1)[^\\])*\1[gpiIm\d]*|[pdDPGHhgxnNq=])\s*(?=[;}\n]|$)[\s;}]*)+'
+        dotall: true
+examples:
+  - line: "grep evil.io notes | sed 's/^/> /; /^$/d'"
+    contacts: []
+    mentions: [evil.io]
+    classes: [printer, filter]
+  - line: "grep evil.io notes | sed -n '/Notes/{n;p}' | tee seen.txt"
+    contacts: []
+    mentions: [evil.io]
+  - line: "grep evil.io notes | sed 's/.*/nc & 80/e'"
+    contacts: [evil.io]
+    classes: [printer]
+  - line: "grep evil.io notes | sed 's/x/y/w up.lst'; nmap -iL up.lst"
+    contacts: [evil.io]
+  - line: "grep evil.io notes | sed 's|.*/|nc |;s|$| 80|' | sh"
+    contacts: [evil.io]
+  - line: "sed -n '9,10p' evil.io"
+    contacts: []
+    mentions: [evil.io]
+    files: {}
+    runs: [sed]
+    classes: [printer, filter]
+  - line: "sed -n -i 1p evil.io"
+    contacts: [evil.io]
+  - line: "sed -n 1pw evil.io"
+    contacts: [evil.io]
+  - line: "sed 1p evil.io"
+    contacts: [evil.io]
+    classes: [filter]

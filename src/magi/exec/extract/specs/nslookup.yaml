@@ -1,0 +1,17 @@
+names: [nslookup]
+by: flags
+options:
+  "-4": null
+  "-6": null
+operands:
+  - {kind: text}
+  - {kind: host, forms: [bare]}
+examples:
+  - line: "nslookup - ns1.evil.top"
+    contacts: [ns1.evil.top]
+    files: {}
+    runs: [nslookup]
+  - line: "nslookup box.htb evilbox"
+    contacts: [evilbox]
+    files: {}
+    runs: [nslookup]

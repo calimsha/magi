@@ -1,0 +1,28 @@
+names: [printerbug.py]
+# the machine made to authenticate, a target spec, and the listener it is sent to; a target of no `@` names no user (`-k`),
+# and what stands after it is read still: the first operand takes no word but an empty one
+syntax: words
+prefixes: true
+options:
+  "-dc-ip": {kind: host, forms: [bare]}
+  "-target-ip": {kind: host, forms: [bare]}
+  "-target-file": {kind: file, role: list}
+  "-hashes": {kind: credential, part: hash}
+  "-port": {kind: setting}
+  "-timeout": {kind: setting}
+operands:
+  - {kind: text, matches: {re: ""}}
+  - {kind: host, forms: [bare], part: user, matches: {re: "[^@]*"}}
+  - {kind: host, forms: [target-spec], matches: {re: ".*@.*", dotall: true}}
+  - {kind: host, forms: [bare]}
+examples:
+  - line: "printerbug.py -hashes evil.io -port 445 acme/u@dc01 atk01"
+    contacts: [dc01, atk01]
+    mentions: [evil.io]
+  - line: "printerbug.py -target-file targets.txt -k -no-pass dc01 atk01 -dc-ip dc02"
+    contacts: [dc01, atk01, dc02]
+    files: {all: [targets.txt]}
+  - line: "printerbug.py acme/svc7:pw@192.0.2.10 192.0.2.11"
+    contacts: ["192.0.2.10", "192.0.2.11"]
+    files: {}
+    runs: [printerbug.py]

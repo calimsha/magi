@@ -1,0 +1,48 @@
+names: [ltrace]
+options:
+  "--align": {kind: setting}
+  "--config": {kind: setting}
+  "--debug": {kind: setting}
+  "--indent": {kind: setting}
+  "--library": {kind: setting}
+  "--output": {kind: file, role: written}
+  "--where": {kind: setting}
+  "-A": {kind: setting}
+  "-D": {kind: setting}
+  "-F": {kind: setting}
+  "-a": {kind: setting}
+  "-e": {kind: setting}
+  "-l": {kind: setting}
+  "-n": {kind: setting}
+  "-o": {kind: file, role: written}
+  "-p": {kind: setting}
+  "-s": {kind: setting}
+  "-u": {kind: setting}
+  "-w": {kind: setting}
+  "-x": {kind: setting}
+  "--demangle": null
+  "--no-signals": null
+  "-C": null
+  "-L": null
+  "-S": null
+  "-T": null
+  "-b": null
+  "-c": null
+  "-f": null
+  "-i": null
+  "-r": null
+  "-t": null
+operands:
+  - {kind: argv, where: here}
+examples:
+  - line: "ltrace -S -b -x 'connect*' -n 2 nc dbhost 80"
+    contacts: [dbhost]
+    files: {}
+    runs: [ltrace, nc]
+  - line: "ltrace --config lab.conf --where 3 --output out.txt nc dbhost 80"
+    contacts: [dbhost]
+    files: {written: [out.txt]}
+    runs: [ltrace, nc]
+  - line: "ltrace -o evil.io --output evil.io"
+    contacts: []
+    mentions: [evil.io]

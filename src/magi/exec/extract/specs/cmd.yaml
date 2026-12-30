@@ -1,0 +1,13 @@
+names: [cmd]
+syntax: dos
+variants:
+  - {names: [/c, /k], operands: [{kind: line, where: here, shell: cmd, repeat: true}]}
+examples:
+  - line: "cmd /cnc evilbox 80"
+    contacts: [evilbox]
+    files: {}
+    runs: [cmd]
+  - line: "cmd /c nc evilbox 80"
+    contacts: [evilbox]
+    files: {}
+    runs: [cmd]

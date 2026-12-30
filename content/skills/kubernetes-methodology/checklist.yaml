@@ -1,0 +1,26 @@
+# What a cluster's ports give with no credential, and, from an account on a host, the cluster credential it can read and
+# the rights that credential has. Reading a secret or a workload's definition is the task of a lead.
+- id: cluster-exposure
+  title: What the cluster's ports give with no credential
+  phase: recon
+  per: row
+  when: {service: [kubernetes, kube-apiserver, kubelet, etcd, openshift, k3s]}
+  closes: {fact: cluster-exposure, shape: names}
+  do: With no credential, ask each cluster port for its version and one listing; answer which of `api-anonymous`, `kubelet-anonymous`, `etcd-open`, `dashboard-open` it shows, or the empty list.
+
+- id: cluster-credential
+  title: A cluster credential the account can read
+  phase: post-exploitation
+  per: row
+  when: {os: linux}
+  closes: {fact: cluster-credential, shape: one-of, values: [none, held, blocked]}
+  do: Look for a cluster credential this account can read (pod ServiceAccount token, kubeconfig, kubelet certificate), record it as found on the host, and answer `held`, `none`, or `blocked` if unread.
+
+- id: cluster-rights
+  title: What the cluster credential may do
+  phase: post-exploitation
+  per: row
+  when: {facet: cluster-credential is held}
+  closes: {fact: cluster-rights, shape: names}
+  do: Ask the cluster what the credential may do and where, and answer the rights that create a workload, read a secret, impersonate or reach a node, or the empty list; the file lists every right.
+  ref: control-inventory

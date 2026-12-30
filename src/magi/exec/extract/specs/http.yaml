@@ -1,0 +1,89 @@
+names: [http, httpie]
+# the options that take a value (cli/definition.py): one unlisted would leave its value to be read as the URL
+syntax: gnu
+options:
+  "-a": {kind: credential, part: user}
+  "--auth": {kind: credential, part: user}
+  "--cert-key-pass": {kind: credential}
+  # `protocol:URL`
+  "--proxy": {kind: host, host: {re: "\\A[a-z]+:(.+)"}}
+  "--raw": {kind: sent}
+  "-A": {kind: setting}
+  "--auth-type": {kind: setting}
+  "-P": {kind: setting}
+  "--history-print": {kind: setting}
+  "-p": {kind: setting}
+  "--print": {kind: setting}
+  "-s": {kind: setting}
+  "--style": {kind: setting}
+  "--boundary": {kind: setting}
+  "--cert": {kind: setting}
+  "--cert-key": {kind: setting}
+  "--ciphers": {kind: setting}
+  "--default-scheme": {kind: setting}
+  "--format-options": {kind: setting}
+  "--max-headers": {kind: setting}
+  "--max-redirects": {kind: setting}
+  "--pretty": {kind: setting}
+  "--response-charset": {kind: setting}
+  "--response-mime": {kind: setting}
+  "--session": {kind: setting}
+  "--session-read-only": {kind: setting}
+  "--ssl": {kind: setting}
+  "--timeout": {kind: setting}
+  "--verify": {kind: setting}
+  "--output": {kind: file, role: written}
+  "-o": {kind: file, role: written}
+  "-output": {kind: file, role: written}
+operands:
+  - {kind: text, matches: {re: "GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS|CONNECT|TRACE|PROPFIND|PROPPATCH|MKCOL|COPY|MOVE|LOCK|UNLOCK|REPORT|SEARCH|PURGE|DEBUG|TRACK", ignorecase: true}}
+  # the default scheme goes before a word with none
+  - {kind: url, forms: [bare]}
+  # a header, a field of the query or the body, a file (cli/constants.py): a name up to its first separator, `\` before one of
+  # the name's own. No address, should an option's value have stood in the URL's place: a scheme, an IP, the port of a dotted
+  # name or of a variable
+  - {kind: sent, repeat: true, matches: {re: "(?!\\d+(?:\\.\\d+)+:|\\[[\\da-fA-F]*:|(?:[\\w-]+(?:\\.[\\w-]+)+|\\$\\w+|\\$\\{\\w+\\}):\\d{2,5}(?:[/?#]|$))(?:\\\\.|[^\\\\:;=@/])+(?:(?::(?!//)|[=@]).*|;)", dotall: true}}
+stdin: sent
+classes:
+  - {class: deleter, when: {first: {re: DELETE, ignorecase: true}}}
+examples:
+  - line: "http --timeout 30 delete dc01/a"
+    contacts: [dc01]
+    classes: [deleter]
+  - line: "http dc01/a q==DELETE"
+    contacts: [dc01]
+    classes: []
+  - line: "http http://10.0.0.1/ Host:x.evil.io url==http://y.evil.io/ next=http://z.evil.io/"
+    contacts: ["10.0.0.1"]
+    mentions: [x.evil.io, y.evil.io, z.evil.io]
+  - line: "http -f http://10.0.0.1/ doc@/tmp/a.pdf X.Custom:1 a[b]:=1 '[0][c]=x' 'a\\:b=1' 'X-Gone;' q==@/tmp/q j:=@/tmp/j Host:x.evil.io next=http://y.evil.io/"
+    contacts: ["10.0.0.1"]
+    mentions: [x.evil.io, y.evil.io]
+  # an address is no item, should an option's value have stood in the URL's place
+  - line: "http --new v 10.0.0.2:8080/a"
+    contacts: ["10.0.0.2", v]
+  - line: "http --new v web.evil.io:8080"
+    contacts: [v, web.evil.io]
+  - line: "http --new v [2001:db8::1]:8080/a"
+    contacts: ["2001:db8::1", v]
+  - line: "http --timeout 30 http://web.evil.io/ a=1"
+    contacts: [web.evil.io]
+  - line: "http -o evil.io --output evil.io -output evil.io GET api.target.test"
+    contacts: [api.target.test]
+    mentions: [evil.io]
+  - line: "http tomcat"
+    contacts: [tomcat]
+    files: {}
+    runs: [http]
+  - line: "http\tnginx,wordpress\t"
+    contacts: []
+    files: {}
+    runs: [http]
+  - line: "http -a evil.io:x --auth evil.io:x --cert-key-pass evil.io --raw evil.io POST dc01"
+    contacts: [dc01]
+    mentions: [evil.io]
+  - line: "http --verify no --session s1 --proxy http:http://px01:3128 propfind dc01:8080/x Depth:1"
+    contacts: [dc01, px01]
+  - line: "http POST api.target.test/login user=admin"
+    contacts: [api.target.test]
+    runs: [http]

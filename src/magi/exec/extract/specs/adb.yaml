@@ -1,0 +1,33 @@
+names: [adb]
+# the adb server is `-H`; `connect` and `pair` reach a device at `host:port`, which the socket `forward` and `reverse`
+# name (`tcp:8080`) is not; `shell` runs its words on the device
+options: &options
+  "-H": {kind: host, forms: [bare]}
+  "-P": {kind: setting}
+  "-s": {kind: setting}
+  "-t": {kind: setting}
+  "-L": {kind: setting}
+  "--one-device": {kind: setting}
+  "--abi": {kind: setting}
+operands:
+  - {kind: text}
+  - {kind: host, forms: [bare, remote], matches: {re: "(?!(?:tcp|jdwp|vsock|acceptfd):).+:[0-9]+"}}
+variants:
+  - {names: [shell, exec-out, exec-in], options: *options, operands: [{kind: line, where: remote, shell: sh, repeat: true}]}
+examples:
+  - line: "adb -H adbhost -s emulator-5554 devices -l"
+    contacts: [adbhost]
+  - line: "adb connect tablet01:5555"
+    contacts: [tablet01]
+  - line: "adb forward tcp:27042 tcp:27042"
+    contacts: []
+  - line: "adb shell chmod 755 /data/local/tmp/frida-server"
+    contacts: []
+    runs: [adb]
+    classes: []
+  - line: "adb shell nc evilbox 80"
+    contacts: [evilbox]
+  - line: "adb --one-device 1A2B connect tablet01:5555"
+    contacts: [tablet01]
+  - line: "adb exec-out nc evilbox 80"
+    contacts: [evilbox]

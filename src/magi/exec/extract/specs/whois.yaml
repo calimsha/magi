@@ -1,0 +1,41 @@
+names: [whois]
+by: flags
+options:
+  "-B": null
+  "-G": null
+  "-H": null
+  "-I": null
+  "-K": null
+  "-L": null
+  "-M": null
+  "-R": null
+  "-a": null
+  "-b": null
+  "-c": null
+  "-d": null
+  "-l": null
+  "-m": null
+  "-r": null
+  "-x": null
+  "-h": {kind: host}
+  "--help": null
+  "--no-recursion": null
+  "--verbose": null
+  "--version": null
+  "--host": {kind: host}
+looks:
+  form: "whois <host>"
+  options: ["", "--no-recursion", "--verbose", "-B", "-G", "-H", "-I", "-K", "-L", "-M", "-R", "-T", "-a",
+            "-b", "-c", "-d", "-i", "-l", "-m", "-r", "-x"]
+  values:
+    "-h": {re: "[\\w.-]+"}
+    "--host": {re: "[\\w.-]+"}
+examples:
+  - line: "whois -h evil.top x"
+    contacts: [evil.top]
+    files: {}
+    runs: [whois]
+  - line: "whois -h whois.radb.net -- '-i origin AS64496'"
+    contacts: [whois.radb.net]
+    files: {}
+    runs: [whois]

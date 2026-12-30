@@ -1,0 +1,41 @@
+names: [ping, ping4, ping6]
+by: flags
+options:
+  "-3": null
+  "-4": null
+  "-6": null
+  "-A": null
+  "-B": null
+  "-C": null
+  "-D": null
+  "-H": null
+  "-L": null
+  "-O": null
+  "-R": null
+  "-U": null
+  "-V": null
+  "-a": null
+  "-b": null
+  "-d": null
+  "-f": null
+  "-h": null
+  "-n": null
+  "-q": null
+  "-v": null
+  "-I": {kind: text}
+operands:
+  - {kind: host, forms: [bare], repeat: true}
+examples:
+  - line: "ping -c 1 -I 203.0.113.5 192.0.2.10"
+    contacts: ["192.0.2.10"]
+    mentions: ["203.0.113.5"]
+    files: {}
+    runs: [ping]
+  - line: "ping -3 gateway"
+    contacts: [gateway]
+    files: {}
+    runs: [ping]
+  - line: "PING.EXE dbhost"
+    contacts: [dbhost]
+    files: {}
+    runs: [ping]

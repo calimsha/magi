@@ -1,0 +1,172 @@
+# The harness's own nuclei templates for `ext-exposed`, each under a line `--- # <its id>`: the pages of the row of that id of
+# exposed-files.tsv, which a test holds it to, those that begin with a dot apart. Each block judges the body, so that a server
+# that answers every path alike, with a page, an application or a redirect, matches none. It extracts nothing: a match names
+# the address of the file and holds no word of it.
+--- # exposed-dot-files
+id: exposed-dot-files
+
+info:
+  name: Hidden file left on the web server
+  author: magi
+  severity: medium
+  description: A file that is not meant for the public is served.
+  tags: exposure,files
+
+http:
+  # nuclei judges `.git/config` alone, which a rule may hide while the rest of the repository is served
+  - method: GET
+    path:
+      - "{{BaseURL}}/.git/HEAD"
+    matchers-condition: and
+    matchers:
+      - type: status
+        status:
+          - 200
+      - type: regex
+        regex:
+          - '^ref: refs/'
+          - '^[0-9a-f]{40}\s*$'
+
+  # laravel-env asks for 22 names and judges the settings of Laravel alone. The first line that is no comment sets a variable
+  - method: GET
+    path:
+      - "{{BaseURL}}/.env"
+      - "{{BaseURL}}/.env.local"
+      - "{{BaseURL}}/.env.production"
+      - "{{BaseURL}}/.env.bak"
+    matchers-condition: and
+    matchers:
+      - type: status
+        status:
+          - 200
+      - type: regex
+        regex:
+          - '^(?:[ \t]*(?:#[^\n]*)?\r?\n)*(?:export )?[A-Z][A-Z0-9_]+[ \t]*='
+
+--- # exposed-files
+id: exposed-files
+
+info:
+  name: File left on the web server
+  author: magi
+  severity: medium
+  description: A file or a page that is not meant for the public is served.
+  tags: exposure,files
+
+http:
+  # web-config asks for `/../../web.config` too, which is an attack on the path
+  - method: GET
+    path:
+      - "{{BaseURL}}/web.config"
+    matchers-condition: and
+    matchers:
+      - type: status
+        status:
+          - 200
+      - type: regex
+        regex:
+          - '^\S{0,3}\s*(?:<\?xml[^>]*>\s*)?(?:<!--[^>]*-->\s*)*<configuration[\s>]'
+
+  # docker-compose-config asks for 7 names and wants the line `version:`, which the files of today leave out
+  - method: GET
+    path:
+      - "{{BaseURL}}/docker-compose.yml"
+    matchers-condition: and
+    matchers:
+      - type: status
+        status:
+          - 200
+      - type: regex
+        condition: and
+        regex:
+          - '(?m)^services:[ \t]*(?:#.*)?\r?$'
+          - '(?m)^[ \t]+(?:image|build):'
+
+  # config-json-exposure-fuzz asks for 50 names under a tag no scan runs. What a single-page application publishes for its own
+  # use is no secret: a client id, a public key, the address or the label of a page for a lost password
+  - method: GET
+    path:
+      - "{{BaseURL}}/config.json"
+    matchers-condition: and
+    matchers:
+      - type: status
+        status:
+          - 200
+      - type: regex
+        condition: and
+        regex:
+          - '^\s*[{\[]'
+          - '(?i)"(?:(?:db|database|admin|root|user|smtp|mail|redis|mysql|postgres|mongo|api|app|client|jwt|session|aws)[_-]?)?(?:password|passwd|pwd|secret(?:[_-]?(?:access[_-]?)?key)?|private[_-]?key)"\s*:\s*"[^"\s/][^"\s]{5,}"|"connection[_-]?strings?"\s*:\s*["{]'
+
+  # zip-backup-files asks for some 1,300 names. The start of the file alone is asked for: its first bytes say what it is
+  - method: GET
+    path:
+      - "{{BaseURL}}/backup.zip"
+      - "{{BaseURL}}/www.zip"
+      - "{{BaseURL}}/backup.tar.gz"
+    headers:
+      Range: bytes=0-511
+    max-size: 512
+    matchers-condition: and
+    matchers:
+      - type: status
+        status:
+          - 200
+          - 206
+      - type: binary
+        condition: or
+        binary:
+          - "504b0304"
+          - "1f8b08"
+
+  # mysql-dump asks for 21 names
+  - method: GET
+    path:
+      - "{{BaseURL}}/backup.sql"
+      - "{{BaseURL}}/dump.sql"
+      - "{{BaseURL}}/database.sql"
+    headers:
+      Range: bytes=0-4095
+    max-size: 4096
+    matchers-condition: and
+    matchers:
+      - type: status
+        status:
+          - 200
+          - 206
+      - type: regex
+        regex:
+          # the first statement, past the comments and the settings before it, or the heading of a dump
+          - '^(?:\s|--[^\n]*\n|#[^\n]*\n|/\*[^*]*\*/;?|(?i:SET|USE|BEGIN|START|PRAGMA)\b[^;<]*;)*(?i:(?:CREATE|DROP) (?:TABLE|DATABASE|SCHEMA)|INSERT INTO|LOCK TABLES) '
+          - '^\s*(?:--|/\*|#)[^\n]*\s+(?:-- )?(?:MySQL|MariaDB|PostgreSQL|phpMyAdmin)[^\n]*(?i:dump)'
+
+  # phpinfo-files asks for 28 names and judges two words a page about PHP may hold. This is the heading phpinfo() prints
+  - method: GET
+    path:
+      - "{{BaseURL}}/phpinfo.php"
+      - "{{BaseURL}}/info.php"
+    matchers-condition: and
+    matchers:
+      - type: status
+        status:
+          - 200
+      - type: regex
+        condition: and
+        regex:
+          - '<h1 class="p">PHP Version [0-9]'
+          - '<td class="e">[^<]{1,200}</td>\s*<td class="v">'
+
+  # springboot-actuator says that the product is there. This one says that the index names a page that shows its inner state
+  - method: GET
+    path:
+      - "{{BaseURL}}/actuator"
+    matchers-condition: and
+    matchers:
+      - type: status
+        status:
+          - 200
+      - type: regex
+        condition: and
+        regex:
+          - '^\s*\{\s*"_links"\s*:'
+          - '"(?:env|heapdump|threaddump|configprops|logfile|httptrace|httpexchanges|mappings|beans|loggers|jolokia|gateway|shutdown)"\s*:\s*\{'

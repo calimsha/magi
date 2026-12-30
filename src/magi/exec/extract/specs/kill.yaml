@@ -1,0 +1,39 @@
+names: [kill]
+syntax: words
+options:
+  "-0": null
+  "-L": null
+  "-l": null
+  "-n": {kind: setting, matches: {re: "0"}}
+  "-p": null
+  "-q": {kind: setting}
+  "-s": {kind: setting, matches: {re: "0"}}
+  "--list": null
+  "--pid": null
+  "--queue": {kind: setting}
+  "--signal": {kind: setting, matches: {re: "0"}}
+  "--table": null
+operands:
+  - {kind: process, holds: ids, repeat: true}
+classes:
+  - {class: signaller, when: {none: ["-0", "-L", "-l", "-n", "-p", "-s", "--list", "--pid", "--signal", "--table"]}}
+examples:
+  - line: "kill $(cat x.pid)"
+    contacts: []
+    files: {all: [x.pid]}
+    runs: [kill, cat]
+    classes: [signaller, printer, pass-through]
+  - line: "kill -KILL -500"
+    runs: [kill]
+    classes: [signaller]
+  - line: "kill -s 0 $PID"
+    runs: [kill]
+    classes: []
+  - line: "kill -0 $PID"
+    runs: [kill]
+    classes: []
+  - line: "kill -l >/dev/null"
+    contacts: []
+    files: {written: [/dev/null]}
+    runs: [kill]
+    classes: []

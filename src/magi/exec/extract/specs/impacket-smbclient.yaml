@@ -1,0 +1,35 @@
+names: [impacket-smbclient, impacket-wmiquery, smbclient.py, wmiquery.py]
+# the impacket clients that open a prompt of their own unless a file gives them their commands; a target of no `@` names no
+# user (`-k`), and the options after it are read still: the first operand takes no word but an empty one
+syntax: words
+prefixes: true
+options:
+  "-dc-ip": {kind: host, forms: [bare]}
+  "-target-ip": {kind: host, forms: [bare]}
+  "-hashes": {kind: credential, part: hash}
+  "-aesKey": {kind: credential}
+  "--client-name": {kind: text}
+  "-com-version": {kind: setting}
+  "-file": {kind: setting}
+  "-inputfile": {kind: setting}
+  "-namespace": {kind: setting}
+  "-outputfile": {kind: file, role: written}
+  "-port": {kind: setting}
+  "-rpc-auth-level": {kind: setting}
+operands:
+  - {kind: text, matches: {re: ""}}
+  - {kind: host, forms: [bare], part: user, matches: {re: "[^@]*"}}
+  - {kind: host, forms: [target-spec], matches: {re: ".*@.*", dotall: true}}
+stdin: sent
+classes:
+  - {class: shell-changer, when: {none: ["-file", "-inputfile", "-h", "--help"]}}
+examples:
+  - line: "smbclient.py -hashes evil.io -aesKey evil.io --client-name evil.io -outputfile evil.io acme/u@fs01"
+    contacts: [fs01]
+    mentions: [evil.io]
+    pane: changed
+  - line: "smbclient.py -k -no-pass fs01 -inputfile cmds.txt"
+    contacts: [fs01]
+    pane: kept
+  - line: "wmiquery.py -namespace //./root/cimv2 -rpc-auth-level privacy acme/u:p@ws01"
+    contacts: [ws01]

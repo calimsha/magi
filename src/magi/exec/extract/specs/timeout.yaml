@@ -1,0 +1,25 @@
+names: [timeout]
+syntax: gnu
+options:
+  "--kill-after": {kind: setting}
+  "--signal": {kind: setting}
+  "-k": {kind: setting}
+  "-s": {kind: setting}
+  "--foreground": null
+  "--preserve-status": null
+  "--verbose": null
+  "-f": null
+  "-p": null
+  "-v": null
+operands:
+  - {kind: text}
+  - {kind: argv, where: here}
+examples:
+  - line: "timeout -s KILL 5 nc -zv dbhost 80"
+    contacts: [dbhost]
+    files: {}
+    runs: [timeout, nc]
+  - line: "timeout $T nc -zv dbhost 80"
+    contacts: [dbhost]
+    files: {}
+    runs: [timeout, nc]

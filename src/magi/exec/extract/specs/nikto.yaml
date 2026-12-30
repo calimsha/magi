@@ -1,0 +1,42 @@
+names: [nikto]
+syntax: words
+prefixes: true
+options:
+  "--output": {kind: file, role: written}
+  "-o": {kind: file, role: written}
+  "-output": {kind: file, role: written}
+  "-h": {kind: host, role: list}
+  "-host": {kind: host, role: list}
+  "-url": {kind: host, role: list}
+  "-config": {kind: file, role: config}
+  # the Host header
+  "-vhost": {kind: sent}
+operands:
+  - {kind: text, repeat: true}
+examples:
+  - line: "nikto -h web01 -o evil.io -output evil.io --output evil.io"
+    contacts: [web01]
+    mentions: [evil.io]
+  - line: "nikto -h 192.0.2.10 -vhost evil.io"
+    contacts: ["192.0.2.10"]
+    mentions: [evil.io]
+  - line: "nikto -h http://offscope.test/"
+    contacts: [offscope.test]
+    files: {}
+    runs: [nikto]
+  - line: "nikto -h http://third.test/"
+    contacts: [third.test]
+    files: {}
+    runs: [nikto]
+  - line: "nikto -url web01 -config nikto.conf"
+    contacts: [web01]
+    files: {all: [nikto.conf]}
+  - line: "nikto -h hosts.txt"
+    contacts: []
+    files: {auto: [hosts.txt]}
+    runs: [nikto]
+  - line: "nikto -h web01 -port 8080"
+    contacts: [web01]
+    runs: [nikto]
+  - line: "nikto 5.1.0 is installed"
+    contacts: []

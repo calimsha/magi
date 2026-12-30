@@ -1,0 +1,17 @@
+names: [sigma]
+options:
+  "--junitxml": &written {kind: file, role: written}
+  "--output": *written
+  "--output-dir": *written
+  "-o": *written
+  "-od": *written
+  "-ot": {kind: setting}
+examples:
+  - line: "sigma convert -t splunk -o out.spl rules/a.yml"
+    contacts: []
+    files: {written: [out.spl]}
+  - line: "sigma convert -t splunk -od out -ot '{rule}.spl' rules/"
+    files: {written: [out]}
+  - line: "sigma check --junitxml evil.io --output evil.io --output-dir evil.io -o evil.io -od evil.io rules/"
+    contacts: []
+    mentions: [evil.io]

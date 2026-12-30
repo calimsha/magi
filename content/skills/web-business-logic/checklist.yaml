@@ -1,0 +1,10 @@
+# What a business object type (an order, a coupon) lets its users do. Each of its requests answers as it should, so no
+# reaction opens a lead on it: this step does, once for each type the map names with an `object:<type>` fact.
+- id: object
+  title: Which of the five questions apply to a type of business object
+  phase: foothold
+  per: object
+  when: {web: true}
+  closes: {fact: object-questions, shape: names}
+  do: Read the type's pages and requests, rule out each of the reference's five questions that does not apply, record one lead for the others (`rules/core.md` §7), answer their names, or an empty list.
+  ref: operations

@@ -1,0 +1,29 @@
+names: [pygpoabuse.py]
+# `-command` is what the scheduled task runs on the machines the GPO applies to, `-target-dns-name` the one it names
+syntax: words
+prefixes: true
+options:
+  "-dc-ip": {kind: host, forms: [bare]}
+  "-target-dns-name": {kind: host, forms: [bare]}
+  "-command": {kind: line, where: target, shell: cmd}
+  "-hashes": {kind: credential, part: hash}
+  "-description": {kind: text}
+  "-target-username": {kind: text}
+  "-target-user-sid": {kind: text}
+  "-gpo-id": {kind: setting}
+  "-gpo-name": {kind: setting}
+  "-taskname": {kind: setting}
+  "-mod-date": {kind: setting}
+  "-ccache": {kind: setting}
+  "--linux-exec": {kind: setting}
+  "--linux-args": {kind: setting}
+  "--linux-run-as": {kind: setting}
+operands:
+  - {kind: credential, part: user}
+examples:
+  - line: "pyGPOAbuse.py CORP/u:pw -gpo-id 31B2F340 -hashes evil.io -description evil.io -target-username evil.io -target-user-sid evil.io -dc-ip 192.0.2.10 -target-dns-name ws01"
+    contacts: ["192.0.2.10", ws01]
+    mentions: [evil.io]
+  - line: "pyGPOAbuse.py CORP/u:pw -gpo-id 31B2F340 -command 'nc evilbox 80'"
+    contacts: [evilbox]
+    runs: [pygpoabuse.py]

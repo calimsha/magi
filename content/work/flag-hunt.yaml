@@ -1,0 +1,63 @@
+# A kind of work: what an engagement is for and how its work is cut, read by code. Prose lives in brief.md / rules.
+description: The flags of a practice box or a CTF.
+coverage_unit: host
+tracks: false                # a repository is worked whole by one handler
+admission: map               # a box is a target as its scope names it: a range in scope does not switch it to the inventory
+goals:                       # each recorded while the ledger has no goal of its kind (GLOSSARY: Goal)
+- kind: result
+  text: "the flags: each flag the brief asks for is read"
+scope_kinds:
+- host
+- cidr
+- domain
+- ad_domain                  # an Active Directory domain: in scope with every name under it, no target of its own; its controller's row works it
+- url
+- repo                       # source handed over: its rows are audits (worked whole unless the engagement turns tracks on), the rest keep the work's unit
+deliverables:                # besides analysis.md (GLOSSARY: Deliverable set)
+- file: writeup.md
+  template: writeup.md
+  audience: internal         # the operator's own write-up
+order:
+  # what works the target comes before what settles the records: the next stage's hand-back settles those of its row
+  steps: [told, waited, directed, course, again, first, cve, facets, retry, records, revise, close, consolidation, cleanup]
+  facets: [ranked, lead, foothold, declared]
+first_stage:                 # a host's first stage; `coordinator.default_objectives.host` in harness.yaml replaces it
+  objective: >-
+    Read what is recorded for {item} (its map, the inputs and reactions tables, its open leads) and pursue the shortest
+    available route from there to the engagement's flags. Map only what your next action needs; record each fact you
+    learn and draft what you confirm as you go.
+  stop: >-
+    a flag read and its evidence saved, or the route's concrete next step or its blocker shown by evidence and named in
+    the hand-back
+  skill: lab-methodology
+  refs: [boot-to-root]
+checklists:                  # the skills whose checklists are in force on a live row (a repository row of any work has none)
+  live:                      # steps open in this order: past a row's 160 facets the last lists' are left unopened
+  - lab-methodology
+  - internal-methodology
+  - cve-research
+  - web-recon
+  - web-business-logic
+  - windows-host-methodology
+  - linux-host-methodology
+  - ad-methodology
+  - adcs-methodology
+  - cloud-methodology
+  - containers-methodology
+  - kubernetes-methodology
+  - sccm-methodology
+  - cicd-methodology
+  - llm-testing-recon
+  - cloud-aws-methodology
+  - cloud-azure-methodology
+  - cloud-gcp-methodology
+  - web-methodology
+facets:                      # the work's own steps: the checklist named after it, in force on every row
+- id: flag-evidence
+  title: The captured flag in evidence
+  phase: close-out
+  per: goal
+  closes: {fact: flag-evidence, shape: path}
+  do: Save the flag as you read it to a file under `evidence/` and answer its path; control-plane text never carries the flag's value.
+tools:                       # manifest ids (content/tools.yaml) Pod up installs before it creates the pod: those the checklists need
+- gpohound

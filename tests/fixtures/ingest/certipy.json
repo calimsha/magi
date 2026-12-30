@@ -1,0 +1,174 @@
+{
+  "Certificate Authorities": {
+    "0": {
+      "CA Name": "acme-DC01-CA",
+      "DNS Name": "dc01.acme.lab",
+      "Certificate Subject": "CN=acme-DC01-CA, DC=acme, DC=lab",
+      "Certificate Serial Number": "5C6FA1D8B2E1A9844F2E7C1A3D0B9E21",
+      "Certificate Validity Start": "2026-09-30 11:02:14+00:00",
+      "Certificate Validity End": "2031-09-30 11:12:14+00:00",
+      "Web Enrollment": {
+        "http": {
+          "enabled": true
+        },
+        "https": {
+          "enabled": false,
+          "channel_binding": null
+        }
+      },
+      "User Specified SAN": "Disabled",
+      "Request Disposition": "Issue",
+      "Enforce Encryption for Requests": "Enabled",
+      "Active Policy": "CertificateAuthority_MicrosoftDefault.Policy",
+      "Disabled Extensions": [],
+      "Permissions": {
+        "Owner": "ACME.LAB\\Administrators",
+        "Access Rights": {
+          "2": [
+            "ACME.LAB\\Administrators",
+            "ACME.LAB\\Domain Admins",
+            "ACME.LAB\\Enterprise Admins"
+          ],
+          "1": [
+            "ACME.LAB\\Administrators",
+            "ACME.LAB\\Domain Admins",
+            "ACME.LAB\\Enterprise Admins"
+          ],
+          "512": [
+            "ACME.LAB\\Authenticated Users"
+          ]
+        }
+      },
+      "[!] Vulnerabilities": {
+        "ESC8": "Web Enrollment is enabled over HTTP."
+      },
+      "[*] Remarks": {
+        "ESC8": "the helpdesk note says the relay password is Summer2024!"
+      }
+    }
+  },
+  "Certificate Templates": {
+    "0": {
+      "Template Name": "User",
+      "Display Name": "User",
+      "Certificate Authorities": [
+        "acme-DC01-CA"
+      ],
+      "Enabled": true,
+      "Client Authentication": true,
+      "Enrollment Agent": false,
+      "Any Purpose": false,
+      "Enrollee Supplies Subject": false,
+      "Certificate Name Flag": "SubjectRequireEmail, SubjectRequireDirectoryPath, SubjectAltRequireEmail, SubjectAltRequireUpn",
+      "Enrollment Flag": "PublishToDs, IncludeSymmetricAlgorithms, AutoEnrollment",
+      "Private Key Flag": "ExportableKey",
+      "Extended Key Usage": [
+        "Encrypting File System",
+        "Secure Email",
+        "Client Authentication"
+      ],
+      "Requires Manager Approval": false,
+      "Requires Key Archival": false,
+      "Authorized Signatures Required": 0,
+      "Schema Version": 1,
+      "Validity Period": "1 year",
+      "Renewal Period": "6 weeks",
+      "Minimum RSA Key Length": 2048,
+      "Template Created": "2026-09-30 11:02:14+00:00",
+      "Template Last Modified": "2026-09-30 11:02:14+00:00",
+      "Permissions": {
+        "Enrollment Permissions": {
+          "Enrollment Rights": [
+            "ACME.LAB\\Domain Admins",
+            "ACME.LAB\\Domain Users",
+            "ACME.LAB\\Enterprise Admins"
+          ]
+        },
+        "Object Control Permissions": {
+          "Owner": "ACME.LAB\\Enterprise Admins",
+          "Full Control Principals": [
+            "ACME.LAB\\Domain Admins",
+            "ACME.LAB\\Enterprise Admins"
+          ]
+        }
+      },
+      "[+] User Enrollable Principals": [
+        "ACME.LAB\\Domain Users"
+      ]
+    },
+    "1": {
+      "Template Name": "WebLogin",
+      "Display Name": "Web Login",
+      "Certificate Authorities": [
+        "acme-DC01-CA"
+      ],
+      "Enabled": true,
+      "Client Authentication": true,
+      "Enrollment Agent": false,
+      "Any Purpose": false,
+      "Enrollee Supplies Subject": true,
+      "Certificate Name Flag": "EnrolleeSuppliesSubject",
+      "Enrollment Flag": "IncludeSymmetricAlgorithms",
+      "Private Key Flag": "ExportableKey",
+      "Extended Key Usage": [
+        "Client Authentication",
+        "Server Authentication"
+      ],
+      "Requires Manager Approval": false,
+      "Requires Key Archival": false,
+      "Authorized Signatures Required": 0,
+      "Schema Version": 2,
+      "Validity Period": "2 years",
+      "Renewal Period": "6 weeks",
+      "Minimum RSA Key Length": 2048,
+      "Permissions": {
+        "Enrollment Permissions": {
+          "Enrollment Rights": [
+            "ACME.LAB\\Domain Admins",
+            "ACME.LAB\\Domain Users"
+          ]
+        },
+        "Object Control Permissions": {
+          "Owner": "ACME.LAB\\Administrator",
+          "Write Property Enroll": [
+            "ACME.LAB\\svc_backup"
+          ]
+        }
+      },
+      "[+] User Enrollable Principals": [
+        "ACME.LAB\\Domain Users"
+      ],
+      "[+] User ACL Principals": [
+        "ACME.LAB\\svc_backup"
+      ],
+      "[!] Vulnerabilities": {
+        "ESC1": "Enrollee supplies subject and template allows client authentication.",
+        "ESC4": "User has dangerous permissions."
+      }
+    },
+    "2": {
+      "Template Name": "OldVPN",
+      "Display Name": "Old VPN",
+      "Enabled": false,
+      "Client Authentication": true,
+      "Enrollment Agent": false,
+      "Any Purpose": true,
+      "Enrollee Supplies Subject": true,
+      "Requires Manager Approval": true,
+      "Authorized Signatures Required": 1,
+      "Permissions": {
+        "Enrollment Permissions": {
+          "Enrollment Rights": [
+            "ACME.LAB\\Domain Computers"
+          ]
+        }
+      },
+      "[!] Vulnerabilities": {
+        "ESC2": "Template can be used for any purpose."
+      },
+      "[*] Remarks": {
+        "ESC2": "Template is disabled; the 2019 password was Spring2019!"
+      }
+    }
+  }
+}

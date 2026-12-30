@@ -1,0 +1,10 @@
+# Whether the directory of a domain the row controls publishes deployment infrastructure. What a server role gives is
+# the task of a lead.
+- id: sccm-published
+  title: The deployment infrastructure the directory publishes
+  phase: post-exploitation
+  per: domain
+  when: {has: domain-account}
+  closes: {fact: sccm-published, shape: one-of, values: [none, present, blocked]}
+  do: From a domain account, read whether the directory publishes deployment infrastructure (System Management container, management points, PXE, WSUS), list each server and role, `blocked` if unread.
+  ref: discovery

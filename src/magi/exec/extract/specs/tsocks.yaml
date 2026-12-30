@@ -1,0 +1,12 @@
+names: [tsocks, torify, socksify, firejail, chronic, eatmydata]
+operands:
+  - {kind: argv, where: here}
+examples:
+  - line: "tsocks nc -zv dbhost 80"
+    contacts: [dbhost]
+    files: {}
+    runs: [tsocks, nc]
+  - line: "torify"
+    contacts: []
+    files: {}
+    runs: [torify]

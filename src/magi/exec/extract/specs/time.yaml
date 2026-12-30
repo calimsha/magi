@@ -1,0 +1,31 @@
+names: [time]
+syntax: gnu
+options:
+  "--format": {kind: setting}
+  "--output": {kind: file, role: written}
+  "-f": {kind: setting}
+  "-o": {kind: file, role: written}
+  "--append": null
+  "--portability": null
+  "--quiet": null
+  "--verbose": null
+  "-a": null
+  "-p": null
+  "-q": null
+  "-v": null
+operands:
+  - {kind: argv, where: here}
+classes:
+  - in-shell
+examples:
+  - line: "time -o evil.io --output evil.io"
+    contacts: []
+    mentions: [evil.io]
+  - line: "time -p nc -zv dbhost 80"
+    contacts: [dbhost]
+    files: {}
+    runs: [time, nc]
+  - line: "time { nc -zv dbhost 80; }"
+    contacts: [dbhost]
+    files: {}
+    runs: [time, nc]

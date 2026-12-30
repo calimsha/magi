@@ -1,0 +1,41 @@
+name: ext-brute
+description: >-
+  Wordlist brute force of a domain seed's names, refused while the scan policy's brute_force is off. curated: the
+  harness's list of about 3,000 common labels; permutations: that list plus permutations (alterx) of the names the
+  inventory already holds under the seed. Pinned public resolvers, or the pod's own for an internal domain, rate from
+  dns_qps, wildcard answers removed with dnsx -wd (a name with IPv6 addresses alone by what a made-up name of the seed
+  gets), so only names that exist are recorded. Where none does, answers.tsv says whether a resolver answers for the
+  domain. Runs after ext-passive.
+words: the automated guessing of host names
+stage: discovery
+range: external
+contacts: resolvers
+input: names
+after: [ext-passive]
+gate: brute_force
+rate: dns_qps
+table: answers.tsv
+wordlist: dns-curated.txt
+empty_ok: true
+steps:
+  # where no guess has a record, the resolvers are asked for the seed itself, as in ext-resolve.yaml
+  - run: |-
+      awk -v zone={seed} '{{ print $1 "." zone }}' {wordlist} | grep -v -E -x -f {exclude_re} | dnsx -a -aaaa -cname -resp -r {resolvers} -rl {rate} -json -silent -o {work}/curated-raw.json &&
+      {{ test -s {work}/curated-raw.json || echo {seed} | grep -v -E -x -f {exclude_re} | sed 's/.*/&\t&/' | python3 -I {asks_dns} {resolvers} {rate} /dev/stdin {exclude_re} /dev/null {out}/answers.tsv; }}
+    brute: curated
+  # dnsx -wd prints nothing as JSON: it is asked for the names it keeps, and their records are the first look's. It prints
+  # no name without an IPv4 address, so what a made-up name gets says which IPv6 ones the zone answers for every name
+  - run: |-
+      test ! -s {work}/curated-raw.json || {{
+      awk -v zone={seed} 'BEGIN {{ srand(); printf "x%09d.%s\n", rand() * 1e9, zone }}' | dnsx -aaaa -resp-only -r {resolvers} -rl {rate} -silent > {work}/curated-any.txt &&
+      jq -r .host {work}/curated-raw.json | dnsx -wd {seed} -r {resolvers} -rl {rate} -silent > {work}/curated-kept.txt &&
+      jq -c -n --rawfile kept {work}/curated-kept.txt --rawfile any {work}/curated-any.txt -f {ext_brute} {work}/curated-raw.json > {out}/curated.json; }}
+    brute: curated
+  - run: test ! -s {input} || alterx -l {input} -silent -limit 20000 | grep -E -x -f {seed_re} | grep -v -E -x -f {exclude_re} | dnsx -a -aaaa -cname -resp -r {resolvers} -rl {rate} -json -silent -o {work}/permutations-raw.json
+    brute: permutations
+  - run: |-
+      test ! -s {work}/permutations-raw.json || {{
+      awk -v zone={seed} 'BEGIN {{ srand(); printf "x%09d.%s\n", rand() * 1e9, zone }}' | dnsx -aaaa -resp-only -r {resolvers} -rl {rate} -silent > {work}/permutations-any.txt &&
+      jq -r .host {work}/permutations-raw.json | dnsx -wd {seed} -r {resolvers} -rl {rate} -silent > {work}/permutations-kept.txt &&
+      jq -c -n --rawfile kept {work}/permutations-kept.txt --rawfile any {work}/permutations-any.txt -f {ext_brute} {work}/permutations-raw.json > {out}/permutations.json; }}
+    brute: permutations

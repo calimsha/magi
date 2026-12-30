@@ -1,0 +1,41 @@
+names: [invoke-command, invoke-cimmethod, new-ciminstance, get-ciminstance, get-wmiobject, remove-wmiobject,
+        get-winevent, get-hotfix, get-service, start-service, stop-service, get-process, new-sccmsession, find-sccmsitecode,
+        find-domainshare, find-gpocomputeradmin, find-interestingdomainsharefile, find-localadminaccess, find-userfield,
+        invoke-userhunter, invoke-mimikatz, invoke-authenticatedtimeroast, invoke-cmlootinventory, invoke-cmlootdownload,
+        get-netcomputer, get-netdomain, get-netdomaincontroller, get-netdomaintrust, get-netforesttrust, get-netgpo,
+        get-netou, get-netuser, get-objectacl, get-userproperty, get-domaincomputer, get-domainforeigngroupmember,
+        get-domainforeignuser, get-domaingpolocalgroup, get-domainobjectacl, get-domainpolicy, get-domainsid,
+        get-domaintrust, get-domaintrustmapping, get-domainuser, get-foresttrust, add-domaingroupmember,
+        add-domainobjectacl, get-adcomputer, get-addomain, get-addomaincontroller, get-adforest, get-adgroupmember,
+        get-adobject, get-adrootdse, get-adserviceaccount, get-adtrust, get-aduser, new-adobject, new-adserviceaccount,
+        set-adobject, set-aduser, new-gpo, get-gpo, remove-gpo, new-gplink, remove-gplink, new-machineaccount,
+        get-adidnsnodeattribute, get-adidnspermission, get-adidnszone, new-adidnsnode, remove-adidnsnode, get-mailbox,
+        get-mailboxpermission, get-inboxrule, get-managementroleassignment, get-rolegroupmember, get-vmhost,
+        get-vmhostservice]
+# the PowerShell cmdlets (PowerView, the AD, WMI, SCCM and Exchange modules) that act on the machine a parameter names;
+# a cmdlet is given only the parameters it has. A script block and a parameter name shortened are read as any word is
+syntax: powershell
+common: cmdlet
+options:
+  "-computername": {kind: host, forms: [bare]}
+  "-cn": {kind: host, forms: [bare]}
+  "-server": {kind: host, forms: [bare]}
+  "-domaincontroller": {kind: host, forms: [bare]}
+  "-sccmhost": {kind: host, forms: [bare]}
+  "-password": {kind: credential}
+  "-filter": {kind: text}
+  "-ldapfilter": {kind: text}
+  "-searchbase": {kind: text}
+  "-properties": {kind: text}
+examples:
+  - line: "Invoke-Command -ComputerName dc01 -ScriptBlock x"
+    contacts: [dc01]
+  - line: "Get-ADUser -Server dc02 -Filter evil.io -LDAPFilter evil.io -SearchBase evil.io -Properties evil.io -Password evil.io"
+    contacts: [dc02]
+    mentions: [evil.io]
+  - line: "Get-CimInstance -CN ws01 -ClassName x"
+    contacts: [ws01]
+  - line: "Invoke-AuthenticatedTimeRoast -DomainController dc03"
+    contacts: [dc03]
+  - line: "Invoke-CMLootInventory -SCCMHost sccm01 -Outfile sccmfiles.txt"
+    contacts: [sccm01]

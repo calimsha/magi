@@ -1,0 +1,25 @@
+names: [ldapmodify, ldapwhoami, ldapadd, ldapdelete, ldappasswd, ldapcompare, ldapmodrdn, ldapexop]
+# `-H` may hold several URIs in one word, blanks between them, each tried in turn
+options:
+  "-H": {kind: host, host: {re: "(\\S+)"}}
+  "-D": {kind: credential}
+  "-w": {kind: credential}
+  "-y": {kind: credential}
+operands:
+  - {kind: text, repeat: true}
+examples:
+  - line: "ldapmodrdn -x -H 'ldap://dc01 ldap://dc02' cn=a,dc=corp cn=b"
+    contacts: [dc01, dc02]
+  - line: "ldapmodify -Y EXTERNAL -H ldapi:/// -f x.ldif"
+    contacts: []
+  - line: "ldapmodify -x -H ldap://10.0.0.5 -D evil.io -w evil.io -y evil.io"
+    contacts: ["10.0.0.5"]
+    mentions: [evil.io]
+  - line: "ldapmodify -H ldap://10.0.0.5 -D admin@corp -w "
+    contacts: ["10.0.0.5"]
+    files: {}
+    runs: [ldapmodify]
+  - line: "ldappasswd -H ldap://10.0.0.5 -D admin@corp -w "
+    contacts: ["10.0.0.5"]
+    files: {}
+    runs: [ldappasswd]

@@ -1,0 +1,156 @@
+# MAGI stack (project `magi`): two docker socket proxies + magi-core + magi-web + the pi runner and its proxy.
+# Three networks. `magi`: magi-core and magi-web, their egress and the host agent. `magi-runners`, without a route out:
+# the runner, magi-core's hubs and the runner's proxy. `magi-egress`: that proxy's own way out, for it alone.
+# Neither docker proxy is on any: the Docker API they serve is unauthenticated, so each listens on a unix socket alone,
+# in a volume mounted in that proxy and in its one consumer. Never mount either volume in another service.
+# Engagement containers are created on the host by the Exegol wrapper (host agent) — see docs/architecture.md.
+name: magi
+services:
+  # magi-core's socket proxy. The coordinator, its worker-MCP hubs and the runner drivers only exec into, copy a file
+  # into and inspect existing runner/pod containers: docker/docker-proxy/core.cfg allows exactly those endpoints
+  # (no container create/start/stop/delete, no networks/volumes/images, never the stack's own containers).
+  docker-proxy:
+    image: tecnativa/docker-socket-proxy:0.3@sha256:9e4b9e7517a6b660f2cc903a19b257b1852d5b3344794e3ea334ff00ae677ac2
+    container_name: magi-docker-proxy
+    restart: unless-stopped
+    command: ["haproxy", "-f", "/usr/local/etc/haproxy/magi-core.cfg"]
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./docker/docker-proxy/core.cfg:/usr/local/etc/haproxy/magi-core.cfg:ro
+      - core-docker-socket:/run/magi-docker          # rw: haproxy makes its socket there
+    environment:
+      LOG_LEVEL: warning
+    network_mode: none
+
+  # magi-web's socket proxy. The console inspects and execs into pods, runners and magi-core (terminals, pod reads,
+  # runner pages, runs started in magi-core), starts/stops pods and runners, restarts and updates runners and reads the
+  # process tables the stack guards check: docker/docker-proxy/web.cfg allows exactly those endpoints on those
+  # containers, by name only (never a container id; no create/delete/kill, no container list, no
+  # images/networks/volumes, never magi-web or either proxy). Pods are created and removed, and the stack's services
+  # listed, by the host agent.
+  docker-proxy-web:
+    image: tecnativa/docker-socket-proxy:0.3@sha256:9e4b9e7517a6b660f2cc903a19b257b1852d5b3344794e3ea334ff00ae677ac2
+    container_name: magi-docker-proxy-web
+    restart: unless-stopped
+    command: ["haproxy", "-f", "/usr/local/etc/haproxy/magi-web.cfg"]
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./docker/docker-proxy/web.cfg:/usr/local/etc/haproxy/magi-web.cfg:ro
+      - web-docker-socket:/run/magi-docker           # rw: haproxy makes its socket there
+    environment:
+      LOG_LEVEL: warning
+    network_mode: none
+
+  magi-core:
+    restart: unless-stopped
+    build: { context: ., dockerfile: docker/magi-core/Dockerfile }
+    container_name: magi-core
+    init: true
+    user: "${MAGI_UID:-1000}:${MAGI_GID:-1000}"     # files it writes under ./engagements belong to you, not root
+    depends_on: [docker-proxy]
+    volumes:
+      - ./harness.yaml:/magi/harness.yaml          # rw: roles/bindings are piloted live from the UI/CLI
+      - ./content:/magi/content:ro
+      - ./engagements:/magi/engagements
+      - core-docker-socket:/run/magi-docker:ro
+    environment:
+      HOME: /tmp
+      DOCKER_HOST: unix:///run/magi-docker/docker.sock
+      MAGI_HARNESS_YAML: /magi/harness.yaml
+      MAGI_HUB_BIND: 0.0.0.0        # hubs bind inside the container…
+      MAGI_HUB_ADVERTISE: magi-core   # …and runners reach them by service name on `magi-runners`
+      # the host's Exegol wrapper path (start.sh records it in .env), for the wrapper commands magi prints. magi-core's
+      # proxy cannot create containers: pods come from the host agent or the host CLI.
+      MAGI_EXEGOL_WRAPPER: ${MAGI_EXEGOL_WRAPPER:-}
+      MAGI_EXEGOL_IMAGE: ${MAGI_EXEGOL_IMAGE:-}               # the host's default pod image (.env; empty = free)
+      # a run's pod installs (an approved tool gate: Debian packages, a code audit's project venv) through the host agent,
+      # at the magi network gateway like magi-web: this token reaches /pod/install only, never MAGI_AGENT_TOKEN's endpoints
+      MAGI_AGENT_URL: ${MAGI_AGENT_URL:-}
+      MAGI_AGENT_INSTALL_TOKEN: ${MAGI_AGENT_INSTALL_TOKEN:-}
+      MAGI_REPO_DIR: ${PWD}             # host path of this checkout: the host agent reads an engagement by its host path
+      # the keys of the keyed sources `ext-dork` and `ext-leaks` (`exec/fetchers.py`): magi-core calls those APIs itself, so these
+      # go to this service alone, never to a runner, a pod or magi-web; with no search service's key set `ext-dork` never runs
+      MAGI_SERPAPI_KEY: ${MAGI_SERPAPI_KEY:-}
+      MAGI_SERPER_KEY: ${MAGI_SERPER_KEY:-}
+      MAGI_BRAVE_KEY: ${MAGI_BRAVE_KEY:-}
+      MAGI_GITHUB_TOKEN: ${MAGI_GITHUB_TOKEN:-}
+    networks: [magi, magi-runners]
+
+  magi-web:
+    restart: unless-stopped
+    image: magi-magi-core
+    pull_policy: never                                 # magi-core's build makes this image; a pull fails on a host that has none yet
+    container_name: magi-web
+    command: ["magi", "web", "--host", "0.0.0.0", "--port", "8781", "--root", "/magi/engagements"]
+    depends_on: [magi-core, docker-proxy-web]
+    user: "${MAGI_UID:-1000}:${MAGI_GID:-1000}"
+    volumes:
+      - ./harness.yaml:/magi/harness.yaml                # rw: roles/bindings are piloted live from the UI
+      - ./content:/magi/content:ro
+      - ./engagements:/magi/engagements
+      - web-docker-socket:/run/magi-docker:ro
+    environment:
+      HOME: /tmp
+      DOCKER_HOST: unix:///run/magi-docker/docker.sock
+      MAGI_WEB_TOKEN: ${MAGI_WEB_TOKEN:?set in .env}
+      MAGI_HARNESS_YAML: /magi/harness.yaml
+      MAGI_RUN_CONTAINER: magi-core       # runs and the planner's turns start inside magi-core (docker exec): a web rebuild
+                                          # kills none, and the hubs they open are magi-core's
+      MAGI_AGENT_URL: ${MAGI_AGENT_URL:-}  # host agent (`magi agent`): empty = http://<magi network gateway>:8790, where it binds
+      MAGI_AGENT_TOKEN: ${MAGI_AGENT_TOKEN:-}
+      MAGI_REPO_DIR: ${PWD}             # host path of this checkout, for the commands the UI prints and the host agent
+      MAGI_EXEGOL_WRAPPER: ${MAGI_EXEGOL_WRAPPER:-}           # host Exegol wrapper path (see magi-core)
+      MAGI_EXEGOL_IMAGE: ${MAGI_EXEGOL_IMAGE:-}               # the host's default pod image (see magi-core)
+    ports: ["127.0.0.1:8781:8781"]
+    networks: [magi]
+    healthcheck:                        # GET /healthz: unauthenticated, {"ok": true}
+      test: ["CMD", "curl", "-fsS", "-m", "3", "-o", "/dev/null", "http://127.0.0.1:8781/healthz"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  # The runner's way out: Squid, which tunnels to port 443 of a public host by name (docker/runner-proxy/squid.conf) and
+  # logs each connection to /var/log/squid/access.log. Its container is not named `magi-runner-*`: the docker proxies let
+  # their consumers into every container of that name.
+  runner-proxy:
+    restart: unless-stopped
+    build: ./docker/runner-proxy
+    container_name: magi-egress-proxy
+    environment:
+      MAGI_LOCAL_MODEL: ${MAGI_LOCAL_MODEL:-}         # host:port of a model server of your own network; empty: none
+    extra_hosts: ["host.docker.internal:host-gateway"]   # this machine, by a name
+    networks: [magi-runners, magi-egress]
+
+  runner-pi:
+    restart: unless-stopped
+    depends_on: [runner-proxy]
+    build:
+      context: ./docker/runner-pi
+      args:
+        PI_AUTH_EXTENSION: ${MAGI_PI_AUTH_EXTENSION:-0}   # 1: the image holds the Anthropic auth extension
+    container_name: magi-runner-pi
+    init: true
+    # each provider's API key, passed in from .env when it sets one: a key left unset stays out of the container, and
+    # a provider whose key is absent takes a login made in the runner (`pi`, then `/login <provider>`)
+    environment:
+      ANTHROPIC_API_KEY:
+      OPENAI_API_KEY:
+      MISTRAL_API_KEY:
+      OPENCODE_API_KEY:                               # OpenCode Go (provider opencode-go)
+      HTTPS_PROXY: http://runner-proxy:3128           # the only way out; a program that ignores it has no route
+      HTTP_PROXY: http://runner-proxy:3128            # the same way for a model server without TLS (MAGI_LOCAL_MODEL)
+      NO_PROXY: magi-core
+    volumes:
+      - pi-home:/home/runner                          # ~/.pi/agent/auth.json: the logins made in the runner
+    networks: [magi-runners]
+
+networks:
+  magi: {}
+  magi-runners: { internal: true }
+  magi-egress: {}
+
+volumes:
+  pi-home: {}                         # magi_pi-home: the runner's logins (~/.pi/agent/auth.json)
+  core-docker-socket: {}              # docker-proxy's socket, for magi-core alone
+  web-docker-socket: {}               # docker-proxy-web's socket, for magi-web alone

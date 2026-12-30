@@ -1,0 +1,14 @@
+names: [start]
+syntax: dos
+options:
+  /affinity: {kind: setting}
+  /d: {kind: setting}
+  /node: {kind: setting}
+operands:
+  - {kind: text, matches: {re: "|.*\\s.*", dotall: true}}
+  - {kind: argv, where: here}
+examples:
+  - line: "start \"\" /b nc dbhost 80"
+    contacts: [dbhost]
+    files: {}
+    runs: [start, nc]

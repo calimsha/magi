@@ -1,0 +1,40 @@
+names: [medusa]
+options:
+  "-O": {kind: file, role: written}
+  "-H": {kind: file, role: list}
+  "-C": {kind: credential}
+  "-u": {kind: credential}
+  "-M": {kind: setting}
+  "-P": {kind: setting}
+  "-T": {kind: setting}
+  "-U": {kind: setting}
+  "-e": {kind: setting}
+  "-g": {kind: setting}
+  "-h": {kind: host}
+  "-m": {kind: sent}
+  "-n": {kind: setting}
+  "-p": {kind: text}
+  "-r": {kind: setting}
+  "-t": {kind: setting}
+classes:
+  - burst
+  - {class: online-guesser, when: {given: ["-C", "-P"]}}
+examples:
+  - line: "medusa -h 10.0.0.1 -u evil.io -C evil.io -p evil.io -m evil.io -O evil.io -M ssh"
+    contacts: ["10.0.0.1"]
+    mentions: [evil.io]
+  - line: "medusa -H hosts.txt -u a -p b -M ssh"
+    contacts: []
+    files: {all: [hosts.txt]}
+    runs: [medusa]
+  - line: "medusa -h 10.0.0.1 -u admin -p x -M ssh"
+    contacts: ["10.0.0.1"]
+    files: {}
+    runs: [medusa]
+    classes: [burst]
+  - line: "medusa -h 10.0.0.1 -U users.txt -P words.txt -M ssh"
+    runs: [medusa]
+    classes: [burst, online-guesser]
+  - line: "medusa -h sshbox -u admin -p x -M ssh"
+    contacts: [sshbox]
+    runs: [medusa]

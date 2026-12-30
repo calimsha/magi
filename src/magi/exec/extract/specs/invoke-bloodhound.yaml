@@ -1,0 +1,47 @@
+names: [invoke-bloodhound]
+# SharpHound's cmdlet: the options of its row, as PowerShell spells them
+syntax: powershell
+common: cmdlet
+options:
+  "-domaincontroller": {kind: host, forms: [bare]}
+  "-computerfile": {kind: file, role: list}
+  "-ldapusername": {kind: credential, part: user}
+  "-ldappassword": {kind: credential}
+  "-localadminusername": {kind: credential, part: user}
+  "-localadminpassword": {kind: credential}
+  "-zippassword": {kind: credential}
+  # these read the controllers alone; every other, and none given, visits each computer of the domain
+  "-c": &method {kind: setting, matches: {re: "(?:dconly|group|trusts|acl|objectprops|container|gpolocalgroup|certservices)(?:,(?:dconly|group|trusts|acl|objectprops|container|gpolocalgroup|certservices))*", ignorecase: true}}
+  "-collectionmethods": *method
+  "-collectionmethod": *method
+  "-d": {kind: setting}
+  "-domain": {kind: setting}
+  "-f": {kind: text}
+  "-ldapfilter": {kind: text}
+  "-distinguishedname": {kind: text}
+  "-outputdirectory": {kind: file, role: written}
+  "-outputprefix": {kind: setting}
+  "-zipfilename": {kind: setting}
+  "-cachename": {kind: setting}
+  "-ldapport": {kind: setting}
+  "-ldapsslport": {kind: setting}
+  "-loopduration": {kind: setting}
+  "-loopinterval": {kind: setting}
+classes:
+  - {class: sweep, when: {none: ["-c", "-collectionmethods", "-collectionmethod", "-computerfile", "-help"]}}
+examples:
+  - line: "Invoke-BloodHound -CollectionMethod All"
+    classes: [sweep]
+  - line: "Invoke-BloodHound"
+    classes: [sweep]
+  - line: "Invoke-BloodHound -CollectionMethods DCOnly -DomainController dc01 -Domain evil.io"
+    contacts: [dc01, evil.io]
+    classes: []
+  - line: "Invoke-BloodHound -c Session -ComputerFile hosts.txt -LdapUsername evil.io -LdapPassword evil.io -ZipPassword evil.io -LdapFilter evil.io"
+    contacts: []
+    files: {all: [hosts.txt]}
+    mentions: [evil.io]
+    classes: []
+  - line: "Invoke-BloodHound -LocalAdminUsername evil.io -LocalAdminPassword evil.io -F evil.io -DistinguishedName evil.io -OutputDirectory evil.io"
+    contacts: []
+    mentions: [evil.io]

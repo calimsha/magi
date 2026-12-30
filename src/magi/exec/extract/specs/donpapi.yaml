@@ -1,0 +1,36 @@
+names: [donpapi]
+# `-t` holds targets and files of targets
+syntax: gnu
+options:
+  "-t": {kind: host, forms: [bare], repeat: true, role: list}
+  "--target": {kind: host, forms: [bare], repeat: true, role: list}
+  "--dc-ip": {kind: host, forms: [bare]}
+  "-u": {kind: credential, part: user}
+  "--username": {kind: credential, part: user}
+  "-p": {kind: credential}
+  "--password": {kind: credential}
+  "-H": {kind: credential, part: hash}
+  "--hashes": {kind: credential, part: hash}
+  "--aesKey": {kind: credential}
+  "-o": {kind: file, role: written}
+  "--output-directory": {kind: file, role: written}
+  "-d": {kind: setting}
+  "--domain": {kind: setting}
+  "-c": {kind: setting}
+  "--collectors": {kind: setting}
+  "-r": {kind: setting}
+  "--recover-file": {kind: setting}
+  "--threads": {kind: setting}
+  "--keep-collecting": {kind: setting}
+operands:
+  - {kind: text, repeat: true}
+examples:
+  - line: "donpapi collect -t dc01 ws02 -u evil.io --username evil.io -p evil.io --password evil.io -H evil.io --hashes evil.io --aesKey evil.io -o evil.io --output-directory evil.io --dc-ip 192.0.2.10"
+    contacts: [dc01, ws02, "192.0.2.10"]
+    mentions: [evil.io]
+  - line: "donpapi collect -t targets.txt"
+    contacts: []
+    files: {auto: [targets.txt]}
+    runs: [donpapi]
+  - line: "donpapi 5.1.0 is installed"
+    contacts: []

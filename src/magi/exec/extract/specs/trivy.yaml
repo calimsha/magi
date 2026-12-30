@@ -1,0 +1,60 @@
+names: [trivy]
+# `image`, `repo` and `k8s` reach a registry, a repository or a cluster; `--server` names a trivy server, the
+# `-repository` options the registry its databases are read from
+options:
+  "--server": {kind: url, forms: [bare]}
+  "--cache-backend": {kind: url}
+  "--checks-bundle-repository": {kind: url}
+  "--db-repository": {kind: url}
+  "--java-db-repository": {kind: url}
+  "--config": {kind: file, role: config}
+  "-c": {kind: file, role: config}
+  "--password": {kind: credential}
+  "--username": {kind: credential, part: user}
+  "--registry-token": {kind: credential}
+  "--token": {kind: credential}
+  "--custom-headers": {kind: sent}
+  "--output": {kind: file, role: written}
+  "-o": {kind: file, role: written}
+  "--cacert": {kind: setting}
+  "--cache-dir": {kind: setting}
+  "--format": {kind: setting}
+  "--ignore-policy": {kind: setting}
+  "--ignorefile": {kind: setting}
+  "--input": {kind: setting}
+  "--kubeconfig": {kind: setting}
+  "--scanners": {kind: setting}
+  "--severity": {kind: setting}
+  "--skip-dirs": {kind: setting}
+  "--skip-files": {kind: setting}
+  "--template": {kind: setting}
+  "--timeout": {kind: setting}
+  "-f": {kind: setting}
+  "-s": {kind: setting}
+  "-t": {kind: setting}
+operands:
+  - {kind: text}
+  # a registry before a `:port`
+  - {kind: url, forms: [remote], matches: {re: "[^/:]+:\\d+/.*"}}
+  # a registry or a repository is written with a path: a bare image name (`alpine:3.1`) is Docker Hub's
+  - {kind: url, repeat: true, matches: {re: ".*/.*"}}
+  - {kind: text, repeat: true}
+examples:
+  - line: "trivy image --server http://192.0.2.10:4954 --username evil.io --password evil.io --registry-token evil.io --token evil.io --custom-headers evil.io -o evil.io --output evil.io alpine:latest"
+    contacts: ["192.0.2.10"]
+    mentions: [evil.io]
+  - line: "trivy image --server scan01 alpine:3.18"
+    contacts: [scan01]
+  - line: "trivy image alpine:3.18"
+    contacts: []
+    mentions: []
+  - line: "trivy repo git.corp.test/acme/app"
+    contacts: [git.corp.test]
+  - line: "trivy image --cacert certs/ca.pem --db-repository db.corp.test/trivy-db reg01:5000/acme/app:1"
+    contacts: [db.corp.test, reg01]
+  - line: "trivy --config trivy.yaml image acme/app:v1"
+    contacts: []
+    files: {all: [trivy.yaml]}
+  - line: "trivy fs --scanners vuln --format json --output /workspace/recon/sca.json /workspace/app"
+    contacts: []
+    mentions: []

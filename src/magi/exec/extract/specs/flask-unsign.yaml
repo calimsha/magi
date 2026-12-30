@@ -1,0 +1,24 @@
+names: [flask-unsign]
+# `--server` is fetched for a cookie; `--cookie` and `--secret` are what it signs and with what
+options:
+  "--server": {kind: host}
+  "--proxy": {kind: host, forms: [bare]}
+  "-c": {kind: text}
+  "--cookie": {kind: text}
+  "-S": {kind: credential}
+  "--secret": {kind: credential}
+  "--user-agent": {kind: text}
+  "--salt": {kind: setting}
+  "-w": {kind: setting}
+  "--wordlist": {kind: setting}
+  "-t": {kind: setting}
+  "--threads": {kind: setting}
+  "--cookie-name": {kind: setting}
+operands:
+  - {kind: text, repeat: true}
+examples:
+  - line: "flask-unsign --sign -c evil.io --cookie evil.io -S evil.io --secret evil.io --user-agent evil.io --proxy 192.0.2.10:8080 --server http://192.0.2.11/"
+    contacts: ["192.0.2.10", "192.0.2.11"]
+    mentions: [evil.io]
+  - line: "flask-unsign 5.1.0 is installed"
+    contacts: []

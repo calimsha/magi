@@ -1,0 +1,21 @@
+names: [asrepcatcher]
+# ARP-spoofs the clients `-t` and `-tf` name (the whole subnet without them) and relays to the domain controller `-dc`
+options:
+  "-dc": {kind: host, forms: [bare]}
+  "-gw": {kind: host, forms: [bare]}
+  "-t": {kind: host, forms: [bare]}
+  "-tf": {kind: file, role: list}
+  "-outfile": {kind: file, role: written}
+  "-usersfile": {kind: file, role: written}
+  "-format": {kind: setting}
+  "-iface": {kind: setting}
+operands:
+  - {kind: setting}
+examples:
+  - line: "ASRepCatcher relay -dc dc01 -gw 192.0.2.1 -t 192.0.2.10 -outfile evil.io -usersfile evil.io"
+    contacts: ["192.0.2.1", "192.0.2.10", dc01]
+    mentions: [evil.io]
+  - line: "ASRepCatcher listen -tf targets.txt"
+    contacts: []
+    files: {all: [targets.txt]}
+    runs: [asrepcatcher]

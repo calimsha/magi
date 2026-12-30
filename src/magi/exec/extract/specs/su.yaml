@@ -1,0 +1,57 @@
+names: [su]
+syntax: gnu
+options: &options
+  "--command": {kind: line, where: here, shell: sh}
+  "--session-command": {kind: line, where: here, shell: sh}
+  "-c": {kind: line, where: here, shell: sh}
+  "--group": {kind: setting}
+  "--shell": {kind: setting}
+  "--supp-group": {kind: setting}
+  "--whitelist-environment": {kind: setting}
+  "-G": {kind: setting}
+  "-g": {kind: setting}
+  "-s": {kind: setting}
+  "-w": {kind: setting}
+  "--fast": null
+  "--login": null
+  "--no-pty": null
+  "--preserve-environment": null
+  "--pty": null
+  "-P": null
+  "-T": null
+  "-f": null
+  "-l": null
+  "-m": null
+  "-p": null
+# a login shell starts in the user's home
+variants:
+  - {names: ["-"], options: *options, classes: [elsewhere]}
+classes:
+  - shell-changer
+  - {class: elsewhere, when: {given: ["--login", "-l"]}}
+examples:
+  - line: "su - app -c 'rm -rf y'"
+    runs: [su]
+    classes: [shell-changer, deleter, elsewhere]
+  - line: "su app -c 'rm -rf /workspace/x/y'"
+    runs: [su]
+    classes: [shell-changer, deleter]
+  - line: "su - root"
+    runs: [su]
+    pane: changed
+  - line: "su -c \"$CMD\""
+    runs: [su]
+    pane: kept
+  - line: "su -c 'nc -zv dbhost 80' syn"
+    contacts: [dbhost]
+    files: {}
+    runs: [su]
+  - line: "su -c\"bash x\""
+    contacts: []
+    files: {shell: [x]}
+    runs: [su]
+    pane: kept
+  - line: "su -- root -c 'nc evilbox 80'"
+    contacts: [evilbox]
+    files: {}
+    runs: [su]

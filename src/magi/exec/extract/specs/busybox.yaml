@@ -1,0 +1,8 @@
+names: [busybox, toybox]
+operands:
+  - {kind: argv, where: here}
+examples:
+  - line: "busybox nc dbhost 80"
+    contacts: [dbhost]
+    files: {}
+    runs: [busybox, nc]

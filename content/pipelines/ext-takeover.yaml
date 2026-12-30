@@ -1,0 +1,51 @@
+name: ext-takeover
+description: >-
+  Look for names that another could take over, on every name of a seed: those under a domain, those the scope names, those
+  recorded for the addresses of a range. dnsx asks the pinned public resolvers, or the pod's own where a name is of the client's
+  inside network, for each name's address, with the chain of
+  CNAMEs that leads to it, and for its NS records, which stay in the run's artifact for a handler to read; nuclei's dns
+  templates, asking the same resolvers, name a CNAME whose target no longer exists and a name whose nameservers fail or
+  refuse. Where the chain leaves the domain the name was registered under, or the name is under a cloud's own, nuclei's takeover templates read
+  the start page of the name, on ports 80 and 443 where each answered the runs, at http_rps and following no redirect, for
+  the words by which a provider says that nothing is registered there. A host that refused every page or stands closed is
+  asked no page, and its DNS is read as the others' is. No template that sends a login of its own, or that cannot be
+  judged, runs. answers.tsv says of which names no resolver answered for the domain, with why. Results are observations of the names; the run claims nothing and registers nothing at a provider.
+words: the automated check for names open to a takeover
+stage: detection
+range: external
+contacts: target
+input: hostnames
+after: [ext-web, ext-tls, ext-auth-surface]
+rate: http_rps
+table: answers.tsv
+steps:
+  # `-a`: the answer for an address holds the whole chain of CNAMEs, that for a CNAME its first name alone
+  - run: dnsx -l {input} -a -cname -resp -r {resolvers} -rl {rate} -json -silent -o {out}/dnsx-cname.json
+  # each name's NS answers: they stay in the run's artifact, for a handler to read
+  - run: dnsx -l {input} -ns -resp -r {resolvers} -rl {rate} -json -silent -o {out}/dnsx-ns.json
+  # the names whose CNAMEs leave the name's own domain, what a provider may have let go, each by its lines of {answering}
+  - run: >-
+      jq -nr --rawfile zones {zones} '
+      ($zones / "\n" | map(select(. != "") / "\t" | {{(.[0]): .[1]}}) | add) as $zone | inputs | $zone[.host] as $own
+      | select(any(.cname[]? | rtrimstr("."); $own == "" or (. != $own and (endswith("." + $own) | not))))
+      | .host | "http://" + ., "https://" + .' {out}/dnsx-cname.json > {work}/leaving.txt
+  - run: grep -Fxf {work}/leaving.txt {answering} > {work}/offzone.txt || test $? = 1
+  # the scan's own copy of the pod's templates (`exec/pipelines.py`, "Logins"), removed as the job ends
+  - run: |-
+      trap 'setsid rm -rf {work}/templates' EXIT
+      from=$(nuclei -tl -tags none -duc -silent < /dev/null | sed -n 's/^Listing available .*nuclei templates for //p')
+      export NUCLEI_TEMPLATES_DIR={work}/templates
+      {{ cp -rH "$from" {work}/templates && python3 -I {sends_login} {work}/templates > {work}/logins.txt; }} 2> {work}/unread.txt ||
+      {{ cat {work}/unread.txt >&2; exit 1; }}
+  # by their directory and not by the tag alone: a template that takes over an account or an installation has the tag too,
+  # and one of those changes a site's settings
+  - run: |-
+      {{ nuclei -tl -t {work}/templates/http/takeovers -t {work}/templates/http/miscellaneous -tags takeover -etags {exclude_tags} -duc -silent &&
+         nuclei -tl -t {work}/templates/dns -tags takeover -etags {exclude_tags} -duc -silent
+      }} > {work}/picked.txt < /dev/null && xargs -rd '\n' rm -- < {work}/logins.txt
+  # nuclei reads its resolvers from a file alone, one on a line
+  - run: printf '%s\n' {resolvers} | tr , '\n' > {work}/resolvers.txt
+  - run: nuclei -l {input} -t {work}/templates/dns -tags takeover -etags {exclude_tags} -rl {rate} -nh -ni -duc -dr -r {work}/resolvers.txt -jsonl -silent -o {out}/nuclei-dns.jsonl
+  - run: test ! -s {work}/offzone.txt || nuclei -l {work}/offzone.txt -t {work}/templates/http/takeovers -t {work}/templates/http/miscellaneous -tags takeover -etags {exclude_tags} -rl {rate} -nh -ni -duc -dr -jsonl -silent -o {out}/nuclei-takeover.jsonl
+  # last, since nameservers that fail are what nuclei's dns templates look for: such a run has its matches, and then fails
+  - run: python3 -I {asks_dns} {resolvers} {rate} {zones} {exclude_re} {out}/dnsx-cname.json {out}/answers.tsv

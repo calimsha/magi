@@ -1,0 +1,45 @@
+names: [ip]
+by: flags
+options:
+  "-0": null
+  "-4": null
+  "-6": null
+  "-B": null
+  "-M": null
+  "-N": null
+  "-V": null
+  "-a": null
+  "-c": null
+  "-d": null
+  "-h": null
+  "-j": null
+  "-o": null
+  "-p": null
+  "-r": null
+  "-s": null
+  "-t": null
+  via: {kind: host}
+  peer: {kind: host}
+  remote: {kind: host}
+  # `ip route get` asks the kernel's table: no packet is sent
+  get: {kind: text, repeat: true}
+  ge: {kind: text, repeat: true}
+  g: {kind: text, repeat: true}
+examples:
+  - line: "ip -4 r g to 10.0.0.5"
+    contacts: []
+    mentions: ["10.0.0.5"]
+  - line: "ip route add 10.0.0.0/24 via 192.0.2.1"
+    contacts: ["10.0.0.0/24", "192.0.2.1"]
+  - line: "ip route ge 203.0.113.5"
+    contacts: []
+    mentions: ["203.0.113.5"]
+  - line: "ip route get 203.0.113.5"
+    contacts: []
+    mentions: ["203.0.113.5"]
+    files: {}
+    runs: [ip]
+  - line: "ip addr add fe80::5/64 dev eth0"
+    contacts: ["fe80::/64"]
+    files: {}
+    runs: [ip]

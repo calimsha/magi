@@ -1,0 +1,89 @@
+names: [rlwrap]
+options:
+  "--break-chars": {kind: setting}
+  "--command-name": {kind: setting}
+  "--extra-char-after-completion": {kind: setting}
+  "--file": {kind: setting}
+  "--filter": {kind: setting}
+  "--forget-matching": {kind: setting}
+  "--histsize": {kind: setting}
+  "--history-filename": {kind: file, role: written}
+  "--history-no-dupes": {kind: setting}
+  "--logfile": {kind: file, role: written}
+  "--multi-line-ext": {kind: setting}
+  "--only-cook": {kind: setting}
+  "--pre-given": {kind: setting}
+  "--quote-characters": {kind: setting}
+  "--set-term-name": {kind: setting}
+  "--substitute-prompt": {kind: setting}
+  "--wait-before-prompt": {kind: setting}
+  "--always-readline": {kind: setting, value: joined}
+  "--multi-line": {kind: setting, value: joined}
+  "--prompt-colour": {kind: setting, value: joined}
+  "-C": {kind: setting}
+  "-D": {kind: setting}
+  "-H": {kind: file, role: written}
+  "-M": {kind: setting}
+  "-O": {kind: setting}
+  "-P": {kind: setting}
+  "-S": {kind: setting}
+  "-b": {kind: setting}
+  "-e": {kind: setting}
+  "-f": {kind: setting}
+  "-g": {kind: setting}
+  "-l": {kind: file, role: written}
+  "-q": {kind: setting}
+  "-s": {kind: setting}
+  "-t": {kind: setting}
+  "-w": {kind: setting}
+  "-z": {kind: setting}
+  "-a": {kind: setting, value: joined}
+  "-m": {kind: setting, value: joined}
+  "-p": {kind: setting, value: joined}
+  "--ansi-colour-aware": null
+  "--case-insensitive": null
+  "--complete-filenames": null
+  "--mirror-arguments": null
+  "--no-children": null
+  "--no-warnings": null
+  "--one-shot": null
+  "--pass-sigint-as-sigterm": null
+  "--polling": null
+  "--remember": null
+  "--renice": null
+  "-A": null
+  "-I": null
+  "-N": null
+  "-R": null
+  "-U": null
+  "-W": null
+  "-c": null
+  "-i": null
+  "-n": null
+  "-o": null
+  "-r": null
+operands:
+  - {kind: argv, where: here}
+classes:
+  - shell-changer
+examples:
+  - line: "rlwrap -cAr nc -lvnp 4444"
+    contacts: []
+    files: {}
+    runs: [rlwrap, nc]
+    pane: remote
+  - line: "rlwrap -p nc dbhost 4444"
+    contacts: [dbhost]
+    files: {}
+    runs: [rlwrap, nc]
+  - line: "rlwrap --prompt-colour --history-no-dupes 2 --only-cook '^> ' -l pane.log nc dbhost 4444"
+    contacts: [dbhost]
+    files: {written: [pane.log]}
+    runs: [rlwrap, nc]
+  - line: "rlwrap -l evil.io --logfile evil.io -H evil.io --history-filename evil.io"
+    contacts: []
+    mentions: [evil.io]
+  - line: "rlwrap -D 2 nc dbhost 4444"
+    contacts: [dbhost]
+    files: {}
+    runs: [rlwrap, nc]

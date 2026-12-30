@@ -1,0 +1,23 @@
+names: [torsocks]
+options:
+  "--address": {kind: host}
+  "--pass": {kind: setting}
+  "--port": {kind: setting}
+  "--user": {kind: setting}
+  "-P": {kind: setting}
+  "-a": {kind: host}
+  "-p": {kind: setting}
+  "-u": {kind: setting}
+  "--debug": null
+  "--isolate": null
+  "--quiet": null
+  "-d": null
+  "-i": null
+  "-q": null
+operands:
+  - {kind: argv, where: here}
+examples:
+  - line: "torsocks"
+    contacts: []
+    files: {}
+    runs: [torsocks]

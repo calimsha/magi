@@ -1,0 +1,56 @@
+names: [certipy, certipy-ad]
+# `-target` is the machine of the certificate authority, for `relay` with its scheme. The names a certificate is asked or
+# forged for (`-upn`, `-dns`, `-subject`) are sent; the domain after the `@` of the user is where it looks a controller up
+syntax: words
+prefixes: true
+options:
+  "-target": {kind: host, forms: [bare]}
+  "-target-ip": {kind: host, forms: [bare]}
+  "-dc-ip": {kind: host, forms: [bare]}
+  "-dc-host": {kind: host, forms: [bare]}
+  "-ns": {kind: host, forms: [bare]}
+  "-neo4j-host": {kind: host, forms: [bare]}
+  "-u": {kind: setting}
+  "-username": {kind: setting}
+  "-user": {kind: text}
+  "-p": {kind: credential}
+  "-password": {kind: credential}
+  "-pass": {kind: credential}
+  "-hashes": {kind: credential, part: hash}
+  "-aes": {kind: credential}
+  "-pfx": {kind: setting}
+  "-pfx-password": {kind: credential}
+  "-ca": {kind: setting}
+  "-ca-pfx": {kind: setting}
+  "-ca-password": {kind: credential}
+  "-upn": {kind: text}
+  "-dns": {kind: text}
+  "-subject": {kind: text}
+  "-out": {kind: file, role: written}
+  "-output": {kind: file, role: written}
+operands:
+  - {kind: text, repeat: true}
+examples:
+  - line: "certipy find -u admin -p pw -dc-ip $(cat /workspace/fl-dc.txt)"
+    contacts: []
+    files: {all: [/workspace/fl-dc.txt]}
+    runs: [certipy, cat]
+  - line: "certipy find -u a@in.test -p \"$(cat pw.txt)\" -dc-ip 203.0.113.9"
+    contacts: ["203.0.113.9"]
+    files: {}
+    runs: [certipy, cat]
+  - line: "certipy req -username a@corp.io -p evil.io -password evil.io -hashes evil.io -aes evil.io -target ca01 -target-ip ca02 -dc-host dc01 -ns dc02 -ca CORP-CA -upn evil.io -dns evil.io -subject evil.io -pfx-password evil.io -out evil.io"
+    contacts: [ca01, ca02, dc01, dc02]
+    mentions: [evil.io]
+  - line: "certipy relay -target rpc://ca01 -ca CORP-CA"
+    contacts: [ca01]
+  - line: "certipy account create -u u -p x -user evil.io -pass evil.io -dc-ip 192.0.2.10"
+    contacts: ["192.0.2.10"]
+    mentions: [evil.io]
+  - line: "certipy forge -ca-pfx ca.pfx -ca-password evil.io -upn a -output evil.io"
+    contacts: []
+    mentions: [evil.io]
+  - line: "certipy parse -neo4j-host neo01 registry.txt"
+    contacts: [neo01]
+  - line: "certipy 5.1.0 is recent"
+    contacts: []

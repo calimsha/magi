@@ -1,0 +1,62 @@
+names: [tlsx]
+syntax: words
+options:
+  "-host": {kind: host, forms: [bare]}
+  "-u": {kind: host, forms: [bare]}
+  "-l": {kind: file, role: list}
+  "-list": {kind: file, role: list}
+  "-resolvers": {kind: host, forms: [bare]}
+  "-r": {kind: host, forms: [bare]}
+  "-proxy": {kind: host}
+  "-config": {kind: file, role: config}
+  "-ob": {kind: file, role: executed}
+  "-openssl-binary": {kind: file, role: executed}
+  "-sni": {kind: text}
+  "-o": {kind: file, role: written}
+  "-output": {kind: file, role: written}
+  "-p": {kind: setting}
+  "-port": {kind: setting}
+  "-sm": {kind: setting}
+  "-scan-mode": {kind: setting}
+  "-iv": {kind: setting}
+  "-ip-version": {kind: setting}
+  "-c": {kind: setting}
+  "-concurrency": {kind: setting}
+  "-delay": {kind: setting}
+  "-hash": {kind: setting}
+  "-max-version": {kind: setting}
+  "-min-version": {kind: setting}
+  "-retry": {kind: setting}
+  "-timeout": {kind: setting}
+operands:
+  - {kind: text, repeat: true}
+stdin: list
+# the certificate and the handshake of the hosts it names
+looks:
+  form: "tlsx -u <host>:<port>"
+  options: ["-c", "-concurrency", "-delay", "-iv", "-ip-version", "-max-version", "-min-version", "-o", "-output",
+            "-retry", "-sm", "-scan-mode", "-sni", "-timeout", "-cert", "-certificate", "-cipher", "-cn",
+            "-ex", "-expired", "-hash", "-j", "-json", "-jarm", "-ja3", "-mm", "-mismatched", "-nc",
+            "-no-color", "-ro", "-resp-only", "-san", "-serial", "-silent", "-so", "-ss", "-self-signed",
+            "-tc", "-tls-chain", "-tv", "-tls-version", "-un", "-untrusted", "-v", "-verbose", "-ve",
+            "-version-enum", "-wc", "-wildcard-cert"]
+  values:
+    "-host": {re: "[\\w.:,/\\[\\]-]+"}
+    "-u": {re: "[\\w.:,/\\[\\]-]+"}
+    "-p": {re: "[\\d,-]+"}
+    "-port": {re: "[\\d,-]+"}
+examples:
+  - line: "tlsx -u db01,192.0.2.10 -sni evil.io -o evil.io -output evil.io -p 443"
+    contacts: [db01, "192.0.2.10"]
+    mentions: [evil.io]
+  - line: "tlsx -host api01 -resolvers 192.0.2.53"
+    contacts: [api01, "192.0.2.53"]
+  - line: "tlsx -u api01:8443 -proxy socks5://proxybox:1080 -ob ./openssl"
+    contacts: [api01, proxybox]
+    files: {exec: [./openssl]}
+  - line: "tlsx -l hosts.txt"
+    contacts: []
+    files: {all: [hosts.txt]}
+    runs: [tlsx]
+  - line: "tlsx 5.1.0 is installed"
+    contacts: []

@@ -1,0 +1,39 @@
+name: ext-default-login
+description: >-
+  Vendor default-credential check of the web products the census recognised: each web endpoint that ext-detect recorded as
+  one of a product whose default login may be tried is sent the default logins of its own product, by nuclei's default-login
+  templates, and of no other, once, with no retry, at login_rps, never by an intrusive, dos, fuzz, bruteforce, rce or sqli
+  template and never at a custom application's login. On a client's and a program's target one account name is tried twice at
+  most at one service, whatever name it is listed under, and a template that would try it more is left out; a lab's and the
+  operator's own have no such bound. A template whose logins cannot be counted is left out everywhere. It tries a credential, so it runs only where the engagement's default_credentials policy is gated, once the operator approved the
+  seed's gate, and an approval covers one run. A result is an observation; a handler proves and records the finding.
+words: the automated check of web products for default logins
+stage: detection
+range: any
+contacts: target
+depth: testing
+input: products
+after: [ext-detect]
+needs: [ext-detect]
+rate: login_rps
+gate: default_credentials
+steps:
+  # the templates of the products of each group of endpoints, as they were read (`exec/pipelines.py`, "Default logins"). The
+  # start recorded every endpoint as tried: what no scan of the run begins is given back at its end, so that it can be asked again
+  - run: |-
+      cp {asked} {out}/default-logins.json &&
+      nuclei -tl -type http -tags default-login -etags {exclude_tags} -duc -silent < /dev/null > {work}/logins.may &&
+      from=$(sed -n 's/^Listing available .*nuclei templates for //p' {work}/logins.may) &&
+      python3 -I {sends_login} tries "$from" {work}/logins.may {groups} {services} {logins} {logins_each} {work}/untried.txt {work}/tries > {work}/tries.tsv 2> {work}/unread.txt ||
+      {{ cat {work}/unread.txt >&2; exit 1; }}
+  # one scan for the endpoints of the same templates, and one more for the templates that send a name of their own
+  # (`exec/pipelines.py`, "Name"). What a scan tries is told before it starts, however the run ends. A scan that fails does
+  # not stop the next one, and fails the run once every one was made
+  - run: |-
+      failed=0
+      while IFS="$(printf '\t')" read -r kind from own list told; do
+        if test "$own" = named; then set -- -H Accept-Language:en{tester}; else set --; fi
+        cat "$told" >> {out}/default-logins.json &&
+        NUCLEI_TEMPLATES_DIR="$from" nuclei -l "$list" -t "$from" "$@" -type "$kind" -tags default-login -etags {exclude_tags} -rl {rate} -retries 0 -nh -ni -duc -dr -jsonl -silent < /dev/null >> {out}/nuclei-login.jsonl || failed=1
+      done < {work}/tries.tsv || failed=1
+      test "$failed" = 0

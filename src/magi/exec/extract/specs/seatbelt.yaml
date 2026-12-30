@@ -1,0 +1,15 @@
+names: [seatbelt]
+# its options are read in any case
+syntax: powershell
+options:
+  "-computername": {kind: host, forms: [bare]}
+  "-username": {kind: credential, part: user}
+  "-password": {kind: credential}
+  "-group": {kind: setting}
+  "-outputfile": {kind: file, role: written}
+examples:
+  - line: "Seatbelt.exe -Group=remote -ComputerName=ws01"
+    contacts: [ws01]
+  - line: "Seatbelt.exe -group=remote -computername=ws01 -username=evil.io -password=evil.io -outputfile=evil.io"
+    contacts: [ws01]
+    mentions: [evil.io]

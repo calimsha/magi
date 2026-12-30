@@ -1,0 +1,27 @@
+names: [start-bitstransfer]
+# `-Source` is what is fetched, or a file of this machine that is uploaded to `-Destination`
+syntax: powershell
+common: cmdlet
+options:
+  "-source": {kind: url}
+  "-destination": {kind: file, role: written}
+  "-proxylist": {kind: url}
+  "-authentication": {kind: setting}
+  "-credential": {kind: setting}
+  "-customheaders": {kind: setting}
+  "-description": {kind: setting}
+  "-displayname": {kind: setting}
+  "-priority": {kind: setting}
+  "-proxyauthentication": {kind: setting}
+  "-proxybypass": {kind: setting}
+  "-proxycredential": {kind: setting}
+  "-proxyusage": {kind: setting}
+  "-transfertype": {kind: setting}
+operands:
+  - {kind: url}
+examples:
+  - line: "Start-BitsTransfer -Source http://app.corp.test/t.exe -Destination evil.io"
+    contacts: [app.corp.test]
+    mentions: [evil.io]
+  - line: "Start-BitsTransfer loot"
+    contacts: []

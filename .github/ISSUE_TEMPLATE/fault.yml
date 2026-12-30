@@ -1,0 +1,60 @@
+name: A fault
+description: MAGI does something else than its documents say, or stops where it should go on.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This page is public.** Leave out everything of a client's: names, addresses, findings, credentials, and logs or
+        pictures that show them. Show the fault on an engagement made up for it, with addresses such as `192.0.2.10` and
+        names such as `app.example.com`.
+
+        **A weakness of MAGI's own security does not belong here**, for example a command that reached a host outside the
+        scope, or a secret shown where it should not be. Report it in private: the repository's **Security** tab, then
+        **Report a vulnerability**. `SECURITY.md` says what counts as one.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: What `git rev-parse --short HEAD` prints in the checkout, and whether files of it were changed.
+    validations:
+      required: true
+  - type: input
+    id: machine
+    attributes:
+      label: Machine
+      description: The Linux distribution, the versions of Docker and of the Exegol wrapper, and the pod's image, where they matter.
+  - type: input
+    id: engagement
+    attributes:
+      label: Kind of engagement
+      description: The kind of work, the target owner and the mode, for example "flag hunt, lab, ctf". Leave it empty if no engagement is involved.
+  - type: textarea
+    id: run
+    attributes:
+      label: What was run
+      description: The command, or the page and the button. Then the steps from a new engagement to the fault, if you know them.
+    validations:
+      required: true
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened
+      description: The message word for word, and the lines of the log around it. Read them for a client's data before you paste them.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+      description: And the sentence of the documents that says so, if there is one.
+    validations:
+      required: true
+  - type: checkboxes
+    id: clean
+    attributes:
+      label: Before you send it
+      options:
+        - label: Nothing in this report, its logs and its pictures is a client's or names one.
+          required: true
+        - label: This is not a weakness of MAGI's own security. `SECURITY.md` names the private way for those.
+          required: true

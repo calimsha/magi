@@ -1,0 +1,12 @@
+names: [exec]
+options:
+  "-a": {kind: setting}
+  "-c": null
+  "-l": null
+operands:
+  - {kind: argv, where: here}
+examples:
+  - line: "exec -a name nc -zv dbhost 80"
+    contacts: [dbhost]
+    files: {}
+    runs: [exec, nc]

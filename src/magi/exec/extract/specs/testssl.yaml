@@ -1,0 +1,72 @@
+names: [testssl, testssl.sh]
+options:
+  "-t": {kind: setting}
+  "--starttls": {kind: setting}
+  "--xmpphost": {kind: text}
+  "--mx": {kind: host}
+  # an address, or a word that names none (`--proxy auto`, `--ip one`); a proxy is given with its port
+  "--proxy": {kind: url, host: {re: "\\A((?:https?://)?[^\\s/]+:\\d+)"}}
+  "--ip": {kind: url}
+  "--mode": {kind: setting}
+  "--warnings": {kind: setting}
+  "--socket-timeout": {kind: setting}
+  "--openssl-timeout": {kind: setting}
+  "-x": {kind: setting}
+  "--single-cipher": {kind: setting}
+  "--openssl": {kind: file, role: executed}
+  "-n": {kind: setting}
+  "--nodns": {kind: setting}
+  "--user-agent": {kind: text}
+  "--add-ca": {kind: file, role: data}
+  "--mtls": {kind: file, role: data}
+  "--basicauth": {kind: setting}
+  "--reqheader": {kind: sent}
+  "--mapping": {kind: setting}
+  "--color": {kind: setting}
+  "--debug": {kind: setting}
+  "--severity": {kind: setting}
+  "--outprefix": {kind: setting}
+  "--csvfile": {kind: file, role: written}
+  "--htmlfile": {kind: file, role: written}
+  "--jsonfile": {kind: file, role: written}
+  "--jsonfile-pretty": {kind: file, role: written}
+  "--logfile": {kind: file, role: written}
+  "-oA": {kind: file, role: written}
+  "-oC": {kind: file, role: written}
+  "-oH": {kind: file, role: written}
+  "-oJ": {kind: file, role: written}
+  "-oL": {kind: file, role: written}
+  "-oj": {kind: file, role: written}
+  "-oa": {kind: file, role: written}
+  "--outfile": {kind: file, role: written}
+  "--outFile": {kind: file, role: written}
+  "--file": {kind: file, role: list}
+  "-iL": {kind: file, role: list}
+operands:
+  - {kind: url, forms: [bare], matches: {re: ".*://.*|[^:]+/.*"}}
+  - {kind: host, forms: [bare, remote]}
+examples:
+  - line: "bash /opt/tools/testssl.sh/testssl.sh web01"
+    contacts: [web01]
+    files: {shell: [/opt/tools/testssl.sh/testssl.sh]}
+  - line: "testssl --csvfile evil.io --htmlfile evil.io --jsonfile evil.io --jsonfile-pretty evil.io --logfile evil.io -oA evil.io -oC evil.io -oH evil.io -oJ evil.io -oL evil.io -oj evil.io -oa evil.io --outfile evil.io --outFile evil.io --xmpphost evil.io --user-agent evil.io --reqheader 'Origin: evil.io' https://app.target.test/"
+    contacts: [app.target.test]
+    mentions: [evil.io]
+  - line: "testssl.sh -t smtp --color 0 --ip one --warnings batch mail01:25"
+    contacts: [mail01]
+    files: {}
+  - line: "testssl.sh --openssl=./openssl --proxy 192.0.2.10:3128 -U web01"
+    contacts: ["192.0.2.10", web01]
+    files: {exec: [./openssl]}
+  - line: "testssl --proxy=proxybox:3128 web01/x"
+    contacts: [proxybox, web01]
+  - line: "testssl --proxy auto web01"
+    contacts: [web01]
+  - line: "testssl --jsonfile recon/testssl.json "
+    contacts: []
+    files: {written: [recon/testssl.json]}
+    runs: [testssl]
+  - line: "testssl:443 TLS1=low offered|testssl"
+    contacts: []
+    files: {}
+    runs: ["testssl:443", testssl]

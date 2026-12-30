@@ -1,0 +1,40 @@
+names: [jsluice]
+syntax: gnu
+# `jsluice <mode> file…`: it fetches a word that opens with http, with the headers of `-H` and `-C`, and reads any other as
+# a file; with none it reads such words from its standard input. `-R` is joined to the paths it prints and asked for nothing
+options:
+  "--concurrency": {kind: setting}
+  "--cookie": {kind: sent}
+  "--header": {kind: sent}
+  "--patterns": {kind: file, role: data}
+  "--placeholder": {kind: setting}
+  "--query": {kind: setting}
+  "--resolve-paths": {kind: text}
+  "-C": {kind: sent}
+  "-H": {kind: sent}
+  "-P": {kind: setting}
+  "-R": {kind: text}
+  "-c": {kind: setting}
+  "-p": {kind: file, role: data}
+  "-q": {kind: setting}
+operands:
+  - {kind: setting}
+  - {kind: url, matches: {re: "https?://.*"}}
+  - {kind: file, role: data, repeat: true}
+stdin: list
+examples:
+  - line: "jsluice urls -P MAGIEXPR -c 2 scripts/app.js"
+    contacts: []
+    mentions: []
+    runs: [jsluice]
+  - line: "jsluice secrets -p patterns.json scripts/app.js http://192.0.2.10/app.js"
+    contacts: ["192.0.2.10"]
+    runs: [jsluice]
+  - line: "echo http://192.0.2.10/app.js | jsluice urls"
+    contacts: ["192.0.2.10"]
+  - line: "jsluice urls -C to=evil.io --cookie to=evil.io -H 'Origin: evil.io' --header 'Origin: evil.io' http://192.0.2.10/app.js"
+    contacts: ["192.0.2.10"]
+    mentions: [evil.io]
+  - line: "jsluice urls -R https://evil.io/ --resolve-paths https://evil.io/ scripts/app.js"
+    contacts: []
+    mentions: [evil.io]

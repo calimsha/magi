@@ -1,0 +1,81 @@
+# The steps every web port is held to: what a run lists and probes of its inputs, its virtual hosts where the map holds a
+# domain of the host, how it says "not found" and what it publishes about itself, then what each input carries and what it
+# answers to an account; and the names of each TLS port's certificate, which the port scan read.
+# A step with `run` is closed by the harness's run of that pipeline on the port; when the run failed or could not start,
+# or a line of `vhosts.tsv` is `differs`, the step stays open for a worker's answer.
+- id: inputs-listed
+  title: The inputs of the web port listed
+  phase: recon
+  per: port
+  when: {web: true}
+  closes: {fact: inputs-listed, shape: count}
+  run: app-inputs
+  do: List the port's inputs (paths and parameter names) by one crawl and one content discovery list, save them in a file under `evidence/`, and answer how many you listed.
+  ref: input-tables
+
+- id: inputs-probed
+  title: The inputs of the web port probed with one value a class
+  phase: recon
+  per: port
+  when: {web: true}
+  closes: {fact: inputs-probed, shape: count}
+  run: app-react
+  do: Send each listed input one value a class that reads and changes nothing, save which answers differ from the baseline, and answer how many you sent, 0 where the scan policy refuses it.
+  ref: input-tables
+
+- id: vhosts
+  title: The virtual hosts of the web port
+  phase: recon
+  per: port
+  when: {web: true, has: hostname}
+  closes: {fact: vhosts, shape: names}
+  run: app-vhosts
+  do: Read the `differs` lines of `vhosts.tsv`, or look yourself where no run did; record each name that is a site of its own as a hostname (`record_map`); answer those names, the empty list for none.
+  ref: attack-surface-mapping
+
+- id: tls-names
+  title: The names the TLS port's certificate holds
+  phase: recon
+  per: port
+  when: {tls: true}
+  closes: {record: certificate}
+  do: No scan read the certificate. Read it with `tlsx -json` into a file under `recon/`, whose ingest puts its names on the map; where the port shows none, say the step does not apply.
+  ref: attack-surface-mapping
+  needs: [tool:tlsx]
+
+- id: not-found
+  title: How the web port answers for a page that does not exist
+  phase: recon
+  per: port
+  when: {web: true}
+  closes: {fact: not-found, shape: text}
+  run: app-inputs
+  do: Request a path that does not exist and answer how the port says so, its status and what its page shows, as the baseline every later "not found" is read against.
+  ref: discovery-fingerprinting
+
+- id: self-published
+  title: What the web application publishes about itself
+  phase: recon
+  per: port
+  when: {web: true}
+  closes: {fact: self-published, shape: names}
+  do: Read the inputs table's robots and script lines, the page comments and each `leaked secret` fact, fetch the source map a script names, record the product, and answer the paths and names they give.
+  ref: metafiles-content
+
+- id: inputs
+  title: What each input of the web port carries, and the reactions to judge
+  phase: foothold
+  per: port
+  when: {web: true}
+  closes: {fact: inputs, shape: one-of, values: [all, partial, blocked]}
+  do: Mark what each input carries; record a lead a kind and signal, an echo and `client-side` too, even beside a finding; ask `known endpoints` no run sent. Then `advanced`, or `all`, `partial`, `blocked`.
+  ref: input-tables
+
+- id: as-account
+  title: The inputs asked again as this account
+  phase: foothold
+  per: credential
+  when: {web: true}
+  closes: {fact: as-account, shape: names}
+  do: Log in as this account, start `app-inputs-as`, then `app-access` and `app-react-as`; answer each place `access.tsv` makes a lead, read by who should not or one account's change, else the empty list.
+  ref: input-tables

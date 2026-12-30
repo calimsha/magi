@@ -1,0 +1,25 @@
+names: [dig]
+by: flags
+options:
+  "-4": null
+  "-6": null
+  "-h": null
+  "-m": null
+  "-r": null
+  "-u": null
+  "-v": null
+  "-q": {kind: host}
+  "-x": {kind: host}
+  "-f": {kind: file, role: list}
+operands:
+  - {kind: text, host: {re: "\\A@(.+)"}, repeat: true}
+examples:
+  - line: "dig @ns1.evil.top x.htb"
+    contacts: [ns1.evil.top]
+    files: {}
+    runs: [dig]
+  - line: "dig @\"10.10.0.2\"50 acme.test"
+    contacts: ["10.10.0.250"]
+    mentions: ["10.10.0.2"]
+    files: {}
+    runs: [dig]

@@ -1,0 +1,129 @@
+names: [nmap]
+by: flags
+options:
+  "-s": {kind: setting}
+  "-4": null
+  "-6": null
+  "-A": null
+  "-F": null
+  "-O": null
+  "-R": null
+  "-V": null
+  "-d": null
+  "-f": null
+  "-h": null
+  "-n": null
+  "-r": null
+  "-v": null
+  "-b": {kind: host}
+  "--adler32": null
+  "--allports": null
+  "--append-output": null
+  "--badsum": null
+  "--defeat-icmp-ratelimit": null
+  "--defeat-rst-ratelimit": null
+  "--deprecated-xml-osclass": null
+  "--disable-arp-ping": null
+  "--discovery-ignore-rst": null
+  "--ff": null
+  "--fuzzy": null
+  "--iflist": null
+  "--log-errors": null
+  "--no-stylesheet": null
+  "--nogcc": null
+  "--noninteractive": null
+  "--open": null
+  "--osscan-guess": null
+  "--osscan-limit": null
+  "--packet-trace": null
+  "--privileged": null
+  "--randomize-hosts": null
+  "--reason": null
+  "--release-memory": null
+  "--resolve-all": null
+  "--rh": null
+  "--script-trace": null
+  "--script-updatedb": null
+  "--send-eth": null
+  "--send-ip": null
+  "--system-dns": null
+  "--thc": null
+  "--traceroute": null
+  "--unique": null
+  "--unprivileged": null
+  "--verbose": null
+  "--version-all": null
+  "--version-light": null
+  "--version-trace": null
+  "--vv": null
+  "--webxml": null
+  "-oN": {kind: file, role: written}
+  "-oX": {kind: file, role: written}
+  "-oS": {kind: file, role: written}
+  "-oG": {kind: file, role: written}
+  "-oA": {kind: file, role: written}
+  "-oM": {kind: file, role: written}
+  "-oH": {kind: file, role: written}
+  "-iL": {kind: file, role: list}
+  "-iR": {kind: random}
+  "-sI": {kind: host}
+  "--dns-servers": {kind: host}
+  "--proxies": {kind: host}
+  "--exclude": {kind: text}
+  "--excludefile": {kind: file, role: data}
+  "--resume": {kind: file, role: list}
+  "--script-args-file": {kind: file, role: config}
+  "--script": {kind: text, role: list}
+  "--script-args": {kind: setting}
+  "--data-string": {kind: sent}
+operands:
+  - {kind: host, forms: [bare], repeat: true}
+# the ports it names, their versions, five scripts that read what a service says to anyone, timing, output and name resolution
+looks:
+  form: "nmap -Pn -p <port> [-sV] [--script banner,ssl-cert] <host>"
+  needs: "-p"
+  options: ["-6", "-R", "-d", "-n", "-oA", "-oG", "-oN", "-oX", "-r", "-v", "--append-output", "--dns-servers",
+            "--exclude", "--exclude-ports", "--host-timeout", "--initial-rtt-timeout", "--max-hostgroup",
+            "--max-parallelism", "--max-rate", "--max-retries", "--max-rtt-timeout", "--max-scan-delay",
+            "--min-rtt-timeout", "--no-stylesheet", "--noninteractive", "--open", "--packet-trace",
+            "--privileged", "--reason", "--scan-delay", "--stats-every", "--system-dns", "--unprivileged",
+            "--version-all", "--version-intensity", "--version-light", "--version-trace"]
+  values:
+    "": {re: "\\w[\\w.-]*|[\\d*][\\d.,*-]*(?:/\\d+)?|[\\da-fA-F]*:[\\da-fA-F:]*(?:/\\d+)?"}
+    "-p": {re: "[\\w:,-]+"}
+    "-s": {re: "[STUV]+"}
+    "-P": {re: "n|E|[SAU][\\d,-]*"}
+    "-T": {re: "[0-5]"}
+    "--script": {re: "(?:(?:banner|ssl-cert|ssh2-enum-algos|rdp-ntlm-info|smb2-security-mode)(?:,(?!$)|$))+"}
+examples:
+  - line: "nmap -oN evil.io -oX evil.io -oS evil.io -oG evil.io -oA evil.io -oM evil.io -oH evil.io --data-string a=evil.io 198.51.100.7"
+    contacts: ["198.51.100.7"]
+    mentions: [evil.io]
+  # the hosts it leaves out
+  - line: "nmap -sn --dns-servers ns01,ns02 --exclude 198.51.100.9 --excludefile out.txt 198.51.100.0/28"
+    contacts: [ns01, ns02, "198.51.100.0/28"]
+    mentions: ["198.51.100.9"]
+    files: {}
+  - line: "nmap --proxies http://proxybox:3128 --script-args-file args.txt web01"
+    contacts: [proxybox, web01]
+    files: {all: [args.txt]}
+  - line: "nmap --verbose -iR 100"
+    contacts: []
+    files: {}
+    runs: [nmap]
+  - line: "nmap -sn 198.51.100.0/28"
+    contacts: ["198.51.100.0/28"]
+    files: {}
+    runs: [nmap]
+  - line: "nmap --script ./x.nse 198.51.100.7"
+    contacts: ["198.51.100.7"]
+    files: {auto: [./x.nse]}
+    runs: [nmap]
+  - line: "nmap --script default,vuln 198.51.100.7"
+    contacts: ["198.51.100.7"]
+    files: {}
+    runs: [nmap]
+  - line: "nmap -iLx -sV"
+    contacts: []
+    files: {all: [x]}
+    runs: [nmap]

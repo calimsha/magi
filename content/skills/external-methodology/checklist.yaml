@@ -1,0 +1,238 @@
+# The census of a seed, a range, a wildcard or the hosts the scope names, worked by its inventory: one step per pipeline,
+# opened where the pipeline fits the seed, the scan policy lets it run and the operator asked for the source it calls, and run by
+# the harness, one of the stage `discovery` before the row's first scout, any other before the census's. What each waits for is
+# `after` in its pipeline's file.
+
+- id: ext-passive
+  title: The host names of the domain that public sources hold
+  phase: recon
+  per: seed
+  closes: {record: run}
+  run: ext-passive
+  do: The harness runs `ext-passive`; the step closes on that run, with or without a result, and no session starts or answers it.
+  ref: asm-inventory
+
+- id: int-sweep
+  title: The live addresses of the network found
+  phase: recon
+  per: seed
+  closes: {record: run}
+  run: int-sweep
+  do: The harness runs `int-sweep`; the step closes on that run, with or without a result, and no session starts or answers it.
+  ref: asm-inventory
+
+- id: ext-brute
+  title: The host names of the domain guessed from a list
+  phase: recon
+  per: seed
+  closes: {record: run}
+  run: ext-brute
+  do: The harness runs `ext-brute`; the step closes on that run, with or without a result, and no session starts or answers it.
+  ref: asm-inventory
+
+- id: ext-dork
+  title: A search engine asked for the pages it holds of the names
+  phase: recon
+  per: seed
+  closes: {record: run}
+  run: ext-dork
+  do: The harness runs `ext-dork`; the step closes on that run, with or without a result, and no session starts or answers it.
+  ref: asm-inventory
+
+- id: ext-leaks
+  title: Public code searched for the names, and the client's organizations for secrets
+  phase: recon
+  per: seed
+  closes: {record: run}
+  run: ext-leaks
+  do: The harness runs `ext-leaks`; the step closes on that run, with or without a result, and no session starts or answers it.
+  ref: asm-inventory
+
+- id: ext-resolve
+  title: The named hosts resolved
+  phase: recon
+  per: seed
+  closes: {record: run}
+  run: ext-resolve
+  do: The harness runs `ext-resolve`; the step closes on that run, with or without a result, and no session starts or answers it.
+  ref: asm-inventory
+
+- id: ext-archive
+  title: The web archives searched for the addresses they hold
+  phase: recon
+  per: seed
+  closes: {record: run}
+  run: ext-archive
+  do: The harness runs `ext-archive`; the step closes on that run, with or without a result, and no session starts or answers it.
+  ref: asm-inventory
+
+- id: ext-tenant
+  title: The Microsoft tenant of the domains asked for
+  phase: recon
+  per: seed
+  closes: {record: run}
+  run: ext-tenant
+  do: The harness runs `ext-tenant`; the step closes on that run, with or without a result, and no session starts or answers it.
+  ref: asm-inventory
+
+- id: ext-ports
+  title: The common ports of the resolved addresses scanned
+  phase: recon
+  per: seed
+  closes: {record: run}
+  run: ext-ports
+  do: The harness runs `ext-ports`; the step closes on that run, with or without a result, and no session starts or answers it.
+  ref: asm-inventory
+
+- id: int-ports
+  title: The common ports of the live addresses scanned, with their services
+  phase: recon
+  per: seed
+  closes: {record: run}
+  run: int-ports
+  do: The harness runs `int-ports`; the step closes on that run, with or without a result, and no session starts or answers it.
+  ref: asm-inventory
+
+- id: ext-web
+  title: The web endpoints probed
+  phase: recon
+  per: seed
+  closes: {record: run}
+  run: ext-web
+  do: The harness runs `ext-web`; the step closes on that run, with or without a result, and no session starts or answers it.
+  ref: asm-inventory
+
+- id: ext-tls
+  title: The TLS certificates read
+  phase: recon
+  per: seed
+  closes: {record: run}
+  run: ext-tls
+  do: The harness runs `ext-tls`; the step closes on that run, with or without a result, and no session starts or answers it.
+  ref: asm-inventory
+
+- id: ext-js
+  title: The scripts of the web endpoints read for endpoints and secrets
+  phase: recon
+  per: seed
+  closes: {record: run}
+  run: ext-js
+  do: The harness runs `ext-js`; the step closes on that run, with or without a result, and no session starts or answers it.
+  ref: asm-inventory
+
+- id: ext-mail
+  title: The mail records read, MX, SPF, DMARC and DKIM
+  phase: recon
+  per: seed
+  closes: {record: run}
+  run: ext-mail
+  do: The harness runs `ext-mail`; the step closes on that run, with or without a result, and no session starts or answers it.
+  ref: asm-inventory
+
+- id: ext-mail-probe
+  title: The mail servers' banners, commands and certificates read
+  phase: recon
+  per: seed
+  closes: {record: run}
+  run: ext-mail-probe
+  do: The harness runs `ext-mail-probe`; the step closes on that run, with or without a result, and no session starts or answers it.
+  ref: asm-inventory
+
+- id: ext-archive-check
+  title: The archived URLs asked whether they still answer
+  phase: recon
+  per: seed
+  closes: {record: run}
+  run: ext-archive-check
+  do: The harness runs `ext-archive-check`; the step closes on that run, with or without a result, and no session starts or answers it.
+  ref: asm-inventory
+
+- id: int-smb
+  title: SMB signing and versions read, and what is given without a login
+  phase: recon
+  per: seed
+  closes: {record: run}
+  run: int-smb
+  do: The harness runs `int-smb`; the step closes on that run, with or without a result, and no session starts or answers it.
+  ref: asm-inventory
+
+- id: int-ssh
+  title: The SSH services audited
+  phase: recon
+  per: seed
+  closes: {record: run}
+  run: int-ssh
+  do: The harness runs `int-ssh`; the step closes on that run, with or without a result, and no session starts or answers it.
+  ref: asm-inventory
+
+- id: int-ldap
+  title: The directory services asked for their domain, signing and anonymous reads
+  phase: recon
+  per: seed
+  closes: {record: run}
+  run: int-ldap
+  do: The harness runs `int-ldap`; the step closes on that run, with or without a result, and no session starts or answers it.
+  ref: asm-inventory
+
+- id: ext-auth-surface
+  title: The web endpoints asked for their sign-in documents and portals
+  phase: recon
+  per: seed
+  closes: {record: run}
+  run: ext-auth-surface
+  do: The harness runs `ext-auth-surface`; the step closes on that run, with or without a result, and no session starts or answers it.
+  ref: asm-inventory
+
+- id: ext-detect
+  title: The fingerprinted endpoints checked against the detection templates
+  phase: recon
+  per: seed
+  closes: {record: run}
+  run: ext-detect
+  do: The harness runs `ext-detect`; the step closes on that run, with or without a result, and no session starts or answers it.
+  ref: asm-inventory
+
+- id: ext-takeover
+  title: The names checked for one that another could take over
+  phase: recon
+  per: seed
+  closes: {record: run}
+  run: ext-takeover
+  do: The harness runs `ext-takeover`; the step closes on that run, with or without a result, and no session starts or answers it.
+  ref: asm-inventory
+
+- id: ext-exposed
+  title: The web endpoints asked for files that should not be served
+  phase: recon
+  per: seed
+  closes: {record: run}
+  run: ext-exposed
+  do: The harness runs `ext-exposed`; the step closes on that run, with or without a result, and no session starts or answers it.
+  ref: asm-inventory
+
+- id: int-detect
+  title: The open TCP services checked against the detection templates
+  phase: recon
+  per: seed
+  closes: {record: run}
+  run: int-detect
+  do: The harness runs `int-detect`; the step closes on that run, with or without a result, and no session starts or answers it.
+  ref: asm-inventory
+
+- id: ext-default-login
+  title: The default logins of the web products tried, on the operator's yes
+  phase: foothold
+  per: seed
+  closes: {record: run}
+  run: ext-default-login
+  do: The harness runs `ext-default-login` once the operator approves its gate; the step closes on that run, or on his denial, and no session starts or answers it.
+  ref: asm-inventory
+
+- id: int-default-login
+  title: The default logins of the network services tried, on the operator's yes
+  phase: foothold
+  per: seed
+  closes: {record: run}
+  run: int-default-login
+  do: The harness runs `int-default-login` once the operator approves its gate; the step closes on that run, or on his denial, and no session starts or answers it.
+  ref: asm-inventory

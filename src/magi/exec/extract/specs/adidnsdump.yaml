@@ -1,0 +1,20 @@
+names: [adidnsdump]
+options:
+  "-u": {kind: credential, part: user}
+  "--user": {kind: credential, part: user}
+  "-p": {kind: credential}
+  "--password": {kind: credential}
+  "--zone": {kind: setting}
+  "-dc-ip": {kind: host, forms: [bare]}
+  "-aesKey": {kind: credential}
+  "--sslprotocol": {kind: setting}
+  "--outfile": {kind: file, role: written}
+operands:
+  - {kind: host, forms: [bare]}
+examples:
+  - line: "adidnsdump -u evil.io -p x -aesKey evil.io --outfile evil.io dc02"
+    contacts: [dc02]
+    mentions: [evil.io]
+  - line: "adidnsdump -u evil.io --user evil.io -p evil.io --password evil.io dc01"
+    contacts: [dc01]
+    mentions: [evil.io]

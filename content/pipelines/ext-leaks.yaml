@@ -1,0 +1,25 @@
+name: ext-leaks
+runs: harness
+fetcher: github-code
+description: >-
+  Public GitHub for a domain seed or the names the scope lists, as the client authorized it: the organizations listed
+  in the engagement's roe.sources.github_orgs (refused when none is listed). magi-core searches GitHub code, with its
+  own token, for the domain, or those the listed names were registered under, then for the names, none of the client's
+  inside network among them, twenty searches in all; the hits are an artifact whose in-scope hostnames become inventory entries (source github, class unknown) with
+  a pointer to the hit. Then, in the pod and with no token, trufflehog scans each organization's public repositories
+  without verifying what it finds (verification tests a secret against its provider's API, an active use of a found
+  credential: only when roe.scan.verify_leaks is true): each match is recorded as a repository component flagged
+  leaked-secret-unverified (leaked-secret when verified), with a pointer and never the value, which stays in the
+  artifact. No host of the client is contacted, and no session waits for the scan, which may take an hour.
+words: the automated search of public code for leaks
+stage: discovery
+range: external
+contacts: third-party
+input: names
+after: [ext-passive]
+aside: true
+rate: dns_qps
+empty_ok: true
+steps:
+  - run: env -u GITHUB_TOKEN trufflehog github --org {org} {verify} --json --no-update >> {out}/trufflehog.json 2>> {work}/trufflehog.log
+    tolerate: true

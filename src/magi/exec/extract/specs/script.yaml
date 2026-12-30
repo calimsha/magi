@@ -1,0 +1,47 @@
+names: [script]
+syntax: gnu
+options:
+  "--command": {kind: line, where: here, shell: sh}
+  "-c": {kind: line, where: here, shell: sh}
+  "--echo": {kind: setting}
+  "--log-in": &written {kind: file, role: written}
+  "--log-io": *written
+  "--log-out": *written
+  "--log-timing": *written
+  "--logging-format": {kind: setting}
+  "--output-limit": {kind: setting}
+  "-B": *written
+  "-E": {kind: setting}
+  "-I": *written
+  "-O": *written
+  "-T": *written
+  "-m": {kind: setting}
+  "-o": {kind: setting}
+  "--append": null
+  "--flush": null
+  "--quiet": null
+  "--return": null
+  "-a": null
+  "-e": null
+  "-f": null
+  "-q": null
+operands:
+  - {kind: file, role: written}
+classes:
+  - shell-changer
+examples:
+  - line: "script -q -T out.tm -c 'nc -zv dbhost 80' out.log"
+    contacts: [dbhost]
+    files: {written: [out.tm, out.log]}
+    runs: [script]
+  - line: "script -O evil.io -I evil.io -B evil.io -T evil.io --log-out evil.io --log-in evil.io --log-io evil.io --log-timing evil.io -c id"
+    contacts: []
+    mentions: [evil.io]
+  - line: "script -c 'bash x'"
+    contacts: []
+    files: {shell: [x]}
+    runs: [script]
+  - line: "script \"-c\" 'nc evilbox 80'"
+    contacts: [evilbox]
+    files: {}
+    runs: [script]

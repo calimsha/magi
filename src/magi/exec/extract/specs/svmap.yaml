@@ -1,0 +1,33 @@
+names: [sipvicious_svmap, svmap]
+options:
+  "-p": {kind: setting}
+  "--port": {kind: setting}
+  "-P": {kind: setting}
+  "-x": {kind: setting}
+  "--externalip": {kind: setting}
+  "-b": {kind: setting}
+  "--bindingip": {kind: setting}
+  "-t": {kind: setting}
+  "--timeout": {kind: setting}
+  "-i": {kind: setting}
+  "--input": {kind: setting}
+  "-I": {kind: file, role: list}
+  "--inputtext": {kind: file, role: list}
+  "-m": {kind: setting}
+  "--method": {kind: setting}
+  "-e": {kind: setting}
+  "--extension": {kind: setting}
+  "--first": {kind: setting}
+  "--fromname": {kind: text}
+  "-s": {kind: setting}
+  "--save": {kind: setting}
+  "--resume": {kind: setting}
+  "--localport": {kind: setting}
+operands:
+  - {kind: host, forms: [bare], repeat: true}
+examples:
+  - line: "svmap --fromname evil.io pbx02"
+    contacts: [pbx02]
+    mentions: [evil.io]
+  - line: "sipvicious_svmap -p 5060 pbx01 192.0.2.0/24"
+    contacts: [pbx01, "192.0.2.0/24"]

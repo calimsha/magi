@@ -1,0 +1,27 @@
+names: [afl-cmin, afl-cmin.bash]
+options:
+  "-f": {kind: file, role: written}
+  "-o": {kind: file, role: written}
+  "-T": &value {kind: setting}
+  "-i": *value
+  "-m": *value
+  "-t": *value
+  "-A": null
+  "-C": null
+  "-O": null
+  "-Q": null
+  "-U": null
+  "-X": null
+  "-Y": null
+  "-e": null
+  "-h": null
+operands:
+  - {kind: argv, where: here}
+examples:
+  - line: "afl-cmin -e -T all -i seeds -o seeds_min -- ./nc evilbox 80"
+    contacts: [evilbox]
+    files: {exec: [./nc], written: [seeds_min]}
+    runs: [afl-cmin, nc]
+  - line: "afl-cmin -i seeds -o evil.io -f evil.io"
+    contacts: []
+    mentions: [evil.io]

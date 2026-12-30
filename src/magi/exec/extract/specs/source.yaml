@@ -1,0 +1,15 @@
+names: [source, "."]
+operands:
+  - {kind: file, role: run-shell}
+  - {kind: text, repeat: true}
+classes:
+  - in-shell
+examples:
+  - line: "source x.sh a b"
+    contacts: []
+    files: {shell: [x.sh]}
+    runs: [source]
+  - line: ". ./env.sh"
+    contacts: []
+    files: {shell: [./env.sh]}
+    runs: ["."]

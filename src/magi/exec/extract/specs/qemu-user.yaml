@@ -1,0 +1,49 @@
+names: [qemu-aarch64, qemu-aarch64_be, qemu-alpha, qemu-amd64, qemu-arm, qemu-arm64, qemu-armeb, qemu-armel,
+        qemu-armhf, qemu-hexagon, qemu-hppa, qemu-i386, qemu-loong64, qemu-loongarch64, qemu-m68k, qemu-microblaze,
+        qemu-microblazeel, qemu-mips, qemu-mips64, qemu-mips64el, qemu-mipsel, qemu-mipsn32, qemu-mipsn32el,
+        qemu-or1k, qemu-powerpc, qemu-ppc, qemu-ppc64, qemu-ppc64el, qemu-ppc64le, qemu-riscv32, qemu-riscv64,
+        qemu-s390x, qemu-sh4, qemu-sh4eb, qemu-sparc, qemu-sparc32plus, qemu-sparc64, qemu-x86_64, qemu-xtensa,
+        qemu-xtensaeb]
+# an option whole, with one dash or two, its value always the next word
+syntax: words
+options:
+  "-D": {kind: file, role: written}
+  "-0": &value {kind: setting}
+  "-B": *value
+  "-E": *value
+  "-L": *value
+  "-R": *value
+  "-U": *value
+  "-cpu": *value
+  "-d": *value
+  "-dfilter": *value
+  "-g": *value
+  "-p": *value
+  "-plugin": *value
+  "-r": *value
+  "-s": *value
+  "-seed": *value
+  "-t": *value
+  "-tb-size": *value
+  "-trace": *value
+  "-h": null
+  "-help": null
+  "-jitdump": null
+  "-one-insn-per-tb": null
+  "-perfmap": null
+  "-strace": null
+  "-version": null
+operands:
+  - {kind: argv, where: here}
+examples:
+  - line: "qemu-aarch64 -g 1234 -L /usr/aarch64-linux-gnu ./nc evilbox 80"
+    contacts: [evilbox]
+    files: {exec: [./nc]}
+    runs: [qemu-aarch64, nc]
+  - line: "qemu-mipsel -strace -D trace.log -L root root/bin/busybox nc evilbox 80"
+    contacts: [evilbox]
+    files: {exec: [root/bin/busybox], written: [trace.log]}
+    runs: [qemu-mipsel, busybox, nc]
+  - line: "qemu-arm -D evil.io"
+    contacts: []
+    mentions: [evil.io]

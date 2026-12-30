@@ -1,0 +1,43 @@
+names: [smtp-user-enum]
+# the SMTP server and its port; `-d`, `-f` and `-l` are names it writes into what it sends. The older script of the
+# name takes the server as `-t`, a file of them as `-T` and the domain as `-D`
+options:
+  "--user": {kind: credential, part: user}
+  "--file": {kind: file, role: data}
+  "-d": {kind: text}
+  "--domain": {kind: text}
+  "--from-mail": {kind: text}
+  "-l": {kind: text}
+  "--helo": {kind: text}
+  "--mode": {kind: setting}
+  "--timeout-init": {kind: setting}
+  "--timeout-enum": {kind: setting}
+  "--retry-init": {kind: setting}
+  "--retry-enum": {kind: setting}
+  "--reconnect": {kind: setting}
+  "-t": {kind: host, forms: [bare]}
+  "-T": {kind: file, role: list}
+  "-u": {kind: credential, part: user}
+  "-D": {kind: text}
+  "-f": {kind: text}
+  "-U": {kind: setting}
+  "-M": {kind: setting}
+  "-p": {kind: setting}
+  "-m": {kind: setting}
+operands:
+  - {kind: host, forms: [bare]}
+examples:
+  - line: "smtp-user-enum -m RCPT -w -u evil.io --user evil.io -d evil.io --domain evil.io --from-mail evil.io -l evil.io --helo evil.io mail01 25"
+    contacts: [mail01]
+    mentions: [evil.io]
+  - line: "smtp-user-enum --timeout-init 30 -U users.txt mail01 25"
+    contacts: [mail01]
+    files: {}
+    runs: [smtp-user-enum]
+  - line: "smtp-user-enum -M RCPT -U users.txt -u evil.io -D evil.io -f evil.io -t mail01"
+    contacts: [mail01]
+    mentions: [evil.io]
+  - line: "smtp-user-enum -M VRFY -u root -T hosts.txt"
+    contacts: []
+    files: {all: [hosts.txt]}
+    runs: [smtp-user-enum]

@@ -1,0 +1,59 @@
+names: [ncrack]
+options:
+  "-oA": {kind: file, role: written}
+  "-oG": {kind: file, role: written}
+  "-oH": {kind: file, role: written}
+  "-oM": {kind: file, role: written}
+  "-oN": {kind: file, role: written}
+  "-oS": {kind: file, role: written}
+  "-oX": {kind: file, role: written}
+  "--proxy": {kind: host}
+  "--save": {kind: file, role: written}
+  "-iL": {kind: file, role: list}
+  "-iN": {kind: text, role: list}
+  "-iX": {kind: text, role: list}
+  "--exclude": {kind: text}
+  "--pass": {kind: text}
+  "--user": {kind: text}
+  "-P": {kind: setting}
+  "-T": {kind: setting}
+  "-U": {kind: setting}
+  "-g": {kind: setting}
+  "-iR": {kind: setting}
+  "-m": {kind: setting}
+  "-p": {kind: setting}
+operands:
+  - {kind: host, forms: [bare, service], repeat: true}
+classes:
+  - burst
+  - {class: online-guesser, when: {given: ["-P"]}}
+examples:
+  - line: "ncrack --user evil.io --pass evil.io -oA evil.io -oG evil.io -oH evil.io -oM evil.io -oN evil.io -oS evil.io -oX evil.io --save evil.io 10.0.0.1"
+    contacts: ["10.0.0.1"]
+    mentions: [evil.io]
+  # the hosts it leaves out
+  - line: "ncrack --user admin --pass x --exclude 192.0.2.20 -p ssh 192.0.2.0/24"
+    contacts: ["192.0.2.0/24"]
+    mentions: ["192.0.2.20"]
+  - line: "ncrack --proxy socks4://proxybox:1080 -p ssh sshbox"
+    contacts: [proxybox, sshbox]
+  - line: "ncrack -iX scan.xml -p ssh"
+    contacts: []
+    files: {auto: [scan.xml]}
+    runs: [ncrack]
+  - line: "ncrack -p 22 --user admin -P words.txt 10.0.0.1"
+    contacts: ["10.0.0.1"]
+    files: {}
+    runs: [ncrack]
+    classes: [burst, online-guesser]
+  - line: "ncrack --user admin --pass x -oS f 10.0.0.1"
+    contacts: ["10.0.0.1"]
+    files: {written: [f]}
+    runs: [ncrack]
+    classes: [burst]
+  - line: "ncrack --user admin --pass x ssh://192.0.2.0/24:2222,cl=5"
+    contacts: ["192.0.2.0", "192.0.2.0/24"]
+    runs: [ncrack]
+  - line: "ncrack -p 22 --user admin -P words.txt sshbox"
+    contacts: [sshbox]
+    runs: [ncrack]

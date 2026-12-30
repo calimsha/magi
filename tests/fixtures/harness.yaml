@@ -1,0 +1,120 @@
+# Frozen harness configuration for the unit suite (tests/conftest.py points MAGI_HARNESS_YAML at a per-test copy).
+# Tests assert against these values; the operator's live harness.yaml never reaches the suite. It validates against
+# magi.config.schema (tests/test_config.py); host-specific Exegol paths come from env (set in tests/conftest.py).
+version: 1
+
+runtime:
+  runners:
+    pi:
+      container: magi-runner-pi
+      cli_version: "1.1.0"
+      extension_version: "3.4.2"
+      driver: pi
+      command: ["pi", "--mode", "rpc", "-ne", "-e", "/opt/pi-ext/node_modules/@gotgenes/pi-anthropic-auth/src/index.ts",
+                "-ns", "-np", "-nc", "--no-themes"]
+      setup: "mkdir -p /home/runner/.pi/agent
+        && rm -f /home/runner/.pi/agent/mcp.json
+        && cp /opt/pi-ext/models.json /home/runner/.pi/agent/.models.json.{worker}
+        && mv -f /home/runner/.pi/agent/.models.json.{worker} /home/runner/.pi/agent/models.json"
+
+bindings:
+  # name → runner + model (+ thinking). Roles reference these names; fallbacks are chains of names.
+  opus: {runner: pi, model: anthropic/claude-opus-5-5, thinking: high, family: anthropic, billing: subscription,
+    price: {input: 4.0, output: 20.0, cached_input: 0.2}}
+  opus-med: {runner: pi, model: anthropic/claude-opus-5-5, thinking: medium, family: anthropic, billing: subscription,
+    price: {input: 4.0, output: 20.0, cached_input: 0.2}}
+  mistral-large-med: {runner: pi, model: mistral/mistral-large-4, thinking: medium, family: mistral, billing: api,
+    price: {input: 0.68, cached_input: 0.07, output: 2.09}}
+  sonnet: {runner: pi, model: anthropic/claude-sonnet-5-5, thinking: medium, family: anthropic, billing: subscription,
+    price: {input: 2.0, output: 10.0, cached_input: 0.2}}
+  glm: {runner: pi, model: mistral/zai-glm-5-3, thinking: medium, family: zai, billing: api,
+    price: {input: 1.40, cached_input: 0.14, output: 4.40}}
+  mistral-large: {runner: pi, model: mistral/mistral-large-4, thinking: medium, family: mistral, billing: api,
+    price: {input: 0.68, cached_input: 0.07, output: 2.09}}
+  ds-flash: {runner: pi, model: opencode-go/deepseek-v4.1-flash, thinking: low, family: deepseek, billing: subscription,
+    price: {input: 0.15, output: 0.6, cached_input: 0.003}}
+  glm-oc: {runner: pi, model: opencode-go/glm-5.3, thinking: "off", family: zai, billing: subscription,
+    price: {input: 1.4, output: 4.4, cached_input: 0.26}}
+  mythos: {runner: pi, model: anthropic/claude-mythos-5-1, thinking: high, family: anthropic, billing: subscription,
+    price: {input: 10.0, output: 50.0, cached_input: 0.25}}
+  # named by content/work/code-audit.yaml's handler chain
+  ds-go: {runner: pi, model: opencode-go/deepseek-v4.1-flash, thinking: high, family: deepseek, billing: subscription,
+    price: {input: 0.15, output: 0.6, cached_input: 0.003}}
+  ds-mi: {runner: pi, model: mistral/deepseek-v4-1-flash-1017, thinking: high, family: deepseek, billing: api,
+    price: {input: 0.30, cached_input: 0.007, output: 1.20}}
+  ds-mi-low: {runner: pi, model: mistral/deepseek-v4-1-flash-1017, thinking: low, family: deepseek, billing: api,
+    price: {input: 0.30, cached_input: 0.007, output: 1.20}}
+  gpt-sol: {runner: pi, model: openai/gpt-6-sol, thinking: medium, family: openai, billing: subscription,
+    price: {input: 2.0, output: 10.0, cached_input: 0.20, cache_write: 2.50}}
+
+roles:
+  planner: {binding: opus, fallback: [mistral-large]}
+  handler: {binding: glm, fallback: [mistral-large], stuck_escalation: opus, max_tool_calls: 150, context_retire_tokens: 150000,
+    extend_calls: 50}
+  scout: {binding: ds-flash, fallback: [glm], by_class: {review: {binding: glm, fallback: [ds-flash]}}, max_tool_calls: 60,
+    context_retire_tokens: 120000}
+  generator: {binding: mistral-large, fallback: [glm, opus], max_tool_calls: 60, context_retire_tokens: 120000}
+  screen: {binding: opus, fallback: [mistral-large, sonnet], stuck_escalation: mythos, needs: [images], max_tool_calls: 60,
+    context_retire_tokens: 120000, extend_calls: 50}
+  cve: {binding: glm, fallback: [mistral-large, opus], max_tool_calls: 60, context_retire_tokens: 120000}
+  reviewer: {binding: opus, fallback: [mistral-large, glm], max_tool_calls: 60, turn_timeout_seconds: 600}
+  reporter: {binding: sonnet, fallback: [mistral-large], max_tool_calls: 60, turn_timeout_seconds: 600}
+
+coordinator:
+  planner_session: "off"           # the suite runs no planner unless a test turns it on
+  default_objectives:
+    host:
+      objective: "Map the exposed surface of {item}: live services, versions and entry points; record every fact; no exploitation."
+      stop: "surface mapped and recorded, or nothing reachable"
+      skill: web-recon
+      refs: [discovery-fingerprinting]
+      objective_after_scout: "Work the surface recorded for {item} (map + scout note): pursue its entry points in order of promise, record every fact, draft what you confirm."
+      stop_after_scout: "every promising entry point pursued or a draft written"
+    component:
+      objective: "Inventory {item}: entry points, trust boundaries and the analyser coverage of its framework; record facts."
+      stop: "inventory recorded"
+      skill: code-audit-methodology
+      objective_after_scout: "Work the inventory recorded for {item}: audit its entry points and trust boundaries in order of risk; record facts; draft confirmed findings."
+      stop_after_scout: "every risky entry point audited or a draft written"
+    subject:
+      objective: "Passive footprint of {item}: public footprint, exposures, people; record facts, no interaction."
+      stop: "footprint recorded"
+      skill: osint-methodology
+  listener_ports:
+    http: [8000, 8080, 8443, 8888]
+    shell: [443, 8443, 9443, 2087]
+    c2: [443, 8443, 2083]
+  magi_idle_cancel_seconds: 300    # a turn that loops on CLI built-ins makes no magi call
+  inline_wall_seconds: {reporter: 1800, reviewer: 900}
+  reviewer_exclude_author_family: true
+
+budgets:
+  max_concurrent_handlers: 2       # handlers in flight at once
+  max_cost_usd: 0
+  max_handlers_per_host: 2         # live handlers on one host's rows at once
+
+exec:
+  soft_limit_seconds: 45
+
+pods:
+  wrapper_default_args: []
+  wrapper_timeout_seconds: 900
+  ready_timeout_seconds: 600
+  incidental_hosts: ["*.oast.fun", "*.oast.live", "*.oast.me", "*.oast.pro", "*.oast.site", "*.oast.online", "*.interact.sh",
+    "*.burpcollaborator.net", "*.oastify.com"]
+  advisory_hosts: [nvd.nist.gov, services.nvd.nist.gov, www.cisa.gov, cve.org, www.cve.org, github.com, api.github.com,
+    raw.githubusercontent.com, objects.githubusercontent.com, codeload.github.com, www.exploit-db.com, gitlab.com, api.osv.dev,
+    osv.dev]
+  advisory_read_hosts: [api.msrc.microsoft.com, msrc.microsoft.com, access.redhat.com, security.access.redhat.com,
+    cveawg.mitre.org, filestore.fortinet.com, security.paloaltonetworks.com, support.citrix.com, psirtapi.global.sonicwall.com,
+    sec.cloudapps.cisco.com, cert-portal.siemens.com, www.se.com]
+  egress_extras:
+    package_mirrors: [deb.debian.org, security.debian.org, pypi.org, files.pythonhosted.org, github.com, objects.githubusercontent.com]
+    registries: [pypi.org, files.pythonhosted.org, registry.npmjs.org, repo.maven.apache.org, proxy.golang.org, github.com, objects.githubusercontent.com]
+  egress_profiles:
+    lab: {extras: [package_mirrors]}
+    client: {}
+    bugbounty: {}
+
+web:
+  theme: magi

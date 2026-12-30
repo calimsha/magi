@@ -1,0 +1,39 @@
+names: [mycli]
+options:
+  "-h": {kind: host}
+  "--host": {kind: host}
+  "--ssh-host": {kind: host}
+  "-P": {kind: setting}
+  "--port": {kind: setting}
+  "-u": {kind: credential, part: user}
+  "--user": {kind: credential, part: user}
+  "-p": {kind: credential}
+  "--password": {kind: credential}
+  "--pass": {kind: credential}
+  "-D": {kind: setting}
+  "--database": {kind: setting}
+  "-S": {kind: setting}
+  "--socket": {kind: setting}
+  "-l": {kind: file, role: written}
+  "--logfile": {kind: file, role: written}
+  "--execute": &statement {kind: program, where: target, language: sql, commands: [system, source, delimiter, tee, notee, pager, nopager, edit, connect, resetconnection, ssl_session_data_print]}
+  "-e": *statement
+operands:
+  - {kind: url, matches: {re: ".*(?:://|\\$).*", dotall: true}}
+  - {kind: text, repeat: true}
+stdin: sent
+examples:
+  - line: "mycli 1.27 found nothing"
+    contacts: []
+  - line: "mycli mysql://db01/app"
+    contacts: [db01]
+  - line: "mycli -h dbhost -u evil.io --user evil.io -p evil.io --password evil.io --pass evil.io -l evil.io --logfile evil.io app"
+    contacts: [dbhost]
+    mentions: [evil.io]
+  # a word the client may take for a command of its own leaves the statement read as the line's other text
+  - line: "mycli -h 10.0.0.1 -e \"select u.id from users u; source evil.io\""
+    contacts: ["10.0.0.1", evil.io, u.id]
+  - line: "mycli -h 10.0.0.1 -e \"select 1 /*x*/ SOURCE evil.name\""
+    contacts: ["10.0.0.1"]
+    files: {}
+    runs: [mycli]

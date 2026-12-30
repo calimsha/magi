@@ -1,0 +1,19 @@
+names: [jshell]
+options:
+  "--add-modules": {kind: setting}
+  "--class-path": {kind: setting}
+  "--feedback": {kind: setting}
+  "--module-path": {kind: setting}
+  "--startup": {kind: setting}
+  "-C": {kind: setting}
+  "-J": {kind: setting}
+  "-R": {kind: setting}
+operands:
+  - {kind: file, role: run-program}
+  - {kind: text, repeat: true}
+stdin: program
+examples:
+  - line: "jshell --class-path lib.jar --feedback silent run.jsh"
+    contacts: []
+    files: {code: [run.jsh]}
+    runs: [jshell]

@@ -1,0 +1,22 @@
+names: [debugfs]
+options:
+  "-z": {kind: file, role: written}
+  "-R": &value {kind: setting}
+  "-b": *value
+  "-d": *value
+  "-f": *value
+  "-s": *value
+variants:
+  - names: ["-w"]
+    operands:
+      - {kind: file, role: written}
+examples:
+  - line: "debugfs -w -R 'rm canary.txt' toy/img.ext2"
+    contacts: []
+    files: {written: [toy/img.ext2]}
+  - line: "debugfs -R 'cat <12>' toy/img.ext2"
+    contacts: []
+    files: {}
+  - line: "debugfs -z evil.io -w toy.img"
+    contacts: []
+    mentions: [evil.io]

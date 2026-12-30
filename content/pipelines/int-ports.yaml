@@ -1,0 +1,17 @@
+name: int-ports
+description: >-
+  Port and service census of the live addresses the map holds inside a network seed, and of the private addresses the scope lists
+  and its internal names resolve to: naabu on the top 1,000 ports at tcp_pps, then nmap -sV (light) on the live hosts for the
+  ports any of them had open. Run after int-sweep on a network and ext-resolve on the listed hosts.
+words: the automated scan of the most common ports and their services
+stage: census
+range: internal
+contacts: target
+input: addresses
+after: [ext-resolve]     # both on the seed ext-resolve is built from alone
+needs: [ext-resolve]
+rate: tcp_pps
+steps:
+  - run: naabu -list {input} -exclude-file {exclude} -top-ports 1000 -rate {rate} -json -silent -o {out}/ports.json
+  - run: jq -r .ip {out}/ports.json | sort -u > {work}/live.txt
+  - run: test ! -s {work}/live.txt || nmap -sV --version-light --script-args {script_args} -Pn -n --max-rate {rate} --excludefile {exclude} -iL {work}/live.txt -p "$(jq -r .port {out}/ports.json | sort -nu | paste -sd, -)" -oX {out}/services.xml

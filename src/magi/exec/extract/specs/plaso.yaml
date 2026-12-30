@@ -1,0 +1,52 @@
+names: [plaso-log2timeline, plaso-pinfo, plaso-psort]
+# psort sends the timeline to an OpenSearch server (`-o opensearch`) and asks an nsrlsvr or a Viper about its hashes
+# (`--analysis`)
+syntax: gnu
+options:
+  "--server": {kind: host, forms: [bare]}
+  "--opensearch-server": {kind: host, forms: [bare]}
+  "--opensearch_server": {kind: host, forms: [bare]}
+  "--nsrlsvr-host": {kind: host, forms: [bare]}
+  "--nsrlsvr_host": {kind: host, forms: [bare]}
+  "--viper-host": {kind: host, forms: [bare]}
+  "--viper_host": {kind: host, forms: [bare]}
+  "-w": {kind: file, role: written}
+  "--write": {kind: file, role: written}
+  "--storage-file": {kind: file, role: written}
+  "--storage_file": {kind: file, role: written}
+  "--logfile": {kind: file, role: written}
+  "--log-file": {kind: file, role: written}
+  "--log_file": {kind: file, role: written}
+  "-f": {kind: setting}
+  "-o": {kind: setting}
+  "-z": {kind: setting}
+  "-V": null
+  "-a": null
+  "-d": null
+  "-h": null
+  "-q": null
+  "-u": null
+  "-v": null
+examples:
+  - line: "plaso-psort -o opensearch --server dbbox --port 9200 case.plaso"
+    contacts: [dbbox]
+    files: {}
+    runs: [plaso-psort]
+  - line: "plaso-psort -o opensearch_ts --opensearch-server dbbox case.plaso"
+    contacts: [dbbox]
+  - line: "plaso-psort --analysis nsrlsvr,viper --nsrlsvr-host hashbox --viper_host 192.0.2.10 -o null case.plaso"
+    contacts: [hashbox, "192.0.2.10"]
+  - line: "plaso-psort -o dynamic -w super.csv case.plaso \"date > '2026-12-01 00:00:00'\""
+    contacts: []
+    files: {written: [super.csv]}
+    runs: [plaso-psort]
+  - line: "plaso-psort -w evil.io --write evil.io --logfile evil.io --log-file evil.io --log_file evil.io case.plaso"
+    contacts: []
+    mentions: [evil.io]
+  - line: "plaso-log2timeline --storage-file evil.io --storage_file evil.io disk.E01"
+    contacts: []
+    mentions: [evil.io]
+  - line: "plaso-log2timeline --storage-file work/case.plaso --hashers sha256 disk.E01"
+    contacts: []
+    files: {written: [work/case.plaso]}
+    runs: [plaso-log2timeline]

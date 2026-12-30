@@ -1,0 +1,37 @@
+names: [enum4linux-ng]
+syntax: words
+options:
+  "-oA": {kind: file, role: written}
+  "-oJ": {kind: file, role: written}
+  "-oY": {kind: file, role: written}
+  "-p": {kind: text}
+  "-t": {kind: setting}
+  "-u": {kind: credential}
+  "-w": {kind: setting}
+  "-K": {kind: file, role: data}
+  "-H": {kind: credential, part: hash}
+  "-k": {kind: setting}
+  "-r": {kind: setting}
+  "-s": {kind: file, role: data}
+operands:
+  # the size `-R` may take
+  - {kind: setting, matches: {re: "[0-9]+"}}
+  - {kind: host, forms: [bare]}
+examples:
+  - line: "enum4linux-ng -oA evil.io -oJ evil.io -oY evil.io -u evil.io -p evil.io -H evil.io dc01"
+    contacts: [dc01]
+    mentions: [evil.io]
+  - line: "enum4linux-ng -A -oJ recon/e4l "
+    contacts: []
+    files: {written: [recon/e4l]}
+    runs: [enum4linux-ng]
+  - line: "enum4linux-ng"
+    contacts: []
+    files: {}
+    runs: [enum4linux-ng]
+  - line: "enum4linux-ng -A -u svc -p pw dc01"
+    contacts: [dc01]
+    runs: [enum4linux-ng]
+  - line: "enum4linux-ng -As -R 500 -k guest,krbtgt -r 500-550 -s shares.txt -K svc.ccache dc01"
+    contacts: [dc01]
+    files: {}

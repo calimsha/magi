@@ -1,0 +1,42 @@
+name: ext-auth-surface
+description: >-
+  Census of a seed's authentication surface, GET requests only: httpx asks each web endpoint for a fixed set of
+  well-known documents (OpenID and OAuth discovery, SAML metadata, security.txt, change-password), keeping the replies
+  that answer, and nuclei's login, panel, sso and oauth templates (never default-login) name the login and portal
+  products, by which ext-detect then looks for their known flaws. It asks an endpoint for those documents and the
+  pages that two of these templates or more ask for, the start page and /login among them, some 100 requests in all: a
+  template that asks for any other page is left out, so a product whose page lies at an address of its own is not
+  named here. It sends nothing to a login form and tries no credential: a template that sends a login of its own, or
+  that cannot be judged, is left out too. The replies are facts of the host, one per path.
+words: the automated look for sign-in documents
+stage: census
+range: external
+contacts: target
+input: web
+after: [ext-ports, ext-web]
+rate: http_rps
+steps:
+  - run: |-
+      documents=/.well-known/openid-configuration,/.well-known/oauth-authorization-server,/saml/metadata,/.well-known/security.txt,/.well-known/change-password
+      httpx -l {input} -r {resolvers} -path "$documents" -mc 200,204,301,302,401,403 -title -status-code -web-server -fhr -rl {rate} -json -silent -o {out}/httpx-auth.json
+  # the scan's own copy of the pod's templates (`exec/pipelines.py`, "Logins"), removed as the job ends. GET alone: the
+  # templates nuclei reads a method of, each a GET; one it reads none of is left out. What stands beside a GET block and has
+  # no method nuclei reads, a raw request it cannot parse or a block of another protocol, is sent with it, and no flag tells
+  # (`-type` reads the first protocol alone): in the public templates that is one TLS handshake
+  - run: |-
+      trap 'setsid rm -rf {work}/templates {work}/replies' EXIT
+      from=$(nuclei -tl -tags none -duc -silent < /dev/null | sed -n 's/^Listing available .*nuclei templates for //p')
+      export NUCLEI_TEMPLATES_DIR={work}/templates
+      cp -rH "$from" {work}/templates 2> {work}/unread.txt &&
+      nuclei -tl -t {work}/templates -tags login,panel,sso,oauth -etags {exclude_tags} -tc 'regex("^[[]GET( GET)*[]]$",http_method)' -duc -silent > {work}/picked.txt < /dev/null &&
+      python3 -I {sends_login} {work}/templates {work}/picked.txt {work}/elsewhere.txt "$documents" > {work}/logins.txt 2> {work}/unread.txt ||
+      {{ cat {work}/unread.txt >&2; exit 1; }}
+  - run: xargs -rd '\n' rm -- < {work}/logins.txt && xargs -rd '\n' rm -- < {work}/elsewhere.txt
+  # what nuclei is given, whole addresses alone: those the scans had an answer from, and of the other endpoints those that
+  # answer httpx now
+  - run: |-
+      grep -v :// {urls} > {work}/bare.txt
+      {{ grep :// {urls}; test ! -s {work}/bare.txt || httpx -l {work}/bare.txt -r {resolvers} -rl {rate} -silent; }} > {work}/asked.txt
+  # nuclei sends a request once for the templates that ask it wholly alike and nothing else, and one that asks for several
+  # pages sends its own: `-project` keeps each reply for the next template that asks for it
+  - run: test ! -s {work}/asked.txt || nuclei -l {work}/asked.txt -t {work}/templates -tags login,panel,sso,oauth -etags {exclude_tags} -tc 'regex("^[[]GET( GET)*[]]$",http_method)' -rl {rate} -nh -ni -duc -dr -project -project-path {work}/replies -jsonl -silent -o {out}/nuclei-auth.jsonl

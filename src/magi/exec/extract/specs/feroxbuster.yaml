@@ -1,0 +1,62 @@
+names: [feroxbuster]
+options:
+  "--output": {kind: file, role: written}
+  "-o": {kind: file, role: written}
+  "--url": {kind: host}
+  "-u": {kind: host}
+  "--scope": {kind: host}
+  # the URLs it leaves out
+  "--dont-scan": {kind: text, repeat: true}
+  "--filter-similar-to": {kind: host}
+  "-p": {kind: host}
+  "--proxy": {kind: host}
+  "-P": {kind: host}
+  "--replay-proxy": {kind: host}
+  "--resume-from": {kind: file, role: list}
+  "--debug-log": {kind: file, role: written}
+  "-a": {kind: text}
+  "--user-agent": {kind: text}
+  "-b": {kind: text}
+  "--cookies": {kind: text}
+  "--data": {kind: sent}
+  "--data-json": {kind: sent}
+  "--data-urlencoded": {kind: sent}
+  "-Q": {kind: sent}
+  "--query": {kind: sent}
+  "-H": {kind: sent}
+  "--headers": {kind: sent}
+  "-w": {kind: wordlist, role: data, keyword: {re: FUZZ}}
+  "--wordlist": {kind: wordlist, role: data, keyword: {re: FUZZ}}
+  "--request-file": {kind: file, role: config}
+operands:
+  - {kind: text, repeat: true}
+stdin: list
+examples:
+  - line: "feroxbuster -u http://web01/ -H 'Origin: evil.io' --headers 'Origin: evil.io' -o evil.io --output evil.io"
+    contacts: [web01]
+    mentions: [evil.io]
+  - line: "feroxbuster -u web01:8080/app -a evil.io --user-agent evil.io -b evil.io --cookies evil.io --data a=evil.io --data-json a=evil.io --data-urlencoded a=evil.io -Q a=evil.io --query a=evil.io --debug-log evil.io"
+    contacts: [web01]
+    mentions: [evil.io]
+  - line: "feroxbuster -u http://web01/ -t 50"
+    contacts: [web01]
+    files: {}
+    runs: [feroxbuster]
+  - line: "feroxbuster --url web01 --proxy socks5://proxybox:1080 --scope web02"
+    contacts: [proxybox, web01, web02]
+  - line: "feroxbuster --dont-scan http://evil.io/a http://evil.io/b -u http://web01/"
+    contacts: [web01]
+    mentions: [evil.io]
+  - line: "feroxbuster --resume-from ferox.state"
+    contacts: []
+    files: {all: [ferox.state]}
+  - line: "cat urls.txt | feroxbuster --stdin -w words.txt"
+    contacts: []
+    files: {all: [urls.txt]}
+    runs: [cat, feroxbuster]
+  - line: "feroxbuster --request-file req.txt"
+    contacts: []
+    files: {all: [req.txt]}
+    runs: [feroxbuster]
+  - line: "feroxbuster 5.1.0 is installed"
+    contacts: []

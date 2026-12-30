@@ -1,0 +1,6 @@
+quote	'
+traversal	../
+template	{{7*7}}
+number	99999999999999999999
+callback	http://POD:9/
+mixed	<z>"z'z`%}})z${{z\

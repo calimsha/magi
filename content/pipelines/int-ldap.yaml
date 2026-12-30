@@ -1,0 +1,56 @@
+name: int-ldap
+description: >-
+  LDAP look at the directories the map holds in a network seed: the ports 389, 636, 3268 and 3269, and any other the port
+  scan names as LDAP. nxc ldap with no credential, on the first four, at a connection count of a tenth of tcp_pps: the
+  anonymous rootDSE names each host's domain, which marks a directory controller and the network as an AD one, and LDAP
+  signing and channel binding come from the negotiation. Then ldapsearch, one directory at a time and with an empty name
+  and password: whether the naming contexts are read without a login, as a number of entries, 50 at most of each, and
+  their object classes. No entry's name is kept.
+words: the automated look at directory services
+stage: census
+range: internal
+contacts: target
+depth: testing
+input: ldap
+after: [int-ports]
+rate: tcp_pps
+steps:
+  # nxc waits for ever on a port that takes the connection and says nothing; what it read of the others is in its database
+  - run: |-
+      sed -nE 's/^\[?([^]]*)\]?:(389|636|3268|3269)$/\1/p' {input} | sort -u > {work}/addresses.txt
+      [ ! -s {work}/addresses.txt ] || timeout 600 nxc ldap {work}/addresses.txt -t {threads} > {out}/ldap-sweep.log 2>&1
+    tolerate: true
+  # A record a naming context (`ingest/ldif.py`): the directory, the context as its rootDSE writes it and what ldapsearch
+  # says of the answer, of its result the code alone, without a line that names an entry. A record with no `result` is of a
+  # directory that did not answer.
+  # The ports of AD are doors to one directory: the first that names its contexts is asked alone
+  - run: |-
+      command -v ldapsearch >&2 || exit 1
+      ask() {{
+        LDAPTLS_REQCERT=never timeout 10 ldapsearch -x -o nettimeout=5 -o ldif-wrap=no -l 5 -z 50 -H "$@" < /dev/null 2>&1 |
+          sed -nE 's/^# (numEntries: [0-9]+)$/\1/p; s/^ldap_bind: .*\(([0-9]+)\)$/result: \1/p; s/^(result: [0-9]{{1,5}})( .*)?$/\1/p; /^namingContexts:/p; /^objectClass: [A-Za-z0-9.-]+$/p' |
+          sort -u
+      }}
+      : > {work}/asked.txt
+      awk -F: '{{ print ($NF == 389 ? 1 : $NF == 636 ? 2 : $NF == 3268 ? 3 : $NF == 3269 ? 4 : 5), $0 }}' {input} | sort -k1,1n -k2 |
+      while read -r door at; do
+        [ "$door" = 5 ] || ! grep -qxF -e "${{at%:*}}" {work}/asked.txt || continue
+        case $door in 2|4) schemes=ldaps ;; 5) schemes='ldap ldaps' ;; *) schemes=ldap ;; esac
+        for scheme in $schemes; do
+          root=$(ask "$scheme://$at" -b '' -s base '(objectClass=*)' namingContexts)
+          case $root in *result:*) break ;; esac
+        done
+        contexts=$(printf '%s\n' "$root" | grep '^namingContexts:' | head -n 8)
+        if [ -z "$contexts" ]; then
+          printf 'directory: %s\n%s\n\n' "$at" "$(printf '%s\n' "$root" | grep '^result:')"
+          continue
+        fi
+        [ "$door" = 5 ] || printf '%s\n' "${{at%:*}}" >> {work}/asked.txt
+        printf '%s\n' "$contexts" | while IFS= read -r context; do
+          base=${{context#namingContexts:}}
+          case $base in :*) base=$(printf %s "${{base#: }}" | base64 -d) ;; *) base=${{base# }} ;; esac
+          got=$(ask "$scheme://$at" -b "$base" '(objectClass=*)' objectClass)
+          printf 'directory: %s\n%s\n%s\n\n' "$at" "$context" "$got"
+          case $got in *result:*) ;; *) break ;; esac
+        done
+      done > {out}/ldap-anonymous.txt

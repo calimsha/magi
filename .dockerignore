@@ -1,0 +1,16 @@
+.git
+.venv
+.pytest_cache
+.ruff_cache
+spikes
+engagements
+content
+docker
+tests
+**/__pycache__
+.env
+harness.yaml
+.magi
+.omp
+**/node_modules
+src/magi/web/client/dist

@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="760" viewBox="0 0 880 760" role="img" aria-labelledby="t d">
+<title id="t">A question, and who answers it</title>
+<desc id="d">A session, a guard in the code, the coordinator or the planner raises a question. What needs the answer waits: a step, a target or the run. The mode says who answers. An approval covers only what the question named.</desc>
+<style>text{font:15px -apple-system,"Segoe UI","Noto Sans",Roboto,Ubuntu,Arial,sans-serif}.h{font-weight:600}.H{font-weight:700;font-size:17px}.s{font-size:13.5px}.a{fill:none;stroke-width:1.7}.bg{fill:#ffffff;stroke:#d8dee4}.panel{fill:#f6f8fa}.box{fill:#ffffff;stroke:#c3ccd6}.sep{stroke:#c3ccd6}text{fill:#16202c}.m{fill:#51606f}.t-grey{fill:#6b7a89}.b-grey{stroke:#6b7a89}.w-grey{fill:#6b7a89;fill-opacity:.1}.t-blue{fill:#0b62a8}.b-blue{stroke:#0b62a8}.w-blue{fill:#0b62a8;fill-opacity:.1}.t-green{fill:#0b6e4f}.b-green{stroke:#0b6e4f}.w-green{fill:#0b6e4f;fill-opacity:.1}.t-amber{fill:#8a5300}.b-amber{stroke:#8a5300}.w-amber{fill:#8a5300;fill-opacity:.1}.t-red{fill:#b3261e}.b-red{stroke:#b3261e}.w-red{fill:#b3261e;fill-opacity:.1}.t-violet{fill:#6a3fc0}.b-violet{stroke:#6a3fc0}.w-violet{fill:#6a3fc0;fill-opacity:.1}.t-pink{fill:#a82a6a}.b-pink{stroke:#a82a6a}.w-pink{fill:#a82a6a;fill-opacity:.1}@media (prefers-color-scheme:dark){.bg{fill:#0d1117;stroke:#2b3440}.panel{fill:#151b24}.box{fill:#1d2632;stroke:#3f4c5c}.sep{stroke:#3f4c5c}text{fill:#e6edf3}.m{fill:#9dabb9}.t-grey{fill:#8796a6}.b-grey{stroke:#8796a6}.w-grey{fill:#8796a6;fill-opacity:.1}.t-blue{fill:#5cb3f5}.b-blue{stroke:#5cb3f5}.w-blue{fill:#5cb3f5;fill-opacity:.1}.t-green{fill:#3fd09c}.b-green{stroke:#3fd09c}.w-green{fill:#3fd09c;fill-opacity:.1}.t-amber{fill:#f5b83d}.b-amber{stroke:#f5b83d}.w-amber{fill:#f5b83d;fill-opacity:.1}.t-red{fill:#ff8b80}.b-red{stroke:#ff8b80}.w-red{fill:#ff8b80;fill-opacity:.1}.t-violet{fill:#b294f7}.b-violet{stroke:#b294f7}.w-violet{fill:#b294f7;fill-opacity:.1}.t-pink{fill:#f285b9}.b-pink{stroke:#f285b9}.w-pink{fill:#f285b9;fill-opacity:.1}}</style>
+<defs><marker id="green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="t-green"/></marker><marker id="grey" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="t-grey"/></marker><marker id="red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="t-red"/></marker></defs>
+<rect x="0.5" y="0.5" width="879" height="759" rx="12" class="bg"/>
+<rect x="30" y="28" width="820" height="134" rx="11" class="panel b-blue" stroke-width="2"/>
+<rect x="50" y="74" width="186" height="66" rx="8" class="box" stroke-width="1.2"/>
+<rect x="248" y="74" width="186" height="66" rx="8" class="box" stroke-width="1.2"/>
+<rect x="446" y="74" width="186" height="66" rx="8" class="box" stroke-width="1.2"/>
+<rect x="644" y="74" width="186" height="66" rx="8" class="box" stroke-width="1.2"/>
+<path d="M195 162L195 197" class="a b-grey" marker-end="url(#grey)"/>
+<rect x="30" y="200" width="820" height="62" rx="8" class="box b-grey" stroke-width="2"/>
+<path d="M195 262L195 297" class="a b-grey" marker-end="url(#grey)"/>
+<rect x="30" y="300" width="820" height="286" rx="11" class="panel b-amber" stroke-width="2"/>
+<path d="M50 344H830" class="sep"/>
+<path d="M50 382H830" class="sep"/>
+<path d="M50 420H830" class="sep"/>
+<path d="M50 498H830" class="sep"/>
+<path d="M50 536H830" class="sep"/>
+<path d="M225 586L225 623" class="a b-green" marker-end="url(#green)"/>
+<path d="M655 586L655 623" class="a b-red" marker-end="url(#red)"/>
+<rect x="30" y="626" width="390" height="106" rx="8" class="box b-green" stroke-width="2"/>
+<rect x="460" y="626" width="390" height="106" rx="8" class="box b-red" stroke-width="2"/>
+<text x="48" y="57" class="H">1  Somebody asks</text>
+<text x="143" y="103" class="h" text-anchor="middle">A session</text>
+<text x="143" y="122" class="m s" text-anchor="middle">before a risky step</text>
+<text x="341" y="103" class="h" text-anchor="middle">A guard in the code</text>
+<text x="341" y="122" class="m s" text-anchor="middle">it refused a command</text>
+<text x="539" y="103" class="h" text-anchor="middle">The coordinator</text>
+<text x="539" y="122" class="m s" text-anchor="middle">a limit, a new host</text>
+<text x="737" y="103" class="h" text-anchor="middle">The planner</text>
+<text x="737" y="122" class="m s" text-anchor="middle">hosts to be tested</text>
+<text x="440" y="227" class="h" text-anchor="middle">2  The question waits</text>
+<text x="440" y="246" class="m s" text-anchor="middle">and with it what needs the answer: a step, a target, or the run</text>
+<text x="48" y="329" class="H">3  Who answers</text>
+<text x="832" y="329" class="m s" text-anchor="end">the owner's rules, then the mode</text>
+<text x="52" y="368">supervised</text>
+<text x="200" y="368" class="t-amber">you, for all that the owner's rules leave open</text>
+<text x="52" y="406">ctf</text>
+<text x="200" y="406" class="t-green">mostly approved at once, and logged</text>
+<text x="52" y="444">auto</text>
+<text x="200" y="444" class="t-red">mostly refused; the run pauses at what only you can decide</text>
+<text x="52" y="484" class="h">In every mode</text>
+<text x="52" y="522">What the scope excludes, a kind of step you refused for good</text>
+<text x="560" y="522" class="t-red">refused</text>
+<text x="52" y="560">A bulk delete, a default-login scan, cracking, the spend ceiling</text>
+<text x="560" y="560" class="t-amber">you, and nobody else</text>
+<text x="237" y="610" class="t-green s">approved</text>
+<text x="667" y="610" class="t-red s">refused</text>
+<text x="225" y="666" class="h" text-anchor="middle">Goes on</text>
+<text x="225" y="685" class="m s" text-anchor="middle">with what the question named,</text>
+<text x="225" y="703" class="m s" text-anchor="middle">and nothing more</text>
+<text x="655" y="666" class="h" text-anchor="middle">The step is left out</text>
+<text x="655" y="685" class="m s" text-anchor="middle">the session is told with its next result;</text>
+<text x="655" y="703" class="m s" text-anchor="middle">a few refusals stop the run</text>
+</svg>

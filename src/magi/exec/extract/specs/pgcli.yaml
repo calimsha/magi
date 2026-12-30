@@ -1,0 +1,35 @@
+names: [pgcli, sqlplus]
+options:
+  "-h": {kind: host}
+  "--host": {kind: host}
+  "-p": {kind: setting}
+  "--port": {kind: setting}
+  "-U": {kind: credential, part: user}
+  "--username": {kind: credential, part: user}
+  "-u": {kind: credential, part: user}
+  "--user": {kind: credential, part: user}
+  "-d": {kind: url}
+  "--dbname": {kind: url}
+operands:
+  # sqlplus' easy connect, `user/password@[//]host[:port]/service`; an alias (`u/p@ORCL`) and a script (`@x.sql`) are none
+  - {kind: url, host: {re: "\\A(?!.*://)[^\\s@/]+/\\S*@(?://)?([^/:@\\s]+)[:/]"}, matches: {re: ".*(?:://|[@$]).*", dotall: true}}
+  - {kind: text, repeat: true}
+stdin: sent
+examples:
+  - line: "sqlplus u/p@db01:1521/X"
+    contacts: [db01]
+  - line: "sqlplus -s u/p@//db01/X @x.sql"
+    contacts: [db01]
+  - line: "sqlplus u/p@ORCL @scripts/x.sql"
+    contacts: []
+  - line: "pgcli 4.1 found nothing"
+    contacts: []
+  - line: "pgcli postgres://db01/app"
+    contacts: [db01]
+  - line: "pgcli -h db01 -U evil.io --username evil.io -u evil.io --user evil.io app"
+    contacts: [db01]
+    mentions: [evil.io]
+  - line: "pgcli -h db.target.test"
+    contacts: [db.target.test]
+    files: {}
+    runs: [pgcli]

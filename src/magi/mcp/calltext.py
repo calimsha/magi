@@ -1,0 +1,131 @@
+"""A text of a call as every check reads it (`CallText`), the shell it runs in as far as the call knows it (`Shell`), and
+what says which checks it passes (`Kind`, `Use`). `Login` stands for the text of a tool that logs in by its parameters."""
+from __future__ import annotations
+
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
+from functools import cached_property
+from types import ModuleType
+from typing import Any, Literal, NamedTuple
+
+from magi.exec.extract import KNOWN_TLDS, Env
+from magi.exec.extract.assembly import Found, found
+from magi.exec.extract.files import config_writes
+from magi.exec.extract.tables import Reader
+from magi.exec.extract.walk import Line
+from magi.exec.scope import Assessment, ScopeCheck, assess
+from magi.exec.service import ExecService
+
+from . import credguard, lockoutguard
+from .accountguard import Reach
+from .pocguard import WORKSPACE
+
+# The lines that handed a session's pane over, each with the variables traced before it: the one that opened its remote
+# client, and the last one since that gave the terminal to another program (None: there is none).
+Handed = tuple[tuple[str, Env] | None, tuple[str, Env] | None]
+
+
+class Shell(NamedTuple):
+    """The shell a line runs in, as far as its caller knows."""
+    ex: ExecService                         # the pod that holds it
+    cwd: str                                # the directory the line starts in, as a shell expression of the pod
+    start: str | Callable[[], str]          # its path, or a call that asks the pod for it; "" where nothing says
+    # whether it is on another machine than the pod; None: nothing says, so a file the pod holds is the pod's and one it
+    # lacks may be another's
+    elsewhere: Callable[[], bool | None]
+    name: str = ""                          # the session's; "" for the display and an exec line
+    typed: bool = True                      # False: exec hands the line to the pod's own shell
+    handed: Handed = (None, None)           # the lines that handed the session's pane over
+
+
+def on_display(ex: ExecService) -> Shell:
+    """A terminal on the display of `ex`: nothing says where it stands nor on which machine."""
+    return Shell(ex, WORKSPACE, "", lambda: None)
+
+
+# One check of a text: a guard (`guard.Guard`), or a function that returns the `NOTE:` it leaves.
+Check = ModuleType | Callable[[Any, "CallText"], str | None]
+
+
+class Kind(NamedTuple):
+    """A kind of text and the checks it passes, in order (`linecheck`'s table)."""
+    reader: Reader
+    mode: Literal["shell", "code", "all"]   # what reads it as it runs: a shell, another interpreter, a tool it is fed to
+    checks: tuple[Check, ...]
+    then: tuple[Check, ...]                 # those it passes in the shell it is typed into, once every line of its call passed `checks`
+    leaves: Mapping[Check, str]             # those it does not pass, each with the reason
+    told: bool = True                       # the session is told what the text only mentions
+    apart: bool = False                     # the here-docs it writes or runs are texts of their own
+
+
+class Use(NamedTuple):
+    """What a call does with a text."""
+    leaves: Mapping[Check, str]             # the checks of the text's kind it does not pass, each with the reason
+    runs: bool = True                       # False: it is only written to a file
+    held: bool = True                       # it is refused a target the scope order holds back
+
+
+RUN = Use({})
+
+
+@dataclass(frozen=True, eq=False)
+class CallText:
+    """A text of a call."""
+    kind: Kind
+    whole: Line                             # the text as written
+    scope: ScopeCheck | None                # the scope it is decided against (None: there is none)
+    shell: Shell                            # the shell that runs it, or the line that runs or reads it
+    use: Use = RUN
+    at: str = ""                            # the directory it starts in, where the call gives it
+    by: Line | None = None                  # the line that runs or reads it, a file of the pod at `path`
+    path: str = ""
+
+    @cached_property
+    def line(self) -> Line:
+        """What the guards read of it: without the here-docs that are texts of their own, but with their substitutions, which
+        run as it does."""
+        if not self.kind.apart:
+            return self.whole
+        rest, docs = self.whole.rest()
+        return self.whole.of("\n".join([rest.text] + [d.commands for d in docs if d.commands]))
+
+    @property
+    def start(self) -> str | Callable[[], str]:
+        """`Shell.start` where the text itself starts there."""
+        return self.shell.start
+
+    @property
+    def configs(self) -> list[str]:
+        """The resolver and tool configurations it writes on the pod from anything but its own literal text."""
+        return config_writes(self.whole.closed, self.whole.before, self.at)
+
+    @cached_property
+    def named(self) -> Found:
+        """What it names; text nothing runs traces no variable."""
+        reader = self.kind.reader
+        return found(self.line, reader, None if reader is Reader.CONTENT else self.line.before,
+                     KNOWN_TLDS if self.scope is None else self.scope.tlds)
+
+    @cached_property
+    def assessed(self) -> Assessment:
+        return assess(self.named, self.scope)
+
+    @cached_property
+    def reach(self) -> Reach:
+        return credguard.reached(self.line, self.named)
+
+    @cached_property
+    def logins(self) -> Sequence[lockoutguard.Logins]:
+        return lockoutguard.logins(self.line, self.named)
+
+    @property
+    def ends(self) -> str:
+        """The directory its last command runs in."""
+        return self.line.leaves(at=self.at)
+
+
+class Login(NamedTuple):
+    """What the account, credential and lockout guards read of a tool that logs in by its parameters."""
+    reach: Reach
+    logins: Sequence[lockoutguard.Logins] = ()
+    ends: str = ""

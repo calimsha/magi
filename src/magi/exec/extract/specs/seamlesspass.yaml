@@ -1,0 +1,41 @@
+names: [seamlesspass]
+# the tenant is named to Entra ID, the domain controller (`-dc`) is contacted for the ticket
+reaches:
+  - {hosts: [autologon.microsoftazuread-sso.com, login.microsoftonline.com], when: {none: ["-h", "--help"]}}
+syntax: words
+options:
+  "-dc": {kind: host, forms: [bare]}
+  "-dc-ip": {kind: host, forms: [bare]}
+  "-proxy": {kind: url, forms: [bare]}
+  "-t": {kind: setting}
+  "-tenant": {kind: setting}
+  "-d": {kind: setting}
+  "-domain": {kind: setting}
+  "-r": {kind: setting}
+  "-c": {kind: setting}
+  "-u": {kind: credential, part: user}
+  "-username": {kind: credential, part: user}
+  "-p": {kind: credential}
+  "-password": {kind: credential}
+  "-n": {kind: credential, part: hash}
+  "-ntlm": {kind: credential, part: hash}
+  "-aes": {kind: credential}
+  "-tgt": {kind: setting}
+  "-tgs": {kind: setting}
+  "-ua": {kind: text}
+  "-user-agent": {kind: text}
+  "-spn": {kind: text}
+  "-adssoacc-ntlm": {kind: credential, part: hash}
+  "-adssoacc-aes": {kind: credential}
+operands:
+  - {kind: text, repeat: true}
+examples:
+  - line: "seamlesspass -tenant corp.test -dc dc01 -u evil.io -username evil.io -p evil.io -password evil.io -n evil.io -ntlm evil.io -aes evil.io -ua evil.io -user-agent evil.io -spn evil.io -adssoacc-ntlm evil.io -adssoacc-aes evil.io"
+    contacts: [autologon.microsoftazuread-sso.com, dc01, login.microsoftonline.com]
+    mentions: [evil.io]
+  - line: "seamlesspass -tenant corp.test -dc dc01 -proxy px01:8080"
+    contacts: [autologon.microsoftazuread-sso.com, dc01, login.microsoftonline.com, px01]
+  - line: "seamlesspass -h"
+    contacts: []
+  - line: "seamlesspass 5.1.0 is installed"
+    contacts: [autologon.microsoftazuread-sso.com, login.microsoftonline.com]

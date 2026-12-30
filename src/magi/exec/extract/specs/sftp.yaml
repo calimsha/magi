@@ -1,0 +1,53 @@
+names: [sftp]
+by: flags
+options:
+  "-4": null
+  "-6": null
+  "-A": null
+  "-C": null
+  "-N": null
+  "-a": null
+  "-f": null
+  "-p": null
+  "-q": null
+  "-r": null
+  "-v": null
+  "-J": {kind: host}
+  "-o": {kind: setting, host: {re: "\\A\\s*(?:proxyjump|hostname)(?:\\s*=\\s*|\\s+)[\"']?(?!none\\b)([^\"']+)", ignorecase: true},
+         keys: {proxycommand: line, userknownhostsfile: text,
+         globalknownhostsfile: text, identityfile: text, certificatefile: text, identityagent: text, controlpath: text,
+         controlmaster: text, controlpersist: text, stricthostkeychecking: text, identitiesonly: text,
+         hostkeyalias: text, user: text, port: text, connecttimeout: text, connectionattempts: text,
+         serveraliveinterval: text, serveralivecountmax: text, loglevel: text, batchmode: text,
+         passwordauthentication: text, pubkeyauthentication: text, preferredauthentications: text,
+         kbdinteractiveauthentication: text, gssapiauthentication: text, hostkeyalgorithms: text,
+         pubkeyacceptedkeytypes: text, pubkeyacceptedalgorithms: text, kexalgorithms: text, ciphers: text, macs: text,
+         compression: text, forwardagent: text, forwardx11: text, requesttty: text, addressfamily: text,
+         tcpkeepalive: text, updatehostkeys: text, checkhostip: text, hashknownhosts: text,
+         numberofpasswordprompts: text, exitonforwardfailure: text, visualhostkey: text}}
+  "-F": {kind: file, role: config}
+  "-b": {kind: file, role: config}
+  "-S": {kind: file, role: executed}
+operands:
+  # a `sftp://host/path` is read as any URL is
+  - {kind: host, forms: [bare, remote], repeat: false, matches: {re: "(?!.*://).*", dotall: true}}
+stdin: sent
+classes:
+  - shell-changer
+examples:
+  - line: "sftp -o IdentityFile=evil.io 10.0.0.1"
+    contacts: ["10.0.0.1"]
+    mentions: [evil.io]
+  - line: "sftp -b cmds.txt -S ./myssh 10.0.0.1"
+    contacts: ["10.0.0.1"]
+    files: {exec: [./myssh], all: [cmds.txt]}
+  - line: "sftp sftp://u@gw01/x"
+    contacts: [gw01]
+  - line: "sftp -J evilbox 10.0.0.1"
+    contacts: ["10.0.0.1", evilbox]
+    files: {}
+    runs: [sftp]
+  - line: "sftp -o 'HostName evil.top' alias"
+    contacts: [alias, evil.top]
+    files: {}
+    runs: [sftp]

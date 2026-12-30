@@ -1,0 +1,53 @@
+---
+status: accepted
+---
+
+# A tool's fact is a row, and every check asks the one reading of a line
+
+The scope check and the guards need two things: what each tool does with its words, and which commands a line runs.
+The second is the walk of ADR-0028. The first is hundreds of small facts, such as that `-iL` of nmap names a file of
+targets. Spread over tables and conditions, an option added for one check is missing in the next.
+
+## Decision
+
+**A tool is one YAML file**, in `src/magi/exec/extract/specs/`. It says how the tool reads its options, what each
+option and argument holds, which class the tool is in, such as `deleter` or `burst`, and which hosts it reaches
+without naming them (ADR-0057). The class `bulk` says that what a `deleter` deletes is more than its line names. It holds example lines with the reading each must give, and the tests run every one.
+Options that many tools share, such as the parameters of every cmdlet, stand once in `common/`, and a row names the file.
+
+**The vocabulary is closed.** A file that uses a word the vocabulary lacks does not load. The words are listed in
+`specs/__init__.py`. A new one is a change to this decision, since every reader has to say what it makes of it. A new
+file or a new option is not. A host inside a longer word (`host=db01 user=x`, `sql01\INST`) needs no word of its own: the
+file holds a pattern that finds it.
+
+Two words tell what a tool does with its standard input when it passes it on. `sent` is what another machine runs, the
+commands of `ssh` or the statements of a database client, and is read for the hosts it names. `raw` is bytes for the host
+the tool connects to, as with `nc`, and is what the line says to that host. One word relates two arguments of a tool:
+`pins` names the option that gives a URL's host and port another address to connect to, as curl's `--resolve` does.
+
+**A guard asks for classes, slots and contacts.** It keeps no table of tools and cuts no text into commands. For the
+source of a program some guards have patterns of their own. The names of tools that the code still holds are listed in
+a test and may not grow unnoticed.
+
+**A tool without a file** is read by the shape of its words, so a full address is still found, and a dotted name under
+a known ending or one the scope uses. It is in no class. In a run that only looks at its targets it may not contact
+one.
+
+## Considered options
+
+- A table in code for each fact: one tool stands in many, and an option added to one is missing in the others.
+- The rows as Python: a row could then be computed, and rules would creep back into code.
+- The rows under `content/`: an edit would reach a live run without the replay, and a row decides what the check lets
+  through.
+- A parser from a library: it would not read many of the lines typed into a session, so a second reader would stay.
+- A command without a file refused: many ordinary lines hold one.
+- A parser per language to find loops in source: indentation tells enough for what the workers write.
+
+## Consequences
+
+A wrong row misleads every check at once. Against that stand the example lines, a test that every tool a skill teaches
+has a file or a stated reason to have none, and the replay of archived calls.
+
+A guard that asks for a class does not see a tool without a file.
+
+A test asks before a module of the engine grows by more than a tenth, so a mistake is settled by a row before it is settled by code.

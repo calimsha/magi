@@ -1,0 +1,53 @@
+names: [pwsh, powershell]
+# a parameter may be given by a prefix of its name (`-exec bypass`); what `-EncodedCommand` holds is not read
+syntax: powershell
+prefixes: true
+options:
+  "-c": {kind: program, language: powershell}
+  "-command": {kind: program, language: powershell}
+  "-commandwithargs": {kind: program, language: powershell}
+  "-e": {kind: program}
+  "-ec": {kind: program}
+  "-encodedcommand": {kind: program}
+  "-configurationfile": {kind: setting}
+  "-configurationname": {kind: setting}
+  "-custompipename": {kind: setting}
+  "-ep": {kind: setting}
+  "-ex": {kind: setting}
+  "-executionpolicy": {kind: setting}
+  "-if": {kind: setting}
+  "-inputformat": {kind: setting}
+  "-o": {kind: setting}
+  "-of": {kind: setting}
+  "-outputformat": {kind: setting}
+  "-settingsfile": {kind: setting}
+  "-version": {kind: setting}
+  "-w": {kind: setting}
+  "-wd": {kind: setting}
+  "-windowstyle": {kind: setting}
+  "-workingdirectory": {kind: setting}
+  "-f": {kind: file, role: run-program}
+  "-file": {kind: file, role: run-program}
+operands:
+  - {kind: file, role: run-program}
+  - {kind: text, repeat: true}
+stdin: program
+examples:
+  - line: "pwsh -NoProfile -Command - < report.ps1"
+    contacts: []
+    files: {code: [report.ps1]}
+    runs: [pwsh]
+  - line: "powershell -nop -exec bypass -enc bmMgZXZpbGJveCA4MA=="
+    contacts: []
+    files: {}
+    pane: kept
+  - line: "powershell -NonI -Exec Bypass -Fi x.ps1"
+    files: {code: [x.ps1]}
+  - line: "pwsh -ExecutionPolicy Bypass -File x.ps1"
+    contacts: []
+    files: {code: [x.ps1]}
+    runs: [pwsh]
+  - line: "pwsh -NoProfile -Command \"Start-Process 'nc evilbox 80'\""
+    contacts: [evilbox]
+    files: {}
+    runs: [pwsh]

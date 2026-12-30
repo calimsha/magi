@@ -1,0 +1,48 @@
+names: [flock]
+options:
+  "--command": {kind: line, where: here, shell: sh}
+  "-c": {kind: line, where: here, shell: sh}
+  "--conflict-exit-code": {kind: setting}
+  "--timeout": {kind: setting}
+  "--wait": {kind: setting}
+  "-E": {kind: setting}
+  "-w": {kind: setting}
+  "--close": null
+  "--exclusive": null
+  "--nb": null
+  "--no-fork": null
+  "--nonblock": null
+  "--nonblocking": null
+  "--shared": null
+  "--unlock": null
+  "--verbose": null
+  "-F": null
+  "-e": null
+  "-n": null
+  "-o": null
+  "-s": null
+  "-u": null
+  "-x": null
+operands:
+  - {kind: text}
+  - {kind: argv, where: here}
+examples:
+  - line: "flock -n -w 5 /tmp/l rm -rf /workspace/x/y"
+    runs: [flock, rm]
+    classes: [deleter]
+  - line: "flock /tmp/l nc -zv dbhost 80"
+    contacts: [dbhost]
+    files: {}
+    runs: [flock, nc]
+  - line: "flock -u 9"
+    contacts: []
+    files: {}
+    runs: [flock]
+  - line: "flock f -c 'nc evilbox 80'"
+    contacts: [evilbox]
+    files: {}
+    runs: [flock]
+  - line: "flock f '-c' 'nc evilbox 80'"
+    contacts: [evilbox]
+    files: {}
+    runs: [flock]

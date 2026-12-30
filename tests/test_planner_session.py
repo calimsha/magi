@@ -1,0 +1,111 @@
+"""The planner's session (`coordinator.turns`): what wakes it, the switch, resuming across a lost session or a
+restart, and the bound of a digest."""
+import asyncio
+
+from fixtures import planner_session as PS
+from fixtures.assistant import ScriptedRt
+from fixtures.coordinator import (
+    SI,
+    FakePlanner,
+    coordinator,
+    idle_runtime,
+    shadow_coordinator,
+    ticked,
+    woken,
+)
+from fixtures.engyaml import amend_engagement
+from fixtures.ledger_seed import seed
+from fixtures.planner_session import OTHER, _digest, _ledger, _seq, _turn, _turns
+from fixtures.runtime import fake_hub  # noqa: F401  (autouse: an in-memory hub serves the tools)
+
+from magi.coordinator import turns as TU
+from magi.coordinator.planner import LlmPlanner
+from magi.engagement.layout import turn_lock_path
+from magi.state import wakes as W
+
+seeded = PS.seeded  # the shared fixture of fixtures.planner_session, named here for pytest
+
+
+def test_a_session_that_cannot_be_resumed_is_followed_by_a_fresh_one_on_its_binding_that_reads_the_frame(
+        seeded):
+    """The fresh session reads the frame and the digest since the position read."""
+    d, st = seeded
+    rt = ScriptedRt()
+    _turn(rt, d, st)
+    gate = _seq(st, {"kind": "gate.open", "scope_item": SI, "gate_kind": "state-change", "next_step": "write marker"})
+    rt.lost.add("sess-1")
+    _turn(rt, d, st)
+    assert rt.calls == [("opus", None), ("opus", "sess-1"), ("opus", None)]
+    assert _digest(rt.texts[-1]) == [(gate, "gate")] and "## SNAPSHOT" in rt.texts[-1]
+    assert (_turns(st)[-1]["answered"], _turns(st)[-1]["session_id"]) == (True, "sess-2")
+
+
+def test_a_coordinator_restarted_between_two_wakes_resumes_from_the_recorded_position(seeded):
+    """Nothing of the planner lives in the coordinator."""
+    d, st = seeded
+    rt1 = ScriptedRt()
+    first = shadow_coordinator(d, LlmPlanner(rt1, d))
+    asyncio.run(woken(first))
+    first.close()
+    assert rt1.calls == [("opus", None)] and len(_turns(st)) == 1
+    gate = _seq(st, {"kind": "gate.open", "scope_item": SI, "gate_kind": "state-change", "next_step": "write marker"})
+    rt2 = ScriptedRt()
+    second = shadow_coordinator(d, LlmPlanner(rt2, d))
+    asyncio.run(woken(second))
+    second.close()
+    assert rt2.calls == [("opus", "sess-1")] and _digest(rt2.texts[0]) == [(gate, "gate")]
+    assert [(t["read_to"], t["session_id"]) for t in _turns(st)][-1] == (gate, "sess-1")
+
+
+def test_a_gate_opened_after_a_passs_gate_phase_wakes_the_planner_only_once_a_pass_judged_it(tmp_path, monkeypatch):
+    """Before that pass the gate policy has not said whether it is the operator's."""
+    d, st = _ledger(tmp_path)
+    st.apply({"kind": "coverage.seed", "items": [SI]})
+    amend_engagement(d, mode="supervised")
+    rt = ScriptedRt()
+    c = shadow_coordinator(d, LlmPlanner(rt, d), max_spawns=0)
+    asyncio.run(ticked(c))
+    assert [t["cause"] for t in _turns(st)] == ["host"]
+    opened: list[int] = []
+    monkeypatch.setattr(c, "place_tick", lambda: opened or opened.append(_seq(st, {
+        "kind": "gate.open", "scope_item": SI, "gate_kind": "state-change", "next_step": "write marker"})))
+    asyncio.run(ticked(c))
+    assert opened and len(rt.calls) == 1
+    asyncio.run(ticked(c))
+    c.close()
+    assert [t["cause"] for t in _turns(st)] == ["host", "gate"] and _digest(rt.texts[1]) == [(opened[0], "gate")]
+
+
+def test_with_the_switch_off_no_session_starts_and_nothing_is_recorded(tmp_path):
+    """Off is the default: no turn and no lock, whatever the ledger holds."""
+    d, st = _ledger(tmp_path)
+    seed(st, SI, OTHER)
+    asked = FakePlanner()
+    off = coordinator(d, idle_runtime(), planner=asked)
+    before = st.state["last_seq"]
+    asyncio.run(woken(off))
+    off.close()
+    assert asked.wakes == [] and st.state["last_seq"] == before and not turn_lock_path(d).exists()
+    on = shadow_coordinator(d, asked)
+    asyncio.run(woken(on))
+    on.close()
+    assert asked.wakes == [TU.Wake("host")]
+
+
+def test_a_digest_over_its_bound_shows_the_oldest_records_and_the_turns_after_it_show_the_rest_in_order(
+        seeded):
+    """`read_to` is the last record shown, so each is shown once, in ledger order."""
+    d, st = seeded
+    first = st.state["last_seq"]
+    owed = [first] + [_seq(st, {"kind": "gate.open", "scope_item": SI, "gate_kind": "state-change",
+                                "next_step": f"step {i} " + "x" * 280}) for i in range(60)]
+    rt = ScriptedRt()
+    _turn(rt, d, st)
+    shown = [n for n, _ in _digest(rt.texts[0])]
+    assert 0 < len(shown) < len(owed) and shown == owed[:len(shown)]
+    digest = rt.texts[0].split("THE LEDGER SINCE YOU LAST READ", 1)[1].split("THE ROWS THESE RECORDS TOUCHED", 1)[0]
+    assert len(digest) <= W.DIGEST_MAX + 40
+    assert (_turns(st)[0]["read_to"], _turns(st)[0]["records"]) == (shown[-1], len(shown))
+    for _ in range(len(owed)):
+        _turn(rt, d, st)
+    assert [n for text in rt.texts for n, _ in _digest(text)] == owed and TU.pending(st) is None

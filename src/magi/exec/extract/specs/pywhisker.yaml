@@ -1,0 +1,40 @@
+names: [pywhisker, pywhisker.py]
+# `-t` names the account whose key credential is written, no host
+syntax: words
+prefixes: true
+options:
+  "--dc-ip": {kind: host, forms: [bare]}
+  "--dc-host": {kind: host, forms: [bare]}
+  "-t": {kind: text}
+  "--target": {kind: text}
+  "-u": {kind: credential, part: user}
+  "--user": {kind: credential, part: user}
+  "-p": {kind: credential}
+  "--password": {kind: credential}
+  "-H": {kind: credential, part: hash}
+  "--hashes": {kind: credential, part: hash}
+  "--aes-key": {kind: credential}
+  "-P": {kind: credential}
+  "--pfx-password": {kind: credential}
+  "-f": {kind: file, role: written}
+  "--filename": {kind: file, role: written}
+  "-d": {kind: setting}
+  "--domain": {kind: setting}
+  "-td": {kind: setting}
+  "--target-domain": {kind: setting}
+  "-tl": {kind: setting}
+  "--target-list": {kind: setting}
+  "-a": {kind: setting}
+  "--action": {kind: setting}
+  "-crt": {kind: setting}
+  "--certfile": {kind: setting}
+  "-key": {kind: setting}
+  "--keyfile": {kind: setting}
+  "-e": {kind: setting}
+  "--export": {kind: setting}
+  "-D": {kind: setting}
+  "--device-id": {kind: setting}
+examples:
+  - line: "pywhisker -d corp.io -t evil.io --target evil.io -u evil.io --user evil.io -p evil.io --password evil.io -H evil.io --hashes evil.io --aes-key evil.io -P evil.io --pfx-password evil.io -f evil.io --filename evil.io --dc-ip 192.0.2.10 --dc-host dc01"
+    contacts: [corp.io, "192.0.2.10", dc01]
+    mentions: [evil.io]

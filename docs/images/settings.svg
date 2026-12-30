@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="610" viewBox="0 0 880 610" role="img" aria-labelledby="t d">
+<title id="t">Where a setting comes from</title>
+<desc id="d">The value in the engagement&#x27;s own file wins. Below it stand the target owner&#x27;s file and the kind of work, then harness.yaml, then the built-in defaults. Not every setting stands at every level.</desc>
+<style>text{font:15px -apple-system,"Segoe UI","Noto Sans",Roboto,Ubuntu,Arial,sans-serif}.h{font-weight:600}.H{font-weight:700;font-size:17px}.s{font-size:13.5px}.a{fill:none;stroke-width:1.7}.bg{fill:#ffffff;stroke:#d8dee4}.panel{fill:#f6f8fa}.box{fill:#ffffff;stroke:#c3ccd6}.sep{stroke:#c3ccd6}text{fill:#16202c}.m{fill:#51606f}.t-grey{fill:#6b7a89}.b-grey{stroke:#6b7a89}.w-grey{fill:#6b7a89;fill-opacity:.1}.t-blue{fill:#0b62a8}.b-blue{stroke:#0b62a8}.w-blue{fill:#0b62a8;fill-opacity:.1}.t-green{fill:#0b6e4f}.b-green{stroke:#0b6e4f}.w-green{fill:#0b6e4f;fill-opacity:.1}.t-amber{fill:#8a5300}.b-amber{stroke:#8a5300}.w-amber{fill:#8a5300;fill-opacity:.1}.t-red{fill:#b3261e}.b-red{stroke:#b3261e}.w-red{fill:#b3261e;fill-opacity:.1}.t-violet{fill:#6a3fc0}.b-violet{stroke:#6a3fc0}.w-violet{fill:#6a3fc0;fill-opacity:.1}.t-pink{fill:#a82a6a}.b-pink{stroke:#a82a6a}.w-pink{fill:#a82a6a;fill-opacity:.1}@media (prefers-color-scheme:dark){.bg{fill:#0d1117;stroke:#2b3440}.panel{fill:#151b24}.box{fill:#1d2632;stroke:#3f4c5c}.sep{stroke:#3f4c5c}text{fill:#e6edf3}.m{fill:#9dabb9}.t-grey{fill:#8796a6}.b-grey{stroke:#8796a6}.w-grey{fill:#8796a6;fill-opacity:.1}.t-blue{fill:#5cb3f5}.b-blue{stroke:#5cb3f5}.w-blue{fill:#5cb3f5;fill-opacity:.1}.t-green{fill:#3fd09c}.b-green{stroke:#3fd09c}.w-green{fill:#3fd09c;fill-opacity:.1}.t-amber{fill:#f5b83d}.b-amber{stroke:#f5b83d}.w-amber{fill:#f5b83d;fill-opacity:.1}.t-red{fill:#ff8b80}.b-red{stroke:#ff8b80}.w-red{fill:#ff8b80;fill-opacity:.1}.t-violet{fill:#b294f7}.b-violet{stroke:#b294f7}.w-violet{fill:#b294f7;fill-opacity:.1}.t-pink{fill:#f285b9}.b-pink{stroke:#f285b9}.w-pink{fill:#f285b9;fill-opacity:.1}}</style>
+<defs><marker id="green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="t-green"/></marker></defs>
+<rect x="0.5" y="0.5" width="879" height="609" rx="12" class="bg"/>
+<rect x="30" y="28" width="700" height="84" rx="8" class="box b-blue" stroke-width="2"/>
+<rect x="30" y="136" width="340" height="104" rx="8" class="box b-amber" stroke-width="2"/>
+<rect x="390" y="136" width="340" height="104" rx="8" class="box b-violet" stroke-width="2"/>
+<rect x="30" y="264" width="700" height="64" rx="8" class="box" stroke-width="1.2"/>
+<rect x="30" y="352" width="700" height="64" rx="8" class="box" stroke-width="1.2"/>
+<path d="M790 416L790 32" class="a b-green" marker-end="url(#green)"/>
+<path d="M32 446H848" class="sep"/>
+<path d="M32 490H848" class="sep"/>
+<path d="M32 534H848" class="sep"/>
+<text x="380" y="57" class="h" text-anchor="middle">engagement.yaml</text>
+<text x="380" y="76" class="m s" text-anchor="middle">what you set for this engagement: on the Settings page,</text>
+<text x="380" y="94" class="m s" text-anchor="middle">with magi set, or in the file</text>
+<text x="200" y="175" class="h" text-anchor="middle">The target's owner</text>
+<text x="200" y="194" class="m s" text-anchor="middle">client, program, lab, own:</text>
+<text x="200" y="212" class="m s" text-anchor="middle">how careful the harness is</text>
+<text x="560" y="175" class="h" text-anchor="middle">The kind of work</text>
+<text x="560" y="194" class="m s" text-anchor="middle">pentest, code audit, bug bounty …:</text>
+<text x="560" y="212" class="m s" text-anchor="middle">order, checklists, documents</text>
+<text x="380" y="292" class="h" text-anchor="middle">harness.yaml</text>
+<text x="380" y="311" class="m s" text-anchor="middle">yours, for every engagement: models, roles, budgets</text>
+<text x="380" y="380" class="h" text-anchor="middle">Built-in defaults</text>
+<text x="380" y="399" class="m s" text-anchor="middle">what holds where nobody says otherwise</text>
+<text x="802" y="216" class="t-green s">the upper</text>
+<text x="802" y="235" class="t-green s">one wins</text>
+<text x="34" y="473">Not every setting</text>
+<text x="260" y="473" class="t-grey">stands at every level; the next one below that has it decides</text>
+<text x="34" y="517">A change</text>
+<text x="260" y="517" class="t-blue">is recorded, and a run takes it over; a few of the pod's wait for the next pod</text>
+<text x="34" y="561">A mistake in the file</text>
+<text x="260" y="561" class="t-amber">is reported, and the last good settings stay in force</text>
+</svg>

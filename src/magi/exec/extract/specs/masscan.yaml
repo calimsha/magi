@@ -1,0 +1,98 @@
+names: [masscan]
+by: flags
+options:
+  "-V": null
+  "-d": null
+  "-h": null
+  "-n": null
+  "-v": null
+  "--append-output": null
+  "--arp": null
+  "--arpscan": null
+  "--banner": null
+  "--banners": null
+  "--debug-tcp": null
+  "--dry-run": null
+  "--echo": null
+  "--echo-all": null
+  "--echo-cidr": null
+  "--heartbleed": null
+  "--iflist": null
+  "--infinite": null
+  "--interactive": null
+  "--json-status": null
+  "--ndjson-status": null
+  "--nmap": null
+  "--nobacktrace": null
+  "--nobanner": null
+  "--nobanners": null
+  "--nointeractive": null
+  "--noreset": null
+  "--nosend": null
+  "--nostatus": null
+  "--notransmit": null
+  "--offline": null
+  "--open": null
+  "--open-only": null
+  "--output-flush": null
+  "--packet-trace": null
+  "--pfring": null
+  "--ping": null
+  "--ping-sweep": null
+  "--randomize-hosts": null
+  "--rawudp": null
+  "--reason": null
+  "--selftest": null
+  "--send-eth": null
+  "--send-ip": null
+  "--sendq": null
+  "--status": null
+  "--system-dns": null
+  "--ticketbleed": null
+  "--version": null
+  "-oX": {kind: file, role: written}
+  "-oG": {kind: file, role: written}
+  "-oJ": {kind: file, role: written}
+  "-oL": {kind: file, role: written}
+  "-oB": {kind: file, role: written}
+  "-oD": {kind: file, role: written}
+  "-oU": {kind: file, role: written}
+  "-iL": {kind: file, role: list}
+  "-iR": {kind: random}
+  "--range": {kind: host}
+  "--exclude": {kind: text}
+  "--excludefile": {kind: file, role: data}
+  "--exclude-file": {kind: file, role: data}
+  "--resume": {kind: file, role: config}
+  "--readscan": {kind: file, role: data}
+  "--output-filename": {kind: file, role: written}
+  "--conf": {kind: file, role: config}
+  "--includefile": {kind: file, role: config}
+  "-c": {kind: file, role: config}
+operands:
+  - {kind: host, forms: [bare], repeat: true}
+examples:
+  - line: "masscan -p80 -oX evil.io -oG evil.io -oJ evil.io -oL evil.io -oB evil.io -oD evil.io -oU evil.io --output-filename evil.io 192.0.2.10"
+    contacts: ["192.0.2.10"]
+    mentions: [evil.io]
+  - line: "masscan -p80 --ping --offline web01 --range 198.51.100.0/28 --exclude 198.51.100.9 --excludefile out.txt"
+    contacts: ["198.51.100.0/28", web01]
+    mentions: ["198.51.100.9"]
+    files: {}
+  - line: "masscan --resume paused.conf"
+    contacts: []
+    files: {all: [paused.conf]}
+  - line: "masscan -p80 198.51.100.8-198.51.100.10"
+    contacts: ["198.51.100.10", "198.51.100.8/31"]
+    files: {}
+    runs: [masscan]
+  - line: "masscan -p80 198.51.100.8-\"198.51.100.10\""
+    contacts: ["198.51.100.10", "198.51.100.8/31"]
+    mentions: ["198.51.100.8"]
+  - line: "masscan -p80 198.51.100.008-198.51.100.010"
+    contacts: ["198.51.100.10", "198.51.100.8/31"]
+    mentions: []
+  - line: "masscan -p80 evilbox"
+    contacts: [evilbox]
+    files: {}
+    runs: [masscan]

@@ -1,0 +1,39 @@
+names: [gdb, gdb-multiarch]
+# getopt_long_only: an option whole, with one dash or two, by any prefix of its name
+syntax: words
+prefixes: true
+options:
+  # an expression names the program's own data (`p obj.id`): text, but for the machine a `target remote` connects to
+  "-ex": &command {kind: text, host: {re: "\\A\\s*tar(?:get)?\\s+(?:extended-)?remote\\s+(?:(?:tcp|udp)[46]?:)?([^\\s:/|]+|\\[[^\\]]+\\]):\\d+"}}
+  "-iex": *command
+  "-eval-command": *command
+  "-init-eval-command": *command
+  "-x": &script {kind: file, role: config}
+  "-ix": *script
+  "-command": *script
+  "-init-command": *script
+  "-args": {kind: argv, where: here}
+stdin: sent
+classes:
+  - {class: shell-changer, when: {none: ["--batch", "--batch-silent", "-batch", "-batch-silent"]}}
+examples:
+  - line: "gdb -q -batch -ex 'target remote 192.0.2.10:1234' -ex 'p evil.io' ./prog"
+    contacts: ["192.0.2.10"]
+    mentions: [evil.io]
+    runs: [gdb]
+    pane: kept
+  - line: "gdb -ex 'set architecture aarch64' -ex 'target remote dbg01:1234' ./prog"
+    contacts: [dbg01]
+  - line: "gdb -ex 'target remote :1234' ./prog"
+    contacts: []
+  - line: "gdb -q -batch -ex run -ex bt --args ./nc evilbox 80"
+    contacts: [evilbox]
+    files: {exec: [./nc]}
+    runs: [gdb, nc]
+  - line: "gdb -batch -ix init.gdb --command=cmds.gdb ./prog"
+    files: {all: [init.gdb, cmds.gdb]}
+  - line: "gdb ./prog < cmds.gdb"
+    files: {all: [cmds.gdb]}
+  - line: "gdb -batch -iex 'p evil.io' --eval-command 'p evil.io' --init-eval-command 'p evil.io' ./prog"
+    contacts: []
+    mentions: [evil.io]

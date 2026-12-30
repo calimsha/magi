@@ -1,0 +1,111 @@
+names: [getst.py, impacket-getst, gettgt.py, impacket-gettgt, getnpusers.py, impacket-getnpusers, getuserspns.py,
+        impacket-getuserspns, getadusers.py, impacket-getadusers, ticketer.py, impacket-ticketer, dacledit.py,
+        impacket-dacledit, owneredit.py, impacket-owneredit, addcomputer.py, impacket-addcomputer,
+        addcomputer_ldap_spn.py, ouned-addcomputer, rbcd.py, impacket-rbcd, raisechild.py, impacket-raisechild,
+        finddelegation.py, impacket-finddelegation, renamemachine.py]
+# The impacket tools whose operand is who the tool is (`[domain/]user[:password]`), no target spec, and an account it uses: the hosts are the
+# `-dc-ip` family's. The object a tool names (a principal, a DN, an SPN, a machine name) is text
+syntax: words
+prefixes: true
+whole: ["-request"]
+options:
+  "-dc-ip": {kind: host, forms: [bare]}
+  "-dc-host": {kind: host, forms: [bare]}
+  "-target-ip": {kind: host, forms: [bare]}
+  "-target-exec": {kind: host, forms: [bare]}
+  "-hashes": {kind: credential, part: hash}
+  "-aesKey": {kind: credential}
+  "-nthash": {kind: credential, part: hash}
+  "-password": {kind: credential}
+  "-computer-pass": {kind: credential}
+  "-spn": {kind: text}
+  "-altservice": {kind: text}
+  "-service": {kind: text}
+  "-impersonate": {kind: text}
+  "-user": {kind: text}
+  "-request-user": {kind: text}
+  "-request-machine": {kind: text}
+  "-no-preauth": {kind: text}
+  "-computer-name": {kind: text}
+  "-domain-sid": {kind: text}
+  "-extra-sid": {kind: text}
+  "-delegate-to": {kind: text}
+  "-delegate-from": {kind: text}
+  "-principal": {kind: text}
+  "-principal-sid": {kind: text}
+  "-principal-dn": {kind: text}
+  "-target": {kind: text}
+  "-target-sid": {kind: text}
+  "-target-dn": {kind: text}
+  "-new-owner": {kind: text}
+  "-new-owner-sid": {kind: text}
+  "-new-owner-dn": {kind: text}
+  "-current-name": {kind: text}
+  "-new-name": {kind: text}
+  "-outputfile": {kind: file, role: written}
+  "-w": {kind: file, role: written}
+  "-action": {kind: setting}
+  "-additional-ticket": {kind: setting}
+  "-nospn": {kind: setting}
+  "-tgt": {kind: setting}
+  "-principalType": {kind: setting}
+  "-format": {kind: setting}
+  "-usersfile": {kind: setting}
+  "-target-domain": {kind: setting}
+  "-domain-netbios": {kind: setting}
+  "-domain": {kind: setting}
+  "-user-id": {kind: setting}
+  "-groups": {kind: setting}
+  "-keytab": {kind: setting}
+  "-duration": {kind: setting}
+  "-ace-type": {kind: setting}
+  "-rights": {kind: setting}
+  "-rights-guid": {kind: setting}
+  "-mask": {kind: setting}
+  "-file": {kind: setting}
+  "-method": {kind: setting}
+  "-baseDN": {kind: setting}
+  "-computer-group": {kind: setting}
+  "-port": {kind: setting}
+  "-session-etype": {kind: setting}
+  "-ca-cert": {kind: setting}
+  "-cert-pem": {kind: setting}
+  "-cert-pfx": {kind: setting}
+  "-key-pem": {kind: setting}
+  "-pfx-pass": {kind: credential}
+  "-targetRID": {kind: setting}
+  "-request": null
+operands:
+  - {kind: credential, part: user, repeat: true}
+examples:
+  - line: "getST.py -dc-ip 192.0.2.10 -spn evil.io -altservice evil.io -impersonate evil.io -hashes evil.io -aesKey evil.io corp/svc:pw"
+    contacts: ["192.0.2.10"]
+    mentions: [evil.io]
+  - line: "getTGT.py -dc-host dc01 -cert-pfx corp/u.pfx -pfx-pass evil.io -nthash evil.io -password evil.io corp.io/u"
+    contacts: [dc01, corp.io]
+    mentions: [evil.io]
+  - line: "getNPUsers.py -service evil.io -outputfile evil.io -w evil.io -request -dc-ip 192.0.2.10 CORP/"
+    contacts: ["192.0.2.10"]
+    mentions: [evil.io]
+  - line: "getUserSPNs.py -request-user evil.io -request-machine evil.io -no-preauth evil.io -user evil.io -target-ip 192.0.2.10 -target-exec 192.0.2.11 CORP/u:pw"
+    contacts: ["192.0.2.10", "192.0.2.11"]
+    mentions: [evil.io]
+  - line: "addcomputer.py -computer-name evil.io -computer-pass evil.io -domain-sid evil.io -extra-sid evil.io -dc-ip 192.0.2.10 CORP/u:pw"
+    contacts: ["192.0.2.10"]
+    mentions: [evil.io]
+  - line: "rbcd.py -delegate-to evil.io -delegate-from evil.io -dc-ip 192.0.2.10 CORP/u:pw"
+    contacts: ["192.0.2.10"]
+    mentions: [evil.io]
+  - line: "dacledit.py -principal evil.io -principal-sid evil.io -principal-dn evil.io -target evil.io -target-sid evil.io -target-dn evil.io -dc-ip 192.0.2.10 CORP/u:pw"
+    contacts: ["192.0.2.10"]
+    mentions: [evil.io]
+  - line: "owneredit.py -new-owner evil.io -new-owner-sid evil.io -new-owner-dn evil.io -dc-ip 192.0.2.10 CORP/u:pw"
+    contacts: ["192.0.2.10"]
+    mentions: [evil.io]
+  - line: "renameMachine.py -current-name evil.io -new-name evil.io -dc-ip 192.0.2.10 CORP/u:pw"
+    contacts: ["192.0.2.10"]
+    mentions: [evil.io]
+  - line: "GetUserSPNs.py 0.12 found nothing"
+    contacts: []
+  - line: "GetUserSPNs.py -outputfile roast.txt -dc-ip 192.0.2.10 acme/svc7:pw"
+    contacts: ["192.0.2.10"]

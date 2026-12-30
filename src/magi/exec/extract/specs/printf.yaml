@@ -1,0 +1,15 @@
+names: [printf]
+options:
+  "-v": null
+classes:
+  - {class: printer, when: {none: ["-v"]}}
+examples:
+  - line: "printf '%s\\n' evil.io"
+    contacts: []
+    mentions: [evil.io]
+    files: {}
+    runs: [printf]
+    classes: [printer]
+  - line: "printf -v H %s evil.io"
+    contacts: [evil.io]
+    classes: []

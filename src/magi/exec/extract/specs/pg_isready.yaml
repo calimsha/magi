@@ -1,0 +1,16 @@
+names: [pg_isready]
+by: flags
+options:
+  "-?": null
+  "-V": null
+  "-q": null
+  "-h": {kind: host}
+  "--help": null
+  "--quiet": null
+  "--version": null
+  "--host": {kind: host}
+examples:
+  - line: "pg_isready -h db.target.test"
+    contacts: [db.target.test]
+    files: {}
+    runs: [pg_isready]

@@ -1,0 +1,53 @@
+names: [rubeus, certify, sharpwsus, malsccm, sharpscom, sharpdpapi, sqlrecon, mstsc, quser, query, nltest, netdom, wmic,
+        wevtutil, cmdkey]
+# Windows tools and .NET assemblies that name a host behind the `:` of a switch (`/dc:`, `/server:`, `/node:`, `/v:`,
+# `/h:`, SQLRecon's linked servers `/l:`, mstsc's gateway `/g:`); what else they take stands as any word does. Their
+# domain names are read as any name is
+options:
+  "--ldap-server": {kind: host, forms: [bare]}
+  # Certify's certificate authority, `SERVER\ca-name`: `--ca`, `/ca:` before its version 2
+  "--ca": {kind: setting, host: {re: "\\A([^\\\\]+)\\\\"}}
+operands:
+  - kind: host
+    host: {re: "\\A/ca:([^\\\\]+)\\\\", ignorecase: true}
+    forms: [field]
+    fields: {"/dc": [1], "/domaincontroller": [1], "/targetdc": [1], "/ldapserver": [1], "/server": [1], "/computername": [1],
+             "/host": [1], "/h": [1], "/v": [1], "/node": [1], "/r": [1], "/add": [1], "/l": [1], "/link": [1], "/rhost": [1],
+             "/g": [1]}
+    repeat: true
+examples:
+  - line: "Rubeus.exe asktgt /user:u /password:pw /domain:corp.io /dc:dc01"
+    contacts: [dc01]
+    runs: [rubeus]
+  - line: "Rubeus.exe asktgs /ticket:x.kirbi /targetdc:dc02 /server:ts01 /domaincontroller:dc03"
+    contacts: [dc02, ts01, dc03]
+  - line: "Certify.exe enum-templates --ldap-server dc01"
+    contacts: [dc01]
+  - line: "Certify.exe request '/ca:ca01\\CORP-CA' /template:User"
+    contacts: [ca01]
+  - line: "Certify.exe request --ca 'ca01\\CORP-CA' --template User"
+    contacts: [ca01]
+  - line: "Certify.exe find /ldapserver:dc01"
+    contacts: [dc01]
+  - line: "SharpWSUS.exe approve /updateid:5d667dfd /computername:ws01 /groupname:g"
+    contacts: [ws01]
+  - line: "MalSCCM.exe group /addhost /groupname:g /host:ws01 /server:cm01"
+    contacts: [ws01, cm01]
+  - line: "SQLRecon.exe /auth:WinToken /h:sql01,sql02 /database:d /module:m"
+    contacts: [sql01, sql02]
+  - line: "SQLRecon.exe /a:WinToken /host:sql01 /l:sql02,sql03 /m:whoami"
+    contacts: [sql01, sql02, sql03]
+  - line: "SQLRecon.exe /a:WinToken /h:sql01 /m:EnableRpc /rhost:sql02 /link:sql03"
+    contacts: [sql01, sql02, sql03]
+  - line: "mstsc /v:srv01 /shadow:1 /g:gw01"
+    contacts: [srv01, gw01]
+  - line: "quser.exe /server:srv01"
+    contacts: [srv01]
+  - line: "nltest /server:dc01 /dclist:corp"
+    contacts: [dc01]
+  - line: "wmic /node:ws01 process list"
+    contacts: [ws01]
+  - line: "wevtutil.exe qe Security /r:dc01"
+    contacts: [dc01]
+  - line: "cmdkey /add:fs01 /user:u /pass:pw"
+    contacts: [fs01]

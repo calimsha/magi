@@ -1,0 +1,16 @@
+names: [ssh-keyscan]
+options:
+  "-f": {kind: file, role: list}
+  "-p": {kind: setting}
+  "-T": {kind: setting}
+  "-t": {kind: setting}
+  "-O": {kind: setting}
+operands:
+  - {kind: host, forms: [bare], repeat: true}
+examples:
+  - line: "ssh-keyscan -t rsa -p 22 gitbox 192.0.2.10"
+    contacts: [gitbox, "192.0.2.10"]
+  - line: "ssh-keyscan -f hosts.txt"
+    contacts: []
+    files: {all: [hosts.txt]}
+    runs: [ssh-keyscan]

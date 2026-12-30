@@ -1,0 +1,15 @@
+names: [peirates]
+# an interactive menu: `-u` is the API server, `-m` a menu module
+syntax: words
+options:
+  "-u": {kind: url, forms: [bare]}
+  "-t": {kind: credential}
+  "-m": {kind: setting}
+classes:
+  - shell-changer
+examples:
+  - line: "peirates -u http://192.0.2.10:6443 -t evil.io -m 21"
+    contacts: ["192.0.2.10"]
+    mentions: [evil.io]
+  - line: "peirates -u kube01:6443"
+    contacts: [kube01]

@@ -1,0 +1,62 @@
+names: [ctr]
+# `-n` is a containerd namespace (`k8s.io`), no host; an image reference names its registry
+options:
+  "-a": {kind: setting}
+  "--address": {kind: setting}
+  "-n": {kind: text}
+  "--namespace": {kind: text}
+  "-u": {kind: credential, part: user}
+  "--user": {kind: credential, part: user}
+  "-t": {kind: setting}
+  "--timeout": {kind: setting}
+  "--connect-timeout": {kind: setting}
+  "--snapshotter": {kind: setting}
+  "--platform": {kind: setting}
+  "--runtime": {kind: setting}
+  "--cwd": {kind: setting}
+  "--env": {kind: setting}
+  "--label": {kind: setting}
+  "--mount": {kind: setting}
+  "--hosts-dir": {kind: setting}
+  "--exec-id": {kind: setting}
+operands:
+  # the command and its verb (`images pull`), then image references
+  - {kind: text}
+  - {kind: text, matches: {re: "[a-z-]+"}}
+  # a registry before a `:port`
+  - {kind: url, forms: [remote], matches: {re: "[^/:]+:\\d+/.*"}}
+  - {kind: url, repeat: true}
+variants:
+  # `ctr run [options] image id [command…]`: the words after the id are the line its container runs
+  - names: [run]
+    options: {"--annotation": &value {kind: setting}, "--apparmor-profile": *value, "--cap-add": *value, "--cap-drop": *value, "--config": *value, "--cpus": *value, "--cwd": *value, "--device": *value, "--env": *value, "--gpus": *value, "--hostname": *value, "--label": *value, "--memory-limit": *value, "--mount": *value, "--pid-file": *value, "--platform": *value, "--runtime": *value, "--seccomp-profile": *value, "--snapshotter": *value, "--user": *value, "--with-ns": *value, "-u": *value}
+    operands: [{kind: text}, {kind: text}, {kind: line, where: target, shell: sh, repeat: true}]
+    classes: [elsewhere]
+  # `ctr tasks exec --exec-id x id command…`
+  - names: [t, task, tasks]
+    options: {"--cwd": *value, "--exec-id": *value, "--fifo-dir": *value, "--log-uri": *value, "--user": *value}
+    operands:
+      - {kind: text, repeat: true, matches: {re: "(?!exec\\Z).*", dotall: true}}
+      - {kind: text}
+      - {kind: text}
+      - {kind: line, where: target, shell: sh, repeat: true}
+    classes: [elsewhere]
+examples:
+  - line: "ctr -a /run/containerd/containerd.sock -n k8s.io images ls"
+    contacts: []
+    mentions: [k8s.io]
+  - line: "ctr -n x images pull registry01:5000/app:1"
+    contacts: [registry01]
+  - line: "ctr run --runtime io.containerd.runc.v2 --cwd / reg.corp.test/a:1 id1 nc evilbox 80"
+    contacts: [evilbox, reg.corp.test]
+    runs: [ctr]
+  - line: "ctr -n x tasks exec --exec-id 1 id1 nc evilbox 80"
+    contacts: [evilbox]
+    runs: [ctr]
+  - line: "ctr -n x --namespace evil.io -u evil.io --user evil.io images pull reg.corp.test/app:1"
+    contacts: [reg.corp.test]
+    mentions: [evil.io]
+  - line: "ctr run --rm --privileged --mount type=bind,src=/,dst=/host,options=rbind:rw reg.corp.test/a:1 id1 rm -rf /workspace/x/y"
+    contacts: [reg.corp.test]
+    runs: [ctr]
+    classes: [deleter, elsewhere]

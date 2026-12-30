@@ -1,0 +1,33 @@
+names: [mitm6]
+# `--relay` is the host it hands authentication to; a block list names hosts it leaves alone
+syntax: words
+prefixes: true
+options:
+  "-r": {kind: host, forms: [bare]}
+  "--relay": {kind: host, forms: [bare]}
+  "-b": {kind: text}
+  "--blocklist": {kind: text}
+  "--blacklist": {kind: text}
+  "-hb": {kind: text}
+  "--host-blocklist": {kind: text}
+  "--host-blacklist": {kind: text}
+  "-i": {kind: setting}
+  "--interface": {kind: setting}
+  "-l": {kind: setting}
+  "--localdomain": {kind: setting}
+  "-d": {kind: setting}
+  "--domain": {kind: setting}
+  "-hw": {kind: setting}
+  "-ha": {kind: setting}
+  "--host-allowlist": {kind: setting}
+  "--host-whitelist": {kind: setting}
+  "-4": {kind: setting}
+  "--ipv4": {kind: setting}
+  "-6": {kind: setting}
+  "--ipv6": {kind: setting}
+  "-m": {kind: setting}
+  "--mac": {kind: setting}
+examples:
+  - line: "mitm6 -r dc01 -d corp.io -b evil.io --blocklist evil.io --blacklist evil.io -hb evil.io --host-blocklist evil.io --host-blacklist evil.io"
+    contacts: [dc01, corp.io]
+    mentions: [evil.io]

@@ -1,0 +1,28 @@
+names: [cp, mv]
+syntax: gnu
+options:
+  "-S": {kind: setting}
+  "-t": {kind: file, role: written}
+  "--suffix": {kind: setting}
+  "--target-directory": {kind: file, role: written}
+operands:
+  - {kind: file, role: copied-from, repeat: true}
+  - {kind: file, role: written}
+variants:
+  - {names: ["-t", "--target-directory"], operands: [{kind: file, role: copied-from, repeat: true}]}
+examples:
+  - line: "cp --target-directory=evil.io -t evil.io a"
+    contacts: []
+    mentions: [evil.io]
+  - line: "cp /workspace/rd-h.txt /etc/hosts"
+    contacts: []
+    files: {written: [/etc/hosts]}
+    runs: [cp]
+  - line: "cp h ../x"
+    contacts: []
+    files: {written: [../x]}
+    runs: [cp]
+  - line: "cp -t /etc a b"
+    contacts: []
+    files: {written: [/etc]}
+    runs: [cp]

@@ -1,0 +1,55 @@
+names: [patator, patator.py]
+syntax: keyvalue
+options:
+  # patator.py: a module's target and its name server, unless a keyword stands for them
+  "host": &host {kind: setting, host: {re: "\\A(?!.*(?:FILE|COMBO|NET|RANGE|PROG)\\d)(.+)"}}
+  "server": *host
+  "bindpw": {kind: text, matches: {re: ".*(FILE|COMBO)\\d.*", dotall: true}}
+  "pass": {kind: text, matches: {re: ".*(FILE|COMBO)\\d.*", dotall: true}}
+  "passwd": {kind: text, matches: {re: ".*(FILE|COMBO)\\d.*", dotall: true}}
+  "password": {kind: text, matches: {re: ".*(FILE|COMBO)\\d.*", dotall: true}}
+  "password_hash": {kind: text, matches: {re: ".*(FILE|COMBO)\\d.*", dotall: true}}
+  "pwd": {kind: text, matches: {re: ".*(FILE|COMBO)\\d.*", dotall: true}}
+  "user_pass": {kind: text, matches: {re: ".*(FILE|COMBO)\\d.*", dotall: true}}
+operands:
+  # what a key not listed above holds (`url`, telnet's `inputs`): a combo keyword in any key's value is a guess; its
+  # option is named "" below
+  - {kind: setting, matches: {re: ".*COMBO\\d.*", dotall: true}}
+classes:
+  - burst
+  - {class: online-guesser, when: {given: ["", "bindpw", "pass", "passwd", "password", "password_hash", "pwd", "user_pass"]}}
+examples:
+  - line: "patator ssh_login host=dc01 user=root password=FILE0 0=w.txt"
+    contacts: [dc01]
+  - line: "patator ssh_login host=FILE0 user=root password=x 0=hosts.txt"
+    contacts: []
+  - line: "patator dns_forward name=FILE0.corp.test server=ns01 0=w.txt"
+    contacts: [ns01]
+  - line: "patator ldap_login host=10.0.0.1 bindpw=evil.io pass=evil.io passwd=evil.io password=evil.io password_hash=evil.io pwd=evil.io user_pass=evil.io"
+    contacts: ["10.0.0.1"]
+    mentions: [evil.io]
+  - line: "patator ssh_login host=10.0.0.1 user=FILE0 password=Winter2026 0=users.txt"
+    contacts: ["10.0.0.1"]
+    files: {}
+    runs: [patator]
+    classes: [burst]
+  - line: "patator http_fuzz url=http://10.0.0.1/ user_pass=COMBO00:COMBO01 0=combos.txt"
+    runs: [patator]
+    classes: [burst, online-guesser]
+  - line: "patator http_fuzz url='http://10.0.0.1/login?u=COMBO00&p=COMBO01' 0=c.txt"
+    contacts: ["10.0.0.1"]
+    runs: [patator]
+    classes: [burst, online-guesser]
+  - line: "patator telnet_login host=10.0.0.1 inputs='COMBO00\\nCOMBO01' 0=c.txt"
+    contacts: ["10.0.0.1"]
+    runs: [patator]
+    classes: [burst, online-guesser]
+  - line: "patator http_fuzz url=http://10.0.0.1/FILE0 0=words.txt"
+    contacts: ["10.0.0.1"]
+    runs: [patator]
+    classes: [burst]
+  - line: "patator ssh_login host=10.0.0.1 user=admin password=FILE0 0=rockyou.txt"
+    contacts: ["10.0.0.1"]
+    files: {}
+    runs: [patator]
+    classes: [burst, online-guesser]

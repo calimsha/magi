@@ -1,0 +1,30 @@
+nxc smb as guest
+SMB                      10.0.0.3        445    FS03             [*] Unix - Samba (name:FS03) (domain:FS03) (signing:False) (SMBv1:True) (Null Auth:True)
+SMB                      10.0.0.6        445    FS06             [*] Unix - Samba (name:FS06) (domain:FS06) (signing:False) (SMBv1:None) (Null Auth:True)
+SMB                      10.0.0.2        445    FS02             [*] Unix - Samba (name:FS02) (domain:FS02) (signing:True) (SMBv1:None) (Null Auth:True)
+SMB                      10.0.0.1        445    FS01             [*] Unix - Samba (name:FS01) (domain:FS01) (signing:True) (SMBv1:None) (Null Auth:True)
+SMB                      10.0.0.3        445    FS03             [+] FS03\guest: (Guest)
+SMB                      10.0.0.6        445    FS06             [+] FS06\guest: (Guest)
+SMB                      10.0.0.2        445    FS02             [-] FS02\guest: STATUS_LOGON_FAILURE 
+SMB                      10.0.0.1        445    FS01             [+] FS01\guest: (Guest)
+SMB                      10.0.0.1        445    FS01             [-] Error enumerating shares: STATUS_ACCESS_DENIED
+SMB                      10.0.0.3        445    FS03             [*] Enumerated shares
+SMB                      10.0.0.3        445    FS03             Share           Permissions     Remark
+SMB                      10.0.0.3        445    FS03             -----           -----------     ------
+SMB                      10.0.0.3        445    FS03             public          READ            Files for all READ,WRITE pass Winter2026!
+SMB                      10.0.0.3        445    FS03             drop            READ            
+SMB                      10.0.0.3        445    FS03             Backup files 2026 of all READ            
+SMB                      10.0.0.3        445    FS03             private                         
+SMB                      10.0.0.3        445    FS03             IPC$                            IPC Service (Samba 4.25.4)
+SMB                      10.0.0.6        445    FS06             [*] Enumerated shares
+SMB                      10.0.0.6        445    FS06             Share           Permissions     Remark
+SMB                      10.0.0.6        445    FS06             -----           -----------     ------
+SMB                      10.0.0.6        445    FS06             public          READ            Files for all READ,WRITE pass Winter2026!
+SMB                      10.0.0.6        445    FS06             drop            READ            
+SMB                      10.0.0.6        445    FS06             Backup files 2026 of all READ            
+SMB                      10.0.0.6        445    FS06             private                         
+SMB                      10.0.0.6        445    FS06             IPC$                            IPC Service (Samba 4.25.4)
+SMB                      10.0.0.5        445    FS01             [*] Unix - Samba (name:FS01) (domain:FS01) (signing:True) (SMBv1:None) (Null Auth:True)
+SMB                      10.0.0.5        445    FS01             [+] FS01\guest: (Guest)
+SMB                      10.0.0.5        445    FS01             [-] Error enumerating shares: The NETBIOS connection with the remote host timed out.
+Running nxc against 7 targets ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 0:00:00

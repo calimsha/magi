@@ -1,0 +1,35 @@
+names: [less]
+# `+` gives it commands to type to itself: those that run or save something keep it from being a printer.
+options:
+  "-O": {kind: file, role: written}
+  "-o": {kind: file, role: written}
+  "--LOG-FILE": {kind: file, role: written}
+  "--log-file": {kind: file, role: written}
+  "-k": {kind: text}
+  "--lesskey": {kind: text}
+  "--lesskey-file": {kind: text}
+  "--lesskey-src": {kind: text}
+  "--lesskey-content": {kind: text}
+  "+!": null
+  "+|": null
+  "+v": null
+  "+s": null
+classes:
+  - class: printer
+    when: {none: ["-k", "--lesskey", "--lesskey-file", "--lesskey-src", "--lesskey-content", "+!", "+|", "+v", "+s"]}
+examples:
+  - line: "less +G evil.io"
+    contacts: []
+    mentions: [evil.io]
+    files: {}
+    runs: [less]
+    classes: [printer]
+  - line: "less '+!nc' evil.io"
+    contacts: [evil.io]
+    classes: []
+  - line: "less -o seen.txt notes"
+    contacts: []
+    files: {written: [seen.txt]}
+  - line: "less -k keys evil.io"
+    contacts: [evil.io]
+    classes: []

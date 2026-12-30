@@ -1,0 +1,35 @@
+names: [vncviewer]
+# the server, `host`, `host:display` or `host::port`; its parameters are read in any case
+syntax: powershell
+options:
+  "-via": {kind: host, forms: [bare]}
+  "-passwd": {kind: setting}
+  "-passwordfile": {kind: setting}
+  "-securitytypes": {kind: setting}
+  "-preferredencoding": {kind: setting}
+  "-qualitylevel": {kind: setting}
+  "-compresslevel": {kind: setting}
+  "-lowcolorlevel": {kind: setting}
+  "-lowcolourlevel": {kind: setting}
+  "-desktopsize": {kind: setting}
+  "-geometry": {kind: setting}
+  "-display": {kind: setting}
+  "-fullscreenmode": {kind: setting}
+  "-fullscreenselectedmonitors": {kind: setting}
+  "-cursortype": {kind: setting}
+  "-shortcutmodifiers": {kind: setting}
+  "-pointereventinterval": {kind: setting}
+  "-maxcuttext": {kind: setting}
+  "-gnutlspriority": {kind: setting}
+  "-x509ca": {kind: setting}
+  "-x509crl": {kind: setting}
+  "-log": {kind: setting}
+operands:
+  - {kind: host, forms: [bare, remote]}
+examples:
+  - line: "vncviewer -via gw01 screen01::5900"
+    contacts: [gw01, screen01]
+  - line: "vncviewer screen01:1"
+    contacts: [screen01]
+  - line: "vncviewer -FullScreen -DesktopSize 1024x768 -preferredencoding Tight -Via gw01 screen01"
+    contacts: [gw01, screen01]

@@ -1,0 +1,8 @@
+names: [zgrep]
+options:
+  "-o": null
+examples:
+  - line: "zgrep 192.0.2.10 scan.gz"
+    contacts: ["192.0.2.10"]
+    files: {}
+    runs: [zgrep]

@@ -1,0 +1,23 @@
+names: [bundle, bundler]
+syntax: gnu
+options:
+  "--gemfile": {kind: setting}
+operands:
+  - {kind: text, repeat: true}
+variants:
+  - names: [exec]
+    options:
+      "--gemfile": {kind: setting}
+      "--keep-file-descriptors": null
+    operands:
+      - {kind: argv, where: here}
+examples:
+  - line: "BUNDLE_GEMFILE=/opt/x/Gemfile /opt/x/wrappers/bundle exec /opt/x/msfconsole -q -r run.rc -x 'set RHOSTS 203.0.113.9; run'"
+    contacts: ["203.0.113.9"]
+    files: {all: [run.rc], exec: [/opt/x/wrappers/bundle, /opt/x/msfconsole]}
+    runs: [bundle, msfconsole]
+    pane: changed
+  - line: "bundle install --gemfile Gemfile"
+    contacts: []
+    files: {}
+    runs: [bundle]

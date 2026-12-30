@@ -1,0 +1,69 @@
+names: [dirsearch, dirsearch.py]
+# it takes no operand: a target is an option's value
+syntax: gnu
+options:
+  "-u": {kind: host}
+  "--url": {kind: host}
+  "--cidr": {kind: host}
+  "--ip": {kind: host}
+  "-l": {kind: file, role: list}
+  "--urls-file": {kind: file, role: list}
+  "--nmap-report": {kind: file, role: list}
+  "-s": {kind: file, role: list}
+  "--session": {kind: file, role: list}
+  "--proxies-file": {kind: file, role: list}
+  "--raw": {kind: file, role: config}
+  "--headers-file": {kind: file, role: config}
+  "--config": {kind: file, role: config}
+  "-p": {kind: host}
+  "--proxy": {kind: host}
+  "--replay-proxy": {kind: host}
+  "--mysql-url": {kind: host}
+  "--postgres-url": {kind: host}
+  "-w": {kind: file, role: data}
+  "--wordlists": {kind: file, role: data}
+  "-e": {kind: setting}
+  "--extensions": {kind: setting}
+  "-t": {kind: setting}
+  "--threads": {kind: setting}
+  "-i": {kind: setting}
+  "-x": {kind: setting}
+  "-R": {kind: setting}
+  "-m": {kind: setting}
+  "-O": {kind: setting}
+  "-d": {kind: sent}
+  "--data": {kind: sent}
+  "--data-file": {kind: file, role: data}
+  "-H": {kind: sent}
+  "--header": {kind: sent}
+  "--user-agent": {kind: text}
+  "--cookie": {kind: text}
+  "--auth": {kind: setting}
+  "-o": {kind: file, role: written}
+  "--output-file": {kind: file, role: written}
+  "--save-response": {kind: file, role: written}
+  "--save-response-jsonl": {kind: file, role: written}
+  "--log": {kind: file, role: written}
+operands:
+  - {kind: text, repeat: true}
+stdin: list
+examples:
+  - line: "dirsearch -u web01 -d a=evil.io --data a=evil.io -H 'Origin: evil.io' --header 'Origin: evil.io' --user-agent evil.io --cookie evil.io -o evil.io --output-file evil.io --save-response evil.io --save-response-jsonl evil.io --log evil.io"
+    contacts: [web01]
+    mentions: [evil.io]
+  - line: "dirsearch -e php,txt -u web01:8080/app --url http://web02/ -p proxybox:3128"
+    contacts: [proxybox, web01, web02]
+    files: {}
+    runs: [dirsearch]
+  - line: "dirsearch.py -l hosts.txt -w words.txt"
+    contacts: []
+    files: {all: [hosts.txt]}
+    runs: [dirsearch.py]
+  - line: "dirsearch --raw=req.txt --ip 192.0.2.10"
+    contacts: ["192.0.2.10"]
+    files: {all: [req.txt]}
+  - line: "cat urls.txt | dirsearch --stdin"
+    contacts: []
+    files: {all: [urls.txt]}
+  - line: "dirsearch 5.1.0 is installed"
+    contacts: []

@@ -1,0 +1,77 @@
+names: [tmux]
+options:
+  "-L": {kind: setting}
+  "-S": {kind: setting}
+  "-T": {kind: setting}
+  "-c": {kind: line, where: here, shell: sh}
+  "-f": {kind: setting}
+  "-2": null
+  "-u": null
+# a new window's command runs where tmux is called, unless told otherwise; the others run in a pane that is there. A `;`
+# ends the command: what follows it is another of tmux's (`new -d \; send-keys 'id' Enter`)
+variants:
+  - names: [new, new-session]
+    options: {"-F": &value {kind: setting}, "-c": *value, "-e": *value, "-f": *value, "-n": *value, "-s": *value, "-t": *value, "-x": *value, "-y": *value, "-A": null, "-D": null, "-E": null, "-P": null, "-X": null, "-d": null}
+    operands: &line
+      - {kind: line, where: here, shell: sh, repeat: true, matches: {re: "(?!;\\Z).*", dotall: true}}
+      - {kind: text}
+      - {kind: text}
+      - {kind: line, where: here, shell: sh, repeat: true}
+    classes: &moved [{class: elsewhere, when: {given: ["-c", "-t"]}}]
+  - names: [new-window, neww]
+    options: {"-F": *value, "-c": *value, "-e": *value, "-n": *value, "-t": *value, "-P": null, "-S": null, "-a": null, "-b": null, "-d": null, "-k": null}
+    operands: *line
+    classes: *moved
+  - names: [split-window, splitw]
+    options: {"-F": *value, "-c": *value, "-e": *value, "-l": *value, "-p": *value, "-t": *value, "-I": null, "-P": null, "-Z": null, "-b": null, "-d": null, "-f": null, "-h": null, "-v": null}
+    operands: *line
+    classes: *moved
+  - names: [display-popup, popup]
+    options: {"-S": *value, "-T": *value, "-b": *value, "-c": *value, "-d": *value, "-e": *value, "-h": *value, "-s": *value, "-t": *value, "-w": *value, "-x": *value, "-y": *value, "-B": null, "-C": null, "-E": null, "-N": null, "-k": null}
+    operands: *line
+    classes: [{class: elsewhere, when: {given: ["-d", "-t"]}}]
+  - {names: [respawn-pane, respawn-window, respawnp, respawnw], options: {"-c": *value, "-e": *value, "-t": *value, "-k": null}, operands: *line, classes: [elsewhere]}
+  - {names: [run, run-shell], options: {"-c": *value, "-d": *value, "-t": *value, "-C": null, "-E": null, "-b": null}, operands: *line, classes: [elsewhere]}
+  - {names: [send, send-keys], options: {"-N": *value, "-c": *value, "-t": *value, "-F": null, "-H": null, "-K": null, "-M": null, "-R": null, "-X": null, "-l": null}, operands: *line, classes: [elsewhere]}
+  - {names: [pipe-pane, pipep], options: {"-t": *value, "-I": null, "-O": null, "-o": null}, operands: *line, classes: [elsewhere]}
+classes:
+  - shell-changer
+examples:
+  - line: "tmux new-window -d 'rm -rf /workspace/x/y'"
+    runs: [tmux]
+    classes: [shell-changer, deleter]
+  - line: "tmux new-window -c /srv 'rm -rf y'"
+    runs: [tmux]
+    classes: [shell-changer, deleter, elsewhere]
+  - line: "tmux send-keys -t box 'rm -rf /workspace/x/y' Enter"
+    runs: [tmux]
+    classes: [shell-changer, deleter, elsewhere]
+  - line: "tmux new -d 'nc -zv dbhost 80'"
+    contacts: [dbhost]
+    files: {}
+    runs: [tmux]
+  - line: "tmux new -d -s work \\; send-keys 'nc -zv dbhost 80' Enter"
+    contacts: [dbhost]
+    runs: [tmux]
+  - line: "tmux new-window -S -n work 'nc -zv dbhost 80'"
+    contacts: [dbhost]
+    runs: [tmux]
+  - line: "tmux split-window -f -l 10 'nc -zv dbhost 80'"
+    contacts: [dbhost]
+    runs: [tmux]
+  - line: "tmux popup -E -w 80% 'nc -zv dbhost 80'"
+    contacts: [dbhost]
+    runs: [tmux]
+  - line: "tmux pipe-pane -t work -o 'nc dbhost 80'"
+    contacts: [dbhost]
+    classes: [shell-changer, elsewhere, remote-shell]
+  - line: "tmux new -d 'bash x'"
+    contacts: []
+    files: {shell: [x]}
+    runs: [tmux]
+  - line: "tmux new-window bash -c 'nc dbhost 80'"
+    contacts: [dbhost]
+    runs: [tmux]
+  - line: "tmux -L scan new-session -d 'nc -zv dbhost 80'"
+    contacts: [dbhost]
+    runs: [tmux]

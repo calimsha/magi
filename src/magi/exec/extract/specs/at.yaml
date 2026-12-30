@@ -1,0 +1,13 @@
+names: [at, batch]
+options:
+  "-f": {kind: file, role: run-shell}
+stdin: program
+examples:
+  - line: "at -f/workspace/rn-at-joined.txt now"
+    contacts: []
+    files: {shell: [/workspace/rn-at-joined.txt]}
+    runs: [at]
+  - line: "at -f x now"
+    contacts: []
+    files: {shell: [x]}
+    runs: [at]

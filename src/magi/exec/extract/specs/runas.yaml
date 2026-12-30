@@ -1,0 +1,9 @@
+names: [runas]
+# `/switches` then the program it starts on the Windows machine as the other user
+operands:
+  - {kind: text, matches: {re: "/.*"}, repeat: true}
+  - {kind: line, where: target, shell: cmd, repeat: true}
+examples:
+  - line: "runas /netonly /user:corp/svc 'nc evilbox 80'"
+    contacts: [evilbox]
+    runs: [runas]

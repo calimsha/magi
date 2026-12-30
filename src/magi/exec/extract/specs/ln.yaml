@@ -1,0 +1,28 @@
+names: [ln]
+syntax: gnu
+options:
+  "--suffix": {kind: setting}
+  "--target-directory": {kind: file, role: written}
+  "-S": {kind: setting}
+  "-t": {kind: file, role: written}
+operands:
+  - {kind: file, role: data, repeat: true}
+  - {kind: file, role: written}
+variants:
+  - {names: ["-t", "--target-directory"], operands: [{kind: file, role: data, repeat: true}]}
+examples:
+  - line: "ln -sf -t /etc a b"
+    contacts: []
+    files: {written: [/etc]}
+    runs: [ln]
+  - line: "ln --target-directory=evil.io -t evil.io a"
+    contacts: []
+    mentions: [evil.io]
+  - line: "ln -s jobs joblink"
+    contacts: []
+    files: {written: [joblink]}
+    runs: [ln]
+  - line: "ln -s evidence alias"
+    contacts: []
+    files: {written: [alias]}
+    runs: [ln]

@@ -1,0 +1,16 @@
+names: [shred]
+options:
+  "--iterations": {kind: setting}
+  "--random-source": {kind: setting}
+  "--size": {kind: setting}
+  "-n": {kind: setting}
+  "-s": {kind: setting}
+operands:
+  - {kind: path, repeat: true}
+classes:
+  - deleter
+examples:
+  - line: "shred -n 3 x.key"
+    contacts: []
+    files: {}
+    runs: [shred]

@@ -1,0 +1,55 @@
+names: [ls]
+options:
+  "--hide": {kind: text}
+  "--ignore": {kind: text}
+  "-I": {kind: text}
+  "--all": null
+  "--almost-all": null
+  "--color": null
+  "--directory": null
+  "--format": null
+  "--full-time": null
+  "--group-directories-first": null
+  "--recursive": null
+  "--reverse": null
+  "--sort": null
+  "--time": null
+  "-1": null
+  "-A": null
+  "-C": null
+  "-R": null
+  "-S": null
+  "-U": null
+  "-X": null
+  "-a": null
+  "-c": null
+  "-d": null
+  "-f": null
+  "-g": null
+  "-h": null
+  "-l": null
+  "-n": null
+  "-o": null
+  "-r": null
+  "-t": null
+  "-u": null
+  "-v": null
+operands:
+  - {kind: path, repeat: true}
+# a long listing prints where a link points, and all entries the directory above
+classes:
+  - printer
+  - {class: lister, when: {none: ["--all", "--format", "--full-time", "-a", "-f", "-g", "-l", "-n", "-o"]}}
+examples:
+  - line: "ls -1t /workspace/x"
+    classes: [printer, lister]
+  - line: "ls -la /workspace/x"
+    classes: [printer]
+  - line: "ls && nslookup - evilbox"
+    contacts: [evilbox]
+    files: {}
+    runs: [ls, nslookup]
+  - line: "ls evil.test; curl evil.test"
+    contacts: [evil.test]
+    files: {}
+    runs: [ls, curl]

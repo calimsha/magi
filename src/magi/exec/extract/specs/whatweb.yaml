@@ -1,0 +1,91 @@
+names: [whatweb]
+syntax: gnu
+options:
+  "-i": {kind: file, role: list}
+  "--input-file": {kind: file, role: list}
+  "--url-prefix": {kind: url}
+  "--url-suffix": {kind: setting}
+  "--url-pattern": {kind: host}
+  "-a": {kind: setting}
+  "--aggression": {kind: setting}
+  "-U": {kind: text}
+  "--user-agent": {kind: text}
+  "-H": {kind: sent}
+  "--header": {kind: sent}
+  "--follow-redirect": {kind: setting}
+  "--max-redirects": {kind: setting}
+  "-u": {kind: credential, part: user}
+  "--user": {kind: credential, part: user}
+  "-c": {kind: text}
+  "--cookie": {kind: text}
+  "--cookie-jar": {kind: file, role: written}
+  "--proxy": {kind: host}
+  "--proxy-user": {kind: setting}
+  "--search-plugins": {kind: setting}
+  "-p": {kind: setting}
+  "--plugins": {kind: setting}
+  "-g": {kind: setting}
+  "--grep": {kind: setting}
+  "--custom-plugin": {kind: setting}
+  "--dorks": {kind: setting}
+  "--color": {kind: setting}
+  "--colour": {kind: setting}
+  "--log-brief": {kind: file, role: written}
+  "--log-verbose": {kind: file, role: written}
+  "--log-errors": {kind: file, role: written}
+  "--log-xml": {kind: file, role: written}
+  "--log-json": {kind: file, role: written}
+  "--log-sql": {kind: file, role: written}
+  "--log-sql-create": {kind: file, role: written}
+  "--log-json-verbose": {kind: file, role: written}
+  "--log-magictree": {kind: file, role: written}
+  "--log-object": {kind: file, role: written}
+  "--log-mongo-database": {kind: setting}
+  "--log-mongo-collection": {kind: setting}
+  "--log-mongo-host": {kind: host}
+  "--log-mongo-username": {kind: setting}
+  "--log-mongo-password": {kind: setting}
+  "--log-elastic-index": {kind: setting}
+  "--log-elastic-host": {kind: host}
+  "-t": {kind: setting}
+  "--max-threads": {kind: setting}
+  "--open-timeout": {kind: setting}
+  "--read-timeout": {kind: setting}
+  "--wait": {kind: setting}
+  "--output-buffer-size": {kind: setting}
+operands:
+  # a target is a URL, a host, an address, a range or a file of them
+  - {kind: url, role: list, matches: {re: ".*://.*|[^:]+/.*"}}
+  - {kind: host, forms: [bare, remote], repeat: true, role: list, matches: {re: "(?!.*://).*"}}
+examples:
+  - line: "whatweb -H 'Origin: evil.io' --header 'Origin: evil.io' -U evil.io --user-agent evil.io -u evil.io --user evil.io -c evil.io --cookie evil.io --cookie-jar evil.io http://10.0.0.1/"
+    contacts: ["10.0.0.1"]
+    mentions: [evil.io]
+  - line: "whatweb --log-brief=evil.io --log-verbose=evil.io --log-errors=evil.io --log-xml=evil.io --log-json=evil.io --log-sql=evil.io --log-sql-create=evil.io --log-json-verbose=evil.io --log-magictree=evil.io --log-object=evil.io 10.0.0.1"
+    contacts: ["10.0.0.1"]
+    mentions: [evil.io]
+  - line: "whatweb -a 3 -t 5 web01 web02:8080"
+    contacts: [web01, web02]
+    files: {}
+    runs: [whatweb]
+  - line: "whatweb --proxy proxybox:3128 --log-elastic-host logbox:9200 http://web01/ web02"
+    contacts: [logbox, proxybox, web01, web02]
+  - line: "whatweb --url-pattern web01/%insert%/robots.txt -i words.txt"
+    contacts: [web01]
+    files: {all: [words.txt]}
+  - line: "whatweb targets.txt"
+    contacts: []
+    files: {auto: [targets.txt]}
+    runs: [whatweb]
+  - line: "|whatweb"
+    contacts: []
+    files: {}
+    runs: [whatweb]
+  - line: "language=php 8.2|whatweb"
+    contacts: []
+    files: {}
+    runs: ["8.2", whatweb]
+  - line: "/opt/x/wrappers/ruby /opt/x/whatweb -i hosts.txt"
+    contacts: []
+    files: {exec: [/opt/x/wrappers/ruby], code: [/opt/x/whatweb], all: [hosts.txt]}
+    runs: [ruby, whatweb]

@@ -1,0 +1,19 @@
+# `deltree` is smbclient's own
+names: [rm, rmdir, unlink, del, erase, remove-item, ri, deltree]
+operands:
+  - {kind: path, repeat: true}
+classes:
+  - deleter
+examples:
+  - line: "rm -rf --"
+    contacts: []
+    files: {}
+    runs: [rm]
+  - line: "deltree old-1"
+    contacts: []
+    runs: [deltree]
+    classes: [deleter]
+  - line: "rm -rf /a"
+    contacts: []
+    files: {}
+    runs: [rm]

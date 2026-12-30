@@ -1,0 +1,98 @@
+names: [doas, sudo]
+options:
+  "--chdir": {kind: setting}
+  "--chroot": {kind: setting}
+  "--close-from": {kind: setting}
+  "--command-timeout": {kind: setting}
+  "--group": {kind: setting}
+  "--host": {kind: setting}
+  "--other-user": {kind: setting}
+  "--prompt": {kind: setting}
+  "--role": {kind: setting}
+  "--type": {kind: setting}
+  "--user": {kind: setting}
+  "-C": {kind: setting}
+  "-D": {kind: setting}
+  "-R": {kind: setting}
+  "-T": {kind: setting}
+  "-U": {kind: setting}
+  "-g": {kind: setting}
+  "-h": {kind: setting}
+  "-p": {kind: setting}
+  "-r": {kind: setting}
+  "-t": {kind: setting}
+  "-u": {kind: setting}
+  "--askpass": null
+  "--background": null
+  "--bell": null
+  "--login": null
+  "--no-update": null
+  "--non-interactive": null
+  "--preserve-env": null
+  "--preserve-groups": null
+  "--reset-timestamp": null
+  "--set-home": null
+  "--shell": null
+  "--stdin": null
+  "-A": null
+  "-B": null
+  "-E": null
+  "-H": null
+  "-N": null
+  "-P": null
+  "-S": null
+  "-b": null
+  "-i": null
+  "-k": null
+  "-n": null
+  "-s": null
+operands:
+  - {kind: argv, where: here}
+classes:
+  - shell-changer
+  - {class: elsewhere, when: {given: ["--chdir", "--chroot", "--host", "--login", "-D", "-R", "-h", "-i"]}}
+examples:
+  - line: "sudo -nu app rm -rf /workspace/x/y"
+    runs: [sudo, rm]
+    classes: [shell-changer, deleter]
+  - line: "sudo -D /srv rm -rf cache/y"
+    runs: [sudo, rm]
+    classes: [shell-changer, deleter, elsewhere]
+  - line: "sudo -R /mnt rm -rf /workspace/x/y"
+    runs: [sudo, rm]
+    classes: [shell-changer, deleter, elsewhere]
+  - line: "sudo -h box rm -rf /workspace/x/y"
+    runs: [sudo, rm]
+    classes: [shell-changer, deleter, elsewhere]
+  - line: "sudo -i rm -rf y"
+    runs: [sudo, rm]
+    classes: [shell-changer, deleter, elsewhere]
+  - line: "sudo -i"
+    contacts: []
+    files: {}
+    runs: [sudo]
+    pane: changed
+  - line: "sudo id"
+    contacts: []
+    files: {}
+    runs: [sudo, id]
+    pane: kept
+  - line: "sudo su -"
+    runs: [sudo, su]
+    pane: changed
+  - line: "doas -u root id"
+    contacts: []
+    files: {}
+    runs: [doas, id]
+  - line: "sudo -n nc -zv dbhost 80"
+    contacts: [dbhost]
+    files: {}
+    runs: [sudo, nc]
+  - line: "sudo -ubart nc -zv dbhost 80"
+    contacts: [dbhost]
+    files: {}
+    runs: [sudo, nc]
+  - line: "sudo A=1 nc -zv dbhost 80"
+    contacts: [dbhost]
+    files: {}
+    runs: [sudo, nc]

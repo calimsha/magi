@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="660" viewBox="0 0 880 660" role="img" aria-labelledby="t d">
+<title id="t">The containers and their networks</title>
+<desc id="d">Drawn with pod.gateway switched on. Each coloured area is a network. A container where two areas overlap is in both and is the only link between them. The runner has no way out but its proxy, the pod none but its gateway, the side container none at all.</desc>
+<style>text{font:15px -apple-system,"Segoe UI","Noto Sans",Roboto,Ubuntu,Arial,sans-serif}.h{font-weight:600}.H{font-weight:700;font-size:17px}.s{font-size:13.5px}.a{fill:none;stroke-width:1.7}.bg{fill:#ffffff;stroke:#d8dee4}.panel{fill:#f6f8fa}.box{fill:#ffffff;stroke:#c3ccd6}.sep{stroke:#c3ccd6}text{fill:#16202c}.m{fill:#51606f}.t-grey{fill:#6b7a89}.b-grey{stroke:#6b7a89}.w-grey{fill:#6b7a89;fill-opacity:.1}.t-blue{fill:#0b62a8}.b-blue{stroke:#0b62a8}.w-blue{fill:#0b62a8;fill-opacity:.1}.t-green{fill:#0b6e4f}.b-green{stroke:#0b6e4f}.w-green{fill:#0b6e4f;fill-opacity:.1}.t-amber{fill:#8a5300}.b-amber{stroke:#8a5300}.w-amber{fill:#8a5300;fill-opacity:.1}.t-red{fill:#b3261e}.b-red{stroke:#b3261e}.w-red{fill:#b3261e;fill-opacity:.1}.t-violet{fill:#6a3fc0}.b-violet{stroke:#6a3fc0}.w-violet{fill:#6a3fc0;fill-opacity:.1}.t-pink{fill:#a82a6a}.b-pink{stroke:#a82a6a}.w-pink{fill:#a82a6a;fill-opacity:.1}@media (prefers-color-scheme:dark){.bg{fill:#0d1117;stroke:#2b3440}.panel{fill:#151b24}.box{fill:#1d2632;stroke:#3f4c5c}.sep{stroke:#3f4c5c}text{fill:#e6edf3}.m{fill:#9dabb9}.t-grey{fill:#8796a6}.b-grey{stroke:#8796a6}.w-grey{fill:#8796a6;fill-opacity:.1}.t-blue{fill:#5cb3f5}.b-blue{stroke:#5cb3f5}.w-blue{fill:#5cb3f5;fill-opacity:.1}.t-green{fill:#3fd09c}.b-green{stroke:#3fd09c}.w-green{fill:#3fd09c;fill-opacity:.1}.t-amber{fill:#f5b83d}.b-amber{stroke:#f5b83d}.w-amber{fill:#f5b83d;fill-opacity:.1}.t-red{fill:#ff8b80}.b-red{stroke:#ff8b80}.w-red{fill:#ff8b80;fill-opacity:.1}.t-violet{fill:#b294f7}.b-violet{stroke:#b294f7}.w-violet{fill:#b294f7;fill-opacity:.1}.t-pink{fill:#f285b9}.b-pink{stroke:#f285b9}.w-pink{fill:#f285b9;fill-opacity:.1}}</style>
+<defs><marker id="blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="t-blue"/></marker><marker id="grey" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="t-grey"/></marker></defs>
+<rect x="0.5" y="0.5" width="879" height="659" rx="12" class="bg"/>
+<rect x="34" y="28" width="212" height="48" rx="8" class="box b-blue" stroke-width="2"/>
+<rect x="670" y="28" width="180" height="48" rx="8" class="box" stroke-width="1.2"/>
+<rect x="30" y="122" width="440" height="190" rx="11" class="w-blue b-blue" stroke-width="2"/>
+<rect x="250" y="122" width="600" height="190" rx="11" class="w-violet b-violet" stroke-width="2"/>
+<rect x="50" y="178" width="180" height="60" rx="8" class="box" stroke-width="1.2"/>
+<rect x="270" y="178" width="180" height="60" rx="8" class="box b-blue" stroke-width="2"/>
+<rect x="490" y="178" width="150" height="60" rx="8" class="box" stroke-width="1.2"/>
+<rect x="670" y="172" width="160" height="72" rx="8" class="box" stroke-width="1.2"/>
+<path d="M130 76L130 175" class="a b-grey" marker-end="url(#grey)"/>
+<path d="M230 208L267 208" class="a b-grey" marker-end="url(#grey)"/>
+<path d="M450 208L487 208" class="a b-grey" marker-end="url(#grey)" marker-start="url(#grey)"/>
+<path d="M640 208L667 208" class="a b-grey" marker-end="url(#grey)"/>
+<path d="M750 172L750 79" class="a b-grey" marker-end="url(#grey)"/>
+<rect x="50" y="356" width="180" height="62" rx="8" class="box" stroke-width="1.2"/>
+<path d="M130 238L130 353" class="a b-grey" marker-end="url(#grey)"/>
+<path d="M230 387L300 387L300 437" class="a b-grey" marker-end="url(#grey)" stroke-dasharray="6 5"/>
+<path d="M400 238L400 437" class="a b-blue" marker-end="url(#blue)"/>
+<rect x="250" y="440" width="400" height="192" rx="11" class="w-pink b-pink" stroke-width="2"/>
+<rect x="474" y="440" width="230" height="192" rx="11" class="w-green b-green" stroke-width="2"/>
+<rect x="270" y="496" width="176" height="76" rx="8" class="box b-pink" stroke-width="2"/>
+<rect x="494" y="496" width="136" height="76" rx="8" class="box b-amber" stroke-width="2"/>
+<rect x="744" y="496" width="106" height="76" rx="8" class="box b-green" stroke-width="2"/>
+<path d="M446 534L491 534" class="a b-grey" marker-end="url(#grey)"/>
+<path d="M630 534L741 534" class="a b-grey" marker-end="url(#grey)"/>
+<rect x="50" y="496" width="180" height="76" rx="8" class="box" stroke-width="1.2" stroke-dasharray="7 5"/>
+<text x="140" y="57" class="h" text-anchor="middle">You, on this machine</text>
+<text x="760" y="57" class="h" text-anchor="middle">Model providers</text>
+<text x="48" y="151" class="H">magi</text>
+<text x="490" y="151" class="H">magi-runners</text>
+<text x="612" y="151" class="m s">internal</text>
+<text x="140" y="204" class="h" text-anchor="middle">magi-web</text>
+<text x="140" y="223" class="m s" text-anchor="middle">127.0.0.1:8781</text>
+<text x="360" y="204" class="h" text-anchor="middle">magi-core</text>
+<text x="360" y="223" class="m s" text-anchor="middle">runs, checks, tools</text>
+<text x="565" y="204" class="h" text-anchor="middle">Runner</text>
+<text x="565" y="223" class="m s" text-anchor="middle">model sessions</text>
+<text x="750" y="195" class="h" text-anchor="middle">Runner's proxy</text>
+<text x="750" y="214" class="m s" text-anchor="middle">public names, 443,</text>
+<text x="750" y="232" class="m s" text-anchor="middle">or your own server</text>
+<text x="742" y="108" class="m s" text-anchor="end">magi-egress</text>
+<text x="490" y="276" class="m s">magi-web and magi-core reach Docker through</text>
+<text x="490" y="295" class="m s">proxies that pass a short list of calls</text>
+<text x="140" y="383" class="h" text-anchor="middle">Host agent</text>
+<text x="140" y="402" class="m s" text-anchor="middle">makes pods, on the host</text>
+<text x="238" y="377" class="m s">makes it</text>
+<text x="410" y="366" class="t-blue s">commands, through Docker</text>
+<text x="268" y="469" class="H">magi-in-NAME</text>
+<text x="396" y="469" class="m s">internal</text>
+<text x="718" y="462" class="h">magi-out-NAME</text>
+<text x="358" y="530" class="h" text-anchor="middle">Pod</text>
+<text x="358" y="549" class="m s" text-anchor="middle">tools and browser</text>
+<text x="562" y="521" class="h" text-anchor="middle">Gateway</text>
+<text x="562" y="540" class="m s" text-anchor="middle">rules, names,</text>
+<text x="562" y="558" class="m s" text-anchor="middle">VPN</text>
+<text x="797" y="539" class="h" text-anchor="middle">Targets</text>
+<text x="268" y="594" class="m s">all it sends, look-ups too</text>
+<text x="268" y="616" class="m s">with pod.gateway on</text>
+<text x="140" y="521" class="h" text-anchor="middle">Side container</text>
+<text x="140" y="540" class="m s" text-anchor="middle">a target's own code,</text>
+<text x="140" y="558" class="m s" text-anchor="middle">no network at all</text>
+</svg>

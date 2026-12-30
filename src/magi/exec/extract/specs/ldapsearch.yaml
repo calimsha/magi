@@ -1,0 +1,29 @@
+names: [ldapsearch]
+# `-H` may hold several URIs in one word, blanks between them, each tried in turn
+options:
+  "-H": {kind: host, host: {re: "(\\S+)"}}
+  "-D": {kind: credential}
+  "-w": {kind: credential}
+  "-y": {kind: credential}
+  "-b": {kind: text}
+  "-l": {kind: setting}
+  "-s": {kind: setting}
+  "-z": {kind: setting}
+operands:
+  - {kind: text, repeat: true}
+# a read with no login: `-x`, without which it signs in with what the pod holds
+looks:
+  form: "ldapsearch -x -H ldap://<host>:<port> -s base -b ''"
+  needs: "-x"
+  options: ["", "-L", "-b", "-l", "-s", "-x", "-z"]
+  values:
+    "-H": {re: "ldaps?://(?:[\\w.-]+|\\[[\\da-fA-F:]+\\])(?::\\d+)?/?"}
+examples:
+  - line: "ldapsearch -x -H 'ldap://dc01 ldap://dc02' -b dc=corp"
+    contacts: [dc01, dc02]
+    mentions: []
+  - line: "ldapsearch -H ldap://10.0.0.5 -D evil.io -w evil.io -y evil.io -b evil.io"
+    contacts: ["10.0.0.5"]
+    mentions: [evil.io]
+  - line: "ldapsearch -x -H ldaps://10.0.0.1 -b dc=corp '(cn=a)' 1.1"
+    contacts: ["10.0.0.1"]

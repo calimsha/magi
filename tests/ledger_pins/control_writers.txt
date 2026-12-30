@@ -1,0 +1,72 @@
+# The files that write a control kind (state/kinds.py: control has one writer, the coordinator's pass), one
+# `<file under src/magi> <kind>` pair per line, as tests/test_ledger_pins.py's scan finds them outside state/models.py
+# and state/fold/. A pair this list lacks fails the test; a pair the scan no longer finds is removed in the commit that
+# drops it. A new pair needs the operator's word.
+# A pair found only through a builder is marked `via` with it.
+commands/ops.py coverage.close
+commands/ops.py coverage.set                    # via lifecycle.defer_event, lifecycle.keep_closed_event, lifecycle.prioritise_event
+commands/ops.py coverage.tracks                 # via tracks.surface_event
+commands/ops.py gate.close                      # via gate_ask.withdrawal
+commands/ops.py gate.decide
+coordinator/accounts.py gate.close              # the accounts ask, and via gate_ask.settled
+coordinator/accounts.py gate.decide             # via gate_ask.settled, of an ask his no covers
+coordinator/chain.py hop
+coordinator/checklists.py coverage.revisit
+coordinator/checklists.py facet.open
+coordinator/checklists.py facet.withdraw
+coordinator/commands.py receipt                 # via receipts.receipt
+coordinator/commands.py run.stop
+coordinator/directives.py coverage.tracks       # via tracks.surface_event
+coordinator/gate_kinds.py checkpoint
+coordinator/gate_kinds.py coverage.set
+coordinator/gate_kinds.py gate.close
+coordinator/gate_kinds.py guardrail.release
+coordinator/gate_kinds.py run.stop
+coordinator/gates.py checkpoint
+coordinator/gates.py gate.close                 # via gate_ask.settled
+coordinator/gates.py gate.decide
+coordinator/helpers.py helper.return
+coordinator/live_commands.py coverage.set       # via lifecycle.reopen_event, defer_event (/reopen, /defer's request)
+coordinator/live_commands.py gate.close         # /cancel's request, of the hold it replaces
+coordinator/live_commands.py gate.decide        # /reopen's and /defer's request, of the gate that holds the row
+coordinator/loop.py account.release             # via reactions.due
+coordinator/loop.py coverage.revisit            # via reactions.due
+coordinator/loop.py facet.stall
+coordinator/loop.py listener.release
+coordinator/loop.py notice
+coordinator/loop.py receipt                     # via receipts.receipt
+coordinator/loop.py run.end
+coordinator/loop.py run.idle                    # through the constant wakes.IDLE
+coordinator/loop.py run.stop
+coordinator/launch.py handler.spawn
+coordinator/memory.py stage.set
+coordinator/memory.py target.memory
+coordinator/review_dispatch.py gate.close
+coordinator/reviews.py coverage.review
+coordinator/reviews.py coverage.set
+coordinator/seeding.py coverage.close           # via lifecycle.enumerated_event
+coordinator/seeding.py coverage.scouted         # through the constant landing.KIND
+coordinator/seeding.py coverage.tracks
+coordinator/stages.py account.release
+coordinator/stages.py coverage.carry
+coordinator/stages.py coverage.close
+coordinator/stages.py coverage.set
+coordinator/stages.py guardrail.add
+coordinator/stages.py handler.return
+coordinator/stages.py hop
+coordinator/startup.py coverage.set
+coordinator/targets.py coverage.decompose
+coordinator/targets.py coverage.seed
+coordinator/targets.py coverage.set
+coordinator/tracking.py coverage.set            # via lifecycle.defer_event
+coordinator/tracking.py gate.close
+coordinator/turns.py planner.turn
+state/gate_ask.py gate.close
+state/gate_ask.py gate.decide
+state/lifecycle.py coverage.close
+state/lifecycle.py coverage.set
+state/reactions.py account.release
+state/reactions.py coverage.revisit
+state/receipts.py receipt
+state/steers.py receipt
+state/tracks.py coverage.tracks

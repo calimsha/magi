@@ -1,0 +1,15 @@
+name: ext-mail-probe
+description: >-
+  SMTP census of the MX hosts ext-mail recorded for a domain seed: nmap -sV with the smtp-commands and ssl-cert
+  scripts on 25, 465 and 587, reading each host's banner, the commands its EHLO offers and its certificate (through
+  STARTTLS on 25 and 587), at tcp_pps. Sends no message. An MX host no scope entry covers is dropped and counted,
+  never contacted.
+words: the automated look at mail servers
+stage: census
+range: external
+contacts: target
+input: mx
+after: [ext-mail]
+rate: tcp_pps
+steps:
+  - run: nmap -sV -Pn -n --max-rate {rate} --excludefile {exclude} --script smtp-commands,ssl-cert --script-args {script_args} -p 25,465,587 -iL {input} -oX {out}/smtp.xml

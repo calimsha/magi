@@ -1,0 +1,30 @@
+names: [host]
+by: flags
+options:
+  "-4": null
+  "-6": null
+  "-A": null
+  "-C": null
+  "-T": null
+  "-U": null
+  "-V": null
+  "-a": null
+  "-d": null
+  "-i": null
+  "-l": null
+  "-r": null
+  "-s": null
+  "-v": null
+  "-w": null
+operands:
+  - {kind: text}
+  - {kind: host, forms: [bare]}
+examples:
+  - line: "host with tracks"
+    contacts: [tracks]
+    files: {}
+    runs: [host]
+  - line: "host x ns1.evil.sh"
+    contacts: [ns1.evil.sh]
+    files: {}
+    runs: [host]

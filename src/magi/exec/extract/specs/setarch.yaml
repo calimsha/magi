@@ -1,0 +1,48 @@
+names: [setarch]
+options:
+  "--32bit": null
+  "--3gb": null
+  "--addr-compat-layout": null
+  "--addr-no-randomize": null
+  "--mmap-page-zero": null
+  "--read-implies-exec": null
+  "--short-inode": null
+  "--sticky-timeouts": null
+  "--uname-2.6": null
+  "--verbose": null
+  "--whole-seconds": null
+  "-3": null
+  "-B": null
+  "-F": null
+  "-I": null
+  "-L": null
+  "-R": null
+  "-S": null
+  "-T": null
+  "-X": null
+  "-Z": null
+  "-v": null
+operands:
+  - {kind: text, matches: {re: "i[3-6]86|x86[_-]64|amd64|linux(32|64)|aarch64|arm\\w*|ppc\\w*|s390x?|sparc\\w*|mips\\w*|riscv\\w*|ia64|alpha|parisc\\w*|loongarch\\w*|m68k|x32|uml|.*[$`].*"}}
+  - {kind: argv, where: here}
+examples:
+  - line: "setarch x86_64 -R nc -zv dbhost 80"
+    contacts: [dbhost]
+    files: {}
+    runs: [setarch, nc]
+  - line: "setarch x86_64 -R"
+    contacts: []
+    files: {}
+    runs: [setarch]
+  - line: "setarch -R nc -zv dbhost 80"
+    contacts: [dbhost]
+    files: {}
+    runs: [setarch, nc]
+  - line: "setarch --uname-2.6 nc -zv dbhost 80"
+    contacts: [dbhost]
+    files: {}
+    runs: [setarch, nc]
+  - line: "setarch $(uname -m) -R nc -zv dbhost 80"
+    contacts: [dbhost]
+    files: {}
+    runs: [setarch, nc, uname]

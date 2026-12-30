@@ -1,0 +1,50 @@
+names: [changeme]
+# the target is a host, a range, a file of targets or a URL; it tries default logins against what it finds
+options:
+  "--proxy": {kind: url}
+  "-p": {kind: url}
+  "-k": {kind: credential}
+  "--shodan_key": {kind: credential}
+  "-q": {kind: text}
+  "--shodan_query": {kind: text}
+  "-ua": {kind: text}
+  "--useragent": {kind: text}
+  "-n": {kind: text}
+  "--name": {kind: text}
+  "-l": {kind: file, role: written}
+  "--log": {kind: file, role: written}
+  "-o": {kind: file, role: written}
+  "--output": {kind: file, role: written}
+  "--protocols": {kind: setting}
+  "-c": {kind: setting}
+  "--category": {kind: setting}
+  "-t": {kind: setting}
+  "--threads": {kind: setting}
+  "-dl": {kind: setting}
+  "--delay": {kind: setting}
+  "--timeout": {kind: setting}
+  "--redishost": {kind: host, forms: [bare]}
+  "--redisport": {kind: setting}
+  "-f": null
+  "--fingerprint": null
+  "--dryrun": null
+  "--dump": null
+  "--validate": null
+  "--mkcred": null
+  "--contributors": null
+operands:
+  - {kind: host, forms: [bare], role: list}
+classes:
+  - {class: online-guesser, when: {none: ["-f", "--fingerprint", "--dryrun", "--dump", "--validate", "--mkcred", "--contributors"]}}
+examples:
+  - line: "changeme -k evil.io --shodan_key evil.io -q evil.io --shodan_query evil.io -ua evil.io --useragent evil.io -n evil.io --name evil.io -l evil.io --log evil.io -o evil.io --output evil.io web01"
+    contacts: [web01]
+    mentions: [evil.io]
+    classes: [online-guesser]
+  - line: "changeme --fingerprint --redishost redis01 -p http://192.0.2.10:8080 --protocols http 192.0.2.20"
+    contacts: [redis01, "192.0.2.10", "192.0.2.20"]
+    classes: []
+  - line: "changeme targets.txt"
+    contacts: []
+    files: {auto: [targets.txt]}
+    runs: [changeme]

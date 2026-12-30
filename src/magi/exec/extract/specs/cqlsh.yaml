@@ -1,0 +1,28 @@
+names: [cqlsh]
+options:
+  "--execute": &statement {kind: program, where: target, language: sql, commands: [source, capture, login, copy, debug]}
+  "-e": *statement
+  "-f": {kind: file, role: config}
+  "--file": {kind: file, role: config}
+  "--cqlshrc": {kind: file, role: config}
+  "-u": {kind: credential, part: user}
+  "--username": {kind: credential, part: user}
+  "-p": {kind: credential}
+  "--password": {kind: credential}
+  "-k": {kind: setting}
+  "--keyspace": {kind: setting}
+  "--connect-timeout": {kind: setting}
+  "--request-timeout": {kind: setting}
+  "--encoding": {kind: setting}
+operands:
+  - {kind: host, forms: [bare]}
+stdin: sent
+examples:
+  - line: "cqlsh -u evil.io --username evil.io -p evil.io --password evil.io -f report.cql db01 9042"
+    contacts: [db01]
+    mentions: [evil.io]
+    files: {all: [report.cql]}
+  - line: "cqlsh 10.0.0.1 -e \"select 1; CAPTURE evil.name\""
+    contacts: ["10.0.0.1"]
+    files: {}
+    runs: [cqlsh]

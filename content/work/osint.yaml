@@ -1,0 +1,21 @@
+# A kind of work: what an engagement is for and how its work is cut, read by code. Prose lives in brief.md / rules.
+description: Passive, open-source intelligence on a subject; no interaction with the
+  subject's own infrastructure.
+coverage_unit: subject
+tracks: false                # a repository is worked whole by one handler
+contact: none                # nothing of the subject is contacted: no destination check, and the gates of contact are denied or wait
+goals:                       # each recorded while the ledger has no goal of its kind (GLOSSARY: Goal)
+- kind: coverage
+  text: "every subject in scope researched, or set aside by the operator"
+scope_kinds:
+- domain
+- host
+- url
+- repo                       # source handed over: audited whole in the pod (no contact with the subject), the rest stay subjects
+nuclei_tags: []
+deliverables:                # besides analysis.md (GLOSSARY: Deliverable set)
+- file: dossier.md
+  template: dossier.md
+  audience: client           # the client reads it as written: refused when it holds an internal name
+order:
+  without: [review]                  # the steps this work leaves out

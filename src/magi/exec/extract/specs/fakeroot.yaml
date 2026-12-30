@@ -1,0 +1,21 @@
+names: [fakeroot]
+options:
+  "--faked": {kind: setting}
+  "--lib": {kind: setting}
+  "-b": {kind: setting}
+  "-i": {kind: setting}
+  "-l": {kind: setting}
+  "-s": {kind: setting}
+  "--unknown-is-real": null
+  "-u": null
+operands:
+  - {kind: argv, where: here}
+examples:
+  - line: "fakeroot -u nc -zv dbhost 80"
+    contacts: [dbhost]
+    files: {}
+    runs: [fakeroot, nc]
+  - line: "fakeroot -s s.save"
+    contacts: []
+    files: {}
+    runs: [fakeroot]

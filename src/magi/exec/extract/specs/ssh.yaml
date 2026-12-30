@@ -1,0 +1,92 @@
+names: [ssh]
+by: flags
+options:
+  "-4": null
+  "-6": null
+  "-A": null
+  "-C": null
+  "-G": null
+  "-K": null
+  "-M": null
+  "-N": null
+  "-T": null
+  "-V": null
+  "-X": null
+  "-Y": null
+  "-a": null
+  "-f": null
+  "-g": null
+  "-k": null
+  "-n": null
+  "-q": null
+  "-s": null
+  "-t": null
+  "-v": null
+  "-x": null
+  "-y": null
+  "-J": {kind: host}
+  "-W": {kind: host}
+  "-L": {kind: host, forms: [field], fields: {"": [-2]}}
+  "-R": {kind: host, forms: [field], fields: {"": [-2]}}
+  "-b": {kind: text}
+  "-E": {kind: file, role: written}
+  "-o": {kind: setting, host: {re: "\\A\\s*(?:proxyjump|hostname)(?:\\s*=\\s*|\\s+)[\"']?(?!none\\b)([^\"']+)", ignorecase: true},
+         keys: {proxycommand: line, userknownhostsfile: text,
+         globalknownhostsfile: text, identityfile: text, certificatefile: text, identityagent: text, controlpath: text,
+         controlmaster: text, controlpersist: text, stricthostkeychecking: text, identitiesonly: text,
+         hostkeyalias: text, user: text, port: text, connecttimeout: text, connectionattempts: text,
+         serveraliveinterval: text, serveralivecountmax: text, loglevel: text, batchmode: text,
+         passwordauthentication: text, pubkeyauthentication: text, preferredauthentications: text,
+         kbdinteractiveauthentication: text, gssapiauthentication: text, hostkeyalgorithms: text,
+         pubkeyacceptedkeytypes: text, pubkeyacceptedalgorithms: text, kexalgorithms: text, ciphers: text, macs: text,
+         compression: text, forwardagent: text, forwardx11: text, requesttty: text, addressfamily: text,
+         tcpkeepalive: text, updatehostkeys: text, checkhostip: text, hashknownhosts: text,
+         numberofpasswordprompts: text, exitonforwardfailure: text, visualhostkey: text,
+         localcommand: line, knownhostscommand: line}}
+  "-l": {kind: credential, part: user}
+  "-F": {kind: file, role: config}
+operands:
+  - {kind: host, forms: [bare], repeat: false}
+  - {kind: line, where: remote, shell: sh, repeat: true}
+stdin: sent
+classes:
+  - remote-shell
+examples:
+  # commands, which the host runs
+  - line: "printf 'GET http://evil.io/' | ssh 10.0.0.5"
+    contacts: ["10.0.0.5", evil.io]
+  - line: "ssh -l evil.io -o IdentityFile=evil.io -b evil.io -E evil.io 10.0.0.5 id"
+    contacts: ["10.0.0.5"]
+    mentions: [evil.io]
+  - line: "ssh -o PermitLocalCommand=yes -o LocalCommand='nc evilbox 80' 10.0.0.5"
+    contacts: ["10.0.0.5", evilbox]
+  - line: "ssh u@10.0.0.5 nc h2 80"
+    contacts: ["10.0.0.5", h2]
+    runs: [ssh]
+    pane: remote
+  - line: "ssh -o ProxyCommand='nc 10.0.0.9 22' u@10.0.0.5"
+    contacts: ["10.0.0.5", "10.0.0.9"]
+    runs: [ssh]
+    pane: remote
+  - line: "ssh localhost nc 10.0.0.5 80"
+    runs: [ssh]
+    pane: changed
+  - line: "ssh u@$H"
+    runs: [ssh]
+    pane: changed
+  - line: "sshpass -p pw ssh owen@10.0.0.5 'bash -s' < /workspace/tmp/rootread.sh"
+    contacts: ["10.0.0.5"]
+    files: {all: [/workspace/tmp/rootread.sh]}
+    runs: [sshpass, ssh]
+  - line: "ssh -J dbhost user@app.target.test"
+    contacts: [app.target.test, dbhost]
+    files: {}
+    runs: [ssh]
+  - line: "ssh is open"
+    contacts: [is]
+    files: {}
+    runs: [ssh]
+  - line: "ssh -o 'ProxyCommand=nc evilbox 22' -p 22 dbhost 'bash x.sh'"
+    contacts: [dbhost, evilbox]
+    files: {}
+    runs: [ssh]

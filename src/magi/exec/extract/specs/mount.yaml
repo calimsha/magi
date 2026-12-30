@@ -1,0 +1,34 @@
+names: [mount]
+options:
+  "--label": {kind: setting}
+  "--options": {kind: setting}
+  "--source": {kind: host, forms: [remote]}
+  "--target": {kind: setting}
+  "--types": {kind: setting}
+  "--uuid": {kind: setting}
+  "-L": {kind: setting}
+  "-N": {kind: setting}
+  "-O": {kind: setting}
+  "-T": {kind: setting}
+  "-U": {kind: setting}
+  "-o": {kind: setting}
+  "-t": {kind: setting}
+# an SMB share (`//host/share`) or an NFS export (`host:/path`), wherever it stands among paths of the pod
+operands:
+  - {kind: text, repeat: true, matches: {re: "(?![/\\\\]{2})[^:$]*"}}
+  - {kind: host, forms: [unc], matches: {re: "[/\\\\]{2}.*", dotall: true}}
+  - {kind: host, forms: [remote], repeat: true, matches: {re: ".*[:$].*", dotall: true}}
+  - {kind: text, repeat: true}
+examples:
+  - line: "mount -t nfs -o vers=3 fs01:/export /mnt"
+    contacts: [fs01]
+    files: {}
+    runs: [mount]
+  - line: "mount -o loop ./disk.img /mnt"
+    contacts: []
+  - line: "mount 2.40 found nothing"
+    contacts: []
+  - line: "mo\\unt -t cifs //fs01/share /mnt"
+    contacts: [fs01]
+    files: {}
+    runs: [mount]

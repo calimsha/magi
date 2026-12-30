@@ -1,0 +1,510 @@
+"""The planner's thread as the console shows and serves it: its lines, the operator's messages, the stream of a turn in
+flight and the decisions on cards. The thread and the cards are told in docs/architecture/operator.md ("The planner's
+thread", "Proposals").
+
+The thread is the queue of the operator's messages. A message is written there first; then the live run is nudged to
+answer it, or a `magi turns` process is started where no live run answers.
+
+Approving a card sends only its identity. The card is claimed under the thread's lock, so it runs once, and its stored
+arguments run unchanged through `execute`. The approval holds the engagement's approvals lock until the card is settled:
+a card still `running` while none holds that lock is ended by the next read of its thread."""
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import logging
+import re
+import time
+from collections import Counter
+from collections.abc import AsyncIterator
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from fastapi import HTTPException, Request
+from starlette.concurrency import run_in_threadpool
+
+from magi.commands import REGISTRY, CommandError
+from magi.commands import cards as CA
+from magi.commands.core import run_command
+from magi.commands.runs import Answering
+from magi.config.schema import HarnessConfigError, planner_session
+from magi.coordinator import frame as FR
+from magi.coordinator import thread as PT
+from magi.coordinator import turns as TU
+from magi.coordinator.commands import SAID, nudge
+from magi.engagement import threads as TH
+from magi.engagement.intake import secret_gated
+from magi.engagement.layout import turn_live
+from magi.state import EventStore
+from magi.state import gate_ask as GA
+from magi.state import gates as GT
+from magi.state import receipts as RC
+from magi.state import requests as RQ
+from magi.state.lines import short
+from magi.state.store import Head
+from magi.state.text import short_name
+
+from . import audit as AU
+from .render import md
+
+log = logging.getLogger(__name__)
+
+MENTIONS_MAX = 50
+LINES = 30                  # the lines the thread opens with
+NAMED = 200                 # characters a line keeps of a message, a command, its result, an order or a gate's step
+_HEADING = re.compile(r"^#.*$", re.MULTILINE)
+PLANNER_OFF = ("the planner's session is off: no model answers in its thread (harness.yaml's "
+               "coordinator.planner_session: shadow or direct turns it on)")
+POLL_S = 0.1                # how often a stream looks at its thread's files while the record it follows is in flight
+KEEPALIVE_S = 15.0          # a stream's comment after this long without an event; its record's writer is asked then
+FIRST_S = 20.0              # the answer route's wait for the record of the turn that takes the messages; the page asks again
+OUTSIDE = "outside"         # who answers: a process outside a run
+RUN = "run"                 # … or the live run
+
+
+def session_off(ctx) -> str:
+    """Why the planner's thread takes no message now: its session is off, or this app has loaded no valid harness.yaml.
+    Empty while it takes them."""
+    try:
+        cfg = ctx.loaded_cfg()
+    except HarnessConfigError as e:
+        return str(e)
+    return PLANNER_OFF if planner_session(cfg) == "off" else ""
+
+
+# ---------------------------------------------------------------- what the client reads
+
+def thread_dir(ctx, t: str, s: str, tid: str) -> Path:
+    """The directory of engagement `t/s` when `tid` names its thread, the planner's; 404 otherwise."""
+    d = ctx.eng_dir(t, s)
+    if tid != TH.PLANNER:
+        raise HTTPException(404, f"no thread {tid}")
+    return d
+
+
+def proposal_model(p: dict[str, Any]) -> dict[str, Any]:
+    """A proposal card as the client shows it. Stored arguments that its line does not show are left out: approving a
+    card sends only its identity."""
+    args = p.get("args") or {}
+    gate, line, cmd = p.get("slug") in CA.GATE_DECISIONS, CA.card_text(p), REGISTRY.get(str(p.get("slug")))
+    return {"label": cmd.label if cmd else line, "summary": cmd.summary if cmd else "", "after": cmd.after if cmd else "",
+            "undo": cmd.undone if cmd else None, "says": CA.told(p),
+            "id": p.get("id"), "line": line, "slug": p.get("slug") or "", "level": p.get("level") or "none",
+            "state": p.get("state") or "open", "why": p.get("why") or "", "result": p.get("result") or "",
+            "notice": p.get("notice") or "", "subject": str(args.get("step") or "") if gate else "",
+            "covers": p.get("covers") or [],
+            "option": str(args.get("option") or "") if p.get("slug") == "answer" else ""}
+
+
+def directing(ctx) -> bool:
+    """Whether the planner directs under this app's harness.yaml."""
+    return planner_session(ctx.cfg) == "direct"
+
+
+def directives_of(rec: dict[str, Any], direct: bool) -> list[dict[str, Any]]:
+    """The directives that the turn `rec` named. Those that were only journaled are left out where the planner
+    directs."""
+    return [x for x in rec.get("directives") or [] if not (direct and x.get("trial"))]
+
+
+def directive_model(d: dict[str, Any]) -> dict[str, Any]:
+    """A directive as the client shows it."""
+    return {"line": d["line"], "name": d.get("name") or "", "refused": bool(d.get("refused")), "trial": bool(d.get("trial")),
+            "says": [{"name": k, "value": v} for k, v in (d.get("args") or {}).items() if v not in (None, "", [], False)]}
+
+
+def message_model(rec: dict[str, Any], direct: bool = False) -> dict[str, Any]:
+    """A thread record whole, as the client reads it. Its text is as stored, already redacted on a secret-gated
+    engagement; the `html` of a planner's turn is sanitised, and the only markup the client shows."""
+    role, text = rec.get("role"), str(rec.get("text") or "")
+    out: dict[str, Any] = {"id": rec.get("id") or "", "role": role, "ts": rec.get("ts"), "text": text}
+    cards = [proposal_model(p) for p in _cards(rec)]
+    if role == "planner":
+        out |= {"html": str(md(text)) if text else "", "state": rec.get("state") or "done", "binding": rec.get("binding"),
+                "tools": [str(c) for c in rec.get("tools") or []], "proposals": cards, "error": rec.get("error"),
+                "note": rec.get("note"), "cause": rec.get("cause"), "read": [str(x) for x in rec.get("read") or []],
+                "asked": [str(b) for b in rec.get("asked") or []],
+                "directives": [directive_model(x) for x in directives_of(rec, direct)],
+                "questions": [str(q) for q in rec.get("questions") or []],
+                "said": [str(m) for m in rec.get("said") or []], "outside": bool(rec.get("outside")),
+                "picture": bool(rec.get("picture"))}
+    elif role == "gate":
+        out |= {"target": rec.get("target"), "kind": rec.get("kind"), "ask": rec.get("ask"),
+                "covers": rec.get("covers") or [],
+                "answers": GA.answers(rec),
+                "proposals": cards, "decided": rec.get("decided"), "note": rec.get("note")}
+    elif role == "command":
+        out["from_card"] = bool(rec.get("proposal"))
+    elif role == "result":
+        out["ok"] = bool(rec.get("ok"))
+    return out
+
+
+def _records(d: Path, tid: str) -> list[dict[str, Any]]:
+    """Thread `tid`'s records, once the cards that a dead approval left `running` are ended. A thread that cannot be
+    written is read as it stands."""
+    recs = TH.records(d, tid)
+    if any(p.get("state") == "running" for r in recs for p in _cards(r)):
+        with contextlib.suppress(OSError):
+            if TH.sweep(d, tid):
+                recs = TH.records(d, tid)
+    return recs
+
+
+def _cards(rec: dict[str, Any]) -> list[dict[str, Any]]:
+    return [p for p in rec.get("proposals") or [] if isinstance(p, dict)]
+
+
+def _open(rec: dict[str, Any]) -> bool:
+    """Whether `rec` still waits for the operator or for its writer."""
+    if rec.get("role") == "gate":
+        return not rec.get("decided")
+    return rec.get("state") == "pending" or any(p.get("state") in ("open", "running") for p in _cards(rec))
+
+
+def _turn_line(rec: dict[str, Any], text: str, direct: bool) -> dict[str, Any]:
+    """A planner's turn as a line. `directs` counts the directives that took effect, `aside` those refused or only
+    journaled."""
+    named = directives_of(rec, direct)
+    took = [x["line"] for x in named if not (x.get("refused") or x.get("trial"))]
+    said = _HEADING.sub("", text).strip() or text or str(rec.get("error") or "") or next(iter(took), "")
+    return {"name": short_name(said), "cause": rec.get("cause"), "reads": len(rec.get("read") or []),
+            "directs": len(took), "aside": len(named) - len(took), "picture": bool(rec.get("picture")),
+            "cards": Counter(str(p.get("state")) for p in _cards(rec)), "failed": bool(rec.get("error"))}
+
+
+def _line(rec: dict[str, Any], *, whole: bool, waiting: bool, direct: bool) -> dict[str, Any]:
+    """A thread record as a line, with all of `message_model` when `whole`."""
+    role, text = rec.get("role"), str(rec.get("text") or "")
+    out: dict[str, Any] = {"id": rec["id"], "role": role, "ts": rec.get("ts"), "whole": whole, "name": short(text, NAMED)}
+    if role == "planner":
+        out |= _turn_line(rec, text, direct)
+    elif role == "gate":
+        out |= {k: rec.get(k) for k in ("target", "kind", "ask", "decided")} | {"repeats": [], "read_by": []}
+    elif role == "command":
+        out["from_card"] = bool(rec.get("proposal"))
+    elif role == "change":
+        out["change"] = rec.get("change")
+    elif role == "operator":
+        out["waiting"] = waiting
+    return message_model(rec, direct) | out if whole else out
+
+
+def _lines(recs: list[dict[str, Any]], direct: bool) -> dict[int, dict[str, Any]]:
+    """The thread's records as lines, by the position of their record. A command's result and a rewritten picture get no
+    line of their own, and a decided ask folds the asks of the same step decided before it (`repeats`)."""
+    waiting = {r["id"] for r in TH.waiting(recs)}
+    pending = {r.get("seq"): i for i, r in enumerate(recs) if r.get("role") == "gate" and _open(r)}
+    lines: dict[int, dict[str, Any]] = {}
+    decided: dict[tuple[Any, ...], int] = {}
+    read_by: list[tuple[int, str]] = []
+    for i, r in enumerate(recs):
+        role = r.get("role")
+        if role == "result" and (ran := lines.get(i - 1, {})).get("role") == "command":
+            ran |= {"ok": bool(r.get("ok")), "result": short(r.get("text"), NAMED)}
+        elif role != "change" or r.get("change") != "picture":
+            # a turn that read an ask still pending is shown whole: the operator's answer rests on that reading
+            asks = [(pending[g], r["id"]) for g in r.get("gates") or [] if g in pending]
+            read_by += asks
+            lines[i] = _line(r, whole=_open(r) or bool(asks), waiting=r["id"] in waiting, direct=direct)
+            if role == "gate" and not lines[i]["whole"]:
+                key = tuple(r.get(k) for k in ("target", "kind", "ask", "text"))
+                if (before := decided.get(key)) is not None:
+                    was = lines.pop(before)
+                    lines[i]["repeats"] = [was, *was.pop("repeats")]
+                decided[key] = i
+    for at, mid in read_by:
+        lines[at]["read_by"].append(mid)
+    return lines
+
+
+def thread_version(ctx, t: str, s: str, tid: str) -> str:
+    """A string that changes whenever something `thread_model` reads does."""
+    d = thread_dir(ctx, t, s, tid)
+    return repr((TH.stamp(d, tid), session_off(ctx), directing(ctx), turn_live(d)))
+
+
+def thread_model(ctx, t: str, s: str, tid: str, before: str = "", limit: int = 0) -> dict[str, Any]:
+    """The thread as lines, oldest first, from the `limit` lines before record `before`, or its newest LINES. `owed`: a
+    message waits and no turn is live. `running`: an approval runs, whose end the files may never tell."""
+    d, why = thread_dir(ctx, t, s, tid), session_off(ctx)
+    recs = _records(d, tid)
+    lines = _lines(recs, directing(ctx))
+    at = next((i for i, r in enumerate(recs) if r["id"] == before), None)
+    start = max(0, len(lines) - LINES if at is None else sum(i < at for i in lines) - limit)
+    shown = list(lines.values())
+    return {"id": tid, "takes": not why, "why": why, "messages": shown[start:], "earlier": start,
+            "earlier_open": sum(x["whole"] for x in shown[:start]),
+            "owed": bool(PT.owed(recs)) and not turn_live(d),
+            "running": any(p.get("state") == "running" for r in recs for p in _cards(r))}
+
+
+def record_model(ctx, t: str, s: str, tid: str, mid: str) -> dict[str, Any]:
+    """Record `mid` of thread `tid` whole, a command's with its result after it; 404 when the thread holds none."""
+    recs = _records(thread_dir(ctx, t, s, tid), tid)
+    at = next((i for i, r in enumerate(recs) if r["id"] == mid), None)
+    if at is None:
+        raise HTTPException(404, f"no message {mid} in thread {tid}")
+    ran = recs[at].get("role") == "command" and [r.get("role") for r in recs[at + 1:at + 2]] == ["result"]
+    return {"messages": [message_model(r, directing(ctx)) for r in recs[at:at + 1 + ran]]}
+
+
+def mention_model(ctx, t: str, s: str, q: str = "") -> list[dict[str, str]]:
+    """The targets and findings a message may `@`-mention whose value or label holds `q`."""
+    items = FR.mentionables(ctx.state(t, s))
+    want = q.strip().lower()
+    return [i for i in items if not want or want in i["value"].lower() or want in i["label"].lower()][:MENTIONS_MAX]
+
+
+# ---------------------------------------------------------------- what the client does
+
+@dataclass(frozen=True)
+class Sent:
+    """What a route has for the thread."""
+    records: list[dict[str, Any]]       # the message taken, or the record of the turn that took those waiting
+    by: str                             # who answers: OUTSIDE or RUN
+
+
+async def send_message(ctx, t: str, s: str, tid: str, text: str) -> Sent | str:
+    """Take the operator's `text` into the planner's thread and tell whoever answers it, else return why it is
+    refused."""
+    d = thread_dir(ctx, t, s, tid)
+    if why := session_off(ctx):
+        return why
+    if not (text := text.strip()):
+        return TU.EMPTY
+    if why := await run_in_threadpool(TU.refusal, ctx, d):
+        return why
+    op = await run_in_threadpool(TU.take, d, text)
+    asked = await run_in_threadpool(_ask, ctx, d)
+    return Sent([op], RUN if asked is None else OUTSIDE)            # taken: the answer route says why no turn starts
+
+
+async def answer_waiting(ctx, t: str, s: str) -> Sent | str:
+    """Have the waiting messages of the planner's thread answered, such as those of a run that died before it did. Gives
+    the record of the turn that takes them once there is one, or why no turn could start."""
+    d = ctx.eng_dir(t, s)
+    if why := session_off(ctx):
+        return why
+    owed = {m["id"] for m in PT.owed(await run_in_threadpool(TH.records, d, TH.PLANNER))}
+    until = time.monotonic() + FIRST_S
+    if not owed or turn_live(d):
+        return Sent([], OUTSIDE)
+    for _ in range(2):                          # one at work already may have looked for the last time before they came
+        asked = await run_in_threadpool(_ask, ctx, d)
+        if asked is None or isinstance(asked, str):
+            return Sent([], RUN) if asked is None else asked
+        if (rec := await _taken(d, owed, asked, until)) is not None:
+            return Sent([rec], OUTSIDE)
+        if not asked.ended.done():
+            break
+        if why := asked.refusal():
+            return why
+    return Sent([], OUTSIDE)
+
+
+def _ask(ctx, d: Path) -> Answering | str | None:
+    """Tell whoever answers the thread's waiting messages: None when a live run does, else the process that does, or why
+    it could not be started."""
+    run = ctx.runs.live(d)
+    if run is not None and run.answers:
+        nudge(d, SAID)
+        return None
+    try:
+        return ctx.runs.answer(d)
+    except Exception as e:
+        log.exception("no process to answer the operator on %s", d)
+        return f"no process could start in {ctx.runs.where}: {' '.join(str(e).split())[:300]}"
+
+
+async def _taken(d: Path, owed: set[str], asked: Answering, until: float) -> dict[str, Any] | None:
+    """The record of the turn that took one of the messages `owed`; None once `asked` ended without one, or at `until`.
+    A pending record counts only while a turn is live."""
+    def took() -> dict[str, Any] | None:
+        live = turn_live(d)
+        return next((r for r in reversed(TH.records(d, TH.PLANNER)) if owed & set(r.get("said") or ())
+                     and (live or r.get("state") != "pending")), None)
+    stamp: TH.Stamp | None = None
+    while True:
+        over = asked.ended.done() or time.monotonic() >= until         # before the look: an ended one's record is there
+        if (now := TH.stamp(d, TH.PLANNER)) != stamp:
+            stamp = now
+            if (rec := await run_in_threadpool(took)) is not None:
+                return rec
+        if over:
+            return None
+        await asyncio.sleep(POLL_S)
+
+
+def _record(d: Path, tid: str, mid: str) -> dict[str, Any] | None:
+    """Record `mid` of thread `tid`, ended as interrupted first when it is pending and its writer is gone. A turn is
+    written under the engagement's turn lock, which tells whether its writer lives."""
+    live = turn_live(d)             # asked before the read: a writer that finishes in between is read as finished
+    rec = TH.record(d, tid, mid)
+    if rec is not None and not live and rec.get("state") == "pending":
+        TH.interrupt(d, tid, PT.INTERRUPTED, mid=mid)
+        rec = TH.record(d, tid, mid)
+    return rec
+
+
+@dataclass
+class _Sent:
+    """What a stream has sent of the record it follows."""
+    text: str = ""
+    tools: int = 0
+    cards: int = 0
+    directives: int = 0
+
+    def news(self, rec: dict[str, Any]) -> list[tuple[str, Any]]:
+        """The events that bring the stream to `rec`. A changed text is sent whole."""
+        tools, named = [str(c) for c in rec.get("tools") or []], rec.get("directives") or []
+        cards = _cards(rec)
+        text = str(rec.get("text") or "")
+        out: list[tuple[str, Any]] = [("tool", {"label": c}) for c in tools[self.tools:]]
+        out += [("proposal", p) for p in cards[self.cards:]] + [("directive", x) for x in named[self.directives:]]
+        if text != self.text:
+            out.append(("text", text))
+        self.text, self.tools, self.cards, self.directives = text, len(tools), len(cards), len(named)
+        return out
+
+
+async def follow_message(d: Path, tid: str, mid: str) -> AsyncIterator[tuple[str, Any] | None]:
+    """The events of a planner's turn, record `mid`, from its start to `done`, or `error` when it is gone; None where
+    the stream owes a keepalive. A pending record whose writer is gone is ended, and with it the stream."""
+    stamp = TH.stamp(d, tid)
+    first = await run_in_threadpool(_record, d, tid, mid) if TH.valid_id(mid) else None
+    if first is None:
+        raise HTTPException(404, f"no message {mid} in thread {tid}")
+
+    async def events(rec: dict[str, Any], stamp: TH.Stamp | None) -> AsyncIterator[tuple[str, Any] | None]:
+        if rec.get("state") == "pending":
+            sent, quiet = _Sent(), time.monotonic()
+            while True:
+                for ev in sent.news(rec):
+                    quiet = time.monotonic()
+                    yield ev
+                if rec.get("state") != "pending":
+                    break
+                await asyncio.sleep(POLL_S)
+                if (now := TH.stamp(d, tid)) != stamp:
+                    stamp, got = now, await run_in_threadpool(TH.record, d, tid, mid)
+                elif time.monotonic() - quiet >= KEEPALIVE_S:
+                    quiet = time.monotonic()
+                    yield None
+                    got = await run_in_threadpool(_record, d, tid, mid)
+                else:
+                    continue
+                if got is None:
+                    yield ("error", "the message is gone")
+                    return
+                rec = got
+        yield ("done", rec)
+    return events(first, stamp)
+
+
+@dataclass(frozen=True)
+class Decision:
+    """What deciding a card came to."""
+    card: dict[str, Any]                                            # as it stands; `notice`: why nothing changed
+    posted: list[dict[str, Any]] = field(default_factory=list)      # the records an approval put in the thread
+    claimed: bool = False                                           # the card was open, and this approval took it
+
+
+def card_as_it_stands(d: Path, tid: str, pid: str, notice: str) -> dict[str, Any]:
+    hit = TH.find_proposal(TH.records(d, tid), pid)
+    if hit is None:
+        raise HTTPException(404, f"no proposal {pid} in thread {tid}")
+    return {**hit[1], "notice": notice}
+
+
+def dismiss_card(d: Path, tid: str, pid: str) -> dict[str, Any]:
+    """Dismiss the open card `pid`. One that is not open comes back as it stands, with the notice."""
+    try:
+        _msg, p = TH.dismiss(d, tid, pid)
+    except TH.NotOpen as e:
+        p = card_as_it_stands(d, tid, pid, str(e))
+    return p
+
+
+def held_back(d: Path, p: dict[str, Any]) -> str:
+    """Why approving card `p` runs nothing, '' when it runs: its line does not say its stored arguments, or a
+    secret-gated engagement would redact it. Arguments that do not parse are left for `execute` to refuse."""
+    cmd = REGISTRY.get(str(p.get("slug")))
+    if cmd is None:
+        return ""
+    args, line = p.get("args") or {}, CA.card_text(p)
+    try:
+        if not CA.says(cmd, line, args):
+            why = "its line is not what its arguments say"
+        elif secret_gated(d):
+            with EventStore(d, readonly=True) as st:
+                why = CA.unstorable(st, cmd, args, line, p.get("covers") or ())
+        else:
+            why = ""
+    except CommandError:
+        return ""
+    return f"refused: {why}; ask the planner to propose it again" if why else ""
+
+
+def posting_gone(d: Path, msg: dict[str, Any], p: dict[str, Any]) -> str:
+    """How the ledger settled gate posting `msg` of card `p`, as a run would write it (`thread.settled`); '' while its
+    opening is the pending one, and for any other card."""
+    if msg.get("role") != "gate":
+        return ""
+    args, seq = p.get("args") or {}, msg.get("seq")
+    if not isinstance(seq, int):
+        return "closed"
+    target, step = str(args.get("target")), str(args.get("step"))
+    with EventStore(d, readonly=True) as st, st.pinned():
+        history = st.projected(GT.HISTORY)
+        if history.bound(target, step, seq):
+            return ""
+        return PT.settled(history, list(st.log.tail(seq, GT.EVENTS, scope_item=target)), target, step, seq)
+
+
+def session_gone(d: Path, p: dict[str, Any]) -> str:
+    """Why card `p` runs nothing once the session it is bound to (`spawn`) has ended, '' when it may run. The command's
+    own availability knows only the row, so without this check the row's next session would take it."""
+    if "spawn" not in p:
+        return ""
+    with EventStore(d, readonly=True) as st, st.pinned():
+        ended = RQ.began(("session", int(p["spawn"])), Head(st.log, st.projected), None) is None
+    return f"refused: {RC.REASONS['session-ended']}" if ended else ""
+
+
+async def approve_card(ctx, request: Request, t: str, s: str, tid: str, pid: str, confirm: str | None) -> Decision:
+    """Approve card `pid`: claim it, run its stored command with the confirmation `confirm`, settle it and post the
+    result into the thread. The approvals lock is held from before the claim until the card is settled."""
+    d = await run_in_threadpool(thread_dir, ctx, t, s, tid)
+    with contextlib.ExitStack() as held:
+        await run_in_threadpool(held.enter_context, TH.approving(d))
+        return await _approved(ctx, request, d, t, s, tid, pid, confirm)
+
+
+async def _approved(ctx, request: Request, d: Path, t: str, s: str, tid: str, pid: str,
+                    confirm: str | None) -> Decision:
+    try:
+        msg, p = await run_in_threadpool(TH.claim, d, tid, pid)
+    except TH.NotOpen as e:
+        AU.note(request, "console.approve", f"proposal {tid}:{pid}: {e}", ok=False)   # nothing was claimed or run
+        return Decision(await run_in_threadpool(card_as_it_stands, d, tid, pid, str(e)))
+    provenance = f"{tid}:{msg['id']}:{pid}"
+    gone = await run_in_threadpool(posting_gone, d, msg, p)
+    ran = well = False
+    stale = f"refused: {GT.STALE}" if gone else ""
+    if why := stale or await run_in_threadpool(held_back, d, p) or await run_in_threadpool(session_gone, d, p):
+        AU.note(request, "console.approve", f"proposal {provenance}: {why}", ok=False)   # nothing was run
+        out = why
+    else:
+        c = ctx.cmd_ctx(request, t, s, "console")
+        c.proposal = provenance
+        c.spawn = p.get("spawn")
+        c.opening = msg.get("seq") if msg.get("role") == "gate" else p.get("opening")
+        c.ledger = p.get("ledger")
+        done = await asyncio.to_thread(run_command, c, p["slug"], dict(p["args"]), confirm)
+        out, ran, well = ctx.worded(done), done.ok, done.well
+        gone = await run_in_threadpool(posting_gone, d, msg, p)
+    settled = await run_in_threadpool(lambda: TH.settle(d, tid, pid, ok=ran, result=out, decided=gone))
+    posted = await run_in_threadpool(lambda: TH.record_command(d, CA.card_text(p), out, ok=well, proposal=provenance))
+    return Decision(settled or p, posted, True)

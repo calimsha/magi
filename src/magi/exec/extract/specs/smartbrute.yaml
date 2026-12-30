@@ -1,0 +1,54 @@
+names: [smartbrute, smartbrute.py]
+# guesses domain credentials online (`brute`, or `smart`, which also reads the policy); `-p` is the protocol it guesses by
+# (`smb`, `udp`) or the password it reads the policy with
+syntax: words
+options:
+  "--kdc-ip": {kind: host, forms: [bare]}
+  "--dc-ip": {kind: host, forms: [bare]}
+  "--dc-host": {kind: host, forms: [bare]}
+  "-nh": {kind: host, forms: [bare]}
+  "--neo4j-host": {kind: host, forms: [bare]}
+  "-bu": {kind: credential, part: user}
+  "--bf-user": {kind: credential, part: user}
+  "-bp": {kind: credential}
+  "--bf-password": {kind: credential}
+  "-bh": {kind: credential, part: hash}
+  "--bf-hash": {kind: credential, part: hash}
+  "-nu": {kind: credential, part: user}
+  "--neo4j-user": {kind: credential, part: user}
+  "-np": {kind: credential}
+  "--neo4j-password": {kind: credential}
+  "-bU": {kind: setting}
+  "--bf-users-file": {kind: setting}
+  "-bP": {kind: setting}
+  "--bf-passwords-file": {kind: setting}
+  "-bH": {kind: setting}
+  "--bf-hashes-file": {kind: setting}
+  "-d": {kind: setting}
+  "--domain": {kind: setting}
+  "-u": {kind: credential, part: user}
+  "--auth-user": {kind: credential, part: user}
+  "-p": {kind: credential}
+  "--auth-password": {kind: credential}
+  "-H": {kind: credential, part: hash}
+  "--auth-hashes": {kind: credential, part: hash}
+  "-e": {kind: setting}
+  "--delay": {kind: setting}
+operands:
+  - {kind: text, repeat: true}
+classes:
+  - online-guesser
+examples:
+  - line: "smartbrute brute -bu evil.io --bf-user evil.io -bp evil.io --bf-password evil.io -bh evil.io --bf-hash evil.io -nu evil.io --neo4j-user evil.io -np evil.io --neo4j-password evil.io kerberos -d corp.io --kdc-ip 192.0.2.10"
+    contacts: ["192.0.2.10", corp.io]
+    mentions: [evil.io]
+    classes: [online-guesser]
+  - line: "smartbrute smart -bP passwords.txt ntlm -d corp.io -u evil.io --auth-user evil.io -p evil.io --auth-password evil.io -H evil.io --auth-hashes evil.io --dc-ip dc01 kerberos --kdc-ip dc02"
+    contacts: [corp.io, dc01, dc02]
+    mentions: [evil.io]
+    classes: [online-guesser]
+  - line: "smartbrute smart -bP passwords.txt ntlm --dc-ip 192.0.2.10 --dc-host dc01 -nh neo01 --neo4j-host neo02"
+    contacts: ["192.0.2.10", dc01, neo01, neo02]
+    classes: [online-guesser]
+  - line: "smartbrute 5.1.0 is installed"
+    contacts: []

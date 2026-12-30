@@ -1,0 +1,51 @@
+names: [gnutls-cli]
+options:
+  "-p": {kind: setting}
+  "--port": {kind: setting}
+  "--sni-hostname": {kind: text}
+  "--verify-hostname": {kind: text}
+  "--x509cafile": {kind: setting}
+  "--x509certfile": {kind: setting}
+  "--x509keyfile": {kind: setting}
+  "--priority": {kind: setting}
+  "--x509crlfile": {kind: setting}
+  "--rawpkkeyfile": {kind: setting}
+  "--rawpkfile": {kind: setting}
+  "--starttls-proto": {kind: setting}
+  "--starttls-name": {kind: text}
+  "--alpn": {kind: setting}
+  "--logfile": {kind: file, role: written}
+  "--save-cert": {kind: file, role: written}
+  "--save-ocsp": {kind: file, role: written}
+  "--save-ocsp-multi": {kind: file, role: written}
+  "--save-server-trace": {kind: file, role: written}
+  "--save-client-trace": {kind: file, role: written}
+  "--earlydata": {kind: sent}
+  "--srpusername": {kind: credential, part: user}
+  "--srppasswd": {kind: credential}
+  "--pskusername": {kind: credential, part: user}
+  "--pskkey": {kind: credential}
+  "--dh-bits": {kind: setting}
+  "--mtu": {kind: setting}
+  "--srtp-profiles": {kind: setting}
+  "--compress-cert": {kind: setting}
+  "--recordsize": {kind: setting}
+  "--inline-commands-prefix": {kind: setting}
+  "--provider": {kind: setting}
+  "-d": {kind: setting}
+  "--debug": {kind: setting}
+  "--app-proto": {kind: setting}
+  "--keymatexport": {kind: setting}
+  "--keymatexportsize": {kind: setting}
+  "--attime": {kind: setting}
+operands:
+  - {kind: host, forms: [bare]}
+examples:
+  - line: "gnutls-cli --starttls-name evil.io --logfile evil.io --save-cert evil.io --save-ocsp evil.io --save-ocsp-multi evil.io --save-server-trace evil.io --save-client-trace evil.io --earlydata evil.io --srpusername evil.io --srppasswd evil.io --pskusername evil.io --pskkey evil.io mail01"
+    contacts: [mail01]
+    mentions: [evil.io]
+  - line: "gnutls-cli --debug 2 --app-proto smtp --keymatexport x --keymatexportsize 20 --attime now mail01"
+    contacts: [mail01]
+  - line: "gnutls-cli -p 636 --sni-hostname evil.io --verify-hostname evil.io dc01"
+    contacts: [dc01]
+    mentions: [evil.io]

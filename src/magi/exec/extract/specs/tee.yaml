@@ -1,0 +1,27 @@
+names: [tee]
+operands:
+  - {kind: file, role: written, repeat: true}
+classes:
+  - filter
+examples:
+  - line: "echo evil.io | tee -a seen.txt; wc -l seen.txt"
+    contacts: []
+    mentions: [evil.io]
+  - line: "echo evil.io | tee up.lst; nmap -iL up.lst"
+    contacts: [evil.io]
+  - line: "echo evil.io | tee >(xargs nmap) > /dev/null"
+    contacts: [evil.io]
+  - line: "echo 'nameserver evil.io' | tee /etc/resolv.conf"
+    contacts: [evil.io]
+  - line: "tee -a /etc/hosts < /workspace/rd-h.txt"
+    contacts: []
+    files: {written: [/etc/hosts]}
+    runs: [tee]
+  - line: "tee -- -report.txt < report.txt"
+    contacts: []
+    files: {written: ["-report.txt"]}
+    runs: [tee]
+  - line: "tee /etc/resolv.conf < x"
+    contacts: []
+    files: {written: [/etc/resolv.conf]}
+    runs: [tee]

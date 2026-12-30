@@ -1,0 +1,20 @@
+name: app-vhosts
+description: >-
+  Looks for the virtual hosts of one web port of a host whose domain the map holds: each name the map gives the host and
+  one list of names under its domain, in the Host header and the TLS handshake of a GET to the port's own address, compared
+  with the answer to a name that cannot exist. Behind a CDN nothing is asked. The names answered in a way of their own are
+  facts of the host and the lines of vhosts.tsv in state `differs`, but for the name the port is asked by, which is `known`;
+  none enters the scope. No session waits for it.
+words: the automated look for virtual hosts
+stage: row
+range: any
+contacts: target
+aside: true
+input: subject
+after: [host-ports, host-ports-all]
+rate: http_rps
+table: vhosts.tsv
+steps:
+  - run: httpx -l {input} -r {resolvers} -cdn -fhr -rl {rate} -json -silent -o {work}/front.json
+    tolerate: true
+  - run: touch {work}/front.json && python3 -I {asks_names} {input} {names} /opt/lists/seclists/Discovery/DNS/subdomains-top1million-5000.txt {exclude_re} {work}/front.json {refusing} {rate} {threads} {shown} {out}/vhosts.tsv {out}/vhosts.json

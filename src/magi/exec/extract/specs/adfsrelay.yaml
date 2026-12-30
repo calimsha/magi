@@ -1,0 +1,13 @@
+names: [adfsrelay]
+# `-targetSite` is the ADFS URL it relays NTLM to; `-port` is its local listener port (default 8080), no destination
+syntax: words
+options:
+  "-targetSite": {kind: url}
+  "-port": {kind: setting}
+  "-debug": null
+  "-help": null
+examples:
+  - line: "adfsrelay -targetSite https://192.0.2.10/adfs/ls/ -port 8080"
+    contacts: ["192.0.2.10"]
+  - line: "adfsrelay -targetSite https://adfs01.evil.io/adfs/ls/ -debug -help"
+    contacts: [adfs01.evil.io]

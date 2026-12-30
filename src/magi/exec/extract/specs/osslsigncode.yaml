@@ -1,0 +1,58 @@
+names: [osslsigncode]
+syntax: words
+# The info URL and the name are written into the signature; the timestamp URLs (`-t`, `-ts`) are fetched.
+options:
+  "-i": {kind: text}
+  "-n": {kind: text}
+  "-t": {kind: url, forms: [bare]}
+  "-ts": {kind: url, forms: [bare]}
+  "-p": {kind: host, forms: [bare]}
+  "-out": {kind: file, role: written}
+  "-CAfile": &value {kind: setting}
+  "-CRLfile": *value
+  "-HTTPS-CAfile": *value
+  "-HTTPS-CRLfile": *value
+  "-TSA-CAfile": *value
+  "-TSA-CRLfile": *value
+  "-TSA-certs": *value
+  "-TSA-key": *value
+  "-TSA-time": *value
+  "-ac": *value
+  "-c": *value
+  "-catalog": *value
+  "-certs": *value
+  "-h": *value
+  "-in": *value
+  "-index": *value
+  "-jp": *value
+  "-key": *value
+  "-pass": *value
+  "-pkcs11cert": *value
+  "-pkcs11engine": *value
+  "-pkcs11module": *value
+  "-pkcs12": *value
+  "-readpass": *value
+  "-require-leaf-hash": *value
+  "-sigin": *value
+  "-spc": *value
+  "-time": *value
+operands:
+  - {kind: text, repeat: true}
+examples:
+  - line: "osslsigncode sign -n www.evil.io -i https://www.evil.io/ -in a -out b"
+    contacts: []
+    mentions: [www.evil.io]
+    files: {written: [b]}
+    runs: [osslsigncode]
+  - line: "osslsigncode sign -t http://ts01/ -p px01:3128 -in a -out evil.io"
+    contacts: [px01, ts01]
+    mentions: [evil.io]
+  - line: "osslsigncode sign -ts ts01/tsa -in a -out b"
+    contacts: [ts01]
+  - line: "osslsigncode verify -time 1700000000 -index 0 a.exe"
+    contacts: []
+    files: {}
+  - line: "osslsigncode sign -ts https://ts.evil.io/ -in a -out b"
+    contacts: [ts.evil.io]
+  - line: "osslsigncode 5.1.0 is installed"
+    contacts: []

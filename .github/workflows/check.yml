@@ -1,0 +1,54 @@
+# The repository's checks (scripts/check.sh: ruff, the unit suite in the sandbox, basedpyright, the scale gate's work
+# counts, the pins, the client's lint, typecheck and build) on every push to main and every pull request. No step
+# starts a container, a run or a timing bench, and none holds a secret.
+name: check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+        with:
+          persist-credentials: false
+
+      # scripts/sandbox.sh runs the suite under bubblewrap in an unprivileged user namespace, which Ubuntu 24.04's
+      # AppArmor policy denies to unconfined programs until this sysctl is cleared.
+      - name: Sandbox prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends bubblewrap
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d   # v10.4.0
+        with:
+          python-version: "3.14"
+          enable-cache: true
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1   # v7.1.0
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: src/magi/web/client/package-lock.json
+
+      - name: Python environment
+        run: uv sync --frozen
+
+      - name: Client packages
+        working-directory: src/magi/web/client
+        run: npm ci
+
+      - name: Checks
+        run: scripts/check.sh

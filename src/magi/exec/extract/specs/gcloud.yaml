@@ -1,0 +1,113 @@
+names: [gcloud]
+# no option names another host than Google's: `--uri` and `--push-endpoint` name where a job or a subscription sends, which
+# the CLI asks Google Cloud to make; `compute ssh --command` is a line the instance runs, `--audiences` a claim of the
+# token printed. `config` is none of the words that stay on this machine: `config set project` asks for the project
+reaches:
+  - {hosts: [googleapis.com], when: {none: ["--help", "-h"], first: {re: "(?!(?:help|info|topic|version)$).+"}}}
+options:
+  "--uri": {kind: url}
+  "--push-endpoint": {kind: url}
+  "--command": {kind: line, where: remote, shell: sh}
+  "--audiences": {kind: text}
+  "--headers": {kind: sent}
+  "--message-body": {kind: sent}
+  <<: &global
+    "--account": {kind: setting}
+    "--billing-project": {kind: setting}
+    "--configuration": {kind: setting}
+    "--flags-file": {kind: file, role: config}
+    "--impersonate-service-account": {kind: setting}
+    "--location": {kind: setting}
+    "--project": {kind: setting}
+    "--region": {kind: setting}
+    "--verbosity": {kind: setting}
+    "--zone": {kind: setting}
+    "--filter": {kind: text}
+    "--format": {kind: text}
+    "--description": {kind: sent}
+operands:
+  - {kind: text, repeat: true}
+variants:
+  # what `rm` and `rsync` take a value for, but `-a`, a flag of `rm` and a value of `rsync`: read as a flag
+  - names: [storage]
+    options:
+      <<: *global
+      "--additional-headers": {kind: setting}
+      "--cache-control": {kind: setting}
+      "--canned-acl": {kind: setting}
+      "--content-disposition": {kind: setting}
+      "--content-encoding": {kind: setting}
+      "--content-language": {kind: setting}
+      "--content-md5": {kind: setting}
+      "--content-type": {kind: setting}
+      "--custom-contexts": {kind: setting}
+      "--custom-contexts-file": {kind: setting}
+      "--custom-time": {kind: setting}
+      "--decryption-keys": {kind: setting}
+      "--encryption-key": {kind: setting}
+      "--exclude": {kind: setting}
+      "--gzip-in-flight": {kind: setting}
+      "--if-generation-match": {kind: setting}
+      "--if-metageneration-match": {kind: setting}
+      "--predefined-acl": {kind: setting}
+      "--storage-class": {kind: setting}
+      "-j": {kind: setting}
+      "-x": {kind: setting}
+    # a command that copies names a source before what it writes to, `rm` what it deletes alone
+    operands:
+      - &copies {kind: text, matches: {re: "(?!rm$).*", dotall: true}}
+      - *copies
+      - {kind: text, matches: {re: "rm"}}
+      - {kind: path, repeat: true}
+    classes:
+      - {class: bulk, when: {given: ["-r", "-R", "--recursive", "-I", "--read-paths-from-stdin", "--delete-unmatched-destination-objects"]}}
+      - {class: deleter, when: {given: ["--delete-unmatched-destination-objects"], none: ["--dry-run"]}}
+      # `rm`: none of the other groups and commands of `gcloud storage`
+      - {class: deleter, when: {none: ["--dry-run"], every: {re: "(?!(?:batch-operations|buckets|cat|cp|diagnose|du|folders|hash|hmac|insights|intelligence-configs|intelligence-findings|ls|managed-folders|mv|objects|operations|restore|rsync|service-agent|sign-url)$).*", dotall: true}}}
+examples:
+  - line: "gcloud scheduler jobs create http t --uri=http://192.0.2.10/h --schedule='* * * * *'"
+    contacts: ["192.0.2.10", googleapis.com]
+    mentions: []
+  - line: "gcloud compute instances list --audiences evil.io --filter evil.io --format evil.io --description evil.io --headers evil.io --message-body evil.io"
+    contacts: [googleapis.com]
+    mentions: [evil.io]
+  - line: "gcloud compute ssh vm --zone z --command 'nc evilbox 80'"
+    contacts: [evilbox, googleapis.com]
+    runs: [gcloud]
+  - line: "gcloud pubsub subscriptions create s --topic t --push-endpoint http://192.0.2.10/p"
+    contacts: ["192.0.2.10", googleapis.com]
+  - line: "gcloud compute instances list --uri"
+    contacts: [googleapis.com]
+    files: {}
+    runs: [gcloud]
+  - line: "gcloud compute instances list --flags-file list.yaml"
+    contacts: [googleapis.com]
+    files: {all: [list.yaml]}
+  - line: "gcloud compute instances list --help"
+    contacts: []
+  - line: "gcloud --project p storage rm -r gs://b/x --format evil.io --filter evil.io"
+    contacts: [googleapis.com]
+    mentions: [evil.io]
+    files: {}
+    classes: [bulk, deleter]
+  - line: "gcloud storage rm --read-paths-from-stdin"
+    classes: [bulk, deleter]
+  - line: "gcloud storage rm -a gs://b/one"
+    classes: [deleter]
+  - line: "gcloud storage rsync -r --delete-unmatched-destination-objects x gs://b"
+    contacts: [googleapis.com]
+    mentions: []
+    files: {}
+    classes: [bulk, deleter]
+  - line: "gcloud storage rsync --dry-run --delete-unmatched-destination-objects x gs://b"
+    classes: [bulk]
+  - line: "gcloud storage batch-operations jobs create j --description evil.io"
+    contacts: [googleapis.com]
+    mentions: [evil.io]
+    classes: []
+  - line: "gcloud storage buckets delete gs://b"
+    classes: []
+  - line: "gcloud version"
+    contacts: []
+  - line: "gcloud config set run/cpu 1.5"
+    contacts: [googleapis.com]

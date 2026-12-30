@@ -1,0 +1,75 @@
+names: [redis-cli]
+by: flags
+options:
+  "-2": null
+  "-3": null
+  "-4": null
+  "-6": null
+  "-X": null
+  "-c": null
+  "-e": null
+  "-x": null
+  "-h": {kind: host}
+  "--askpass": null
+  "--bigkeys": null
+  "--csv": null
+  "--help": null
+  "--hotkeys": null
+  "--insecure": null
+  "--json": null
+  "--keystats": null
+  "--latency": null
+  "--latency-dist": null
+  "--latency-history": null
+  "--ldb": null
+  "--ldb-sync-mode": null
+  "--memkeys": null
+  "--no-auth-warning": null
+  "--no-raw": null
+  "--pipe": null
+  "--quoted-input": null
+  "--quoted-json": null
+  "--raw": null
+  "--replica": null
+  "--scan": null
+  "--stat": null
+  "--tls": null
+  "--verbose": null
+  "--version": null
+  "--user": {kind: credential, part: user}
+  "-u": {kind: host}
+  "--sni": {kind: text}
+  "--rdb": {kind: file, role: written}
+  "--functions-rdb": {kind: file, role: written}
+  "--cluster": {kind: setting}
+operands:
+  - {kind: text, repeat: true}
+variants:
+  # `--cluster create host:port…`
+  - {names: ["--cluster"], operands: [{kind: host, forms: [bare, remote], repeat: true, matches: {re: "[^\\s:]+:[0-9]+"}}]}
+stdin: sent
+classes:
+  - shell-changer
+examples:
+  - line: "redis-cli --csv --keystats -h kv01 --sni evil.io --rdb evil.io --functions-rdb evil.io"
+    contacts: [kv01]
+    mentions: [evil.io]
+  - line: "redis-cli --cluster create kv01:6379 kv02:6379 --cluster-replicas 1"
+    contacts: [kv01, kv02]
+  - line: "redis-cli -h 10.10.11.5 --user evil.io"
+    contacts: ["10.10.11.5"]
+    mentions: [evil.io]
+  - line: "redis-cli -4 -h gateway"
+    contacts: [gateway]
+    files: {}
+    runs: [redis-cli]
+  - line: "redis-cli -h 10.10.11.5"
+    contacts: ["10.10.11.5"]
+    files: {}
+    runs: [redis-cli]
+  - line: "redis-cli -u redis://10.10.11.5:6379/0"
+    contacts: ["10.10.11.5"]
+    files: {}
+    runs: [redis-cli]
+  - line: "redis-cli -h kv01 incrbyfloat hits 1.5"
+    contacts: [kv01]

@@ -1,0 +1,30 @@
+names: [afl-tmin, afl-analyze]
+options:
+  "-f": {kind: file, role: written}
+  "-o": {kind: file, role: written}
+  "-B": &value {kind: setting}
+  "-i": *value
+  "-l": *value
+  "-m": *value
+  "-t": *value
+  "-A": null
+  "-H": null
+  "-O": null
+  "-Q": null
+  "-U": null
+  "-W": null
+  "-X": null
+  "-Y": null
+  "-e": null
+  "-h": null
+  "-x": null
+operands:
+  - {kind: argv, where: here}
+examples:
+  - line: "afl-tmin -xe -i crash -o crash.min -- ./nc evilbox 80"
+    contacts: [evilbox]
+    files: {exec: [./nc], written: [crash.min]}
+    runs: [afl-tmin, nc]
+  - line: "afl-tmin -i crash -o evil.io -f evil.io"
+    contacts: []
+    mentions: [evil.io]

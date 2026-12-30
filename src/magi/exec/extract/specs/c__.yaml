@@ -1,0 +1,35 @@
+names: [afl-c++, afl-cc, afl-clang, afl-clang++, afl-clang-fast, afl-clang-fast++, afl-clang-lto, afl-clang-lto++, afl-g++,
+        afl-g++-fast, afl-gcc, afl-gcc-fast, afl-lto, afl-lto++, c++, cc, clang, clang++, csc, g++, gcc, go, javac, kotlinc,
+        mcs, rustc, tcc]
+# a flag of more letters is one word (`-flto`, `-no-pie`, `-shared`): read whole, so none of its letters is `-o`
+options:
+  "-o": {kind: file, role: written}
+  "-D": {kind: setting}
+  "-I": {kind: setting}
+  "-L": {kind: setting}
+  "-U": {kind: setting}
+  "-l": {kind: setting}
+  "-W": {kind: setting, value: joined}
+  "-f": {kind: setting, value: joined}
+  "-m": {kind: setting, value: joined}
+  "-n": {kind: setting, value: joined}
+  "-p": {kind: setting, value: joined}
+  "-s": {kind: setting, value: joined}
+operands:
+  - {kind: file, role: compiled, repeat: true}
+examples:
+  - line: "gcc -o evil.io x.c"
+    contacts: []
+    mentions: [evil.io]
+  - line: "gcc \"-c\" x.c"
+    contacts: []
+    files: {auto: [x.c]}
+    runs: [gcc]
+  - line: "gcc -flto -no-pie -fno-stack-protector -I inc x.c -lcrypto -o x"
+    contacts: []
+    files: {auto: [x.c], written: [x]}
+    runs: [gcc]
+  - line: "gcc -o x x.c"
+    contacts: []
+    files: {auto: [x.c], written: [x]}
+    runs: [gcc]

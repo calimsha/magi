@@ -1,0 +1,18 @@
+name: ext-dork
+runs: harness
+fetcher: search-engine
+description: >-
+  Dorks for a search engine over a domain seed or the names the scope lists, several of these in one query, from the
+  curated set in dorks.txt (documents and spreadsheets, admin and login pages, directory listings, config-like
+  extensions and error pages), through the one search service whose key the operator set, which magi-core calls
+  itself: no request goes to a host of the client, no name of its inside network is asked for and nothing runs in the pod. A dork the service has no operator for
+  is not sent, and a run sends 200 queries at most: the run says what it left out. The result URLs are a url-list
+  artifact the harness keeps whole and reads with the url-list rules (a page's title and snippet stay in the artifact
+  and are never recorded); read the rest with artifact_query. Runs only while a key is set. ext-archive-check probes
+  what was kept.
+words: the automated search-engine queries
+stage: discovery
+range: external
+contacts: third-party
+input: searched
+rate: dns_qps

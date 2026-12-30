@@ -1,0 +1,22 @@
+names: [soaphound]
+# collects the directory over ADWS from the domain controller `--dc` (the joined domain's without it). Its options are
+# read in any case
+syntax: powershell
+options:
+  "--dc": {kind: host, forms: [bare]}
+  "--user": {kind: credential, part: user}
+  "--password": {kind: credential}
+  "--domain": {kind: setting}
+  "-o": {kind: file, role: written}
+  "--outputdirectory": {kind: file, role: written}
+  "-c": {kind: file, role: data}
+  "--cachefilename": {kind: file, role: data}
+  "--logfile": {kind: file, role: written}
+  "-t": {kind: setting}
+  "--threshold": {kind: setting}
+examples:
+  - line: "SOAPHound.exe --DC dc01 --BHDump --OutputDirectory out"
+    contacts: [dc01]
+  - line: "SOAPHound.exe --dc dc01 --user evil.io --password evil.io --bhdump -o evil.io --outputdirectory evil.io --logfile evil.io"
+    contacts: [dc01]
+    mentions: [evil.io]

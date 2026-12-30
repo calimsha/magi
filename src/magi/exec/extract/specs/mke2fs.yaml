@@ -1,0 +1,33 @@
+names: [mke2fs, mkfs.ext2, mkfs.ext3, mkfs.ext4]
+options:
+  "-z": {kind: file, role: written}
+  "-C": &value {kind: setting}
+  "-E": *value
+  "-G": *value
+  "-I": *value
+  "-J": *value
+  "-L": *value
+  "-M": *value
+  "-N": *value
+  "-O": *value
+  "-T": *value
+  "-U": *value
+  "-b": *value
+  "-d": *value
+  "-e": *value
+  "-g": *value
+  "-i": *value
+  "-l": *value
+  "-m": *value
+  "-o": *value
+  "-r": *value
+  "-t": *value
+operands:
+  - {kind: file, role: written}
+examples:
+  - line: "mke2fs -q -t ext2 -d toy/tree -z undo.e2undo toy/img.ext2 2M"
+    contacts: []
+    files: {written: [undo.e2undo, toy/img.ext2]}
+  - line: "mke2fs -z evil.io toy.img"
+    contacts: []
+    mentions: [evil.io]

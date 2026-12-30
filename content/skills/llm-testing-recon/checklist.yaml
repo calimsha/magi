@@ -1,0 +1,12 @@
+# What an AI component the map names lists with no login: GET requests only, and no prompt. A model, a flow or a
+# notebook it gives is the task of a lead.
+- id: ai-open
+  title: What the AI component lists with no login
+  phase: recon
+  per: row
+  when:
+    service: [ollama, vllm, llama.cpp, langflow, dify, flowise, n8n, open webui, litellm, mlflow, jupyter, jupyterlab,
+              jupyterhub, kubeflow, gradio, ray dashboard]
+  closes: {fact: ai-open, shape: names}
+  do: With the reference's GET requests and no prompt, read which listings the component gives and answer which of `models`, `flows`, `key-names`, `notebooks`, `admin` it gave, or the empty list.
+  ref: nuclei-ai-templates

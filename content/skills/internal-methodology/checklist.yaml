@@ -1,0 +1,108 @@
+# The steps of a host and its network, of its dead ends and of the audited source of its code, held to every row of a
+# kind of work that names this checklist; the host families' own steps are in `windows-host-methodology` and
+# `linux-host-methodology`.
+- id: ports-versioned
+  title: Every open port identified with its service and version
+  phase: recon
+  per: row
+  closes: {record: ports-versioned}
+  run: host-ports
+  do: Give each open port its service and its product or version with `record_map`, or say in its note why it could not be identified.
+  ref: recon
+
+- id: dns-zone
+  title: The DNS service asked for a zone transfer
+  phase: recon
+  per: row
+  when: {service: dns}
+  closes: {fact: dns-zone, shape: one-of, values: [transferred, refused]}
+  do: Ask each DNS service of the host for a zone transfer and answer `transferred` or `refused`, with the response as evidence.
+  ref: misc-services
+  needs: [tool:dig]
+
+- id: os-build
+  title: The exact operating-system build
+  phase: post-exploitation
+  per: row
+  closes: {fact: os-build, shape: version}
+  do: "Answer the target's exact OS build, never the pod's kernel: on Windows with its update revision (`10.0.19045.2965`), else after the system's name (`Ubuntu 22.04.3`); or say it does not apply."
+  ref: recon
+
+- id: service-access
+  title: What a port that is not web gives to nobody
+  phase: foothold
+  per: port
+  when: {web: false}
+  closes: {fact: service-access, shape: names}
+  do: From what the scan recorded of the port, answer what it gives to nobody, the empty list for nothing, and record one lead for each service worth asking; send the port nothing.
+
+- id: untested-regions
+  title: The untested regions of a structural dead end named
+  phase: foothold
+  per: deadend
+  closes: {fact: untested-regions, shape: names}
+  do: Name the input regions and consumers that dead end's tries did not reach, the empty list when every one was tried; record a lead for each that is one (`rules/core.md` §7).
+
+- id: condition-ways
+  title: The ways to a dead end's condition named
+  phase: foothold
+  per: deadend
+  when: {has: conditions}
+  closes: {fact: condition-ways, shape: names}
+  do: For each condition of this dead end, name the way to it from what the run holds, record a lead for each on your row, and answer the ways, the empty list when nothing in scope gives one.
+
+- id: audit-findings
+  title: The audit's findings on this target's source reproduced live
+  phase: foothold
+  per: row
+  when: {has: source}
+  closes: {fact: audit-findings, shape: names}
+  do: Read `row_read("source-findings")` and `row_read("kept-live")`, reproduce live each finding and stage they list, and answer the finding ids you tried.
+  ref: audit-findings
+
+- id: foothold-proof
+  title: The foothold's proof in evidence
+  phase: foothold
+  per: identity
+  closes: {fact: foothold-proof, shape: path}
+  do: Save the output that shows which account you are and the host's name to a file under `evidence/`, and answer its path.
+  ref: c2-shells
+
+- id: shell-stable
+  title: The shell stable
+  phase: foothold
+  per: identity
+  closes: {fact: shell-stable, shape: one-of, values: [interactive, command-only, lost]}
+  do: Make the session survive an interrupt and hold a terminal, and answer `interactive`, `command-only` or `lost`; take a callback port with `listener_request`.
+  ref: c2-shells
+
+- id: chain-hop
+  title: The hop that gave the account recorded
+  phase: foothold
+  per: identity
+  closes: {record: chain-link}
+  do: Record the hop that gave this account with `record_chainlink`, its `facet` this step's id and its status `confirmed`; a hop recorded without it is recorded again with it.
+
+- id: reuse-tried
+  title: A recovered password tried on the other accounts
+  phase: post-exploitation
+  per: credential
+  closes: {fact: reuse-tried, shape: names}
+  do: Try the credential unchanged on the row's other accounts before any variation of it, and answer the accounts you tried it on.
+  ref: credential-reuse
+
+- id: valid-on
+  title: Where the credential is valid
+  phase: post-exploitation
+  per: credential
+  closes: {fact: valid-on, shape: names}
+  do: Try the credential on each service of the row's hosts and answer the services it was tried on.
+  ref: credential-reuse
+
+- id: vantage-recon
+  title: The host enumerated again from the new account
+  phase: post-exploitation
+  per: identity
+  closes: {fact: vantage-recon, shape: names}
+  do: Enumerate the host and its neighbours again as this account and answer what is newly reachable or readable, the empty list when nothing is.
+  ref: recon

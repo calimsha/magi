@@ -1,0 +1,29 @@
+# the parameters PowerShell gives every cmdlet, each with its alias (about_CommonParameters)
+"-erroraction": {kind: setting}
+"-ea": {kind: setting}
+"-errorvariable": {kind: setting}
+"-ev": {kind: setting}
+"-informationaction": {kind: setting}
+"-infa": {kind: setting}
+"-informationvariable": {kind: setting}
+"-iv": {kind: setting}
+"-outbuffer": {kind: setting}
+"-ob": {kind: setting}
+"-outvariable": {kind: setting}
+"-ov": {kind: setting}
+"-pipelinevariable": {kind: setting}
+"-pv": {kind: setting}
+"-progressaction": {kind: setting}
+"-proga": {kind: setting}
+"-warningaction": {kind: setting}
+"-wa": {kind: setting}
+"-warningvariable": {kind: setting}
+"-wv": {kind: setting}
+"-confirm": null
+"-cf": null
+"-debug": null
+"-db": null
+"-verbose": null
+"-vb": null
+"-whatif": null
+"-wi": null

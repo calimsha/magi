@@ -1,0 +1,30 @@
+names: [frida-ps]
+# `-i` and `-a` list the installed apps: they take no value, unlike frida's and frida-trace's
+options:
+  "-H": {kind: host, forms: [bare]}
+  "--host": {kind: host, forms: [bare]}
+  "--stun-server": {kind: host, forms: [bare]}
+  "-O": {kind: file, role: config}
+  "--options-file": {kind: file, role: config}
+  "-D": {kind: setting}
+  "--device": {kind: setting}
+  "--certificate": {kind: setting}
+  "--device-option": {kind: setting}
+  "--keepalive-interval": {kind: setting}
+  "--origin": {kind: setting}
+  "--relay": {kind: setting}
+  "--token": {kind: setting}
+operands:
+  - {kind: text, repeat: true}
+examples:
+  - line: "frida-ps -Uai"
+    contacts: []
+    files: {}
+    runs: [frida-ps]
+  - line: "frida-ps -ai -H phone01"
+    contacts: [phone01]
+  - line: "frida-ps --token t -O frida.args --host 192.0.2.10"
+    contacts: ["192.0.2.10"]
+    files: {all: [frida.args]}
+  - line: "frida-ps 5.1.0 is installed"
+    contacts: []

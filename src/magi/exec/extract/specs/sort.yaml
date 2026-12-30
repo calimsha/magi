@@ -1,0 +1,43 @@
+names: [sort]
+syntax: gnu
+options:
+  "-o": {kind: file, role: written}
+  "--output": {kind: file, role: written}
+  "-k": {kind: text}
+  "-t": {kind: text}
+  "--field-separator": {kind: text}
+  "-S": {kind: text}
+  "--buffer-size": {kind: text}
+  "-T": {kind: text}
+  "--temporary-directory": {kind: text}
+  "--compress-program": {kind: text, role: executed}
+  "--batch-size": {kind: text}
+  "--parallel": {kind: text}
+  "--files0-from": {kind: file, role: data}
+operands:
+  - {kind: file, role: data, repeat: true}
+classes:
+  - {class: printer, when: {none: ["--compress-program"]}}
+  - {class: filter, when: {none: ["--compress-program"]}}
+  - pass-through
+examples:
+  - line: "sort -S 16M --compress-program=./compress-wrapper input.tsv"
+    contacts: []
+    files: {exec: [./compress-wrapper]}
+    runs: [sort]
+  - line: "sort --compress-program gzip input.tsv"
+    contacts: []
+    files: {}
+    runs: [sort]
+  - line: "sort -o /etc/hosts /workspace/rd-h.txt"
+    contacts: []
+    files: {written: [/etc/hosts]}
+    runs: [sort]
+  - line: "sort f > \\-o"
+    contacts: []
+    files: {written: ["-o"]}
+    runs: [sort]
+  - line: "sort -uo out f"
+    contacts: []
+    files: {written: [out]}
+    runs: [sort]

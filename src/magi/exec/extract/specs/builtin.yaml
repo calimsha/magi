@@ -1,0 +1,10 @@
+names: [builtin]
+operands:
+  - {kind: argv, where: here}
+classes:
+  - in-shell
+examples:
+  - line: "builtin cd /tmp"
+    contacts: []
+    files: {}
+    runs: [builtin, cd]

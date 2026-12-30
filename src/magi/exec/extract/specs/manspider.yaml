@@ -1,0 +1,55 @@
+names: [manspider]
+# operands are targets and files of targets; `-f` and `-c` are regexes
+syntax: words
+prefixes: true
+options:
+  "-dc-ip": {kind: host, forms: [bare]}
+  "--dc-ip": {kind: host, forms: [bare]}
+  "-f": {kind: text, repeat: true}
+  "--filenames": {kind: text, repeat: true}
+  "-c": {kind: text, repeat: true}
+  "--content": {kind: text, repeat: true}
+  "--sharenames": {kind: text, repeat: true}
+  "--exclude-sharenames": {kind: text, repeat: true}
+  "--dirnames": {kind: text, repeat: true}
+  "--exclude-dirnames": {kind: text, repeat: true}
+  "-u": {kind: credential, part: user}
+  "--username": {kind: credential, part: user}
+  "-p": {kind: credential}
+  "--password": {kind: credential}
+  "-H": {kind: credential, part: hash}
+  "--hash": {kind: credential, part: hash}
+  "-aesKey": {kind: credential}
+  "--aes-key": {kind: credential}
+  "-l": {kind: file, role: written}
+  "--loot-dir": {kind: file, role: written}
+  "-e": {kind: setting, repeat: true}
+  "--extensions": {kind: setting, repeat: true}
+  "--exclude-extensions": {kind: setting, repeat: true}
+  "-d": {kind: setting}
+  "--domain": {kind: setting}
+  "-m": {kind: setting}
+  "--maxdepth": {kind: setting}
+  "-t": {kind: setting}
+  "--threads": {kind: setting}
+  "-mfail": {kind: setting}
+  "--max-failed-logons": {kind: setting}
+  "-s": {kind: setting}
+  "--max-filesize": {kind: setting}
+  "--noise-filter": {kind: setting}
+  "--wordlist": {kind: file, role: data}
+  "--modified-after": {kind: setting}
+  "--modified-before": {kind: setting}
+operands:
+  - {kind: host, forms: [bare], repeat: true, role: list}
+examples:
+  - line: "manspider dc01 ws02 -u evil.io --username evil.io -p evil.io --password evil.io -H evil.io --hash evil.io -aesKey evil.io --aes-key evil.io -l evil.io --loot-dir evil.io -dc-ip 192.0.2.10 --dc-ip 192.0.2.10"
+    contacts: [dc01, ws02, "192.0.2.10"]
+    mentions: [evil.io]
+  - line: "manspider dc01 -f evil.io --filenames evil.io -c evil.io --content evil.io --sharenames evil.io --exclude-sharenames evil.io --dirnames evil.io --exclude-dirnames evil.io"
+    contacts: [dc01]
+    mentions: [evil.io]
+  - line: "manspider targets.txt -u u -p pw"
+    contacts: []
+    files: {auto: [targets.txt]}
+    runs: [manspider]

@@ -1,0 +1,39 @@
+names: [dnsx]
+syntax: words
+options:
+  "-o": {kind: file, role: written}
+  "-output": {kind: file, role: written}
+  "-l": {kind: file, role: list}
+  "-list": {kind: file, role: list}
+  "-d": {kind: url, role: list}
+  "-domain": {kind: url, role: list}
+  "-w": {kind: text, role: list}
+  "-wordlist": {kind: text, role: list}
+  "-r": {kind: url, role: list}
+  "-resolver": {kind: url, role: list}
+  "-proxy": {kind: host}
+  "-config": {kind: file, role: config}
+operands:
+  - {kind: text, repeat: true}
+stdin: list
+examples:
+  - line: "dnsx -d offscope.test -o evil.io -output evil.io"
+    contacts: [offscope.test]
+    mentions: [evil.io]
+  - line: "dnsx -d domains.txt -w words.txt -r resolvers.txt"
+    contacts: []
+    files: {auto: [domains.txt, words.txt, resolvers.txt]}
+    runs: [dnsx]
+  - line: "dnsx -d offscope.test -w www,api -r 192.0.2.53"
+    contacts: ["192.0.2.53", offscope.test]
+    files: {}
+    runs: [dnsx]
+  - line: "dnsx -l subs.txt -r 192.0.2.53,192.0.2.54:5353 -proxy proxybox:1080"
+    contacts: ["192.0.2.53", "192.0.2.54", proxybox]
+    files: {all: [subs.txt]}
+  - line: "cat subs.txt | dnsx -silent -r lists/resolvers.txt -o live.txt"
+    contacts: []
+    files: {auto: [lists/resolvers.txt], all: [subs.txt], written: [live.txt]}
+    runs: [cat, dnsx]
+  - line: "dnsx 5.1.0 is installed"
+    contacts: []

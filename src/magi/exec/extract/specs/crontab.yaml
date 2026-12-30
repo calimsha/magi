@@ -1,0 +1,19 @@
+names: [crontab]
+options:
+  "-u": {kind: setting}
+operands:
+  - {kind: file, role: schedule}
+stdin: schedule
+examples:
+  - line: "crontab < /workspace/rn-st-crontab.txt"
+    contacts: []
+    files: {all: [/workspace/rn-st-crontab.txt]}
+    runs: [crontab]
+  - line: "cat /workspace/job.cron | crontab -"
+    contacts: []
+    files: {all: [/workspace/job.cron]}
+    runs: [cat, crontab]
+  - line: "crontab < $F"
+    contacts: []
+    files: {unreadable: ["$F"]}
+    runs: [crontab]

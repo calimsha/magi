@@ -1,0 +1,49 @@
+names: [amass]
+syntax: words
+options:
+  "-brute": null
+  "-alts": null
+  "-scripts": {kind: setting}
+  "-d": {kind: host, forms: [bare]}
+  "-r": {kind: host, forms: [bare]}
+  "-tr": {kind: host}
+  "-addr": {kind: host}
+  "-cidr": {kind: host}
+  "-df": {kind: file, role: list}
+  "-rf": {kind: file, role: config}
+  "-trf": {kind: file, role: config}
+  "-nf": {kind: file, role: list}
+  "-config": {kind: file, role: config}
+  "-w": {kind: file, role: data}
+  "-dir": {kind: file, role: written}
+  "-json": {kind: file, role: written}
+  "-oA": {kind: file, role: written}
+  "-o": {kind: file, role: written}
+  "-log": {kind: file, role: written}
+  "-p": {kind: setting}
+  "-iface": {kind: setting}
+  "-timeout": {kind: setting}
+  "-aw": {kind: setting}
+  "-blf": {kind: setting}
+  "-ef": {kind: setting}
+  "-if": {kind: setting}
+  "-exclude": {kind: setting}
+  "-include": {kind: setting}
+  "-dns-qps": {kind: setting}
+  "-bl": {kind: text}
+  "-org": {kind: text}
+operands:
+  - {kind: text, repeat: true}
+examples:
+  - line: "amass enum -d corp.io -r 192.0.2.10 -bl evil.io -org evil.io -o evil.io -log evil.io -dir evil.io -json evil.io -oA evil.io"
+    contacts: [corp.io, "192.0.2.10"]
+    mentions: [evil.io]
+  - line: "amass enum -d corp.io -tr ns01 -trf resolvers.txt -nf names.txt"
+    contacts: [corp.io, ns01]
+    files: {all: [resolvers.txt, names.txt]}
+  - line: "amass enum -df domains.txt"
+    contacts: []
+    files: {all: [domains.txt]}
+    runs: [amass]
+  - line: "amass 5.1.0 is installed"
+    contacts: []

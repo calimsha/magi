@@ -1,0 +1,37 @@
+names: [kubeletctl]
+# `exec` and `run` hand their operand to the container through the node's kubelet (`-s`)
+syntax: gnu
+options: &options
+  "-s": {kind: host, forms: [bare]}
+  "--server": {kind: host, forms: [bare]}
+  "--cidr": {kind: host, forms: [bare]}
+  "-p": {kind: setting}
+  "--pod": {kind: setting}
+  "-c": {kind: setting}
+  "--container": {kind: setting}
+  "-n": {kind: setting}
+  "--namespace": {kind: setting}
+  "-u": {kind: setting}
+  "--uid": {kind: setting}
+  "-k": {kind: setting}
+  "--config": {kind: setting}
+  "-t": {kind: credential}
+  "--token": {kind: credential}
+  "-f": {kind: setting}
+  "--token-file": {kind: setting}
+  "--port": {kind: setting}
+  "--cacert": {kind: setting}
+  "--cert": {kind: setting}
+  "--key": {kind: setting}
+variants:
+  - {names: [exec, run], options: *options, operands: [{kind: line, where: remote, shell: sh, repeat: true}]}
+examples:
+  - line: "kubeletctl -s kubelet1 --token evil.io -t evil.io pods"
+    contacts: [kubelet1]
+    mentions: [evil.io]
+  - line: "kubeletctl exec 'nc evilbox 80' -p pod -c c --server 192.0.2.10"
+    contacts: ["192.0.2.10", evilbox]
+    runs: [kubeletctl]
+  - line: "kubeletctl exec -s 192.0.2.10 -p pod --token evil.io -t evil.io id"
+    contacts: ["192.0.2.10"]
+    mentions: [evil.io]

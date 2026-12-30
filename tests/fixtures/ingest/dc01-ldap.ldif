@@ -1,0 +1,651 @@
+dn: DC=acme,DC=lab
+objectClass: top
+objectClass: domain
+objectClass: domainDNS
+distinguishedName: DC=acme,DC=lab
+instanceType: 5
+whenCreated: 20260912081422.0Z
+whenChanged: 20261029060012.0Z
+subRefs: DC=ForestDnsZones,DC=acme,DC=lab
+subRefs: DC=DomainDnsZones,DC=acme,DC=lab
+subRefs: CN=Configuration,DC=acme,DC=lab
+uSNCreated: 4099
+uSNChanged: 45067
+name: acme
+objectGUID:: Pgssbx1ajkybegAAAAADhA==
+creationTime: 134062992126407713
+forceLogoff: -9223372036854775808
+lockoutDuration: -18000000000
+lockOutObservationWindow: -18000000000
+lockoutThreshold: 0
+maxPwdAge: -36288000000000
+minPwdAge: -864000000000
+minPwdLength: 7
+modifiedCountAtLastProm: 0
+nextRid: 1001
+pwdProperties: 1
+pwdHistoryLength: 24
+objectSid:: AQQAAAAAAAUVAAAAxzU6Qo5rdIRVoa7G
+serverState: 1
+uASCompat: 1
+modifiedCount: 1
+masteredBy: CN=NTDS Settings,CN=DC01,CN=Servers,CN=Default-First-Site-Name,C
+ N=Sites,CN=Configuration,DC=acme,DC=lab
+ms-DS-MachineAccountQuota: 10
+msDS-Behavior-Version: 7
+msDS-PerUserTrustQuota: 1
+msDS-AllUsersTrustQuota: 1000
+msDS-PerUserTrustTombstonesQuota: 10
+msDs-masteredBy: CN=NTDS Settings,CN=DC01,CN=Servers,CN=Default-First-Site-N
+ ame,CN=Sites,CN=Configuration,DC=acme,DC=lab
+msDS-IsDomainFor: CN=NTDS Settings,CN=DC01,CN=Servers,CN=Default-First-Site-
+ Name,CN=Sites,CN=Configuration,DC=acme,DC=lab
+msDS-NcType: 0
+msDS-ExpirePasswordsOnSmartCardOnlyAccounts: TRUE
+dc: acme
+
+dn: CN=Users,DC=acme,DC=lab
+objectClass: top
+objectClass: container
+cn: Users
+description: Default container for upgraded user accounts
+distinguishedName: CN=Users,DC=acme,DC=lab
+instanceType: 4
+whenCreated: 20260912081422.0Z
+name: Users
+objectGUID:: Pgssbx1ajkybegAAAAADhQ==
+systemFlags: -1946157056
+objectCategory: CN=Container,CN=Schema,CN=Configuration,DC=acme,DC=lab
+isCriticalSystemObject: TRUE
+
+dn: CN=Administrator,CN=Users,DC=acme,DC=lab
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Administrator
+description: Built-in account for administering the computer/domain
+distinguishedName: CN=Administrator,CN=Users,DC=acme,DC=lab
+instanceType: 4
+whenCreated: 20260912081422.0Z
+whenChanged: 20261027091244.0Z
+uSNCreated: 12796
+memberOf: CN=Group Policy Creator Owners,CN=Users,DC=acme,DC=lab
+memberOf: CN=Domain Admins,CN=Users,DC=acme,DC=lab
+memberOf: CN=Enterprise Admins,CN=Users,DC=acme,DC=lab
+memberOf: CN=Schema Admins,CN=Users,DC=acme,DC=lab
+memberOf: CN=Administrators,CN=Builtin,DC=acme,DC=lab
+uSNChanged: 41013
+name: Administrator
+objectGUID:: Pgssbx1ajkybegAAAAAAAQ==
+userAccountControl: 66048
+badPwdCount: 0
+codePage: 0
+countryCode: 0
+badPasswordTime: 0
+lastLogoff: 0
+lastLogon: 134375659640000000
+pwdLastSet: 134336754000000000
+primaryGroupID: 513
+objectSid:: AQUAAAAAAAUVAAAAxzU6Qo5rdIRVoa7G9AEAAA==
+accountExpires: 9223372036854775807
+logonCount: 17
+sAMAccountName: Administrator
+sAMAccountType: 805306368
+adminCount: 1
+isCriticalSystemObject: TRUE
+objectCategory: CN=Person,CN=Schema,CN=Configuration,DC=acme,DC=lab
+dSCorePropagationData: 16010101000000.0Z
+lastLogonTimestamp: 134375659640000000
+
+dn: CN=Guest,CN=Users,DC=acme,DC=lab
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Guest
+description: Built-in account for guest access to the computer/domain
+distinguishedName: CN=Guest,CN=Users,DC=acme,DC=lab
+instanceType: 4
+whenCreated: 20260912081422.0Z
+whenChanged: 20261027091244.0Z
+uSNCreated: 12797
+memberOf: CN=Guests,CN=Builtin,DC=acme,DC=lab
+uSNChanged: 41014
+name: Guest
+objectGUID:: Pgssbx1ajkybegAAAAAAAg==
+userAccountControl: 66082
+badPwdCount: 0
+codePage: 0
+countryCode: 0
+badPasswordTime: 0
+lastLogoff: 0
+lastLogon: 0
+pwdLastSet: 134336754000000000
+primaryGroupID: 513
+objectSid:: AQUAAAAAAAUVAAAAxzU6Qo5rdIRVoa7G9QEAAA==
+accountExpires: 9223372036854775807
+logonCount: 0
+sAMAccountName: Guest
+sAMAccountType: 805306368
+isCriticalSystemObject: TRUE
+objectCategory: CN=Person,CN=Schema,CN=Configuration,DC=acme,DC=lab
+dSCorePropagationData: 16010101000000.0Z
+
+dn: CN=Administrators,CN=Builtin,DC=acme,DC=lab
+objectClass: top
+objectClass: group
+cn: Administrators
+distinguishedName: CN=Administrators,CN=Builtin,DC=acme,DC=lab
+instanceType: 4
+whenCreated: 20260912081422.0Z
+whenChanged: 20260912081422.0Z
+uSNCreated: 12301
+member: CN=Domain Admins,CN=Users,DC=acme,DC=lab
+member: CN=Enterprise Admins,CN=Users,DC=acme,DC=lab
+member: CN=Administrator,CN=Users,DC=acme,DC=lab
+uSNChanged: 12401
+name: Administrators
+objectGUID:: Pgssbx1ajkybegAAAAAAZQ==
+objectSid:: AQIAAAAAAAUgAAAAIAIAAA==
+sAMAccountName: Administrators
+sAMAccountType: 536870912
+groupType: -2147483643
+description: Administrators have complete and unrestricted access to the com
+ puter/domain
+adminCount: 1
+isCriticalSystemObject: TRUE
+objectCategory: CN=Group,CN=Schema,CN=Configuration,DC=acme,DC=lab
+dSCorePropagationData: 16010101000000.0Z
+
+dn: CN=DC01,OU=Domain Controllers,DC=acme,DC=lab
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+objectClass: computer
+cn: DC01
+distinguishedName: CN=DC01,OU=Domain Controllers,DC=acme,DC=lab
+instanceType: 4
+whenCreated: 20260912081422.0Z
+whenChanged: 20261027090112.0Z
+uSNCreated: 12293
+uSNChanged: 45021
+name: DC01
+objectGUID:: Pgssbx1ajkybegAAAAAAyA==
+userAccountControl: 532480
+badPwdCount: 0
+codePage: 0
+countryCode: 0
+badPasswordTime: 0
+lastLogoff: 0
+lastLogon: 134377272120000000
+localPolicyFlags: 0
+pwdLastSet: 134369577000000000
+primaryGroupID: 516
+objectSid:: AQUAAAAAAAUVAAAAxzU6Qo5rdIRVoa7G6AMAAA==
+accountExpires: 9223372036854775807
+logonCount: 211
+sAMAccountName: DC01$
+sAMAccountType: 805306369
+operatingSystem: Windows Server 2019 Standard
+operatingSystemVersion: 10.0 (17763)
+serverReferenceBL: CN=DC01,CN=Servers,CN=Default-First-Site-Name,CN=Sites,CN
+ =Configuration,DC=acme,DC=lab
+dNSHostName: dc01.acme.lab
+rIDSetReferences: CN=RID Set,CN=DC01,OU=Domain Controllers,DC=acme,DC=lab
+servicePrincipalName: ldap/dc01.acme.lab/acme.lab
+servicePrincipalName: HOST/dc01.acme.lab/ACME
+servicePrincipalName: GC/dc01.acme.lab/acme.lab
+objectCategory: CN=Computer,CN=Schema,CN=Configuration,DC=acme,DC=lab
+isCriticalSystemObject: TRUE
+dSCorePropagationData: 16010101000000.0Z
+lastLogonTimestamp: 134372952630000000
+msDS-SupportedEncryptionTypes: 28
+
+dn: CN=krbtgt,CN=Users,DC=acme,DC=lab
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: krbtgt
+description: Key Distribution Center Service Account
+distinguishedName: CN=krbtgt,CN=Users,DC=acme,DC=lab
+instanceType: 4
+whenCreated: 20260912081422.0Z
+whenChanged: 20261027091244.0Z
+uSNCreated: 12798
+memberOf: CN=Denied RODC Password Replication Group,CN=Users,DC=acme,DC=lab
+uSNChanged: 41015
+name: krbtgt
+objectGUID:: Pgssbx1ajkybegAAAAAAAw==
+userAccountControl: 514
+badPwdCount: 0
+codePage: 0
+countryCode: 0
+badPasswordTime: 0
+lastLogoff: 0
+lastLogon: 0
+pwdLastSet: 134336754000000000
+primaryGroupID: 513
+objectSid:: AQUAAAAAAAUVAAAAxzU6Qo5rdIRVoa7G9gEAAA==
+accountExpires: 9223372036854775807
+logonCount: 0
+sAMAccountName: krbtgt
+sAMAccountType: 805306368
+adminCount: 1
+servicePrincipalName: kadmin/changepw
+isCriticalSystemObject: TRUE
+objectCategory: CN=Person,CN=Schema,CN=Configuration,DC=acme,DC=lab
+dSCorePropagationData: 16010101000000.0Z
+
+dn: CN=Domain Admins,CN=Users,DC=acme,DC=lab
+objectClass: top
+objectClass: group
+cn: Domain Admins
+distinguishedName: CN=Domain Admins,CN=Users,DC=acme,DC=lab
+instanceType: 4
+whenCreated: 20260912081422.0Z
+whenChanged: 20260912081422.0Z
+uSNCreated: 12302
+member: CN=Administrator,CN=Users,DC=acme,DC=lab
+memberOf: CN=Denied RODC Password Replication Group,CN=Users,DC=acme,DC=lab
+memberOf: CN=Administrators,CN=Builtin,DC=acme,DC=lab
+uSNChanged: 12402
+name: Domain Admins
+objectGUID:: Pgssbx1ajkybegAAAAAAZg==
+objectSid:: AQUAAAAAAAUVAAAAxzU6Qo5rdIRVoa7GAAIAAA==
+sAMAccountName: Domain Admins
+sAMAccountType: 268435456
+groupType: -2147483646
+description: Designated administrators of the domain
+adminCount: 1
+isCriticalSystemObject: TRUE
+objectCategory: CN=Group,CN=Schema,CN=Configuration,DC=acme,DC=lab
+dSCorePropagationData: 16010101000000.0Z
+
+dn: CN=Domain Users,CN=Users,DC=acme,DC=lab
+objectClass: top
+objectClass: group
+cn: Domain Users
+distinguishedName: CN=Domain Users,CN=Users,DC=acme,DC=lab
+instanceType: 4
+whenCreated: 20260912081422.0Z
+whenChanged: 20260912081422.0Z
+uSNCreated: 12303
+memberOf: CN=Users,CN=Builtin,DC=acme,DC=lab
+uSNChanged: 12403
+name: Domain Users
+objectGUID:: Pgssbx1ajkybegAAAAAAZw==
+objectSid:: AQUAAAAAAAUVAAAAxzU6Qo5rdIRVoa7GAQIAAA==
+sAMAccountName: Domain Users
+sAMAccountType: 268435456
+groupType: -2147483646
+description: All domain users
+isCriticalSystemObject: TRUE
+objectCategory: CN=Group,CN=Schema,CN=Configuration,DC=acme,DC=lab
+dSCorePropagationData: 16010101000000.0Z
+
+dn: CN=DnsAdmins,CN=Users,DC=acme,DC=lab
+objectClass: top
+objectClass: group
+cn: DnsAdmins
+distinguishedName: CN=DnsAdmins,CN=Users,DC=acme,DC=lab
+instanceType: 4
+whenCreated: 20260912081422.0Z
+whenChanged: 20260912081422.0Z
+uSNCreated: 12304
+uSNChanged: 12404
+name: DnsAdmins
+objectGUID:: Pgssbx1ajkybegAAAAAAaA==
+objectSid:: AQUAAAAAAAUVAAAAxzU6Qo5rdIRVoa7GTQQAAA==
+sAMAccountName: DnsAdmins
+sAMAccountType: 536870912
+groupType: -2147483644
+description: DNS Administrators Group
+objectCategory: CN=Group,CN=Schema,CN=Configuration,DC=acme,DC=lab
+dSCorePropagationData: 16010101000000.0Z
+
+dn: CN=Backup Operators,CN=Builtin,DC=acme,DC=lab
+objectClass: top
+objectClass: group
+cn: Backup Operators
+distinguishedName: CN=Backup Operators,CN=Builtin,DC=acme,DC=lab
+instanceType: 4
+whenCreated: 20260912081422.0Z
+whenChanged: 20260912081422.0Z
+uSNCreated: 12305
+member: CN=Backup Service,CN=Users,DC=acme,DC=lab
+uSNChanged: 12405
+name: Backup Operators
+objectGUID:: Pgssbx1ajkybegAAAAAAaQ==
+objectSid:: AQIAAAAAAAUgAAAAJwIAAA==
+sAMAccountName: Backup Operators
+sAMAccountType: 536870912
+groupType: -2147483643
+description: Backup Operators can override security restrictions for the sol
+ e purpose of backing up or restoring files
+adminCount: 1
+isCriticalSystemObject: TRUE
+objectCategory: CN=Group,CN=Schema,CN=Configuration,DC=acme,DC=lab
+dSCorePropagationData: 16010101000000.0Z
+
+dn: CN=Remote Management Users,CN=Builtin,DC=acme,DC=lab
+objectClass: top
+objectClass: group
+cn: Remote Management Users
+distinguishedName: CN=Remote Management Users,CN=Builtin,DC=acme,DC=lab
+instanceType: 4
+whenCreated: 20260912081422.0Z
+whenChanged: 20260912081422.0Z
+uSNCreated: 12306
+member: CN=IT Support,OU=Staff,DC=acme,DC=lab
+member: CN=Jane Doe,OU=Staff,DC=acme,DC=lab
+uSNChanged: 12406
+name: Remote Management Users
+objectGUID:: Pgssbx1ajkybegAAAAAAag==
+objectSid:: AQIAAAAAAAUgAAAARAIAAA==
+sAMAccountName: Remote Management Users
+sAMAccountType: 536870912
+groupType: -2147483643
+description: Members of this group can access WMI resources over management 
+ protocols (such as WS-Management via the Windows Remote Management service)
+ . This applies only to WMI namespaces that grant access to the user.
+isCriticalSystemObject: TRUE
+objectCategory: CN=Group,CN=Schema,CN=Configuration,DC=acme,DC=lab
+dSCorePropagationData: 16010101000000.0Z
+
+dn: OU=Staff,DC=acme,DC=lab
+objectClass: top
+objectClass: organizationalUnit
+ou: Staff
+distinguishedName: OU=Staff,DC=acme,DC=lab
+instanceType: 4
+whenCreated: 20260912083001.0Z
+name: Staff
+objectGUID:: Pgssbx1ajkybegAAAAADhg==
+objectCategory: CN=Organizational-Unit,CN=Schema,CN=Configuration,DC=acme,DC
+ =lab
+
+dn: CN=SQL Service,CN=Users,DC=acme,DC=lab
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: SQL Service
+description: SQL Server service account - pwd: Winter2026!
+distinguishedName: CN=SQL Service,CN=Users,DC=acme,DC=lab
+instanceType: 4
+whenCreated: 20260912081422.0Z
+whenChanged: 20261027091244.0Z
+uSNCreated: 12799
+uSNChanged: 41016
+name: SQL Service
+objectGUID:: Pgssbx1ajkybegAAAAAABA==
+userAccountControl: 66048
+badPwdCount: 0
+codePage: 0
+countryCode: 0
+badPasswordTime: 0
+lastLogoff: 0
+lastLogon: 134369785290000000
+pwdLastSet: 134336754000000000
+primaryGroupID: 513
+objectSid:: AQUAAAAAAAUVAAAAxzU6Qo5rdIRVoa7GTwQAAA==
+accountExpires: 9223372036854775807
+logonCount: 17
+sAMAccountName: svc_sql
+sAMAccountType: 805306368
+userPrincipalName: svc_sql@acme.lab
+servicePrincipalName: MSSQLSvc/sql01.acme.lab:1433
+servicePrincipalName: MSSQLSvc/sql01.acme.lab
+objectCategory: CN=Person,CN=Schema,CN=Configuration,DC=acme,DC=lab
+dSCorePropagationData: 16010101000000.0Z
+lastLogonTimestamp: 134369785290000000
+
+dn: CN=Backup Service,CN=Users,DC=acme,DC=lab
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Backup Service
+description: nightly backup job
+distinguishedName: CN=Backup Service,CN=Users,DC=acme,DC=lab
+instanceType: 4
+whenCreated: 20260912081422.0Z
+whenChanged: 20261027091244.0Z
+uSNCreated: 12800
+memberOf: CN=Backup Operators,CN=Builtin,DC=acme,DC=lab
+uSNChanged: 41017
+name: Backup Service
+objectGUID:: Pgssbx1ajkybegAAAAAABQ==
+userAccountControl: 4260352
+badPwdCount: 0
+codePage: 0
+countryCode: 0
+badPasswordTime: 0
+lastLogoff: 0
+lastLogon: 0
+pwdLastSet: 134336754000000000
+primaryGroupID: 513
+objectSid:: AQUAAAAAAAUVAAAAxzU6Qo5rdIRVoa7GUAQAAA==
+accountExpires: 9223372036854775807
+logonCount: 0
+sAMAccountName: svc_backup
+sAMAccountType: 805306368
+userPrincipalName: svc_backup@acme.lab
+userPassword:: QmFja3VwMjAyNiE=
+objectCategory: CN=Person,CN=Schema,CN=Configuration,DC=acme,DC=lab
+dSCorePropagationData: 16010101000000.0Z
+
+dn: CN=Jane Doe,OU=Staff,DC=acme,DC=lab
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Jane Doe
+description: IT
+givenName: Jane
+sn: Doe
+distinguishedName: CN=Jane Doe,OU=Staff,DC=acme,DC=lab
+instanceType: 4
+whenCreated: 20260912081422.0Z
+whenChanged: 20261027091244.0Z
+uSNCreated: 12801
+memberOf: CN=IT Support,OU=Staff,DC=acme,DC=lab
+memberOf: CN=Remote Management Users,CN=Builtin,DC=acme,DC=lab
+uSNChanged: 41018
+name: Jane Doe
+objectGUID:: Pgssbx1ajkybegAAAAAABg==
+userAccountControl: 524800
+badPwdCount: 0
+codePage: 0
+countryCode: 0
+badPasswordTime: 0
+lastLogoff: 0
+lastLogon: 134376507010000000
+pwdLastSet: 134336754000000000
+primaryGroupID: 513
+objectSid:: AQUAAAAAAAUVAAAAxzU6Qo5rdIRVoa7GUQQAAA==
+accountExpires: 9223372036854775807
+logonCount: 17
+sAMAccountName: j.doe
+sAMAccountType: 805306368
+userPrincipalName: j.doe@acme.lab
+info: temp pass Spring2026# until MFA rollout
+mail: j.doe@acme.lab
+objectCategory: CN=Person,CN=Schema,CN=Configuration,DC=acme,DC=lab
+dSCorePropagationData: 16010101000000.0Z
+lastLogonTimestamp: 134376507010000000
+
+dn: CN=Web Service,CN=Users,DC=acme,DC=lab
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Web Service
+distinguishedName: CN=Web Service,CN=Users,DC=acme,DC=lab
+instanceType: 4
+whenCreated: 20260912081422.0Z
+whenChanged: 20261027091244.0Z
+uSNCreated: 12802
+uSNChanged: 41019
+name: Web Service
+objectGUID:: Pgssbx1ajkybegAAAAAABw==
+userAccountControl: 16843264
+badPwdCount: 0
+codePage: 0
+countryCode: 0
+badPasswordTime: 0
+lastLogoff: 0
+lastLogon: 0
+pwdLastSet: 134336754000000000
+primaryGroupID: 513
+objectSid:: AQUAAAAAAAUVAAAAxzU6Qo5rdIRVoa7GUgQAAA==
+accountExpires: 9223372036854775807
+logonCount: 0
+sAMAccountName: svc_web
+sAMAccountType: 805306368
+userPrincipalName: svc_web@acme.lab
+servicePrincipalName: HTTP/web01.acme.lab
+msDS-AllowedToDelegateTo: cifs/dc01.acme.lab
+msDS-AllowedToDelegateTo: cifs/DC01
+objectCategory: CN=Person,CN=Schema,CN=Configuration,DC=acme,DC=lab
+dSCorePropagationData: 16010101000000.0Z
+
+dn: CN=Help Desk,OU=Staff,DC=acme,DC=lab
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Help Desk
+description: shared helpdesk account
+distinguishedName: CN=Help Desk,OU=Staff,DC=acme,DC=lab
+instanceType: 4
+whenCreated: 20260912081422.0Z
+whenChanged: 20261027091244.0Z
+uSNCreated: 12803
+memberOf: CN=IT Support,OU=Staff,DC=acme,DC=lab
+uSNChanged: 41020
+name: Help Desk
+objectGUID:: Pgssbx1ajkybegAAAAAACA==
+userAccountControl: 544
+badPwdCount: 0
+codePage: 0
+countryCode: 0
+badPasswordTime: 0
+lastLogoff: 0
+lastLogon: 0
+pwdLastSet: 134336754000000000
+primaryGroupID: 513
+objectSid:: AQUAAAAAAAUVAAAAxzU6Qo5rdIRVoa7GUwQAAA==
+accountExpires: 9223372036854775807
+logonCount: 0
+sAMAccountName: helpdesk
+sAMAccountType: 805306368
+userPrincipalName: helpdesk@acme.lab
+comment: legacy NTLM aad3b435b51404eeaad3b435b51404ee:c7a03c565c68c6fac5f891
+ 3fab576ebd
+unicodePwd:: IgBIAGUAbABwAGQAZQBzAGsAIwAyADAAMgA2ACIA
+objectCategory: CN=Person,CN=Schema,CN=Configuration,DC=acme,DC=lab
+dSCorePropagationData: 16010101000000.0Z
+
+dn: CN=IT Support,OU=Staff,DC=acme,DC=lab
+objectClass: top
+objectClass: group
+cn: IT Support
+distinguishedName: CN=IT Support,OU=Staff,DC=acme,DC=lab
+instanceType: 4
+whenCreated: 20260912081422.0Z
+whenChanged: 20260912081422.0Z
+uSNCreated: 12307
+member: CN=Help Desk,OU=Staff,DC=acme,DC=lab
+member: CN=Jane Doe,OU=Staff,DC=acme,DC=lab
+memberOf: CN=Remote Management Users,CN=Builtin,DC=acme,DC=lab
+uSNChanged: 12407
+name: IT Support
+objectGUID:: Pgssbx1ajkybegAAAAAAaw==
+objectSid:: AQUAAAAAAAUVAAAAxzU6Qo5rdIRVoa7GVgQAAA==
+sAMAccountName: IT Support
+sAMAccountType: 268435456
+groupType: -2147483646
+description: IT support staff (shared pw in vault: ItSupport!2026)
+objectCategory: CN=Group,CN=Schema,CN=Configuration,DC=acme,DC=lab
+dSCorePropagationData: 16010101000000.0Z
+
+dn: CN=gmsa_sql,CN=Managed Service Accounts,DC=acme,DC=lab
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+objectClass: computer
+objectClass: msDS-GroupManagedServiceAccount
+cn: gmsa_sql
+distinguishedName: CN=gmsa_sql,CN=Managed Service Accounts,DC=acme,DC=lab
+instanceType: 4
+whenCreated: 20260915101500.0Z
+name: gmsa_sql
+objectGUID:: Pgssbx1ajkybegAAAAABLA==
+userAccountControl: 4096
+primaryGroupID: 515
+objectSid:: AQUAAAAAAAUVAAAAxzU6Qo5rdIRVoa7GVAQAAA==
+sAMAccountName: gmsa_sql$
+sAMAccountType: 805306369
+dNSHostName: gmsa_sql.acme.lab
+msDS-ManagedPasswordInterval: 30
+msDS-SupportedEncryptionTypes: 28
+objectCategory: CN=ms-DS-Group-Managed-Service-Account,CN=Schema,CN=Configur
+ ation,DC=acme,DC=lab
+
+dn: CN=WS01,OU=Workstations,DC=acme,DC=lab
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+objectClass: computer
+cn: WS01
+distinguishedName: CN=WS01,OU=Workstations,DC=acme,DC=lab
+instanceType: 4
+whenCreated: 20260913092211.0Z
+name: WS01
+objectGUID:: Pgssbx1ajkybegAAAAAAyQ==
+userAccountControl: 4096
+primaryGroupID: 515
+objectSid:: AQUAAAAAAAUVAAAAxzU6Qo5rdIRVoa7GVQQAAA==
+sAMAccountName: WS01$
+sAMAccountType: 805306369
+operatingSystem: Windows 10 Pro
+operatingSystemVersion: 10.0 (19045)
+dNSHostName: ws01.acme.lab
+ms-Mcs-AdmPwd: Lp7!xQ2#vR9zK4
+ms-Mcs-AdmPwdExpirationTime: 134079312000000000
+objectCategory: CN=Computer,CN=Schema,CN=Configuration,DC=acme,DC=lab
+lastLogonTimestamp: 134374734000000000
+
+dn: CN=Vendor Contact,OU=Staff,DC=acme,DC=lab
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: contact
+cn: Vendor Contact
+description: MSP vendor, call for VPN token
+distinguishedName: CN=Vendor Contact,OU=Staff,DC=acme,DC=lab
+name: Vendor Contact
+objectGUID:: Pgssbx1ajkybegAAAAABkA==
+objectCategory: CN=Person,CN=Schema,CN=Configuration,DC=acme,DC=lab
+
+dn: CN=S-1-5-11,CN=ForeignSecurityPrincipals,DC=acme,DC=lab
+objectClass: top
+objectClass: foreignSecurityPrincipal
+cn: S-1-5-11
+distinguishedName: CN=S-1-5-11,CN=ForeignSecurityPrincipals,DC=acme,DC=lab
+memberOf: CN=Pre-Windows 2000 Compatible Access,CN=Builtin,DC=acme,DC=lab
+name: S-1-5-11
+objectGUID:: Pgssbx1ajkybegAAAAABkQ==
+objectSid:: AQEAAAAAAAULAAAA
+
+# refldap://ForestDnsZones.acme.lab/DC=ForestDnsZones,DC=acme,DC=lab
+
+# refldap://DomainDnsZones.acme.lab/DC=DomainDnsZones,DC=acme,DC=lab
+
+# refldap://acme.lab/CN=Configuration,DC=acme,DC=lab

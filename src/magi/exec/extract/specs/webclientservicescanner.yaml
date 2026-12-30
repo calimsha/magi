@@ -1,0 +1,25 @@
+names: [webclientservicescanner]
+# which machines of the impacket target run the WebClient service: an address, a range or a file of them, which no slot reads
+# behind an `@`; one of no `@` names no user (`-k`), and the options after it are read still: the first operand takes no
+# word but an empty one
+syntax: words
+prefixes: true
+options:
+  "-dc-ip": {kind: host, forms: [bare]}
+  "-hashes": {kind: credential, part: hash}
+  "-aesKey": {kind: credential}
+  "-smb-version": {kind: setting}
+  "-threads": {kind: setting}
+operands:
+  - {kind: text, matches: {re: ""}}
+  - {kind: host, forms: [bare], role: list, part: user, matches: {re: "[^@]*"}}
+  - {kind: host, forms: [target-spec], matches: {re: ".*@.*", dotall: true}}
+examples:
+  - line: "webclientservicescanner -k -no-pass ws02 -dc-ip dc01"
+    contacts: [dc01, ws02]
+  - line: "webclientservicescanner -no-validation targets.txt"
+    contacts: []
+    files: {auto: [targets.txt]}
+  - line: "webclientservicescanner -hashes evil.io -aesKey evil.io -dc-ip dc01 corp.test/u:p@ws02"
+    contacts: [dc01, ws02]
+    mentions: [evil.io]

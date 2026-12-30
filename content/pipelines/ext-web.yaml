@@ -1,0 +1,15 @@
+name: ext-web
+description: >-
+  HTTP census of a seed's web endpoints: httpx on every resolved name and on host:port of the open web ports the map
+  holds, with title, technologies, status, server, TLS data and CDN, following redirects on the same host only, at
+  http_rps. No favicon hash: httpx fetches the icon a page links on whatever host it names. The results feed the
+  clusters of the list of hosts. Needs ext-passive on a domain seed.
+words: the automated look at web endpoints
+stage: census
+range: any
+contacts: target
+input: web
+after: [ext-ports, int-ports]
+rate: http_rps
+steps:
+  - run: httpx -l {input} -r {resolvers} -title -tech-detect -status-code -web-server -tls-grab -cdn -fhr -rl {rate} -json -silent -o {out}/httpx.json

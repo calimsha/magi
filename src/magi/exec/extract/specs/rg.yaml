@@ -1,0 +1,18 @@
+names: [rg]
+options:
+  "-o": null
+  "--pre": {kind: text, role: executed}
+  "--hostname-bin": {kind: text, role: executed}
+classes:
+  - {class: printer, when: {none: ["--pre", "--hostname-bin"]}}
+examples:
+  - line: "rg -n evil.io notes"
+    contacts: []
+    mentions: [evil.io]
+    files: {}
+    runs: [rg]
+    classes: [printer]
+  - line: "rg --pre ./x.sh evil.io notes"
+    contacts: [evil.io]
+    files: {exec: [./x.sh]}
+    classes: []

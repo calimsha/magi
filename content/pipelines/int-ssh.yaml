@@ -1,0 +1,13 @@
+name: int-ssh
+description: >-
+  SSH audit of the SSH ports the map holds in a seed: ssh-audit -j on each, one at a time, recording the banner, the
+  failing and warning algorithms and the CVEs the version carries.
+words: the automated look at SSH services
+stage: census
+range: any
+contacts: target
+input: ssh
+after: [ext-ports, int-ports]
+rate: tcp_pps
+steps:
+  - run: while IFS= read -r t; do ssh-audit -j "$t" || true; done < {input} > {out}/ssh-audit.jsonl

@@ -1,0 +1,50 @@
+# A kind of work: what an engagement is for and how its work is cut, read by code. Prose lives in brief.md / rules.
+description: Bug bounty research within a program's published scope and rules.
+coverage_unit: host
+proof_floor: high            # a high or critical finding is recorded only with a checked proof (roe.proof_floor overrides it)
+finding_sections:            # the headings every finding draft fills (record_finding refuses one missing or empty)
+- Summary
+- Where
+- Impact
+- Reproduction
+- Evidence
+goals:                       # each recorded while the ledger has no goal of its kind (GLOSSARY: Goal)
+- kind: coverage
+  text: "every asset in the programme's scope tested, or set aside by the operator"
+scope_kinds:
+- host
+- cidr
+- domain
+- url
+- repo                       # source handed over: its rows are audits (cut into surfaces unless the engagement turns tracks off), the rest keep the work's unit
+- asn                        # an autonomous system: it covers nothing until `magi scope expand` records its prefixes
+deliverables:                # besides analysis.md (GLOSSARY: Deliverable set)
+- file: deliverables/index.md
+  template: index.md
+  audience: internal         # the operator's index for submitting: ledger ids and the evidence files to attach
+- file: deliverables          # one report per candidate finding: deliverables/<finding id>.md (deliverable.min_severity)
+  per: finding
+  template: finding-{platform}.md   # deliverable.platform: generic, hackerone, yeswehack or bugcrowd
+  audience: client           # the platform reads each report as written: refused when it holds an internal name
+  index: deliverables/index.md      # lists the reports and, in its appendix, the accepted findings without one
+- file: inventory.md         # what the recon observed of each host, for the client; none while the inventory is empty
+  view: inventory
+first_stage:                 # a host's first stage; `coordinator.default_objectives.host` in harness.yaml replaces it
+  objective: >-
+    Read {item}'s records (map, inputs and reactions tables, leads), go through it as each account, record a lead for
+    each thing worth its own session, prove none, then settle open recon steps, `inputs` first.
+  stop: >-
+    the recon steps your brief lists settled and each signal you read recorded as a lead, or what blocks a step named
+    in the hand-back
+  skill: web-recon
+  refs: [input-tables]
+checklists:                  # the skills whose checklists are in force on a live row (a repository row of any work has none)
+  live:                      # steps open in this order: past a row's 160 facets the last lists' are left unopened
+  - cve-research
+  - web-recon
+  - web-business-logic
+  - internal-methodology
+  - cicd-methodology
+  - llm-testing-recon
+  - web-methodology
+  - external-methodology    # the census of a range, a wildcard or the named hosts: its steps open on a seed's row alone

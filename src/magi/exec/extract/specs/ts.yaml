@@ -1,0 +1,13 @@
+names: [ts]
+options:
+  "-D": {kind: setting}
+  "-L": {kind: setting}
+  "-N": {kind: setting}
+  "-W": {kind: setting}
+operands:
+  - {kind: argv, where: here}
+examples:
+  - line: "ts -L lab"
+    contacts: []
+    files: {}
+    runs: [ts]

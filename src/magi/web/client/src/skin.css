@@ -1,0 +1,220 @@
+/* The colours, radii and decorations of each colour scheme, which `html[data-theme]` names as `themes.json` does.
+   `:root` carries the neutral ones, so that an unknown name still renders. Components read these names alone. */
+
+:root,
+html[data-theme='auto'],
+html[data-theme='light'],
+html[data-theme='dark'] {
+  color-scheme: light dark;
+  --background: light-dark(#f6f7f9, #0f1115);
+  --foreground: light-dark(#16181d, #e6e8ec);
+  --card: light-dark(#ffffff, #161a20);
+  --popover: light-dark(#ffffff, #1b2028);
+  --popover-foreground: light-dark(#16181d, #e6e8ec);
+  --primary: light-dark(#2557d6, #6b9cff);
+  --primary-foreground: light-dark(#ffffff, #0b1020);
+  --secondary: light-dark(#eceef2, #1f242d);
+  --secondary-foreground: light-dark(#232730, #dfe3ea);
+  --muted: light-dark(#eef0f4, #1a1f27);
+  --muted-foreground: light-dark(#5a6270, #9aa3b2);
+  --accent: light-dark(#e6ebf5, #222b3d);
+  --accent-foreground: light-dark(#1b3a8a, #b9ceff);
+  --destructive: light-dark(#c62828, #ff6b6b);
+  --border: light-dark(#dcdfe6, #2a303b);
+  --input: light-dark(#7f8693, #646d7d);
+  --ring: light-dark(#2557d6, #6b9cff);
+  --radius: 0.5rem;
+
+  --sidebar: light-dark(#ffffff, #12151a);
+  --sidebar-foreground: light-dark(#2a2f3a, #d7dbe3);
+  --sidebar-accent: light-dark(#eef1f7, #1d2430);
+  --sidebar-accent-foreground: light-dark(#1b3a8a, #b9ceff);
+  --sidebar-border: light-dark(#e3e6ec, #232832);
+
+  --ok: light-dark(#1a7f3c, #4cc38a);
+  --warn: light-dark(#a15c00, #e5a93a);
+  --bad: light-dark(#c62828, #ff6b6b);
+  --info: light-dark(#1d4ed8, #7fb2ff);
+  --faint: light-dark(#5f6673, #8691a3);
+  --sev-critical: light-dark(#c4143c, #ff5c7a);
+  --sev-high: light-dark(#c2410c, #ff8a5c);
+  --sev-medium: light-dark(#a16207, #f0b44c);
+  --sev-low: light-dark(#15803d, #5fd39a);
+  --sev-info: light-dark(#1d4ed8, #7fb2ff);
+  --code: light-dark(#7a3e9d, #d2a8ff);
+
+  --brand: light-dark(#2557d6, #6b9cff);
+  --glow: none;
+  --hazard: linear-gradient(var(--border), var(--border));
+  --grid: none;
+  --emblem-opacity: 0;
+  --emblem-filter: none;
+
+  --skin-display: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --skin-display-case: none;
+  --skin-display-tracking: 0;
+}
+
+html[data-theme='light'] {
+  color-scheme: light;
+}
+
+html[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+html[data-theme='magi'] {
+  color-scheme: dark;
+  --skin-display: 'Oswald Variable', 'Arial Narrow', sans-serif;
+  --skin-display-case: uppercase;
+  --skin-display-tracking: 0.06em;
+  --radius: 0.375rem;
+
+  --background: #050403;
+  --foreground: #f2e9dc;
+  --card: #0d0a07;
+  --popover: #120d09;
+  --popover-foreground: #f2e9dc;
+  --primary: #ff7a00;
+  --primary-foreground: #0a0603;
+  --secondary: #1a120b;
+  --secondary-foreground: #f2d9b8;
+  --muted: #17110b;
+  --muted-foreground: #b48a5e;
+  --accent: #23170c;
+  --accent-foreground: #ffb066;
+  --destructive: #ff4d3d;
+  --border: #33210f;
+  --input: #80603a;
+  --ring: #ff7a00;
+
+  --sidebar: #090705;
+  --sidebar-foreground: #e9dccb;
+  --sidebar-accent: #1c130b;
+  --sidebar-accent-foreground: #ffb066;
+  --sidebar-border: #24180c;
+
+  --ok: #5ee07a;
+  --warn: #ffb000;
+  --bad: #ff4d3d;
+  --info: #ffd27a;
+  --faint: #a3835f;
+  --sev-critical: #ff2d55;
+  --sev-high: #ff5a36;
+  --sev-medium: #ffb000;
+  --sev-low: #5ee07a;
+  --sev-info: #8fb7ff;
+  --code: #ffd27a;
+
+  --brand: #ff7a00;
+  --glow: 0 0 0 1px rgb(255 122 0 / 0.35), 0 0 24px -4px rgb(255 122 0 / 0.35);
+  --hazard: repeating-linear-gradient(135deg, #ff7a00 0 10px, #0a0806 10px 20px);
+  --grid: linear-gradient(rgb(255 122 0 / 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(255 122 0 / 0.03) 1px, transparent 1px);
+  --approve-glyph: '承認';
+  --deny-glyph: '否決';
+  --emblem-opacity: 0.06;
+  --emblem-filter: none;
+}
+
+html[data-theme='eva01'] {
+  color-scheme: dark;
+  --skin-display: 'Oswald Variable', 'Arial Narrow', sans-serif;
+  --skin-display-case: uppercase;
+  --skin-display-tracking: 0.06em;
+  --radius: 0.375rem;
+  --background: #07060c;
+  --foreground: #ebe6f6;
+  --card: #0e0b18;
+  --popover: #141024;
+  --popover-foreground: #ebe6f6;
+  --primary: #8bff3c;
+  --primary-foreground: #0a0710;
+  --secondary: #1a1430;
+  --secondary-foreground: #d9cff2;
+  --muted: #161127;
+  --muted-foreground: #a99bc9;
+  --accent: #221a40;
+  --accent-foreground: #b7ff7a;
+  --destructive: #ff4d6d;
+  --border: #2a2048;
+  --input: #6a58a6;
+  --ring: #8bff3c;
+
+  --sidebar: #0a0814;
+  --sidebar-foreground: #e2dcf0;
+  --sidebar-accent: #1e1540;
+  --sidebar-accent-foreground: #b7ff7a;
+  --sidebar-border: #1e1838;
+
+  --ok: #8bff3c;
+  --warn: #ffb52e;
+  --bad: #ff4d6d;
+  --info: #cbbcff;
+  --faint: #9183bb;
+  --sev-critical: #ff2d6f;
+  --sev-high: #ff6a4d;
+  --sev-medium: #ffb52e;
+  --sev-low: #8bff3c;
+  --sev-info: #a99bff;
+  --code: #cbbcff;
+
+  --brand: #8bff3c;
+  --glow: 0 0 0 1px rgb(139 255 60 / 0.35), 0 0 24px -4px rgb(139 255 60 / 0.3);
+  --hazard: repeating-linear-gradient(135deg, #8bff3c 0 10px, #3a1f73 10px 20px);
+  --grid: linear-gradient(rgb(139 255 60 / 0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(139 255 60 / 0.025) 1px, transparent 1px);
+  --emblem-opacity: 0.05;
+  --emblem-filter: hue-rotate(95deg) saturate(1.15) brightness(1.05);
+}
+
+html[data-theme='eva02'] {
+  color-scheme: dark;
+  --skin-display: 'Oswald Variable', 'Arial Narrow', sans-serif;
+  --skin-display-case: uppercase;
+  --skin-display-tracking: 0.06em;
+  --radius: 0.375rem;
+  --background: #0a0404;
+  --foreground: #f6ebe7;
+  --card: #140807;
+  --popover: #1c0b09;
+  --popover-foreground: #f6ebe7;
+  --primary: #e8322a;
+  --primary-foreground: #0a0404;
+  --secondary: #24100d;
+  --secondary-foreground: #f2d0c6;
+  --muted: #1c0c0a;
+  --muted-foreground: #c98f84;
+  --accent: #2c110d;
+  --accent-foreground: #ff7a5c;
+  --destructive: #ff1744;
+  --border: #3d1512;
+  --input: #9a5148;
+  --ring: #ff7a5c;
+
+  --sidebar: #0d0505;
+  --sidebar-foreground: #efdcd6;
+  --sidebar-accent: #2a0b08;
+  --sidebar-accent-foreground: #ff7a5c;
+  --sidebar-border: #2a0f0c;
+
+  --ok: #5ee07a;
+  --warn: #ffb000;
+  --bad: #ff1744;
+  --info: #ffb59e;
+  --faint: #b3776c;
+  --sev-critical: #ff1744;
+  --sev-high: #ff6a3d;
+  --sev-medium: #ffb000;
+  --sev-low: #5ee07a;
+  --sev-info: #9fb8ff;
+  --code: #ffb59e;
+
+  --brand: #ff4a3d;
+  --glow: 0 0 0 1px rgb(232 50 42 / 0.4), 0 0 24px -4px rgb(232 50 42 / 0.4);
+  --hazard: repeating-linear-gradient(135deg, #e8322a 0 10px, #120404 10px 20px);
+  --grid: linear-gradient(rgb(232 50 42 / 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(232 50 42 / 0.035) 1px, transparent 1px);
+  --emblem-opacity: 0.05;
+  --emblem-filter: hue-rotate(-28deg) saturate(1.15) brightness(1.05);
+}

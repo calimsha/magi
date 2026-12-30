@@ -1,0 +1,17 @@
+names: [ppfuzz]
+# the URLs it tests: a file (`-l`) or its standard input
+options:
+  "-l": {kind: file, role: list}
+  "--list": {kind: file, role: list}
+  "-c": {kind: setting}
+  "--concurrency": {kind: setting}
+  "-t": {kind: setting}
+  "--timeout": {kind: setting}
+stdin: list
+examples:
+  - line: "ppfuzz -l urls.txt -c 5"
+    contacts: []
+    files: {all: [urls.txt]}
+    runs: [ppfuzz]
+  - line: "echo http://192.0.2.10/ | ppfuzz"
+    contacts: ["192.0.2.10"]

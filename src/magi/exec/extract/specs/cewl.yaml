@@ -1,0 +1,46 @@
+names: [cewl]
+syntax: gnu
+whole: ["--meta", "--email"]
+options:
+  "-d": {kind: setting}
+  "--depth": {kind: setting}
+  "-m": {kind: setting}
+  "--min_word_length": {kind: setting}
+  "-x": {kind: setting}
+  "--max_word_length": {kind: setting}
+  "-g": {kind: setting}
+  "--groups": {kind: setting}
+  "--exclude": {kind: file, role: data}
+  "--allowed": {kind: setting}
+  "-w": {kind: file, role: written}
+  "--write": {kind: file, role: written}
+  "--meta_file": {kind: file, role: written}
+  "--email_file": {kind: file, role: written}
+  "--meta-temp-dir": {kind: setting}
+  "-u": {kind: text}
+  "--ua": {kind: text}
+  "-H": {kind: sent}
+  "--header": {kind: sent}
+  "--auth_type": {kind: setting}
+  "--auth_user": {kind: credential, part: user}
+  "--auth_pass": {kind: setting}
+  "--proxy_host": {kind: host}
+  "--proxy_port": {kind: setting}
+  "--proxy_username": {kind: setting}
+  "--proxy_password": {kind: setting}
+operands:
+  - {kind: url, forms: [bare], matches: {re: ".*://.*|[^:]+/.*"}}
+  - {kind: host, forms: [bare, remote]}
+examples:
+  - line: "cewl -w evil.io --write evil.io --meta_file evil.io --email_file evil.io -u evil.io --ua evil.io -H 'Origin: evil.io' --header 'Origin: evil.io' --auth_user evil.io http://web01/"
+    contacts: [web01]
+    mentions: [evil.io]
+  - line: "cewl -d 1 web01/app"
+    contacts: [web01]
+  - line: "cewl --meta --email -d 2 -m 5 web01"
+    contacts: [web01]
+    files: {}
+    runs: [cewl]
+  - line: "cewl --proxy_host proxybox --proxy_port 3128 -w words.txt web01:8080"
+    contacts: [proxybox, web01]
+    files: {written: [words.txt]}

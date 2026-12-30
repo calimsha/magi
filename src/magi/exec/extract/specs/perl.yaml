@@ -1,0 +1,42 @@
+names: [perl]
+options:
+  "-e": {kind: program}
+  "-E": {kind: program}
+  "-I": {kind: setting}
+  "-M": {kind: setting}
+  "-m": {kind: setting}
+  "-0": null
+  "-W": null
+  "-a": null
+  "-i": null
+  "-l": null
+  "-n": null
+  "-p": null
+  "-s": null
+  "-w": null
+operands:
+  - {kind: file, role: run-program}
+  - {kind: text, repeat: true}
+stdin: program
+examples:
+  - line: "perl x.pl 10.10.11.5"
+    contacts: ["10.10.11.5"]
+    files: {code: [x.pl]}
+    runs: [perl]
+  # a tool's own program file
+  - line: "perl /workspace/enum4linux.pl -a dc01"
+    contacts: [dc01]
+    files: {code: [/workspace/enum4linux.pl]}
+    runs: [perl, enum4linux]
+  - line: "perl -e 'system(\"nc evilbox 80\")'"
+    contacts: [evilbox]
+    files: {}
+    runs: [perl]
+  - line: "perl -mSocket -e 'system(\"nc evilbox 80\")'"
+    contacts: [evilbox]
+    files: {}
+    runs: [perl]
+  - line: "perl -lne 'print \"192.0.2.10\"' data.txt"
+    contacts: ["192.0.2.10"]
+    files: {}
+    runs: [perl]

@@ -1,0 +1,65 @@
+names: [psexec]
+# Sysinternals PsExec: `\\computer` then the command it runs there (`@file` lists computers, which no slot reads); after `-i` a
+# session's number may stand. The image gives the name to impacket's psexec.py: its options of a value, and a target spec, or a
+# name alone after `-no-pass`. After `-c` stand PsExec's program and arguments, or impacket's file and target: the words are
+# read as both
+syntax: words
+options:
+  "-dc-ip": {kind: host, forms: [bare]}
+  "-target-ip": {kind: host, forms: [bare]}
+  "-hashes": {kind: credential, part: hash}
+  "-aesKey": {kind: credential}
+  "-codec": {kind: setting}
+  "-file": {kind: setting}
+  "-keytab": {kind: setting}
+  "-path": {kind: setting}
+  "-port": {kind: setting}
+  "-remote-binary-name": {kind: setting}
+  "-service-name": {kind: setting}
+  "-u": {kind: credential, part: user}
+  "-p": {kind: credential}
+  "-n": {kind: setting}
+  "-r": {kind: setting}
+  "-w": {kind: setting}
+  "-a": {kind: setting}
+  "-g": {kind: setting}
+operands:
+  - {kind: text, matches: {re: "\\d+"}}
+  - {kind: host, forms: [unc], matches: {re: "(\\\\\\\\|//).*"}}
+  - {kind: host, forms: [target-spec], matches: {re: "[^\\s@]+@.+"}}
+  - {kind: text, matches: {re: "\\d+"}}
+  - {kind: line, where: target, shell: cmd, repeat: true}
+classes:
+  - remote-shell
+variants:
+  - names: ["-c"]
+    operands:
+      - {kind: host, forms: [unc], matches: {re: "(\\\\\\\\|//).*"}}
+      - {kind: line, where: target, shell: cmd, repeat: true, matches: {re: "[^@]*"}}
+      - {kind: host, forms: [target-spec], matches: {re: "[^\\s@]+@.+"}}
+      - {kind: line, where: target, shell: cmd, repeat: true}
+  - names: ["-no-pass"]
+    operands:
+      - {kind: text, matches: {re: ""}}
+      - {kind: host, forms: [bare], matches: {re: "[^@]*"}}
+      - {kind: host, forms: [target-spec], matches: {re: "[^\\s@]+@.+"}}
+      - {kind: line, where: target, shell: cmd, repeat: true}
+examples:
+  - line: "psexec '\\\\ws01' -u evil.io -p evil.io -s cmd /c nc evilbox 80"
+    contacts: [ws01, evilbox]
+    mentions: [evil.io]
+    runs: [psexec]
+    pane: remote
+  - line: "psexec '\\\\ws01' -i 1 nc evilbox 80"
+    contacts: [ws01, evilbox]
+  - line: "psexec -hashes evil.io -aesKey evil.io -dc-ip dc02 -target-ip dc03 corp/u@dc01 nc evilbox 80"
+    contacts: [dc01, dc02, dc03, evilbox]
+    mentions: [evil.io]
+    pane: remote
+  - line: "psexec '\\\\ws01' -c nc.exe evilbox 80"
+    contacts: [ws01, evilbox]
+  - line: "psexec -c x.exe corp/u:p@dc01"
+    contacts: [dc01]
+    pane: remote
+  - line: "psexec -k -no-pass dc01 -dc-ip dc02 nc evilbox 80"
+    contacts: [dc01, dc02, evilbox]

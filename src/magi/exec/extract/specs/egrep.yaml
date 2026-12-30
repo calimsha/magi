@@ -1,0 +1,15 @@
+names: [egrep, fgrep, grep]
+options:
+  "-o": null
+classes:
+  - printer
+examples:
+  - line: "grep 10.0.0.9 n.txt"
+    contacts: []
+    mentions: ["10.0.0.9"]
+    files: {}
+    runs: [grep]
+  - line: "grep . x.sh | bash -s"
+    contacts: []
+    files: {shell: [., x.sh]}
+    runs: [grep, bash]

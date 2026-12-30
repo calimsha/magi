@@ -1,0 +1,21 @@
+names: [tshark]
+options:
+  "-T": {kind: setting}
+  "-e": {kind: text}
+  # filters: which of the packets it reads or captures it keeps
+  "-Y": {kind: text}
+  "--display-filter": {kind: text}
+  "-R": {kind: text}
+  "--read-filter": {kind: text}
+  "-f": {kind: text}
+examples:
+  - line: "tshark -r c.pcap -T fields -e dns.qry.io"
+    contacts: []
+    mentions: [dns.qry.io]
+    files: {}
+    runs: [tshark]
+  - line: "tshark -r c.pcap -Y 'ip.addr == 198.51.100.7' --display-filter 'ip.addr == 198.51.100.7' -R 'ip.addr == 198.51.100.7' --read-filter 'ip.addr == 198.51.100.7' -f 'host 198.51.100.7'"
+    contacts: []
+    mentions: ["198.51.100.7"]
+  - line: "tshark -r evil.io"
+    contacts: [evil.io]

@@ -1,0 +1,47 @@
+names: [impacket-mssqlclient, mssqlclient.py]
+# `-command` and `-file` hold statements the server runs; a target of no `@` names no user (`-k`), and the options after it
+# are read still: the first operand takes no word but an empty one
+syntax: words
+prefixes: true
+options:
+  "-dc-ip": {kind: host, forms: [bare]}
+  "-target-ip": {kind: host, forms: [bare]}
+  "-hashes": {kind: credential, part: hash}
+  "-hashes-smb": {kind: credential, part: hash}
+  "-auth-smb": {kind: credential, part: user}
+  "-aesKey": {kind: credential}
+  "--app-name": {kind: text}
+  "--client-interface-name": {kind: text}
+  "--host-name": {kind: text}
+  "-command": {kind: program, where: target, language: sql, repeat: true}
+  "-db": {kind: setting}
+  "-file": {kind: file, role: config}
+  "-named-pipe": {kind: setting}
+  "-port": {kind: setting}
+operands:
+  - {kind: text, matches: {re: ""}}
+  - {kind: host, forms: [bare], part: user, matches: {re: "[^@]*"}}
+  - {kind: host, forms: [target-spec], matches: {re: ".*@.*", dotall: true}}
+stdin: sent
+classes:
+  - {class: shell-changer, when: {none: ["-command", "-file", "-h", "--help"]}}
+examples:
+  - line: "mssqlclient.py --host-name evil.io --app-name evil.io --client-interface-name evil.io -hashes evil.io -hashes-smb evil.io -auth-smb evil.io -aesKey evil.io -named-pipe x acme/u:p@dbhost"
+    contacts: [dbhost]
+    mentions: [evil.io]
+  - line: "mssqlclient.py acme/u:p@dbhost -command \"SELECT u.id FROM OPENQUERY([sql02.evil.io],'select 1') u\" 'SELECT 1'"
+    contacts: [dbhost, sql02.evil.io]
+    mentions: []
+    pane: kept
+  - line: "mssqlclient.py -k -no-pass dbhost -file q.sql"
+    contacts: [dbhost]
+    files: {all: [q.sql]}
+  - line: "impacket-mssqlclient acme/svc:pw@192.0.2.10"
+    contacts: ["192.0.2.10"]
+    files: {}
+    runs: [impacket-mssqlclient]
+    pane: changed
+  - line: "impacket-mssqlclient -windows-auth -db master -port 1434 acme/svc:pw@192.0.2.10"
+    contacts: ["192.0.2.10"]
+    files: {}
+    runs: [impacket-mssqlclient]

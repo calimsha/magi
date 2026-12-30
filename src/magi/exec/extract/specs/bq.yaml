@@ -1,0 +1,52 @@
+names: [bq]
+# `--api` alone names another host than BigQuery's; the statement of `bq query` is SQL the service runs. `help` and
+# `version` stay on this machine
+reaches:
+  - {hosts: [bigquery.googleapis.com], when: {none: ["--api", "--help"], first: {re: "(?!(?:help|version)$).+"}}}
+options: &options
+  "--api": {kind: url}
+  "--proxy_address": {kind: host, forms: [bare]}
+  "--universe_domain": {kind: host, forms: [bare]}
+  "--apilog": {kind: file, role: written}
+  "--bigqueryrc": {kind: file, role: config}
+  "--alpha": {kind: setting}
+  "--api_version": {kind: setting}
+  "--bigquery_discovery_api_key": {kind: setting}
+  "--ca_certificates_file": {kind: setting}
+  "--dataset_id": {kind: setting}
+  "--discovery_file": {kind: setting}
+  "--format": {kind: setting}
+  "--httplib2_debuglevel": {kind: setting}
+  "--job_id": {kind: setting}
+  "--job_property": {kind: setting}
+  "--location": {kind: setting}
+  "--max_rows_per_request": {kind: setting}
+  "--project_id": {kind: setting}
+  "--proxy_password": {kind: setting}
+  "--proxy_port": {kind: setting}
+  "--proxy_username": {kind: setting}
+  "--request_reason": {kind: setting}
+  "--service_account": {kind: setting}
+  "--trace": {kind: setting}
+operands:
+  - {kind: text, repeat: true}
+variants:
+  - {names: [query], options: *options, operands: [{kind: program, where: remote, language: sql, repeat: true}]}
+examples:
+  - line: "bq --api http://192.0.2.10 --apilog evil.io ls"
+    contacts: ["192.0.2.10"]
+    mentions: [evil.io]
+  - line: "bq query --nouse_legacy_sql 'SELECT u.id FROM `p.d.users` u'"
+    contacts: [bigquery.googleapis.com]
+    files: {}
+    runs: [bq]
+  - line: "bq query --api http://192.0.2.10 --apilog evil.io 'SELECT 1'"
+    contacts: ["192.0.2.10"]
+    mentions: [evil.io]
+  - line: "bq --proxy_address px01 --proxy_port 3128 --job_id j1 --bigqueryrc bq.rc query 'SELECT u.id FROM `p.d.users` u'"
+    contacts: [bigquery.googleapis.com, px01]
+    files: {all: [bq.rc]}
+  - line: "bq version"
+    contacts: []
+  - line: "bq 5.1.0 is installed"
+    contacts: [bigquery.googleapis.com]

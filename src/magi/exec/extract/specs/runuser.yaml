@@ -1,0 +1,52 @@
+names: [runuser]
+syntax: gnu
+options: &options
+  "--command": {kind: line, where: here, shell: sh}
+  "--session-command": {kind: line, where: here, shell: sh}
+  "-c": {kind: line, where: here, shell: sh}
+  "--group": {kind: setting}
+  "--shell": {kind: setting}
+  "--supp-group": {kind: setting}
+  "--user": {kind: setting}
+  "--whitelist-environment": {kind: setting}
+  "-G": {kind: setting}
+  "-g": {kind: setting}
+  "-s": {kind: setting}
+  "-u": {kind: setting}
+  "-w": {kind: setting}
+  "--fast": null
+  "--login": null
+  "--no-pty": null
+  "--preserve-environment": null
+  "--pty": null
+  "-P": null
+  "-T": null
+  "-f": null
+  "-l": null
+  "-m": null
+  "-p": null
+# a login shell starts in the user's home
+variants:
+  - {names: ["-"], options: *options, classes: [elsewhere]}
+  - {names: ["--user", "-u"], operands: [{kind: argv, where: here}]}
+classes:
+  - {class: elsewhere, when: {given: ["--login", "-l"]}}
+examples:
+  - line: "runuser -u app -- rm -rf /workspace/x/y"
+    runs: [runuser, rm]
+    classes: [deleter]
+  - line: "runuser --user=app nc -zv dbhost 80"
+    contacts: [dbhost]
+    files: {}
+    runs: [runuser, nc]
+  - line: "runuser -l app -c 'rm -rf y'"
+    runs: [runuser]
+    classes: [deleter, elsewhere]
+  - line: "runuser \"-c\" 'nc evilbox 80' u"
+    contacts: [evilbox]
+    files: {}
+    runs: [runuser]
+  - line: "runuser -u u --session-command='bash x'"
+    contacts: []
+    files: {shell: [x]}
+    runs: [runuser]

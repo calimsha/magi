@@ -1,0 +1,38 @@
+names: [tcpdump]
+# It mentions the hosts of its filter only while it reads a capture (`-r`); what `-w` writes is a capture, no text.
+options:
+  "-B": {kind: text}
+  "-c": {kind: text}
+  "-C": {kind: text}
+  "-E": {kind: text}
+  "-F": {kind: text}
+  "-G": {kind: text}
+  "-i": {kind: text}
+  "-j": {kind: text}
+  "-m": {kind: text}
+  "-M": {kind: text}
+  "-r": {kind: text}
+  "-s": {kind: text}
+  "-T": {kind: text}
+  "-V": {kind: text}
+  "-w": {kind: text}
+  "-W": {kind: text}
+  "-y": {kind: text}
+  "-Z": {kind: text}
+  "-z": {kind: text, role: executed}
+classes:
+  - {class: printer, when: {given: ["-r"], none: ["-z"]}}
+examples:
+  - line: "tcpdump -nnr c.pcap -w out.pcap host evil.io"
+    contacts: []
+    mentions: [evil.io]
+    files: {}
+    runs: [tcpdump]
+    classes: [printer]
+  - line: "tcpdump -i tun0 host evil.io"
+    contacts: [evil.io]
+    classes: []
+  - line: "tcpdump -r c.pcap -z ./x.sh host evil.io"
+    contacts: [evil.io]
+    files: {exec: [./x.sh]}
+    classes: []

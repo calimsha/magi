@@ -1,0 +1,8 @@
+# Whether the host gives the account gained on it a cloud identity, and of which provider: the answer opens that
+# provider's checklist. `blocked` is for a place that could not be read, and opens nothing.
+- id: cloud-identity
+  title: The cloud identity the host gives the account
+  phase: post-exploitation
+  per: row
+  closes: {fact: cloud-identity, shape: one-of, values: [none, aws, azure, gcp, other, blocked]}
+  do: Read this account's cloud identity (files, environment, CLI profiles; metadata only if in scope), record credentials as found on the host, not valid on it, and answer the provider, or `blocked`.

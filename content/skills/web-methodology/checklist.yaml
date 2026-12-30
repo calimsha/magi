@@ -1,0 +1,10 @@
+# The deeper look at a web port: the classes each input stayed silent to. Its phase is the last of a row's order, so it
+# comes after the leads.
+- id: silent-inputs
+  title: What each input stayed silent to, by what it carries
+  phase: sweep
+  per: port
+  when: {web: true}
+  closes: {fact: silent-inputs, shape: one-of, values: [all, partial, blocked]}
+  do: Test each `same` line whose class its input makes plausible, beside a lead or finding too; going on later, record `advanced`; answer `all` when done, `partial` or `blocked` when you stop for good.
+  ref: silent-inputs

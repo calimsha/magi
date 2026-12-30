@@ -1,0 +1,16 @@
+name: ext-ports
+description: >-
+  Port census of the addresses the names of a domain or of the named hosts resolve to, the addresses the scope names and
+  a network seed's known ones: naabu on the
+  top 1,000 ports at tcp_pps, outside scope.out, CDN addresses reduced to the web ports. Skips addresses a CDN or
+  provider fronts and addresses the scope check does not admit. Needs ext-passive on a domain seed and int-sweep on a network's.
+words: the automated scan of the most common ports
+stage: census
+range: external
+contacts: target
+input: addresses
+after: [ext-resolve]     # both on the seed ext-resolve is built from alone
+needs: [ext-resolve]
+rate: tcp_pps
+steps:
+  - run: naabu -list {input} -exclude-file {exclude} -top-ports 1000 -exclude-cdn -rate {rate} -json -silent -o {out}/naabu.json

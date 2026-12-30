@@ -1,0 +1,29 @@
+names: [snaffler]
+# `-c` names the domain controller to ask, `-n` the computers to search (a comma list, or a file of them)
+options:
+  "-c": {kind: host, forms: [bare]}
+  "--domaincontroller": {kind: host, forms: [bare]}
+  "-n": {kind: host, forms: [bare], role: list}
+  "--comptarget": {kind: host, forms: [bare], role: list}
+  "-z": {kind: file, role: config}
+  "--config": {kind: file, role: config}
+  "-d": {kind: setting}
+  "-o": {kind: file, role: written}
+  "--outfile": {kind: file, role: written}
+  "-i": {kind: setting}
+  "-j": {kind: setting}
+  "-v": {kind: setting}
+operands:
+  - {kind: text, repeat: true}
+examples:
+  - line: "Snaffler.exe -s --domaincontroller dc02 --comptarget fs03 --outfile evil.io -z rules.toml"
+    contacts: [dc02, fs03]
+    mentions: [evil.io]
+    files: {all: [rules.toml], written: [evil.io]}
+  - line: "Snaffler.exe -s -d corp.test -c dc01 -o evil.io -v data"
+    contacts: [dc01]
+    mentions: [evil.io]
+  - line: "Snaffler.exe -n fs01,fs02 -s"
+    contacts: [fs01, fs02]
+  - line: "snaffler 5.1.0 is installed"
+    contacts: []

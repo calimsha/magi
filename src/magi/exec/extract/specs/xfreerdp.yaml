@@ -1,0 +1,24 @@
+names: [xfreerdp, xfreerdp3]
+# a connection file may stand first (its `full address`), then the switches: `/v:` the server and `/gateway:g:` a gateway
+# to it. A `/proxy:` may hold a URL, whose scheme would read as the host: a name in it is not read
+syntax: words
+operands:
+  - {kind: file, role: config, matches: {re: "[^/+-].*\\.rdp", ignorecase: true}}
+  - {kind: text, matches: {re: "[^$/+-][^$]*"}}
+  - {kind: host, forms: [field], repeat: true, fields: {"/v": [1], "/g": [1], "/gateway": [2]}}
+examples:
+  - line: "xfreerdp 3.8 found nothing"
+    contacts: []
+  - line: "xfreerdp /v:192.0.2.10 /u:svc"
+    contacts: ["192.0.2.10"]
+    files: {}
+    runs: [xfreerdp]
+  - line: "xfreerdp /u:svc /v:dc01 /cert:ignore"
+    contacts: [dc01]
+    runs: [xfreerdp]
+  - line: "xfreerdp /u:svc /gateway:g:gw01:443,u:svc /cert:ignore /v:dc01"
+    contacts: [dc01, gw01]
+  - line: "xfreerdp3 /u:svc /v:dc01"
+    contacts: [dc01]
+  - line: "xfreerdp srv.rdp /p:x"
+    files: {all: [srv.rdp]}

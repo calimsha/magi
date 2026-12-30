@@ -1,0 +1,28 @@
+names: [windapsearch, windapsearch.py]
+options:
+  "--dc": {kind: host, forms: [bare]}
+  "--dc-ip": {kind: host, forms: [bare]}
+  "--proxy": {kind: host, forms: [bare]}
+  "-u": {kind: credential, part: user}
+  "--user": {kind: credential, part: user}
+  "--username": {kind: credential, part: user}
+  "-p": {kind: credential}
+  "--password": {kind: credential}
+  "--hash": {kind: credential, part: hash}
+  "-d": {kind: setting}
+  "--domain": {kind: setting}
+  "-m": {kind: setting}
+  "--members": {kind: setting}
+  "-o": {kind: file, role: written}
+  "--output": {kind: file, role: written}
+operands:
+  - {kind: text, repeat: true}
+examples:
+  - line: "windapsearch --dc dc01 --proxy px01:9050 --username evil.io --hash evil.io --output evil.io -m users"
+    contacts: [dc01, px01]
+    mentions: [evil.io]
+  - line: "windapsearch --dc dc01 --dc-ip 192.0.2.10 -u evil.io --user evil.io -p evil.io --password evil.io -o evil.io -d corp.io"
+    contacts: [dc01, "192.0.2.10", corp.io]
+    mentions: [evil.io]
+  - line: "windapsearch 5.1.0 is installed"
+    contacts: []

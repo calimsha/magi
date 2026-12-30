@@ -1,0 +1,16 @@
+names: [snmp-check]
+options:
+  "-c": {kind: credential}
+  "--community": {kind: credential}
+  "-p": {kind: setting}
+  "--port": {kind: setting}
+  "-v": {kind: setting}
+  "--version": {kind: setting}
+  "-t": {kind: setting}
+  "-r": {kind: setting}
+operands:
+  - {kind: host, forms: [bare]}
+examples:
+  - line: "snmp-check switch01 -c evil.io --community evil.io"
+    contacts: [switch01]
+    mentions: [evil.io]

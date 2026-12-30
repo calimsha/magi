@@ -1,0 +1,10 @@
+names: [dumpimage]
+options:
+  "-o": {kind: file, role: written}
+examples:
+  - line: "dumpimage -T flat_dt -p 0 -o kernel.bin fit.itb"
+    contacts: []
+    files: {written: [kernel.bin]}
+  - line: "dumpimage -T flat_dt -p 0 -o evil.io fit.itb"
+    contacts: []
+    mentions: [evil.io]

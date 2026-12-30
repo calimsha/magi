@@ -1,0 +1,14 @@
+names: [tracepath]
+by: flags
+options:
+  "-4": null
+  "-6": null
+  "-b": null
+  "-n": null
+operands:
+  - {kind: host, forms: [bare], repeat: false}
+examples:
+  - line: "tracepath 192.0.2.10"
+    contacts: ["192.0.2.10"]
+    files: {}
+    runs: [tracepath]

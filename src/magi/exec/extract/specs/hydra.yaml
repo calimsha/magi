@@ -1,0 +1,50 @@
+names: [hydra]
+options:
+  "--output": {kind: file, role: written}
+  "-o": {kind: file, role: written}
+  "-output": {kind: file, role: written}
+  "-M": {kind: file, role: list}
+  "-C": {kind: credential}
+  "-L": {kind: credential}
+  "-l": {kind: credential}
+  "-P": {kind: setting}
+  "-T": {kind: setting}
+  "-W": {kind: setting}
+  "-b": {kind: setting}
+  "-c": {kind: setting}
+  "-e": {kind: setting}
+  "-m": {kind: sent}
+  "-p": {kind: text}
+  "-s": {kind: setting}
+  "-t": {kind: setting}
+  "-w": {kind: setting}
+  "-x": {kind: setting}
+operands:
+  - {kind: host, forms: [bare]}
+  - {kind: text}
+variants:
+  - {names: ["-M"], operands: [{kind: text}]}
+classes:
+  - burst
+  - {class: online-guesser, when: {given: ["-C", "-P", "-x"]}}
+examples:
+  - line: "hydra -l evil.io -L evil.io -C evil.io -p evil.io -m evil.io -o evil.io -output evil.io --output evil.io ssh://192.0.2.10"
+    contacts: ["192.0.2.10"]
+    mentions: [evil.io]
+  - line: "hydra -l admin -M targets.txt ssh"
+    contacts: []
+    files: {all: [targets.txt]}
+    runs: [hydra]
+  - line: "hydra -l admin -P pw.txt ssh://203.0.113.9"
+    contacts: ["203.0.113.9"]
+    files: {}
+    runs: [hydra]
+    classes: [burst, online-guesser]
+  - line: "hydra -L users.txt -p 'Winter2026!' ssh://192.0.2.10"
+    contacts: ["192.0.2.10"]
+    files: {}
+    runs: [hydra]
+    classes: [burst]
+  - line: "hydra -l admin -p pw -s 2222 sshbox ssh"
+    contacts: [sshbox]
+    runs: [hydra]

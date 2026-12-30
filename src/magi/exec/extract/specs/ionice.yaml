@@ -1,0 +1,15 @@
+names: [ionice]
+options:
+  "--class": {kind: setting}
+  "--classdata": {kind: setting}
+  "-c": {kind: setting}
+  "-n": {kind: setting}
+  "--ignore": null
+  "-t": null
+operands:
+  - {kind: argv, where: here}
+examples:
+  - line: "ionice -c 3 nc -zv dbhost 80"
+    contacts: [dbhost]
+    files: {}
+    runs: [ionice, nc]

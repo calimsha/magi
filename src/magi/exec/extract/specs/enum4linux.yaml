@@ -1,0 +1,23 @@
+names: [enum4linux]
+options:
+  "-K": {kind: setting}
+  "-R": {kind: setting}
+  "-f": {kind: setting}
+  "-k": {kind: setting}
+  "-p": {kind: text}
+  "-s": {kind: setting}
+  "-u": {kind: credential}
+  "-w": {kind: setting}
+operands:
+  - {kind: host, forms: [bare]}
+examples:
+  - line: "enum4linux -u evil.io -p evil.io dc01"
+    contacts: [dc01]
+    mentions: [evil.io]
+  - line: "enum4linux -a 192.0.2.10"
+    contacts: ["192.0.2.10"]
+    files: {}
+    runs: [enum4linux]
+  - line: "enum4linux -u svc -p pw -w corp dc01"
+    contacts: [dc01]
+    runs: [enum4linux]

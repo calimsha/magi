@@ -1,0 +1,43 @@
+names: [bloodhound-ce-python, bloodhound-python]
+# the methods `-c` matches read the controller alone; every other, and none given, asks each computer of the domain
+options:
+  "-dc": {kind: host, forms: [bare]}
+  "--domain-controller": {kind: host, forms: [bare]}
+  "-gc": {kind: host, forms: [bare]}
+  "--global-catalog": {kind: host, forms: [bare]}
+  "-ns": {kind: host, forms: [bare]}
+  "--nameserver": {kind: host, forms: [bare]}
+  "-u": {kind: credential, part: user}
+  "--username": {kind: credential, part: user}
+  "-p": {kind: credential}
+  "--password": {kind: credential}
+  "--hashes": {kind: credential, part: hash}
+  "-aesKey": {kind: credential}
+  "-d": {kind: setting}
+  "--domain": {kind: setting}
+  "-c": &method {kind: setting, matches: {re: "(?:dconly|group|trusts|acl|objectprops|container)(?:,(?:dconly|group|trusts|acl|objectprops|container))*", ignorecase: true}}
+  "--collectionmethod": *method
+  "-w": {kind: setting}
+  "--workers": {kind: setting}
+  "--auth-method": {kind: setting}
+  "--computerfile": {kind: file, role: list}
+  "--cachefile": {kind: setting}
+  "--dns-timeout": {kind: setting}
+  "-op": {kind: setting}
+  "--outputprefix": {kind: setting}
+classes:
+  - {class: sweep, when: {none: ["-c", "--collectionmethod", "--computerfile", "-h", "--help"]}}
+examples:
+  - line: "bloodhound-python -d corp.io -u svc -p pw -ns 192.0.2.10 --zip"
+    contacts: ["192.0.2.10", corp.io]
+    classes: [sweep]
+  - line: "bloodhound-ce-python -d corp.io -u svc -p pw -ns 192.0.2.10 -c Group,Session"
+    classes: [sweep]
+  - line: "bloodhound-ce-python -d corp.io -u svc -p pw -ns 192.0.2.10 -c DCOnly"
+    classes: []
+  - line: "bloodhound-ce-python -d corp.io -u svc -p pw -ns 192.0.2.10 -c All --computerfile hosts.txt"
+    files: {all: [hosts.txt]}
+    classes: []
+  - line: "bloodhound-ce-python -dc dc01 --domain-controller dc02 -gc gc01 --global-catalog gc02 -ns 192.0.2.10 --nameserver 192.0.2.11 -u evil.io --username evil.io -p evil.io --password evil.io --hashes evil.io -aesKey evil.io -d corp.io -c All"
+    contacts: [dc01, dc02, gc01, gc02, "192.0.2.10", "192.0.2.11", corp.io]
+    mentions: [evil.io]

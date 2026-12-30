@@ -1,0 +1,52 @@
+names: [chisel]
+# `client <server> <remote>…`: each remote's far host is what the server reaches for it. The server is read where its port
+# or its scheme stands with it: hosts are read off the row's own operands, not a subcommand's, and any word may follow the name
+options:
+  "--auth": {kind: credential}
+  "--proxy": {kind: url}
+  "--backend": {kind: url}
+  "--header": {kind: sent}
+  "--fingerprint": {kind: setting}
+  # the client's Host header
+  "--hostname": {kind: sent}
+  "--sni": {kind: setting}
+  "--host": {kind: setting}
+  "-p": {kind: setting}
+  "--port": {kind: setting}
+  "--keepalive": {kind: setting}
+  "--keyfile": {kind: setting}
+  "--authfile": {kind: setting}
+  "--tls-ca": {kind: setting}
+  "--tls-cert": {kind: setting}
+  "--tls-key": {kind: setting}
+  "--tls-domain": {kind: setting}
+  "--max-retry-count": {kind: setting}
+operands:
+  - {kind: text, matches: {re: "client|server"}}
+  - {kind: text, matches: {re: "[^:$]*"}}
+  - {kind: url, matches: {re: ".*://.*"}}
+  - {kind: host, forms: [bare, remote], matches: {re: "(?!(?:R|socks|stdio):)(?:[^:/]+:[0-9]+|[^:/]*\\$[^:/]*)"}}
+  - {kind: host, forms: [field], fields: {"": [-2]}, repeat: true}
+examples:
+  - line: "chisel client --auth evil.io --header evil.io http://192.0.2.10:8000 R:8080:web01:80 3000:db01:5432"
+    contacts: ["192.0.2.10", web01, db01]
+    mentions: [evil.io]
+  - line: "chisel client srv01:8000 R:socks 3000:db01:5432"
+    contacts: [db01, srv01]
+  - line: "chisel client http://srv01:8000 R:socks"
+    contacts: [srv01]
+  - line: "chisel client --proxy http://192.0.2.11:3128 192.0.2.10:8000 R:socks"
+    contacts: ["192.0.2.11", "192.0.2.10"]
+  - line: "chisel client --hostname evil.io http://192.0.2.10:8000 R:socks"
+    contacts: ["192.0.2.10"]
+    mentions: [evil.io]
+  - line: "chisel client srv01.corp.io R:socks"
+    contacts: [srv01.corp.io]
+  - line: "chisel SOCKS to 127.0.0.1:5000"
+    contacts: ["127.0.0.1"]
+  - line: "chisel 1.9 found nothing"
+    contacts: []
+  - line: "chisel server -p 8000 --reverse"
+    contacts: []
+    files: {}
+    runs: [chisel]

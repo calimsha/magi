@@ -1,0 +1,98 @@
+names: [awk, gawk, mawk, nawk]
+options:
+  "-f": {kind: file, role: run-program}
+  "--file": {kind: file, role: run-program}
+  "-E": {kind: file, role: run-program}
+  "--exec": {kind: file, role: run-program}
+  # a library it loads beside its program, by a name or a path
+  "-i": &library {kind: text, role: compiled}
+  "--include": *library
+  "-l": {kind: setting}
+  "--load": {kind: setting}
+  "-o": {kind: file, role: written, value: joined}
+  "-d": {kind: file, role: written, value: joined}
+  "-p": {kind: file, role: written, value: joined}
+  "-D": {kind: setting, value: joined}
+  "-L": {kind: setting, value: joined}
+  "-F": {kind: setting}
+  "--field-separator": {kind: setting}
+  "-v": {kind: setting}
+  "--assign": {kind: setting}
+  "-e": {kind: setting}
+  "--source": {kind: setting}
+  "-W": {kind: setting}
+classes:
+  # not where its program is a file or an option's value, or runs a command or writes a file itself
+  - class: filter
+    when:
+      none: ["-f", "--file", "-E", "--exec", "-e", "--source", "-i", "--include", "-l", "--load"]
+      first: {re: '(?!.*(?:\bsystem\b|\bgetline\b|\bprintf?\b[^;}\n]*[|>])).+', dotall: true}
+examples:
+  - line: "awk 'BEGIN{s=\"/inet/tcp/0/10.9.9.9/80\"; print \"x\" |& s}'"
+    contacts: []
+    mentions: ["10.9.9.9"]
+  # what a filter is fed goes on to its own reader; its own program is read as any argument
+  - line: "grep evil.io scan.gnmap | awk '{print $2}'"
+    contacts: []
+    mentions: [evil.io]
+    classes: [printer, filter]
+  - line: "grep evil.io scan.gnmap | awk '$3 > 5 || /a|b/ {print $2}' | sort -u > up.lst; wc -l up.lst"
+    contacts: []
+    mentions: [evil.io]
+  - line: "grep evil.io scan.gnmap | awk '{print $2}' > up.lst; nmap -iL up.lst"
+    contacts: [evil.io]
+  - line: "grep evil.io scan.gnmap | awk '{system(\"nc \" $2 \" 80\")}'"
+    contacts: [evil.io]
+    classes: [printer]
+  - line: "grep evil.io scan.gnmap | awk '{print \"nc \" $2 | \"sh\"}'"
+    contacts: [evil.io]
+  - line: "grep evil.io scan.gnmap | awk --assign p=80 '{system(\"nc \" $2 \" 80\")}'"
+    contacts: [evil.io]
+    classes: [printer]
+  - line: "grep evil.io scan.gnmap | gawk -e '{print $1}' -e '{system(\"nc \" $2)}'"
+    contacts: [evil.io]
+    classes: [printer]
+  - line: "gawk -i ./lib.awk --file=report.awk records.tsv"
+    contacts: []
+    files: {code: [report.awk], auto: [./lib.awk]}
+  - line: "gawk -E report.awk 192.0.2.10"
+    files: {code: [report.awk]}
+  - line: "grep evil.io scan.gnmap | awk '{print $2 > \"up.lst\"}'; nmap -iL up.lst"
+    contacts: [evil.io]
+  - line: "grep evil.io scan.gnmap | awk '{print $2}' | xargs -n1 nmap"
+    contacts: [evil.io]
+  - line: "gawk -o=evil.io -d=evil.io -p=evil.io -f rules.awk"
+    contacts: []
+    mentions: [evil.io]
+  - line: "gawk -f rules.awk -dformat.vars records.tsv"
+    contacts: []
+    files: {code: [rules.awk], written: [format.vars]}
+    runs: [gawk]
+  - line: "gawk -pprofile.out -Lfatal -Dfeed.dbg -f rules.awk"
+    contacts: []
+    files: {code: [rules.awk], written: [profile.out]}
+    runs: [gawk]
+  - line: "mawk -Wposix -f /workspace/report.awk services"
+    contacts: []
+    files: {code: [/workspace/report.awk]}
+    runs: [mawk]
+  - line: "gawk -v out=1 -f common.awk -f report.awk records.tsv"
+    contacts: []
+    files: {code: [common.awk, report.awk]}
+    runs: [gawk]
+  - line: "gawk -o./pretty.awk -f rules.awk"
+    contacts: []
+    files: {code: [rules.awk], written: [./pretty.awk]}
+    runs: [gawk]
+  - line: "gawk -o -f rules.awk"
+    contacts: []
+    files: {code: [rules.awk]}
+    runs: [gawk]
+  - line: "awk -f $P data"
+    contacts: []
+    files: {unreadable: ["$P"]}
+    runs: [awk]
+  - line: "awk -fp.awk data"
+    contacts: []
+    files: {code: [p.awk]}
+    runs: [awk]

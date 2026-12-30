@@ -1,0 +1,88 @@
+names: [openssl]
+# `s_client -connect` and `-proxy` are contacted, `-servername` is a name sent in the handshake; `-subj` and
+# `-addext` are what a certificate says
+syntax: words
+options:
+  "-connect": {kind: host, forms: [bare]}
+  "-proxy": {kind: host, forms: [bare]}
+  "-host": {kind: host, forms: [bare]}
+  "-url": {kind: host}
+  "-bind": {kind: text}
+  "-servername": {kind: text}
+  "-xmpphost": {kind: text}
+  "-name": {kind: text}
+  "-verify_hostname": {kind: text}
+  "-subj": {kind: text}
+  "-addext": {kind: text}
+  "-passin": {kind: credential}
+  "-passout": {kind: credential}
+  "-pass": {kind: credential}
+  "-password": {kind: credential}
+  "-k": {kind: credential}
+  "-K": {kind: credential}
+  "-macopt": {kind: credential}
+  "-out": {kind: file, role: written}
+  "-keyout": {kind: file, role: written}
+  "-msgfile": {kind: file, role: written}
+  "-keylogfile": {kind: file, role: written}
+  "-sess_out": {kind: file, role: written}
+  "-sess_in": {kind: setting}
+  "-alpn": {kind: setting}
+  "-nextprotoneg": {kind: setting}
+  "-groups": {kind: setting}
+  "-curves": {kind: setting}
+  "-sigalgs": {kind: setting}
+  "-CAfile": {kind: setting}
+  "-CApath": {kind: setting}
+  "-cert": {kind: setting}
+  "-key": {kind: setting}
+  "-inkey": {kind: setting}
+  "-in": {kind: setting}
+  "-certfile": {kind: setting}
+  "-accept": {kind: setting}
+  "-port": {kind: setting}
+  "-starttls": {kind: setting}
+  "-cipher": {kind: setting}
+  "-ciphersuites": {kind: setting}
+  "-inform": {kind: setting}
+  "-outform": {kind: setting}
+  "-days": {kind: setting}
+  "-newkey": {kind: setting}
+  "-ext": {kind: setting}
+  "-iv": {kind: setting}
+# the command, then where `s_client` may name its server
+operands:
+  - {kind: text}
+  - {kind: host, forms: [bare, remote], matches: {re: "[^\\s:/]+:[0-9]+"}}
+stdin: raw
+# `s_client` alone, for the certificate and the handshake: it sends what it reads
+looks:
+  form: "openssl s_client -connect <host>:<port> </dev/null"
+  empty: true
+  options: ["-connect", "-host", "-port", "-servername", "-noservername", "-alpn", "-cipher", "-ciphersuites",
+            "-curves", "-groups", "-sigalgs", "-verify_hostname", "-verify_return_error", "-CAfile",
+            "-CApath", "-4", "-6", "-brief", "-crlf", "-debug", "-legacy_server_connect", "-msg",
+            "-no_ssl3", "-no_ticket", "-no_tls1", "-no_tls1_1", "-no_tls1_2", "-no_tls1_3", "-showcerts",
+            "-starttls", "-state", "-status", "-tls1", "-tls1_1", "-tls1_2", "-tls1_3", "-tlsextdebug"]
+  values:
+    "": {re: "s_client|[\\w.-]+:\\d+"}
+examples:
+  - line: "printf 'GET /?u=http://evil.io/ HTTP/1.1\\r\\nHost: y.evil.io\\r\\n\\r\\n' | openssl s_client -quiet -connect 192.0.2.10:443"
+    contacts: ["192.0.2.10"]
+    mentions: [evil.io, y.evil.io]
+  # no command that names no host sends what it reads
+  - line: "echo http://evil.io/ | openssl enc -a"
+    contacts: [evil.io]
+  - line: "openssl s_client -connect dc01:636 -proxy 192.0.2.10:3128 -servername evil.io -verify_hostname evil.io -passin evil.io -passout evil.io -pass evil.io -password evil.io -k evil.io -K evil.io -macopt evil.io -out evil.io -keyout evil.io -bind evil.io -xmpphost evil.io -name evil.io -msgfile evil.io -keylogfile evil.io -sess_out evil.io"
+    contacts: [dc01, "192.0.2.10"]
+    mentions: [evil.io]
+  - line: "openssl req -new -x509 -nodes -subj /CN=evil.io -addext subjectAltName=DNS:evil.io -keyout k.pem -out c.pem"
+    contacts: []
+    mentions: [evil.io]
+  - line: "openssl s_client -alpn h2 -showcerts web01:443"
+    contacts: [web01]
+  - line: "openssl enc -aes-256-cbc -salt -out x.enc -in x"
+    contacts: []
+    files: {written: [x.enc]}
+  - line: "openssl s_client -host 192.0.2.10 -url http://192.0.2.11/"
+    contacts: ["192.0.2.10", "192.0.2.11"]

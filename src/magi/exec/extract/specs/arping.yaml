@@ -1,0 +1,36 @@
+names: [arping]
+by: flags
+options:
+  "-0": null
+  "-A": null
+  "-B": null
+  "-D": null
+  "-F": null
+  "-P": null
+  "-R": null
+  "-U": null
+  "-Z": null
+  "-a": null
+  "-b": null
+  "-d": null
+  "-e": null
+  "-h": null
+  "-p": null
+  "-q": null
+  "-r": null
+  "-u": null
+  "-v": null
+  "-z": null
+  "-S": {kind: text}
+  "-T": {kind: host}
+operands:
+  - {kind: host, forms: [bare], repeat: false}
+examples:
+  # the address it sends from, and the one it asks a MAC for
+  - line: "arping -S 203.0.113.5 -T gw01 00:11:22:33:44:55"
+    contacts: [gw01]
+    mentions: ["203.0.113.5"]
+  - line: "arping -c 1 192.0.2.10"
+    contacts: ["192.0.2.10"]
+    files: {}
+    runs: [arping]

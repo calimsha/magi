@@ -1,0 +1,58 @@
+names: [gsutil]
+# an object is named by a `gs://` URL, which names no network host; `-h` is a header, `help` and `version` stay on this
+# machine
+reaches:
+  - {hosts: [storage.googleapis.com], when: {none: ["--help"], first: {re: "(?!(?:help|version)$).+"}}}
+options:
+  "-h": {kind: sent}
+  "-i": {kind: credential, part: user}
+  "-o": {kind: setting}
+  "-u": {kind: setting}
+variants:
+  # `rm` names what it deletes, a wildcard a pattern of it, `rsync` a source before what it writes to
+  - names: [rm]
+    operands:
+      - {kind: path, repeat: true}
+    classes:
+      - {class: bulk, when: {given: ["-r", "-R", "-I"]}}
+      - deleter
+  - names: [rsync]
+    options:
+      "-a": {kind: setting}
+      "-j": {kind: setting}
+      "-x": {kind: setting}
+      "-y": {kind: setting}
+    operands:
+      - {kind: text}
+      - {kind: path}
+    classes:
+      - bulk
+      - {class: deleter, when: {given: ["-d"], none: ["-n"]}}
+examples:
+  - line: "gsutil -h x-goog-meta-a:evil.io -i evil.io ls gs://bucket-name/"
+    contacts: [storage.googleapis.com]
+    mentions: [evil.io]
+    files: {}
+    runs: [gsutil]
+  - line: "gsutil cp gs://bucket-name/o http://192.0.2.10/o"
+    contacts: ["192.0.2.10", storage.googleapis.com]
+  - line: "gsutil -m rm -r gs://b"
+    contacts: [storage.googleapis.com]
+    mentions: []
+    files: {}
+    classes: [bulk, deleter]
+  - line: "gsutil -m rm -I"
+    classes: [bulk, deleter]
+  - line: "gsutil rm -a gs://b/one"
+    classes: [deleter]
+  - line: "gsutil -m rsync -r -d -x '.*log' x gs://b"
+    contacts: [storage.googleapis.com]
+    mentions: []
+    files: {}
+    classes: [bulk, deleter]
+  - line: "gsutil rsync -n -d x gs://b"
+    classes: [bulk]
+  - line: "gsutil rb gs://b"
+    classes: []
+  - line: "gsutil help ls"
+    contacts: []

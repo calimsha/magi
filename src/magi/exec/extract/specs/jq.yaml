@@ -1,0 +1,75 @@
+names: [jq]
+options:
+  "-C": null
+  "-M": null
+  "-R": null
+  "-S": null
+  "-a": null
+  "-c": null
+  "-e": null
+  "-f": null
+  "-j": null
+  "-n": null
+  "-r": null
+  "-s": null
+  "--ascii-output": null
+  "--color-output": null
+  "--compact-output": null
+  "--exit-status": null
+  "--from-file": null
+  "--join-output": null
+  "--monochrome-output": null
+  "--null-input": null
+  "--raw-input": null
+  "--raw-output": null
+  "--raw-output0": null
+  "--seq": null
+  "--slurp": null
+  "--sort-keys": null
+  "--stream": null
+  "--tab": null
+  "--unbuffered": null
+  # main.c: the two words after it, a variable's name and its value or file
+  "--arg": &variable {kind: setting, repeat: 2}
+  "--argjson": *variable
+  "--rawfile": *variable
+  "--slurpfile": *variable
+  "--indent": {kind: setting}
+  "-L": {kind: setting}
+operands:
+  - {kind: text, language: jq}
+  - {kind: file, role: data, repeat: true}
+variants:
+  - names: ["-f", "--from-file"]
+    operands:
+      - {kind: file, role: data, repeat: true}
+classes:
+  - filter
+examples:
+  - line: "echo '{\"h\":\"evil.io\"}' | jq -r .h"
+    contacts: []
+    mentions: [evil.io]
+  - line: "echo '{\"h\":\"evil.io\"}' | jq -r .h | xargs nc"
+    contacts: [evil.io]
+  # a member chain is the filter's own name; a name in a string of it is no name of its own
+  - line: "jq -r '.[] | . as $o | \"\\($o.props.id)\"' f.json | xargs nc"
+    contacts: []
+    mentions: []
+    files: {}
+    runs: [jq, xargs, nc]
+  - line: "timeout 5 jq -rn '$o.props.id'"
+    contacts: []
+    mentions: []
+  - line: "jq -rn '\"evil.io\"' | xargs nc"
+    contacts: [evil.io]
+  - line: "jq -r '# \"\n\"evil.io\"' x | xargs nc"
+    contacts: [evil.io]
+  - line: "jq --arg h evil.io -rn '$h' | xargs nc"
+    contacts: [evil.io]
+  - line: "jq -r --arg name value '.[] | . as $o | \"\\($o.props.id)\"' f.json | xargs nc"
+    contacts: []
+    mentions: []
+  - line: "jq -rf filter evil.io"
+    contacts: [evil.io]
+  - line: "jq -r .x evil.io"
+    contacts: [evil.io]

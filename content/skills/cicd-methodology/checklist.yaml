@@ -1,0 +1,23 @@
+# What a CI, source-control or artifact platform the map names lists with no login, then what an account reaches on it.
+# Reading what is listed, and running or changing anything, are tasks of leads.
+- id: ci-open
+  title: What the platform lists with no login
+  phase: recon
+  per: row
+  when:
+    service: [jenkins, gitlab, teamcity, gitea, gogs, bamboo, drone, concourse, buildkite, argocd, argo cd, awx,
+              ansible tower, airflow, nexus, artifactory, harbor]
+  closes: {fact: ci-open, shape: names}
+  do: Read what the platform lists with no login and answer which of `projects`, `jobs`, `build-logs`, `users`, `sign-up`, `script-console` it gave, or the empty list.
+  ref: read-only-listing
+
+- id: ci-reach
+  title: What the account reaches on the platform
+  phase: foothold
+  per: credential
+  when:
+    service: [jenkins, gitlab, teamcity, gitea, gogs, bamboo, drone, concourse, buildkite, argocd, argo cd, awx,
+              ansible tower, airflow, nexus, artifactory, harbor]
+  closes: {fact: ci-reach, shape: names}
+  do: As this account, list into the file the projects, pipelines, runners and secret names it can read, and answer those it can change or run, or the empty list.
+  ref: read-only-listing

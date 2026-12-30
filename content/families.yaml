@@ -1,0 +1,244 @@
+# What a scan's record is about, severity apart: one row a family, read by state/families.py. The first row that holds a
+# record names it, so a narrower family stands above a wider one, and a published vulnerability above all of them: one
+# borne by TLS or a header stays a vulnerability. A record no row holds is nobody's, and is listed for the operator.
+#
+# id       the family's name
+# says     the sentence the operator and the client read
+# heading  wrong: what looks wrong; posture: its own heading after that; seen: the host's entry alone
+# nuclei   a template's class (its directory, and all beneath it), one of its tags, or its id; any one of the three holds
+# facts    a parser's own record: how its name opens, or `name=text`, the whole name and how its value opens
+# reply    the shape of a stored reply that is of the family, one Python regular expression a runtime or a server, read
+#          over the body as it was sent: what its own output is built of (two frames of a trace each on its line, a
+#          listing's heading with its rows, a debug page's own element), never a word a page's prose may hold. Bound
+#          each repeat of what a page may fill. The family's `facts` name the record, `reply:<id>`
+# `*` stands for any text in a class, an id and a fact. Classes, tags and ids are lower case.
+
+- id: known-vulnerability
+  says: a published vulnerability matched
+  heading: wrong
+  nuclei: {classes: ["*/cves", "*/cnvd"], tags: [cve, cnvd], ids: ["cve-*", "cnvd-*"]}
+  facts: ["testssl:* heartbleed="]
+
+- id: default-login
+  says: a login a product ships with was accepted
+  heading: wrong
+  nuclei: {classes: ["*/default-logins", "*/default-login"], tags: [default-login]}
+
+- id: leaked-secret
+  says: a secret stands where anyone can read it
+  heading: wrong
+  nuclei: {classes: [http/exposures/tokens]}
+  facts: ["leaked-secret="]
+
+- id: malware-server
+  says: it answers as a server that controls malware does
+  heading: wrong
+  nuclei: {classes: ["*/c2"], tags: [c2]}
+
+- id: end-of-life
+  says: a product or a release its maker no longer supports answers
+  heading: wrong
+  nuclei: {classes: ["*/eol"], tags: [eol]}
+
+- id: installer
+  says: a product's setup page is open, and whoever finishes it owns the product
+  heading: wrong
+  nuclei: {classes: ["*/installer"]}
+
+# Above `dangling-name`, whose tag the template has too: a resolver that failed says nothing of who holds the zone
+- id: unanswered-name
+  says: the servers that hold a name's records fail or refuse to answer for it
+  heading: wrong
+  nuclei: {ids: [servfail-refused-hosts]}
+
+- id: dangling-name
+  says: a name points at a service nobody holds, and another may claim it
+  heading: wrong
+  nuclei: {classes: ["*/takeovers"], tags: [takeover]}
+
+- id: listing
+  says: a directory or a store lists what it holds
+  heading: wrong
+  nuclei: {tags: [listing, directory-listing], ids: ["*-listing", "*dirlisting*"]}
+  facts: ["reply:listing"]
+  reply:
+    # Apache, nginx, lighttpd, Python: the title, the same heading and the list under it
+    - '<title>(Index of|Directory listing for) /[^<]{0,1000}</title>[\s\S]{0,4000}?<h[12][^>]{0,60}>\1 /[^<]{0,1000}</h[12]>\s{0,100}(?:<hr>\s{0,100}|<div class="list">\s{0,100})?<(?:pre|ul|table)\b[^>]{0,200}>[\s\S]{0,1500}?<a href='
+    # Tomcat
+    - '<title>Directory Listing For [^<]{1,1000}</title>[\s\S]{0,4000}?<h1>Directory Listing For [\s\S]{1,2000}?</h1>\s{0,100}<hr[^>]{0,60}>\s{0,100}<table\b'
+    # Jetty
+    - '(?i)<title>Directory: /[^<]{0,1000}</title>[\s\S]{0,1000}?<h1[^>]{0,60}>Directory: /[^<]{0,1000}</h1>\s{0,100}<table\b'
+    # IIS: the heading, then the link to the parent or a dated row
+    - '(?i)<h1>[^<]{1,300} - /[^<]{0,1000}</h1><hr>\s{0,100}<pre>\s{0,100}(?:<a href="/[^"]{0,1000}">\[[^\]<]{1,60}\]</a>\s{0,100}<br>|[^<]{0,40}\d{1,2}:\d{2}[^<]{0,60}(?:&lt;dir&gt;\s{0,100})?<a href=)'
+    # Express (serve-index)
+    - '</h1>\s{0,100}<ul id="files" class="view-(?:tiles|details)">'
+    # Caddy
+    - '<a href="(?:\./)?\?sort=namedirfirst&(?:amp;)?order=(?:asc|desc)'
+    # Go: the whole reply is the list
+    - '\A(?:<!doctype html>\n<meta name="viewport"[^>]{0,100}>\n)?<pre>\n<a href="[^"\n]{1,1000}">[^<\n]{1,1000}</a>\n(?:<a href=|</pre>)'
+    # an object store
+    - '\A\ufeff?(?:<\?xml[^>]{0,100}\?>\s{0,100})?<(?:ListBucketResult|EnumerationResults)[ >]'
+
+- id: writable-share
+  says: anyone may write to one of its shares without a login
+  heading: wrong
+  facts: ["smb-shares:*=write "]
+
+- id: readable-share
+  says: anyone may read one of its shares without a login
+  heading: wrong
+  facts: ["smb-shares:*=read "]
+
+- id: readable-directory
+  says: its directory service lists entries to anyone without a login
+  heading: wrong
+  facts: ["directory:*=read, "]
+
+- id: error-text
+  says: an error page shows a stack trace, a path or other inner text
+  heading: wrong
+  nuclei:
+    tags: [error, errorpage, fpd, stacktrace, traceback]
+    ids: ["*stack-trace*", "*stacktrace*", "*-error", "*-errors", "*-error-page", "*-error-log*", "*-exception",
+          "*-exception-page", "*-path-disclosure"]
+  facts: ["reply:error-text"]
+  reply:
+    # Java, .NET: two frames, `at name.method(...)`, each on its line
+    - '(?:\b|\\t)at (?=[^\s(]{0,400}\.)[^\s()]{1,400}\([^()\r\n]{0,500}\)(?: in [^\r\n]{1,300}:line \d{1,9}| ~?\[[^\]\r\n]{0,200}\])?[ \t]{0,100}(?:[\r\n]|\\[rn]|<br ?/?>)(?:\s|\\[rnt]|<br ?/?>|&nbsp;){0,100}at (?=[^\s(]{0,400}\.)[^\s()]{1,400}\('
+    # ASP.NET's page: two frames that end with an offset or a line
+    - '\([^()\r\n]{0,300}\)(?: \+\d{1,9}| in [^\r\n]{1,300}:\d{1,9})\r?\n {3}[^\s()]{1,400}\([^()\r\n]{0,300}\)(?: \+\d{1,9}| in [^\r\n]{1,300}:\d{1,9})'
+    # Node: two frames, each a script with its line and column
+    - '(?:\b|\\t)at (?:[^()\r\n]{1,200} \()?[^()\r\n]{0,300}(?:\.[cm]?[jt]sx?|node:[\w/]{1,100}):\d{1,9}:\d{1,9}\)?[ \t]{0,100}(?:[\r\n]|\\[rn]|<br ?/?>)(?:\s|\\[rnt]|<br ?/?>|&nbsp;){0,100}at (?:[^()\r\n]{1,200} \()?[^()\r\n]{0,300}(?:\.[cm]?[jt]sx?|node:[\w/]{1,100}):\d{1,9}:\d{1,9}'
+    # Python: the heading and the frame under it
+    - 'Traceback \(most recent call last\):[ \t]{0,100}(?:[\r\n]|\\[rn]|<br ?/?>)(?:\s|\\[rnt]|<br ?/?>|&nbsp;){0,100}File (?:\\?"|&quot;|&#34;)[^\r\n]{1,400}?, line \d{1,9}'
+    # PHP: frames #0 and #1
+    - '#0 (?:[^\r\n(]{1,400}\(\d{1,9}\)(?: : [^\r\n:]{1,80})?|\[internal function\]): [^\r\n]{1,500}?(?:[\r\n]|\\[rn]|<br ?/?>)(?:\s|\\[rnt]|<br ?/?>|&nbsp;){0,100}#1 (?:\{main\}|(?:[^\r\n(]{1,400}\(\d{1,9}\)(?: : [^\r\n:]{1,80})?|\[internal function\]): )'
+    # PHP: an error as `display_errors` prints it, with the file's path
+    - '<b>[A-Z][a-z]{1,20}(?: [a-z]{1,20}){0,2}</b>:  (?:[^<]|<(?!b>)){1,4000} in <b>[^<]{1,400}</b> on line <b>\d{1,9}</b>'
+    # PHP: two frames of a trace in JSON
+    - '"file":\s{0,100}"[^"\r\n]{1,400}\.php",\s{0,100}"line":\s{0,100}\d{1,9},\s{0,100}"function":\s{0,100}"[^{}]{1,600}\},\s{0,100}\{\s{0,100}"(?:file|function)":\s{0,100}"'
+    # Ruby: two frames
+    - '\.(?:rb|erb|haml|slim|ru|rake):\d{1,9}:in [^\r\n]{1,300}?(?:[\r\n]|\\[rn]|<br ?/?>)(?:\s|\\[rnt]|<br ?/?>|&nbsp;){0,100}(?!\s|&nbsp;)[^\r\n]{1,300}?\.(?:rb|erb|haml|slim|ru|rake):\d{1,9}:in '
+    # Go: a goroutine, its call and the file under it
+    - 'goroutine \d{1,9} \[[^\]\r\n]{1,60}\]:[ \t]{0,100}(?:[\r\n]|\\[rn]|<br ?/?>)(?:\s|\\[rnt]|<br ?/?>|&nbsp;){0,100}(?!\s|&nbsp;)[^\r\n]{1,500}?(?:[\r\n]|\\[rn]|<br ?/?>)(?:\s|\\[rnt]|<br ?/?>|&nbsp;){0,100}(?!\s|&nbsp;)[^\s:]{0,2}:?[^\r\n:]{1,400}\.go:\d{1,9}'
+
+- id: metrics
+  says: a service's measurements are open to anyone
+  heading: wrong
+  nuclei: {ids: ["*-metrics"]}
+
+- id: debug
+  says: a debug page or the output of a debug mode is served
+  heading: wrong
+  nuclei:
+    tags: [debug, phpinfo, pprof]
+    ids: ["*phpinfo*", "*-debug", "*-debug-*", "*debugger*", "*-debugbar*", "*-profiler*"]
+  facts: ["reply:debug"]
+  reply:
+    # Werkzeug
+    - '<script[^>]{0,60}>\s{0,100}var CONSOLE_MODE = \w{1,40},\s{0,100}EVALEX = \w{1,40},'
+    # Django
+    - '<\w{1,40} id="explanation">\s{0,100}<p>[^<]{0,300}<code>DEBUG = True</code>'
+    # PHP: two rows of phpinfo()
+    - '<tr><td class="e">[^<]{1,200}</td><td class="v">(?:[^<]|<(?!/td>)){0,4000}</td></tr>\s{0,100}<tr><td class="e">'
+    # Laravel (Ignition, Whoops)
+    - '<script>\s{0,100}window\.ignite\(window\.data\)|<script>\s{0,100}window\.data = \{"report":|<div class="Whoops container">'
+    # Symfony: the exception page, the toolbar
+    - '<div class="exception-message-wrapper">\s{0,100}<div class="container">|<div id="sfwdt[0-9a-f]{4,12}" class="sf-toolbar\b'
+    # Rails
+    - '<div id="(?:Application|Framework|Full)-Trace(?:-\d{1,9})?"'
+    # ASP.NET Core
+    - '</h1>\s{0,100}<div class="titleerror">'
+    # Go: the index of net/http/pprof
+    - '<title>/debug/pprof/</title>'
+
+- id: missing-headers
+  says: a security header or a cookie's flag is missing or weak
+  heading: posture
+  nuclei:
+    ids: ["*-missing-security-headers", "cookies-without-*", "missing-cookie-*", "weak-csp-*", "csp-script-src-*",
+          "weak-hsts-*", "expect-ct-*", "deprecated-feature-policy", "*-deprecated-header"]
+  facts: ["testssl:* HSTS"]
+
+- id: weak-tls
+  says: its TLS service takes an old protocol or a weak cipher, or its certificate does not hold
+  heading: posture
+  nuclei:
+    tags: [self-signed, mismatched, revoked, untrusted]
+    ids: ["expired-ssl", "*-cipher-suite*", "deprecated-tls", "*-compromised-ca"]
+  facts: ["testssl:", "tls:*=*, self-signed", "tls:*=*, expired", "tls:*=*, mismatched", "tls:*=*version ssl",
+          "tls:*=*version tls10", "tls:*=*version tls11"]
+
+- id: weak-ssh
+  says: its SSH service offers an algorithm that is no longer safe
+  heading: posture
+  facts: ["ssh-audit:*=*, fail [1-9]"]
+
+- id: known-flaw
+  says: a known flaw with no published number matched
+  heading: wrong
+  nuclei: {classes: ["*/vulnerabilities"]}
+
+- id: no-tenant
+  says: the domain has no tenant of its own at the identity provider that was asked
+  heading: seen
+  facts: ["tenant:microsoft=none"]
+
+- id: tenant
+  says: the domain has a tenant at an identity provider
+  heading: seen
+  nuclei: {ids: [azure-domain-tenant]}
+  facts: ["tenant:microsoft="]
+
+# What makes mail forgeable is told in phishing-methodology/references/email-authentication.md, section 6. The value of an
+# internal domain opens with `internal`, and no row but the next holds it
+- id: forgeable-mail
+  says: anyone can send mail in its name, and its published records ask nobody to refuse it
+  heading: wrong
+  facts: ["mail:dmarc=no record", "mail:dmarc=more than one record", "mail:dmarc=unreadable record", "mail:dmarc=none",
+          "mail:dmarc=testing, quarantine", "mail:spf=+all"]
+
+- id: mail-records
+  says: what its records say of mail sent in its name
+  heading: seen
+  facts: ["mail:"]
+
+- id: misconfiguration
+  says: a service shows or allows more than it should
+  heading: wrong
+  nuclei: {classes: ["*/misconfiguration", "*/misconfig"]}
+
+# Below `misconfiguration`, some of whose templates have the tag too, and above `exposed-file`, whose class holds the
+# template named here: an OpenID discovery document is public by design
+- id: panel
+  says: the login or administration page of a product answers
+  heading: seen
+  nuclei: {classes: ["*/exposed-panels"], tags: [panel], ids: [keycloak-openid-config]}
+
+- id: exposed-file
+  says: a file, a configuration or data that is not meant for the public is served
+  heading: wrong
+  nuclei: {classes: ["*/exposures"]}
+
+- id: certificate
+  says: its TLS service answered with a certificate
+  heading: seen
+  nuclei: {classes: [ssl]}
+  facts: ["tls:"]
+
+- id: technology
+  says: a product or a service was recognised
+  heading: seen
+  nuclei: {classes: ["*/technologies", "*/detection"], tags: [tech]}
+  facts: ["ssh-audit:"]
+
+- id: archived-exposure
+  says: a web archive names an address with a file, a token, an API description or an administration page
+  heading: seen
+  facts: ["http*=archived sensitive-extension", "http*=archived token-in-query", "http*=archived api-doc",
+          "http*=archived admin-debug"]
+
+- id: archived-address
+  says: a web archive names an address of the host
+  heading: seen
+  facts: ["http*=archived "]

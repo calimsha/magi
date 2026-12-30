@@ -1,0 +1,44 @@
+names: [qemu-img]
+options: &options
+  "-B": &backing {kind: host, forms: [field], fields: {nbd: [1]}}
+  "-F": &value {kind: setting}
+  "-O": *value
+  "-S": *value
+  "-T": *value
+  "-b": *backing
+  "-f": *value
+  "-l": *value
+  "-m": *value
+  "-o": *value
+  "-r": *value
+  "-t": *value
+  "--object": *value
+# an image: a file, or one a server serves (`nbd://host/x`, `nbd:host:port`)
+operands:
+  - &file {kind: file, role: data, repeat: true, matches: {re: '(?!nbd:|[a-z][a-z0-9+.-]*://).*', ignorecase: true, dotall: true}}
+  - &served {kind: url, forms: [field], fields: {nbd: [1]}, matches: {re: '(?:nbd:|[a-z][a-z0-9+.-]*://).*', ignorecase: true, dotall: true}}
+  - *file
+  - *served
+  - *file
+  - *served
+variants:
+  - names: [convert]
+    options: *options
+    operands:
+      - {kind: file, role: data, repeat: true}
+      - &written {kind: file, role: written, forms: [remote]}
+  - names: [create]
+    options: *options
+    operands:
+      - *written
+examples:
+  - line: "qemu-img info nbd://evilbox/x"
+    contacts: [evilbox]
+  - line: "qemu-img compare a.raw nbd:evilbox:10809"
+    contacts: [evilbox]
+  - line: "qemu-img convert -f raw -O qcow2 iscsi://evilbox/iqn/0 out.qcow2"
+    contacts: [evilbox]
+    files: {written: [out.qcow2]}
+  - line: "qemu-img create -f qcow2 disk.qcow2 10G"
+    contacts: []
+    files: {written: [disk.qcow2]}

@@ -1,0 +1,67 @@
+names: [unshare]
+options:
+  "--boottime": {kind: setting}
+  "--load-interp": {kind: setting}
+  "--map-group": {kind: setting}
+  "--map-groups": {kind: setting}
+  "--map-user": {kind: setting}
+  "--map-users": {kind: setting}
+  "--monotonic": {kind: setting}
+  "--propagation": {kind: setting}
+  "--root": {kind: setting}
+  "--setgid": {kind: setting}
+  "--setgroups": {kind: setting}
+  "--setuid": {kind: setting}
+  "--wd": {kind: setting}
+  "-G": {kind: setting}
+  "-R": {kind: setting}
+  "-S": {kind: setting}
+  "-l": {kind: setting}
+  "-w": {kind: setting}
+  "--cgroup": null
+  "--fork": null
+  "--ipc": null
+  "--keep-caps": null
+  "--kill-child": null
+  "--map-auto": null
+  "--map-current-user": null
+  "--map-root-user": null
+  "--mount": null
+  "--mount-proc": null
+  "--net": null
+  "--pid": null
+  "--time": null
+  "--user": null
+  "--uts": null
+  "-C": null
+  "-T": null
+  "-c": null
+  "-f": null
+  "-i": null
+  "-m": null
+  "-n": null
+  "-p": null
+  "-r": null
+  "-u": null
+  "-U": null
+operands:
+  - {kind: argv, where: here}
+classes:
+  - shell-changer
+  - {class: elsewhere, when: {given: ["--root", "--wd", "-R", "-w"]}}
+examples:
+  - line: "unshare --root=/mnt rm -rf /workspace/x/y"
+    runs: [unshare, rm]
+    classes: [shell-changer, deleter, elsewhere]
+  - line: "unshare"
+    contacts: []
+    files: {}
+    runs: [unshare]
+  - line: "unshare --map-user 1000 --boottime 5 -n nc -zv dbhost 80"
+    contacts: [dbhost]
+    files: {}
+    runs: [unshare, nc]
+  - line: "unshare -rn"
+    contacts: []
+    files: {}
+    runs: [unshare]

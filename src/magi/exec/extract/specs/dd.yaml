@@ -1,0 +1,16 @@
+names: [dd]
+syntax: keyvalue
+options:
+  of: {kind: file, role: written}
+examples:
+  - line: "dd if=a of=evil.io"
+    contacts: []
+    mentions: [evil.io]
+  - line: "cat a > b; dd if=c of=d"
+    contacts: []
+    files: {written: [b, d]}
+    runs: [cat, dd]
+  - line: "cat a > b; dd if=c of=d; tar -cf e.tar f"
+    contacts: []
+    files: {written: [b, d]}
+    runs: [cat, dd, tar]

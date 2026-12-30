@@ -1,0 +1,21 @@
+# The lab's own steps of a box: what a complete recon must hold before it counts.
+# A declaration is opened on a row by the coordinator; `skills/checklists.py` is the model.
+- id: tcp-all
+  title: Every TCP port of the host scanned
+  phase: recon
+  per: row
+  closes: {fact: tcp-scan, shape: one-of, values: [all, partial]}
+  run: host-ports-all
+  do: Scan all 65535 TCP ports and answer `all`, or `partial` when part of the range was left unscanned, with the scan's output as evidence.
+  ref: boot-to-root
+  needs: [tool:nmap]
+
+- id: udp-top
+  title: The top UDP ports of the host scanned
+  phase: recon
+  per: row
+  closes: {fact: udp-open, shape: names}
+  run: host-udp
+  do: Scan the top UDP ports with version probes and answer the open ones as `<port>/udp`, never an `open|filtered` one, the empty list when none answered, with the scan's output as evidence.
+  ref: boot-to-root
+  needs: [tool:nmap]

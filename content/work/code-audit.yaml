@@ -1,0 +1,38 @@
+# A kind of work: what an engagement is for and how its work is cut, read by code. Prose lives in brief.md / rules.
+description: Whitebox source audit of a pinned tree; dynamic verification against
+  local instances only.
+coverage_unit: component
+tracks: true                 # audit surfaces per repo after its scout (one surface each, proposed by the planner)
+contact: local               # only repositories and local instances are targets
+goals:                       # each recorded while the ledger has no goal of its kind (GLOSSARY: Goal)
+- kind: coverage
+  text: "every component of the code audited, or set aside by the operator"
+scope_kinds:
+- repo
+- local_instance
+dead_end_claims: every       # every dead end is one session's word until a dead end of a fresh one confirms it
+ship_evidence: true          # close-out promotes the evidence/ files analysis.md cites, and under attachments/ those report.md cites as attachments/<path>
+scout_toolchains: true       # the toolchains of the languages a repository's map names are asked for while a stage of it is to come
+finding_sections:            # the headings every finding draft fills (record_finding refuses one missing or empty)
+- Summary
+- Path
+- Auth state
+- Preconditions
+- Impact
+- Fidelity
+- Evidence
+deliverables:                # besides analysis.md (GLOSSARY: Deliverable set); a view is rendered from the ledger (GLOSSARY: View)
+- file: report.md
+  template: report-code-audit.md
+  audience: client           # the client reads it as written: refused when it holds an internal name
+- file: ledger.md            # the internal ledger document: the key from the report's numbering to the ledger
+  view: ledger
+max_tool_result_chars: 24000          # source files are read whole-page: bigger slices than the default budget
+max_result_chars_cap: 48000          # per-call max_chars clamp: whole-file reads of large generated sources
+tools:                       # manifest ids (content/tools.yaml) Pod up installs before it creates the pod
+- toolchain-c
+- toolchain-python
+- cloc
+- codeql
+- pip-audit
+- trivy

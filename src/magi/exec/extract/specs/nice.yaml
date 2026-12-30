@@ -1,0 +1,12 @@
+names: [nice]
+syntax: gnu
+options:
+  "--adjustment": {kind: setting}
+  "-n": {kind: setting}
+operands:
+  - {kind: argv, where: here}
+examples:
+  - line: "nice -n 5 nc -zv dbhost 80"
+    contacts: [dbhost]
+    files: {}
+    runs: [nice, nc]

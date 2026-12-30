@@ -1,0 +1,180 @@
+"""The planner's thread as the Planner tab reads it (`GET …/threads/planner`, `…/planner/<id>`): its newest lines
+and those before them, what one line holds of a command, a turn and a decided ask with its repeats, what stands
+whole while the operator or a writer has it open, and when an unchanged thread is answered `304`."""
+import threading
+
+import pytest
+from fixtures.heartbeat import held_turn
+from fixtures.planner_thread import SI
+from fixtures.web import ENG, HOSTILE_MARKUP, in_shadow, saved_anew, seeded_client, stream_events
+
+from magi.config.paths import harness_path
+from magi.engagement import threads as TH
+
+THREAD = f"{ENG}/threads/{TH.PLANNER}"
+STEP = "write marker"
+COVERS = [{"label": "Covers", "value": "a write on 10.0.0.5 that names no path, for good"}]
+
+
+@pytest.fixture
+def web(tmp_path):
+    """(the signed-in client, the engagement directory) of `seed_engagement`'s lab."""
+    c, _root, d = seeded_client(tmp_path, browser=True)
+    with c:
+        yield c, d
+
+
+def _read(c, **q) -> dict:
+    return c.get(THREAD, params=q).json()
+
+
+def _ask(d, seq: int, step: str = STEP, *, decided: str = "") -> dict:
+    """The posting of a gate opened at `seq`, with its two cards, settled as `decided`."""
+    cards = [TH.opened({"slug": slug, "args": {"target": SI, "step": step}, "level": "none"}) for slug in ("approve", "deny")]
+    rec = TH.post(d, "gate", step, seq=seq, target=SI, kind="state-change", ask=None, covers=COVERS, options=None, proposals=cards)
+    if decided:
+        TH.settle_posting(d, seq, decided)
+    return rec
+
+
+def _turn(d, text: str = "Read and noted.", **fields) -> dict:
+    return TH.post(d, "planner", text, **{"state": "done", "cause": "gate", "read": [], "directives": [], **fields})
+
+
+def test_the_thread_opens_at_its_newest_thirty_lines_and_goes_back_from_a_line_without_losing_what_is_on_show(web):
+    c, d = web
+    ids = [TH.post(d, "operator", f"message {i}")["id"] for i in range(70)]
+    first = _read(c)
+    assert [m["id"] for m in first["messages"]] == ids[40:] and (first["earlier"], first["earlier_open"]) == (40, 0)
+    back = _read(c, before=ids[40], limit=30)
+    assert [m["id"] for m in back["messages"]] == ids[10:] and back["earlier"] == 10
+    later = TH.post(d, "operator", "one more")["id"]
+    assert [m["id"] for m in _read(c, before=ids[10])["messages"]] == [*ids[10:], later]
+    assert [m["id"] for m in _read(c, before="deadbeef")["messages"]] == [*ids[41:], later]     # the file was made anew
+    assert c.get(THREAD, params={"before": ids[40], "limit": -5}).status_code == 422
+
+
+def test_a_command_is_one_line_with_its_result_and_a_picture_rewritten_is_said_of_its_turn(web):
+    c, d = web
+    ran, _result = TH.record_command(d, "/hold 10.0.0.5", "10.0.0.5 is no target\nof this run", ok=False)
+    turn = _turn(d, "## Where it stands\n\n**The API** answers without a session; it is next, and more follows.", picture=True,
+                 read=["#1 gate: a", "#2 gate: b"], directives=[{"line": "queue 10.0.0.5"}, {"line": "refused stage", "name": "stage", "refused": True},
+                             {"line": "shadow rank F-1", "name": "rank", "trial": True}],
+                 proposals=[{**TH.opened({"slug": "hold", "args": {"target": SI}}), "state": "dismissed"}])
+    TH.post(d, "change", "The planner rewrote its picture (#9)", seq=9, change="picture")
+    order = TH.post(d, "change", "Standing order O-1 recorded: no scan at night", seq=10, change="order")
+    command, planner, change = _read(c)["messages"]
+    assert (command["id"], command["name"], command["ok"], command["result"]) == (
+        ran["id"], "/hold 10.0.0.5", False, "10.0.0.5 is no target of this run")
+    assert (planner["name"], planner["reads"], planner["directs"], planner["aside"], planner["picture"], planner["cards"]) == (
+        "The API answers without a session", 2, 1, 2, True, {"dismissed": 1})
+    assert "html" not in planner and (change["id"], change["change"]) == (order["id"], "order")
+    whole = c.get(f"{THREAD}/{ran['id']}").json()["messages"]
+    assert [(m["role"], m["text"]) for m in whole] == [("command", "/hold 10.0.0.5"), ("result", "10.0.0.5 is no target\nof this run")]
+    [turned] = c.get(f"{THREAD}/{turn['id']}").json()["messages"]
+    assert "<strong>The API</strong>" in turned["html"] and [x["line"] for x in turned["directives"]] == [
+        "queue 10.0.0.5", "refused stage", "shadow rank F-1"]
+
+
+def test_what_a_planner_on_trial_would_have_directed_reads_by_name_and_is_left_out_where_the_planner_directs(web):
+    c, d = web
+    held = {"line": "shadow steer {…", "name": "steer", "trial": True, "args": {
+        "row": "10.0.0.5", "text": "try the API", "refs": [], "limits": [{"text": "no scan", "source": "O-1"}]}}
+    worded = {"line": "refused to nobody: shadow of a doubt"}                    # the ledger's words of one that took effect
+    turn = _turn(d, "", directives=[{"line": "O-2 recorded"}, held, {
+        "line": "shadow refused rank", "name": "rank", "refused": True, "trial": True}, worded])
+
+    def read() -> tuple[dict, list[dict]]:
+        return _read(c)["messages"][0], c.get(f"{THREAD}/{turn['id']}").json()["messages"][0]["directives"]
+    in_shadow(harness_path())
+    line, [took, steer, refused, also] = read()
+    assert (line["name"], line["directs"], line["aside"]) == ("O-2 recorded", 2, 2)
+    assert took == {"line": "O-2 recorded", "name": "", "refused": False, "trial": False, "says": []}
+    assert (steer["name"], steer["trial"], steer["line"]) == ("steer", True, held["line"]) and steer["says"] == [
+        {"name": "row", "value": "10.0.0.5"}, {"name": "text", "value": "try the API"},
+        {"name": "limits", "value": [{"text": "no scan", "source": "O-1"}]}]
+    assert (refused["name"], refused["refused"], also["name"], also["refused"]) == ("rank", True, "", False)
+    writing = _turn(d, "", state="pending", directives=[held, {"line": "O-3 recorded"}])
+
+    def streamed() -> list[str]:
+        """The directives of the turn being written, as its stream names them."""
+        with held_turn(d):
+            ended = threading.Timer(0.5, TH.update, (d, TH.PLANNER, writing["id"]), {"state": "done"})
+            ended.start()
+            return [x["name"] or x["line"] for kind, x in stream_events(c, f"{THREAD}/stream?m={writing['id']}") if kind == "directive"]
+    assert streamed() == ["steer", "O-3 recorded"]
+    with saved_anew(harness_path()) as doc:
+        doc["coordinator"]["planner_session"] = "direct"
+    line, directives = read()
+    assert (line["directs"], line["aside"], directives) == (2, 0, [took, also])
+    TH.update(d, TH.PLANNER, writing["id"], state="pending")
+    assert streamed() == ["O-3 recorded"]
+
+
+def test_decided_asks_of_one_step_are_one_line_and_a_pending_one_is_never_folded(web):
+    """Decided asks of one step fold into the last even with another step's ask between them; a pending one stands
+    whole."""
+    c, d = web
+    old = [_ask(d, 1, decided="denied"), _ask(d, 2, decided="closed")]
+    other = _ask(d, 3, "delete marker", decided="approved")
+    last = _ask(d, 4, decided="asked again")
+    pending = _ask(d, 5)
+    lines = _read(c)["messages"]
+    assert [(m["id"], m["whole"], [(r["id"], r["decided"]) for r in m["repeats"]]) for m in lines] == [
+        (other["id"], False, []), (last["id"], False, [(old[1]["id"], "closed"), (old[0]["id"], "denied")]),
+        (pending["id"], True, [])]
+    assert "covers" not in lines[1] and lines[2]["covers"] == COVERS
+    assert [p["slug"] for p in lines[2]["proposals"]] == ["approve", "deny"] and lines[2]["text"] == STEP
+    [folded] = c.get(f"{THREAD}/{old[0]['id']}").json()["messages"]
+    assert (folded["decided"], folded["covers"]) == ("denied", COVERS)
+
+
+def test_a_turn_that_read_a_pending_ask_stands_whole_until_the_last_ask_it_read_is_decided(web):
+    """The asks name the turn that read them, which stands whole though it was posted before them."""
+    c, d = web
+    turn = _turn(d, "The marker proves the write; approve it.", gates=[1, 2])
+    first, second = _ask(d, 1), _ask(d, 2, "delete marker")
+    read, one, two = _read(c)["messages"]
+    assert (read["whole"], one["read_by"], two["read_by"]) == (True, [turn["id"]], [turn["id"]]) and "approve it" in read["html"]
+    TH.settle_posting(d, 1, "approved")
+    read, one, two = _read(c)["messages"]
+    assert (read["whole"], one["read_by"], two["read_by"]) == (True, [], [turn["id"]])
+    TH.settle_posting(d, 2, "denied")
+    assert [(m["id"], m["whole"]) for m in _read(c)["messages"]] == [(turn["id"], False), (first["id"], False), (second["id"], False)]
+
+
+def test_a_turn_with_an_open_card_or_in_flight_stands_whole_and_a_line_before_the_page_is_counted(web):
+    c, d = web
+    carded = _turn(d, "Hold it until the client answers.")
+    card = TH.add_proposal(d, TH.PLANNER, carded["id"], {"slug": "hold", "args": {"target": SI}, "why": "the client asked"}) or {}
+    asked = TH.post(d, "operator", HOSTILE_MARKUP)
+    assert [(m["whole"], m.get("waiting")) for m in _read(c)["messages"]] == [(True, None), (False, True)]
+    assert _read(c)["owed"] is True and _read(c)["messages"][1]["name"] == HOSTILE_MARKUP
+    TH.begin(d, "planner", "", left="gone", cause="said", said=[asked["id"]])
+    with held_turn(d):
+        TH.post(d, "operator", "and then?")
+        page, tag = _read(c), {"If-None-Match": c.get(THREAD).headers["ETag"]}
+    assert [(m["whole"], m.get("waiting")) for m in page["messages"]] == [(True, None), (False, False), (False, True), (True, None)]
+    assert page["messages"][0]["proposals"][0]["why"] == "the client asked" and page["messages"][3]["state"] == "pending"
+    assert (page["owed"], c.get(THREAD, headers=tag).json()["owed"]) == (False, True)      # the turn's writer is gone
+    for i in range(30):
+        TH.post(d, "operator", f"message {i}")
+    assert (_read(c)["earlier"], _read(c)["earlier_open"]) == (4, 1)
+    TH.dismiss(d, TH.PLANNER, card["id"])
+    assert _read(c)["earlier_open"] == 0
+
+
+def test_an_unchanged_thread_is_answered_304_but_while_a_cards_approval_runs(web):
+    """A card claimed by an approval that is gone is ended by the read that finds no approval holding the lock, which no
+    write of the thread announces: a read made while one ran holds no tag."""
+    c, d = web
+    turn = _turn(d)
+    card = TH.add_proposal(d, TH.PLANNER, turn["id"], {"slug": "hold", "args": {"target": SI}}) or {}
+    tag = {"If-None-Match": c.get(THREAD).headers["ETag"]}
+    assert c.get(THREAD, headers=tag).status_code == 304
+    with TH.approving(d):
+        TH.claim(d, TH.PLANNER, card["id"])
+        running = c.get(THREAD, headers=tag)
+    assert "ETag" not in running.headers and running.json()["messages"][0]["proposals"][0]["state"] == "running"
+    ended = c.get(THREAD)
+    assert ended.json()["messages"][0]["cards"] == {"refused": 1} and "ETag" in ended.headers

@@ -1,0 +1,19 @@
+names: [sccm-http-looter]
+# `-server` is the distribution point the packages are fetched from, `-urlsPath` a file of the URLs to fetch
+syntax: words
+options:
+  "-server": {kind: host, forms: [bare]}
+  "-urlsPath": {kind: file, role: list}
+  "-output": {kind: file, role: written}
+  "-useragent": {kind: text}
+operands:
+  - {kind: text, repeat: true}
+examples:
+  - line: "sccm-http-looter -server mecm01"
+    contacts: [mecm01]
+  - line: "sccm-http-looter -server mecm01 -urlsPath urls.txt -output evil.io -useragent evil.io"
+    contacts: [mecm01]
+    mentions: [evil.io]
+    files: {all: [urls.txt], written: [evil.io]}
+  - line: "sccm-http-looter 5.1.0 is installed"
+    contacts: []

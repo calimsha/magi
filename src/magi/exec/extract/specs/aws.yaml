@@ -1,0 +1,114 @@
+names: [aws]
+# `--endpoint-url` alone names another host than the provider's; a document it sends (a policy, a message, a payload) is
+# data, `ecs execute-command --command` a line its container runs. `configure` and `help` stay on this machine
+reaches:
+  - {hosts: [amazonaws.com], when: {none: ["--endpoint-url", "--help"], first: {re: "(?!(?:configure|help)$).+"}}}
+options:
+  <<: &global
+    "--ca-bundle": {kind: setting}
+    "--cli-binary-format": {kind: setting}
+    "--cli-connect-timeout": {kind: setting}
+    "--cli-error-format": {kind: setting}
+    "--cli-read-timeout": {kind: setting}
+    "--color": {kind: setting}
+    "--endpoint-url": {kind: url}
+    "--output": {kind: setting}
+    "--profile": {kind: setting}
+    "--region": {kind: setting}
+  "--command": {kind: line, where: remote, shell: sh}
+  "--query": {kind: text}
+  "--policy-document": {kind: text}
+  "--assume-role-policy-document": {kind: text}
+  "--description": {kind: sent}
+  "--message": {kind: sent}
+  "--message-body": {kind: sent}
+  "--payload": {kind: sent}
+operands:
+  - {kind: text, repeat: true}
+variants:
+  # the options of `s3` that take a value (awscli/customizations/s3/subcommands.py)
+  - names: [s3]
+    options:
+      <<: *global
+      "--acl": {kind: setting}
+      "--bucket-name-prefix": {kind: setting}
+      "--bucket-region": {kind: setting}
+      "--cache-control": {kind: setting}
+      "--case-conflict": {kind: setting}
+      "--checksum-algorithm": {kind: setting}
+      "--checksum-mode": {kind: setting}
+      "--content-disposition": {kind: setting}
+      "--content-encoding": {kind: setting}
+      "--content-language": {kind: setting}
+      "--content-type": {kind: setting}
+      "--copy-props": {kind: setting}
+      "--error-document": {kind: setting}
+      "--exclude": {kind: setting}
+      "--expected-size": {kind: setting}
+      "--expires": {kind: setting}
+      "--expires-in": {kind: setting}
+      "--grants": {kind: setting, repeat: true}
+      "--include": {kind: setting}
+      "--index-document": {kind: setting}
+      "--metadata": {kind: setting}
+      "--metadata-directive": {kind: setting}
+      "--page-size": {kind: setting}
+      "--progress-frequency": {kind: setting}
+      "--query": {kind: setting}
+      "--request-payer": {kind: setting, value: maybe}
+      "--source-region": {kind: setting}
+      "--sse": {kind: setting, value: maybe}
+      "--sse-c": {kind: setting, value: maybe}
+      "--sse-c-copy-source": {kind: setting, value: maybe}
+      "--sse-c-copy-source-key": {kind: setting}
+      "--sse-c-key": {kind: setting}
+      "--sse-kms-key-id": {kind: setting}
+      "--storage-class": {kind: setting}
+      "--website-redirect": {kind: setting}
+    # a command that copies names a source before what it writes to, `rm` and `rb` what they delete alone
+    operands:
+      - &copies {kind: text, matches: {re: "(?!(?:rm|rb)$).*", dotall: true}}
+      - *copies
+      - {kind: text, matches: {re: "rm|rb"}}
+      - {kind: path}
+    classes:
+      - {class: bulk, when: {given: ["--delete", "--force", "--recursive"]}}
+      - {class: deleter, when: {given: ["--delete", "--force"], none: ["--dryrun"]}}
+      # `rm`: none of the other commands of `aws s3`
+      - {class: deleter, when: {none: ["--dryrun"], every: {re: "(?!(?:cp|ls|mb|mv|presign|rb|sync|website)$).*", dotall: true}}}
+examples:
+  - line: "aws s3 ls --endpoint-url http://192.0.2.10:4566"
+    contacts: ["192.0.2.10"]
+    mentions: []
+  - line: "aws s3 ls s3://bucket-name --region eu-west-1"
+    contacts: [amazonaws.com]
+    mentions: []
+    files: {}
+    runs: [aws]
+  - line: "aws --profile p s3 rm --recursive s3://b/x --exclude '*.log' --endpoint-url http://192.0.2.10:4566"
+    contacts: ["192.0.2.10"]
+    mentions: []
+    classes: [bulk, deleter]
+  - line: "aws s3 sync --delete x s3://b/ --sse AES256"
+    contacts: [amazonaws.com]
+    classes: [bulk, deleter]
+  - line: "aws s3 cp --recursive x s3://b/"
+    contacts: [amazonaws.com]
+    files: {}
+    classes: [bulk]
+  - line: "aws s3 rm s3://b/one"
+    classes: [deleter]
+  - line: "aws s3 rb --force s3://b --dryrun"
+    classes: [bulk]
+  - line: "aws configure list"
+    contacts: []
+  - line: "aws --version"
+    contacts: []
+  - line: "aws iam update-assume-role-policy --query evil.io --policy-document evil.io --assume-role-policy-document evil.io --description evil.io --message evil.io --message-body evil.io --payload evil.io"
+    contacts: [amazonaws.com]
+    mentions: [evil.io]
+  - line: "aws ecs execute-command --cluster c --task t --interactive --command 'nc evilbox 80'"
+    contacts: [amazonaws.com, evilbox]
+    runs: [aws]
+  - line: "aws bedrock-runtime invoke-model out.json 1.5"
+    contacts: [amazonaws.com]
