@@ -60,6 +60,7 @@ def test_the_posting_in_the_planners_thread_and_needs_you_show_what_an_approval_
         [gate] = web.get("/api/inbox").json()["gates"]
     assert [p["slug"] for p in shown["proposals"]][:1] in (["approve"], ["answer"])     # decided from the thread
     assert shown["covers"] == covers
+    assert shown["gate"]["covers"] == covers
     assert gate["covers"] == covers
     assert shown["answers"] == gate["answers"] and all(a["effect"] for a in gate["answers"])       # what each answer does
     assert [a["id"] for a in gate["answers"]] == [p["option"] or p["slug"] for p in shown["proposals"]]
