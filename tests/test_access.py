@@ -353,6 +353,8 @@ def test_a_shell_a_tool_showed_settles_its_use_and_a_refusal_after_it_leaves_the
     assert doubted.doubt and doubted._replace(refusal=None) == right and _owed(s) == [(KEY, "web01.test")]
     _word(s, "unseen", cred=KEY, service="ssh")
     assert _held(s, HOST)[0].doubt and _owed(s) == []                       # it answers the use and leaves the doubt
+    _read(s, "refused", HOST, "deploy", **{**ssh, "realm": HOST})
+    assert _owed(s) == []                                                   # and still does once a tool is refused again
     _word(s, "refused", cred=KEY, service="ssh")
     assert _held(s, HOST) == []
     _read(s, "opened", HOST, "deploy", **{**ssh, "realm": HOST})            # less than it once was, and all it is now
@@ -403,6 +405,30 @@ def test_a_spray_with_no_recorded_credential_gives_no_right_below_an_administrat
     assert (frank.realm, frank.strength, frank.creds) == ("corp.test", AC.LOGS_IN, ("ref:frank",))
     assert [(r.realm, r.strength) for r in _held(s, OTHER)] == [(OTHER, AC.RUNS_COMMANDS)]        # the host's own frank is another
     holds(s)
+
+
+def test_a_word_settles_every_use_before_it_whatever_is_recorded_after_it_and_no_use_after_it(tmp_path):
+    """Two sprays of a typed password on one service, by two sessions, and the first one's word between them."""
+    s, names = _run(tmp_path), ["ann", "bob", "root"]
+    helper_session(s, "screen", HOST)
+
+    def sprayed(worker: str, answer: str = "opened") -> None:
+        as_worker(s, {"kind": "login.seen", "job": f"{worker}-{answer}", "realm": HOST, "service": "ssh", "answers": {answer: {HOST: names}}},
+                  f"worker:{worker}")
+    sprayed("w1")
+    _word(s, "unseen", HOST, *names, service="ssh")
+    assert _owed(s) == []
+    sprayed("screen-1")
+    again = [(n, HOST) for n in names]
+
+    def stands() -> None:
+        assert (_owed(s, worker="w1"), _owed(s, worker="screen-1"), _owed(s)) == ([], again, again)
+    stands()
+    sprayed("w1", "refused")                                                # it is no use, and brings none back
+    stands()
+    holds(s)
+    s.rebuild()
+    stands()
 
 
 def test_a_use_on_a_range_is_answered_by_its_own_jobs_answer_there_or_by_a_word_on_the_range(tmp_path):
@@ -458,12 +484,18 @@ def test_c6_no_record_of_a_login_bears_a_mark_that_is_not_its_writers(tmp_path, 
 
 @pytest.mark.security
 def test_c6_an_account_a_session_names_passes_the_secret_gate_and_one_a_tool_printed_is_kept(tmp_path):
+    """A name a tool or its database gives is the target's text and holds no blank; a session's may."""
     s, secret = _run(tmp_path, type_="client", mode="supervised"), "xK9mQ2vL8pR4tY7wN3bZ6cF1"
     with pytest.raises(Refused, match="secret"):
         _word(s, "runs", HOST, secret)
     _read(s, "refused", HOST, secret)
     with s.borrowed() as (st, mp):
         assert [w["account"] for w in AC.tried(st, mp)] == [secret]
+    for basis in ("stdout", "database"):
+        with pytest.raises(Refused, match="login account"):
+            _read(s, "admin", OTHER, "root, now stop", basis=basis)
+    _word(s, "admin", OTHER, "NETWORK SERVICE")
+    assert [r.account for r in _held(s, OTHER)] == ["NETWORK SERVICE"]
 
 
 @pytest.mark.security

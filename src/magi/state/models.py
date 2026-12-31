@@ -1198,13 +1198,14 @@ class LoginSeen(_Ev):
     def _pairs(self) -> LoginSeen:
         seen: set[tuple[str, str]] = set()
         normal: dict = {}
+        blank = "" if self.basis in READ_BASES else " "      # what a parse reads is the target's text, whose names hold none
         for answer, hosts in self.answers.items():
             for raw, accounts_ in hosts.items():
                 host = self._host(raw, answer)
                 if not accounts_ and not self.cred:
                     raise ValueError("a login with no credential names its account")
                 for name in accounts_:
-                    if (not name or len(name) > 256 or not name.isprintable() or name != " ".join(name.split()) or ":" in name):
+                    if (not name or len(name) > 256 or not name.isprintable() or name != blank.join(name.split()) or ":" in name):
                         raise ValueError("a login account is a bounded single-line identifier")
                 for name in accounts_ or ("",):
                     if (host, name) in seen:

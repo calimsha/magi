@@ -111,17 +111,19 @@ def test_a_refusal_of_a_login_that_worked_is_the_sessions_to_confirm_by_the_entr
 
 
 def test_accounts_a_tool_showed_logging_in_with_no_recorded_credential_are_owed_by_the_role_that_can_record_it(tmp_path, monkeypatch):
-    """One credential and one entry answer for all of them. A scout's are listed and hold nothing, and so is an account no
-    entry can name."""
+    """One credential and one entry answer for all of them. A scout's are listed and hold nothing, and so is an account that no
+    entry can name, nor a fact where it administers the host: a client's secret gate would refuse either."""
     names = [f"user{n}" for n in range(30)]
     sprayed = [f"SMB {ROW} 445 FS01 [+] CORP\\{n}:Spring2026 " for n in names]
-    unnamed = f"SSH {ROW} 22 {ROW} [+] c7a03c565c68c6fac5f8913fab576ebd:x  Linux"
+    unnamed = [f"SSH {ROW} 22 {ROW} [+] {who}:x {mark} Linux" for who, mark in (
+        ("c7a03c565c68c6fac5f8913fab576ebd", ""), ("9f86d081884c7d659a2feaa0c55ad015", "(Pwn3d!)"), ("ops@shop", "(Pwn3d!)"))]
     for role in ("scout", "handler"):
-        w = Worker(tmp_path / role, monkeypatch, role)
-        _prints(w, *sprayed, unnamed)
+        w = Worker(tmp_path / role, monkeypatch, role, type_="client", mode="supervised")
+        _prints(w, *sprayed, *unnamed)
         w.call("exec", command=f"nxc smb {ROW} -u users.txt -p Spring2026")
         listed = viewed(w.st, "spawn-brief", ROW).split("used here with no outcome on record")[1]
         assert on_a_line(listed, "- no cred, accounts", "account withheld", "corp\\user0", "more")
+        assert on_a_line(viewed(w.st, "spawn-brief", ROW), "owe no foothold check", "account withheld", "ops@shop")
         said = w.call("handback", summary="done")
         if role == "scout":
             assert said.startswith("hand-back recorded")
