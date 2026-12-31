@@ -156,17 +156,17 @@ def _rules(r: Report, facts: Facts) -> list[str]:
     if (told := r.rules) is None:
         return []
     out = ["## Rules of engagement", "",
-           ("This section is written by the program from its records, and by no model. It says of each rule what MAGI enforced, what it "
-            "counted or that the rule was given in words alone."), ""]
+           ("This section is written by the testing system from its records, and by no model. It says of each rule what was enforced, what "
+            "was counted or that the rule was given in words alone."), ""]
     if told.before:
-        out += [(f"Until {told.before} the work ran under an earlier version of MAGI, which recorded less. What follows holds for the time "
-                 "since: of the time before, the numbers can be too low and a rule may have been given in words alone."), ""]
-    for head, rules in (("Enforced by MAGI", told.enforced), ("Counted by MAGI", told.counted)):
+        out += [(f"Until {told.before} the work ran under an earlier version of the testing system, which recorded less. What follows "
+                 "holds for the time since: of the time before, the numbers can be too low and a rule may have been given in words alone."), ""]
+    for head, rules in (("Enforced by the testing system", told.enforced), ("Counted by the testing system", told.counted)):
         out += [f"### {head}", "", *(x for rule in rules for x in (
             f"**{rule.name}.** " + "".join(f"The rule: {'; '.join(_printed(facts, rule.items)).rstrip('.')}. " if rule.items else "") + rule.said, ""))] if rules else []
     return out + ([] if not told.words else [
         "### Given in words alone", "",
-        "These rules were given to the working sessions as instructions, as they are written here. MAGI holds no record of what became of them.",
+        "These rules were given to the working sessions as instructions, as they are written here. No record shows what became of them.",
         "", *(f"- {x}" for x in _printed(facts, told.words)), ""])
 
 

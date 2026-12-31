@@ -508,8 +508,9 @@ key of a credential of the engagement is not written, and the answer names the c
 answer names the credentials it could not compare the cut with: read the cut for those.
 
 The report has a section on the rules of engagement, which MAGI writes from its records. It says what was refused, asked
-and counted under each rule, and lists the rules that were given in words alone. It never says that a rule was kept, so do
-not read it as a statement that all were. Read it before the report goes out: it quotes your brief. A code audit's report,
+and counted under each rule, and lists the bans of `roe.prohibited` as given in words alone. Standing orders are not in it.
+It never says that a rule was kept, so do not read it as a statement that all were. Read it before the report goes out: it
+quotes your bans, and the sentences you gave with the steps always refused, as they are written. A code audit's report,
 an OSINT dossier, a flag hunt's write-up and a bug bounty's reports are written by a session and have no such section;
 `magi report render` gives it for them too, in `renders/report.md`.
 
