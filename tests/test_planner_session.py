@@ -1,6 +1,7 @@
 """The planner's session (`coordinator.turns`): what wakes it, the switch, resuming across a lost session or a
 restart, and the bound of a digest."""
 import asyncio
+import re
 from typing import Any
 
 import pytest
@@ -27,12 +28,15 @@ from fixtures.engyaml import amend_engagement
 from fixtures.ledger_seed import (
     REPO,
     as_worker,
+    attempt,
     cut,
     deadend,
+    each_line,
     finding_event,
     host_lead,
     lead_rows,
     on_a_line,
+    ret,
     seed,
     spawn,
 )
@@ -43,6 +47,8 @@ from magi.coordinator import turns as TU
 from magi.coordinator.planner import LlmPlanner
 from magi.engagement.layout import turn_lock_path
 from magi.state import EventStore
+from magi.state import receipts as RC
+from magi.state import requests as RQ
 from magi.state import wakes as W
 from magi.state.views import viewed
 
@@ -64,6 +70,98 @@ def test_a_session_that_cannot_be_resumed_is_followed_by_a_fresh_one_on_its_bind
     assert (_turns(st)[-1]["answered"], _turns(st)[-1]["session_id"]) == (True, "sess-2")
     assert [got.startswith("ENG ") for got in seen] == [True, True]
     assert (_turns(st)[-1]["tool_calls"], _turns(st)[-1]["tool_refusals"]) == (1, 0)
+
+
+def _part(prompt: str, head: str) -> str:
+    """The body of the part of `prompt` whose heading starts with `head`, "" when it has none."""
+    return next((x.partition("\n")[2] for x in f"\n\n{prompt}".split("\n\n## ") if x.startswith(head)), "")
+
+
+def test_every_prompt_opens_with_the_slots_the_rows_the_gates_and_who_starts_next_and_a_fresh_one_repeats_none(
+        seeded):
+    """The order is that of the `next` lens, the planner's queue in it. A resumed session is given the handlers and the
+    gates, which a fresh one reads in its snapshot. What the digest leaves out is counted by kind, the planner's own not."""
+    d, st = seeded
+    waits = [f"10.0.0.{n}" for n in range(7, 14)]
+    seed(st, *waits)
+    spawn(st, SI, worker_id="worker:w1", stage="unwritten")
+    st.apply({"kind": "gate.open", "scope_item": OTHER, "gate_kind": "state-change", "next_step": "place an order"})
+    rt = _direct(ScriptedRt(), "queue")
+    _turn(rt, d, st)
+    st.apply({"kind": "coverage.queue", "rows": waits[:4:-1], "reason": "they share a login", "spawns": 9}, actor="planner")
+    for n in range(3):
+        attempt(st, SI, f"the search field takes a quote, form {n}", "failed")
+    st.apply({"kind": "gate.open", "scope_item": SI, "gate_kind": "state-change", "next_step": "write marker"})
+    st.apply({"kind": "order.add", "text": "leave the shop alone"}, actor="planner")
+    listed = re.findall(r"^\d+ \[.*?\] +(\S+)", viewed(st, "next"), re.MULTILINE)
+    _turn(rt, d, st)
+    fresh, resumed = (_part(text, "THE RUN NOW") for text in rt.texts)
+    assert listed[:2] == waits[:4:-1]
+    assert re.findall(r"^  \d+ \[.*?\] +(\S+)", resumed, re.MULTILINE) == listed[:5]
+    assert on_a_line(resumed, "handlers active=1/") and on_a_line(resumed, "COVERAGE 9:", "1 in progress")
+    assert re.search(rf"^  RUN  {SI} .* stage \d+s$", resumed, re.MULTILINE)
+    assert each_line([x for x in resumed.splitlines() if "await" in x], (OTHER, "[state-change]"), (SI, "[state-change]"))
+    assert "place an order" not in resumed
+    assert on_a_line(resumed, "3 attempt;", "ledger_events") and "order.add" not in resumed
+    assert "handlers active=1/" in fresh and "RUN " not in fresh and "await" not in fresh
+    assert "place an order" in _part(rt.texts[0], "SNAPSHOT") and "handler=active" in _part(rt.texts[0], "SNAPSHOT")
+    assert rt.texts[1].startswith("## THE RUN NOW")
+
+
+def test_the_digest_line_of_a_hand_back_opens_its_summary(seeded):
+    """Its first 400 characters, on that line."""
+    d, st = seeded
+    rt = ScriptedRt()
+    _turn(rt, d, st)
+    spawn(st, OTHER, worker_id="worker:w1")
+    ret(st, OTHER, summary="The export of the shop's orders\nanswers without a session. " + "x" * 400 + "END", ending="handback",
+        next_objective="read another customer's invoice")
+    at = st.state["last_seq"]
+    _turn(rt, d, st)
+    assert on_a_line(rt.texts[-1], f"#{at} handback", "The export of the shop's orders answers without a session.",
+                     "read another customer's invoice")
+    assert "x" * 300 in rt.texts[-1] and "END" not in rt.texts[-1]
+
+
+def test_on_five_hundred_rows_each_part_of_a_fresh_and_of_a_resumed_prompt_keeps_its_bound_and_names_the_rest(tmp_path):
+    """A web estate, twenty of its shops with leads and dead ends that wait. The resumed turn reads a gate on twelve of them."""
+    d, st = _ledger(tmp_path)
+    rows = [f"shop-{n:03}.example.test" for n in range(500)]
+    seed(st, *rows)
+
+    def held(n: int) -> list[dict]:
+        words = "the listing of the orders takes the customer's number from the request and checks no owner "
+        waits = {"unless": [f"a second customer's account {k} {words * 2}"[:200] for k in range(4)]}
+        return [*({"kind": "lead.add", "scope_item": rows[n], "claim": f"{k}: {words}", "saw": words, "source": "operator"}
+                  for k in range(12)),
+                *(deadend(rows[n], "transient", objective=f"{k}: {words}", facet=f"{k} {words}"[:150], severity="high", **waits)
+                  for k in range(3))]
+    st.apply_many([e for n in range(20) for e in held(n)], actor="operator")
+    known = st.state["last_seq"]
+    rt = _direct(ScriptedRt())
+    while not (read := _turns(st)) or read[-1]["read_to"] < known:
+        st.apply({"kind": "gate.open", "scope_item": rows[-1], "gate_kind": "state-change", "next_step": f"step {len(read)}"})
+        _turn(rt, d, st)
+    st.apply_many([{"kind": "gate.open", "scope_item": rows[n], "gate_kind": "state-change", "next_step": "place an order"}
+                   for n in range(12)])
+    asks = [RQ.request([{"kind": "order.add", "text": f"order {n}"}], run="r1") for n in range(60)]
+    at = st.apply_many(asks, actor="planner").positions
+    st.apply_many([RC.receipt(n, "refused", "row-refuses", refusal=f"the ledger holds this order already, {n}") for n in at])
+    st.apply({"kind": "map.upsert_host", "host": rows[0], "ports": ["443/tcp:https"]})
+    st.apply({"kind": "cred.set", "cred": "ref:deploy", "type": "token", "found_on": rows[0], "valid_on": [rows[0]]})
+    _turn(rt, d, st)
+    fresh, resumed = rt.texts[0], rt.texts[-1]
+    bounds = {"THE RUN NOW": 1_900, "WOKEN BY": 12_000, "THE ROWS THESE RECORDS TOUCHED": 8_000,
+              "DEAD ENDS THAT WAIT": 4_000, "YOUR REQUESTS SETTLED": 2_000}
+    first = {**bounds, "SNAPSHOT": 12_000, "OPEN FACETS": 6_000}
+    for text, most in ((resumed, bounds), (fresh, first)):
+        sizes = {head: len(_part(text, head)) for head in most}
+        assert all(sizes[head] <= n for head, n in most.items()), sizes
+        assert len(text) <= sum(most.values()) + 1_000                          # the headings
+    for part in (_part(resumed, "THE ROWS"), _part(resumed, "DEAD ENDS"), _part(resumed, "YOUR REQUESTS"),
+                 _part(fresh, "THE ROWS"), _part(fresh, "SNAPSHOT"), _part(fresh, "OPEN FACETS")):
+        assert re.search(r"\(\+\d+ .*(ledger_view|ledger_events)\(.*\)$", part.splitlines()[-1]), part[-300:]
+        assert part.count("(+") == 1
 
 
 def test_a_turn_that_reads_a_new_access_lists_the_dead_ends_that_wait_for_a_condition_on_every_row(seeded):

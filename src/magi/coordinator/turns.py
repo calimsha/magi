@@ -16,6 +16,7 @@ import asyncio
 import json
 import threading
 import time
+from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -50,11 +51,13 @@ from magi.state import models as M
 from magi.state import requests as RQ
 from magi.state import staged as SG
 from magi.state import standing as SD
+from magi.state import steers as SR
 from magi.state import tracks as TR
 from magi.state import wakes as W
 from magi.state.store import Superseded
-from magi.state.text import on_lines
+from magi.state.text import fitted, on_lines
 from magi.state.views import planner as PV
+from magi.state.views import status as VS
 
 from . import directives as DR
 from . import frame as FR
@@ -78,6 +81,8 @@ ASKED = "the run applies it at its next pass while this run lasts; a refusal rea
 KEPT = "recorded: it replaces your picture before it, and a later call replaces it"
 JOURNAL_MAX = 1000          # characters of a directive's journal entry
 PAGE = 32                   # waking records a turn's read renders at a time, until its digest is full (`_read`)
+SETTLED_MAX = 2_000         # characters of the settled requests a turn reads
+UNSHOWN = 8                 # the kinds of record that a turn's prompt counts because its digest does not show them
 EMPTY = "say something (a question, or a line starting with / for a command)"
 OUTSIDE: FR.Part = ("OUTSIDE THE RUN",
                     "No run answers the operator now: this turn runs outside one, and you hold no directive.")
@@ -160,6 +165,7 @@ class _Read:
     fp: str | None = None           # the fingerprint of what the plan rests on at `upto` (`wakes.fingerprint`)
     asked: str = ""                 # its own requests settled after the position read up to `through` (`_settled`)
     conditions: str = ""            # the dead ends that wait for a condition, when a record shown is an access or a credential
+    unshown: str = ""               # the records from the position read up to `through` that the digest leaves out (`_unshown`)
 
 
 def effective(rt: Any, eng_dir: Path) -> dict[str, Any]:
@@ -407,8 +413,33 @@ def _read(eng_dir: Path, store: EventStore, cause: Wake | Said, idle: bool, *, d
                        saved=saved, planner=directs, now=datetime.now(UTC)), W.fingerprint(s, mp)))
         asked = _settled(store.projected(RQ.REQUESTS).settled(DR.ACTOR, at.read_to, through))
         conditions = PV.conditions(st) if any(r.cause == "access" or r.word == "cred" for r in found[:shown]) else ""
+        unshown = _unshown(store, waking[:shown], at.read_to, through)
     return _Read(upto, at, found, digest, shown, through, gates, questions=_questions(waking[:shown]),
-                 held=held, last=last, reading=reading, fp=fp, asked=asked, conditions=conditions)
+                 held=held, last=last, reading=reading, fp=fp, asked=asked, conditions=conditions, unshown=unshown)
+
+
+def _unshown(store: EventStore, shown: Sequence[Mapping[str, Any]], after: int, through: int) -> str:
+    """The line that counts, by kind, what happened after `after` up to `through` and is not among the records `shown`: of
+    the kinds a digest may show and those a row gains, none of the planner's own. A longer gap than a page of the log keeps
+    its newest records."""
+    told = {e["seq"] for e in shown}
+    page = store.log.newest({*W.SHOWN, *K.tagged(K.GAINED)}, limit=db.TAIL_MAX, before=through + 1, after=after)
+    left = Counter(e["kind"] for e in page if e["seq"] not in told and e["actor"] != ROLE)
+    if not left:
+        return ""
+    kinds = [f"{n} {kind}" for kind, n in sorted(left.items(), key=lambda x: (-x[1], x[0]))]
+    more = f" and {len(kinds) - UNSHOWN} more kinds" if len(kinds) > UNSHOWN else ""
+    return f"since #{after}, not in the digest: {', '.join(kinds[:UNSHOWN])}{more}; ledger_events(kind=<kind>) reads one"
+
+
+def _run_now(store: EventStore, eff: Effective, read: _Read, *, fresh: bool) -> FR.Part:
+    """The part that opens the ledger's: where the run stands as the prompt is built, and what the digest does not show."""
+    with store.borrowed() as (st, mp):
+        marks = {h["scope_item"]: h.get("aside_at") or SR.course(h) for h in st.get("handlers") or () if h.get("status") == "active"}
+        at = {e["seq"]: e["ts"] for e in store.log.recorded_at({n for n in marks.values() if n})}
+        now = VS.run_now(st, mp, eff.work.order.facets, {si: at[n] for si, n in marks.items() if n in at}, fresh=fresh,
+                         now=datetime.now(UTC))
+    return "THE RUN NOW", now + (f"\n{read.unshown}" if read.unshown else "")
 
 
 def _settled(rows: Sequence[RQ.Row]) -> str:
@@ -416,7 +447,8 @@ def _settled(rows: Sequence[RQ.Row]) -> str:
     def line(r: RQ.Row) -> str:
         asked = ", ".join(f"{e['kind']} {e.get('scope_item') or ''}".rstrip() for e in r.events)
         return f"request #{r.at} ({asked}): {r.state}" + ("" if r.state == "applied" else f": {r.refusal or r.why}")
-    return "\n".join(map(line, rows))
+    return "\n".join(fitted([line(r) for r in rows], SETTLED_MAX,
+                            lambda n: f'(+{n} later ones: ledger_events(kind="receipt") reads them)'))
 
 
 def _woke(cause: Wake | Said, read: _Read) -> list[FR.Part]:
@@ -659,11 +691,11 @@ async def _locked(rt: Any, eng_dir: Path, store: EventStore, cause: Wake | Said,
                               ("SNAPSHOT", FR.snapshot(eng_dir, store, eff.max_cost_usd)),
                               *([("OPEN FACETS (in your rank, then as recorded)", facets)] if facets else []),
                               *_memory(store.state)])
-            parts = woke
+            parts = [_run_now(store, eff, read, fresh=not resumed), *woke]
             if not resumed:
                 thread = FR.summary(held.records)
                 parts = [*frame, *([("THIS THREAD SO FAR (a summary of its earlier records)", thread)] if thread else []),
-                         *woke]
+                         *parts]
             return unmarked(FR.joined([*parts, *(_message(store, held, resumed=resumed, live=live) if held.said else [])]))
         system = build_system_prompt(Path(rt.content_dir), ROLE, eff.eng, eff.work, eff.owner, rt.skills, planner=SESSION)
         ex = make_exec(store, PodManager.container_for(eff.eng),
