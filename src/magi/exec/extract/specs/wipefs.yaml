@@ -1,4 +1,6 @@
 names: [wipefs]
+operands:
+  - {kind: path, repeat: true}
 # without one of these it lists the signatures
 classes:
   - {class: destroyer, when: {given: ["-a", "--all", "-o", "--offset"], none: ["-n", "--no-act"]}}

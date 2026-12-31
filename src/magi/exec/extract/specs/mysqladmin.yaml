@@ -1,0 +1,74 @@
+names: [mysqladmin, mariadb-admin]
+# Its host, login and socket options are `mysql`'s. Its operands are one or more commands, each with its own arguments, and it
+# takes a command by a prefix of its name, in any case
+by: flags
+options:
+  "-?": null
+  "-C": null
+  "-E": null
+  "-V": null
+  "-b": null
+  "-f": null
+  "-l": null
+  "-r": null
+  "-s": null
+  "-v": null
+  "--compress": null
+  "--debug-check": null
+  "--debug-info": null
+  "--force": null
+  "--help": null
+  "--local": null
+  "--no-beep": null
+  "--no-defaults": null
+  "--print-defaults": null
+  "--relative": null
+  "--silent": null
+  "--skip-ssl": null
+  "--skip-verbose": null
+  "--ssl": null
+  "--ssl-verify-server-cert": null
+  "--verbose": null
+  "--version": null
+  "--vertical": null
+  "--wait-for-all-slaves": null
+  "-w": {kind: setting, value: joined}
+  "--wait": {kind: setting, value: joined}
+  "-h": {kind: host}
+  "--host": {kind: host}
+  "-S": {kind: setting, forms: [socket]}
+  "--socket": {kind: setting, forms: [socket]}
+  # a password only in the option's own word
+  "-p": {kind: credential, value: joined}
+  "--password": {kind: credential, value: joined}
+  "-u": {kind: credential, part: user}
+  "--user": {kind: credential, part: user}
+  "--defaults-file": {kind: file, role: config}
+  "--defaults-extra-file": {kind: file, role: config}
+operands:
+  - {kind: text, repeat: true}
+variants:
+  # what follows is the new password
+  - {names: [password, old-password], operands: [{kind: credential}, {kind: text, repeat: true}]}
+# `create`, `drop`, `kill`, `old-password` and `password` take the next word with them
+classes:
+  - {class: destroyer, when: {opens: {re: "(?:(?:c|dr|k|pa|o)\\S* \\S+ |(?!(?:c|dr|k|pa|o))\\S+ )*dr\\S*", ignorecase: true}}}
+  - {class: stopper, when: {opens: {re: "(?:(?:c|dr|k|pa|o)\\S* \\S+ |(?!(?:c|dr|k|pa|o))\\S+ )*sh\\S*", ignorecase: true}}}
+  - {class: changer, when: {opens: {re: "(?:(?:c|dr|k|pa|o)\\S* \\S+ |(?!(?:c|dr|k|pa|o))\\S+ )*(?:c|k|o|pa|rel)\\S*", ignorecase: true}}}
+examples:
+  - line: "mysqladmin -h 10.0.0.5 -u evil.io -pevil.io -f drop app"
+    contacts: ["10.0.0.5"]
+    mentions: [evil.io]
+    acts: {destroyer: [target]}
+  - line: "mysqladmin -h 10.0.0.5 --user evil.io --password=evil.io ping status SHUT"
+    contacts: ["10.0.0.5"]
+    mentions: [evil.io]
+    acts: {stopper: [target]}
+  - line: "mariadb-admin --host db01 -P 3307 create drop; mysqladmin -h db01 password N3w"
+    contacts: [db01]
+    acts: {changer: [target]}
+  - line: "mysqladmin -h 10.0.0.5 -i 2 -c 3 status processlist extended-status variables ping flush-hosts"
+    contacts: ["10.0.0.5"]
+    files: {}
+    runs: [mysqladmin]
+    acts: {}

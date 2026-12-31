@@ -1371,21 +1371,21 @@ def _stdin_text(c: Command, pipe: bool, inherited: str | None) -> str | None:
 
 class _Hold:
     """The texts of a line in the order they are read (`read`), the inline programs, which no shell reads, last. A text
-    several commands hold alike is read once, so the work is linear in the line for each of `DEPTH` levels."""
+    several commands hold alike, for one place, is read once, so the work is linear in the line for each of `DEPTH` levels."""
 
     def __init__(self, texts: Callable[[str], Text]) -> None:
         self.texts = texts                               # the product of a text a shell reads (`Line._text`)
         self.out: list[Held] = []
         self.todo: list[Held] = []
         self.programs: list[Held] = []
-        self.seen: set[tuple[str, int | None, str | None, int, str | None]] = set()
+        self.seen: set[tuple[str, int | None, str | None, int, str | None, Where]] = set()
 
     def read(self, text: str) -> tuple[Held, ...]:
         self.todo.append(Held(text, None, "line", "", None, 0, None, None, None, 0))
         while self.todo:
             held = self.todo.pop()
             reader = None if held.how in ("line", "substitution") else held.program
-            key = (held.text, held.anchor, held.stdin, held.depth, reader)
+            key = (held.text, held.anchor, held.stdin, held.depth, reader, held.at.where)
             if key in self.seen:
                 continue
             self.seen.add(key)

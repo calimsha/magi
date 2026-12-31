@@ -21,7 +21,7 @@ import re
 import threading
 import time
 from collections import deque
-from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -170,8 +170,9 @@ class _Call:
     session: threading.Event
     stop: threading.Event = field(default_factory=threading.Event)
     counted: list[str] = field(default_factory=list)      # the hosts ctf auto-scope counted for it (`AUTO_SCOPE_MAX`)
-    # the steps of the gates whose approval it passed on: its other checks of the same text pass on it too (`once.read`)
+    # the steps of the gates whose approval the line being checked passed on: its other checks pass on it too (`once.read`)
     granted: list[str] = field(default_factory=list)
+    held: list[tuple[int, str]] = field(default_factory=list)      # by line, those of every line whose use is not written yet
     line: int = 0                                         # the line of its text that is being checked
     # by line, the uses its passing rulings leave, written once the checks have passed (`goes_on`)
     passed: list[tuple[int, Callable[[], None]]] = field(default_factory=list)
@@ -511,10 +512,11 @@ class WorkerContext:
         call = _CALL.get()
         return text.assessed.note(call.counted if call is not None else ()) if text.kind.told else ""
 
-    def checking(self, line: int) -> None:
-        """The checks that follow are of line `line` of the call's text: what they pass is held under it (`goes_on`)."""
+    def checking(self, line: int | None = None) -> None:
+        """The checks that follow are of line `line` of the call's text, None: of another that this line types on the display.
+        What they pass is held under it (`goes_on`), and no approval that an earlier one passed on is theirs."""
         if (call := _CALL.get()) is not None:
-            call.line = line
+            call.line, call.granted = call.line if line is None else line, []
 
     def goes_on(self, through: int | None = None) -> None:
         """The lines up to `through` (None: all) have passed their checks and are about to reach the pod: write the uses
@@ -525,6 +527,7 @@ class WorkerContext:
 
             passed, typed = [p for p in call.passed if not waits(p[0])], [t for t in call.typed if not waits(t[0])]
             call.passed, call.typed = [p for p in call.passed if waits(p[0])], [t for t in call.typed if waits(t[0])]
+            call.held = [h for h in call.held if waits(h[0])]
             # last held first: a delete's approval that another call has spent since refuses the call before a credential
             # counts as used
             for _, write in reversed(passed):
@@ -574,10 +577,20 @@ class WorkerContext:
         self.recorded(guard, ruling)
         return ruling
 
+    def grant(self, steps: Iterable[str]) -> None:
+        """The line being checked passed on an approval of each of `steps`, whose use waits with it (`goes_on`)."""
+        if (call := _CALL.get()) is not None:
+            call.granted += (new := list(steps))
+            call.held += [(call.line, step) for step in new]
+
     @property
     def granted(self) -> list[str]:
-        """The steps whose approval the running call passed on (`_Call.granted`); a new list outside a call."""
+        """The steps whose approval the line being checked passed on (`_Call.granted`); none outside a call."""
         return call.granted if (call := _CALL.get()) is not None else []
+
+    def held_uses(self, step: str) -> int:
+        """How many approvals of `step` the running call passed on whose use is not written yet."""
+        return sum(s == step for _line, s in call.held) if (call := _CALL.get()) is not None else 0
 
     def check_credential(self, host: str, ref: str, username: str = "") -> None:
         """Check and record the use on `host` of the credential a tool's parameters name (`ref`: its reference), like a
@@ -699,7 +712,7 @@ class WorkerContext:
                 if call is not None:
                     # a failed part counts nothing toward `AUTO_SCOPE_MAX`, and the uses it still held are dropped
                     del call.counted[kept:]
-                    call.passed, call.typed = [], []
+                    call.passed, call.typed, call.held = [], [], []
                 text, refused = self.failure(tool, e)
             else:
                 text = _clipped(self, spec, text, kw, cap) if spec.clipped else text

@@ -7,6 +7,7 @@ every mode (`docs/architecture/worker-tools.md`, "The delete guard"). Rules that
   scratch root (`/workspace/$x`), a relative one from every directory the text may run in. Anything else is UNKNOWN, held.
 - What another machine runs, holds (a URL, the `host:path` of a copy) or is sent, and a file a line feeds to a tool, is
   TARGET: held whatever path it names.
+- A step that destroys a store or a tree whole in the pod has its place by the same rules (`razed`): the act guard asks it.
 It is best effort: it stops a careless delete, not a hidden one (`docs/security.md`, KL-1)."""
 from __future__ import annotations
 
@@ -24,8 +25,20 @@ from typing import TYPE_CHECKING
 from urllib.parse import unquote_plus
 
 from magi.exec.extract import EXPANSION, Env, unquote
+from magi.exec.extract.acts import Act, statements
 from magi.exec.extract.hosts import STRING_LIT
-from magi.exec.extract.resolve import classed, given, language, program, resolve, row, slots, stays, stdin_of
+from magi.exec.extract.resolve import (
+    classed,
+    given,
+    language,
+    program,
+    resolve,
+    row,
+    slots,
+    socket_of,
+    stays,
+    stdin_of,
+)
 from magi.exec.extract.shell import (
     CHANGES_READ,
     MOVERS,
@@ -45,7 +58,7 @@ from magi.exec.extract.walk import Line as Product
 from magi.state import gates as GT
 
 from . import once
-from .once import brought, say, written
+from .once import brought, masked, say, written
 from .pocguard import WORKSPACE
 from .rounds import blocks
 
@@ -60,9 +73,10 @@ SCRATCH, POD, UNKNOWN, TARGET = "scratch", "pod", "unknown", "target"
 _ORDER = (SCRATCH, POD, UNKNOWN, TARGET)
 _WHERE = {POD: "in the pod outside /workspace and /tmp", UNKNOWN: "where the command does not say",
           TARGET: "outside the pod"}
+_IN_POD = {POD: "the pod, outside /workspace and /tmp", UNKNOWN: "the pod, where the command does not say"}
 _ROOTS = (WORKSPACE, "/tmp")
-_PLAIN = ("your own files in the pod pass through exec, in a plain command whose paths are written from /workspace/ or "
-          "/tmp/ on")                                        # what a refusal says of SCRATCH
+PLAIN = ("your own files in the pod pass through exec, in a plain command whose paths are written from /workspace/ or "
+         "/tmp/ on")                                         # what a refusal says of SCRATCH
 _READS = 1000    # held texts one reading takes, as nested ones can double at each level; also the items one list may have
 _PAYLOAD_MAX = 64 * 1024                       # characters; of a longer text sent on, only the lines with a cue are read
 
@@ -120,6 +134,7 @@ class _Run:
     filled: bool = False                   # an item may stand where the text shows none: added at its end, under another
                                            # name than `{}`, or in what names its machine
     depth: int = 0                         # how many texts hold it
+    whole: bool = False                    # it tells, as `whole`, each step too that destroys a store or a tree whole
     # one for each held text that may still be read; every run of one reading shares it
     reads: Iterator[bool] = field(default_factory=lambda: itertools.repeat(True, _READS), compare=False)
     # collects the files the text runs, each with its run ("": a name the text does not say); None: not asked
@@ -334,7 +349,7 @@ class _Shell:
         loop."""
         piped = [" ".join(argv) for argv, _raw, _lead in self.argvs[self.heads[k]:k]]
         line = " | ".join([*piped, " ".join(self.argvs[k][0] if words is None else words)])
-        return say(f"{around[-1].header}; do {line}; done" if around else line)
+        return say(f"{around[-1].header}; do {line}; done" if around else line, masked)
 
     def _piped(self, k: int) -> list[str]:
         """The text the command before `k` pipes into it, where the line spells it."""
@@ -412,8 +427,11 @@ class _Shell:
         if classed(name, (), "fan-out"):
             yield from self._deletes(k, c, argv, raw, fed, cwds)
         else:
-            if classed(name, args, "deleter", functools.partial(self._env, c)):
+            env = functools.partial(self._env, c)
+            if classed(name, args, "deleter", env):
                 yield from self._deleter(k, c, [argv[0], *raw[1:]], cwds, around)
+            if self.run.whole and classed(name, args, "destroyer", env):
+                yield self._whole(k, c, [argv[0], *raw[1:]], cwds, around)
             yield from self._holds(k, c, argv, raw, fed, cwds)
         # a command without a row may run its arguments, and anywhere: read from the first delete command or shell on
         at = None if row(name) is not None or argv[0] in KEYWORDS else next(
@@ -468,6 +486,8 @@ class _Shell:
                 kind, operands, _ = objects(words)
                 paths = there._names(operands, c)
                 places.append(there.run.place([*paths, *(there.run.items if handed or not paths else ())], cwds, kind))
+            elif there.run.whole and classed(i.name, args, "destroyer", functools.partial(self._env, c)):
+                yield there._whole(k, c, words, cwds)
             if n not in first:
                 places += [b.where for b in there._holds(k, c, argv[i.word:i.end], words, [], cwds)]
         if places:
@@ -505,6 +525,13 @@ class _Shell:
             for text in g.texts(args):
                 yield from _shell(text, run, env)
         if name in SENDERS:
+            if inner.whole and (at := socket_of(name, args, functools.partial(self._env, c))) is not None:
+                where = self.run.place(self._names([at], c), cwds)                  # the server is one of this machine
+                for text in (*(a.value for a in slots(name, args) if a.value and a.slot and a.slot.kind == "program"), *fed):
+                    yield from _emptied(text, inner, where, self._via(k, c, "", where, cwds, whole=True))
+                if inner.scripts is not None:                                       # a file of statements it reads
+                    inner.scripts.extend((w, replace(inner, where=where)) for w in (
+                        *args, *(r.target for r in c.redirections if r.op == "<")))
             # the command line it runs on the other machine, or without one every argument, as any may be sent
             there = replace(inner, where=TARGET)
             remote = [(t, words[1:g.start + 1]) for g in given(name, args) if g.where == "remote" for t in g.texts(args)]
@@ -576,6 +603,17 @@ class _Shell:
             what, where = self._said(k, around), self.run.place(paths, cwds, kind)
             yield Bulk(shapes[0], what, where, self._via(k, c, what, where, cwds))
 
+    def _whole(self, k: int, c: Command, words: list[str], cwds: list[str], around: Sequence[_Loop] = ()) -> Bulk:
+        """The step of the command `words`, which destroys a store or a tree whole: where what it names or writes over lies, or
+        the socket by which it reaches its server."""
+        name, args = command_name(words[0]), list(map(unquote, words[1:]))
+        kind, named, _others = objects(words)
+        over = [a.value for a in slots(name, args) if a.value and a.slot is not None and a.slot.role == "written"]
+        at = socket_of(name, args, functools.partial(self._env, c))
+        where = self.run.place(self._names([at] if at is not None else named or over, c), cwds, kind)
+        what = self._said(k, around)
+        return Bulk("whole", what, where, self._via(k, c, what, where, cwds))
+
 
 def _spelt(word: str, env: Env) -> str:
     """`word`, as written, without its quotes and with each variable that holds one known value filled in."""
@@ -594,13 +632,13 @@ def _shebang(body: str) -> str:
 def _shell(text: str, run: _Run, env: Env | None = None) -> Iterator[Bulk]:
     """The bulk deletes of shell text `text`, its variables traced on top of `env`. A text held too deep (`DEPTH`) or past
     the reading's budget (`_READS`) is not read: when it holds a cue it counts as a bulk delete that is never SCRATCH."""
-    if run.scripts is None and not _cued(run.line.spelled(text)):
+    if run.scripts is None and not run.whole and not _cued(run.line.spelled(text)):
         return
     if run.depth > DEPTH or run.depth and not next(run.reads, False):
         if run.scripts is not None:
             run.scripts.append(("", run.through(False)))
         where = run.place((), ())
-        yield Bulk("listing", say(text), where, run.via(where, run.at))
+        yield Bulk("listing", say(text, masked), where, run.via(where, run.at))
         return
     yield from _Shell(text, run, env).found()
 
@@ -678,6 +716,14 @@ def _sql(text: str, where: str, via: str) -> Iterator[Bulk]:
     for m in _SQL.finditer(text):
         if (shape := _sql_shape(m)) is not None:
             yield Bulk(shape, say(m.group(0)), where, via)
+
+
+def _emptied(text: str, run: _Run, where: str, via: str) -> Iterator[Bulk]:
+    """The statements of `text` that destroy a store whole, one that lies at `where`, in a run that tells them."""
+    line = run.line.of(text)
+    for kind, _tool, c in statements(line, None) if run.whole else ():
+        if kind == "destroyer":
+            yield Bulk("whole", say(line.text[slice(*c.span)]), where, via)
 
 
 # --- programs ------------------------------------------------------------------------------------------------------
@@ -768,10 +814,11 @@ def _code(text: str, run: _Run) -> Iterator[Bulk]:
     run = run.through(not _MOVES.search(text))
     yield from _fs_loops(text, run)
     for group, start, end in _literals(text):
-        if not any(map(_cued, (*group, " ".join(group)))):
-            continue
         local = (_SPAWNS.search(text[text.rfind("\n", 0, start) + 1:start]) is not None
                  and _SPAWNED.match(text, end) is not None and _FILLED.search(text, start, end) is None)
+        # a string that destroys whole is a step of the pod's only where it is proven to run
+        if not (local if run.whole else any(map(_cued, (*group, " ".join(group))))):
+            continue
         inner = replace(run.through(local), depth=run.depth + 1)
         whole = shlex.join(group) if local and len(group) > 1 else " ".join(group)
         for body in (whole,) if local else dict.fromkeys((*group, whole)):
@@ -792,43 +839,51 @@ def _scripts(run: _Run, by: Product, path: str) -> list[_Run]:
     for _ in _shell(by.text, replace(run, line=by, scripts=seen), by.before):
         pass
     runs = (r for name, r in seen if not name or posixpath.basename(name) == posixpath.basename(path))
-    return list(dict.fromkeys(_Run(run.line, r.at, r.where, items=r.items, filled=r.filled) for r in runs)) or [run.through(False)]
+    return list(dict.fromkeys(_Run(run.line, r.at, r.where, items=r.items, filled=r.filled, whole=r.whole) for r in runs)) \
+        or [run.through(False)]
 
 
 def bulk_deletes(line: Product, mode: str = "shell", *, at: str = "", remote: bool | None = None,
-                 by: Product | None = None, path: str = "") -> list[Bulk]:
+                 by: Product | None = None, path: str = "", whole: bool = False) -> list[Bulk]:
     """The bulk deletes `line` holds, read as `mode` (`Kind.mode`) says. `at`: its directory, "" when unknown; `remote`:
-    whether another machine runs it, None when nothing says; `by`: the line that runs or reads it, as the file `path`."""
-    if not _cued(line.spelled(text := line.text)):
+    whether another machine runs it, None when nothing says; `by`: the line that runs or reads it, as the file `path`;
+    `whole`: with the steps that destroy a store or a tree whole (`_Run.whole`)."""
+    if not _cued(line.spelled(text := line.text)) and not whole:
         return []
-    if mode == "all":                                     # a file fed to a tool, which may send it anywhere
+    if mode == "all" and not whole:                       # a file fed to a tool, which may send it anywhere
         return _innermost(list(dict.fromkeys(_payload(text, _Run(line, where=TARGET)))))
-    run = _Run(line, (at,), UNKNOWN if remote is None else TARGET if remote else POD)
-    found = (b for r in (_scripts(run, by, path) if by is not None else [run])
-             for b in (_code(text, r) if mode == "code" else _shell(text, r, line.before)))
-    return _innermost(list(dict.fromkeys(found)))
+    run = _Run(line, (at,), UNKNOWN if remote is None else TARGET if remote else POD, whole=whole)
+    found = list(dict.fromkeys(b for r in (_scripts(run, by, path) if by is not None else [run]) for b in (
+        _emptied(text, r, r.where, "") if mode == "all" else _code(text, r) if mode == "code" else _shell(text, r, line.before))))
+    return found if whole else _innermost(found)
 
 
 # How a session is told of a bulk delete that waits.
-_WORDS = once.Words("bulk delete", f"what it would delete and why; {_PLAIN}",
-                    f"Remove what you created one object at a time, by name; {_PLAIN}",
+_WORDS = once.Words("bulk delete", f"what it would delete and why; {PLAIN}",
+                    f"Remove what you created one object at a time, by name; {PLAIN}",
                     "remove what you created one object at a time, by name, and name what is left in your hand-back")
 
 
-def outside(text: CallText) -> list[Bulk]:
-    """The bulk deletes of `text` outside the pod's scratch files. The pod is asked where a terminal stands only once the
-    text is found to hold a bulk delete."""
+def outside(text: CallText, *, whole: bool = False) -> list[Bulk]:
+    """The bulk deletes of `text` outside the pod's scratch files; `whole`: its steps there instead that destroy a store or a
+    tree whole. The pod is asked where a terminal stands only once the text is found to hold one."""
     line, shell, mode, at = text.whole, text.shell, text.kind.mode, text.start
     if mode != "shell" and line.before:                  # a program holds no variable of the shell's
         line = walk(line.text)
-    reading = functools.partial(bulk_deletes, line, mode, by=text.by, path=text.path)
+    reading = functools.partial(bulk_deletes, line, mode, by=text.by, path=text.path, whole=whole)
     found = reading(at="" if callable(at) else at, remote=None if shell.typed else False)
     if found and shell.typed:
         # a typed line is never proven to run on the pod (False): another program may hold the terminal
         found = reading(at=at() if callable(at) else at, remote=shell.elsewhere() or None)
-    held = [b for b in found if b.where != SCRATCH]
+    held = [b for b in found if b.where != SCRATCH and (b.shape == "whole") is whole]
     known = brought(text) if held else []
     return [replace(b, via=", ".join(filter(None, (b.via, *known)))) for b in held]
+
+
+def razed(text: CallText) -> list[once.Placed]:
+    """What `text`, which exec hands to the pod's shell, destroys whole in the pod outside its scratch files."""
+    return [once.Placed(Act("destroyer", "", b.what, "here" if b.where == POD else None, (), ""), b.what, _IN_POD[b.where], b.via)
+            for b in outside(text, whole=True) if b.where != TARGET]
 
 
 def read(ctx, text: CallText) -> tuple[once.Question, ...] | None:
@@ -837,12 +892,17 @@ def read(ctx, text: CallText) -> tuple[once.Question, ...] | None:
     destructive question."""
     if not (held := text.bulk):
         return None
-    if GT.DESTROY in ctx.asks:
-        held = [*held, *(Bulk("whole", p.what, TARGET if p.act.where else UNKNOWN, p.place)
-                         for p in once.placed(text, ("destroyer",)) if not any(p.what in b.what for b in held))]
+    asked = [(b.what, ", ".join(filter(None, (SHAPES[b.shape], _WHERE[b.where], b.via))), b.via) for b in held]
+    shapes, told = {b.shape for b in held}, Counter((b.what, b.where) for b in held)
+    for p in once.placed(text, ("destroyer",)) if GT.DESTROY in ctx.asks else ():
+        it = p.what, {"here": POD, None: UNKNOWN}.get(p.act.where, TARGET)
+        told[it] -= 1
+        if told[it] < 0:                      # else it is a bulk delete named above: the same statement at the same place
+            shapes.add("whole")
+            asked.append((p.what, f"{SHAPES['whole']}, {p.place}", p.place))
     return once.read(ctx, [once.question(
-        GT.BULK_DELETE, _WORDS, [(b.what, ", ".join(filter(None, (SHAPES[b.shape], _WHERE[b.where], b.via)))) for b in held],
-        shapes=sorted({b.shape for b in held}), statements=[b.what for b in held], via=[b.via for b in held])])
+        GT.BULK_DELETE, _WORDS, [(what, place) for what, place, _via in asked], shapes=sorted(shapes),
+        statements=list(dict.fromkeys(what for what, _place, _via in asked)), via=[via for _what, _place, via in asked])])
 
 
 decided, record = once.decided, once.record

@@ -782,11 +782,11 @@ class History:
         return dict(self.decisions(status, got[0][0])).get(opening) if got else None
 
     def barred(self, handler: str) -> set[str]:
-        """The statements denied on `handler`'s gates of `gate_table.ONCE`. Each stays refused on that row for good, and no
-        gate opens for it again."""
-        rows = self._select("SELECT gate FROM p_gate_events WHERE handler = ? AND event = 'gate.decide' "
+        """The statements the operator denied on `handler`'s gates of `gate_table.ONCE`. Each stays refused on that row for
+        good, and no gate opens for it again. A denial of the gate policy is none: the rule it follows refuses for itself."""
+        rows = self._select("SELECT gate, actor FROM p_gate_events WHERE handler = ? AND event = 'gate.decide' "
                             "AND status = 'denied' ORDER BY seq, n", handler)
-        return {s for (gate,) in rows if (g := json.loads(gate)).get("ask") in TB.ONCE
+        return {s for gate, actor in rows if (g := json.loads(gate)).get("ask") in TB.ONCE and not by_policy(g, actor)
                 for s in (g.get("facts") or {}).get("statements") or ()}
 
     def single_use(self, handler: str, step: str, ask: str) -> int:

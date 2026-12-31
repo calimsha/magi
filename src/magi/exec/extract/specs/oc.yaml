@@ -13,6 +13,8 @@ options: &options
   "--cluster": {kind: setting}
   "--container": {kind: setting}
   "--context": {kind: setting}
+  # as `kubectl`'s
+  "--dry-run": {kind: setting, value: joined, matches: {re: "(?:client|server|true)?"}}
   "--env": {kind: setting}
   "--filename": {kind: setting}
   "--image": {kind: setting}
@@ -86,15 +88,16 @@ classes:
   - {class: destroyer, when: {none: &shows ["--dry-run", "--help", "-h"], first: {re: delete}, valued: {"": {re: "(?:.*,)?(?:all|crds?|customresourcedefinitions?|namespaces?|no|nodes?|ns|persistentvolume(?:claim)?s?|projects?|pvc?|statefulsets?|sts)(?:[,/].*)?"}}}}
   - {class: destroyer, when: {given: ["--all"], none: *shows, first: {re: delete}}}
   - {class: stopper, when: {none: *shows, first: {re: "rollout"}, valued: {"": {re: "restart"}}}}
-  - {class: changer, when: {none: *shows, first: {re: "adm|annotate|apply|create|delete|edit|expose|label|new-app|new-project|patch|policy|replace|run|scale|set"}}}
+  - {class: deleter, when: {none: *shows, first: {re: delete}}}
+  - {class: changer, when: {none: *shows, first: {re: "adm|annotate|apply|create|edit|expose|label|new-app|new-project|patch|policy|replace|run|scale|set"}}}
 examples:
   - line: "oc get pods -n ns"
     contacts: []
     classes: [apart]
     pane: kept
-  - line: "oc delete project shop; oc rollout restart deploy/web; oc label node n1 a=b"
+  - line: "oc delete project shop; oc rollout restart deploy/web; oc label node n1 a=b; oc delete pod web-0 --dry-run=none"
     contacts: []
-    acts: {destroyer: [remote], stopper: [remote], changer: [remote]}
+    acts: {destroyer: [remote], stopper: [remote], changer: [remote], deleter: [remote]}
   - line: "oc login api01:6443 --username evil.io -u evil.io -p evil.io --password evil.io"
     contacts: [api01]
     mentions: [evil.io]

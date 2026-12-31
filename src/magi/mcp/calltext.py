@@ -12,12 +12,12 @@ from magi.exec.extract import KNOWN_TLDS, Env
 from magi.exec.extract.acts import Act, acts, names
 from magi.exec.extract.assembly import Found, found
 from magi.exec.extract.files import config_writes
-from magi.exec.extract.tables import SENDERS, Reader
+from magi.exec.extract.tables import Reader
 from magi.exec.extract.walk import Line, walk
 from magi.exec.scope import Assessment, ScopeCheck, assess
 from magi.exec.service import ExecService
 
-from . import credguard, deleteguard, lockoutguard
+from . import credguard, deleteguard, lockoutguard, once
 from .accountguard import Reach
 from .pocguard import WORKSPACE
 
@@ -121,22 +121,28 @@ class CallText:
         return lockoutguard.logins(self.line, self.named)
 
     @cached_property
+    def _did(self) -> tuple[Act, ...]:
+        """What its commands do, each where the text itself says (`acts.acts`)."""
+        return acts(self.line, lambda: self.named.contacts, self.kind.mode, typed=self.kind.reader in (Reader.TYPED, Reader.CONTENT),
+                    by=self.by, path=self.path)
+
+    @cached_property
     def acts(self) -> tuple[Act, ...]:
-        """What its commands do at a target (`acts.acts`). What one does in the shell that is given the text counts where that
-        shell is another machine's, which the lines that handed its pane over reach, or nothing says whose it is; the pane is
-        asked for no other act."""
-        reader = self.kind.reader
-        did = acts(self.line, lambda: self.named.contacts, self.kind.mode, typed=reader in (Reader.TYPED, Reader.CONTENT),
-                   by=self.by, path=self.path)
-        if all(a.where != "here" for a in did):
-            return did
-        away, handed = self.shell.elsewhere(), [walk(*line) for line in self.shell.handed if line is not None]
-        if away is False and self.shell.handed[1] is not None and any(        # `mysql -h h`, `kubectl exec -it p -- sh`
-                i.at.where != "here" or i.invocation.name in SENDERS for i in handed[-1].invocations()):
-            away = None                                      # the program may have ended since
-        to = names(c for line in handed for c in found(line, Reader.EXEC, line.before, KNOWN_TLDS).contacts) if away else ()
-        return tuple(a if a.where != "here" else a._replace(where="remote" if away else None, to=to) for a in did
-                     if a.where != "here" or away is not False)
+        """What its commands do at a target. What one does in the shell that is given the text counts too, unless exec hands it
+        to the pod's: a typed line is never proven the pod's, as another program may hold the terminal. The machine is the one
+        that the line which opened the pane reaches, while no other took the pane over since."""
+        if not self.shell.typed or all(a.where != "here" for a in self._did):    # the pane is asked for no other act
+            return tuple(a for a in self._did if a.where != "here")
+        away, (opened, taken) = self.shell.elsewhere(), self.shell.handed
+        line = walk(*opened) if away and opened is not None and taken is None else None
+        to = names(found(line, Reader.EXEC, line.before, KNOWN_TLDS).contacts) if line is not None else ()
+        return tuple(a if a.where != "here" else a._replace(where="remote" if away else None, to=to) for a in self._did)
+
+    @cached_property
+    def razed(self) -> list[once.Placed]:
+        """What it destroys in the pod outside the pod's scratch files, where exec hands it to the pod's shell."""
+        here = not self.shell.typed and any(a.kind == "destroyer" and a.where == "here" for a in self._did)
+        return deleteguard.razed(self) if here else []
 
     @cached_property
     def bulk(self) -> list[deleteguard.Bulk]:

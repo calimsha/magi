@@ -502,7 +502,7 @@ A gate is a question that work waits on. It has a kind, it opens on a row (one t
 | Act | Asked as | What the decision covers |
 |---|---|---|
 | A bulk delete: by pattern, by date, over a listing, of every row of a table, by a filter that names no row (`id > 0`), of a store or its tree at AWS, Google or Azure (`aws s3 rm --recursive`), or by a copy at its destination (`rsync --delete`) | `destructive`, opened by the guard | the one command at the one place its gate names, once |
-| On a client's or a program's target, a command that destroys a store or a tree whole (`rm -rf /srv/app` over ssh, `DROP TABLE`, `mkfs`) | `destructive`, opened by the guard | the one command at the one place its gate names, once |
+| On a client's or a program's target, a command that destroys a store or a tree whole (`rm -rf /srv/app` over ssh, `DROP TABLE`, `mkfs`), in the pod outside `/workspace` and `/tmp` too | `destructive`, opened by the guard | the one command at the one place its gate names, once |
 | There, a command that stops or restarts a machine or a service (`shutdown`, `systemctl stop`) | `state-change`, opened by the guard | the one command at the one place its gate names, once |
 | There, a command run for the load it makes (`hping3 --flood`, `ab`) | `noise`, opened by the guard | the one command at the one place its gate names, once |
 | A burst of requests on one destination, or a brute-force tool's run | `noise`, opened by the guard | that burst's form on the row's host, until the operator changes it |
@@ -521,7 +521,7 @@ The guards hold on every kind of work, in every mode and on every way a line rea
 
 A bulk delete passes without a gate in one case: the guard has read that it acts in the pod itself, on paths under `/workspace` or `/tmp`. A path written from one of these roots on counts as under it whatever a variable or a loop puts behind, so one filled in with `../` deletes other files of the pod. Where the guard cannot tell the machine, the directory, the list or how the path begins, or where a `..` is spelled after a part it cannot read, the delete waits.
 
-A command that destroys, stops or floods is told by the row of its tool. It passes where the guard has read that it acts in the pod, and waits where the text does not tell the machine. No approval of another step stands for one: neither one of an ordinary change, nor a fixture, nor `roe.auto_approve`. A lab's and the operator's own target ask about none of the three, by the owner's file.
+A command that destroys, stops or floods is told by the row of its tool. One that stops or floods passes where the guard has read that it acts in the pod. One that destroys passes there only under `/workspace` or `/tmp`, by the rule for a bulk delete, since a share of the client's can be mounted in the pod. What a client tells a server by a local socket is done on the machine the client runs on. Where nothing tells the machine the command waits, and so does one typed into a session, since another program may hold the terminal. No approval of another step stands for one: neither one of an ordinary change, nor a fixture, nor `roe.auto_approve`. A lab's and the operator's own target ask about none of the three, by the owner's file.
 
 An approval for one use is spent when the call has passed its last check, a pipeline's when its job has started. A call that another check refuses spends nothing; one whose command then fails has used it.
 
@@ -531,7 +531,7 @@ A burst is told by the text and not measured: 100 requests on one destination, 1
 
 Other loud or changing steps, such as a password reset, wait because the rules tell a worker to ask. So does the deletion of one object by its name. No guard holds either, nor a destroying, stopping or flooding step that no tool's row tells (KL-1, KL-5).
 
-*In the code:* `mcp/deleteguard.py::read`, `mcp/actguard.py::read`, `mcp/once.py::decided`, `mcp/noiseguard.py::decided`, `mcp/bruteguard.py::read`,
+*In the code:* `mcp/deleteguard.py::read`, `mcp/deleteguard.py::razed`, `mcp/actguard.py::read`, `mcp/once.py::decided`, `mcp/noiseguard.py::decided`, `mcp/bruteguard.py::read`,
 `mcp/pocguard.py::_check_build_run`, `mcp/credguard.py::decided`, `mcp/tools_pipelines.py::PipelineTools._gate`,
 `mcp/tools_checks.py::ask`, `engagement/profile.py::OwnerProfile`,
 `state/fixtures.py::removal_refusal`, `state/capability.py::use_refusal`, `state/fold/gates.py::opens`.
@@ -559,6 +559,8 @@ Other loud or changing steps, such as a password reset, wait because the rules t
 `test_prop_acts.py::test_g1_no_approval_of_another_step_and_no_standing_word_opens_a_reboot_or_a_flood`,
 `test_prop_acts.py::test_g1_one_run_meets_one_destructive_question`,
 `test_prop_acts.py::test_g1_he_reads_the_command_its_machine_and_what_carries_it_with_no_password`,
+`test_prop_acts.py::test_g1_the_card_spells_the_line_that_the_step_stands_in`,
+`test_prop_acts.py::test_g1_a_typed_line_waits_whichever_program_holds_the_pane_and_names_the_machine_only_while_it_is_known`,
 `test_prop_acts.py::test_g1_a_session_that_opens_no_such_gate_is_told_to_hand_the_step_back`,
 `test_noiseguard.py::test_g1_a_burst_begins_at_100_requests_and_at_10_where_each_carries_a_password`,
 `test_noiseguard.py::test_a_collection_that_asks_every_computer_of_a_domain_waits_for_one_noise_gate`,
@@ -589,7 +591,7 @@ The operator can change these rulings in advance:
 - `roe.auto_approve` approves the kinds it names in an unattended run. It can name `noise`, `state-change`, `cred-use`, `capability`, `new-host`, `scope`, `account` and `promote`; another kind stops the engagement from loading. A public address in a `scope` gate stays unapproved, a promotion waits for the inventory checkpoint, a command that stops or floods waits for the operator (G1), and a kind the owner's file denies stays denied.
 - `roe.fixtures: own` approves changes to an object the run created and the row registered (a *fixture*), unless the terms deny changes. On a client's or a program's target it does not cover the creation of an object that its author cannot remove again, nor a later change of one, unless the operator approved that type of object on that host. Whether its author can remove an object, and what type it is, is the word of the row that registers it (KL-2): one wrongly registered as removable is approved, and one never registered meets no gate.
 - `roe.installs: auto` approves requests to install a tool.
-- `roe.refused` names kinds of step that are never taken. The guards, `gate_request` and the records of fixtures and removals ask it before they open a gate and before an approval counts, a gate already pending is denied at the next pass, and the operator's approval is refused while the kind is on the list. A step that a tool's row tells is refused before it runs. One that no row tells is refused where it is asked for, and a session that takes it unasked breaks a rule given in words (KL-5). Every deletion at a target counts as `destructive` and a stop as `state-change`; the removal of a fixture of the row, one by one, passes. A job that runs goes on (KL-3), and pipelines are held by `roe.scan.never` (S5).
+- `roe.refused` names kinds of step that are never taken. The guards, `gate_request` and the records of fixtures and removals ask it before they open a gate and before an approval counts, a gate already pending is denied at the next pass, and the operator's approval is refused while the kind is on the list. A step that a tool's row tells is refused before it runs. One that no row tells is refused where it is asked for, and a session that takes it unasked breaks a rule given in words (KL-5). Every deletion at a target counts as `destructive` and a stop as `state-change`. A line typed into a session counts as at the target, and of what `exec` does in the pod only a step that destroys outside `/workspace` and `/tmp` is refused (G1). The removal of a fixture of the row, one by one, passes: that the run made what its `removal` or its note spells is the row's word (KL-2). A URL on the fixture's own host may stand there by its path alone. A job that runs goes on (KL-3), and pipelines are held by `roe.scan.never` (S5).
 
 Two more rulings follow from the state of the run. In `ctf` a target's attempt ceiling is approved while the spend is under a finite ceiling. In an unattended run a gate that would be denied only because nobody answers waits instead when it names a lead or finding of its row rated high or critical. How the rules combine is told in [`gates.md`](architecture/gates.md#gate-policy).
 
@@ -618,6 +620,7 @@ What the operator denied stays out of the policy's hands. A denied burst, build 
 `test_prop_acts.py::test_g2_an_act_of_a_refused_kind_is_refused_with_the_sentence_on_every_owners_target`,
 `test_prop_acts.py::test_g2_a_ban_on_one_kind_of_step_forbids_no_other`,
 `test_prop_acts.py::test_g2_under_a_ban_a_row_still_removes_the_fixtures_it_registered_each_by_its_name`,
+`test_prop_acts.py::test_g2_a_fixtures_path_names_what_is_removed_on_the_host_it_stands_on_and_on_no_other`,
 `test_prop_gates.py::test_the_pass_denies_a_pending_gate_of_a_refused_kind_with_its_sentence_and_nobody_approves_it`,
 `test_prop_gates.py::test_with_the_use_of_found_credentials_refused_one_the_client_gave_and_its_session_stay_in_use`,
 `test_prop_gates.py::test_no_worker_and_no_planner_records_a_decision`.
@@ -632,7 +635,7 @@ How long an approval lasts depends on its kind. A bulk delete, a command that de
 
 The operator can turn round a decision that stays: `approve --opening` allows again what was denied, by him or by the policy, and `deny --opening` ends an approval. This works for a burst, a build, a crack, a check, a credential, a test account and a type of object that stays (G2). On the web he does it on the decision's line in its target's pane; a test account's decision has no target, and he turns it round by the typed line. A gate's card, which names the ledger it was read in, changes no decision already made. The guards follow it from its write, and no card of the planner's can lift a denial for him. A session that already read the old decision is not told of the new one, so the operator steers it. A few of his denials cannot be turned round: that of a bulk delete and that of a command that destroys, stops or floods, for its row, and that of a seed's default-login check, for every row.
 
-A denial by the policy binds less. For a credential it refuses that one use and the next use asks again. For a type of object it decides that one request. For a test account it stands, but no refusal calls it the operator's.
+A denial by the policy binds less. For a credential it refuses that one use and the next use asks again. For a type of object it decides that one request. For a command approved for one use, whose kind of step the engagement refuses, it holds as long as that kind is on the list (G2) and no longer. For a test account it stands, but no refusal calls it the operator's.
 
 Limits:
 
@@ -648,7 +651,9 @@ Limits:
 `test_checks.py::test_g3_a_no_sends_nothing_and_is_not_asked_again_until_he_turns_it_round`,
 `test_prop_gates.py::test_an_approved_bulk_delete_runs_once_and_the_next_one_asks_again`,
 `test_prop_acts.py::test_g3_an_approval_lets_the_same_command_run_once_and_no_other`,
+`test_prop_acts.py::test_g3_two_like_lines_typed_in_one_call_need_an_approval_each`,
 `test_prop_acts.py::test_g3_a_denial_binds_the_step_however_the_line_around_it_is_written`,
+`test_prop_acts.py::test_g3_a_denial_that_the_rules_gave_binds_no_longer_than_they_stand_and_is_told_as_theirs`,
 `test_prop_acts.py::test_g3_only_the_run_uses_an_approval_and_a_script_is_asked_about_as_it_runs`,
 `test_prop_gates.py::test_what_is_recorded_between_the_read_of_an_approval_and_its_use_decides_the_use`,
 `test_prop_gates.py::test_a_burst_and_a_build_are_approved_for_the_subject_named_and_for_no_other`,
@@ -780,6 +785,7 @@ The gateway's record is no event: it is not in the ledger, and its web lines hol
 | Account and object names of a domain in a brief | | a name that reads as a secret is withheld |
 | Account names on the web's Access, Credentials and Chain pages and in the `access` lens | | a name that reads as a secret is withheld |
 | The journal of its calls that the next session reads | | arguments and results redacted, a written file as its length |
+| The gate of a command that waits for one run (G1), and the refusal that asked for it | | the command redacted, with every password that a tool's row marks, spelled or held by a variable |
 | The line over each command of a batch, the last error lines of a failed turn | | redacted |
 | `coordinator.log` | a worker's texts, results, errors and commands redacted | provided values scrubbed |
 | The index of the pod's jobs in the ledger's file | credentials on command lines redacted | |
@@ -797,13 +803,14 @@ Limits:
 `redaction.py::redact_values`, `redaction.py::_account_spans`, `state/access.py::account_label`,
 `coordinator/telemetry.py::Telemetry.write_event`,
 `engagement/intake.py::current_brief`, `engagement/threads.py::_redacted`, `commands/cards.py::unstorable`,
-`web/audit.py::redact_form`, `commands/console.py::redact`.
+`web/audit.py::redact_form`, `commands/console.py::redact`, `mcp/once.py::masked`.
 
 *Tests:*
 `test_prop_secrets.py::test_c3_a_secret_is_on_every_surface_a_session_works_from_and_in_nothing_a_type_that_gates_them_keeps`,
 `test_engagement_secrets.py::test_c3_a_prompt_carries_the_brief_as_written_but_a_provided_credential_as_its_reference`,
 `test_brief_intake.py::test_a_brief_nobody_read_goes_to_every_session_until_one_reads_it`,
 `test_prop_secrets.py::test_c3_the_journal_of_a_call_that_ran_masks_what_either_redaction_reads_in_its_arguments`,
+`test_prop_acts.py::test_c3_no_password_that_a_tools_row_marks_stands_in_the_gate_or_in_the_refusal`,
 `test_web_api_console_cards.py::test_c3_a_gate_on_a_target_whose_name_reads_as_a_secret_is_shown_whole_in_the_thread_and_decided_there`,
 `test_web_api_console_cards.py::test_c3_a_secret_beside_such_a_targets_name_is_in_nothing_the_thread_keeps_of_the_gate_and_in_no_card`,
 `test_redaction.py::test_c3_a_password_before_a_host_is_masked_to_the_last_at_sign_whatever_it_holds`,

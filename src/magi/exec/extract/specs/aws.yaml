@@ -15,6 +15,13 @@ options:
     "--output": {kind: setting}
     "--profile": {kind: setting}
     "--region": {kind: setting}
+    "--cli-auto-prompt": null
+    "--debug": null
+    "--no-cli-auto-prompt": null
+    "--no-cli-pager": null
+    "--no-paginate": null
+    "--no-sign-request": null
+    "--no-verify-ssl": null
   "--command": {kind: line, where: remote, shell: sh}
   "--query": {kind: text}
   "--policy-document": {kind: text}
@@ -78,11 +85,12 @@ variants:
       - {class: deleter, when: {none: ["--dryrun"], every: {re: "(?!(?:cp|ls|mb|mv|presign|rb|sync|website)$).*", dotall: true}}}
       - {class: destroyer, when: {given: ["--recursive"], none: ["--dryrun"], valued: {"": {re: rm}}}}
       - {class: destroyer, when: {none: ["--dryrun"], valued: {"": {re: rb}}}}
-# by the verb a command's name opens with
+# by the verb that the operation, the word after the service, opens with
 classes:
-  - {class: destroyer, when: {none: &shows ["--dry-run", "--generate-cli-skeleton", "--help"], valued: {"": {re: "terminate-.+|delete-(?:bucket|cache-cluster|cluster|db-cluster|db-instance|domain|file-system|log-group|replication-group|repository|stack|stream|table|user-pool|vault|volume)"}}}}
-  - {class: stopper, when: {none: *shows, valued: {"": {re: "(?:reboot|restart|stop)-(?!query).+"}}}}
-  - {class: changer, when: {none: *shows, valued: {"": {re: "(?:add|attach|authorize|create|delete|detach|disable|enable|modify|put|remove|reset|revoke|run|set|update|upload)-.+|start-(?!query|session).+"}}}}
+  - {class: destroyer, when: {none: &shows ["--dry-run", "--generate-cli-skeleton", "--help"], opens: {re: "\\S+ (?:terminate-\\S+|delete-(?:bucket|cache-cluster|cluster|db-cluster|db-instance|domain|file-system|log-group|replication-group|repository|stack|stream|table|user-pool|vault|volume))"}}}
+  - {class: stopper, when: {none: *shows, opens: {re: "\\S+ (?:reboot|restart|stop)-(?!query)\\S+"}}}
+  - {class: deleter, when: {none: *shows, opens: {re: "\\S+ (?:delete|remove)-\\S+"}}}
+  - {class: changer, when: {none: *shows, opens: {re: "\\S+ (?:(?:add|attach|authorize|create|detach|disable|enable|modify|put|reset|revoke|run|set|update|upload)-\\S+|start-(?!query|session)\\S+)"}}}
 examples:
   - line: "aws s3 ls --endpoint-url http://192.0.2.10:4566"
     contacts: ["192.0.2.10"]
@@ -113,12 +121,16 @@ examples:
     contacts: []
   - line: "aws --version"
     contacts: []
-  - line: "aws ec2 terminate-instances --instance-ids i-1"
+  - line: "aws --no-cli-pager ec2 terminate-instances --instance-ids i-1"
     contacts: [amazonaws.com]
     acts: {destroyer: [target]}
-  - line: "aws ec2 stop-instances --instance-ids i-1; aws ec2 describe-instances; aws iam create-user --user-name u"
+  - line: "aws ec2 stop-instances --instance-ids i-1; aws ec2 describe-instances; aws iam create-user --user-name u; aws iam delete-user --user-name u"
     contacts: [amazonaws.com]
-    acts: {stopper: [target], changer: [target]}
+    acts: {stopper: [target], changer: [target], deleter: [target]}
+  # no operation: the value of an option, and a name
+  - line: "aws s3api get-object --bucket b --key stop-instances out; aws ec2 wait instance-stopped --instance-ids terminate-instances; aws configure get stop-x"
+    contacts: [amazonaws.com]
+    acts: {}
   - line: "aws iam update-assume-role-policy --query evil.io --policy-document evil.io --assume-role-policy-document evil.io --description evil.io --message evil.io --message-body evil.io --payload evil.io"
     contacts: [amazonaws.com]
     mentions: [evil.io]

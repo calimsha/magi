@@ -20,7 +20,8 @@ from typing import Literal, NamedTuple, get_args
 
 from magi.exec.extract.assembly import Contact, found
 from magi.exec.extract.hosts import DEV_TCP, PLAIN_WORD, SLOTTED
-from magi.exec.extract.resolve import classed, row, slots, stdin_of
+from magi.exec.extract.readings import uncommented
+from magi.exec.extract.resolve import classed, row, slots, socket_of, stdin_of
 from magi.exec.extract.roles import cased, spelled
 from magi.exec.extract.shell import command_name
 from magi.exec.extract.specs import Class, Shell, Where, rows
@@ -53,13 +54,14 @@ def _worst(tool: str, args: Sequence[str], env: Callable[[], Env] | None = None)
     return next((kind for kind in KINDS if classed(tool, args, kind, env)), None)
 
 
-def _statements(line: Line, language: str | None) -> Iterator[tuple[Class, str, Command]]:
-    """Each statement of `line` in `language` that does something, with the name its row has. None: in any language, but for
-    a word that names a command."""
-    for c in line.itself.commands:
-        word = c.argv[0].lower() if c.argv else ""
-        for spoken in (language,) if language else () if row(command_name(word)) else _LANGUAGES:
-            if (kind := _worst(tool := f"{spoken}:{word}", c.argv[1:])) is not None:
+def statements(line: Line, language: str | None) -> Iterator[tuple[Class, str, Command]]:
+    """Each statement of `line` in `language` that does something, by the word it opens with past the comments of the language,
+    with the name its row has. None: in any language, but for a word that names a command."""
+    for spoken in (language,) if language else _LANGUAGES:
+        for c in line.of(uncommented(line.text, spoken)).itself.commands:
+            word = c.argv[0].lower() if c.argv else ""
+            if (language or row(command_name(word)) is None) and (
+                    kind := _worst(tool := f"{spoken}:{word}", c.argv[1:])) is not None:
                 yield kind, tool, c
 
 
@@ -81,6 +83,12 @@ def _sends(i: Invoked) -> tuple[Where, str | None] | None:
         return None
     s = next((s for s in r.slots() if s.kind == "program" and s.where not in (None, "here")), None)
     return ("remote", None) if s is None else (s.where or "remote", s.language)
+
+
+def _served(i: Invoked, where: Where, key: _Key | None) -> Carried:
+    """Where the server does what client `i`, command `key`, hands it: at `where`, but where the client runs when it reaches one
+    by a socket."""
+    return Carried(where, key) if socket_of(i.invocation.name, i.args, i.env) is None else i.at
 
 
 def names(contacts: Iterable[Contact]) -> tuple[str, ...]:
@@ -156,20 +164,20 @@ class _Reading:
         name, key, held = i.invocation.name, (i.text, i.command.index), self.line.texts[i.text]
         for a in slots(name, i.args):
             if (s := a.slot) is not None and s.kind == "program" and s.language and a.value:
-                at = i.at if s.where in (None, "here") else Carried(s.where, key)
+                at = i.at if s.where in (None, "here") else _served(i, s.where, key)
                 for text in (word_values(a.value, i.env()) if "$" in a.value else None) or (a.value,):
                     yield from self.text(text, at, key, s.language)
         fed, last = held.fed[i.command.index], held.ran[i.command.index][-1].word
         if fed and last == len(i.command.words) - len(i.words) + i.invocation.word and (sent := _sends(i)) is not None \
                 and all(g.where == "here" for g in i.invocation.lines):          # else what it runs there reads it
-            yield from self.text(fed, Carried(sent[0], key), key, sent[1])
+            yield from self.text(fed, _served(i, sent[0], key), key, sent[1])
 
     def text(self, text: str, at: Carried, key: _Key | None, language: str | None = None) -> Iterator[Act]:
         """What `text` does, which command `key` hands to a reader of `language` at `at`; None: nothing says what reads it."""
         line = self.line.of(text)
         if language is None or language in _SHELLS:
             yield from self._inner(line, at, key)
-        for kind, tool, c in _statements(line, language):
+        for kind, tool, c in statements(line, language):
             yield self._act(kind, tool, line.text[slice(*c.span)], at, key)
 
     def _inner(self, line: Line, at: Carried, key: _Key | None, *, literal: bool = False) -> Iterator[Act]:
@@ -186,7 +194,7 @@ class _Reading:
         for start, text in spelled(source):
             line = self.line.of(text)
             yield from self._inner(line, at, key, literal=True)
-            for kind, tool, c in _statements(line, None) if start != opened else ():       # past it, the list the literal opens
+            for kind, tool, c in statements(line, None) if start != opened else ():       # past it, the list the literal opens
                 if kind in ("destroyer", "stopper") and c.argv[0].isupper() and len(c.argv) > 1:
                     yield self._act(kind, tool, line.text[slice(*c.span)], there, key)
             opened = start
@@ -211,12 +219,12 @@ def acts(line: Line, contacts: Contacts, mode: Literal["shell", "code", "all"] =
     if mode == "all":        # a client sends it where it finds it on its stdin, or takes by its name a file of statements
         for i, fed, reached in named:
             if (sent := _sends(i)) is not None and (fed or sent[1]):
-                did = _Reading(line, reached).text(line.text, Carried(sent[0]), None, sent[1])
+                did = _Reading(line, reached).text(line.text, _served(i, sent[0], None), None, sent[1])
                 break
     elif mode == "code":
         reading = _Reading(line, lambda: contacts() or [c for _i, _fed, reached in named for c in reached()])
         did = reading.program(line.text, HERE, None, reached=bool(reading.reached(None)))
     else:
         did = itertools.chain(_Reading(line, contacts).commands(), (
-            Act(kind, tool, line.text[slice(*c.span)], "here", (), "") for kind, tool, c in (_statements(line, None) if typed else ())))
+            Act(kind, tool, line.text[slice(*c.span)], "here", (), "") for kind, tool, c in (statements(line, None) if typed else ())))
     return tuple(dict.fromkeys(did))

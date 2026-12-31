@@ -26,8 +26,9 @@ Syntax = Literal["getopt", "gnu", "words", "dos", "powershell", "keyvalue", "fin
 # The forms a slot reads its host in (`hosts.slot_hosts`): any shape, a bare word (`dc01`) included, in a slot of the kind
 # `url` one with no scheme too, which the tool itself reads as a host's; `[user@]host:path`; impacket's
 # `[[domain/]user[:password]@]host`; a UNC path; the `:` fields `Slot.fields` names; the range of the first two addresses;
-# an address or a range behind a `service://`, its `/N` a prefix. Any other spelling is a pattern (`Slot.host`).
-HostForm = Literal["bare", "remote", "target-spec", "unc", "field", "range-pair", "service"]
+# an address or a range behind a `service://`, its `/N` a prefix. Any other spelling is a pattern (`Slot.host`). A `socket` is
+# a path of the machine the tool runs on and names no host.
+HostForm = Literal["bare", "remote", "target-spec", "unc", "field", "range-pair", "service", "socket"]
 Role = Literal["data", "written", "run-shell", "run-program", "run-binary", "executed", "compiled", "list", "config",
                "schedule", "copied-from", "copied-to"]
 # `elsewhere`: what it runs may run on another machine, in another root or directory; `apart`: what it runs or does, it does
@@ -99,6 +100,9 @@ class When(_Strict):
     none: tuple[str, ...] = ()             # none of these is
     several: tuple[str, ...] = ()          # these hold more than one value
     first: Regex | None = None             # the first operand, a program, matches
+    # the command's words, a blank between them, begin with what matches, to the end of one: the operands up to an option the
+    # row does not list, as what follows that one may be its value
+    opens: Regex | None = None
     every: Regex | None = None             # every operand matches
     valued: dict[str, Regex] = Field(default_factory=dict)       # one of these options, "" an operand, has a value that matches
 
@@ -204,6 +208,11 @@ class Row(Grammar):
     def has(self, of: Class) -> bool:
         """Whether the tool is in class `of` unconditionally."""
         return of in self.classes
+
+    @cached_property
+    def flags(self) -> frozenset[str]:
+        """The options that the row or a variant of it lists as taking no value."""
+        return frozenset().union(*(g.reads[1] for g in (self, *self.variants)))
 
     def slots(self) -> list[Slot]:
         """Every slot of the row and its variants, options first."""

@@ -15,10 +15,13 @@ waits for the operator, in every mode.** Each opens a gate of the kind of step i
 A stop is a change and no destruction. Which of the three are asked is a key of the target owner's file, and a lab's and the
 operator's own name none.
 
-**His approval lets that command run once.** The gate shows the command, the machine it runs on and what carries it there. No
-other word stands for it: no approval of a change, no fixture, no `roe.auto_approve`. A bulk delete's gate lives in the same
-way, and the row of each such ask in the table of gates says so: it is asked again once its approval was used, its approval is
-used by the run alone, and a denial bars its statements on the row.
+**In the pod only `/workspace` and `/tmp` are the worker's to destroy in**, by the delete guard's rule for a path. A stop or a
+flood there is the worker's own. A line typed into a session counts as at the target.
+
+**His approval lets that command run once.** The gate shows the command, the machine it runs on, what carries it there and the
+line it stands in. No other word stands for it: no approval of a change, no fixture, no `roe.auto_approve`. A bulk delete's gate
+lives in the same way, and the row of each such ask in the table of gates says so: it is asked again once its approval was used,
+its approval is used by the run alone, and his denial bars its statements on the row.
 
 **A kind of step the engagement refuses is refused wherever a row tells it**, whoever owns the target and whatever the mode: a
 deletion and what destroys as `destructive`, a change and a stop as `state-change`, a flood as `noise`. A command that only
@@ -37,6 +40,10 @@ runs, a tool or an option without a row. There the rule in the prompt holds alon
 - An approval that lasts for the stage, as one of a change does: the second reboot would come unasked.
 - A denial in an unattended run, as for other gates nobody answers: a model takes a denial for a reason to try another way. The
   run works on past the question and ends paused.
+- All that is done in the pod left to the worker: a share of the client's can be mounted there, and what is deleted from it is
+  gone.
+- A typed line read as the pod's while no known client is in front: a program that no row names can hold the terminal and hand
+  the line to a target.
 - A command at a target that cannot be read refused: many lines of ordinary work build theirs.
 - The delete guard widened to the three: it asks how many objects a delete takes, and its reading of paths and patterns says
   nothing of a reboot.

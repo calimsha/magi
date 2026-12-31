@@ -22,6 +22,11 @@ options:
     "--region": {kind: setting}
     "--verbosity": {kind: setting}
     "--zone": {kind: setting}
+    "--log-http": null
+    "--no-user-output-enabled": null
+    "--quiet": null
+    "--user-output-enabled": null
+    "-q": null
     "--filter": {kind: text}
     "--format": {kind: text}
     "--description": {kind: sent}
@@ -65,13 +70,14 @@ variants:
       # `rm`: none of the other groups and commands of `gcloud storage`
       - {class: deleter, when: {none: ["--dry-run"], every: {re: "(?!(?:batch-operations|buckets|cat|cp|diagnose|du|folders|hash|hmac|insights|intelligence-configs|intelligence-findings|ls|managed-folders|mv|objects|operations|restore|rsync|service-agent|sign-url)$).*", dotall: true}}}
       - {class: destroyer, when: {given: ["-r", "-R", "--recursive"], none: ["--dry-run"], valued: {"": {re: rm}}}}
-      - {class: destroyer, when: {every: {re: "storage|buckets|delete|gs://.*"}, valued: {"": {re: delete}}}}
+      - {class: destroyer, when: {opens: {re: "storage buckets delete"}}}
+# by its command: its groups, then the first verb, then the names it is given
 classes:
-  - {class: destroyer, when: {none: &help ["--help", "-h"], first: {re: "bigtable|container|filestore|firestore|projects|redis|spanner|sql"}, valued: {"": {re: delete}}}}
   # of `compute`, what holds data or runs
-  - {class: destroyer, when: {none: *help, first: {re: compute}, valued: {"": {re: delete}}, every: {re: "(?!(?:addresses|backend-.*|firewall-.*|forwarding-rules|health-checks|networks|routers|routes|ssl-.*|target-.*|url-maps|vpn-.*)$).*", dotall: true}}}
-  - {class: stopper, when: {none: *help, first: {re: "compute|sql"}, valued: {"": {re: "reset|restart|stop|suspend"}}}}
-  - {class: changer, when: {none: *help, first: {re: "(?!(?:auth|components|config|info|topic|version)$).+"}, valued: {"": {re: "add-.+|create|delete|deploy|disable|enable|import|patch|remove-.+|set-.+|start|update"}}}}
+  - {class: destroyer, when: {none: &help ["--help", "-h"], opens: {re: "(?:(?:alpha|beta) )?(?:bigtable|compute(?! (?:addresses|backend-\\S+|firewall-\\S+|forwarding-rules|health-checks|networks|routers|routes|ssl-\\S+|target-\\S+|url-maps|vpn-\\S+) )|container|filestore|firestore|projects|redis|spanner|sql) (?:(?!(?:add|attach|cancel|clone|create|delete|describe|detach|disable|enable|export|get|import|list|move|remove|rollback|set|start|stop|tail|test|undelete|update|upgrade|wait)\\b|(?:patch|reset|resize|restart|restore|resume|scp|ssh|suspend) )\\S+ )*delete"}}}
+  - {class: stopper, when: {none: *help, opens: {re: "(?:(?:alpha|beta) )?(?:compute (?:instances|instance-groups managed rolling-action|tpus (?:queued-resources|tpu-vm))|sql instances) (?:reset|restart|stop|suspend)"}}}
+  - {class: deleter, when: {none: *help, first: &remote {re: "(?!(?:auth|components|config|info|topic|version)$).+"}, opens: {re: "(?:(?!(?:add|attach|cancel|clone|create|delete|describe|detach|disable|enable|export|get|import(?!-jobs)|list|move|remove|rollback|set|start|stop|tail|test|undelete|update|upgrade|wait)\\b|(?:patch|reset|resize|restart|restore|resume|scp|ssh|suspend) )\\S+ )+(?:delete|remove-\\S+)"}}}
+  - {class: changer, when: {none: *help, first: *remote, opens: {re: "(?:(?!(?:add|attach|cancel|clone|create|delete|describe|detach|disable|enable|export|get|import(?!-jobs)|list|move|remove|rollback|set|start|stop|tail|test|undelete|update|upgrade|wait)\\b|(?:patch|reset|resize|restart|restore|resume|scp|ssh|suspend) )\\S+ )+(?:abandon|add-\\S+|advance|apply|approve|cancel|create|deploy|disable|enable|ignore-job|import|patch|promote|redeploy|reject|retry-job|rollback|set-\\S+|start|terminate|update)"}}}
 examples:
   - line: "gcloud scheduler jobs create http t --uri=http://192.0.2.10/h --schedule='* * * * *'"
     contacts: ["192.0.2.10", googleapis.com]
@@ -93,9 +99,23 @@ examples:
     files: {all: [list.yaml]}
   - line: "gcloud compute instances list --help"
     contacts: []
-  - line: "gcloud compute instances delete vm --zone z --quiet; gcloud compute firewall-rules delete fw; gcloud sql instances restart db"
+  - line: "gcloud -q compute instances delete vm --zone z; gcloud compute firewall-rules delete fw; gcloud sql instances restart db; gcloud beta run services update s"
     contacts: [googleapis.com]
-    acts: {destroyer: [target], stopper: [target], changer: [target]}
+    acts: {destroyer: [target], deleter: [target], stopper: [target], changer: [target]}
+  # a group named like a verb, and the verbs of `deploy`
+  - line: "gcloud kms import-jobs create j --location l --keyring k"
+    contacts: [googleapis.com]
+    acts: {changer: [target]}
+  - line: "gcloud deploy releases promote --release r; gcloud deploy job-runs terminate j"
+    contacts: [googleapis.com]
+    acts: {changer: [target]}
+  - line: "gcloud deploy releases list"
+    contacts: [googleapis.com]
+    acts: {}
+  # no command: a name, and the value of an option
+  - line: "gcloud compute instances describe stop; gcloud compute instances list --filter stop; gcloud projects describe delete; gcloud run services describe update"
+    contacts: [googleapis.com]
+    acts: {}
   - line: "gcloud --project p storage rm -r gs://b/x --format evil.io --filter evil.io"
     contacts: [googleapis.com]
     mentions: [evil.io]
@@ -118,7 +138,7 @@ examples:
     mentions: [evil.io]
     classes: [changer]
   - line: "gcloud storage buckets delete gs://b"
-    classes: [destroyer, changer]
+    classes: [destroyer, deleter]
   - line: "gcloud version"
     contacts: []
   - line: "gcloud config set run/cpu 1.5"

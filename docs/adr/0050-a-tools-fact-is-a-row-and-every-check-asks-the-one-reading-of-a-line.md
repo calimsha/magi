@@ -30,9 +30,12 @@ tells of the inside of a file: `described` names the keys of a YAML file, the bl
 **A row tells what its tool does where it acts.** Four classes say it, outright or where the arguments meet a condition:
 a `destroyer` removes or overwrites a store or a tree whole, a `stopper` halts or restarts a machine or a service, a
 `flooder` is run for the load it makes, and a `changer` creates or changes an object. The condition `valued` asks the
-value an option is given, such as `PUT` for curl's `-X`. The statements a client sends have rows as commands do: a row
-that names a `language` is found by the word a statement opens with, so `drop` stands in a row of SQL. Where a command
-runs is no fact of its row. The walk keeps it for each command, with the command that carried it there.
+value an option is given, such as `PUT` for curl's `-X`, and `opens` the words a command begins with, such as
+`ec2 stop-instances` for `aws`, so that a name or an option's value that reads like an action is none. The statements a
+client sends have rows as commands do: a row that names a `language` is found by the word a statement opens with, so `drop`
+stands in a row of SQL. Where a command runs is no fact of its row. The walk keeps it for each command, with the command
+that carried it there. A slot of the form `socket`, such as that of mysql's `-S`, says that the server is one of the machine
+the client runs on, as a path in the place of a host does.
 
 **A guard asks for classes, slots and contacts.** It keeps no table of tools and cuts no text into commands. For the
 source of a program some guards have patterns of their own. The names of tools that the code still holds are listed in

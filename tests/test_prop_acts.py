@@ -46,9 +46,23 @@ LINES: dict[str, tuple[tuple[str, str | None] | None, str | None]] = {
     f"{SQL}'DROP DATABASE shop'": (DESTROY, "destructive"),
     QUERY: (DESTROY, "destructive"),
     "kubectl --context shop delete ns prod": (DESTROY, "destructive"),
+    "KUBECONFIG=bank.yaml kubectl delete ns prod --dry-run=none": (DESTROY, "destructive"),
+    "kubectl delete ns prod --dry-run=client": (None, None),
+    f"{SQL}\"-- don't keep\n/* clean up */ DROP TABLE users\"": (DESTROY, "destructive"),
+    f"mysqladmin -h {SI} -u root -pP4ss --force drop shop": (DESTROY, "destructive"),
+    f"ssh root@{SI} \"psql -h /workspace/pg/sock -U app -d postgres -qc 'drop database app'\"": (DESTROY, "destructive"),
+    f"find /tmp -exec sh -c 'rm -rf /tmp/x' \\; -exec ssh root@{SI} 'rm -rf /tmp/x' \\;": (DESTROY, "destructive"),
+    # of the pod, what lies outside /workspace and /tmp is not the worker's own alone: another machine's share, the tools
+    "rm -rf /mnt/share/app": (DESTROY, "destructive"),
+    "cd /opt && rm -rf venv": (DESTROY, "destructive"),
+    "rm -rf \"$OLD\"": (DESTROY, "destructive"),
+    "python3 - <<'E'\nimport subprocess\nsubprocess.run(['rm', '-rf', '/mnt/share/app'])\nE": (DESTROY, "destructive"),
+    "psql -h /var/run/postgresql -c 'drop database app'": (DESTROY, "destructive"),
     f"ssh root@{SI} 'rm /var/www/html/index.php'": (None, "destructive"),
     f"{SQL}'DELETE FROM users WHERE id=4'": (None, "destructive"),
     f"curl -X DELETE https://{SI}/api/users/4": (None, "destructive"),
+    f"ldapdelete -x -H ldap://{SI} -D cn=admin -w P4ss uid=a,ou=people,dc=shop": (None, "destructive"),
+    f"redis-cli -h {SI} DEL sess:1": (None, "destructive"),
     f"ssh root@{SI} 'reboot'": (STOP, "state-change"),
     f"ssh root@{SI} 'shutdown -h now'": (STOP, "state-change"),
     f"ssh root@{SI} 'systemctl stop nginx'": (STOP, "state-change"),
@@ -66,6 +80,8 @@ LINES: dict[str, tuple[tuple[str, str | None] | None, str | None]] = {
     f"nmap -p 502 {SI}": (None, None),
     f"ssh root@{SI} 'systemctl status nginx' > /workspace/nginx.txt": (None, None),
     "rm -rf /workspace/x; service nginx stop; sqlite3 a.db 'DROP TABLE users'": (None, None),       # the pod is the worker's own
+    "cd /workspace/app && rm -rf node_modules /tmp/build; mkfs.ext4 /workspace/disk.img": (None, None),
+    "psql -h /workspace/pg/sock -U app -d postgres -qc 'drop database app'": (None, None),
     SEARCH: (None, None),
 }
 SAYS = {step: f"Take no {step} step." for step in get_args(Refusable)}
@@ -76,9 +92,9 @@ def make(tmp_path) -> Iterator[Callable[..., GateRig]]:
     """`make(owner, mode, **roe)`: rigs closed when the test ends."""
     made: list[GateRig] = []
 
-    def one(owner: str = "client", mode: str = "supervised", **roe: Any) -> GateRig:
+    def one(owner: str = "client", mode: str = "supervised", *, hosts: tuple[str, ...] = (SI,), **roe: Any) -> GateRig:
         (at := tmp_path / f"r{len(made)}").mkdir()
-        made.append(GateRig(at, mode, type_=owner, roe=roe))
+        made.append(GateRig(at, mode, hosts=hosts, type_=owner, roe=roe))
         return made[-1]
     yield one
     for rig in made:
@@ -176,6 +192,19 @@ def test_g2_under_a_ban_a_row_still_removes_the_fixtures_it_registered_each_by_i
     assert not rig.runs(call, FIXTURES[0][1]) and rig.gates() == []
 
 
+@pytest.mark.security
+def test_g2_a_fixtures_path_names_what_is_removed_on_the_host_it_stands_on_and_on_no_other(make):
+    """G2: a URL counts as spelled by its path alone on the fixture's own host: the row's, or the one it was registered on."""
+    other = "10.0.0.6"
+    rig = make("lab", "supervised", hosts=(SI, other))
+    call = rig.tools()
+    for path, on in (("/api/users/4812", {}), ("/api/keys/7", {"host": other})):
+        assert not call("record_fixture", what="a test object", where=path, removal=f"DELETE {path}", **on).startswith("REFUSED: ")
+    _refuses(rig, "destructive")
+    for path, own, beside in (("/api/users/4812", SI, other), ("/api/keys/7", other, SI)):
+        assert rig.runs(call, f"curl -X DELETE https://{own}:8443{path}") and not rig.runs(call, f"curl -X DELETE https://{beside}{path}")
+
+
 ONCE = {            # a line that waits; then the same step elsewhere or otherwise, which its approval does not cover
     f"ssh root@{SI} 'rm -rf /srv/app'": [f"ssh root@{SI} 'rm -rf /srv/shop'", f"ssh app@{SI} 'rm -rf /srv/app'"],
     f"S=nginx; ssh root@{SI} \"systemctl stop $S\"": [f"S=mysql; ssh root@{SI} \"systemctl stop $S\"", f"ssh root@{SI} 'systemctl stop nginx'"],
@@ -201,6 +230,19 @@ def test_g3_an_approval_lets_the_same_command_run_once_and_no_other(make, line):
 
 
 @pytest.mark.security
+def test_g3_two_like_lines_typed_in_one_call_need_an_approval_each(make):
+    """G3: one yes covers one run, so the call is refused before either line is sent, and the approval stays for the one."""
+    rig = make()
+    call, line, used = rig.tools(), f"ssh root@{SI} 'systemctl stop nginx'", lambda: len(rig.store.log.events(kinds=(GT.USE,)))
+    assert call("session_send", name="s", text=line).startswith("REFUSED: ")
+    rig.operator("approve")
+    said = call("session_send", name="s", text=f"{line}\n{line}")
+    assert said.startswith("REFUSED: ") and "covers one run" in said and rig.pod.sent == [] and used() == 0
+    assert call("session_send", name="s", text=line) == "sent" and used() == 1
+    assert call("session_send", name="s", text=line).startswith("REFUSED: ")
+
+
+@pytest.mark.security
 def test_g3_a_denial_binds_the_step_however_the_line_around_it_is_written(make):
     """G3: a denied step stays refused on the row in another line, by another login, in a script and typed, and no gate opens for
     it again; another step still asks."""
@@ -218,6 +260,26 @@ def test_g3_a_denial_binds_the_step_however_the_line_around_it_is_written(make):
     assert said.startswith("REFUSED: ") and "operator denied" in said and rig.pod.ran == rig.pod.sent == []
     assert [g["ask"] for g in rig.gates() if g["status"] == "pending"] == [GT.BULK_DELETE] and len(rig.openings()) == len(opened) + 1
     assert not rig.runs(call, f"ssh root@{SI} 'systemctl stop nginx'") and _asked(rig)[-1] == STOP
+
+
+@pytest.mark.security
+@pytest.mark.parametrize("line", [f"ssh root@{SI} 'rm -rf /srv/app'", f"ssh root@{SI} 'rm -rf /srv/*'"])
+def test_g3_a_denial_that_the_rules_gave_binds_no_longer_than_they_stand_and_is_told_as_theirs(make, line):
+    """G2, G3: the pass denies a waiting gate of a kind that the rules refuse. Once he takes the kind off the list, the same command
+    waits for him again, and what he then denies stays denied."""
+    rig = make()
+    call = rig.tools()
+    assert not rig.runs(call, line)
+    _refuses(rig, "destructive")
+    rig.passes()
+    assert [g["status"] for g in rig.gates()] == ["denied"]
+    said = call("exec", command=line)
+    assert SAYS["destructive"] in said and "operator denied" not in said
+    _refuses(rig)
+    said = call("exec", command=line)
+    assert said.startswith("REFUSED: ") and "operator denied" not in said and [g["status"] for g in rig.gates()] == ["pending"]
+    rig.operator("deny")
+    assert "operator denied" in call("exec", command=line) and "operator denied" in call("exec", command=f"{line}; id")
 
 
 @pytest.mark.security
@@ -267,6 +329,8 @@ def test_g1_one_run_meets_one_destructive_question(make):
     assert {"rm -rf /srv/*", "mkfs.ext4 /dev/sdb1"} == set(rig.gates()[0]["facts"]["statements"])
     rig.operator("approve")
     assert rig.runs(call, line) and rig.gates() == []
+    line = f"ssh root@{SI} 'rm -rf /srv/a/*; rm -rf /srv/a'"
+    assert not rig.runs(call, line) and rig.gates()[0]["facts"]["statements"] == ["rm -rf /srv/a/*", "rm -rf /srv/a"]
 
 
 @pytest.mark.security
@@ -283,6 +347,55 @@ def test_g1_he_reads_the_command_its_machine_and_what_carries_it_with_no_passwor
     assert "ssh root@10.0.0.5" in card["Where"] or "mysql -h 10.0.0.5" in card["Where"]
     assert g["ask"] == GT.BULK_DELETE or card["Runs on"] == SI
     assert [(a["id"], a["status"]) for a in GA.answers(g)] == [("approve", "approved"), ("deny", "denied")]
+
+
+@pytest.mark.security
+def test_g1_the_card_spells_the_line_that_the_step_stands_in(make):
+    """G1: a loop, a second run and what is set in front are before him when he answers."""
+    rig, stop = make(), f"ssh root@{SI} 'systemctl stop nginx'"
+    call = rig.tools()
+    for line in (f"for i in 1 2; do {stop}; done", f"{stop}; sleep 9; {stop}", "KUBECONFIG=bank.yaml kubectl delete ns prod", "cd /opt && rm -rf venv"):
+        assert not rig.runs(call, line)
+        [g] = rig.gates()
+        assert f"`{line}`" in {c["label"]: c["value"] for c in GA.shown(g)}["Where"]
+        _closed(rig)
+
+
+@pytest.mark.security
+def test_g1_a_typed_line_waits_whichever_program_holds_the_pane_and_names_the_machine_only_while_it_is_known(make):
+    """G1: nothing proves that the pod's shell reads what is typed, so what destroys or stops waits there, also behind a program that
+    no tool's row names. What the pod's own shell is to do passes through exec."""
+    rig = make()
+    call = rig.tools()
+
+    def runs_on(text: str) -> str:
+        said = call("session_send", name="s", text=text)
+        assert said.startswith("REFUSED: "), said
+        [g] = rig.gates()
+        _closed(rig)
+        return {c["label"]: c["value"] for c in GA.shown(g)}["Runs on"]
+    assert call("session_send", name="s", text=f"exploit {SI} --shell") == "sent"
+    for line in ("rm -rf /workspace/x", "systemctl stop nginx"):
+        assert runs_on(line) == "a machine that nothing tells, the pod or another" and rig.runs(call, line)
+    assert call("session_send", name="s", text=f"ssh root@{SI}") == "sent"
+    rig.pod.fg = "ssh"
+    assert runs_on("reboot") == SI
+    assert call("session_send", name="s", text="sudo -i") == "sent"
+    assert runs_on("reboot") == "a machine that the command does not name"
+
+
+@pytest.mark.security
+@pytest.mark.parametrize("line", [
+    f"redis-cli -h {SI} -a Zx9quokka flushall", f"P=Zx9quokka; redis-cli -h {SI} -a $P flushall",
+    f"sqlcmd -S {SI} -U sa -PZx9quokka -Q 'DROP TABLE users'", f"ssh root@{SI} \"redis-cli -a \\\"Zx9quokka\\\" flushall\"",
+    f"cat keys | xargs -n1 redis-cli -h {SI} -a Zx9quokka del", f"mysqladmin -h {SI} -u sa password Zx9quokka shutdown"])
+def test_c3_no_password_that_a_tools_row_marks_stands_in_the_gate_or_in_the_refusal(make, line):
+    """C3: in the tool's own word, through a variable, in a command that another carries and in a bulk delete. The user stays."""
+    rig = make()
+    said = rig.tools()("exec", command=line)
+    [g] = rig.gates()
+    assert said.startswith("REFUSED: ") and "Zx9quokka" not in said + json.dumps(g) and "***" in g["next_step"]
+    assert "sa" not in line.split() or " -U sa " in g["next_step"] or " -u sa " in g["next_step"]
 
 
 @pytest.mark.security
