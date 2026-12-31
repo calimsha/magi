@@ -83,8 +83,8 @@ def build(root: Path, scale: int) -> Path:
         batches([came_of(f"evidence/creds/u{i}.password", closed[i // 2 % len(closed)]) for i in range(0, n["creds"], 2)])
         for k in range(n["dead_ends"]):
             s.apply({"kind": "deadend.add", "objective": f"reach {k}", "failure_signature": "refused", "target": closed[k],
-                     "deadend_kind": "structural", "unless": ["a banner names the build"], "facet": f"f{k}",
-                     "severity": "medium"})
+                     "deadend_kind": "structural", "unless": ["a banner names the build"], "awaits": [{"kind": "judgement"}],
+                     "facet": f"f{k}", "severity": "medium"})
             s.apply({"kind": "deadend.meet", "deadend": f"DE-{k + 1}", "condition": 1, "fact": "role",
                      "on": closed[k]}, actor="planner")
         batches([{"kind": "coverage.close", "scope_item": h, "state": "covered", "verdict": "clean", "note": "x"}

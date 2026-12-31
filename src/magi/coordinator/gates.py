@@ -364,8 +364,7 @@ def inventory_checkpoint(c: Coordinator, *, ask: bool = True) -> bool:
     if ask:
         unmet = GL.unmet(c.store.state)
         GK.ask(c, GK.inventory_gate(awaiting, seeds, unmet, GR.answers(c.store, unmet), RK.asks(c.store),
-                                    PK.free(c.store.state), GR.worth(c.store),
-                                    PK.of(c.store.state, PK.waits(c.store.log))), again=True)
+                                    PK.free(c.store.state), GR.worth(c.store), PK.of(c.store.state)), again=True)
     return True
 
 

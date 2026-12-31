@@ -9,6 +9,7 @@ from fixtures.changes import observed
 from fixtures.ledger_seed import (
     as_worker,
     attempt,
+    deadend,
     gate_open,
     ledger_digest,
     mk,
@@ -85,11 +86,14 @@ def test_a_ledger_as_the_floor_made_it_opens_in_both_modes_with_every_section_an
              "waiting_on": {"port": ["445"]}})
     status = {"where": "2 of 5 accounts of the shop are ours", "next": "The order export, as a plain customer"}
     s.apply({"kind": "picture.set", "text": "the shop first", "status": status, "started_at": s.state["last_seq"]}, actor="planner")
+    waits = {"kind": "port", "host": si, "port": 8443, "proto": "tcp"}
+    as_worker(s, deadend(si, unless=["the console answers"], awaits=[waits], facet="the console", severity="low"), worker)
     assert s.verify()
     s = reopened(s, tmp_path)
     assert [IT.changed_on(x) for x in s.state["cleanup"]] == [si, si, "https://shop.lab", si]
     assert FX.names(s.state) == [("cb1.lab.test", "10.10.14.9")]
     assert s.state["goals_met"][-1]["results"] and CL.reaching(s.state, hop) and s.runs.cracks()["j1"].whole
     assert (SD.status(s.state) or {})["next"] == status["next"]
+    assert [d.get("awaits") for d in s.state["dead_ends"]] == [None, [{"condition": 1, **waits}]]
     s.rebuild()                                                  # each table written whole
     assert reopened(s, tmp_path).verify()

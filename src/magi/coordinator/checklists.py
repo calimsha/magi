@@ -145,10 +145,6 @@ class Shared:
         return got
 
 
-# what `right` and the answer of a login call the same strength
-STRENGTH: Mapping[CL.RightAsked, int] = {"logs-in": AC.LOGS_IN, "runs": AC.RUNS_COMMANDS, "administers": AC.ADMINISTERS}
-
-
 def _holders(si: str, at: str | None, least: int, hosts: list[dict], shared: Shared, domain: str | None = None) -> dict[str, list[AC.Right]]:
     """The rights of strength `least` or more at the place `at` of row `si`, the oldest first: of its host under "", or of each
     directory it serves, of `domain` alone when given, under its name."""
@@ -166,7 +162,7 @@ def _phase_reached(st: dict, si: str, row: Mapping, d: CL.Declared, hosts: list[
         return any(AT.tried_on(st, r["scope_item"]) for r in TR.host_rows(st, si))
     if d.phase == "post-exploitation":
         at, right = (d.at, d.right) if d.right else (d.at or AC.HOST, "runs")
-        return any(_holders(si, at, STRENGTH[right], hosts, shared).values())
+        return any(_holders(si, at, AC.STRENGTH[right], hosts, shared).values())
     return bool(row.get("carried_verdict") or row.get("held_verdict"))
 
 
@@ -197,7 +193,7 @@ def _accounts(_st: dict, _mp: Mapping, si: str, _row: Mapping, d: CL.Declared, h
     """The accounts that hold the right `d` asks for, the oldest first. One that runs commands or administers there is a subject
     of its own. Those that only log in are one a credential, the first each got in with, whose label names them all."""
     out: dict[str, Subject] = {}
-    for domain, held in _holders(si, d.at, STRENGTH[d.right or "logs-in"], hosts, shared).items():
+    for domain, held in _holders(si, d.at, AC.STRENGTH[d.right or "logs-in"], hosts, shared).items():
         of: dict[tuple[str, str], list[AC.Right]] = {}
         for r in held:
             of.setdefault(AC.account_key(r), []).append(r)
@@ -298,7 +294,7 @@ def evidence_unopened(st: dict, mp: Mapping, si: str, gid: str, decls: list[CL.I
 
 def _account_held(_st: dict, _mp: Mapping, si: str, _row: Mapping, f: CL.InForce, s: Subject, hosts: list[dict], shared: Shared) -> bool:
     d = f.decl
-    held = _holders(si, d.at, STRENGTH[d.right or "logs-in"], hosts, shared, s.of if d.per == "domain" else None)
+    held = _holders(si, d.at, AC.STRENGTH[d.right or "logs-in"], hosts, shared, s.of if d.per == "domain" else None)
     return any(held.values())
 
 

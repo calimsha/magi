@@ -3,7 +3,7 @@
 
 - A claim stands once another session records a dead end that `confirms` it.
 - A conditional dead end (`unless`) neither confirms a claim nor is confirmed: it waits for a record that
-  meets one of its conditions, and its facet is dormant until then.
+  meets one of its conditions, each with an entry of what it waits for (`awaits`), and its facet is dormant until then.
 - A finding refutes a dead end, so the refutation is recorded with the finding (`dead_ends.refute`)."""
 from __future__ import annotations
 
@@ -56,10 +56,12 @@ def _deadend_admit(st, mp, ev: M.DeadendAdd) -> M.DeadendAdd:
     not in a dead end it records on another, such as a track's on its host row."""
     if ev.confirms is not None:
         _confirmable(st, ev)
-    if any((ev.unless, ev.facet, ev.severity, ev.waits)) and not all((ev.unless, ev.facet or ev.facets, ev.severity)):
-        raise Refused("unless, facets and severity come together: the conditions under which the claim falls, the "
-                      "facets of the target it closes and the severity its objective would have; waits says what those "
-                      "conditions wait for, and is left out without them")
+    if any((ev.unless, ev.awaits, ev.facet, ev.severity)) and not all((ev.unless, ev.facet or ev.facets, ev.severity)):
+        raise Refused("unless, awaits, facets and severity come together: the conditions under which the claim falls, what "
+                      "each waits for, the facets of the target it closes and the severity its objective would have")
+    if len(ev.awaits) != len(ev.unless):
+        raise Refused(f"`awaits` says what each condition of `unless` waits for, one entry a condition in their order: "
+                      f"{len(ev.unless)} condition(s), {len(ev.awaits)} of `awaits`")
     if (ev.facets or ev.facet is not None) and ev.stamp is not None and ev.stamp.row != ev.target:
         raise Refused(f"a dead end names facets of {ev.target} only from that row's session: record it without "
                       "facets, facet and unless, or on your own row")
@@ -75,6 +77,7 @@ def _deadend(st, mp, ev: M.DeadendAdd, ts: str) -> str:
     row = {"objective": ev.objective, "failure_signature": ev.failure_signature, "target": ev.target,
            "generalizes": ev.generalizes, "kind": ev.deadend_kind, "why": ev.why, **({"name": ev.name} if ev.name else {}),
            **({"unless": ev.unless, "severity": ev.severity} if ev.unless else {}),
+           **({"awaits": [_entry(n, w) for n, w in enumerate(ev.awaits, 1)]} if ev.awaits else {}),
            **({"facet": ev.facet} if ev.unless and ev.facet else {}),
            **({"facets": list(dict.fromkeys(ev.facets))} if ev.facets else {})}
     shown = f"{ev.target} [{ev.deadend_kind}{',generalizes' if ev.generalizes else ''}] {ev.objective!r}"
@@ -88,6 +91,11 @@ def _deadend(st, mp, ev: M.DeadendAdd, ts: str) -> str:
             + (f"; closed unless {DE.unless_words(row)}" if ev.unless else ""))
 
 
+def _entry(n: int, w: M.Wait) -> dict:
+    """What condition `n` of a dead end waits for, as its row keeps it."""
+    return {"condition": n, **w.model_dump()}
+
+
 def _words(text: str) -> str:
     """`text` without case or spacing: two conditions that read the same are one."""
     return "".join(text.split()).casefold()
@@ -95,13 +103,15 @@ def _words(text: str) -> str:
 
 @admit("deadend.condition")
 def _condition_admit(st, mp, ev: M.DeadendCondition) -> M.DeadendCondition:
-    """The first condition names the facet of the target's row it closes and the severity its objective would
-    have; a later one names neither, since they are the dead end's by then."""
+    """The condition says what it waits for. The first names the facet of the target's row it closes and the severity its
+    objective would have; a later one names neither, since they are the dead end's by then."""
     d = RW.find(st["dead_ends"], "id", ev.deadend)
     if d is None:
         raise Refused(f"no dead end {ev.deadend}")
     if d["status"] in DE.OPEN:
         raise Refused(f"{ev.deadend} is {DE.status_of(d)}: an open route takes no condition")
+    if ev.awaits is None:
+        raise Refused("`awaits` says what the condition waits for: a right, a port, the scope or a judgement")
     held = d.get("unless") or []
     if len(held) >= M.UNLESS_MAX:
         raise Refused(f"{ev.deadend} holds {M.UNLESS_MAX} conditions already: {DE.unless_words(d)}")
@@ -124,9 +134,12 @@ def _condition(st, mp, ev: M.DeadendCondition, ts: str) -> str:
     d = RW.find(st["dead_ends"], "id", ev.deadend)
     assert d is not None  # admission checked
     d["unless"] = [*(d.get("unless") or ()), ev.unless]
+    if ev.awaits is not None:
+        d["awaits"] = [*(d.get("awaits") or ()), _entry(len(d["unless"]), ev.awaits)]
     if ev.facet is not None:
         d["facet"], d["severity"] = ev.facet, ev.severity
-    return (f"deadend {ev.deadend}: closed unless {ev.unless} (condition {len(d['unless'])}); its facet "
+    n, said, waits = DE.conditions(d)[-1]
+    return (f"deadend {ev.deadend}: closed unless ({n}) {said} [{DE.wait_words(waits)}]; its facet "
             f"{d.get('facet') or ', '.join(d.get('facets') or ())!r} on {d['target']} dormant")
 
 

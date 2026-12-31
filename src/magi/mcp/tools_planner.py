@@ -327,6 +327,7 @@ class PlannerTools(Bodies):
                   unless: Annotated[str, Field(min_length=1, max_length=M.UNLESS_CHARS, description=(
                       "one condition under which the dead end's claim falls, a short sentence (\"the signing key "
                       "disclosed\")"))],
+                  awaits: Annotated[M.Wait, Field(description="what the condition waits for")],
                   facet: Annotated[str | None, Field(min_length=1, description=(
                       "required on a dead end with no condition yet, refused on one with: the facet of the dead "
                       "end's target this dead end closes, by the name its attempts were recorded under"))] = None,
@@ -336,11 +337,13 @@ class PlannerTools(Bodies):
         """Add one condition to a dead end, which is then closed only until a record meets it: an escape its `why`
         names in prose. While it waits, its facet takes no attempt and is not spent, and the condition is offered as
         a precondition surface of the repository. It removes no condition and confirms nothing. Refused: an open
-        route (refuted, lifted or met), a dead end holding 4 conditions, a condition it holds already, and on its
-        first condition a missing `facet` or `severity`."""
+        route (refuted, lifted or met), a dead end holding 4 conditions, a condition it holds already, one that waits for
+        a right, an open port or a host in scope the run holds already, and on its first condition a missing `facet` or
+        `severity`."""
         if not any(x.get("id") == deadend for x in self.st.state["dead_ends"]):
             raise ToolRefused(f"no dead end {deadend}")
-        return self._directed("condition", deadend=deadend, unless=unless, facet=facet, severity=severity)
+        return self._directed("condition", deadend=deadend, unless=unless, awaits=awaits.model_dump(), facet=facet,
+                              severity=severity)
 
     def meets(self, deadend: Annotated[str, Field(pattern=r"^DE-[0-9]+$", description="the dead end's id (DE-n)")],
               condition: Annotated[int, Field(ge=1, description="which of its conditions the record meets, by number")],

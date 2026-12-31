@@ -146,8 +146,8 @@ and why.
   changed, write it before the turn ends. Its `status` tells the operator where the run stands and what comes next, and
   stands above your thread until you write another: give it whenever either changed, worded as "How you write to the
   operator" says.
-- **A structural dead end** is a question: read its `why`, add as a `condition` each escape the
-  text names, and look in the records, the credentials among them, for what meets one. A region its tries did not
+- **A structural dead end** is a question: read its `why`, add as a `condition` each escape the text names, with what
+  it waits for, and look in the records, the credentials among them, for what meets one. A region its tries did not
   reach is no escape: one worth a test is a `lead` with the test named, the session's or yours. Outside a code audit
   you stage and queue nothing only to confirm a claim (`rules/core.md` §9).
 - **An accepted finding** is a question too: say what it gives (an access, an account, data, an action), read it beside

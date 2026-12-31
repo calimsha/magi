@@ -51,8 +51,8 @@ def sessions(request, tmp_path):
     seed(s, target)
     spawn(s, target, worker_id="worker:w1")
     helper_session(s, "screen", target)
-    s.apply({"kind": "deadend.add", "target": target, "objective": "read the export", "failure_signature": "401",
-             "deadend_kind": "transient", "unless": ["a token of the export"], "facet": "export", "severity": "high"})
+    s.apply({"kind": "deadend.add", "target": target, "objective": "read the export", "failure_signature": "401", "deadend_kind": "transient",
+             "unless": ["a token of the export"], "awaits": [{"kind": "judgement"}], "facet": "export", "severity": "high"})
 
     def session(role: str):
         mcp = mcp_over(context_of(d, role, "w1" if role == "handler" else "screen-1", store=s, scope_item=target), pod)
@@ -166,8 +166,8 @@ def test_c1_what_met_a_dead_end_names_a_credential_by_its_reference_and_withhold
         spawn(s, SI, worker_id="worker:w1")
         call = text_caller(mcp_over(context_of(d, "handler", "w1", store=s), MemoryPod()))
         for de, ref in refs.items():
-            s.apply({"kind": "deadend.add", "target": SI, "objective": f"read export {de}", "failure_signature": "401",
-                     "deadend_kind": "transient", "unless": ["a token of the export"], "facet": de, "severity": "high"})
+            s.apply({"kind": "deadend.add", "target": SI, "objective": f"read export {de}", "failure_signature": "401", "deadend_kind": "transient",
+                     "unless": ["a token of the export"], "awaits": [{"kind": "judgement"}], "facet": de, "severity": "high"})
             s.apply({"kind": "cred.set", "cred": ref, "type": "token", "found_on": SI})
         said = [call("record_met", deadend="DE-1", condition=1, cred=refs["DE-1"])]
         if type_ == "lab":

@@ -102,8 +102,8 @@ def _dead_ends(ctx: Ctx, _given: Given) -> Iterator[Candidate]:
 @reads("condition")
 def _conditions(ctx: Ctx, given: Given) -> Iterator[Candidate]:
     d = DE.by_id(ctx.state, given.get("deadend") or "") or {}
-    for n, text in enumerate(d.get("unless") or (), 1):
-        yield Candidate(str(n), text)
+    for n, text, waits in DE.conditions(d):
+        yield Candidate(str(n), text, DE.wait_words(waits))
 
 
 @reads("fact-holder")

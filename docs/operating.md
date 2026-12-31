@@ -134,10 +134,10 @@ magi lead settle F-003=www.example.com       # when it names several or none, or
 
 On the web, open the lead on the Findings page and press **Settle its host…**. One scout then looks at that host and
 settles every open lead on it. The host does not become a target and is not scanned. Each lead ends as a finding, as a
-dead end, or with what it waits for: the client's answer, a request `recon` does not send, a host the scope does not
-hold, or the end of a block. A lead the scout left open can be picked again. The command is refused for a host that is
-closed, excluded, already a target or not in the inventory, and for a lead of a repository or of another engagement. The
-answer says which.
+dead end, or with what it waits for: the client's answer, a request `recon` does not send, an access the run does not
+hold, a port that is not open, a host the scope does not hold, or the end of a block. A lead the scout left open can be
+picked again. The command is refused for a host that is closed, excluded, already a target or not in the inventory, and
+for a lead of a repository or of another engagement. The answer says which.
 
 The Findings page lists the leads by how they stand. The Targets page lists the hosts under **Hosts you picked**.
 
@@ -609,7 +609,9 @@ engagements to choose from.
 ### A dead end that waits on a condition
 
 A session that gives up on a route may say what would reopen it, such as a signing key it could not get. Such a dead end
-is listed as closed *unless* that comes. The session or the planner that sees the condition met records it. So can you:
+is listed as closed *unless* that comes. Beside each condition stands what it waits for: an access the run can use, an
+open port, a host in scope, or somebody's judgement. The report asks the client only what the session marked as his to
+judge. The session or the planner that sees the condition met records it. So can you:
 
 ```bash
 magi met DE-4 1 --finding F-012                              # condition 1 of DE-4 is met by this finding

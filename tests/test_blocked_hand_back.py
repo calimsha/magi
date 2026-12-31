@@ -18,7 +18,7 @@ from fixtures.coordinator import (
     run_to_end,
 )
 from fixtures.engyaml import amend_engagement, new_engagement
-from fixtures.ledger_seed import attempt_event, on_a_line, rows_of, session_says
+from fixtures.ledger_seed import CLIENTS, attempt_event, on_a_line, rows_of, session_says
 from fixtures.worker import context_of, text_caller
 
 from magi.engagement.render import Selection, render
@@ -28,20 +28,21 @@ from magi.state.views import viewed
 
 LOGIN = "a login on the internal panel"
 PUBLIC = {"next_objective": "Read the public pages.", "next_stop_condition": "mapped"}
-# accesses of several kinds, each with the work that needs it
-ACCESSES = {"account": (LOGIN, "read the invoices of the panel"),
-            "cloud role": ("a role that lists the project's buckets", "read the nightly export"),
-            "build": ("the build of the client the kiosk runs", "find the key the client signs with")}
+# accesses of several kinds, each with the work that needs it and what the session that lacks it waits for
+ACCESSES = {"account": (LOGIN, "read the invoices of the panel", {"kind": "right", "host": SI, "at": "service"}),
+            "cloud role": ("a role that lists the project's buckets", "read the nightly export",
+                           {"kind": "right", "host": "storage.cloud.example", "right": "administers"}),
+            "build": ("the build of the client the kiosk runs", "find the key the client signs with", {"kind": "judgement"})}
 
 
 def _blocked(**stage):
     return handback("the panel wants a login", blocked_on=LOGIN, **stage)
 
 
-def _asleep(access: str, work: str, **kw) -> tuple[str, dict]:
+def _asleep(access: str, work: str, awaits: dict) -> tuple[str, dict]:
     """The call that records `work` as closed until `access` is there."""
     return "record_deadend", {"objective": work, "failure_signature": f"it needs {access}", "deadend_kind": "transient",
-                              "unless": [access], "facet": work, "severity": "high", **kw}
+                              "unless": [access], "awaits": [awaits], "facet": work, "severity": "high"}
 
 
 def _served(d, said: list[str], *calls: tuple[str, dict]) -> Callable[[dict], dict]:
@@ -71,7 +72,7 @@ def _told(call) -> str:
 def test_a_row_whose_access_nobody_gives_closes_after_one_session_and_reopens_once_a_record_brings_it(tmp_path, kind):
     """On a lab the hand-back that asks is refused and names the record that takes its place. With that recorded and
     nothing else left the row closes, and the session that a met condition starts reads the route as open."""
-    access, work = ACCESSES[kind]
+    access, work, awaits = ACCESSES[kind]
     d, said, briefs = lab(tmp_path), [], []
 
     def goes_on(_call: dict) -> dict:
@@ -81,10 +82,10 @@ def test_a_row_whose_access_nobody_gives_closes_after_one_session_and_reopens_on
     script, calls = handler_script(_served(
         d, said, ("handback", {"summary": f"it needs {access}", "blocked_on": access,
                                "next_objective": f"Once {access} is there, {work}.", "next_stop_condition": "read"}),
-        _asleep(access, work), ("handback", {"summary": "nothing goes on without it"})), goes_on)
+        _asleep(access, work, awaits), ("handback", {"summary": "nothing goes on without it"})), goes_on)
     assert run_to_end(d, FakeRuntime(script), wait_for_operator=False) == "done"
     refused, _recorded, taken = said
-    assert refused.startswith("REFUSED") and "record_deadend" in refused and "`unless`" in refused and "`waits: client`" in refused
+    assert refused.startswith("REFUSED") and "record_deadend" in refused and "`unless`" in refused and "`of: client`" in refused
     assert not taken.startswith("REFUSED") and _ledger(d, "gate.open") == [] and len(calls) == 1
     assert (rows_of(d)[SI]["state"], rows_of(d)[SI]["verdict"]) == ("covered", "exhausted_transient")
     with EventStore(d) as s:
@@ -115,11 +116,11 @@ def test_a_row_whose_access_is_missing_goes_on_with_its_other_open_facet_before_
 
 def test_a_row_that_achieved_something_and_sleeps_on_the_rest_closes_and_one_that_achieved_the_rest_too_goes_on(tmp_path):
     """A dead end keeps its condition when its work was achieved without a record that meets it: nothing sleeps then."""
-    access, work = ACCESSES["account"]
+    access, work, awaits = ACCESSES["account"]
     won = {"not_a_finding": "a milestone, no flaw"}
     for name, sessions, achieved in (("asleep", 1, ["read the public pages"]), ("achieved", 2, ["read the public pages", work])):
         d = lab(tmp_path / name)
-        waits = {"kind": "deadend.add", "target": SI, **_asleep(access, work)[1]}
+        waits = {"kind": "deadend.add", "target": SI, **_asleep(access, work, awaits)[1]}
         script, calls = handler_script(
             handback("done", emit=[waits, *(attempt_event(SI, x, "achieved", **won) for x in achieved)]), CLEAN)
         assert run_to_end(d, FakeRuntime(script), wait_for_operator=False) == "done"
@@ -133,7 +134,7 @@ def test_a_clients_access_ask_waits_for_the_operator_while_its_row_runs_the_stag
     is told. Not provided, it is told once: the same ask is refused, and what needs the access is the client's to answer."""
     d, said = lab(tmp_path, mode="auto", type_="client"), []
     again = _served(d, said, ("handback", {"summary": "the panel still wants a login", "blocked_on": f"  {LOGIN}\n"}),
-                    _asleep(*ACCESSES["account"], waits="client"), ("handback", {"summary": "nothing goes on without it"}))
+                    _asleep(*ACCESSES["account"][:2], CLIENTS[0]), ("handback", {"summary": "nothing goes on without it"}))
     script, calls = handler_script(_blocked(**PUBLIC), handback("read them"), CLEAN if status == "approved" else again)
     assert run_to_end(d, FakeRuntime(script)) == "paused"
     [g] = open_gates(d, "access")

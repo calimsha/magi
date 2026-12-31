@@ -13,7 +13,9 @@ stand."""
 from __future__ import annotations
 
 from collections.abc import Collection, Iterable, Mapping
-from typing import Final, Literal
+from typing import Any, Final, Literal
+
+from magi.redaction import looks_like_secret
 
 from . import attempts as AT
 from .rows import names_of
@@ -33,6 +35,10 @@ CONDITIONAL: Final = "conditional"      # the list of the conditional dead ends 
 CREDENTIAL: Final = "credential "       # what `met_by` opens with when a credential met it, before its reference
 LISTS: Final[tuple[str, ...]] = (STANDING, CLAIMED, UNCONFIRMED, REFUTED, LIFTED, MET, CONDITIONAL)   # `listed`'s
 SHOWN_MAX: Final = 12       # the most dead ends of one list a brief shows, so also the claims a fresh session is offered
+JUDGEMENT: Final = "judgement"      # what a condition waits for that somebody has to judge (`models.WaitKind`)
+CLIENT: Final = "client"            # whose judgement it is, where the client alone can give it (`models.JudgedBy`)
+_JUDGED: Final[Mapping[str, str]] = {CLIENT: "the client's", "depth": "a request roe.depth refuses", "block": "the host refuses us"}
+_GIVES: Final[Mapping[str, str]] = {"logs-in": "logs in at", "runs": "runs commands on", "administers": "administers"}
 
 def dead_end_id(n: int) -> str:
     """The id of the `n`th dead end recorded (1-based)."""
@@ -86,9 +92,41 @@ def closes(d: dict) -> bool:
     return listed(d) not in (*OPEN, CONDITIONAL)
 
 
-def unless_words(d: dict) -> str:
-    """Dead end `d`'s conditions, each under the number a meeting names it by."""
-    return "; ".join(f"({n}) {u}" for n, u in enumerate(d.get("unless") or (), 1))
+def conditions(d: Mapping) -> list[tuple[int, str, Mapping[str, Any]]]:
+    """Dead end `d`'s conditions: the number a meeting names one by, its sentence and what it waits for (`models.Wait`),
+    nobody's judgement where the ledger holds no entry for it."""
+    held = {w["condition"]: w for w in d.get("awaits") or ()}
+    return [(n, u, held.get(n, {"kind": JUDGEMENT})) for n, u in enumerate(d.get("unless") or (), 1)]
+
+
+def unless_words(d: Mapping) -> str:
+    """Dead end `d`'s conditions, each under its number with what it waits for."""
+    return "; ".join(f"({n}) {u} [{wait_words(w)}]" for n, u, w in conditions(d))
+
+
+def questions(d: Mapping) -> list[str]:
+    """The conditions of dead end `d` that are the client's to judge."""
+    return [u for _, u, w in conditions(d) if w.get("of") == CLIENT]
+
+
+def wait_words(w: Mapping) -> str:
+    """What `w` (`models.Wait`) waits for: its kind, then `wait_detail`."""
+    return ": ".join(filter(None, (w["kind"], wait_detail(w))))
+
+
+def wait_detail(w: Mapping) -> str:
+    """What `w` says beside its kind, "" for a judgement of nobody's. An account or a service that reads as a secret is
+    withheld."""
+    def shown(field: str) -> str:
+        return w[field] if looks_like_secret(w[field]) is None else f"{field} withheld"
+    host = w.get("host")
+    if w["kind"] == "right":
+        who = (shown("account") if w.get("account") else "any account") + (f" of {w['realm']}" if w.get("realm") else "")
+        of = {"host": f"{host} itself", "service": f"{shown('service') if w.get('service') else 'a service'} of {host}"}
+        return f"{who} {_GIVES[w['right']]} {of.get(w.get('at') or '', host or 'any host')}"
+    if w["kind"] == "port":
+        return f"{w['port']}/{w['proto']} open on {host}"
+    return host or _JUDGED.get(w.get("of") or "", "")
 
 
 def named(d: Mapping) -> list[str]:

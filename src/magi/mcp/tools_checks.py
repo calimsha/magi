@@ -111,7 +111,7 @@ def ask(tool: Bodies, what: str, digest: str, origins: Sequence[str], reason: st
                                                GT.of(st.state, row, kind=GT.CHECK, status="pending")))
     if no := [o for o, said in word.items() if said == "denied"]:
         raise ToolRefused(f"the operator refused {what} on {', '.join(no)}: it is not sent there and he is not asked again. Settle the "
-                          "claim by another look, or record_deadend whose `unless` is the question only the client can answer")
+                          "claim by another look, or record_deadend whose `unless` is the question only the client can answer (`of: client`)")
     if not (left := [o for o in checks if o not in word]):
         return None
     gate = next((g for g in pending if {checks[o] for o in left} <= {*g["facts"][GT.CHECK]}), None)
