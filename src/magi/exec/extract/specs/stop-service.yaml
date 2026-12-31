@@ -6,7 +6,7 @@ options:
   "-cn": {kind: host, forms: [bare]}
   "-server": {kind: host, forms: [bare]}
 classes:
-  - {class: stopper, when: {none: ["-whatif", "-wi"]}}
+  - {class: stopper, when: {none: ["-whatif", "-whati", "-what", "-wha", "-wh", "-wi", "-whatif:$true", "-wi:$true"]}}
 examples:
   - line: "nxc winrm 10.0.0.5 -u a -p b -X 'Stop-Service -Name W3SVC -Force; Restart-Computer -WhatIf'"
     contacts: ["10.0.0.5"]

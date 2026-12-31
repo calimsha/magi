@@ -3,9 +3,9 @@ syntax: powershell
 operands:
   - {kind: path, repeat: true}
 classes:
-  - deleter
   # PowerShell takes a parameter by any prefix of its name
-  - {class: destroyer, when: {given: ["-r", "-re", "-rec", "-recu", "-recur", "-recurs", "-recurse"]}}
+  - {class: deleter, when: {none: &shows ["-whatif", "-whati", "-what", "-wha", "-wh", "-wi", "-whatif:$true", "-wi:$true"]}}
+  - {class: destroyer, when: {given: ["-r", "-re", "-rec", "-recu", "-recur", "-recurs", "-recurse"], none: *shows}}
 examples:
   - line: "Remove-Item -Recurse -Force C:/inetpub/site"
     contacts: []
@@ -16,3 +16,9 @@ examples:
   - line: "nxc winrm 10.0.0.5 -u a -p b -X 'Remove-Item -Force C:/inetpub/x.txt; ri C:/inetpub/site -rec'"
     contacts: ["10.0.0.5"]
     acts: {deleter: [target], destroyer: [target]}
+  - line: "nxc winrm 10.0.0.5 -u a -p b -X 'Remove-Item -Recurse C:/data -WhatIf; ri C:/x.txt -wi'"
+    contacts: ["10.0.0.5"]
+    acts: {}
+  - line: "nxc winrm 10.0.0.5 -u a -p b -X 'Remove-Item -Recurse C:/data -WhatIf:$false'"
+    contacts: ["10.0.0.5"]
+    acts: {destroyer: [target]}
