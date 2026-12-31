@@ -22,7 +22,7 @@ cwe: [CWE-94, CWE-427, CWE-522, CWE-798, CWE-829, CWE-863, CWE-1427]
 | `references/concourse-buildkite-drone-airflow.md` | Concourse node escape, Buildkite/Drone runner exposure, Apache Airflow variable/DAG abuse |
 | `references/scm-self-hosted-protection.md` | Self-hosted SCM (Gitblit/Gitea/Gogs), GitHub account/org compromise, an org App with broad rights, branch/tag/environment protection bypass |
 | `references/scm-dependency-registries.md` | Dependency payload patterns, dependency confusion/typosquats, secrets in history, internal artifact repositories |
-| `references/scm-package-install-publish.md` | Open when a package itself is in question: code it runs at install or interpreter start, a version CI did not build, provenance, trusted-publisher settings, a suspected worm (before any token is revoked) |
+| `references/scm-package-install-publish.md` | Open when a package itself is in question: code it runs at install, in a Python build backend or at interpreter start, a version CI did not build, provenance, trusted-publisher settings, a suspected worm (before any token is revoked) |
 | `references/scm-secret-scanning-build-context.md` | Secret-scanning counter-testing, OpenSSF Scorecard recon, Docker build-context path traversal |
 | `references/supply-chain-owasp-crosswalk.md` | Registry supply-chain risk list and the OWASP CICD-SEC-to-reference crosswalk |
 | `references/gitops-iac.md` | Deployment engines with direct infra/cluster blast radius — Terraform (incl. TF Cloud speculative-plan credential theft), Ansible Tower/AWX, Atlantis, ArgoCD (a tracked path contributors can push to) |

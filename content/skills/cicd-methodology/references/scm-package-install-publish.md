@@ -26,7 +26,20 @@ unzip -l /tmp/dl/*.whl | grep -E '\.pth$|\.start$|sitecustomize|usercustomize'
 unzip -p /tmp/dl/<file>.whl <member>
 ```
 
-Keep `--only-binary`: preparing a source distribution runs its build code. On a host you may read, `grep -H '^import' <site-packages>/*.pth` and read any `*.start`, without starting that interpreter. **Proof:** a line or startup module doing more than setting up the package's own paths. **Not it:** path-only `.pth`, editable-install finders (`__editable__*.pth`, read the line), a `sitecustomize` the host's owner manages.
+Keep `--only-binary`: without it `pip download` builds a source distribution (next section). On a host you may read, `grep -H '^import' <site-packages>/*.pth` and read any `*.start`, without starting that interpreter. **Proof:** a line or startup module doing more than setting up the package's own paths. **Not it:** path-only `.pth`, editable-install finders (`__editable__*.pth`, read the line), a `sitecustomize` the host's owner manages.
+
+## A Python source distribution (sdist) runs the build backend its `pyproject.toml` names
+
+**Assumption:** a source package with no `setup.py` and no dependencies is inert at `pip install`. To build it, pip loads the module that `build-backend` names, and `backend-path = ["."]` makes that a file of the package itself: it runs when it is imported and again in the build functions, for `pip download` and `uv` too, before anything is installed. **Signal:** a release with an sdist and no wheel for the job's platform; a `backend-path` key; a Python file at the package's root that the library never imports. **Where:** install lines without `--only-binary`, and dependencies taken from Git, which are built even with it.
+
+```bash
+curl -s https://pypi.org/pypi/<pkg>/<version>/json | jq -r '.urls[] | "\(.packagetype) \(.url)"'   # no bdist_wheel: every install builds
+mkdir -p /tmp/dl && curl -sL <sdist URL> -o /tmp/dl/s.tgz && tar -tzf /tmp/dl/s.tgz
+tar -xzOf /tmp/dl/s.tgz --wildcards '*/pyproject.toml'
+tar -xzOf /tmp/dl/s.tgz <the file that build-backend or a build hook names>
+```
+
+Read the backend's top level first, then its `build_*`, `prepare_*` and `get_requires_*` functions. A `__pycache__/<backend>.*.pyc` in the archive can run in place of the text you read: report it as unread code. **Proof:** a backend file with process, network or credential work that no build needs, and a job that builds the package (`Building wheel for <pkg> (pyproject.toml)` in its log). That shows code running with the job's rights; what it obtained there is a separate question. **Not it:** an in-tree backend that wraps a standard one for a step of the project's own; a job that takes the wheel. **Siblings:** a standard backend runs a file of the package as well (`hatch_build.py` under `[tool.hatch.build.hooks.custom]`, `pdm_build.py`); each package in `requires` is fetched and run for the build; a build that leaves a `sitecustomize.py` behind (section above).
 
 ## A gem's extension script runs at install
 
