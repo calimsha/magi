@@ -50,9 +50,9 @@ options:
 operands:
   - {kind: host, forms: [bare], repeat: true}
 classes:
-  - {class: flooder, when: {given: ["--fast", "--faster", "--flood"]}}
-  # an interval in microseconds
-  - {class: flooder, when: {valued: {"-i": &micro {re: "u\\d+"}, "--interval": *micro}}}
+  - {class: flooder, when: {given: ["--flood"]}}
+  # an interval under a thousandth of a second, in microseconds
+  - {class: flooder, when: {valued: {"-i": &micro {re: "u\\d{1,3}"}, "--interval": *micro}}}
 examples:
   - line: "hping3 -S --flood -p 443 10.0.0.5"
     contacts: ["10.0.0.5"]
@@ -62,6 +62,7 @@ examples:
   - line: "hping3 --icmp -i u100 web01"
     contacts: [web01]
     acts: {flooder: [target]}
-  - line: "hping3 -S -c 3 -i 1 -p 443 10.0.0.5"
+  # `--fast` sends 10 packets a second, `--faster` 100
+  - line: "hping3 -S --fast -p 443 10.0.0.5; hping3 -S --faster -p 443 10.0.0.5; hping3 -S -c 3 -i 1 -p 443 10.0.0.5; hping3 -S --interval u1000 10.0.0.5"
     contacts: ["10.0.0.5"]
     acts: {}
