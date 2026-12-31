@@ -48,7 +48,8 @@ def test_an_owners_file_that_names_a_key_of_the_works_does_not_load(key):
         OwnerProfile.model_validate(owner_doc("client") | {key: work_doc("lab")[key]})
 
 
-@pytest.mark.parametrize(("key", "lab", "unsaid"), [("unremovable", "fixture", "operator"), ("asks", (), ("destroy", "stop", "flood"))])
+@pytest.mark.parametrize(("key", "lab", "unsaid"), [
+    ("unremovable", "fixture", "operator"), ("asks", (), ("destroy", "stop", "flood", "delete", "change"))])
 def test_what_an_owners_file_does_not_say_of_a_step_nobody_undoes_is_left_to_the_operator(key, lab, unsaid):
     doc = owner_doc("lab")
     assert getattr(OwnerProfile.model_validate(doc), key) == lab

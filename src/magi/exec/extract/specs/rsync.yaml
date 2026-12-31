@@ -250,6 +250,9 @@ options:
 operands:
   - {kind: file, role: copied-from, forms: [remote], repeat: true, matches: &path {re: "(?!.*://).*", dotall: true}}
   - {kind: file, role: copied-to, forms: [remote], matches: *path}
+# what only shows what it would copy writes nothing
+variants:
+  - {names: ["-n", "--dry-run", "--list-only"], operands: [{kind: file, role: copied-from, forms: [remote], repeat: true, matches: *path}]}
 classes:
   # what the destination holds beside the source
   - bulk
@@ -265,6 +268,7 @@ examples:
   - line: "rsync -avn --delete x/ u@192.0.2.10:/srv/"
     contacts: ["192.0.2.10"]
     classes: [bulk]
+    acts: {}
   - line: "rsync -av rsync://nas01/share ."
     contacts: [nas01]
   - line: "rsync -a loot/ rsync://nas01/share/"

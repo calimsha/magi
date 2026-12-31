@@ -21,7 +21,12 @@ options:
   "--timeout": {kind: setting}
   "-v": {kind: setting}
   "--verbose": {kind: setting}
+# the account that a verb acts on stands after its object, behind the group of `groupMember`
 operands:
+  - {kind: text}
+  - {kind: text, matches: {re: "dnsRecord|groupMember", ignorecase: true}}
+  - {kind: text}
+  - {kind: text, part: subject}
   - {kind: text, repeat: true}
 classes:
   - {class: deleter, when: {first: {re: remove}}}
@@ -38,3 +43,7 @@ examples:
   - line: "bloodyad -H dc01 set object u0 extensionAttribute1 -v 1.5 2.5; bloodyad -H dc01 remove object u0"
     contacts: [dc01]
     acts: {changer: [target], deleter: [target]}
+  - line: "bloodyAD --host dc01 -d corp.lab -u a -p b set password bob 'N3w pass'; bloodyAD --host dc01 -u a -p b add groupMember 'Domain Admins' 'CORP\\bob'"
+    contacts: [dc01]
+    acts: {changer: [target]}
+    subjects: ["corp.lab\\bob", "CORP\\bob"]

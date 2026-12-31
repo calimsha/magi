@@ -35,7 +35,8 @@ value an option is given, such as `PUT` for curl's `-X`, and `opens` the words a
 client sends have rows as commands do: a row that names a `language` is found by the word a statement opens with, so `drop`
 stands in a row of SQL. Where a command runs is no fact of its row. The walk keeps it for each command, with the command
 that carried it there. A slot of the form `socket`, such as that of mysql's `-S`, says that the server is one of the machine
-the client runs on, as a path in the place of a host does.
+the client runs on, as a path in the place of a host does. An option or an argument marked as the `subject` holds the account
+that the tool does it to, as `usermod -L bob` locks `bob`, and an example line says which accounts that gives.
 
 **A row tells how its tool logs in** (ADR-0075). An option or an argument holds an account, a password, both, or the realm of
 the accounts beside it, and says whether it names a list of them. Four classes say what the words alone do not: a tool with

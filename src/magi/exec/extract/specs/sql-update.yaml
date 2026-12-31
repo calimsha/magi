@@ -1,13 +1,13 @@
-names: [grant, insert, merge, replace, revoke, update]
+names: [grant, revoke, update]
 language: sql
 classes:
-  # and no prose that is typed into a field: `Update my address`
-  - {class: changer, when: {first: {re: "(?!(?:an?|it|me|my|our|that|the|this|your)$).+", ignorecase: true}}}
+  # no prose that is typed into a field (`Update my address`), nor a variable of the client's session
+  - {class: changer, when: {first: {re: "(?!(?:an?|it|me|my|our|that|the|this|your|@.*)$).+", ignorecase: true, dotall: true}}}
 examples:
   - line: "mysql -h 10.0.0.5 shop -e 'UPDATE users SET role=1'"
     contacts: ["10.0.0.5"]
     acts: {changer: [target]}
-  - line: "psql -h db01 -tAc 'select 1; grant all on users to app; insert into users values (1)' -o out.txt"
+  - line: "psql -h db01 -tAc 'select 1; grant all on users to app' -o out.txt"
     contacts: [db01]
     acts: {changer: [here, target]}
   - line: "mysql -h 10.0.0.5 shop -e 'update the list'"

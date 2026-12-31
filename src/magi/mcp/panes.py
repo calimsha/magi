@@ -481,8 +481,8 @@ def session_send(ctx, ex, name: str, text: str, enter: bool) -> str:
             done, _line_clients(before, done, is_self, front), _line_starts(done), strict=True)):
         if line is not None and line.text:
             ctx.checking(i)
-            notes.append(check_in_terminal(ctx, TYPED, line, session_shell(ex, name, client, handed), earlier=earlier,
-                                           pane_start=known))
+            notes.append(check_in_terminal(ctx, TYPED, line, session_shell(ex, name, client, handed, first=i == 0),
+                                           earlier=earlier, pane_start=known))
     unknown = [i for i, (_, line) in enumerate(done) if line is None]
     ctx.goes_on(next(iter(unknown), None))            # what the lines after an unknown one passed waits for its check
     pane = _take(key)

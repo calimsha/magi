@@ -1,7 +1,29 @@
 names: [passwd]
+options:
+  "-P": {kind: setting}
+  "--prefix": {kind: setting}
+  "-R": {kind: setting}
+  "--root": {kind: setting}
+  "-i": {kind: setting}
+  "--inactive": {kind: setting}
+  "-n": {kind: setting}
+  "--mindays": {kind: setting}
+  "-r": {kind: setting}
+  "--repository": {kind: setting}
+  "-w": {kind: setting}
+  "--warndays": {kind: setting}
+  "-x": {kind: setting}
+  "--maxdays": {kind: setting}
+operands:
+  - {kind: text, part: subject}
 classes:
-  - {class: changer, when: {none: ["-S", "--status", "--help"]}}
+  # an account it names: the bare word is as often the end of a path, `../../etc/passwd` typed into a field
+  - {class: changer, when: {none: ["-S", "--status", "--help"], valued: {"": {re: ".+", dotall: true}}}}
 examples:
-  - line: "ssh root@10.0.0.5 'passwd -S root; passwd -d root'"
+  - line: "ssh root@10.0.0.5 'passwd -S root; passwd -d root; passwd -x 99 bob'"
     contacts: ["10.0.0.5"]
     acts: {changer: [remote]}
+    subjects: [root, bob]
+  - line: "ssh root@10.0.0.5 /etc/passwd"
+    contacts: ["10.0.0.5"]
+    acts: {}

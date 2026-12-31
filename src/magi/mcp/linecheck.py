@@ -770,11 +770,7 @@ def check_in_terminal(ctx, kind: Kind, line: Line, shell: Shell, *, earlier: str
     """The `NOTE:`s of a typed line of `kind` in its terminal, once it passed `Kind.then`. `earlier`, `pane_start`:
     `_Typed.before` (each line ended by its newline) and `_Typed.known`."""
     typed = _Typed(line, [line], walk(earlier) if earlier else None, pane_start)
-    if not pane_start:
-        shell = shell._replace(start="")
-    if earlier or not pane_start:                # a line of the call before it may have handed the terminal over
-        shell = shell._replace(own=lambda: False)
-    return passes(ctx, _Sent(kind, line, ctx.scope, shell, typed=typed), kind.then)
+    return passes(ctx, _Sent(kind, line, ctx.scope, shell if pane_start else shell._replace(start=""), typed=typed), kind.then)
 
 
 def _session_cwd(name: str) -> str:
@@ -794,12 +790,13 @@ def _pane_start(ex, name: str) -> Callable[[], str]:
     return start
 
 
-def session_shell(ex, name: str, client: str, handed: Handed = (None, None)) -> Shell:
+def session_shell(ex, name: str, client: str, handed: Handed = (None, None), *, first: bool = True) -> Shell:
     """Session `name` as the shell of a line. It is on another machine while `client`, with which an earlier line opened a
-    shell there, is in front. The pod is asked each of the two once."""
+    shell there, is in front. It is the pod's own while that waits at its prompt, for the `first` line of a call alone, which may hand
+    the terminal over. The pod is asked each of the two once."""
     return Shell(ex, _session_cwd(name), _pane_start(ex, name),
                  functools.cache(lambda: bool(client) and _remote_pane(ex, name, client)), name, handed=handed,
-                 own=functools.cache(lambda: _at_prompt(ex, name)))
+                 own=functools.cache(lambda: first and _at_prompt(ex, name)))
 
 
 def _pane_commands(line: str) -> list[str]:

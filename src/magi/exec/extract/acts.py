@@ -8,6 +8,7 @@ means. This module says where each such command acts, and what an operator would
 - What a command hands to another reader is read as that reader reads it: a statement in the language of its slot, the
   stdin and the files a client sends. Where nothing says what reads a text (a typed line, a client's stdin, a program's
   literal) it is read as commands and as statements of every language.
+- In a typed line and in a program's literal a word that no row names is no command, nor is a URL: a `>` behind one tells nothing.
 - A text built as the line runs, what a pipe brings, a call of a program's library, and a tool or an option that no row
   names tell no act."""
 from __future__ import annotations
@@ -22,7 +23,7 @@ from magi.exec.extract.assembly import Contact, found
 from magi.exec.extract.hosts import DEV_TCP, PLAIN_WORD, SLOTTED
 from magi.exec.extract.readings import uncommented
 from magi.exec.extract.resolve import classed, row, slots, socket_of, stdin_of
-from magi.exec.extract.roles import cased, spelled
+from magi.exec.extract.roles import cased, spelled, subjects
 from magi.exec.extract.shell import command_name
 from magi.exec.extract.specs import Class, Shell, Where, rows
 from magi.exec.extract.tables import KNOWN_TLDS, NETWORK, Reader
@@ -47,6 +48,7 @@ class Act(NamedTuple):
     where: Where | None      # "here": in the shell the text is given to; None: nothing says where
     to: tuple[str, ...]      # the destinations that the text's own command, which makes or holds it, reaches
     by: str                  # that own command as written, where it carries the act to another machine
+    on: tuple[str, ...] = ()                 # the accounts it does it to (`roles.subjects`)
 
 
 def _worst(tool: str, args: Sequence[str], env: Callable[[], Env] | None = None) -> Class | None:
@@ -70,9 +72,9 @@ def _kept(path: str) -> bool:
     return path.lower() not in ("", "-", "$null", "nul", *QUIET_DEVICES) and DEV_TCP.match(path) is None
 
 
-def _prose(c: Command) -> bool:
-    """Whether `c`, a command that a string of a program spells, is prose: no row names it, or it is in another case."""
-    return row(c.name) is None or cased(c.argv[c.word])
+def _unnamed(c: Command) -> bool:
+    """Whether `c`, of a text that may be no shell's, is no command: no row names it, or its word is a URL."""
+    return row(c.name) is None or "://" in c.argv[c.word]
 
 
 def _sends(i: Invoked) -> tuple[Where, str | None] | None:
@@ -108,21 +110,22 @@ class _Reading:
         own = None if key is None else self.line.own(*key)
         return [c for c in self.contacts() if own is None or c.own in (None, own)]
 
-    def _act(self, kind: Class, tool: str, said: str, at: Carried, key: _Key | None, to: Iterable[str] = ()) -> Act:
-        """What command `key`, or a text it holds, does at `at`; `to`: the destinations known besides those of `key`."""
+    def _act(self, kind: Class, tool: str, said: str, at: Carried, key: _Key | None, to: Iterable[str] = (),
+             on: tuple[str, ...] = ()) -> Act:
+        """What command `key`, or a text it holds, does at `at` to the accounts `on`; `to`: destinations besides those of `key`."""
         if at.where == "here":
-            return Act(kind, tool, said, "here", (), "")
+            return Act(kind, tool, said, "here", (), "", on)
         by = ""
         if key is not None and at.by is not None and (own := self.line.own(*key)) is not None:
             c = self.line.itself.commands[own]
             by = self.line.text[(c.words[c.lead].span if c.lead < len(c.words) else c.span)[0]:c.span[1]]
-        return Act(kind, tool, said, at.where, tuple(dict.fromkeys([*names(self.reached(key)), *to])), by)
+        return Act(kind, tool, said, at.where, tuple(dict.fromkeys([*names(self.reached(key)), *to])), by, on)
 
-    def commands(self, *, literal: bool = False) -> Iterator[Act]:
-        """What each command of the line does, and what the texts do that it hands to another reader. `literal`: a string of a
-        program spells the line, which may be prose."""
+    def commands(self, none: Callable[[Command], bool] | None = None) -> Iterator[Act]:
+        """What each command of the line does, and what the texts do that it hands to another reader. `none`: whether one of the
+        line's own is no command, where the line may be no shell's."""
         for i in self.line.invocations():
-            if not (literal and i.text == 0 and _prose(i.command)):
+            if none is None or i.text or not none(i.command):
                 yield from self._own(i)
                 yield from self._handed(i)
         for t, held in enumerate(self.line.texts):
@@ -130,7 +133,7 @@ class _Reading:
                 yield from self.program(held.text, held.at, held.by, reached=bool(self.reached(held.by)))
             if (part := held.read) is not None:
                 yield from (self._act("changer", c.name, part.text[slice(*c.span)], held.at, (t, c.index)) for c in part.commands
-                            if any(map(_kept, part.writes(c))) and not (literal and t == 0 and _prose(c)))
+                            if any(map(_kept, part.writes(c))) and (none is None or t or not none(c)))
 
     def _own(self, i: Invoked) -> Iterator[Act]:
         """What `i` does by its row, the worst at each place: the files its row says it writes, and its class."""
@@ -148,7 +151,8 @@ class _Reading:
         # words that a runner is given in one (`ssh h 'a b'`) stand in its quotes
         said = " ".join(ran) if all(map(PLAIN_WORD.fullmatch, ran)) else self.line.part(i.text).text[
             words[i.invocation.word].span[0]:words[i.invocation.end - 1].span[1]]
-        yield from (self._act(kind, name, said, at, key) for at, kind in did.items())
+        on = subjects(name, i.args, words[i.invocation.word + 1:], i.env) if did else ()
+        yield from (self._act(kind, name, said, at, key, on=on) for at, kind in did.items())
 
     def _lands(self, i: Invoked, key: _Key) -> Carried:
         """Where what the tool of `i`, command `key`, does is done."""
@@ -163,7 +167,7 @@ class _Reading:
         another machine runs it."""
         name, key, held = i.invocation.name, (i.text, i.command.index), self.line.texts[i.text]
         for a in slots(name, i.args):
-            if (s := a.slot) is not None and s.kind == "program" and s.language and a.value:
+            if (s := a.slot) is not None and s.language and a.value:
                 at = i.at if s.where in (None, "here") else _served(i, s.where, key)
                 for text in (word_values(a.value, i.env()) if "$" in a.value else None) or (a.value,):
                     yield from self.text(text, at, key, s.language)
@@ -178,14 +182,14 @@ class _Reading:
         if language is None or language in _SHELLS:
             yield from self._inner(line, at, key)
         for kind, tool, c in statements(line, language):
-            yield self._act(kind, tool, line.text[slice(*c.span)], at, key)
+            yield self._act(kind, tool, line.text[slice(*c.span)], at, key, on=subjects(tool, c.argv[1:], c.words[1:]))
 
-    def _inner(self, line: Line, at: Carried, key: _Key | None, *, literal: bool = False) -> Iterator[Act]:
-        """What the commands of `line` do, a text that command `key` hands to a shell at `at`."""
+    def _inner(self, line: Line, at: Carried, key: _Key | None, none: Callable[[Command], bool] | None = None) -> Iterator[Act]:
+        """What the commands of `line` do, a text that command `key` hands to a shell at `at`; `none` as `commands` takes it."""
         inner = _Reading(line, lambda: found(line, Reader.SCRIPT, line.before, KNOWN_TLDS).contacts)
-        for a in inner.commands(literal=literal):
+        for a in inner.commands(none):
             there = at if a.where is None or a.where == "here" else Carried(a.where, key)
-            yield self._act(a.kind, a.tool, a.by or a.said, there, key, a.to)
+            yield self._act(a.kind, a.tool, a.by or a.said, there, key, a.to, a.on)
 
     def program(self, source: str, at: Carried, key: _Key | None, *, reached: bool) -> Iterator[Act]:
         """What program `source` does, which command `key` runs at `at`: what the command lines its literals spell do, and a
@@ -193,7 +197,7 @@ class _Reading:
         there, opened = Carried("target", key) if at.where == "here" and reached else at, -1
         for start, text in spelled(source):
             line = self.line.of(text)
-            yield from self._inner(line, at, key, literal=True)
+            yield from self._inner(line, at, key, lambda c: _unnamed(c) or cased(c.argv[c.word]))      # in another case, prose
             for kind, tool, c in statements(line, None) if start != opened else ():       # past it, the list the literal opens
                 if kind in ("destroyer", "stopper") and c.argv[0].isupper() and len(c.argv) > 1:
                     yield self._act(kind, tool, line.text[slice(*c.span)], there, key)
@@ -225,6 +229,7 @@ def acts(line: Line, contacts: Contacts, mode: Literal["shell", "code", "all"] =
         reading = _Reading(line, lambda: contacts() or [c for _i, _fed, reached in named for c in reached()])
         did = reading.program(line.text, HERE, None, reached=bool(reading.reached(None)))
     else:
-        did = itertools.chain(_Reading(line, contacts).commands(), (
-            Act(kind, tool, line.text[slice(*c.span)], "here", (), "") for kind, tool, c in (statements(line, None) if typed else ())))
+        did = itertools.chain(_Reading(line, contacts).commands(_unnamed if typed else None), (
+            Act(kind, tool, line.text[slice(*c.span)], "here", (), "", subjects(tool, c.argv[1:], c.words[1:]))
+            for kind, tool, c in (statements(line, None) if typed else ())))
     return tuple(dict.fromkeys(did))

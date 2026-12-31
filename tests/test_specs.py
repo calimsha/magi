@@ -87,9 +87,11 @@ def test_the_rows_load_and_name_each_command_once(tmp_path):
 # --- the row test --------------------------------------------------------------------------------------------------
 def facts(line: str) -> dict[str, object]:
     """What the readers give for `line` on an exec call: contacts, mentions (ADR-0040: named, linked, aside), files
-    by how, commands run, the classes of its invocations, what it does to the terminal, and what it does where (`acts`)."""
+    by how, commands run, the classes of its invocations, what it does to the terminal, and what it does where (`acts`) and
+    to which accounts."""
     line_ = walk(line)
     read = found(line_, Reader.EXEC, None, set())
+    did = acts(line_, lambda: read.contacts)
     contacts, *apart = ({t for t, _ in ips}.union(hosts) for ips, hosts in (read.reached, read.named, read.linked, read.aside))
     mentions = set[str]().union(*apart)
     files: dict[str, tuple[str, ...]] = {}
@@ -102,7 +104,7 @@ def facts(line: str) -> dict[str, object]:
             "runs": tuple(dict.fromkeys(runs)),
             "classes": {c for i in line_.invocations() for c in get_args(specs.Class) if i.classed(c)},
             "pane": "remote" if remote_shell(line_) else "changed" if shell_changes(line_) else "kept",
-            "acts": {(a.kind, a.where) for a in acts(line_, lambda: read.contacts)}}
+            "acts": {(a.kind, a.where) for a in did}, "subjects": tuple(dict.fromkeys(name for a in did for name in a.on))}
 
 
 EXAMPLES = [(r.names[0], k, e) for r in specs.rows() for k, e in enumerate(r.examples)]
@@ -126,6 +128,8 @@ def test_row_example_yields_its_facts(tool, k, example):
         assert got["pane"] == example.pane
     if example.acts is not None:
         assert got["acts"] == {(kind, where) for kind, places in example.acts.items() for where in places}
+    if example.subjects is not None:
+        assert got["subjects"] == example.subjects
 
 
 def _again(line: str) -> dict[str, str]:
@@ -184,11 +188,12 @@ def test_every_row_has_an_example():
 
 def test_no_row_says_nothing_in_silence():
     """What the loader takes as it stands, and a reader would only miss: a command of no name, a pattern that does not
-    compile, a source in a language no reader knows, an example that states no fact or holds no command of its row."""
+    compile, a source in a language no reader knows and no row, an example that states no fact or holds no command of its row."""
+    languages = readings._LANGUAGES.keys() | {r.language for r in specs.rows()}
     for r in specs.rows():
         assert all(n.strip() for g in (r, *r.variants) for n in g.names), r.names
         for s in r.slots():
-            assert s.language is None or s.language in readings._LANGUAGES, r.names
+            assert s.language is None or s.language in languages, r.names
         for rx in (r.pattern, *(x for s in r.slots() for x in (s.matches, s.keyword)),
                    *(rx for g in (r, *r.variants) for c in g.classes if isinstance(c, specs.Conditional)
                      for rx in (c.when.first, c.when.every, *c.when.valued.values())),

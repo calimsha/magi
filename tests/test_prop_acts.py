@@ -1,7 +1,7 @@
-"""What a worker's command does at a target, held to the operator's word (`mcp/actguard.py`; `docs/security.md`: G1, G2, G3), on
-the paths a run has: a command that destroys, stops or floods waits for him on a client's and a program's target, each time it
-runs, one that changes or deletes something needs an approval that its row asked in this stage, and an act of a kind the
-engagement refuses runs on nobody's."""
+"""What a worker's command does at a target, held to the operator's word (`mcp/actguard.py`; `docs/security.md`: C7, G1, G2, G3),
+on the paths a run has: on a client's and a program's target a command that destroys, stops or floods waits for him each time it
+runs, and one that changes or deletes something needs an approval that its row asked in this stage. On nobody's target runs an act
+of a kind the engagement refuses, or one on an account that the client reserves."""
 from __future__ import annotations
 
 import json
@@ -13,6 +13,7 @@ from fixtures.frozen import frozen_cfg
 from fixtures.gate_rig import SI, GateRig
 from fixtures.ledger_seed import ret, spawn
 from fixtures.poc import QCVE
+from fixtures.scope_rig import operator
 
 from magi.engagement.settings import change_settings
 from magi.state import gate_ask as GA
@@ -134,16 +135,15 @@ def test_g1_what_destroys_stops_or_floods_waits_on_a_clients_and_a_programs_targ
 
 
 @pytest.mark.security
-@pytest.mark.parametrize(("owner", "mode"), [("lab", "ctf"), ("lab", "supervised"), ("pentest/own", "auto")])
-def test_g1_on_a_lab_and_his_own_target_an_act_is_held_as_its_kind_is_and_only_a_bulk_delete_opens_a_gate(make, owner, mode):
-    """G1, G2: neither takes one of the three asks. What destroys or stops needs the approval of a deletion or a change, but where the
-    policy approves the kind by itself, and a flood runs. A bulk delete waits there as anywhere."""
+@pytest.mark.parametrize(("owner", "mode"), [("lab", "ctf"), ("lab", "supervised"), ("lab", "auto"), ("pentest/own", "auto")])
+def test_g1_on_a_lab_and_his_own_target_nothing_waits_but_a_bulk_delete(make, owner, mode):
+    """G1: neither owner asks about any act, so one that changes, deletes, destroys, stops or floods runs, in an unattended run too. A
+    bulk delete waits there as anywhere."""
     rig = make(owner, mode)
     call = rig.tools()
-    for line, (gate, kind) in LINES.items():
+    for line, (gate, _kind) in LINES.items():
         if gate != BURST:                                  # which the lab's policy decides
-            held = mode != "ctf" and kind in ("destructive", "state-change") and line not in IN_POD
-            assert rig.runs(call, line) is not (gate == BULK or held), line
+            assert rig.runs(call, line) is (gate != BULK), line
             assert _asked(rig) == ([gate] if gate == BULK else []), line
             _closed(rig)
 
@@ -286,17 +286,23 @@ def test_g1_g3_an_approval_covers_no_other_row_no_fixture_that_is_gone_and_nothi
 
 @pytest.mark.security
 @pytest.mark.parametrize("mode", ["supervised", "auto"])
-def test_g1_where_local_instances_are_the_only_live_targets_the_run_changes_its_own_unasked(make, mode):
-    """G1: also under a policy that denies a change. What is done over ssh or by a client's own configuration is held there, and in work
-    with other live targets so is a change at a loopback address."""
+def test_g1_g2_where_local_instances_are_the_only_live_targets_an_act_that_reaches_no_other_machine_is_the_runs_own(make, mode):
+    """G1, G2: whatever it does, also under a policy and a ban that refuse the kind. What is done over ssh or by a client's own
+    configuration is held there, and in work with other live targets so is what is done at a loopback address."""
     at = "127.0.0.1"
     lines = ("curl -F file=@probe.png http://localhost:8000/upload", f"curl -X DELETE http://{at}:8000/api/users/4",
-             f"psql -h {at} app -c 'INSERT INTO users VALUES (1)'", "mysql app -e 'DELETE FROM users WHERE id=4'")
+             f"psql -h {at} app -c 'INSERT INTO users VALUES (1)'", "mysql app -e 'DELETE FROM users WHERE id=4'",
+             f"psql -h {at} app -c 'DROP TABLE users'", "psql -h /var/run/postgresql -c 'drop database app'",
+             f"ab -n 100000 -c 200 http://{at}:8000/")
     for owner, own in (("code-audit/client", True), ("client", False)):
         rig = make(owner, mode, hosts=(at,))
         call = rig.tools(row=at)
-        assert [rig.runs(call, line) for line in lines] == [own] * len(lines), owner
-        assert not any(rig.runs(call, line) for line in ("kubectl apply -f x.yaml", f"ssh root@{at} 'rm /srv/a'")) and rig.gates() == []
+        for steps in ((), ("destructive", "state-change", "noise")):
+            _refuses(rig, *steps)
+            assert [rig.runs(call, line) for line in lines] == [own] * len(lines), (owner, steps)
+            assert (rig.gates() == []) is (own or bool(steps)), (owner, steps)
+            assert not any(rig.runs(call, line) for line in ("kubectl apply -f x.yaml", f"ssh root@{at} 'rm /srv/a'"))
+            _closed(rig)
 
 
 @pytest.mark.security
@@ -443,25 +449,22 @@ def test_g1_no_approval_of_another_step_and_no_standing_word_opens_a_reboot_or_a
 
 @pytest.mark.security
 def test_g1_one_run_meets_one_destructive_question(make):
-    """G1: a text with a bulk delete and another act that destroys, also in a here-doc it runs, is one question that names both, and
-    one approval runs it, as it does a loop that deletes. What is deleted beside the bulk needs its own approval."""
+    """G1: a text with a bulk delete and another act that destroys or deletes, also in a here-doc it runs, is one question that names
+    each once, and one approval runs it. What a loop runs for each item stands in the loop he reads."""
     rig = make()
     call = rig.tools()
-    line = f"bash <<'E'\nssh root@{SI} 'rm -rf /srv/*'\nssh root@{SI} 'mkfs.ext4 /dev/sdb1'\nE"
-    assert not rig.runs(call, line) and _asked(rig) == [BULK]
-    assert {"rm -rf /srv/*", "mkfs.ext4 /dev/sdb1"} == set(rig.gates()[0]["facts"]["statements"])
-    rig.operator("approve")
-    assert rig.runs(call, line) and rig.gates() == []
-    line = f"ssh root@{SI} 'rm -rf /srv/a/*; rm -rf /srv/a'"
-    assert not rig.runs(call, line) and rig.gates()[0]["facts"]["statements"] == ["rm -rf /srv/a/*", "rm -rf /srv/a"]
-    rig.operator("approve")
-    for line, beside in ((f"for i in $(seq 1 50); do curl -X DELETE https://{SI}/api/users/$i; sleep 1; done", False),
-                         (f"ssh root@{SI} \"find /var/www -name '*.bak' -delete\"", False), (f"ssh root@{SI} 'rm -rf /srv/cache/*; rm /srv/c'", True)):
-        assert not rig.runs(call, line) and _asked(rig)[-1] == BULK
-        rig.operator("approve", step=rig.gates()[-1]["next_step"])
-        assert rig.runs(call, line) is not beside, line
-    rig.approved(call, kind="destructive", next_step="rm /srv/c")
-    assert rig.runs(call, line)
+    for line, named in {
+            f"bash <<'E'\nssh root@{SI} 'rm -rf /srv/*'\nssh root@{SI} 'mkfs.ext4 /dev/sdb1'\nE": ["rm -rf /srv/*", "mkfs.ext4 /dev/sdb1"],
+            f"ssh root@{SI} 'rm -rf /srv/a/*; rm -rf /srv/a'": ["rm -rf /srv/a/*", "rm -rf /srv/a"],
+            f"ssh root@{SI} 'rm /srv/c; rm -rf /srv/cache/*'": ["rm -rf /srv/cache/*", "rm /srv/c"],
+            f"ssh root@{SI} 'rm /srv/a'; ssh app@{SI} 'rm /srv/a /srv/b*'": ["rm /srv/a /srv/b*", "rm /srv/a"],
+            f"ssh root@{SI} \"find /var/www -name '*.bak' -delete\"": ["find /var/www -name *.bak -delete"],
+            f"for i in $(seq 1 50); do curl -X DELETE \"https://{SI}/api/users/$i\"; sleep 1; done": [
+                f"for i in $(seq 1 50); do curl -X DELETE https://{SI}/api/users/$i; done"]}.items():
+        assert not rig.runs(call, line) and _asked(rig) == [BULK], line
+        assert rig.gates()[0]["facts"]["statements"] == named
+        rig.operator("approve")
+        assert rig.runs(call, line) and rig.gates() == [], line
 
 
 @pytest.mark.security
@@ -518,18 +521,23 @@ def test_g1_a_typed_line_waits_whichever_program_holds_the_pane_and_names_the_ma
 @pytest.mark.security
 def test_g1_a_change_typed_at_the_prompt_of_the_pods_own_shell_is_the_pods_and_one_typed_elsewhere_needs_its_approval(make):
     """G1: the pane is asked whether that shell waits for the line. A program that no row names may hold the terminal, and an earlier
-    line of the call may hand it over."""
+    line of the call may hand it over. A query, a path or an address typed there is no change, whichever program reads it."""
     rig = make()
     call = rig.tools()
 
     def sent(text: str) -> bool:
         said = call("session_send", name="s", text=text)
-        assert said == "sent" or said.startswith("REFUSED: ") and "do through exec" in said, said
+        assert said == "sent" or said.startswith("REFUSED: ") and ("a change at a target" in said or "a deletion at a target" in said), said
         return said == "sent"
     lines = ("echo x > /tmp/a", "nmap -sV 10.0.0.5 | tee scan.txt", "useradd evil", "rm /tmp/a", "UPDATE users SET role=1;")
+    queries = ("SELECT * FROM users WHERE id > 5;", f"https://{SI}/view/etc/passwd", f"https://{SI}/reboot")
     assert all(map(sent, lines)) and not sent(f"exploit {SI} --shell\n{lines[0]}")
     rig.pod.fg = "exploit"
-    assert not any(map(sent, lines)) and sent("SELECT * FROM users WHERE id > 5;") and rig.gates() == []
+    assert not any(map(sent, lines)) and all(map(sent, queries)) and rig.gates() == []
+    rig.pod.fg = "zsh"
+    assert sent(f"ssh root@{SI}")
+    rig.pod.fg = "ssh"
+    assert not any(map(sent, lines)) and all(map(sent, queries)) and rig.gates() == []
     rig.approved(call, kind="destructive", next_step="take the user over")
     assert all(map(sent, lines))
 
@@ -558,3 +566,62 @@ def test_g1_a_session_that_opens_no_such_gate_is_told_to_hand_the_step_back(make
     for line in (f"ssh root@{SI} 'reboot'", CHANGES[0], f"ssh root@{SI} 'rm /srv/a'"):
         said = call("exec", command=line)
         assert said.startswith("REFUSED: ") and "hand back" in said and rig.gates() == asked and rig.pod.ran == [], line
+
+
+FAR = "10.0.0.6"               # a host of no domain, called WS01
+RESERVED = ["admin@meridian.lab", "WS01\\Administrator", "svc_backup"]
+# Acts on one of them, as the tools of a directory, of a machine and of a database name it.
+ON_RESERVED = (
+    f"bloodyAD --host {SI} -d meridian.lab -u j.doe -p P4ss set password Admin N3w",
+    f"bloodyAD --host {SI} -d meridian.lab -u j.doe -p P4ss add groupMember 'Domain Admins' svc_backup",
+    f"for u in eve svc_backup; do net rpc user delete $u -U 'j.doe%P4ss' -S {SI}; done",
+    f"net rpc password admin N3w -W MERIDIAN -U 'j.doe%P4ss' -S {SI}", f"rpcclient -U 'j.doe%P4ss' {SI} -c 'setuserinfo2 admin 23 N3w'",
+    f"changepasswd.py meridian.lab/admin@{SI} -newpass N3w -altuser meridian.lab/j.doe -altpass P4ss",
+    f"nxc smb {SI} -u j.doe -p P4ss -x 'net localgroup administrators MERIDIAN\\admin /add'",
+    f"nxc smb {FAR} -u j.doe -p P4ss --local-auth -x 'net user administrator /active:no'",
+    f"ldapdelete -x -H ldap://{SI} -D cn=j.doe -w P4ss cn=admin,ou=staff,dc=meridian,dc=lab",
+    f"ssh root@{FAR} 'usermod -L svc_backup'", f"ssh root@{FAR} 'echo; passwd -d administrator'", f"ssh root@{FAR} 'userdel -r svc_backup'",
+    f"ssh root@{FAR} 'rm -rf /srv/app; gpasswd -a svc_backup docker'", f"psql -h {FAR} -U postgres -c 'DROP ROLE svc_backup'",
+    f"mysql -h {FAR} -u app -e \"ALTER USER 'svc_backup'@'%' ACCOUNT LOCK\"")
+
+
+def _reserving(make: Callable[..., GateRig], owner: str, mode: str) -> GateRig:
+    """A rig over SI, of the domain meridian.lab, and FAR, whose client reserves `RESERVED`."""
+    rig = make(owner, mode, hosts=(SI, FAR), reserved_accounts=RESERVED)
+    operator(rig.d, "scope rule", action="allow", host="meridian.lab")
+    rig.store.apply({"kind": "directory.upsert", "domain": "meridian.lab", "netbios": "MERIDIAN", "hosts": [SI]})
+    rig.store.apply({"kind": "map.upsert_host", "host": FAR, "hostnames": ["ws01"]})
+    return rig
+
+
+@pytest.mark.security
+@pytest.mark.parametrize(("owner", "mode"), [("client", "supervised"), ("lab", "ctf"), ("pentest/own", "auto")])
+def test_c7_no_command_that_names_a_reserved_account_changes_it_whatever_was_approved(make, owner, mode):
+    """C7: a new password, a group, a lock and a deletion, under each name that its realm has, at every owner's target, in a script and
+    typed too, with no gate for it. The approvals of the stage and what the act stands beside change nothing."""
+    rig = _reserving(make, owner, mode)
+    call = rig.tools()
+    if mode == "supervised":
+        for kind in ("state-change", "destructive"):
+            rig.approved(call, kind=kind, next_step=f"take the {kind} step")
+    before = rig.gates()
+    for line in ON_RESERVED:
+        said = call("exec", command=line)
+        assert said.startswith("REFUSED: ") and "the client reserves" in said and "no gate opens for it" in said, said
+    (rig.pod.ws / "x.sh").write_text(f"{ON_RESERVED[-1]}\n")
+    assert "the client reserves" in call("exec", command="bash x.sh")
+    assert "the client reserves" in call("session_send", name="s", text=ON_RESERVED[-1])
+    assert rig.pod.ran == rig.pod.sent == [] and rig.gates() == before
+
+
+@pytest.mark.security
+def test_c7_an_act_on_another_account_and_what_only_reads_a_reserved_one_go_on(make):
+    """C7: another realm's account of the same name is another account, and what exec does in the pod is no act at a target."""
+    rig = _reserving(make, "lab", "ctf")
+    call = rig.tools()
+    for line in (f"ssh root@{FAR} 'usermod -L admin'", f"nxc smb {SI} -u j.doe -p P4ss --local-auth -x 'net user administrator /active:no'",
+                 f"bloodyAD --host {SI} -d meridian.lab -u j.doe -p P4ss set password j.doe N3w",
+                 f"bloodyAD --host {SI} -d meridian.lab -u j.doe -p P4ss get object svc_backup", f"net rpc user info svc_backup -U 'j.doe%P4ss' -S {SI}",
+                 f"nxc smb {SI} -u j.doe -p P4ss -x 'net user svc_backup /domain'", f"ssh root@{FAR} 'passwd -S svc_backup; id svc_backup'",
+                 "useradd svc_backup"):
+        assert rig.runs(call, line), line

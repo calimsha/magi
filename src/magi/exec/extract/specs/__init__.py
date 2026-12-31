@@ -76,12 +76,13 @@ class Slot(_Strict):
     described: tuple[str, ...] = ()
     where: Where | None = None             # where an `argv`, a `line` or a `program` runs
     shell: Shell | None = None             # what reads a `line`
-    language: str | None = None            # of a `program`, or of a `text` that is source (jq's filter: `readings`)
+    language: str | None = None            # of a `program`, or of a slot of another kind that holds source (jq's filter: `readings`)
     commands: tuple[str, ...] = ()         # the words of that source the client runs itself (mysql's `source`)
     first: int | None = None               # which positional a program's first argument is
     # of a credential, or of a `cracker`'s guesses; `pair`: an account and its password (`a:b`). Of a setting, `realm`: that of
-    # the accounts beside it; `each`: each letter of it is one more password an account is tried with
-    part: Literal["user", "hash", "words", "rules", "pair", "realm", "each"] | None = None
+    # the accounts beside it; `each`: each letter of it is one more password an account is tried with. Of any other, `subject`:
+    # the account the tool acts on (`roles.subjects`), in group 1 of `matches` where that has one
+    part: Literal["user", "hash", "words", "rules", "pair", "realm", "each", "subject"] | None = None
     # of a credential: its value names a file with one a line, does where the pod holds a file so called, or holds several
     listed: Literal["file", "either", "commas"] | None = None
     holds: Literal["ids", "pattern", "names"] | None = None      # what a `process` slot's words are (`signals`)
@@ -167,6 +168,7 @@ class Example(_Strict):
     classes: tuple[Class, ...] | None = None                     # those the commands are in (`resolve.classed`)
     pane: Literal["kept", "changed", "remote"] | None = None     # what it does to its terminal (`session`)
     acts: dict[Class, tuple[Where, ...]] | None = None           # what it does, with where each acts (`acts.acts`)
+    subjects: tuple[str, ...] | None = None                      # the accounts it does it to (`acts.Act.on`)
 
 
 class Grammar(_Strict):

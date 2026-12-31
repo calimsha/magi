@@ -9,7 +9,7 @@ made what it deletes; what is no artifact (a changed state, a capability, a sess
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from typing import Any, Final
 
 from . import gate_ask as GA
@@ -75,14 +75,14 @@ def registered(st: Mapping[str, Any], si: str, fid: str) -> dict | None:
     return item if owed else None
 
 
-def removes(st: Mapping[str, Any], mp: Mapping[str, Any], si: str, named: Sequence[str], *, undo: bool = False) -> bool:
-    """Whether fixtures registered on row `si` and still owed spell each of `named`, all that a command says of what it
-    removes, whole in their removal or their note; a URL on the host a fixture stands on by its path alone too. `undo`: so
-    may any other item of the row still owed whose removal the ledger takes, as a setting put back."""
+def removes(st: Mapping[str, Any], mp: Mapping[str, Any], si: str, named: Sequence[str],
+            of: Callable[[Mapping[str, Any]], bool] = is_fixture) -> bool:
+    """Whether the items `of` that are registered on row `si` and still owed, its fixtures where nothing is said, spell each of `named`,
+    all that a command says of what it removes, whole in their removal or their note; a URL on the host a fixture stands on by its
+    path alone too."""
     told = [(_SCHEME.sub("", " ".join(f"{x.get('removal') or ''} {x.get('note') or ''}".split())),
              [same_target(st, mp, host) for host in [e["host"] for e in x.get("elsewhere") or ()] or [si]])
-            for x in st.get("cleanup") or () if x.get("scope_item") == si and x.get("status") in M.CLEANUP_OWED
-            and (is_fixture(x) or undo and removal_refusal(x) is None)]
+            for x in st.get("cleanup") or () if x.get("scope_item") == si and x.get("status") in M.CLEANUP_OWED and of(x)]
 
     def spells(text: str, form: str) -> bool:
         return re.search(rf"(?<![\w./-]){re.escape(form)}(?![\w/-]|\.\w)", text) is not None

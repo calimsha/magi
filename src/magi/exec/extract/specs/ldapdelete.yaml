@@ -6,7 +6,7 @@ options:
   "-w": {kind: credential}
   "-y": {kind: credential}
 operands:
-  - {kind: text, repeat: true}
+  - {kind: text, part: subject, repeat: true}
 classes:
   - {class: deleter, when: {none: ["-n"]}}
   # an entry with all that is under it
@@ -16,6 +16,7 @@ examples:
     contacts: [dir01, dir02]
     mentions: [evil.io]
     acts: {deleter: [target]}
+    subjects: ["uid=a,ou=people,dc=corp"]
   - line: "ldapdelete -x -H ldap://10.0.0.5 -r ou=people,dc=corp"
     contacts: ["10.0.0.5"]
     acts: {destroyer: [target]}

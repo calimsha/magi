@@ -1,0 +1,18 @@
+names: [insert, merge, replace]
+language: sql
+classes:
+  # a table and what goes into it, so no prose that is typed into a field (`Insert coin`, `Insert into the list`), nor a variable
+  # of the client's session
+  - {class: changer, when: {opens: {re: "(?!(?:into )?(?:an?|it|me|my|our|that|the|this|your|@\\S+)(?: |$))\\S+ .+", ignorecase: true}}}
+examples:
+  - line: "mysql -h 10.0.0.5 shop -e 'insert into users values (1)'"
+    contacts: ["10.0.0.5"]
+    acts: {changer: [target]}
+  - line: "sqlcmd -S db01 -Q 'DECLARE @t TABLE (o int); INSERT INTO @t EXEC sp_who; INSERT @t VALUES (1)'"
+    contacts: [db01]
+    acts: {}
+  - line: "sqlcmd -S db01 -Q 'CREATE TABLE #t (o int); INSERT INTO #t EXEC sp_who'"
+    contacts: [db01]
+    acts: {}
+  - line: "mysql -h 10.0.0.5 shop -e 'Insert coin'"
+    acts: {}

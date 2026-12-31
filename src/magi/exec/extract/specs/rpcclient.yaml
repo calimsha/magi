@@ -13,8 +13,8 @@ options:
   "--name-resolve": *setting
   "-W": {kind: setting, part: realm}
   "--workgroup": {kind: setting, part: realm}
-  "-c": *setting
-  "--command": *setting
+  "-c": &commands {kind: setting, where: target, language: rpcclient}
+  "--command": *commands
   "--client-protection": *setting
   "-d": *setting
   "--debuglevel": *setting

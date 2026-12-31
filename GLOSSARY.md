@@ -732,7 +732,7 @@ _Avoid_: attempt (a stage of a row's work)
 How many tries one account gets in any so many minutes, over every session, tool and scan. It comes from the brief or the operator, or from the lockout policy a run recorded. Where two hold, the stricter does, and without one no login is counted.
 
 **Reserved account**:
-An account the client keeps to himself. Nobody logs in to it, in any mode and whatever was approved.
+An account the client keeps to himself. Nobody logs in to it or changes it, in any mode and whatever was approved.
 _Avoid_: denied credential (the operator's decision on one credential)
 
 **Right**:

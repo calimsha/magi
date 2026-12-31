@@ -30,7 +30,8 @@ options:
 operands:
   - {kind: text, matches: {re: local, ignorecase: true}}
   - {kind: host, forms: [bare], part: user, matches: {re: "[^@]*"}}
-  - {kind: host, forms: [target-spec], matches: {re: ".*@.*", dotall: true}}
+  # it is the account whose password `changepasswd.py` sets
+  - {kind: host, forms: [target-spec], part: subject, matches: {re: "([^:]*).*@.*", dotall: true}}
   - {kind: host, forms: [unc], repeat: true}
 stdin: sent
 classes:
@@ -43,6 +44,7 @@ examples:
     contacts: [dbhost]
     mentions: [evil.io]
     acts: {changer: [target]}
+    subjects: ["acme/u"]
   - line: "rpcdump.py dc01 -target-ip dc02"
     contacts: [dc01, dc02]
   - line: "DumpNTLMInfo.py -port 445 dc01"

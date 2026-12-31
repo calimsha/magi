@@ -27,8 +27,9 @@ password counts again. A recorded credential that opened in the realm is no try 
 end. The harness asks nobody about its own logins and leaves out those that have no room.
 
 **A reserved account is refused and never asked about.** No command and no pipeline logs in to one, by any name its realm has.
-While any is reserved, a login that does not tell its account is refused. This holds in every mode, also against an approval
-given before.
+While any is reserved, a login that does not tell its account is refused. Nor does a command change one that it names: a new
+password, a group, a lock and a deletion are refused by the same names, where the row of the tool marks the word that names the
+account (ADR-0050). This holds at every owner's target and in every mode, also against an approval given before.
 
 **How a tool logs in stands in its row** (ADR-0050), and a program is read by the fields and calls that take a password.
 
@@ -47,8 +48,9 @@ given before.
 - A try given back when its command failed: nothing tells whether it was sent.
 - An approval that lifts a reservation: the word is the client's, and the operator who has a new one takes the account off the
   list.
+- An account of a change looked for in every word of a command: a name as short as `admin` stands in paths, groups and passwords.
 
 ## Consequences
 
-The count is as good as the reading, and a form that it does not know passes (`docs/security.md` KL-37). A harmless login waits
-too where the text does not tell its account or how often it is sent.
+The count is as good as the reading, and a form that it does not know passes, as does a change that names its account in no marked
+word (`docs/security.md` KL-37). A harmless login waits too where the text does not tell its account or how often it is sent.

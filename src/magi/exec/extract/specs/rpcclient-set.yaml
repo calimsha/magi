@@ -1,0 +1,11 @@
+names: [chgpasswd, chgpasswd2, chgpasswd3, createdomuser, setuserinfo, setuserinfo2]
+language: rpcclient
+operands:
+  - {kind: text, part: subject}
+  - {kind: text, repeat: true}
+classes: [changer]
+examples:
+  - line: "rpcclient -U 'a%b' -W CORP -c 'setuserinfo2 bob 23 N3w; queryuser bob' 10.0.0.5"
+    contacts: ["10.0.0.5"]
+    acts: {changer: [target]}
+    subjects: [bob]
