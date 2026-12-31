@@ -12,7 +12,7 @@ classes:
 examples:
   - line: "chroot /mnt rm -rf /workspace/x/y"
     runs: [chroot, rm]
-    classes: [shell-changer, deleter, elsewhere]
+    classes: [shell-changer, deleter, destroyer, elsewhere]
   - line: "chroot --skip-chdir /mnt nc -zv dbhost 80"
     contacts: [dbhost]
     files: {}

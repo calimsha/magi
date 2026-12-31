@@ -27,6 +27,13 @@ the tool connects to, as with `nc`, and is what the line says to that host. One 
 tells of the inside of a file: `described` names the keys of a YAML file, the block that only describes it first, as the
 `info` of a nuclei template.
 
+**A row tells what its tool does where it acts.** Four classes say it, outright or where the arguments meet a condition:
+a `destroyer` removes or overwrites a store or a tree whole, a `stopper` halts or restarts a machine or a service, a
+`flooder` is run for the load it makes, and a `changer` creates or changes an object. The condition `valued` asks the
+value an option is given, such as `PUT` for curl's `-X`. The statements a client sends have rows as commands do: a row
+that names a `language` is found by the word a statement opens with, so `drop` stands in a row of SQL. Where a command
+runs is no fact of its row. The walk keeps it for each command, with the command that carried it there.
+
 **A guard asks for classes, slots and contacts.** It keeps no table of tools and cuts no text into commands. For the
 source of a program some guards have patterns of their own. The names of tools that the code still holds are listed in
 a test and may not grow unnoticed.
@@ -44,6 +51,8 @@ one.
 - A parser from a library: it would not read many of the lines typed into a session, so a second reader would stay.
 - A command without a file refused: many ordinary lines hold one.
 - A parser per language to find loops in source: indentation tells enough for what the workers write.
+- What a command does at a target told by each guard's own patterns: every carrier of a command, such as `ssh`,
+  `mysql -e`, a here-document or a script, would have to be read again in each.
 
 ## Consequences
 

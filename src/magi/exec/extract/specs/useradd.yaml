@@ -1,0 +1,10 @@
+names: [addgroup, adduser, chpasswd, delgroup, deluser, gpasswd, groupadd, groupdel, groupmod, newusers, useradd, userdel, usermod]
+classes:
+  - {class: changer, when: {none: ["-D", "--defaults", "--help"]}}
+examples:
+  - line: "ssh root@10.0.0.5 'useradd -m evil'"
+    contacts: ["10.0.0.5"]
+    acts: {changer: [remote]}
+  - line: "ssh root@10.0.0.5 \"echo 'evil:P4ss' | sudo chpasswd\""
+    contacts: ["10.0.0.5"]
+    acts: {changer: [remote]}

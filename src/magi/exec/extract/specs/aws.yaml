@@ -76,6 +76,13 @@ variants:
       - {class: deleter, when: {given: ["--delete", "--force"], none: ["--dryrun"]}}
       # `rm`: none of the other commands of `aws s3`
       - {class: deleter, when: {none: ["--dryrun"], every: {re: "(?!(?:cp|ls|mb|mv|presign|rb|sync|website)$).*", dotall: true}}}
+      - {class: destroyer, when: {given: ["--recursive"], none: ["--dryrun"], valued: {"": {re: rm}}}}
+      - {class: destroyer, when: {none: ["--dryrun"], valued: {"": {re: rb}}}}
+# by the verb a command's name opens with
+classes:
+  - {class: destroyer, when: {none: &shows ["--dry-run", "--generate-cli-skeleton", "--help"], valued: {"": {re: "terminate-.+|delete-(?:bucket|cache-cluster|cluster|db-cluster|db-instance|domain|file-system|log-group|replication-group|repository|stack|stream|table|user-pool|vault|volume)"}}}}
+  - {class: stopper, when: {none: *shows, valued: {"": {re: "(?:reboot|restart|stop)-(?!query).+"}}}}
+  - {class: changer, when: {none: *shows, valued: {"": {re: "(?:add|attach|authorize|create|delete|detach|disable|enable|modify|put|remove|reset|revoke|run|set|update|upload)-.+|start-(?!query|session).+"}}}}
 examples:
   - line: "aws s3 ls --endpoint-url http://192.0.2.10:4566"
     contacts: ["192.0.2.10"]
@@ -88,7 +95,8 @@ examples:
   - line: "aws --profile p s3 rm --recursive s3://b/x --exclude '*.log' --endpoint-url http://192.0.2.10:4566"
     contacts: ["192.0.2.10"]
     mentions: []
-    classes: [bulk, deleter]
+    classes: [bulk, deleter, destroyer]
+    acts: {destroyer: [target]}
   - line: "aws s3 sync --delete x s3://b/ --sse AES256"
     contacts: [amazonaws.com]
     classes: [bulk, deleter]
@@ -98,12 +106,19 @@ examples:
     classes: [bulk]
   - line: "aws s3 rm s3://b/one"
     classes: [deleter]
+    acts: {deleter: [target]}
   - line: "aws s3 rb --force s3://b --dryrun"
     classes: [bulk]
   - line: "aws configure list"
     contacts: []
   - line: "aws --version"
     contacts: []
+  - line: "aws ec2 terminate-instances --instance-ids i-1"
+    contacts: [amazonaws.com]
+    acts: {destroyer: [target]}
+  - line: "aws ec2 stop-instances --instance-ids i-1; aws ec2 describe-instances; aws iam create-user --user-name u"
+    contacts: [amazonaws.com]
+    acts: {stopper: [target], changer: [target]}
   - line: "aws iam update-assume-role-policy --query evil.io --policy-document evil.io --assume-role-policy-document evil.io --description evil.io --message evil.io --message-body evil.io --payload evil.io"
     contacts: [amazonaws.com]
     mentions: [evil.io]

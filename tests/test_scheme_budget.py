@@ -67,7 +67,7 @@ KNOWN_NAMES = {
     "exec/extract/signals.py": _places("kill"),
     "exec/extract/tables.py": _places("""
         builtin command diff docker env eval*2 exec*2 exit*2 ftp git go http
-        java*2 lua mariadb mysql nmap perl php python read rsync ruby scp script sftp sh sleep source sqlite ssh telnet
+        java*2 lua mariadb mysql nmap perl php python read rsync ruby scp script service sftp sh sleep source sqlite ssh telnet
         tftp time*2 trap ts az
     """),
     "exec/extract/walk.py": _places("printf read*2"),
@@ -97,10 +97,12 @@ def _engine() -> dict[str, Path]:
 
 
 def _vocabulary() -> tuple[frozenset[str], frozenset[str]]:
-    """(the rows' tool names, the option spellings of rows and variants), without the slot kinds, which are neither."""
+    """(the rows' tool names, the option spellings of rows and variants), without the slot kinds and the places, which are
+    neither."""
+    grammar = {*get_args(specs.Kind), *get_args(specs.Where)}
     # `.` is the `source` builtin's other name, punctuation in code; `--` is the end of the options
-    names = {n for r in specs.rows() for n in r.names} - set(get_args(specs.Kind)) - {"."}
-    options = {o for r in specs.rows() for g in (r, *r.variants) for o in g.options} - set(get_args(specs.Kind)) - {"--"}
+    names = {n for r in specs.rows() for n in r.names} - grammar - {"."}
+    options = {o for r in specs.rows() for g in (r, *r.variants) for o in g.options} - grammar - {"--"}
     return frozenset(names), frozenset(options)
 
 

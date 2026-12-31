@@ -8,6 +8,7 @@ from fixtures.walked import pairs
 
 from magi.exec.extract import readings, specs
 from magi.exec.extract import tables as T
+from magi.exec.extract.acts import KINDS, acts
 from magi.exec.extract.arguments import lowers
 from magi.exec.extract.assembly import found
 from magi.exec.extract.files import run_files, written_paths
@@ -86,7 +87,7 @@ def test_the_rows_load_and_name_each_command_once(tmp_path):
 # --- the row test --------------------------------------------------------------------------------------------------
 def facts(line: str) -> dict[str, object]:
     """What the readers give for `line` on an exec call: contacts, mentions (ADR-0040: named, linked, aside), files
-    by how, commands run, the classes of its invocations and what it does to the terminal."""
+    by how, commands run, the classes of its invocations, what it does to the terminal, and what it does where (`acts`)."""
     line_ = walk(line)
     read = found(line_, Reader.EXEC, None, set())
     contacts, *apart = ({t for t, _ in ips}.union(hosts) for ips, hosts in (read.reached, read.named, read.linked, read.aside))
@@ -100,7 +101,8 @@ def facts(line: str) -> dict[str, object]:
     return {"contacts": tuple(sorted(contacts)), "mentions": tuple(sorted(mentions)), "files": files,
             "runs": tuple(dict.fromkeys(runs)),
             "classes": {c for i in line_.invocations() for c in get_args(specs.Class) if i.classed(c)},
-            "pane": "remote" if remote_shell(line_) else "changed" if shell_changes(line_) else "kept"}
+            "pane": "remote" if remote_shell(line_) else "changed" if shell_changes(line_) else "kept",
+            "acts": {(a.kind, a.where) for a in acts(line_, lambda: read.contacts)}}
 
 
 EXAMPLES = [(r.names[0], k, e) for r in specs.rows() for k, e in enumerate(r.examples)]
@@ -122,6 +124,8 @@ def test_row_example_yields_its_facts(tool, k, example):
         assert got["classes"] == set(example.classes)
     if example.pane is not None:
         assert got["pane"] == example.pane
+    if example.acts is not None:
+        assert got["acts"] == {(kind, where) for kind, places in example.acts.items() for where in places}
 
 
 def _again(line: str) -> dict[str, str]:
@@ -153,6 +157,7 @@ def test_row_example_is_read_no_lower_behind_a_runner_or_under_another_spelling_
         files, there = (cast(dict[str, tuple[str, ...]], x["files"]) for x in (alone, got))
         assert all(set(paths) <= set(there.get(how, ())) for how, paths in files.items()), form
         assert cast(set[str], alone["classes"]) <= cast(set[str], got["classes"]), form
+        assert cast(set[tuple], alone["acts"]) <= cast(set[tuple], got["acts"]), form
 
 
 @pytest.mark.parametrize("args", [
@@ -186,12 +191,21 @@ def test_no_row_says_nothing_in_silence():
             assert s.language is None or s.language in readings._LANGUAGES, r.names
         for rx in (r.pattern, *(x for s in r.slots() for x in (s.matches, s.keyword)),
                    *(rx for g in (r, *r.variants) for c in g.classes if isinstance(c, specs.Conditional)
-                     for rx in (c.when.first, c.when.every)),
+                     for rx in (c.when.first, c.when.every, *c.when.valued.values())),
                    *(x.when.first for x in r.reaches)):
             assert rx is None or rx.compiled(), r.names
         for e in r.examples:
             assert e.model_dump(exclude={"line"}, exclude_none=True), e.line
-            assert any(row(command_name(w)) is r for i in walk(e.line).invocations() for w in i.words), e.line
+            assert r.language or any(row(command_name(w)) is r for i in walk(e.line).invocations() for w in i.words), e.line
+
+
+def test_every_act_a_row_tells_stands_in_an_example_that_tells_it():
+    """A class nobody has shown may rest on an option or a word its tool does not have. One behind a worse one that the tool is
+    in outright is never told."""
+    told = {(id(row(a.tool)), a.kind) for r in specs.rows() for e in r.examples if e.acts
+            for line in [walk(e.line)] for a in acts(line, lambda line=line: found(line, Reader.EXEC, None, set()).contacts)}
+    assert [(r.names[0], kind) for r in specs.rows() for n, kind in enumerate(KINDS)
+            if any(g.under(kind) for g in (r, *r.variants)) and not any(map(r.has, KINDS[:n])) and (id(r), kind) not in told] == []
 
 
 def test_every_option_that_lowers_its_value_stands_in_an_example_that_mentions_it():

@@ -36,7 +36,7 @@ NO_ROW = {
         apt apt-get dpkg import-module install-module msiexec rpm vboxmanage virtualbox-6.1.8-137981-win
     """,
     "files, users and the shell of this machine": """
-        getcap groups last lastlog loginctl mkfifo namei oathtool split ssh-keygen stty tar userdel uuidgen vi w who zip
+        getcap groups last lastlog loginctl mkfifo namei oathtool split ssh-keygen stty tar uuidgen vi w who zip
     """,
     "this machine's devices, disks and services (Linux, macOS, Android, radios)": """
         airmon-ng airodump-ng app-sso bagbak blockdev bluetoothctl btmgmt busctl candump chip-tool csrutil ddrescue
@@ -44,7 +44,7 @@ NO_ROW = {
         getprop hackrf_transfer hcitool hcxpcapngtool i2cdetect i2cdump i2ctransfer idevicebackup2 ideviceinstaller
         iw journalctl keyctl launchctl log lsblk lsmod nfc-list nvidia-smi openocd pkaction pkcheck
         pm3 profiles rtl_433 rtl_test security settings sharing sigrok-cli smbstatus socketfilterfw spctl sw_vers
-        sysadminctl sysctl system_profiler systemctl systemsetup wpa_cli
+        sysadminctl sysctl system_profiler systemsetup wpa_cli
     """,
     "network state and discovery: what it takes is written as addresses": """
         arp get-netfirewallrule get-netneighbor get-netroute get-nettcpconnection get-netudpendpoint ip6tables

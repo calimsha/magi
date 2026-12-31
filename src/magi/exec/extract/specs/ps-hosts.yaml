@@ -1,5 +1,5 @@
 names: [invoke-command, invoke-cimmethod, new-ciminstance, get-ciminstance, get-wmiobject, remove-wmiobject,
-        get-winevent, get-hotfix, get-service, start-service, stop-service, get-process, new-sccmsession, find-sccmsitecode,
+        get-winevent, get-hotfix, get-service, start-service, get-process, new-sccmsession, find-sccmsitecode,
         find-domainshare, find-gpocomputeradmin, find-interestingdomainsharefile, find-localadminaccess, find-userfield,
         invoke-userhunter, invoke-mimikatz, invoke-authenticatedtimeroast, invoke-cmlootinventory, invoke-cmlootdownload,
         get-netcomputer, get-netdomain, get-netdomaincontroller, get-netdomaintrust, get-netforesttrust, get-netgpo,

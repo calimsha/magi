@@ -122,6 +122,7 @@ examples:
     classes: [fan-out, deleter, elsewhere]
   - line: "find /workspace/x -name 'mtime-report*' -delete"
     classes: [lister, fan-out, deleter]
+    acts: {deleter: [here]}
   - line: "find . -name '*.log' -exec nc -zv dbhost 80 \\;"
     contacts: [dbhost]
     files: {}

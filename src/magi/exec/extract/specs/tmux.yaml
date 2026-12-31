@@ -39,13 +39,13 @@ classes:
 examples:
   - line: "tmux new-window -d 'rm -rf /workspace/x/y'"
     runs: [tmux]
-    classes: [shell-changer, deleter]
+    classes: [shell-changer, deleter, destroyer]
   - line: "tmux new-window -c /srv 'rm -rf y'"
     runs: [tmux]
-    classes: [shell-changer, deleter, elsewhere]
+    classes: [shell-changer, deleter, destroyer, elsewhere]
   - line: "tmux send-keys -t box 'rm -rf /workspace/x/y' Enter"
     runs: [tmux]
-    classes: [shell-changer, deleter, elsewhere]
+    classes: [shell-changer, deleter, destroyer, elsewhere]
   - line: "tmux new -d 'nc -zv dbhost 80'"
     contacts: [dbhost]
     files: {}

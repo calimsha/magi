@@ -157,6 +157,9 @@ variants:
 # the pane is handed to a program that is given its terminal, and to nothing by any other `docker`
 classes:
   - {class: shell-changer, when: {given: ["--interactive", "--tty", "-i", "-t"]}}
+  - {class: stopper, when: {first: {re: "kill|pause|restart|stop"}}}
+  - {class: stopper, when: {first: {re: "compose|container"}, valued: {"": {re: "down|kill|pause|restart|stop"}}}}
+  - {class: destroyer, when: {first: {re: "system|volume"}, valued: {"": {re: "prune|remove|rm"}}}}
 operands:
   - {kind: text, repeat: true}
 examples:
@@ -187,6 +190,13 @@ examples:
     contacts: []
     classes: []
     pane: kept
+    acts: {}
+  - line: "ssh root@10.0.0.5 'docker stop web; docker volume rm data'"
+    contacts: ["10.0.0.5"]
+    acts: {stopper: [remote], destroyer: [remote]}
+  - line: "docker -H box:2375 restart web"
+    contacts: [box]
+    acts: {stopper: [target]}
   - line: "docker run -it alpine"
     classes: [shell-changer, elsewhere, apart]
     pane: changed
@@ -195,16 +205,16 @@ examples:
     pane: changed
   - line: "docker run --rm --entrypoint rm img -rf /workspace/x/y"
     runs: [docker, rm]
-    classes: [deleter, elsewhere]
+    classes: [deleter, destroyer, elsewhere]
   - line: "docker container run --rm img rm -rf /workspace/x/y"
     runs: [docker, rm]
-    classes: [deleter, elsewhere, apart]
+    classes: [deleter, destroyer, elsewhere, apart]
   - line: "podman container exec -it c sh -c 'rm -rf /workspace/x/y'"
     runs: [podman, sh]
-    classes: [shell-changer, deleter, elsewhere, apart]
+    classes: [shell-changer, deleter, destroyer, elsewhere, apart]
   - line: "docker compose -f /srv/c.yml exec -T app rm -rf /workspace/x/y"
     runs: [docker, rm]
-    classes: [deleter, elsewhere, apart]
+    classes: [deleter, destroyer, elsewhere, apart]
   - line: "docker --tlscacert ca.pem -H tcp://192.0.2.10:2376 exec c nc -zv dbhost 80"
     contacts: ["192.0.2.10", dbhost]
     runs: [docker, nc]
@@ -223,10 +233,10 @@ examples:
     runs: [docker]
   - line: "docker exec c rm -rf /workspace/x/y"
     runs: [docker, rm]
-    classes: [deleter, elsewhere, apart]
+    classes: [deleter, destroyer, elsewhere, apart]
   - line: "docker run --rm -v /srv:/m -w /m alpine rm -rf /m/x/y"
     runs: [docker, rm]
-    classes: [deleter, elsewhere]
+    classes: [deleter, destroyer, elsewhere]
   - line: "podman run --network host img nc -zv dbhost 80"
     contacts: [dbhost]
     files: {}

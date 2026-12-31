@@ -82,16 +82,28 @@ variants:
       "-s": {kind: setting}
     classes:
       - bulk
-      - {class: deleter, when: {given: ["-r", "--recursive"], none: &shows ["--dryrun", "--help", "-h"], every: {re: "storage|remove"}}}
-      - {class: deleter, when: {none: *shows, every: {re: "storage|blob|file|delete-batch|message|clear"}}}
-      - {class: deleter, when: {none: *shows, every: {re: "storage|account|(?:container|share)(?:-rm)?|fs|queue|table|delete"}}}
-      - {class: deleter, when: {given: ["-d", "--directory-path", "-f", "--file-system"], none: *shows, every: {re: "storage|blob|fs|directory|delete"}}}
+      - {class: deleter, when: &tree {given: ["-r", "--recursive"], none: &shows ["--dryrun", "--help", "-h"], every: {re: "storage|remove"}}}
+      - {class: deleter, when: &batch {none: *shows, every: {re: "storage|blob|file|delete-batch|message|clear"}}}
+      - {class: deleter, when: &store {none: *shows, every: {re: "storage|account|(?:container|share)(?:-rm)?|fs|queue|table|delete"}}}
+      - {class: deleter, when: &directory {given: ["-d", "--directory-path", "-f", "--file-system"], none: *shows, every: {re: "storage|blob|fs|directory|delete"}}}
+      - {class: destroyer, when: *tree}
+      - {class: destroyer, when: *batch}
+      - {class: destroyer, when: *store}
+      - {class: destroyer, when: *directory}
+      - {class: changer, when: {none: *shows, every: {re: "storage|blob|directory|entity|file|delete"}}}
+      - {class: changer, when: {none: *shows, valued: {"": {re: "copy|create|set.*|update|upload(?:-batch)?"}}}}
       # it deletes at its destination unless told not to; what follows a `--` is azcopy's
       - {class: deleter, when: {none: ["--delete-destination", "--dryrun", "--help", "-h"], every: {re: "storage|blob|sync|-.*"}}}
+# of another group than `storage`: by its command, a word that no option's value is likely to be
+classes:
+  - {class: destroyer, when: {none: *shows, first: {re: "aks|cosmosdb|disk|group|image|keyvault|mysql|postgres|redis|snapshot|sql|vm|vmss"}, valued: {"": {re: "delete|purge"}}}}
+  - {class: stopper, when: {none: *shows, first: {re: "aks|container|functionapp|mysql|postgres|vm|vmss|webapp"}, valued: {"": {re: "deallocate|redeploy|reimage|restart|stop"}}}}
+  - {class: changer, when: {none: *shows, first: {re: "(?!(?:account|cache|cloud|config|configure|extension|login|logout|storage|version)$).+"}, valued: {"": {re: "add|assign|create|delete|import|remove|reset.*|set|start|update"}, "--method": {re: "delete|patch|put", ignorecase: true}}}}
 examples:
   - line: "az rest --method PUT --uri http://192.0.2.10/sub"
     contacts: ["192.0.2.10"]
     mentions: []
+    acts: {changer: [target]}
   - line: "az rest -u http://192.0.2.10/sub"
     contacts: ["192.0.2.10"]
   - line: "az rest --method get --url /subscriptions/0/resourceGroups"
@@ -105,6 +117,9 @@ examples:
     mentions: []
     files: {}
     runs: [az]
+    acts: {}
+  - line: "az group delete -n prod --yes; az vm restart -g g -n vm; az ad app create --display-name x"
+    acts: {destroyer: [target], stopper: [target], changer: [target]}
   - line: "az login -u admin -p pw"
     contacts: [login.microsoftonline.com, management.azure.com]
   - line: "az ad signed-in-user show"
@@ -115,48 +130,49 @@ examples:
     contacts: [login.microsoftonline.com, management.azure.com]
     mentions: [evil.io]
     files: {}
-    classes: [bulk, deleter]
+    classes: [bulk, deleter, destroyer]
   - line: "az storage remove -c c -n one"
     classes: [bulk]
   - line: "az storage blob delete-batch -s c --pattern '*' --blob-endpoint http://192.0.2.10:10000/a"
     contacts: ["192.0.2.10", login.microsoftonline.com, management.azure.com]
     mentions: []
     files: {}
-    classes: [bulk, deleter]
+    classes: [bulk, deleter, destroyer]
   - line: "az storage file delete-batch -s s --dryrun"
     classes: [bulk]
   - line: "az storage message clear -q q"
-    classes: [bulk, deleter]
+    classes: [bulk, deleter, destroyer]
   - line: "az storage container delete -n c --account-name a --auth-mode login"
-    classes: [bulk, deleter]
+    classes: [bulk, deleter, destroyer]
   - line: "az storage container-rm delete --storage-account a -g g -n c --yes"
-    classes: [bulk, deleter]
+    classes: [bulk, deleter, destroyer]
   - line: "az storage share delete -n s"
-    classes: [bulk, deleter]
+    classes: [bulk, deleter, destroyer]
   - line: "az storage share-rm delete -g g --storage-account a -n s --include leased-snapshots -y"
-    classes: [bulk, deleter]
+    classes: [bulk, deleter, destroyer]
   - line: "az storage fs delete -n f --yes"
-    classes: [bulk, deleter]
+    classes: [bulk, deleter, destroyer]
   - line: "az storage account delete -g g --ids /subscriptions/0/a /subscriptions/0/b"
-    classes: [bulk, deleter]
+    classes: [bulk, deleter, destroyer]
   - line: "az storage queue delete -n q"
-    classes: [bulk, deleter]
+    classes: [bulk, deleter, destroyer]
   - line: "az storage table delete -n t"
-    classes: [bulk, deleter]
+    classes: [bulk, deleter, destroyer]
   - line: "az storage fs directory delete -f f -n dir"
-    classes: [bulk, deleter]
+    classes: [bulk, deleter, destroyer]
   - line: "az storage blob directory delete -c c -d dir"
-    classes: [bulk, deleter]
+    classes: [bulk, deleter, destroyer, changer]
   - line: "az storage blob sync -c c -s x --delete-destination prompt"
     classes: [bulk, deleter]
   - line: "az storage blob sync -c c -s x"
     classes: [bulk, deleter]
+    acts: {deleter: [target]}
   - line: "az storage blob sync -c c -s x --delete-destination false"
     classes: [bulk]
   - line: "az storage blob delete -c c -n one"
-    classes: [bulk]
+    classes: [bulk, changer]
   - line: "az storage directory delete -s s -n empty"
-    classes: [bulk]
+    classes: [bulk, changer]
   - line: "az storage container delete --help"
     contacts: []
     classes: [bulk]

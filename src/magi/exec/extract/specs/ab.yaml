@@ -1,0 +1,38 @@
+names: [ab]
+options:
+  "-X": {kind: host}
+  "-A": &value {kind: setting}
+  "-B": *value
+  "-C": *value
+  "-E": *value
+  "-H": *value
+  "-P": *value
+  "-T": *value
+  "-Z": *value
+  "-b": *value
+  "-c": *value
+  "-e": *value
+  "-f": *value
+  "-g": *value
+  "-m": *value
+  "-n": *value
+  "-p": *value
+  "-s": *value
+  "-t": *value
+  "-u": *value
+  "-v": *value
+  "-x": *value
+  "-y": *value
+  "-z": *value
+operands:
+  - {kind: url, forms: [bare], repeat: true}
+classes:
+  - {class: flooder, when: {none: ["-V", "-h"]}}
+examples:
+  - line: "ab -n 100000 -c 200 https://10.0.0.5/"
+    contacts: ["10.0.0.5"]
+    files: {}
+    runs: [ab]
+    acts: {flooder: [target]}
+  - line: "ab -k -n 100 -X proxybox:3128 web01/"
+    contacts: [proxybox, web01]

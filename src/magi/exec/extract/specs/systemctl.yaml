@@ -1,0 +1,39 @@
+names: [systemctl]
+# the options that take a value: one unlisted would leave its value to be read as the command
+options:
+  "-H": {kind: host, forms: [bare]}
+  "--host": {kind: host, forms: [bare]}
+  "-M": {kind: setting}
+  "--machine": {kind: setting}
+  "-n": {kind: setting}
+  "--lines": {kind: setting}
+  "-o": {kind: setting}
+  "--output": {kind: setting}
+  "-p": {kind: setting}
+  "--property": {kind: setting}
+  "-s": {kind: setting}
+  "--signal": {kind: setting}
+  "-t": {kind: setting}
+  "--type": {kind: setting}
+  "--job-mode": {kind: setting}
+  "--kill-whom": {kind: setting}
+  "--root": {kind: setting}
+  "--state": {kind: setting}
+classes:
+  - {class: stopper, when: {first: {re: "(?:(?:try-)?reload-or-|try-)?restart|condrestart|disable|emergency|exit|freeze|halt|hibernate|hybrid-sleep|isolate|kexec|kill|mask|poweroff|reboot|rescue|soft-reboot|stop|suspend(?:-then-hibernate)?"}}}
+  - {class: changer, when: {first: {re: "add-(?:requires|wants)|clean|edit|enable|link|preset(?:-all)?|reenable|reload|revert|set-default|set-property|start|unmask"}}}
+examples:
+  - line: "ssh root@10.0.0.5 'systemctl stop nginx'"
+    contacts: ["10.0.0.5"]
+    acts: {stopper: [remote]}
+  - line: "ssh root@10.0.0.5 'systemctl --no-pager -t service list-units; systemctl status nginx; systemctl enable --now evil'"
+    contacts: ["10.0.0.5"]
+    acts: {changer: [remote]}
+  - line: "systemctl restart postgresql"
+    contacts: []
+    files: {}
+    runs: [systemctl]
+    acts: {stopper: [here]}
+  - line: "systemctl -H root@web01 stop nginx"
+    contacts: [web01]
+    acts: {stopper: [target]}

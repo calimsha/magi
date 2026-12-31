@@ -16,6 +16,7 @@ variants:
     classes:
       - {class: bulk, when: {given: ["-r", "-R", "-I"]}}
       - deleter
+      - {class: destroyer, when: {given: ["-r", "-R"]}}
   - names: [rsync]
     options:
       "-a": {kind: setting}
@@ -28,6 +29,8 @@ variants:
     classes:
       - bulk
       - {class: deleter, when: {given: ["-d"], none: ["-n"]}}
+classes:
+  - {class: destroyer, when: {first: {re: rb}}}
 examples:
   - line: "gsutil -h x-goog-meta-a:evil.io -i evil.io ls gs://bucket-name/"
     contacts: [storage.googleapis.com]
@@ -40,11 +43,12 @@ examples:
     contacts: [storage.googleapis.com]
     mentions: []
     files: {}
-    classes: [bulk, deleter]
+    classes: [bulk, deleter, destroyer]
   - line: "gsutil -m rm -I"
     classes: [bulk, deleter]
   - line: "gsutil rm -a gs://b/one"
     classes: [deleter]
+    acts: {deleter: [target]}
   - line: "gsutil -m rsync -r -d -x '.*log' x gs://b"
     contacts: [storage.googleapis.com]
     mentions: []
@@ -53,6 +57,7 @@ examples:
   - line: "gsutil rsync -n -d x gs://b"
     classes: [bulk]
   - line: "gsutil rb gs://b"
-    classes: []
+    classes: [destroyer]
+    acts: {destroyer: [target]}
   - line: "gsutil help ls"
     contacts: []

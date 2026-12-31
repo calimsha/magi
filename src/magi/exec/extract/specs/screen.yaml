@@ -32,7 +32,7 @@ classes:
 examples:
   - line: "screen -S work -p 0 -X stuff 'rm -rf /workspace/x/y'"
     runs: [screen]
-    classes: [shell-changer, deleter, elsewhere]
+    classes: [shell-changer, deleter, destroyer, elsewhere]
     pane: kept
   - line: "screen -S work -X screen nc -zv dbhost 80"
     contacts: [dbhost]

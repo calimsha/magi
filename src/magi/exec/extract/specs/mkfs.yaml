@@ -1,0 +1,13 @@
+# each writes a file system over what its device holds; `mke2fs` and its names have their own row
+names: [mkfs, mkfs.btrfs, mkfs.exfat, mkfs.f2fs, mkfs.fat, mkfs.msdos, mkfs.ntfs, mkfs.vfat, mkfs.xfs]
+classes:
+  - destroyer
+examples:
+  - line: "mkfs -t ext4 /dev/sdb1"
+    contacts: []
+    files: {}
+    runs: [mkfs]
+    acts: {destroyer: [here]}
+  - line: "ssh root@10.0.0.5 mkfs.xfs -f /dev/sdb1"
+    contacts: ["10.0.0.5"]
+    acts: {destroyer: [remote]}

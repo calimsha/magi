@@ -50,6 +50,10 @@ variants:
 stdin: sent
 classes:
   - shell-changer
+  - {class: destroyer, when: {first: {re: "flushall|flushdb", ignorecase: true}}}
+  - {class: stopper, when: {first: {re: shutdown, ignorecase: true}}}
+  - {class: changer, when: {first: {re: "append|decr(?:by)?|del|expire(?:at)?|getdel|getset|hdel|h(?:m)?set(?:nx)?|incr(?:by(?:float)?)?|linsert|lpop|lpush|lrem|lset|ltrim|msetnx?|persist|p?setex|rename(?:nx)?|replicaof|restore|rpop|rpush|sadd|set(?:nx|range)?|slaveof|srem|unlink|xadd|xdel|zadd|zrem", ignorecase: true}}}
+  - {class: changer, when: {first: {re: config, ignorecase: true}, valued: {"": {re: "set|rewrite", ignorecase: true}}}}
 examples:
   - line: "redis-cli --csv --keystats -h kv01 --sni evil.io --rdb evil.io --functions-rdb evil.io"
     contacts: [kv01]
@@ -73,3 +77,10 @@ examples:
     runs: [redis-cli]
   - line: "redis-cli -h kv01 incrbyfloat hits 1.5"
     contacts: [kv01]
+    acts: {changer: [target]}
+  - line: "redis-cli -h 10.0.0.5 -p 6379 -n 2 FLUSHDB; redis-cli -h 10.0.0.5 shutdown nosave"
+    contacts: ["10.0.0.5"]
+    acts: {destroyer: [target], stopper: [target]}
+  - line: "redis-cli -h 10.0.0.5 config get dir"
+    contacts: ["10.0.0.5"]
+    acts: {}

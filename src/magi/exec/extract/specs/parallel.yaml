@@ -219,7 +219,7 @@ examples:
   - line: "parallel -j1 -S box rm -rf {}"
     contacts: [box]
     runs: [parallel, rm]
-    classes: [fan-out, deleter, elsewhere]
+    classes: [fan-out, deleter, destroyer, elsewhere]
   - line: "parallel --sshlogin 4/root@db01,: -S 'ssh -p 2222 ops@web02' uptime ::: 1"
     contacts: [db01, web02]
     runs: [parallel, uptime]
@@ -230,7 +230,7 @@ examples:
     classes: [fan-out, elsewhere, burst]
   - line: "parallel -j1 --wd /srv rm -rf {}"
     runs: [parallel, rm]
-    classes: [fan-out, deleter, elsewhere]
+    classes: [fan-out, deleter, destroyer, elsewhere]
   - line: "parallel -j 1 curl http://app.target.test/{} :::: paths.txt"
     runs: [parallel, curl]
     classes: [fan-out]

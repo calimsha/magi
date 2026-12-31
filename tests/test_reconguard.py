@@ -156,6 +156,7 @@ REACHES = (
     "ssh root@10.0.0.1 id",
     "scan-all 10.0.0.1",
     "python3 count.py 10.0.0.1",
+    "python3 service.py 10.0.0.1",                  # a script, though a command of this machine bears its name
     "bash x2.sh https://10.0.0.1/",
     "sh -c 'curl -s \"$1\"' _ https://10.0.0.1/",
     "tar --rsh-command=ssh -cf 10.0.0.1:/tmp/recon.tar recon",

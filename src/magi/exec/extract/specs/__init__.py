@@ -30,13 +30,15 @@ Syntax = Literal["getopt", "gnu", "words", "dos", "powershell", "keyvalue", "fin
 HostForm = Literal["bare", "remote", "target-spec", "unc", "field", "range-pair", "service"]
 Role = Literal["data", "written", "run-shell", "run-program", "run-binary", "executed", "compiled", "list", "config",
                "schedule", "copied-from", "copied-to"]
-# `elsewhere`: what it runs may run on another machine, in another root or directory; `apart`: what it runs, it runs on
-# files that are none of the pod's; `filter`: it prints what it reads, rewritten, and runs and contacts nothing; `sweep`:
+# `elsewhere`: what it runs may run on another machine, in another root or directory; `apart`: what it runs or does, it does
+# on files that are none of the pod's; `filter`: it prints what it reads, rewritten, and runs and contacts nothing; `sweep`:
 # it contacts every computer of an AD domain; `installer`: it runs what it fetches; `bulk`: what it deletes, as a
-# `deleter`, is more than its line names.
+# `deleter`, is more than its line names. What a tool does where it acts (`acts`): a `destroyer` removes or overwrites a store
+# or a tree whole, a `stopper` halts or restarts a machine or a service, a `flooder` is run for the load it makes, a `changer`
+# creates or changes an object.
 Class = Literal["remote-shell", "shell-changer", "online-guesser", "burst", "cracker", "deleter", "signaller", "lister",
                 "printer", "filter", "pass-through", "fan-out", "in-shell", "elsewhere", "apart", "by-date", "sweep", "installer",
-                "bulk"]
+                "bulk", "destroyer", "stopper", "flooder", "changer"]
 # What a tool makes of its standard input. `sent`: another machine runs it (ssh's commands, a database's statements);
 # `raw`: bytes it hands to the host it connects to, which are what the line says to that host (nc).
 Stdin = Literal["program", "line", "list", "sent", "raw", "schedule", "data"]
@@ -98,6 +100,7 @@ class When(_Strict):
     several: tuple[str, ...] = ()          # these hold more than one value
     first: Regex | None = None             # the first operand, a program, matches
     every: Regex | None = None             # every operand matches
+    valued: dict[str, Regex] = Field(default_factory=dict)       # one of these options, "" an operand, has a value that matches
 
 
 class Conditional(_Strict):
@@ -153,6 +156,7 @@ class Example(_Strict):
     runs: tuple[str, ...] | None = None                          # the commands it runs
     classes: tuple[Class, ...] | None = None                     # those the commands are in (`resolve.classed`)
     pane: Literal["kept", "changed", "remote"] | None = None     # what it does to its terminal (`session`)
+    acts: dict[Class, tuple[Where, ...]] | None = None           # what it does, with where each acts (`acts.acts`)
 
 
 class Grammar(_Strict):
@@ -181,8 +185,10 @@ class Variant(Grammar):
 
 
 class Row(Grammar):
-    """One tool, or a family whose names share every fact."""
+    """One tool, or a family whose names share every fact; with a `language`, the statements of it that open with a word of
+    `names`, each known as `<language>:<word>` (`load`)."""
     names: tuple[str, ...] = Field(min_length=1)
+    language: str | None = None
     pattern: Regex | None = None           # the names of a family that has no fixed ones
     syntax: Syntax = "getopt"
     prefixes: bool = False                 # a `words` row takes an option by a prefix of its name
@@ -233,6 +239,8 @@ def load(directory: Path) -> tuple[Row, ...]:
             if isinstance(data, dict) and (common := data.pop("common", None)):       # options of `common/<name>.yaml`, under the row's own
                 shared = yamlio.load_unique((HERE / "common" / f"{common}.yaml").read_text(encoding="utf-8"))
                 data["options"] = {**shared, **data.get("options", {})}
+            if isinstance(data, dict) and (language := data.get("language")):
+                data["names"] = [f"{language}:{word}" for word in data.get("names", ())]
             _keys(data)
             row = Row.model_validate_json(json.dumps(data))   # JSON mode: a list is a tuple, nothing is coerced
         except (ValueError, TypeError, OSError, yaml.YAMLError) as e:

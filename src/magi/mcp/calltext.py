@@ -9,10 +9,11 @@ from types import ModuleType
 from typing import Any, Literal, NamedTuple
 
 from magi.exec.extract import KNOWN_TLDS, Env
+from magi.exec.extract.acts import Act, acts
 from magi.exec.extract.assembly import Found, found
 from magi.exec.extract.files import config_writes
-from magi.exec.extract.tables import Reader
-from magi.exec.extract.walk import Line
+from magi.exec.extract.tables import SENDERS, Reader
+from magi.exec.extract.walk import Line, walk
 from magi.exec.scope import Assessment, ScopeCheck, assess
 from magi.exec.service import ExecService
 
@@ -117,6 +118,22 @@ class CallText:
     @cached_property
     def logins(self) -> Sequence[lockoutguard.Logins]:
         return lockoutguard.logins(self.line, self.named)
+
+    @cached_property
+    def acts(self) -> tuple[Act, ...]:
+        """What its commands do at a target (`acts.acts`). What one does in the shell that is given the text counts where that
+        shell is another machine's, or nothing says whose it is; the pane is asked for no other act."""
+        reader = self.kind.reader
+        did = acts(self.line, lambda: self.named.contacts, self.kind.mode, typed=reader in (Reader.TYPED, Reader.CONTENT),
+                   by=self.by, path=self.path)
+        if all(a.where != "here" for a in did):
+            return did
+        away = self.shell.elsewhere()
+        if away is False and (last := self.shell.handed[1]) is not None and any(        # `mysql -h h`, `kubectl exec -it p -- sh`
+                i.at.where != "here" or i.invocation.name in SENDERS for i in walk(*last).invocations()):
+            away = None                                      # the program may have ended since
+        return tuple(a if a.where != "here" else a._replace(where="remote" if away else None) for a in did
+                     if a.where != "here" or away is not False)
 
     @property
     def ends(self) -> str:
