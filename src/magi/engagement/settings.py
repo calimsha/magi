@@ -126,9 +126,10 @@ def _role_keys(role: str) -> tuple[str, str]:
 
 
 def _specs() -> dict[str, Spec]:
-    out = [_spec("mode", Mode, "what becomes of a step the target owner's policy leaves to you; in every mode bulk deletes, default "
-                               "logins, a scout's check, ceilings, questions and, unless tools are installed unasked, tool requests wait, "
-                               "but for an attempt ceiling, which ctf approves while the spend is under a cost ceiling",
+    out = [_spec("mode", Mode, "what becomes of a step the target owner's policy leaves to you; in every mode bulk deletes, a command that "
+                               "destroys, stops or floods at a client's or a program's target, default logins, a scout's check, ceilings, "
+                               "questions and, unless tools are installed unasked, tool requests wait, but for an attempt ceiling, which ctf "
+                               "approves while the spend is under a cost ceiling",
                  unset="the target owner's"),
            _spec("scope.unknown_hosts", UnknownHosts, "what a worker's call to a host neither in nor out of the scope gets",
                  label="Hosts the scope does not name", unset="the mode's, else the target owner's"),

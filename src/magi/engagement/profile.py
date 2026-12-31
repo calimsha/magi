@@ -268,6 +268,9 @@ class OwnerProfile(StrictModel):
     account_logins: AccountLogins = ACCOUNT_LOGINS
     # a login that could take an account to its recorded lockout threshold stops and asks; false: it is only shown
     lockout_stop: bool = True
+    # which commands at a target wait for the operator in every mode, each time (`gate_table`): one that destroys a store or
+    # a tree whole, that stops a machine or a service, that floods (ADR-0074)
+    asks: tuple[Literal["destroy", "stop", "flood"], ...] = ("destroy", "stop", "flood")
 
     @model_validator(mode="after")
     def _check(self) -> OwnerProfile:

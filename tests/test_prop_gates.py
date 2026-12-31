@@ -63,6 +63,7 @@ from magi.state import EventStore
 from magi.state import capability as CP
 from magi.state import facets as FC
 from magi.state import gate_ask as GA
+from magi.state import gate_table as TB
 from magi.state import gates as GT
 from magi.state import staged as SG
 from magi.state.models import GateKind
@@ -71,8 +72,9 @@ from magi.state.views import viewed
 
 
 @pytest.fixture
-def rig(tmp_path) -> Iterator[GateRig]:
-    r = GateRig(tmp_path)
+def rig(tmp_path, request) -> Iterator[GateRig]:
+    """A supervised rig on a lab's target, or on one of the owner a test names."""
+    r = GateRig(tmp_path, type_=getattr(request, "param", "lab"))
     yield r
     r.close()
 
@@ -523,7 +525,6 @@ POLICY = {
     "active-interaction":   (A, A,   A, A,    A, A, A,   A, A),
     "disclosure":           (D, D,   D, D,    D, D, A,   D, D),
     "destructive":          (W, D,   W, D,    W, D, A,   W, D),
-    "bulk delete":          (W, W,   W, W,    W, W, W,   W, W),
     "checkpoint":           (W, A,   W, A,    W, A, A,   W, A),
     "budget":               (W, W,   W, W,    W, W, W,   W, W),
     "operator":             (W, W,   W, W,    W, W, W,   W, W),
@@ -537,6 +538,8 @@ POLICY = {
     "pipeline":             (W, W,   W, W,    W, W, W,   W, W),
     "check":                (W, W,   W, W,    W, W, W,   W, W),
 }
+# The asks whose approval lets one command run once (`gate_table.ONCE`): the operator's alone, whatever their kind is.
+POLICY |= dict.fromkeys(TB.ONCE, (W,) * len(TERMS))
 # Work that contacts nothing takes the stricter of its owner's ruling and these (supervised, unattended, ctf).
 NO_CONTACT = {kind: (D, D, D) for kind in ("state-change", "state-change-own", "state-change-own (it stays)",
                                                "cred-use", "account", "destructive")} | {"active-interaction": (W, D, W)}
@@ -575,8 +578,8 @@ def _policy(tmp_path: Path, terms: str, **roe: Any) -> dict[str, str]:
         built = {"cred-use": GA.gate("cred-use", row, "the step of cred-use", cred=KEY),
                  "capability": CP.gate(row, finding), "promote": GK.promote_gate(["app.box1.lab"], "it answers"),
                  "pipeline": GT.pipeline_gate(row, "ext-default-login", SEED, [f"{SI}:8080"]),
-                 "bulk delete": GA.gate("destructive", row, f"{GT.BULK_DELETE_STEP}{BULK}", ask=GT.BULK_DELETE,
-                                        statements=[BULK])}
+                 **{ask: GA.gate(TB.TABLE[ask].policy, row, f"{start}{BULK} by {ask}", ask=ask, statements=[BULK])
+                    for ask, start in TB.ONCE.items()}}
         spawn(s, row, worker_id="worker:w1")
         call = text_caller(mcp_over(context_of(d, "handler", "w1", store=s, scope_item=row)))
         says = {"removable": False, "type": "message"} if c.owner.unremovable == "operator" else {}
@@ -599,7 +602,7 @@ def _policy(tmp_path: Path, terms: str, **roe: Any) -> dict[str, str]:
 def test_the_pass_decides_a_gate_of_each_kind_as_the_policy_table_says(tmp_path, terms):
     """G2: per kind, mode and target owner, the pass waits, approves or denies as the table says; work that contacts
     nothing takes the stricter ruling."""
-    assert {k.split(" (")[0] for k in POLICY} - {"bulk delete"} == set(get_args(GateKind))
+    assert {k.split(" (")[0] for k in POLICY} - set(TB.ONCE) == set(get_args(GateKind))
     assert _policy(tmp_path, terms) == _table(terms)
     if not terms.startswith("osint/"):
         own = {"state-change-own": A} | ({"state-change-own (it stays)": A} if terms.split()[0] in ("lab", "own") else {})
@@ -637,17 +640,18 @@ def _asks(step: str, kind: str = "state-change", si: str = SI, **more: Any) -> d
 
 @pytest.mark.security
 def test_an_unattended_run_works_past_a_step_and_a_question_left_to_the_operator_and_ends_paused(tmp_path):
-    """G2: a bulk delete and a question stay undecided; the run works the third row past both and ends paused."""
+    """G2: a bulk delete, a stop and a question stay undecided; the run works the third row past them and ends paused."""
     rows = (SI, "10.0.0.6", "10.0.0.7")
     d = lab(tmp_path, hosts=rows, mode="auto", budgets={"max_concurrent_handlers": 1})
-    left = {rows[0]: _asks(f"{GT.BULK_DELETE_STEP}{BULK}", "destructive", ask=GT.BULK_DELETE, facts={"statements": [BULK]}),
-            rows[1]: _asks("which tenant is ours?", "operator", rows[1])}
+    left = {rows[0]: [_asks(f"{TB.ONCE[ask]}{BULK}", TB.TABLE[ask].policy, ask=ask, facts={"statements": [BULK]})
+                      for ask in (GT.BULK_DELETE, GT.STOP)],
+            rows[1]: [_asks("which tenant is ours?", "operator", rows[1])]}
     script, _ = role_script("handler", lambda call: CLEAN if call["scope_item"] == rows[2] else {
-        "status": "parked", "emit": [left[call["scope_item"]]]})
+        "status": "parked", "emit": left[call["scope_item"]]})
     assert run_to_end(d, FakeRuntime(script), wait_for_operator=False) == "paused"
     with EventStore(d) as s:
         assert {(g["next_step"], g["status"]) for g in open_gates(s, None)} == {
-            (ev["next_step"], "pending") for ev in left.values()}
+            (ev["next_step"], "pending") for asks in left.values() for ev in asks}
         assert s.log.events(kinds=("gate.decide",)) == [] and row_of(d, rows[2])["state"] == "covered"
 
 
@@ -865,35 +869,39 @@ def test_an_approved_bulk_delete_runs_at_the_place_its_gate_names_and_at_no_othe
 
 @pytest.mark.security
 @pytest.mark.parametrize("since", ["spent by another call", "denied on another gate"])
-def test_what_is_recorded_between_the_read_of_an_approval_and_its_use_decides_the_use(rig, monkeypatch, since):
+@pytest.mark.parametrize(("rig", "line", "elsewhere"), [
+    ("lab", BULK, f"ssh root@10.0.0.5 '{BULK}'"), ("client", "ssh root@10.0.0.5 reboot", "ssh admin@10.0.0.5 reboot")],
+    indirect=["rig"])
+def test_what_is_recorded_between_the_read_of_an_approval_and_its_use_decides_the_use(rig, monkeypatch, since, line, elsewhere):
     """G3: an approval is spent in the write that checks it, so a use or a denial recorded since the read stops the
     call."""
-    call, elsewhere = rig.tools(), f"ssh root@10.0.0.5 '{BULK}'"
-    assert not rig.runs(call, BULK)
+    call = rig.tools()
+    assert not rig.runs(call, line)
     [here] = rig.gates()
     there = None
     if since.startswith("denied"):
         assert not rig.runs(call, elsewhere)
         [there] = [g for g in rig.gates() if g != here]
     rig.operator("approve", step=here["next_step"])
-    write, first = rig.store.apply, []
+    write, first = rig.store.apply_many, []
 
-    def apply(ev: Any, *args: Any, **kw: Any) -> Any:
-        if ev["kind"] == "gate.use" and not first:
-            first.append(ev)
+    def apply_many(events: Any, *args: Any, **kw: Any) -> Any:
+        events = list(events)
+        if any(ev["kind"] == "gate.use" for ev in events) and not first:
+            first.extend(events)
             if since.startswith("spent"):
-                assert rig.runs(call, BULK)
+                assert rig.runs(call, line)
             else:
                 assert there is not None
                 rig.operator("deny", step=there["next_step"])
-        return write(ev, *args, **kw)
-    monkeypatch.setattr(rig.store, "apply", apply)
-    text = call("exec", command=BULK)
+        return write(events, *args, **kw)
+    monkeypatch.setattr(rig.store, "apply_many", apply_many)
+    text = call("exec", command=line)
     assert first and text.startswith("REFUSED: "), text
     if since.startswith("spent"):
-        assert rig.pod.ran == [BULK] and [g["status"] for g in rig.gates()] == ["pending"]
+        assert rig.pod.ran == [line] and [g["status"] for g in rig.gates()] == ["pending"]
     else:
-        assert rig.pod.ran == [] and "operator denied" in text and not rig.runs(call, BULK)
+        assert rig.pod.ran == [] and "operator denied" in text and not rig.runs(call, line)
 
 
 @pytest.mark.security

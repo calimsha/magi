@@ -22,6 +22,7 @@ from magi.engagement.loader import validate_engagement
 from magi.mcp.results import STEER, STEER_END, planner_block
 from magi.state import EventStore
 from magi.state import capability as CP
+from magi.state import gate_table as TB
 from magi.state import gates as GT
 from magi.state.fold.registry import ADMIT_PROJECTED
 
@@ -141,7 +142,7 @@ def test_a_bulk_delete_approved_used_and_asked_again_seeds_as_archived(tmp_path)
     """A bulk delete's gate approved, its approval used, asked again and approved again seeds as the archive holds it:
     the second opening finds the first approval used, and one approval stays unused."""
     src = new_engagement(tmp_path / "archive" / NAME, "lab-one", "lab", "ctf")
-    step = GT.BULK_DELETE_STEP + "rm -rf /srv/data"
+    step = TB.ONCE[GT.BULK_DELETE] + "rm -rf /srv/data"
     with EventStore(src) as s:
         for use in (True, False):
             gate_open(s, "10.0.0.5", step, "destructive", ask=GT.BULK_DELETE, facts={"statements": ["rm -rf /srv/data"]})
@@ -189,7 +190,7 @@ def test_a_second_use_of_one_approval_is_left_out_and_the_approval_seeds_spent(t
     """A ledger written while a use was not checked at admission holds two uses of one approval: seeding it takes the
     first, counts the second as left out, and the seeded ledger finds the approval spent as the archive does."""
     src = new_engagement(tmp_path / "archive" / NAME, "lab-one", "lab", "ctf")
-    step = GT.BULK_DELETE_STEP + "rm -rf /srv/data"
+    step = TB.ONCE[GT.BULK_DELETE] + "rm -rf /srv/data"
     with EventStore(src) as s:
         gate_open(s, "10.0.0.5", step, "destructive", ask=GT.BULK_DELETE, facts={"statements": ["rm -rf /srv/data"]})
         gate_decide(s, "10.0.0.5", "approved", step, actor="operator")

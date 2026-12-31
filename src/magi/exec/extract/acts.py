@@ -83,6 +83,11 @@ def _sends(i: Invoked) -> tuple[Where, str | None] | None:
     return ("remote", None) if s is None else (s.where or "remote", s.language)
 
 
+def names(contacts: Iterable[Contact]) -> tuple[str, ...]:
+    """The destinations that `contacts` reach, as they are written, each once."""
+    return tuple(dict.fromkeys(n for c in contacts for n in (*(tok for tok, _net in c.taken[0]), *c.taken[1])))
+
+
 class _Reading:
     """The acts of `line`, whose commands reach `contacts()`, asked only for an act that may be at one of them."""
 
@@ -99,12 +104,11 @@ class _Reading:
         """What command `key`, or a text it holds, does at `at`; `to`: the destinations known besides those of `key`."""
         if at.where == "here":
             return Act(kind, tool, said, "here", (), "")
-        names = [n for c in self.reached(key) for n in (*(tok for tok, _net in c.taken[0]), *c.taken[1])]
         by = ""
         if key is not None and at.by is not None and (own := self.line.own(*key)) is not None:
             c = self.line.itself.commands[own]
             by = self.line.text[(c.words[c.lead].span if c.lead < len(c.words) else c.span)[0]:c.span[1]]
-        return Act(kind, tool, said, at.where, tuple(dict.fromkeys([*names, *to])), by)
+        return Act(kind, tool, said, at.where, tuple(dict.fromkeys([*names(self.reached(key)), *to])), by)
 
     def commands(self, *, literal: bool = False) -> Iterator[Act]:
         """What each command of the line does, and what the texts do that it hands to another reader. `literal`: a string of a
@@ -188,32 +192,31 @@ class _Reading:
             opened = start
 
 
-def _naming(by: Line, path: str) -> Iterator[tuple[Invoked, bool]]:
-    """The commands of `by` that name file `path`, by its last name, each with whether it is given it as its stdin."""
-    name = posixpath.basename(path)
+def _naming(by: Line, path: str) -> Iterator[tuple[Invoked, bool, Contacts]]:
+    """The commands of `by` that name file `path`, by its last name, each with whether it is given it as its stdin and with
+    what it reaches."""
+    name, ran = posixpath.basename(path), _Reading(by, lambda: found(by, Reader.EXEC, by.before, KNOWN_TLDS).contacts)
     for i in by.invocations():
         fed = any(r.op == "<" and posixpath.basename(r.target) == name for r in i.command.redirections)
         if fed or name in map(posixpath.basename, i.words[i.invocation.word:i.invocation.end]):
-            yield i, fed
+            yield i, fed, functools.partial(ran.reached, (i.text, i.command.index))
 
 
 def acts(line: Line, contacts: Contacts, mode: Literal["shell", "code", "all"] = "shell", *, typed: bool = False,
          by: Line | None = None, path: str = "") -> tuple[Act, ...]:
     """What `line` does, whose commands reach `contacts()`. `mode`: what reads it (`calltext.Kind.mode`); `typed`: it may be no
-    shell. `by`: the line that runs or reads it, the file `path`."""
-    reading = _Reading(line, contacts)
+    shell. `by`: the line that runs or reads it, the file `path`; what that command reaches, the file does too."""
     did: Iterable[Act] = ()
     named = _naming(by, path) if by is not None else ()
     if mode == "all":        # a client sends it where it finds it on its stdin, or takes by its name a file of statements
-        for i, fed in named:
+        for i, fed, reached in named:
             if (sent := _sends(i)) is not None and (fed or sent[1]):
-                did = reading.text(line.text, Carried(sent[0]), None, sent[1])
+                did = _Reading(line, reached).text(line.text, Carried(sent[0]), None, sent[1])
                 break
     elif mode == "code":
-        runs = _Reading(by, lambda: found(by, Reader.EXEC, by.before, KNOWN_TLDS).contacts) if by is not None else None
-        did = reading.program(line.text, HERE, None, reached=bool(contacts()) or runs is not None and any(
-            runs.reached((i.text, i.command.index)) for i, _fed in named))
+        reading = _Reading(line, lambda: contacts() or [c for _i, _fed, reached in named for c in reached()])
+        did = reading.program(line.text, HERE, None, reached=bool(reading.reached(None)))
     else:
-        did = itertools.chain(reading.commands(), (
+        did = itertools.chain(_Reading(line, contacts).commands(), (
             Act(kind, tool, line.text[slice(*c.span)], "here", (), "") for kind, tool, c in (_statements(line, None) if typed else ())))
     return tuple(dict.fromkeys(did))

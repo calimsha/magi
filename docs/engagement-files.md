@@ -211,10 +211,12 @@ roe:
     - {step: crack}
 ```
 
-No worker takes a step on this list, and you are not asked for one, in any mode and whatever you approved before. The kinds
-are `noise`, `state-change`, `destructive`, `active-interaction`, `disclosure`, `cred-use` (credentials the run found; those
-you provide stay in use) and `crack`. Each stands for itself, so forbid every change with `state-change` and `destructive`.
-To set the list by a command, write it on one line: `magi set roe.refused "[{step: noise}, {step: crack}]"`.
+No worker takes a step on this list that MAGI can tell from its command; what it cannot tell is held by the rule in its
+prompt. You are not asked for one, in any mode and whatever you approved before. The kinds are `noise`, `state-change`,
+`destructive`, `active-interaction`, `disclosure`, `cred-use` (credentials the run found; those you provide stay in use) and
+`crack`. Each stands for itself, and stopping a machine or a service is a `state-change`, so forbid every change with
+`state-change` and `destructive`. To set the list by a command, write it on one line:
+`magi set roe.refused "[{step: noise}, {step: crack}]"`.
 
 A sentence that forbids only a part of such a kind ("no password guessing") goes to `roe.prohibited` instead.
 

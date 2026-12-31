@@ -170,7 +170,7 @@ class _Call:
     session: threading.Event
     stop: threading.Event = field(default_factory=threading.Event)
     counted: list[str] = field(default_factory=list)      # the hosts ctf auto-scope counted for it (`AUTO_SCOPE_MAX`)
-    # the bulk deletes it passed on an approval: its other checks of the same text pass on it too
+    # the steps of the gates whose approval it passed on: its other checks of the same text pass on it too (`once.read`)
     granted: list[str] = field(default_factory=list)
     line: int = 0                                         # the line of its text that is being checked
     # by line, the uses its passing rulings leave, written once the checks have passed (`goes_on`)
@@ -346,6 +346,8 @@ class WorkerContext:
     auto_gates: frozenset[str] = frozenset()
     # whether a try near the lockout threshold is refused and asked (client, program) or only shown (lab, own)
     lockout_stops: bool = False
+    # the asks of `gate_table` that a command which destroys, stops or floods at a target waits for (`OwnerProfile.asks`)
+    asks: frozenset[str] = frozenset()
     cred_used: set[tuple[str, str]] = field(default_factory=set)   # (credential, destination) this session recorded a use of
     turn: TurnGuard = field(default_factory=TurnGuard)
     tally: CallTally = field(default_factory=CallTally)
@@ -574,7 +576,7 @@ class WorkerContext:
 
     @property
     def granted(self) -> list[str]:
-        """The bulk deletes the running call passed on an approval (`_Call.granted`); a new list outside a call."""
+        """The steps whose approval the running call passed on (`_Call.granted`); a new list outside a call."""
         return call.granted if (call := _CALL.get()) is not None else []
 
     def check_credential(self, host: str, ref: str, username: str = "") -> None:
@@ -688,7 +690,7 @@ class WorkerContext:
             self.live()                      # a stopped call or session starts no further part
             kept, granted = (len(call.counted), call.granted) if call is not None else (0, [])
             if call is not None:
-                call.granted = []            # an approval of a bulk delete holds for its own part alone
+                call.granted = []            # an approval of a command holds for its own part alone
             try:
                 text, refused = body(), False
             except CallStopped:
@@ -994,7 +996,7 @@ def _decided_by(eng: Engagement, work: WorkProfile, owner: OwnerProfile, cfg: Ma
             "scope_unknown": unknown_hosts_in_force(eng, owner), "roe": eng.roe,
             "pipeline_policy": policy_in_force(eng, owner, work.nuclei_tags),
             "proof_floor": eng.roe.proof_floor or work.proof_floor, "unremovable_asks": owner.unremovable == "operator",
-            "lockout_stops": owner.lockout_stop,
+            "lockout_stops": owner.lockout_stop, "asks": frozenset(owner.asks),
             "no_access": gate_policy_in_force(eng, owner, work.contact, "access") == "deny",
             "auto_gates": frozenset(k for k in ("cred-use",)
                                     if gate_policy_in_force(eng, owner, work.contact, k) == "auto_log")}

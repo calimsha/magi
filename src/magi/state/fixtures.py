@@ -28,6 +28,7 @@ FREE: Final = "free"
 APPROVED: Final = "approved"
 DENIED: Final = "denied"
 UNDECIDED: Final = "undecided"
+_SCHEME = re.compile(r"\bhttps?://", re.IGNORECASE)
 
 
 def is_id(value: object) -> bool:
@@ -69,6 +70,20 @@ def registered(st: Mapping[str, Any], si: str, fid: str) -> dict | None:
     item = get(st, fid)
     owed = item is not None and item.get("scope_item") == si and item.get("status") in M.CLEANUP_OWED
     return item if owed else None
+
+
+def removes(st: Mapping[str, Any], si: str, named: Sequence[str]) -> bool:
+    """Whether fixtures registered on row `si` and still owed spell each of `named`, all that a command says of what it
+    removes, whole in their removal or their note. A URL is spelled by its path alone too."""
+    told = [_SCHEME.sub("", " ".join(f"{x.get('removal') or ''} {x.get('note') or ''}".split()))
+            for x in st.get("cleanup") or () if registered(st, si, str(x.get("id"))) is not None]
+
+    def spelled(word: str) -> bool:
+        bare = _SCHEME.sub("", " ".join(word.split()))
+        rest = bare.partition("/")[2] if _SCHEME.match(word) else ""
+        return any(re.search(rf"(?<![\w./-]){re.escape(form)}(?![\w/-]|\.\w)", text)
+                   for form in (bare, *([f"/{rest}"] if rest else [])) for text in told)
+    return bool(named) and all(map(spelled, named))
 
 
 def names(st: Mapping[str, Any]) -> list[tuple[str, str]]:
