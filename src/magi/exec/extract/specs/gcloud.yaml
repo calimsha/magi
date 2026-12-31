@@ -114,9 +114,12 @@ variants:
       - {class: deleter, when: {none: ["--dry-run"], every: {re: "(?!(?:batch-operations|buckets|cat|cp|diagnose|du|folders|hash|hmac|insights|intelligence-configs|intelligence-findings|ls|managed-folders|mv|objects|operations|restore|rsync|service-agent|sign-url)$).*", dotall: true}}}
       - {class: destroyer, when: {given: ["-r", "-R", "--recursive"], none: ["--dry-run"], valued: {"": {re: rm}}}}
       - {class: destroyer, when: {opens: {re: "storage buckets delete"}}}
-      # to a bucket, which stands last: behind a word that is none, or with buckets alone
-      - {class: changer, when: {none: &previews ["--dry-run", "--help", "-h"], opens: {re: "storage (?:cp|mv|rsync) (?:.+ )?(?!(?:gs|s3)://)\\S+ (?:gs|s3)://.*"}}}
-      - {class: changer, when: {none: *previews, opens: {re: "storage (?:cp|mv|rsync) .+ (?:gs|s3)://.*"}, every: {re: "storage|cp|mv|rsync|(?:gs|s3)://.*", dotall: true}}}
+      # to a bucket: the second path of `rsync`. No condition asks the last word, so of `cp` and `mv` one behind a first source that is
+      # none, one behind a later such word where no bucket's name holds a blank, or, with buckets alone, another bucket than the first.
+      # Not told: a copy within one bucket, and one behind a bucket's name with a blank and then a file of this machine
+      - {class: changer, when: {none: &previews ["--dry-run", "--help", "-h"], opens: {re: "storage (?:rsync .+|(?:cp|mv) (?!(?:gs|s3)://)\\S.*) (?:gs|s3)://.*"}}}
+      - {class: changer, when: {none: *previews, opens: {re: "storage (?:cp|mv) .+ (?!(?:gs|s3)://)\\S+ (?:gs|s3)://.*"}, every: {re: "(?!(?:gs|s3)://\\S*\\s).*", dotall: true}}}
+      - {class: changer, when: {none: *previews, opens: {re: "storage (?:cp|mv) ((?:gs|s3)://[^/ ]+).* (?!\\1(?:[/ ]|$))(?:gs|s3)://.*"}, every: {re: "storage|cp|mv|(?:gs|s3)://.*", dotall: true}}}
 # by its command: its groups, then the first verb, then the names it is given
 classes:
   # of `compute`, what holds data or runs
@@ -193,6 +196,12 @@ examples:
     acts: {changer: [target]}
   - line: "gcloud storage mv gs://a/x gs://b/x"
     acts: {changer: [target]}
+  - line: "gcloud storage cp 'gs://a/team report.txt' gs://a/y gs://b/"
+    acts: {changer: [target]}
+  - line: "gcloud storage rsync gs://a/x gs://a/y"
+    acts: {changer: [target]}
+  - line: "gcloud storage cp gs://a/x gs://a/y storage; gcloud storage cp 'gs://a/team report.txt' gs://a/y /workspace/e/"
+    acts: {}
   - line: "gcloud storage cp -r gs://b/a gs://b/c ./site; gcloud storage rsync --dry-run ./site gs://b; gcloud storage cp --help"
     contacts: [googleapis.com]
     acts: {}

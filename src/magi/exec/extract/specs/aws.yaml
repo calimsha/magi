@@ -101,8 +101,8 @@ variants:
       - {class: deleter, when: {none: ["--dryrun"], every: {re: "(?!(?:cp|ls|mb|mv|presign|rb|sync|website)$).*", dotall: true}}}
       - {class: destroyer, when: {given: ["--recursive"], none: ["--dryrun"], valued: {"": {re: rm}}}}
       - {class: destroyer, when: {none: ["--dryrun"], valued: {"": {re: rb}}}}
-      # to a bucket: one of the two paths is one, so what comes from this machine goes to one
-      - {class: changer, when: {none: ["--dryrun", "--help"], opens: {re: "s3 (?:cp|mv|sync) (?:(?!s3://|\\$)\\S+ \\S+|.+ s3://.*)"}}}
+      # to a bucket, the second of the two paths: one that the line does not spell is one where the first is a file of this machine
+      - {class: changer, when: {none: ["--dryrun", "--help"], opens: {re: "s3 (?:cp|mv|sync) (?:.+ s3://.*|(?!s3://|[$`])\\S.* [$`].*)"}}}
 # by the verb that the operation, the word after the service, opens with
 classes:
   - {class: destroyer, when: {none: &shows ["--dry-run", "--generate-cli-skeleton", "--help"], opens: {re: "\\S+ (?:terminate-\\S+|delete-(?:bucket|cache-cluster|cluster|db-cluster|db-instance|domain|file-system|log-group|replication-group|repository|stack|stream|table|user-pool|vault|volume))"}}}
@@ -134,7 +134,7 @@ examples:
     acts: {changer: [target]}
   - line: "aws s3 mv ./x \"$DEST\"; aws s3 sync s3://b/x s3://c/x; aws s3 cp - s3://b/x"
     acts: {changer: [target]}
-  - line: "aws s3 cp --recursive s3://b/x ./x; aws s3 sync s3://b/x .; aws s3 cp x s3://b/ --dryrun; aws s3 cp \"$SRC\" ./x"
+  - line: "aws s3 cp --recursive s3://b/x ./x; aws s3 sync s3://b/x .; aws s3 cp x s3://b/ --dryrun; aws s3 cp \"$SRC\" ./x; aws s3 cp 's3://b/team report.txt' s3; xargs -I{} aws s3 cp {} ./x"
     acts: {}
   - line: "aws s3 rm s3://b/one"
     classes: [deleter]
