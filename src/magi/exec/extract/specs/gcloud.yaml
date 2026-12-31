@@ -76,8 +76,8 @@ classes:
   # of `compute`, what holds data or runs
   - {class: destroyer, when: {none: &help ["--help", "-h"], opens: {re: "(?:(?:alpha|beta) )?(?:bigtable|compute(?! (?:addresses|backend-\\S+|firewall-\\S+|forwarding-rules|health-checks|networks|routers|routes|ssl-\\S+|target-\\S+|url-maps|vpn-\\S+) )|container|filestore|firestore|projects|redis|spanner|sql) (?:(?!(?:add|attach|cancel|clone|create|delete|describe|detach|disable|enable|export|get|import|list|move|remove|rollback|set|start|stop|tail|test|undelete|update|upgrade|wait)\\b|(?:patch|reset|resize|restart|restore|resume|scp|ssh|suspend) )\\S+ )*delete"}}}
   - {class: stopper, when: {none: *help, opens: {re: "(?:(?:alpha|beta) )?(?:compute (?:instances|instance-groups managed rolling-action|tpus (?:queued-resources|tpu-vm))|sql instances) (?:reset|restart|stop|suspend)"}}}
-  - {class: deleter, when: {none: *help, first: &remote {re: "(?!(?:auth|components|config|info|topic|version)$).+"}, opens: {re: "(?:(?!(?:add|attach|cancel|clone|create|delete|describe|detach|disable|enable|export|get|import|list|move|remove|rollback|set|start|stop|tail|test|undelete|update|upgrade|wait)\\b|(?:patch|reset|resize|restart|restore|resume|scp|ssh|suspend) )\\S+ )+(?:delete|remove-\\S+)"}}}
-  - {class: changer, when: {none: *help, first: *remote, opens: {re: "(?:(?!(?:add|attach|cancel|clone|create|delete|describe|detach|disable|enable|export|get|import|list|move|remove|rollback|set|start|stop|tail|test|undelete|update|upgrade|wait)\\b|(?:patch|reset|resize|restart|restore|resume|scp|ssh|suspend) )\\S+ )+(?:add-\\S+|create|deploy|disable|enable|import|patch|set-\\S+|start|update)"}}}
+  - {class: deleter, when: {none: *help, first: &remote {re: "(?!(?:auth|components|config|info|topic|version)$).+"}, opens: {re: "(?:(?!(?:add|attach|cancel|clone|create|delete|describe|detach|disable|enable|export|get|import(?!-jobs)|list|move|remove|rollback|set|start|stop|tail|test|undelete|update|upgrade|wait)\\b|(?:patch|reset|resize|restart|restore|resume|scp|ssh|suspend) )\\S+ )+(?:delete|remove-\\S+)"}}}
+  - {class: changer, when: {none: *help, first: *remote, opens: {re: "(?:(?!(?:add|attach|cancel|clone|create|delete|describe|detach|disable|enable|export|get|import(?!-jobs)|list|move|remove|rollback|set|start|stop|tail|test|undelete|update|upgrade|wait)\\b|(?:patch|reset|resize|restart|restore|resume|scp|ssh|suspend) )\\S+ )+(?:abandon|add-\\S+|advance|apply|approve|cancel|create|deploy|disable|enable|ignore-job|import|patch|promote|redeploy|reject|retry-job|rollback|set-\\S+|start|terminate|update)"}}}
 examples:
   - line: "gcloud scheduler jobs create http t --uri=http://192.0.2.10/h --schedule='* * * * *'"
     contacts: ["192.0.2.10", googleapis.com]
@@ -102,6 +102,16 @@ examples:
   - line: "gcloud -q compute instances delete vm --zone z; gcloud compute firewall-rules delete fw; gcloud sql instances restart db; gcloud beta run services update s"
     contacts: [googleapis.com]
     acts: {destroyer: [target], deleter: [target], stopper: [target], changer: [target]}
+  # a group named like a verb, and the verbs of `deploy`
+  - line: "gcloud kms import-jobs create j --location l --keyring k"
+    contacts: [googleapis.com]
+    acts: {changer: [target]}
+  - line: "gcloud deploy releases promote --release r; gcloud deploy job-runs terminate j"
+    contacts: [googleapis.com]
+    acts: {changer: [target]}
+  - line: "gcloud deploy releases list"
+    contacts: [googleapis.com]
+    acts: {}
   # no command: a name, and the value of an option
   - line: "gcloud compute instances describe stop; gcloud compute instances list --filter stop; gcloud projects describe delete; gcloud run services describe update"
     contacts: [googleapis.com]
