@@ -9,7 +9,7 @@ options:
   "-O": {kind: setting}
   "-P": {kind: setting}
   "-R": {kind: setting}
-  "-U": {kind: setting}
+  "-U": {kind: credential, part: user}
   "-X": {kind: setting}
   "-Y": {kind: setting}
   "-d": {kind: setting}
@@ -35,7 +35,8 @@ examples:
     contacts: ["10.0.0.5"]
     acts: {destroyer: [target]}
   # it reads the entries that no word names
-  - line: "ldapdelete -Y GSSAPI -h dir01 -p 389 -P 3 -o nettimeout=5 -d 0"
+  - line: "ldapdelete -Y GSSAPI -U evil.io -h dir01 -p 389 -P 3 -o nettimeout=5 -d 0"
     contacts: [dir01]
+    mentions: [evil.io]
     acts: {deleter: [target]}
     subjects: []

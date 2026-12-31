@@ -35,7 +35,7 @@ options: &options
   "--node-name": {kind: setting}
   "--output": {kind: setting}
   "--overrides": {kind: setting}
-  "--password": {kind: setting}
+  "--password": {kind: credential}
   "--pod-running-timeout": {kind: setting}
   "--port": {kind: setting}
   "--request-timeout": {kind: setting}
@@ -47,7 +47,7 @@ options: &options
   "--timeout": {kind: setting}
   "--tls-server-name": {kind: setting}
   "--to-namespace": {kind: setting}
-  "--token": {kind: setting}
+  "--token": {kind: credential}
   "--user": {kind: setting}
   "--username": {kind: setting}
   "-c": {kind: setting}
@@ -67,7 +67,7 @@ variants:
       "--username": {kind: credential, part: user}
       "-p": {kind: credential}
       "--password": {kind: credential}
-      "--token": {kind: setting}
+      "--token": {kind: credential}
       "--server": *server
       "-s": *server
       "-c": {kind: setting}
@@ -126,8 +126,10 @@ examples:
     mentions: [evil.io]
   - line: "oc login --context dev -u u -p pw api01"
     contacts: [api01]
-  - line: "oc login --token sha256~x"
+  - line: "oc login --token evil.io; oc --token evil.io --username u --password evil.io delete pod web-0; oc exec --token evil.io --password evil.io web-0"
     contacts: []
+    mentions: [evil.io]
+    acts: {deleter: [remote]}
   - line: "oc --server api01:6443 get pods"
     contacts: [api01]
   - line: "oc login --server=https://192.0.2.10:6443 --token sha256~x"
