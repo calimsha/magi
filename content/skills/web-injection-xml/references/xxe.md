@@ -94,7 +94,7 @@ Apache Karaf/OSGi targets: the same OOB pattern works even with restrictive defa
 **Exotic file formats carrying embedded XML** — XXE delivery vectors beyond a direct API request body:
 - **SVG** — an uploaded SVG rendered/rasterized server-side parses any embedded DOCTYPE.
 - **SOAP** — a SOAP envelope is XML end-to-end; test any SOAP/WSDL endpoint with the same DOCTYPE/entity payloads. SOAP *clients* that fetch a WSDL/URL you control (SOAPwn), format-converted (JSON→XML) and two-pass-parser XXE: `soap-nested-xxe-blind-xpath.md`.
-- **DOCX/XLSX** — OOXML formats are ZIP archives of XML parts; unzip, inject a DOCTYPE into a component (e.g. `word/document.xml`), re-zip, upload where the app parses the document server-side (thumbnail generation, text extraction, virus/format scanning).
+- **DOCX/XLSX** — OOXML formats are ZIP archives of XML parts; unzip, inject a DOCTYPE into a component (e.g. `word/document.xml`), re-zip, upload where the app parses the document server-side (thumbnail generation, text extraction, virus/format scanning). LibreOffice behind it reads files without any entity: `skill_ref('web-injection-other', 'document-media-exiftool-office-pdf')` § A spreadsheet that loads its data source on conversion.
 - **Standalone DTD upload** — some apps accept a `.dtd` file directly (or reference one by user-supplied path/URL) and parse it independently — the entity definitions alone trigger the vulnerability.
 
 Gray-box: grep for parser APIs that default to XXE-vulnerable

@@ -211,4 +211,5 @@ engines' versions too: one fix shipped as an anti-spam engine update, which the 
 
 **Not it:** a cloud mail-security tenant (the provider patches it); a generic MTA banner.
 
-**Siblings:** antivirus, sandbox and DLP engines in the same delivery path.
+**Siblings:** antivirus, sandbox and DLP engines in the same delivery path; the webmail beside it, SOGo (`/SOGo/`):
+`skill_ref('web-authz', 'path-traversal')` § A static file route that takes a backslash for a separator.

@@ -51,7 +51,7 @@ If the app converts uploaded/submitted content to PDF, HTML elements resolved du
 ```html
 <iframe src="file:///etc/passwd" width="400" height="400">
 ```
-CSS `url()`, `<img>`, `<base>`, and `<script>` src values are equally worth testing. Read the produced PDF as an artifact (`pdftotext`; verify with `command -v`): local-file and internal-page content land in the text layer even when the viewer renders them blank. For blind renderers, an OOB canary in `<img src>` confirms the engine resolves external refs.
+CSS `url()`, `<img>`, `<base>`, and `<script>` src values are equally worth testing. Read the produced PDF as an artifact (`pdftotext`; verify with `command -v`): local-file and internal-page content land in the text layer even when the viewer renders them blank. For blind renderers, an OOB canary in `<img src>` confirms the engine resolves external refs. An office document converted to PDF: `skill_ref('web-injection-other', 'document-media-exiftool-office-pdf')` § A spreadsheet that loads its data source on conversion.
 
 ## Webhook/callback specifics
 

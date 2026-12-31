@@ -236,5 +236,6 @@ No dedicated ElastiCache privesc path is covered here.
 
 ## Next steps
 
+- An OpenSearch Service domain and a login whose role sees only some documents → `skill_ref('internal-methodology', 'databases-redis-mongo-elastic')` § OpenSearch: an aggregation that reads past document-level security.
 - Sibling surfaces → `references/analytics-ml.md`, `references/storage-data.md`
 - Broader cross-service chaining: see `references/storage-data.md`'s Next steps.

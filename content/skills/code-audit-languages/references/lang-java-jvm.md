@@ -133,7 +133,8 @@ the Spring AOP proxy, so `@PreAuthorize` and `@Transactional` do not run. A grep
 annotation shows a protected method; the call path shows it unprotected.
 
 **Matcher and filter ordering.** Security config is ordered, and the audit question is
-the order, not the presence. Same for servlet filters and `@Order` beans.
+the order, not the presence. Same for servlet filters and `@Order` beans. A page framework whose
+request names a page and a service or action (Tapestry): `skill_ref('code-audit-methodology', 'authz-mechanism-mapping')` § A second selector names another handler.
 
 **`equals`/`hashCode` and secret comparison.** `String.equals` on a token is
 timing-variable; `Arrays.equals` on a MAC likewise. Look for `MessageDigest.isEqual`.

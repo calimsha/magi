@@ -63,7 +63,9 @@ column as "never enforces":
 - a condition replaced by a constant: `If True Then`, `if (1 == 1)`, `if (!false)`;
 - a check commented out while the guarded block stays, so the block now runs for everyone;
 - a placeholder right identifier: the call names a right that nothing ever defines, grants
-  or tests, so it never fails (or always fails open on lookup of an unknown name).
+  or tests, so it never fails (or always fails open on lookup of an unknown name);
+- a minimum nobody sets: `score >= minimum` with `minimum` still zero, so the score that means revoked passes too. In
+  a contract: `skill_ref('web3-methodology', 'evm-access-upgrade')` § A trust score compared with a minimum nobody set.
 
 - **Reading step.** Read the idiom's definition before counting its call sites: a call
   count proves the check is invoked, not that it refuses. Then compare a guarded sibling page

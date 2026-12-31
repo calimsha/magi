@@ -33,7 +33,7 @@ budget. Cluster rows: `references/recon.md`.
 | `references/default-creds.md` | Default/well-known creds — cheapest first move, before any brute force |
 | `references/databases-mysql-postgres.md` | MySQL (3306), PostgreSQL (5432) |
 | `references/databases-mssql.md` | MSSQL: command execution, impersonation, stored credentials, linked servers (one whose host has no DNS record) |
-| `references/databases-redis-mongo-elastic.md` | Redis (6379), MongoDB (27017), Elasticsearch (9200) |
+| `references/databases-redis-mongo-elastic.md` | Redis (6379), MongoDB (27017), Elasticsearch and OpenSearch (9200); a login that sees only some documents of an index |
 | `references/databases-oracle.md` | Oracle TNS (1521) |
 | `references/middleware.md` | Tomcat, JBoss, WebLogic, WebSphere, RMI/JMX, JDWP, serialized Java or .NET objects |
 | `references/remote-access.md` | SSH, Telnet, RDP, WinRM (5985/5986), VNC, Citrix ICA |

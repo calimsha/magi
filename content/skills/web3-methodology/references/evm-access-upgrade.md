@@ -152,6 +152,40 @@ initialize as the account.
 **Not it:** a smart-account delegate that requires `msg.sender == address(this)`, its entry point or the owner's signature
 over each call and over initialization.
 
+## A trust score compared with a minimum nobody set
+
+Open only where a contract admits a caller by a stored number (`score >= threshold`, a reputation, trust level or tier):
+issuer and identity registries, ERC-3643/ONCHAINID claim issuers among them.
+
+**Assumption:** the gate is closed until somebody is trusted, and a score of zero shuts an issuer out. Storage starts at
+zero, so with the threshold unset `0 >= 0` admits everyone the other checks let through, the revoked included.
+**Signal:** no initializer, constructor or deployment script sets the threshold; its setter takes zero; the documentation
+gives zero as the way to withdraw trust.
+**Test (local chain; names from the tree):** deploy with the project's own script or fixture, so that the threshold is the
+one it leaves. A deployed registry is read: `cast call <registry> "claimAddThreshold()(uint256)" --rpc-url "$DECLARED_RPC"`.
+
+```solidity
+function test_revokedIssuerIsRefused() public {              // fails (no revert) where the gate is open
+    vm.prank(manager); registry.setReputation(address(issuer), 0);
+    vm.prank(address(issuer)); vm.expectRevert(); holder.addClaim(claimSignedByIssuer);
+}
+function test_thresholdRefusesOnlyTheRevoked() public {      // control: the same call under a threshold of 1
+    vm.startPrank(manager); registry.setClaimAddThreshold(1); registry.setReputation(address(issuer), 0); vm.stopPrank();
+    vm.prank(address(issuer)); vm.expectRevert(); holder.addClaim(claimSignedByIssuer);
+    vm.prank(manager); registry.setReputation(address(issuer), 1);
+    vm.prank(address(issuer)); holder.addClaim(claimSignedByIssuer);
+}
+```
+
+**Proof:** the first test fails and the control passes, on a holder that granted the issuer no key. Repeat for each action
+behind the gate: removing a claim may also revoke it.
+**Not it:** a threshold the deployment sets above zero; a gate that refuses while the threshold is zero (nothing passes
+until it is set: an upgrade step to report, no bypass); an issuer the holder gave a key; an issuer with no entry, which
+reads a default for its type, so set the zero explicitly. Who may become an issuer is a check of its own: where only a
+trusted role creates them, the finding is that trust cannot be withdrawn, not that a stranger gets in.
+**Siblings:** a limit, quorum or deadline whose unset value means "none"; the same shape outside contracts:
+`skill_ref('code-audit-methodology', 'authz-standing-questions')` § Gates that always pass.
+
 ## Negative controls and false positives
 
 - Owner-gated setters owned by a timelocked multisig are design, not a vulnerability; centralization is reported only

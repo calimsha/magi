@@ -29,6 +29,7 @@ verifier and whose RPC nodes it reads.
 **Proof:** one verifier, or one operator behind several, can attest a forged message (the sum is one, or one party
 holds enough of them).
 **Not it:** one required plus independent optional verifiers with a threshold of one or more; a light-client verifier.
+**Siblings:** an issuer admitted by a reputation score: `references/evm-access-upgrade.md` § A trust score compared with a minimum nobody set.
 
 ## What the multisig signers see
 
