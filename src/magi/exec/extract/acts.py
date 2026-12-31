@@ -20,6 +20,7 @@ from typing import Literal, NamedTuple, get_args
 
 from magi.exec.extract.assembly import Contact, found
 from magi.exec.extract.hosts import DEV_TCP, PLAIN_WORD, SLOTTED
+from magi.exec.extract.readings import uncommented
 from magi.exec.extract.resolve import classed, row, slots, stdin_of
 from magi.exec.extract.roles import cased, spelled
 from magi.exec.extract.shell import command_name
@@ -54,12 +55,13 @@ def _worst(tool: str, args: Sequence[str], env: Callable[[], Env] | None = None)
 
 
 def _statements(line: Line, language: str | None) -> Iterator[tuple[Class, str, Command]]:
-    """Each statement of `line` in `language` that does something, with the name its row has. None: in any language, but for
-    a word that names a command."""
-    for c in line.itself.commands:
-        word = c.argv[0].lower() if c.argv else ""
-        for spoken in (language,) if language else () if row(command_name(word)) else _LANGUAGES:
-            if (kind := _worst(tool := f"{spoken}:{word}", c.argv[1:])) is not None:
+    """Each statement of `line` in `language` that does something, by the word it opens with past the comments of the language,
+    with the name its row has. None: in any language, but for a word that names a command."""
+    for spoken in (language,) if language else _LANGUAGES:
+        for c in line.of(uncommented(line.text, spoken)).itself.commands:
+            word = c.argv[0].lower() if c.argv else ""
+            if (language or row(command_name(word)) is None) and (
+                    kind := _worst(tool := f"{spoken}:{word}", c.argv[1:])) is not None:
                 yield kind, tool, c
 
 

@@ -50,9 +50,21 @@ HOLDERS = frozenset(n for r in rows() if any({s.language, s.shell} & _LANGUAGES.
 _HOLDER = re.compile("|".join(map(re.escape, sorted(HOLDERS))), re.IGNORECASE)
 
 
-def _code(src: str, syntax: _Language) -> list[Span] | None:
+def uncommented(src: str, language: str) -> str:
+    """Source `src` of `language` with a blank for each character of its comments, but a newline that ends one."""
+    syntax, found, out, at = _LANGUAGES.get(language), list[Span](), list[str](), 0
+    if syntax is None or not any(opener in src for opener, _end in syntax.comments):
+        return src
+    _code(src, syntax, found)
+    for start, end in found:
+        out += (src[at:start], " " * (end - start - 1), "\n" if src[end - 1] == "\n" else " ")
+        at = end
+    return "".join((*out, src[at:]))
+
+
+def _code(src: str, syntax: _Language, comments: list[Span] | None = None) -> list[Span] | None:
     """The spans of source `src` that are code: outside its strings and comments, and inside the fields a string opens.
-    None where a string is left open or a comment's end is not certain."""
+    None where a string is left open or a comment's end is not certain. `comments` takes the spans of those read."""
     code: list[Span] = []
     stack: list[str | int] = []                         # each string open, by its opener; each field, by its `(`s
     start = i = 0
@@ -66,6 +78,8 @@ def _code(src: str, syntax: _Language) -> list[Span] | None:
             end = _comment_end(src, i + len(comment[0]), comment[1], syntax.continues)
             if end is None:
                 return None
+            if comments is not None:
+                comments.append((i, end))
             code.append((start, i))
             start = i = end
             continue
