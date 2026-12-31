@@ -27,6 +27,7 @@ to reach the elevation most of these techniques require is in
 - **SSH Authorized Keys**
 - **Git Configuration Backdoors**
 - **Git Hooks**
+- **`/etc/ld.so.preload` and a library loaded into a running `sshd`** (recognise and rate)
 - **Next steps**
 
 ## Crontab
@@ -214,6 +215,47 @@ current git action. Useful hooks for persistence: `pre-commit`,
 `pre-push`, `post-checkout`, `post-merge`. Setting `core.hooksPath`
 globally backdoors all repos the user interacts with, but breaks any
 existing per-repo hooks.
+
+## `/etc/ld.so.preload` and a library loaded into a running `sshd`: recognise and rate
+
+Not a technique to plant. A library named in this file is loaded by every program that starts, so a fault in it stops
+every login and every command, and a debugger attached to `sshd` can cut the client off. Met on a target, it is somebody
+else's.
+
+**Assumption:** replacing how a host checks passwords takes a restart, shows as a new file, and ends when the entry is
+deleted. With root, `gdb` attached to the running `sshd` calls `dlopen` and hooks `pam_authenticate` at once; the preload
+entry does the same to every later process; `touch -r` gives the library the age of `/bin/cp`; and a service writes the
+entry back at the next restart.
+
+**Signal:** `/etc/ld.so.preload` exists and is not empty; a system library's name in the wrong place
+(`/usr/local/lib/libaudit.so`); `gdb` or a compiler on a server with no use for one.
+
+**Test**, all of it reading, as root for the last two:
+
+```bash
+cat /etc/ld.so.preload                                             # absent on a stock host
+L=<LIBRARY>; stat -c '%n  modified %y  changed %z' "$L" /bin/cp    # touch sets the first time, never the second
+dpkg -S "$L" || rpm -qf "$L"                                       # which package owns it: none
+dpkg -V libpam-modules openssh-server || rpm -V pam openssh-server # files that differ from their package
+for p in $(pgrep sshd); do awk '$6 ~ /^\// {print $6}' /proc/$p/maps; done | sort -u   # libraries in the live daemon
+grep -rls 'ld\.so\.preload' /etc /usr/local /opt                   # what writes the entry back
+```
+The commands above load the library too and can be made to lie. Where `busybox` is there and static
+(`file "$(command -v busybox)"`), read the file and the maps through it as well.
+
+**Proof:** a library that no package owns, named in the preload file or mapped in `sshd`. Its modification time equal to
+that of an unrelated program to the last digit, with a later change time, shows that the age was set by hand; a change
+time later than the modification time alone is what every installed package shows.
+
+**Not it:** an entry the client's own agent or allocator put there (its package owns the library, or the client says so);
+`LD_PRELOAD` in one service's unit or in sudo's `env_keep`; a PAM module of a package; a library that `dpkg -S` misses
+under `/usr/lib` and finds under `/lib`, the same directory by another name.
+
+**What follows:** type no password on that host and use none there: each one entered is taken. Remove nothing, since the
+entry comes back and the files are evidence. Tell the operator at once with `gate_request(kind="operator")`, naming the
+host and the library, and rate it as credential theft from everyone who logs in, not as a hardening gap. The time line
+of it: `skill_ref('forensics-methodology', 'disk-timeline')`. The same tool started from memory: `references/linux-evasion.md`,
+`memfd_create`.
 
 ## Next steps
 
