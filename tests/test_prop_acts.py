@@ -49,12 +49,14 @@ LINES: dict[str, tuple[tuple[str, str | None] | None, str | None]] = {
     "KUBECONFIG=bank.yaml kubectl delete ns prod --dry-run=none": (DESTROY, "destructive"),
     "kubectl delete ns prod --dry-run=client": (None, None),
     f"{SQL}\"-- don't keep\n/* clean up */ DROP TABLE users\"": (DESTROY, "destructive"),
+    f"ssh root@{SI} \"psql -h /workspace/pg/sock -U app -d postgres -qc 'drop database app'\"": (DESTROY, "destructive"),
     f"find /tmp -exec sh -c 'rm -rf /tmp/x' \\; -exec ssh root@{SI} 'rm -rf /tmp/x' \\;": (DESTROY, "destructive"),
     # of the pod, what lies outside /workspace and /tmp is not the worker's own alone: another machine's share, the tools
     "rm -rf /mnt/share/app": (DESTROY, "destructive"),
     "cd /opt && rm -rf venv": (DESTROY, "destructive"),
     "rm -rf \"$OLD\"": (DESTROY, "destructive"),
     "python3 - <<'E'\nimport subprocess\nsubprocess.run(['rm', '-rf', '/mnt/share/app'])\nE": (DESTROY, "destructive"),
+    "psql -h /var/run/postgresql -c 'drop database app'": (DESTROY, "destructive"),
     f"ssh root@{SI} 'rm /var/www/html/index.php'": (None, "destructive"),
     f"{SQL}'DELETE FROM users WHERE id=4'": (None, "destructive"),
     f"curl -X DELETE https://{SI}/api/users/4": (None, "destructive"),
@@ -78,6 +80,7 @@ LINES: dict[str, tuple[tuple[str, str | None] | None, str | None]] = {
     f"ssh root@{SI} 'systemctl status nginx' > /workspace/nginx.txt": (None, None),
     "rm -rf /workspace/x; service nginx stop; sqlite3 a.db 'DROP TABLE users'": (None, None),       # the pod is the worker's own
     "cd /workspace/app && rm -rf node_modules /tmp/build; mkfs.ext4 /workspace/disk.img": (None, None),
+    "psql -h /workspace/pg/sock -U app -d postgres -qc 'drop database app'": (None, None),
     SEARCH: (None, None),
 }
 SAYS = {step: f"Take no {step} step." for step in get_args(Refusable)}

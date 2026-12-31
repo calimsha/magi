@@ -12,8 +12,8 @@ options:
   "--pass": {kind: credential}
   "-D": {kind: setting}
   "--database": {kind: setting}
-  "-S": {kind: setting}
-  "--socket": {kind: setting}
+  "-S": {kind: setting, forms: [socket]}
+  "--socket": {kind: setting, forms: [socket]}
   "-l": {kind: file, role: written}
   "--logfile": {kind: file, role: written}
   "--execute": &statement {kind: program, where: target, language: sql, commands: [system, source, delimiter, tee, notee, pager, nopager, edit, connect, resetconnection, ssl_session_data_print]}

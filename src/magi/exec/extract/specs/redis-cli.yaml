@@ -39,6 +39,7 @@ options:
   "--user": {kind: credential, part: user}
   "-a": {kind: credential}
   "--pass": {kind: credential}
+  "-s": {kind: setting, forms: [socket]}
   "-u": {kind: host}
   "--sni": {kind: text}
   "--rdb": {kind: file, role: written}
@@ -88,3 +89,6 @@ examples:
   - line: "redis-cli -h 10.0.0.5 config get dir"
     contacts: ["10.0.0.5"]
     acts: {}
+  - line: "redis-cli -s /tmp/r.sock flushall"
+    contacts: []
+    acts: {destroyer: [here]}

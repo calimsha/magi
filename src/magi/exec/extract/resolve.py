@@ -17,13 +17,15 @@ from dataclasses import replace
 from functools import cache, lru_cache
 from typing import Literal, NamedTuple
 
-from magi.exec.extract.arguments import Arg, Exact, arguments
+from magi.exec.extract.arguments import Arg, Exact, arguments, spelled
 from magi.exec.extract.shell import command_name, command_start
 from magi.exec.extract.specs import Class, Regex, Row, Shell, Slot, Stdin, Variant, When, Where, by_name
 from magi.exec.extract.tables import SCRIPT_RUNNERS, SETTING, SILENT_COMMANDS
 from magi.exec.extract.trace import Env, word_values
 
 _FAMILIES = tuple((r.pattern.compiled(), r) for r in by_name().values() if r.pattern is not None)
+# How a client names its server by a path: a socket of the machine it runs on.
+_SOCKET = Regex(re="/(?!/).*", dotall=True)
 
 
 @lru_cache(maxsize=4096)
@@ -394,6 +396,14 @@ def stdin_of(name: str, args: Sequence[str]) -> Stdin | None:
         elif s.role == out:
             out = None
     return out
+
+
+def socket_of(name: str, args: Sequence[str], env: Callable[[], Env] | None = None) -> str | None:
+    """The path of the socket by which client `name`, given `args`, reaches its server, then one of the machine the client
+    runs on; None where a host is named, or neither. `env`: as `classed` takes it."""
+    named = [(text, "socket" in a.slot.forms) for a in slots(name, args) if a.slot is not None and a.value
+             for text in spelled(a.slot, a.value) or [a.value] * (a.slot.kind == "host" or "socket" in a.slot.forms)]
+    return named[0][0] if named and all(own or _matches(_SOCKET, text, env) for text, own in named) else None
 
 
 def own(words: Sequence[str]) -> tuple[tuple[str, int, int], ...]:

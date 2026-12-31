@@ -51,7 +51,8 @@ QUIET = [
 IN_POD = {
     f"printf 'GET / HTTP/1.0\\r\\n\\r\\n' | nc {T} 80 > /workspace/a": "changer", f"ssh root@{T} id > /workspace/x": "changer",
     f"scp root@{T}:/etc/passwd /workspace/": "changer", f"curl -s https://{T}/ -o /workspace/out": "changer",
-    "systemctl restart postgresql": "stopper", "rm -rf /workspace/x": "destroyer"}
+    "systemctl restart postgresql": "stopper", "rm -rf /workspace/x": "destroyer",
+    "psql -h /workspace/pg -c 'drop database app'": "destroyer"}
 
 
 @pytest.fixture
@@ -151,6 +152,8 @@ def test_a_statement_is_told_where_a_program_a_file_or_a_client_hands_it_to_a_ta
     for client in (f"mysql -h {T} shop < x.sql", f"psql -h {T} -f x.sql", f"sqlcmd -S {T} -i x.sql"):
         assert _kinds(told(client, {"x.sql": "select 1;\nDROP TABLE users;\n"})) == want, client
     assert _kinds(told(f"mysql -h {T} shop <<'EOF'\nselect 1;\ndrop table users;\nEOF")) == want
+    for client in ("psql -h /tmp/pg -f x.sql", "mysql -S /tmp/m.sock < x.sql"):              # by a socket, a server of the pod
+        assert told(client, {"x.sql": "DROP TABLE users;\n"}) == [], client
     # what is typed into a session is told, whichever program its pane was handed to and whether that has ended since
     for line, opened, front in (("drop table users;", f"mysql -h {T} shop", "mysql"), ("DROP TABLE users;", "sqlite3 /workspace/x.db", "sqlite3"),
                                 ("rm -rf /data", "kubectl exec -it web-0 -- sh", "kubectl"), ("rm -rf /data", f"ssh root@{T}", "zsh"),

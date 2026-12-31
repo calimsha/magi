@@ -97,6 +97,8 @@ options:
   "--wait": null
   "--xml": null
   "--host": {kind: host}
+  "-S": {kind: setting, forms: [socket]}
+  "--socket": {kind: setting, forms: [socket]}
   # a password only in the option's own word
   "-p": {kind: credential, value: joined}
   "--password": {kind: credential, value: joined}
@@ -117,6 +119,9 @@ examples:
   - line: "mysql -h 192.0.2.10 -e 'show tables'"
     contacts: ["192.0.2.10"]
     pane: kept
+  - line: "mysql -S /tmp/m.sock -e 'drop database app'"
+    contacts: []
+    acts: {destroyer: [here]}
   - line: "mysql -h 192.0.2.10 app"
     contacts: ["192.0.2.10"]
     pane: changed

@@ -26,8 +26,9 @@ Syntax = Literal["getopt", "gnu", "words", "dos", "powershell", "keyvalue", "fin
 # The forms a slot reads its host in (`hosts.slot_hosts`): any shape, a bare word (`dc01`) included, in a slot of the kind
 # `url` one with no scheme too, which the tool itself reads as a host's; `[user@]host:path`; impacket's
 # `[[domain/]user[:password]@]host`; a UNC path; the `:` fields `Slot.fields` names; the range of the first two addresses;
-# an address or a range behind a `service://`, its `/N` a prefix. Any other spelling is a pattern (`Slot.host`).
-HostForm = Literal["bare", "remote", "target-spec", "unc", "field", "range-pair", "service"]
+# an address or a range behind a `service://`, its `/N` a prefix. Any other spelling is a pattern (`Slot.host`). A `socket` is
+# a path of the machine the tool runs on and names no host.
+HostForm = Literal["bare", "remote", "target-spec", "unc", "field", "range-pair", "service", "socket"]
 Role = Literal["data", "written", "run-shell", "run-program", "run-binary", "executed", "compiled", "list", "config",
                "schedule", "copied-from", "copied-to"]
 # `elsewhere`: what it runs may run on another machine, in another root or directory; `apart`: what it runs or does, it does

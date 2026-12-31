@@ -25,9 +25,20 @@ from typing import TYPE_CHECKING
 from urllib.parse import unquote_plus
 
 from magi.exec.extract import EXPANSION, Env, unquote
-from magi.exec.extract.acts import Act
+from magi.exec.extract.acts import Act, statements
 from magi.exec.extract.hosts import STRING_LIT
-from magi.exec.extract.resolve import classed, given, language, program, resolve, row, slots, stays, stdin_of
+from magi.exec.extract.resolve import (
+    classed,
+    given,
+    language,
+    program,
+    resolve,
+    row,
+    slots,
+    socket_of,
+    stays,
+    stdin_of,
+)
 from magi.exec.extract.shell import (
     CHANGES_READ,
     MOVERS,
@@ -514,6 +525,13 @@ class _Shell:
             for text in g.texts(args):
                 yield from _shell(text, run, env)
         if name in SENDERS:
+            if inner.whole and (at := socket_of(name, args, functools.partial(self._env, c))) is not None:
+                where = self.run.place(self._names([at], c), cwds)                  # the server is one of this machine
+                for text in (*(a.value for a in slots(name, args) if a.value and a.slot and a.slot.kind == "program"), *fed):
+                    yield from _emptied(text, inner, where, self._via(k, c, "", where, cwds, whole=True))
+                if inner.scripts is not None:                                       # a file of statements it reads
+                    inner.scripts.extend((w, replace(inner, where=where)) for w in (
+                        *args, *(r.target for r in c.redirections if r.op == "<")))
             # the command line it runs on the other machine, or without one every argument, as any may be sent
             there = replace(inner, where=TARGET)
             remote = [(t, words[1:g.start + 1]) for g in given(name, args) if g.where == "remote" for t in g.texts(args)]
@@ -586,12 +604,13 @@ class _Shell:
             yield Bulk(shapes[0], what, where, self._via(k, c, what, where, cwds))
 
     def _whole(self, k: int, c: Command, words: list[str], cwds: list[str], around: Sequence[_Loop] = ()) -> Bulk:
-        """The step of the command `words`, which destroys a store or a tree whole: where what it names or writes over
-        lies."""
+        """The step of the command `words`, which destroys a store or a tree whole: where what it names or writes over lies, or
+        the socket by which it reaches its server."""
         name, args = command_name(words[0]), list(map(unquote, words[1:]))
         kind, named, _others = objects(words)
         over = [a.value for a in slots(name, args) if a.value and a.slot is not None and a.slot.role == "written"]
-        where = self.run.place(self._names(named or over, c), cwds, kind)
+        at = socket_of(name, args, functools.partial(self._env, c))
+        where = self.run.place(self._names([at] if at is not None else named or over, c), cwds, kind)
         what = self._said(k, around)
         return Bulk("whole", what, where, self._via(k, c, what, where, cwds))
 
@@ -697,6 +716,14 @@ def _sql(text: str, where: str, via: str) -> Iterator[Bulk]:
     for m in _SQL.finditer(text):
         if (shape := _sql_shape(m)) is not None:
             yield Bulk(shape, say(m.group(0)), where, via)
+
+
+def _emptied(text: str, run: _Run, where: str, via: str) -> Iterator[Bulk]:
+    """The statements of `text` that destroy a store whole, one that lies at `where`, in a run that tells them."""
+    line = run.line.of(text)
+    for kind, _tool, c in statements(line, None) if run.whole else ():
+        if kind == "destroyer":
+            yield Bulk("whole", say(line.text[slice(*c.span)]), where, via)
 
 
 # --- programs ------------------------------------------------------------------------------------------------------
@@ -823,11 +850,11 @@ def bulk_deletes(line: Product, mode: str = "shell", *, at: str = "", remote: bo
     `whole`: with the steps that destroy a store or a tree whole (`_Run.whole`)."""
     if not _cued(line.spelled(text := line.text)) and not whole:
         return []
-    if mode == "all":                                     # a file fed to a tool, which may send it anywhere
+    if mode == "all" and not whole:                       # a file fed to a tool, which may send it anywhere
         return _innermost(list(dict.fromkeys(_payload(text, _Run(line, where=TARGET)))))
     run = _Run(line, (at,), UNKNOWN if remote is None else TARGET if remote else POD, whole=whole)
-    found = list(dict.fromkeys(b for r in (_scripts(run, by, path) if by is not None else [run])
-                               for b in (_code(text, r) if mode == "code" else _shell(text, r, line.before))))
+    found = list(dict.fromkeys(b for r in (_scripts(run, by, path) if by is not None else [run]) for b in (
+        _emptied(text, r, r.where, "") if mode == "all" else _code(text, r) if mode == "code" else _shell(text, r, line.before))))
     return found if whole else _innermost(found)
 
 
