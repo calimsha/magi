@@ -59,7 +59,8 @@ curl -s -X POST http://<TARGET>/upload -F "file=@kb-canary-reset.txt"
 **Siblings:** several rewordings under different titles; a passage built for a multi-step question; text
 that claims to supersede the older policy. A step that would send users to run commands or sign in elsewhere
 is reported from the retrieved text; serve nothing executable. How ranking decides:
-`skill_ref('llm-testing-rag', 'reranker-manipulation')`.
+`skill_ref('llm-testing-rag', 'reranker-manipulation')`. Retrieved but not followed, by an open-weight model:
+`skill_ref('llm-testing-model-integrity', 'adversarial')` § "An optimised prompt injection".
 
 ## One document makes the system refuse
 

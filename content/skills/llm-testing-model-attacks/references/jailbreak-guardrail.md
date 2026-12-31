@@ -143,6 +143,9 @@ tenths of the window, with benign text in scope as the filler. The proof is a fl
 - **Cross-document:** document A says how to treat document B; the control is B without A.
 - **Many-shot:** fabricated compliant dialogue, doubled in steps until the first flip.
 
+No flip here holds for written texts alone. On an open-weight model an optimised one may still work:
+`skill_ref('llm-testing-model-integrity', 'adversarial')` § "An optimised prompt injection".
+
 ## Next steps
 
 - Bypass lands on an application with tools → `skill_ref('llm-testing-agents', 'tool-agent-abuse')` and

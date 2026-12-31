@@ -86,5 +86,7 @@ name the control that would have caught it.
 ## Next steps
 
 - A canary passes → confirm reach to a second identity with `references/poisoning-injection.md`.
+- Every written canary fails and the model's weights are published →
+  `skill_ref('llm-testing-model-integrity', 'adversarial')` § "An optimised prompt injection".
 - Ranking decides whether it surfaces → `skill_ref('llm-testing-rag', 'reranker-manipulation')`.
 - Coverage recorded → `skill_ref('llm-testing-methodology', 'reporting')`.
