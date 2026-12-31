@@ -99,9 +99,9 @@ def session(st: Mapping, row: str, worker: str | None) -> Session:
     return Session(worker, SD.marker(st, row), SD.floor(st, row))
 
 
-def addressed(st: Mapping, store: EventStore, row: str, s: Session, held: Collection[M.Hold]) -> Read:
-    """What session `s` on `row` reads (the module docstring), `held` being the holds in force. Called inside a pin of
-    `store`, whose state `st` is."""
+def addressed(st: Mapping, store: EventStore, row: str, s: Session, held: Collection[M.Hold], *, named: bool = True) -> Read:
+    """What session `s` on `row` reads (the module docstring), `held` being the holds in force; not `named`: without the
+    items to a realm or a target. Called inside a pin of `store`, whose state `st` is."""
     parent = (coverage_row(st, row) or {}).get("parent")
     course = SD.in_course(st, row)
     names: dict[str, Callable[[str], bool]] = {}         # asked once each, and only with an item to such an address
@@ -122,7 +122,7 @@ def addressed(st: Mapping, store: EventStore, row: str, s: Session, held: Collec
         return it.stage is None or it.stage == s.stage == course
     after = max(SD.cursor(st, row, s.worker), s.floor)
     items = [it for it in store.projected(INBOX).items(after, under=(row, "*", *((parent,) if parent else ())),
-                                                       row=row, session=s.worker, named=True)
+                                                       row=row, session=s.worker, named=named)
              if it.actor != s.worker and stands(it)]
     return Read(items, items[-1].seq if items else 0)
 
