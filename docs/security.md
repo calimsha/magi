@@ -124,7 +124,7 @@ Limits:
 
 **`scope.out` and an operator's deny beat every way a destination is admitted: for a name, an address, a range that holds one and a name that resolves into one. A call told to pick its own targets is refused. While the pod cannot say what an admitted name resolves to and an exclusion holds an address, the call is refused as not checked.**
 
-The refusal comes before anything on the line is contacted, whatever else on it is in scope. No mode, wildcard or login-only entry lifts it, and no worker's gate opens on an excluded host. A call that only mentions an excluded host is refused too, unless no program reads the text or the name is only a step in the path of another host's URL (`http://shop.example/partners/excluded.example`). A tool that picks targets at random, such as `nmap -iR`, is refused under every policy. An excluded name brings nothing into scope: neither its address nor its canonical name.
+The refusal comes before anything on the line is contacted, whatever else on it is in scope. No mode, wildcard or login-only entry lifts it, and no worker's gate opens on an excluded host. A call that only mentions an excluded host is refused too, unless no program reads the text or the name only follows a slash, as a step of a path on another host (`http://shop.example/partners/excluded.example`, `?next=/partners/excluded.example`). A tool that picks targets at random, such as `nmap -iR`, is refused under every policy. An excluded name brings nothing into scope: neither its address nor its canonical name.
 
 A pipeline leaves excluded hosts out of its input. The search for virtual hosts also tries names the scope does not list, from certificates and redirects, but sends every request to the host in scope. A port scan of a range also leaves out the addresses that the pod resolves an excluded name to, and does not start while the pod cannot answer for one.
 
@@ -142,7 +142,7 @@ Limits:
 
 *Tests:* `test_modes.py::test_scope_out_beats_every_policy_value_whatever_the_line_names_first`,
 `test_prop_scope.py::test_s2_an_excluded_address_of_the_documentation_ranges_is_refused_however_it_is_excluded`,
-`test_prop_scope.py::test_s2_an_excluded_name_passes_as_a_step_of_another_hosts_path_and_is_refused_anywhere_else_in_the_call`,
+`test_prop_scope.py::test_s2_an_excluded_name_that_only_follows_a_slash_of_a_path_on_another_host_passes_and_is_refused_anywhere_else`,
 `test_prop_scope.py::test_s2_a_made_name_an_exclusion_covers_is_refused_and_so_is_its_label`,
 `test_prop_scope.py::test_s2_an_excluded_host_in_what_a_nuclei_template_sends_is_refused_under_every_policy`,
 `test_worker_enforce.py::test_a_name_the_scope_admits_is_refused_while_the_pod_cannot_say_what_an_exclusion_holds_of_it`,
@@ -701,7 +701,7 @@ The reference format of C1 holds on every engagement. The secret detector of C2 
 
 **The ledger takes a credential as a reference and never as its value, on every engagement. The guards read no value, and a refusal, a gate and a brief name a credential by its reference alone.**
 
-A reference is a pod path under `evidence/` or `loot/`, or `ref:` and an id. A tool that is given a value in its place refuses the call without repeating it, and the journal keeps only the tool and the reason. A `ref:` id that itself reads as a secret is shown as withheld in refusals, in gates, in a brief's lines on accounts and on the web's Access, Credentials and Chain pages. The credential lines of a row's brief print it as recorded. A form of the web that asks which provided credential is meant lists each by its user name and the file its secret stands in.
+A reference is a pod path under `evidence/` or `loot/`, or `ref:` and an id. A tool that is given a value in its place refuses the call without repeating it, and the journal keeps only the tool and the reason. A `ref:` id that itself reads as a secret is shown as withheld in refusals, in gates, in a brief's lines on accounts and on the web's Access, Credentials, Chain and Notes pages. The credential lines of a row's brief print it as recorded. A form of the web that asks which provided credential is meant lists each by its user name and the file its secret stands in.
 
 The harness's own tools keep to this. A secret found in a script or by a leak scan is recorded as its kind and the place it stands in. The login check hands the secret to curl on its standard input, so no event, gate or log line holds it. What is read of an endpoint document or an API description has a neutral value in place of anything that looks like a secret.
 
@@ -719,6 +719,7 @@ The harness's own tools keep to this. A secret found in a script or by a leak sc
 `test_prop_secrets.py::test_c1_a_reference_that_reads_as_a_secret_is_withheld_by_a_refusal_its_gate_and_the_accounts_of_a_brief`,
 `test_prop_secrets.py::test_c1_a_value_a_tool_refused_reaches_neither_the_ledger_nor_the_next_session_when_its_session_is_stopped`,
 `test_prop_secrets.py::test_c1_what_met_a_dead_end_names_a_credential_by_its_reference_and_withholds_one_that_reads_as_a_secret`,
+`test_web_api_plan.py::test_c1_the_credential_that_met_a_dead_end_is_withheld_from_its_decision_where_it_reads_as_a_secret`,
 `test_prop_accounts.py::test_c1_a_run_as_an_account_holds_the_path_of_its_session_file_and_nothing_of_what_the_file_holds`,
 `test_app_filters.py::test_c1_a_scripts_line_keeps_no_value_and_a_secret_it_holds_stays_in_the_script`,
 `test_web_api_settings.py::test_c1_a_form_offers_a_credential_by_its_user_name_and_its_reference_and_never_its_value`,

@@ -325,13 +325,15 @@ def test_s2_an_excluded_address_of_the_documentation_ranges_is_refused_however_i
 
 
 @pytest.mark.security
-def test_s2_an_excluded_name_passes_as_a_step_of_another_hosts_path_and_is_refused_anywhere_else_in_the_call(make):
-    """S2: a step of the path names no host, on a line and in a program. In a query, a body, a whole URL in the path, behind
-    an encoded backslash and as a contact the name is one."""
+def test_s2_an_excluded_name_that_only_follows_a_slash_of_a_path_on_another_host_passes_and_is_refused_anywhere_else(make):
+    """S2: a name that only follows a slash, as a step of a path, names no host: in a URL's path, a query or a body, on a
+    line and in a program. By itself in a query or a body, as a whole URL in the path, behind an encoded backslash and as a
+    contact it is one."""
     rig = make()
     call = rig.session()
     for line in ("curl -s http://app.lab.htb/partners/{}", "curl -s http://10.0.0.5/partners/{}/logo.png",
-                 "python3 -c 'u = \"http://10.0.0.5/partners/{}/\"'"):
+                 "python3 -c 'u = \"http://10.0.0.5/partners/{}/\"'",
+                 "curl -s 'http://10.0.0.5/?next=/partners/{}'", "curl -s http://10.0.0.5/ -d 'next=/partners/{}'"):
         assert rig.runs(call, line.format(OUT_NAME)), line
     for line in ("curl -s 'http://10.0.0.5/partners/?of={}'", "curl -s http://10.0.0.5/partners/ -d 'of={}'",
                  "curl -s http://10.0.0.5/partners/http://{}/", "curl -s 'http://10.0.0.5/partners/%5C{}'", "curl -s http://{}/partners/"):
