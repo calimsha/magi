@@ -60,7 +60,7 @@ the gateway, not by the target` and the host. `pod.extra_allow` admits one withi
 minute, the gateway lets nothing new out until it is back.
 
 The outside sources that MAGI's own scans ask are open from the start, on the web's ports: the web archives, Microsoft's
-sign-in service, GitHub, and those that subfinder asks without a key. One that you put in `scope.out` is refused. Two
+sign-in service, GitHub, the maker of nuclei, and those that subfinder asks without a key. One that you put in `scope.out` is refused. Two
 kinds are open only once you name them in `pod.extra_allow`: the sources you gave subfinder a key for, and the providers
 at which `roe.scan.verify_leaks` tries a secret. The tools MAGI puts into [My-Resources](provisioning.md) are downloaded
 outside the pod, so no host has to be admitted for them.
