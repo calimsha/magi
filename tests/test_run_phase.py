@@ -316,12 +316,16 @@ NAMED = {"next_objective": "read the upload form", "next_stop_condition": "read"
 
 
 def _paced(d, ahead: list[float], *busy: str) -> tuple[Coordinator, FakeRuntime]:
-    """A coordinator over `d`, its clock `ahead[0]` seconds before the ledger's, whose planner directs stages and answers
-    each turn. The rows `busy` have a session in flight."""
+    """A coordinator over `d`, whose planner directs stages and answers each turn. Its clock stands `ahead[0]` seconds past
+    the last turn, however long the test takes. The rows `busy` have a session in flight."""
+    def clock() -> datetime:
+        turn = c.store.log.last("planner.turn")
+        return (datetime.now(UTC) if turn is None else datetime.fromisoformat(turn["ts"])) + timedelta(seconds=ahead[0])
+
     rt = idle_runtime()
     own_cfg(rt).setdefault("coordinator", {}).update(planner_session="direct", planner_directs=["stage"])
     c = coordinator(d, rt, planner=LlmPlanner(_direct_rt(ScriptedRt(), "stage"), d),
-                    clock=lambda: datetime.now(UTC) + timedelta(seconds=ahead[0]))
+                    clock=clock)
     for si in busy:
         in_flight(c, si)
     return c, rt

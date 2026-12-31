@@ -91,7 +91,8 @@ def ledgers(tmp_path_factory) -> list[Path]:
         live.append(shutil.copytree(d, root / f"live{n}" / "labs" / d.name))
         with EventStore(d) as s:
             row = s.state["coverage"][0]["scope_item"]
-        live_heartbeat(live[-1], "running", running=(row,), worker_status={f"handler:{row}": worker_status()},
+        # it ticks an hour from now: however long the tests of this file take, the run stays live
+        live_heartbeat(live[-1], "running", age_s=-3600, running=(row,), worker_status={f"handler:{row}": worker_status()},
                        notices=["a notice"], awaiting=[row], phase="working", pid=1, host="h")
     return [*idle, *live]
 
