@@ -13,7 +13,7 @@ cwe: [CWE-94, CWE-427, CWE-522, CWE-798, CWE-829, CWE-863, CWE-1427]
 | Reference | Covers |
 |---|---|
 | `references/read-only-listing.md` | Read-only: what a platform (Jenkins, Gitea and Gogs, Artifactory, Nexus) lists with no login, then to an account |
-| `references/github-actions.md` | GitHub Actions — GITHUB_TOKEN mechanics, trigger-event trust model, `${{ }}` script injection, cache/artifact poisoning, mutable-tag + imposter-commit supply-chain, OIDC credential theft, rogue self-hosted-runner registration (incl. runner cloud-pivoting and PR-value command injection) |
+| `references/github-actions.md` | GitHub Actions — GITHUB_TOKEN mechanics, trigger-event trust model, `${{ }}` script injection, cache/artifact poisoning, mutable-tag + imposter-commit supply-chain, OIDC credential theft, which secrets a writer's or a bot's branch reads before review, a new self-hosted runner or label (incl. runner cloud-pivoting and PR-value command injection) |
 | `references/agents-in-ci.md` | An AI agent as a step of a workflow (GitHub Actions, n8n): open it when a workflow calls a coding agent or an agent node on issues, comments, pull requests, forms or mail |
 | `references/cloud-oidc-trust.md` | The cloud side of CI-to-cloud OIDC: AWS role trust, GCP workload identity pools/attribute conditions, Azure federated credentials; decision table for missing/wildcard `sub`/`aud`/`job_workflow_ref`; immutable subjects; GitHub environment protection and secret scoping |
 | `references/jenkins.md` | Jenkins: anonymous read or a setup page; three RCE paths, CVE-2024-23897/CVE-2024-43044 file-read advisories, Shared Library poisoning, inbound-agent port, offline credential decryption |
