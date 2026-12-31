@@ -63,6 +63,33 @@ Try these when XSW and comment injection are rejected. Work with your own signed
 
 **Not it:** a parser error or a rejection; a stripped signature.
 
+### A nested signed element that vouches for the assertion around it
+
+**Assumption:** a valid signature found inside an assertion proves that assertion. It proves the element it references,
+which may be a child the IdP signed for something else.
+
+**Signal:** the SP's library verifies "the XML of this element" and asks only whether some signature in it is good.
+Net::SAML2 for Perl does so from 0.86 to 0.90, where the SP has a decryption key (`key_file`). In source: the
+signature is searched with `//` or `.//ds:Signature`, and nothing compares its `Reference URI` with the `ID` of the
+element that directly holds it.
+
+**Where:** an SP that takes encrypted responses (its metadata has a `KeyDescriptor` for encryption). The library's check
+before decryption refuses a signature that names the wrong element, and encryption hides it from that check.
+
+**Test:**
+1. Keep an element the IdP signed: the assertion of your own login, whole and unchanged, or its signed metadata.
+2. Write a new assertion with an `ID` of its own that names your second account, and put the signed element in its
+   `<saml:Advice>`.
+3. Add a second `Signature`, of no value, whose `Reference URI` is the new assertion's `ID`.
+4. Send it in clear first. Refused, encrypt the new assertion to the certificate of the SP's metadata, as an
+   `EncryptedAssertion`, and send that. Check that your SAMLRaider encrypts; if it does not, hand back the prerequisite.
+
+**Proof:** a session for the second account, while the same message without the element in `Advice` is refused.
+
+**Not it:** the message without the nested element is accepted too: the SP does not require a signature on an encrypted
+assertion (anyone holds its public certificate), a finding of its own; a digest mismatch, because the nested element was
+re-serialised; a session for your first account.
+
 ### Canonicalisation that fails and is hashed anyway
 
 **Assumption:** XML the library cannot canonicalise is refused.

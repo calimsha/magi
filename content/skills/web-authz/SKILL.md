@@ -30,7 +30,7 @@ Each account's session headers are a file under `loot/` you record as a `token` 
 | Token exchange, a JWT sent as grant or client assertion, `request`/`request_uri` objects (PAR/JAR/JARM), `DPoP` headers. Steps 6–8 | `references/oauth-flows-token-extensions.md` |
 | Refresh tokens, a `registration_endpoint`, a native app's custom-scheme or loopback redirect, CIBA. Steps 9–12 | `references/oauth-flows-clients-refresh.md` |
 | Login by `id_token` or social account (OIDC, ATHN-13): claim validation, `email_verified` and account-linking takeover, issuer mix-up, `form_post`, `acr`/`max_age` step-up | `references/oidc.md` |
-| A `SAMLResponse` (ATHN-11): signature wrapping/stripping, parser and canonicalisation splits (open when wrapping is rejected), replay, Audience/Recipient/InResponseTo, RelayState | `references/saml.md` |
+| A `SAMLResponse` (ATHN-11): signature wrapping/stripping, parser and canonicalisation splits and a signed element nested in a forged assertion (open when wrapping is rejected), replay, Audience/Recipient/InResponseTo, RelayState | `references/saml.md` |
 
 ## Next steps
 
