@@ -749,8 +749,8 @@ on the way.
 2. **Check the depth.** `magi config show --eng clients/acme` shows `roe.depth: recon`, the default here.
 
 3. **Start.** The pod of a client's engagement stands [behind a gateway](engagement-files.md#pods-vpn-and-tools) that refuses
-   what the scope does not open, some public sources of the recon among them; add those the client allows to
-   `pod.extra_allow` first. Press **Pod up**, then **Start**, or run `magi pod up` and `magi start`. While the pod is
+   what the scope does not open. The public sources that MAGI's own scans ask are open; put one the client does not want
+   asked in `scope.out` first. Press **Pod up**, then **Start**, or run `magi pod up` and `magi start`. While the pod is
    being made Start is refused and says so; it is available by itself once the pod is ready.
 
 4. **Confirm the goals** in Needs you, or with `magi approve coordinator`. The harness then resolves the names, scans

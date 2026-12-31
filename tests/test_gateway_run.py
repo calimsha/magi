@@ -171,7 +171,8 @@ def test_a_healthy_gateway_fails_nothing_and_the_journal_says_what_recording_cha
     ("the pod does not stand behind its gateway", {"pod": {"networks": ("bridge",)}}),
     ("the pod does not stand behind its gateway", {"pod": {"networks": ("magi-in-e", "bridge")}}),
     ("no route: the pod has no default route", {"pod": {"default": ""}}),
-    ("the scope holds 2001:db8::7, and nothing routes IPv6", {"hosts": (SI, "2001:db8::7")})])
+    ("the scope holds 2001:db8::7, and nothing routes IPv6", {"hosts": (SI, "2001:db8::7")}),
+    ("the scope holds 2001:db8:1::/64, and nothing routes IPv6", {"hosts": (SI, "2001:db8:1::/64")})])
 def test_what_keeps_the_gateway_from_carrying_the_run_is_one_failed_check_with_its_remedy(tmp_path, why, case):
     asked, _lines = _start(tmp_path, **case)
     assert "1 check(s) failed" in asked and why in asked and ("magi pod up" in asked or "IPv6" in why)

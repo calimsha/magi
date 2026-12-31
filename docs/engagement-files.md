@@ -56,10 +56,17 @@ between the two within seconds, and sessions that start from then on hold to it;
 and created again, and so has one whose setting becomes `off`.
 
 A host refused under `enforce` fails for the command as a closed port does, and the command's result ends with `refused by
-the gateway, not by the target` and the host. `pod.extra_allow` admits one within two seconds. The outside sources of an
-external surface's scans are such hosts: `web.archive.org`, `index.commoncrawl.org` and `urlscan.io` for the archives,
-`login.microsoftonline.com` for the tenant, and most of those that subfinder asks for names. If magi-core is down for a
+the gateway, not by the target` and the host. `pod.extra_allow` admits one within two seconds. If magi-core is down for a
 minute, the gateway lets nothing new out until it is back.
+
+The outside sources that MAGI's own scans ask are open from the start, on the web's ports: the web archives, Microsoft's
+sign-in service, GitHub, and those that subfinder asks without a key. One that you put in `scope.out` is refused. Two
+kinds are open only once you name them in `pod.extra_allow`: the sources you gave subfinder a key for, and the providers
+at which `roe.scan.verify_leaks` tries a secret. The tools MAGI puts into [My-Resources](provisioning.md) are downloaded
+outside the pod, so no host has to be admitted for them.
+
+Behind a gateway there is no IPv6. A run on a scope that lists an IPv6 address or network says so and asks you before it
+starts.
 
 MAGI keeps the engagement's scope written out for the gateway, in `gateway/in/rules.json`, about two seconds behind any
 change. magi-core does it with `magi gateway keep`, which it starts by itself and which goes on until it is stopped; you
@@ -315,8 +322,7 @@ counts and bills them; MAGI keeps no account of them. The step's line says how m
 
 `ext-leaks` searches GitHub for the names, twenty searches a run, and scans the public repositories of the client's
 organizations for secrets, once `roe.sources.github_orgs` lists one: `magi set roe.sources.github_orgs acme`. It needs
-`MAGI_GITHUB_TOKEN` in `.env`; without it the run says so and finds nothing. Behind a gateway that enforces the scope,
-the scan of the repositories also needs `api.github.com` under `pod.extra_allow`. With `roe.scan.verify_leaks: true` the
+`MAGI_GITHUB_TOKEN` in `.env`; without it the run says so and finds nothing. With `roe.scan.verify_leaks: true` the
 secret scans also try each secret they find against its provider. That is a use of a found credential that no gate asks
 about: set it only where the rules of engagement allow it.
 
