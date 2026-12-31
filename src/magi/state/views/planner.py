@@ -168,7 +168,7 @@ def _account_entry(name: str, creds: list[str], hops: list[int], caps: list[str]
     via = [f"credential {c}" for c in creds]
     if hops:
         via.append(("hops " if len(hops) > 1 else "hop ") + ", ".join(map(str, hops)))
-    order = ("admin", "opened", *N.CAPABILITY_ORDER)
+    order = ("admin", "runs", "opened", *N.CAPABILITY_ORDER)
     did = ", ".join(sorted(caps, key=order.index)) or N.NOT_RECORDED
     return f"{name or 'account not recorded'} — {did} ({', '.join(via) or 'achieved attempt'})"
 
@@ -188,7 +188,7 @@ def _access_lines(st: dict, mp: Mapping, names: dict[str, str], accounts: dict[s
     held = AC.associations(st, mp, names, accounts)
     hosts = list(dict.fromkeys(names.values()))
     quiet = [h for h in hosts if not held.get(h)]
-    out = [("-- accounts per host (what the answers to its logins showed of each: admin, opened; what a hop records it could "
+    out = [("-- accounts per host (what the answers to its logins showed of each: admin, runs, opened; what a hop records it could "
             "do: runs commands, writes files, reads files) --"),
            *[_host_access_line(h, held[h]) for h in hosts if held.get(h)],
            *([_no_access_line(quiet)] if quiet else [])]
@@ -398,8 +398,8 @@ _ACCESS_SERVICES = frozenset({"smb", "ldap", "ldaps", "ssh", "mssql", "ftp", "wi
                               "http", "https", "mysql", "postgresql", "psql"})
 
 
-def _try_line(row: dict) -> str:
-    """One recorded pair. A service outside `_ACCESS_SERVICES` is not repeated."""
+def _try_line(row: Mapping) -> str:
+    """One recorded try. A service outside `_ACCESS_SERVICES` is not repeated."""
     ref, user = shown_cred({"cred": row["cred"], "username": AC.account_text(row)})
     service = row["service"]
     if service not in _ACCESS_SERVICES:
@@ -410,7 +410,7 @@ def _try_line(row: dict) -> str:
 
 
 def _try_lines(st: dict, mp: Mapping) -> list[str]:
-    rows = AC.pairs(st, mp)
+    rows = AC.tried(st, mp)
     if not rows:
         return []
     more = len(rows) - PLANNER_ROWS

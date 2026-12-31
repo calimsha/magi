@@ -382,6 +382,7 @@
   },
   "login-answer": {
     "admin": "Administrator",
+    "runs": "Runs commands",
     "opened": "Got in",
     "restricted": "Secret right, login barred",
     "refused": "Refused",
@@ -390,6 +391,7 @@
   },
   "login-standing": {
     "admin": "Administrator on a host, now or before",
+    "runs": "Runs commands, no administrator right seen",
     "opened": "Got in, no administrator right seen",
     "restricted": "Secret right, but the account is barred",
     "locked": "Locked out, never got in",
@@ -398,6 +400,7 @@
   },
   "login-was": {
     "opened": "Got in before",
+    "runs": "Ran commands before",
     "admin": "Was administrator"
   },
   "cleanup-status": {

@@ -165,7 +165,7 @@ def _access(v: TabView) -> dict[str, Any]:
         if realm not in ("", a.realm):
             return []
         named = find in a.label.lower()
-        return [p for p in a.pairs if service in ("", _over(p)) and answer in ("", p["answer"], AC.RIGHTS[p["confirmed"]])
+        return [p for p in a.pairs if service in ("", _over(p)) and answer in ("", p["answer"], AC.RIGHTS[p["best"]])
                 and (named or p["at"] in on or find in p["at"])]
     hits = {a: got for a in every if (got := kept(a))}
     groups: dict[str, list[VA.Account]] = {k: [] for k in VA.ANSWERS}
@@ -177,7 +177,7 @@ def _access(v: TabView) -> dict[str, Any]:
             r["accounts"] += 1
             r["opened"] += a.standing in AC.RIGHTS
     held = [p for a in every for p in a.pairs]
-    answers = {p["answer"] for p in held} | {AC.RIGHTS[p["confirmed"]] for p in held}
+    answers = {p["answer"] for p in held} | {AC.RIGHTS[p["best"]] for p in held}
     return {**grouped(v.q, groups, hits.__contains__, lambda a: _account(a, hits[a], rows, service)),
             "hosts": sum(1 for h in {p["at"] for p in held} if h and RW.container(h) is None),
             "realms": sorted(realms.values(), key=lambda r: r["realm"]), "services": sorted({_over(p) for p in held}),

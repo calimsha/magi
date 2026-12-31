@@ -26,6 +26,7 @@ from magi.coordinator import gate_kinds as GK
 from magi.coordinator import preflight as PF
 from magi.exec.service import ExecError
 from magi.state import EventStore
+from magi.state import access as AC
 from magi.state import gate_ask as GA
 from magi.state import gates as GT
 from magi.state import leases as LS
@@ -103,6 +104,24 @@ def test_an_approval_typed_while_the_start_waits_for_the_planner_is_applied_befo
     (d / "brief.md").write_text("Test 10.0.0.5.\n")
     status, rt = _start(d, pod, planner=FakePlanner(intake=lambda *_: decide(d, "coordinator", "approved")))
     assert status == "done" and calls_of(rt, "handler") and not GT.pending(EventStore(d).state)
+
+
+def test_the_check_records_what_came_of_each_login_at_the_forms_service_and_a_later_failure_puts_the_right_in_doubt(tmp_path):
+    d = _engagement(tmp_path, "jdoe", "stale")
+
+    def held() -> list[tuple[str, str, str, tuple[str, ...], bool]]:
+        with EventStore(d) as s, s.borrowed() as (st, mp):
+            assert AC.held(st, mp, SI, at=AC.HOST) == []
+            return [(r.account, r.service, AC.RIGHTS[r.strength], r.creds, r.doubt) for r in AC.held(st, mp, SI, at=AC.SERVICE)]
+    _start(d, _pod("jdoe"))
+    with EventStore(d) as s:
+        seen = [(e["basis"], e["cred"], e["answers"]) for e in s.log.events(kinds=("login.seen",))]
+    assert seen == [("check", _ref("jdoe"), {"opened": {SI: ["jdoe"]}}), ("check", _ref("stale"), {"refused": {SI: ["stale"]}})]
+    assert held() == [("jdoe", "80/tcp", "opened", (_ref("jdoe"),), False)]
+    decide(d, "coordinator", "denied")
+    assert _start(d, _pod())[0] == "stopped"                            # the denial stops one run, before its check
+    _start(d, _pod())
+    assert held() == [("jdoe", "80/tcp", "opened", (_ref("jdoe"),), True)]
 
 
 def test_a_form_that_does_not_answer_judges_no_account_and_one_the_check_leaves_out_stays_in_use(tmp_path):

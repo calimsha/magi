@@ -1,14 +1,18 @@
-"""Recorded access answers survive identity changes and are shared by every ledger reader; the refused ones are
-counted against the lockout policy of their realm."""
+"""What the run holds, where and how strongly, and which uses no outcome answers (`state/access.py`), for every ledger
+reader; the refused logins are counted against the lockout policy of their realm."""
+import json
+import random
 from datetime import UTC, datetime
 from typing import Any, cast
 
 import pytest
 from fixtures.content import real_skills
-from fixtures.ledger_seed import clock, mk, ret, seed, spawn  # noqa: F401 (fixture)
+from fixtures.ledger_seed import as_worker, clock, finding_event, helper_session, mk, ret, seed, spawn  # noqa: F401 (fixture)
 from fixtures.projections import holds
+from fixtures.rights_model import Told, rights
 
 from magi.coordinator.inbox import SessionInbox
+from magi.ingest import FORMATS, ingest
 from magi.mcp import lockoutguard
 from magi.state import EventStore, Refused
 from magi.state import access as AC
@@ -30,35 +34,11 @@ def _world(tmp_path):
 
 
 def _use(s, target, worker="w1"):
-    s.apply({"kind": "cred.use", "cred": REF, "scope_item": HOST, "worker": worker, "target": target})
+    _use_of(s, REF, target, worker)
 
 
-def test_tries_keep_the_identity_at_the_record_and_survive_replay_and_read_only_open(tmp_path):
-    s = _world(tmp_path)
-    s.apply({"kind": "cred.set", "cred": REF, "type": "password", "username": "MERIDIAN\\svc", "found_on": HOST,
-             "valid_on": [HOST], "services": {HOST: ["ssh"]}})
-    first = s.projected(AC.ACCESS).rows()[0]
-    assert (first["account"], first["realm"], first["service"], first["answer"]) == ("svc", "meridian", "ssh", "opened")
-    _use(s, HOST)
-    _use(s, HOST, "w2")
-    row = s.projected(AC.ACCESS).rows()[0]
-    assert row["answer"] == "unseen" and row["count"] == 2 and row["service"] == ""
-    assert row["first_seq"] > first["first_seq"] and row["last_seq"] > row["first_seq"]
-    assert row["first_ts"] and row["last_ts"]
-    s.apply({"kind": "cred.set", "cred": REF, "username": "MERIDIAN\\renamed"})
-    _use(s, OTHER, "w3")
-    rows = s.projected(AC.ACCESS).rows()
-    assert {(p["account"], p["host"], p["service"], p["count"]) for p in rows} == {
-        ("svc", HOST, "ssh", 1), ("svc", HOST, "", 2), ("renamed", OTHER, "", 1)}
-    holds(s)
-    assert s.verify()
-    s.rebuild()
-    assert s.projected(AC.ACCESS).rows() == rows
-    directory = s.dir
-    s.close()
-    with EventStore(directory, readonly=True) as reopened:
-        assert reopened.projected(AC.ACCESS).rows() == rows
-        assert reopened.verify()
+def _use_of(s, cred, target, worker="w1"):
+    s.apply({"kind": "cred.use", "cred": cred, "scope_item": HOST, "worker": worker, "target": target})
 
 
 def test_aliases_remove_a_tried_host_but_not_its_other_service_from_untried(tmp_path):
@@ -70,7 +50,7 @@ def test_aliases_remove_a_tried_host_but_not_its_other_service_from_untried(tmp_
     _use(s, "fs02.meridian.lab")
     with s.borrowed() as (st, mp):
         c = st["cred_approvals"][0]
-        assert len(AC.pairs(st, mp, OTHER)) == 1
+        assert len(AC.tried(st, mp, OTHER)) == 1
         assert AC.not_tried(st, mp, c, [HOST, OTHER]) == []
         assert AC.not_tried(st, mp, c, [OTHER], "ssh") == [OTHER]
     s.apply({"kind": "cred.set", "cred": REF, "valid_on": [OTHER], "services": {OTHER: ["ssh"]}})
@@ -92,19 +72,6 @@ def test_a_realm_rename_does_not_transfer_a_historical_confirmation(tmp_path):
         held = AC.associations(st, mp, {HOST: HOST}, {"svc": "NEW\\svc"})[HOST]
         assert set(held) == {"old\\svc"}
         assert held["old\\svc"][2] == ["opened"]              # what it gave stays, though no later use says it
-    holds(s)
-
-
-def test_an_unread_destination_and_a_range_do_not_invent_a_try_on_each_host(tmp_path):
-    s = _world(tmp_path)
-    s.apply({"kind": "cred.set", "cred": REF, "type": "password", "found_on": HOST, "username": "root"})
-    for target in (None, "a destination the command does not spell", "10.0.0.0/24"):
-        _use(s, target)
-    with s.borrowed() as (st, mp):
-        assert AC.pairs(st, mp, HOST) == []
-        assert AC.not_tried(st, mp, st["cred_approvals"][0], [HOST, OTHER]) == [HOST, OTHER]
-        assert {p["host"] for p in AC.pairs(st, mp)} == {"", "10.0.0.0/24"}
-        assert AC.pairs(st, mp, "10.0.0.0/24")[0]["answer"] == "unseen"
     holds(s)
 
 
@@ -136,7 +103,7 @@ def test_login_answers_keep_each_refusal_time_and_survive_rebuild(tmp_path, cloc
                  "answers": {answer: {HOST: ["svc"]}}})
     rows = s.projected(AC.ACCESS).rows()
     assert len(rows) == 1
-    assert (rows[0]["answer"], rows[0]["count"], rows[0]["confirmed"]) == ("refused", 3, 2)
+    assert (rows[0]["answer"], rows[0]["count"], rows[0]["best"]) == ("refused", 3, AC.ADMINISTERS)
     with s.borrowed() as (st, mp):
         failures = AC.refusals(mp, "meridian")
         assert [f["seq"] for f in failures] == [e["seq"] for e in s.log.events(kinds=("login.seen",))
@@ -176,7 +143,7 @@ def test_database_rights_are_not_attempts_and_never_replace_a_newer_printed_answ
     latest = s.projected(AC.ACCESS).rows()[0]
     assert (latest["answer"], latest["count"], latest["last_seq"], latest["last_ts"]) == (
         "refused", 1, refused["last_seq"], refused["last_ts"])
-    assert latest["first_seq"] == latest["last_seq"] and latest["confirmed"] == 2
+    assert latest["first_seq"] == latest["last_seq"] and latest["best"] == AC.ADMINISTERS
     holds(s)
     s.rebuild()
     assert s.projected(AC.ACCESS).rows()[0] == latest and s.verify()
@@ -227,6 +194,310 @@ def test_what_a_login_gave_stays_with_its_host_after_a_use_nobody_read_and_on_a_
     held = [x for x in viewed(s, "planner-chain").splitlines() if "root" in x and "opened (credential" in x]
     assert [x.strip().split(":")[0] for x in held] == [HOST, "10.0.0.0"]
     holds(s)
+
+
+# ---------------------------------------------------------------- the rights, their ends and the uses
+
+W1 = "worker:w1"
+DOMAIN = {"corp": "corp.test", "corp.test": "corp.test"}
+KEY, TOKEN = "loot/deploy.key", "loot/session.token"
+
+
+def _run(tmp_path, *creds: tuple[str, str | None], type_="lab", mode="ctf", **fields) -> EventStore:
+    """`_world` with a handler's session `w1` on HOST and the credentials `creds`, (reference, username) each."""
+    s = mk(tmp_path, type_, mode)
+    for value, kind in ((HOST, "host"), (OTHER, "host"), ("10.0.0.0/24", "cidr"), ("shop.example", "host")):
+        s.apply({"kind": "scope.add", "section": "in", "entry_kind": kind, "value": value, "source": "operator"})
+    seed(s, HOST, OTHER, "10.0.0.0/24", "shop.example")
+    spawn(s, HOST, worker_id=W1)
+    for ref, username in creds:
+        s.apply({"kind": "cred.set", "cred": ref, "type": "password", "found_on": HOST, **({"username": username} if username else {}), **fields})
+    return s
+
+
+def _word(s, answer, host=HOST, *accounts, by=W1, **fields):
+    return as_worker(s, {"kind": "login.seen", "basis": "word", "answers": {answer: {host: [*accounts]}}, **fields}, by)
+
+
+def _read(s, answer, host=HOST, *accounts, job="", part=0, realm="corp", service="smb", **fields):
+    """An answer a tool printed; with `job`, in a job of session w1."""
+    ev = {"kind": "login.seen", "job": job, "part": part, "realm": realm, "service": service, "answers": {answer: {host: [*accounts]}}, **fields}
+    return as_worker(s, ev, W1) if job else s.apply(ev)
+
+
+def _held(s, where=None, **asked) -> list[AC.Right]:
+    with s.borrowed() as (st, mp):
+        return AC.held(st, mp, where, **asked)
+
+
+def _owed(s, **asked) -> list[tuple[str, str]]:
+    with s.borrowed() as (st, mp):
+        return [(u.cred or u.account, u.host) for u in AC.unanswered(st, mp, **asked)]
+
+
+def _judged(s, told: list[Told], hosts: dict[str, str], domains: dict[str, str]) -> None:
+    """Every right the store tells is the one the reference model gives, whole and by row."""
+    with s.borrowed() as (st, mp):
+        denied = {a["cred"] for a in st["accounts"] if a.get("status") == "denied"}
+        rejected = {f["id"] for f in st["findings"] if f.get("review") == "reject"}
+        want = rights(told, hosts=hosts, domains=domains, barred=denied | ({TOKEN} if REF in denied else set()), rejected=rejected)
+
+        def got(*asked):
+            return {(r.account.lower() or r.creds[0], r.realm, r.host, r.place, r.service): (r.strength, r.claimed, r.doubt, frozenset(r.creds))
+                    for r in AC.held(st, mp, *asked)}
+        assert got() == want
+        for si in (HOST, OTHER):
+            assert got(si) == {k: v for k, v in want.items() if k[2] == si}
+
+
+@pytest.mark.parametrize("seed_", range(12))
+def test_the_rights_are_those_of_the_reference_model_whatever_the_order_of_records_and_of_the_names_learnt(tmp_path, seed_):
+    """Records name a host by its address or its name and a domain by any of its names, and the map and the directory tie
+    them at some later time; approvals and reviews come and go between."""
+    rng = random.Random(seed_)
+    s = _run(tmp_path, (REF, "CORP\\ann"), (KEY, None), ("loot/bob.txt", "bob"))
+    s.apply({"kind": "cred.set", "cred": TOKEN, "type": "token", "found_on": HOST, "derived_from": REF})
+    s.apply(finding_event(HOST, "rce", "rce"))
+    (fid,) = [f["id"] for f in s.state["findings"]]
+    named = {"a.corp.test": HOST, "b.corp.test": OTHER}
+    s.apply({"kind": "scope.add", "section": "in", "entry_kind": "domain", "value": "corp.test", "source": "operator"})
+    stamped = {REF: ("ann", "corp"), TOKEN: ("ann", "corp"), "loot/bob.txt": ("bob", ""), KEY: ("", "")}
+    told, hosts, domains = list[Told](), dict[str, str](), dict[str, str]()
+    for _ in range(60):
+        host, finding = rng.choice((HOST, OTHER, *named)), None
+        cred = rng.choice((REF, KEY, TOKEN, "loot/bob.txt"))
+        do = rng.choice(("read", "read", "word", "word", "check", "database", "approval", "review", "host", "directory", "valid"))
+        account, realm = rng.choice(("ann", "Ann", "bob")), rng.choice(("corp", "corp.test", host))
+        service, place = rng.choice((("smb", "host"), ("ssh", "host"), ("mssql", "service"), ("443/tcp", "service")))
+        ev: dict[str, Any] = {"kind": "login.seen", "basis": do, "service": service, "place": place}
+        if do == "read":
+            cred = rng.choice((cred, ""))
+            answer = rng.choice(("admin", "runs", "opened", "refused", "locked", "unseen") if place == "host" else ("admin", "opened", "refused"))
+            s.apply({**ev, "basis": "stdout", "cred": cred, "realm": realm, "answers": {answer: {host: [account]}}})
+        elif do == "database":
+            cred, answer = "", rng.choice(("admin", "opened"))
+            try:
+                s.apply({**ev, "realm": realm, "answers": {answer: {host: [account]}}})
+            except Refused:                     # the ledger holds as much of it
+                continue
+        elif do == "check":
+            (account, realm), answer = stamped[cred], rng.choice(("opened", "refused"))
+            s.apply({**ev, "cred": cred, "answers": {answer: {host: []}}})
+        elif do == "word":
+            (account, realm), answer = stamped[cred], rng.choice(("admin", "opened", "refused", "unseen", *(("runs",) if place == "host" else ())))
+            finding = rng.choice((None, fid)) if s.state["findings"][0].get("review") != "reject" else None
+            as_worker(s, {**ev, "cred": cred, "finding": finding, "answers": {answer: {host: []}}}, W1)
+        elif do == "valid":
+            cred = rng.choice((REF, KEY, "loot/bob.txt"))
+            (account, realm), answer, service, place = stamped[cred], "opened", "ssh", "host"
+            s.apply({"kind": "cred.set", "cred": cred, "valid_on": [HOST], "services": {HOST: ["ssh"]}})
+            host, do = HOST, "word"
+        else:
+            if do == "approval":
+                s.apply({"kind": "account.set", "cred": cred, "status": rng.choice(("denied", "approved"))}, actor="operator")
+            elif do == "review":
+                s.apply({"kind": "finding.review", "id": fid, "verdict": rng.choice(("reject", "accept"))})
+            elif do == "host" and host in named:
+                s.apply({"kind": "map.upsert_host", "host": named[host], "hostnames": [host]})
+                hosts[host] = named[host]
+            elif do == "directory" and rng.random() < 0.3:
+                s.apply({"kind": "directory.upsert", "domain": "corp.test", "netbios": "CORP", "hosts": [HOST]})
+                domains = DOMAIN
+            continue
+        told.append(Told(s.state["last_seq"], do, account, realm, host, place, service, cred, answer, finding))
+        _judged(s, told, hosts, domains)
+    holds(s)
+    s.rebuild()
+    _judged(s, told, hosts, domains)
+    directory = s.dir
+    s.close()
+    with EventStore(directory, readonly=True) as s:
+        assert s.verify()
+        _judged(s, told, hosts, domains)
+
+
+def test_a_use_keeps_the_account_its_credential_named_then_and_stands_as_a_try_until_an_outcome_answers_it(tmp_path):
+    s = _run(tmp_path, (REF, "MERIDIAN\\svc"))
+    for target, worker in ((HOST, "w1"), (HOST, "w2"), (None, "w1"), ("a destination the command does not spell", "w2"), ("10.0.0.0/24", "w1")):
+        _use(s, target, worker)
+    s.apply({"kind": "cred.set", "cred": REF, "username": "MERIDIAN\\renamed"})
+    _use(s, "fs02.meridian.lab", "w3")
+
+    def shown() -> set[tuple]:
+        with s.borrowed() as (st, mp):
+            assert [w["host"] for w in AC.tried(st, mp, "10.0.0.0/24")] == ["10.0.0.0/24"]
+            return {(w["account"], w["host"], w["answer"], w["count"]) for w in AC.tried(st, mp)}
+    uses = {("svc", HOST, "unseen", 2), ("svc", "", "unseen", 2), ("svc", "10.0.0.0/24", "unseen", 1)}
+    assert shown() == {*uses, ("renamed", "fs02.meridian.lab", "unseen", 1)}
+    with s.borrowed() as (st, mp):
+        assert AC.not_tried(st, mp, st["cred_approvals"][0], [HOST, OTHER]) == [OTHER]       # a range is no try of each host
+    s.apply({"kind": "map.upsert_host", "host": OTHER, "hostnames": ["fs02.meridian.lab"]})
+    assert shown() == {*uses, ("renamed", OTHER, "unseen", 1)}
+    assert [x[0] for x in _owed(s, where=OTHER)] == [REF] and _owed(s, worker="w2") == [(REF, HOST)]
+    _read(s, "opened", OTHER, "renamed", realm="meridian", cred=REF)
+    assert _owed(s, where=OTHER) == [] and ("renamed", OTHER, "opened", 1) in shown() and _held(s, OTHER)[0].creds == (REF,)
+    assert "destination not recorded" in viewed(s, "planner-chain") and holds(s) is None
+    before = shown()
+    s.close()
+    with EventStore(tmp_path, readonly=True) as s:
+        assert shown() == before and s.verify()
+
+
+def test_a_shell_a_tool_showed_settles_its_use_and_a_refusal_after_it_leaves_the_use_and_the_right_until_the_session_says(tmp_path):
+    s = _run(tmp_path, (KEY, "deploy"))
+    ssh: dict[str, Any] = {"realm": "web01.test", "service": "ssh", "cred": KEY}
+    _use_of(s, KEY, HOST)
+    _read(s, "runs", "web01.test", "deploy", job="j1", **ssh)
+    assert _owed(s) == [(KEY, HOST)] and _held(s, HOST) == []               # nothing ties the name to the address yet
+    s.apply({"kind": "map.upsert_host", "host": HOST, "hostnames": ["web01.test"]})
+    (right,) = _held(s, HOST, at=AC.HOST, least=AC.RUNS_COMMANDS)
+    assert (right.account, right.realm, right.creds, right.claimed, right.doubt, _owed(s)) == ("deploy", HOST, (KEY,), False, False, [])
+    assert _held(s, HOST, least=AC.ADMINISTERS) == _held(s, OTHER) == []
+    _use_of(s, KEY, "web01.test")
+    _read(s, "refused", HOST, "deploy", job="j2", **{**ssh, "realm": HOST})
+    assert _held(s, HOST) == [right._replace(doubt=True)] and _owed(s) == [(KEY, "web01.test")]
+    _word(s, "unseen", cred=KEY, service="ssh")
+    assert _held(s, HOST)[0].doubt and _owed(s) == []                       # it answers the use and leaves the doubt
+    _word(s, "refused", cred=KEY, service="ssh")
+    assert _held(s, HOST) == []
+    _read(s, "opened", HOST, "deploy", **{**ssh, "realm": HOST})            # less than it once was, and all it is now
+    assert _held(s, HOST) == [right._replace(strength=AC.LOGS_IN)]
+    assert "opened" in viewed(s, "access") and "was admin" not in viewed(s, "access")
+    holds(s)
+
+
+def test_an_applications_administrator_holds_the_service_alone_and_is_not_the_hosts_account_of_that_name(tmp_path):
+    s, shop = _run(tmp_path, ("ref:alice", "admin"), ("ref:root", "admin"), (TOKEN, None)), "shop.example"
+    app: dict[str, Any] = {"service": "443/tcp", "place": "service"}
+    _word(s, "admin", shop, cred="ref:alice", by=W1, **app)
+    _word(s, "opened", shop, cred=TOKEN, **app)                             # it names no account: it stands for itself
+    assert _held(s, shop, at=AC.HOST) == []
+    alice, token = _held(s, shop, at=AC.SERVICE)
+    assert (alice.account, alice.strength, alice.service, alice.claimed) == ("admin", AC.ADMINISTERS, "443/tcp", True)
+    assert (token.account, token.creds, token.strength) == ("", (TOKEN,), AC.LOGS_IN)
+    _read(s, "opened", shop, "admin", realm=shop, service="ssh", cred="ref:root")
+    assert [(r.place, r.creds) for r in _held(s, shop)] == [("service", ("ref:alice",)), ("service", (TOKEN,)), ("host", ("ref:root",))]
+    with pytest.raises(Refused, match="commands run on a host"):
+        _word(s, "runs", shop, cred="ref:alice", **app)
+    _word(s, "refused", shop, cred="ref:alice", **app)
+    assert [r.creds for r in _held(s, shop)] == [(TOKEN,), ("ref:root",)]
+    # the shell got through the application has no credential: the account it runs as, by the finding that documents it
+    s.apply(finding_event(HOST, "upload", "file-upload"))
+    _word(s, "runs", shop, "www-data", finding="F-001")
+    assert [(r.account, r.strength) for r in _held(s, shop, at=AC.HOST, least=AC.RUNS_COMMANDS)] == [("www-data", AC.RUNS_COMMANDS)]
+    s.apply({"kind": "finding.review", "id": "F-001", "verdict": "reject"})
+    assert _held(s, shop, at=AC.HOST, least=AC.RUNS_COMMANDS) == []
+    holds(s)
+
+
+def test_a_spray_with_no_recorded_credential_gives_no_right_below_an_administrators_and_its_session_owes_each_account(tmp_path):
+    s = _run(tmp_path, ("ref:frank", "CORP\\frank"), ("ref:local", "frank"))
+    names = [f"user{n}" for n in range(30)]
+    _read(s, "opened", HOST, *names, "frank", job="j1")
+    _read(s, "opened", HOST, *names, "frank", job="j2")                     # the same accounts again are owed once
+    _read(s, "admin", HOST, "root", job="j3", realm=HOST)
+    assert [r.account for r in _held(s, HOST)] == ["root"]
+    assert sorted(_owed(s, worker="w1")) == sorted((n, HOST) for n in (*names, "frank"))
+    _word(s, "unseen", HOST, *names, realm="corp")
+    _read(s, "opened", HOST, "FRANK", realm="corp.test", service="ldap", place="service", cred="ref:frank")
+    assert _owed(s) == [("frank", HOST)]                                    # nothing says that the two realms are one domain
+    s.apply({"kind": "directory.upsert", "domain": "corp.test", "netbios": "CORP", "hosts": [HOST]})
+    _read(s, "runs", OTHER, "frank", realm=OTHER, service="ssh", cred="ref:local")
+    assert _owed(s) == []
+    (frank,) = _held(s, "corp.test", at=AC.DIRECTORY)
+    assert (frank.realm, frank.strength, frank.creds) == ("corp.test", AC.LOGS_IN, ("ref:frank",))
+    assert [(r.realm, r.strength) for r in _held(s, OTHER)] == [(OTHER, AC.RUNS_COMMANDS)]        # the host's own frank is another
+    holds(s)
+
+
+def test_a_use_on_a_range_is_answered_by_its_own_jobs_answer_there_or_by_a_word_on_the_range(tmp_path):
+    s, span = _run(tmp_path, (REF, "CORP\\svc")), "10.0.0.0/24"
+    _use(s, span)
+    _word(s, "opened", OTHER, cred=REF, service="smb")
+    _read(s, "opened", OTHER, "svc", cred=REF)                              # another session's
+    assert _owed(s) == [(REF, span)]
+    _word(s, "unseen", span, cred=REF)
+    assert _owed(s) == []
+    _use(s, span)
+    _read(s, "refused", "10.0.0.9", "svc", job="j1", cred=REF)
+    assert _owed(s) == []
+    with pytest.raises(Refused, match="single host"):
+        _word(s, "opened", span, cred=REF)
+    holds(s)
+
+
+def test_a_word_is_held_to_the_scope_the_recorded_credential_and_a_helpers_own_target_but_answers_every_use(tmp_path):
+    s = _run(tmp_path, (REF, "CORP\\svc"))
+    helper_session(s, "scout", "10.0.0.0/24")
+    helper_session(s, "screen", HOST)
+    s.apply({"kind": "map.upsert_host", "host": HOST, "hostnames": ["fs01.corp.test"]})
+    for by, host, fields, why in ((W1, "203.0.113.8", {"cred": REF}, "not in scope"), (W1, HOST, {"cred": "loot/none.txt"}, "record it first"),
+                                  (W1, HOST, {"cred": REF, "finding": "F-009"}, "no finding"), (W1, f"{HOST}:445", {"cred": REF}, "no host alone"),
+                                  ("worker:screen-1", OTHER, {"cred": REF}, "on that target alone"),
+                                  ("worker:scout-1", "shop.example", {"cred": REF}, "on that target alone")):
+        with pytest.raises(Refused, match=why):
+            _word(s, "opened", host, by=by, **fields)
+    _word(s, "opened", OTHER, by="worker:scout-1", cred=REF)                # a host of its range
+    _use(s, "10.0.0.7", "scout-1")
+    _use(s, "fs01.corp.test", "screen-1")
+    _use(s, "203.0.113.9", "screen-1")                                      # let by an operator's rule, which no hook reads
+    _word(s, "opened", "fs01.corp.test", by="worker:screen-1", cred=REF)
+    _word(s, "unseen", "203.0.113.9", by="worker:screen-1", cred=REF)
+    with pytest.raises(Refused, match="on that target alone"):
+        _word(s, "opened", "203.0.113.9", by="worker:screen-1", cred=REF)
+    assert _owed(s) == [(REF, "10.0.0.7")]
+
+
+@pytest.mark.security
+def test_c6_no_record_of_a_login_bears_a_mark_that_is_not_its_writers(tmp_path, monkeypatch):
+    s = _run(tmp_path, (REF, "CORP\\svc"))
+    with pytest.raises(Refused, match="not worker:w1's to record"):
+        _word(s, "opened", cred=REF, basis="check")
+    with pytest.raises(Refused, match="not coordinator's to record"):
+        s.apply({"kind": "login.seen", "basis": "word", "cred": REF, "answers": {"opened": {HOST: []}}})
+    for basis in ("word", "check"):
+        monkeypatch.setitem(FORMATS, "nmap-xml", lambda data, basis=basis, **kw: [{"kind": "login.seen", "basis": basis, "cred": REF, "answers": {"opened": {HOST: []}}}])
+        with pytest.raises(ValueError, match=f"basis {basis}.*nothing was recorded"):
+            ingest("", "nmap-xml")
+
+
+@pytest.mark.security
+def test_c6_an_account_a_session_names_passes_the_secret_gate_and_one_a_tool_printed_is_kept(tmp_path):
+    s, secret = _run(tmp_path, type_="client", mode="supervised"), "xK9mQ2vL8pR4tY7wN3bZ6cF1"
+    with pytest.raises(Refused, match="secret"):
+        _word(s, "runs", HOST, secret)
+    _read(s, "refused", HOST, secret)
+    with s.borrowed() as (st, mp):
+        assert [w["account"] for w in AC.tried(st, mp)] == [secret]
+
+
+@pytest.mark.security
+def test_c6_a_tools_refusal_ends_no_right_a_sessions_ends_one_way_alone_and_no_outcome_changes_a_credential(tmp_path):
+    """A denied credential's rights, and those of what was derived from it, do not stand, and do again once it is approved."""
+    s = _run(tmp_path, (REF, "CORP\\svc"), ("ref:hash", "CORP\\svc"))
+    s.apply({"kind": "cred.set", "cred": TOKEN, "type": "token", "found_on": HOST, "derived_from": "ref:hash"})
+    with s.borrowed() as (st, _mp):
+        kept = json.dumps([st["cred_approvals"], st["accounts"]])
+    for host in (HOST, OTHER):
+        for cred in (REF, "ref:hash"):
+            _read(s, "opened", host, "svc", cred=cred)
+    _word(s, "opened", OTHER, cred=TOKEN, service="winrm")
+
+    def stands() -> dict[str, tuple[set[str], bool]]:
+        return {r.host: ({*r.creds}, r.doubt) for r in _held(s)}
+    every = {REF, "ref:hash"}
+    _read(s, "refused", HOST, "svc", cred=REF)
+    assert stands() == {HOST: (every, False), OTHER: ({*every, TOKEN}, False)}      # the other way there stands firm
+    _read(s, "refused", HOST, "svc", cred="ref:hash")
+    assert stands()[HOST] == (every, True)
+    _word(s, "refused", HOST, cred=REF, service="smb")
+    assert stands() == {HOST: ({"ref:hash"}, True), OTHER: ({*every, TOKEN}, False)}
+    with s.borrowed() as (st, _mp):
+        assert json.dumps([st["cred_approvals"], st["accounts"]]) == kept
+    s.apply({"kind": "account.set", "cred": "ref:hash", "status": "denied"}, actor="operator")
+    assert stands() == {OTHER: ({REF}, False)}
+    s.apply({"kind": "account.set", "cred": "ref:hash", "status": "approved"}, actor="operator")
+    assert stands() == {HOST: ({"ref:hash"}, True), OTHER: ({*every, TOKEN}, False)}
 
 
 # ---------------------------------------------------------------- the refused logins against a lockout policy

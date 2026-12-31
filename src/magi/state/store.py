@@ -57,11 +57,21 @@ from .fold import map as FM
 from .fold import projection as PR
 from .fold import touched as touched_by
 from .fold.findings import judged_as, named_targets
+from .fold.leases import DERIVED
 from .fold.registry import NEEDS, Projected, handed
 from .frozen import FrozenDict, freeze
 from .kinds import granted as granted_kinds
 from .log import Log
-from .models import NO_GATE_KEYS, REF_FIELDS, TARGET_NAME_KEYS, Stamp, parse_event, parse_recorded, payload
+from .models import (
+    NO_GATE_KEYS,
+    READ_BASES,
+    REF_FIELDS,
+    TARGET_NAME_KEYS,
+    Stamp,
+    parse_event,
+    parse_recorded,
+    payload,
+)
 from .modes import Pair
 from .not_tested import Terms
 from .refusal import Refused
@@ -184,8 +194,12 @@ class _MapTables:
         return self._ask(lambda _conn, _head: question(self._view(SC.SCANNED)))
 
     def access(self, question: Callable[[Any], _T]) -> _T:
-        """`question` of the projection `access`: the pairs the credentials were tried on."""
+        """`question` of the projection `access`: what came of the logins and of the uses of credentials."""
         return self._ask(lambda _conn, _head: question(self._view(AC.ACCESS)))
+
+    def derived(self, creds: Collection[str]) -> dict[str, str]:
+        """Credential -> what it was derived from, up the chains of `creds`."""
+        return self._ask(lambda _conn, _head: self._view(DERIVED).links(*creds))
 
 
 _NARROW = ("host", "hostnames", "scope_item")       # the columns of a map host a placement pass reads (`placement.narrow`)
@@ -1543,8 +1557,8 @@ class EventStore:
         for key, val in ev.model_dump().items():
             if key in REF_FIELDS and isinstance(val, str):
                 secret_gate(owner, f"{ev.kind}.{key}", ref_text(val))
-            # a login's accounts are kept as identifiers and not checked (docs/security.md, C6)
-            if key in NO_GATE_KEYS or (ev.kind == "login.seen" and key in ("answers", "realm", "job")):
+            # the accounts a tool's line or database names are kept as identifiers and not checked (docs/security.md, C6)
+            if key in NO_GATE_KEYS or (ev.kind == "login.seen" and ev.basis in READ_BASES and key in ("answers", "realm", "job")):
                 continue
             for at, v in placed(val, (key,)):
                 if looks_like_secret(v) is None:

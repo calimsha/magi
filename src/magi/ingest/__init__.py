@@ -14,6 +14,7 @@ from functools import partial
 from magi.state import kinds as K
 from magi.state import models as M
 
+from .artifacts import unobserved
 from .certipy import parse_certipy_json
 from .dnsx import parse_dnsx_json
 from .enum4linux import parse_enum4linux_ng_json
@@ -67,7 +68,7 @@ def ingest(data: str, fmt: str, *, source: str = "", confidence: M.Confidence | 
     if "proxied" in takes:
         kw["proxied"] = proxied
     events = parse(data, **kw)
-    if other := sorted({str(e.get("kind")) for e in events} - K.tagged(K.OBSERVATION)):
+    if other := unobserved(events):
         raise ValueError(f"{fmt} parsed into {', '.join(other)}: an ingest records observations only "
                          f"({', '.join(sorted(K.tagged(K.OBSERVATION)))}); nothing was recorded")
     return events

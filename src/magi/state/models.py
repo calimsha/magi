@@ -1124,7 +1124,7 @@ class CoverageRevisit(_Ev):
 
 class CredUse(_Ev):
     """A session's first use of a recorded credential on one destination, as the credential guard let it pass. It says the
-    login was allowed, never that it worked (`cred.set.valid_on`)."""
+    login was allowed, never what came of it (`login.seen`)."""
     kind: Literal["cred.use"] = "cred.use"
     cred: str = Field(min_length=1)
     scope_item: str = Field(min_length=1, description="the row the session works on")
@@ -1132,52 +1132,103 @@ class CredUse(_Ev):
     target: str | None = Field(default=None, min_length=1, description="the destination it was used on")
 
 
-LoginAnswer = Literal["admin", "opened", "restricted", "refused", "locked", "unseen"]
-LoginService = Literal["smb", "ldap", "mssql", "ssh", "winrm", "ftp", "rdp", "wmi"]
+LoginAnswer = Literal["admin", "runs", "opened", "restricted", "refused", "locked", "unseen"]
+# Who says what came of a login: a tool's output or database as the harness read it, the harness's login check, or a session
+LoginBasis = Literal["stdout", "database", "check", "word"]
+READ_BASES: tuple[LoginBasis, ...] = ("stdout", "database")      # those a parse gives
+_ANSWERS_OF: Mapping[LoginBasis, frozenset[LoginAnswer]] = {
+    "stdout": frozenset(get_args(LoginAnswer)), "database": frozenset({"admin", "opened"}),
+    "check": frozenset({"opened", "refused"}), "word": frozenset({"admin", "runs", "opened", "refused", "unseen"})}
+LoginPlace = Literal["host", "service"]
+LOGIN_SERVICE_MAX = 60
+
+
+def service_key(text: str) -> str:
+    """A service as a login keeps it, lower case and each run of blanks one."""
+    return " ".join(text.split()).lower()
 
 
 class LoginSeen(_Ev):
-    """Login answers observed together, by account and never with the credential's value. A repeated pair starts another
+    """What came of logins, observed together and never with the credential's value. A repeated pair starts another
     event; the time of a refusal is the event's."""
     kind: Literal["login.seen"] = "login.seen"
     job: str = Field(default="", max_length=128, pattern=r"^[A-Za-z0-9_-]*$")
     part: int = Field(default=0, ge=0)
-    service: LoginService
-    basis: Literal["stdout", "database"] = "stdout"
-    realm: str = Field(min_length=1, max_length=253)
+    service: str = ""                         # what the login went over, "" where a session names none
+    place: LoginPlace = "host"                # what the right stands on: the host, or `service` of it alone
+    basis: LoginBasis = "stdout"
+    realm: str = Field(default="", max_length=253)      # "": each host's own accounts
     cred: str = ""
-    answers: dict[LoginAnswer, dict[str, list[str]]]
+    answers: dict[LoginAnswer, dict[str, list[str]]]    # answer -> host -> accounts, none beside a `cred` that names none
+    finding: str | None = Field(default=None, min_length=1)     # a session's: the finding that documents the right
+
+    @field_validator("service")
+    @classmethod
+    def _service(cls, value: str) -> str:
+        if len(kept := service_key(value)) > LOGIN_SERVICE_MAX or not kept.isprintable():
+            raise ValueError(f"a service is a word or two on one line, at most {LOGIN_SERVICE_MAX} characters")
+        return kept
 
     @field_validator("realm")
     @classmethod
     def _realm(cls, value: str) -> str:
-        if not re.fullmatch(r"[A-Za-z0-9_.:%-]+", value):
+        if not re.fullmatch(r"[A-Za-z0-9_.:%-]*", value):
             raise ValueError("a realm is a domain or a local host")
         return hostname(value)
 
     @model_validator(mode="after")
+    def _of_its_basis(self) -> LoginSeen:
+        if self.basis == "database" and (self.job or self.cred):
+            raise ValueError("database relations name historical rights, no job and no credential reference")
+        if other := self.answers.keys() - _ANSWERS_OF[self.basis]:
+            raise ValueError(f"basis {self.basis} gives no answer {', '.join(sorted(other))}")
+        if self.basis != "word" and self.finding is not None:
+            raise ValueError("only a session's word names the finding that documents a right")
+        if self.basis == "word" and self.job:
+            raise ValueError("a session's word is read from no job")
+        if self.basis == "word" and not self.cred and self.answers.keys() & {"opened", "refused"}:
+            raise ValueError("a word with no credential says runs, admin or unseen: name the credential that logged in or was refused")
+        if self.place == "service" and not self.service:
+            raise ValueError("a right at a service names the service")
+        if self.place == "service" and "runs" in self.answers:
+            raise ValueError("commands run on a host: `runs` stands at no service")
+        return self
+
+    @model_validator(mode="after")
     def _pairs(self) -> LoginSeen:
-        if self.basis == "database" and (self.job or self.cred or self.answers.keys() - {"admin", "opened"}):
-            raise ValueError("database relations name historical rights, no job, credential reference or refusal")
         seen: set[tuple[str, str]] = set()
         normal: dict = {}
         for answer, hosts in self.answers.items():
             for raw, accounts_ in hosts.items():
-                host = hostname(raw)
-                if not host or not re.fullmatch(r"[A-Za-z0-9_.:%-]+", host):
-                    raise ValueError("a login host is a single host")
+                host = self._host(raw, answer)
+                if not accounts_ and not self.cred:
+                    raise ValueError("a login with no credential names its account")
                 for name in accounts_:
-                    if not name or len(name) > 256 or not name.isprintable() or any(c.isspace() for c in name) or ":" in name:
+                    if (not name or len(name) > 256 or not name.isprintable() or name != " ".join(name.split()) or ":" in name):
                         raise ValueError("a login account is a bounded single-line identifier")
+                for name in accounts_ or ("",):
                     if (host, name) in seen:
                         raise ValueError("a repeated login pair starts another observation")
                     seen.add((host, name))
-                if accounts_:
-                    normal.setdefault(answer, {}).setdefault(host, []).extend(accounts_)
+                normal.setdefault(answer, {}).setdefault(host, []).extend(accounts_)
         if not 1 <= len(seen) <= 2000:
             raise ValueError("a login observation holds 1 to 2000 pairs")
         self.answers = normal
         return self
+
+    def _host(self, raw: str, answer: LoginAnswer) -> str:
+        """The host `raw` names, or the network a session's `unseen` answers for."""
+        if self.basis == "word" and answer == "unseen" and (net := network(raw.strip())) is not None and net.num_addresses > 1:
+            return str(net)
+        host = hostname(raw)
+        if not host or not re.fullmatch(r"[A-Za-z0-9_.:%-]+", host):
+            raise ValueError("a login host is a single host")
+        return host
+
+    @property
+    def counts(self) -> dict[LoginAnswer, int]:
+        """The pairs of each answer, a credential that names no account counted once a host."""
+        return {answer: sum(len(names) or 1 for names in hosts.values()) for answer, hosts in self.answers.items()}
 
 
 class AccountLease(_Ev):
@@ -2819,7 +2870,7 @@ def parse_recorded(row: dict) -> Any:
 
 # The version this MAGI writes on each event: a new kind, field or value and a changed shape bump it, and an event above
 # it is refused on read
-EVENT_VERSION = 168
+EVENT_VERSION = 169
 # The oldest version this MAGI reads: a ledger with an event below it is refused at open, so no model or fold keeps a
 # shape that only an older one recorded (ADR-0006)
 EVENT_FLOOR = 156

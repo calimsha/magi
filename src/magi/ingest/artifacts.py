@@ -15,6 +15,7 @@ from functools import cache
 
 from magi.engagement.artifacts import Artifact
 from magi.state import kinds as K
+from magi.state import models as M
 
 from .web import TEXT_CAP
 
@@ -114,10 +115,18 @@ def sniff(head: bytes) -> str | None:
     return next((k.name for k in kinds().values() if k.sniff(head)), None)
 
 
+def unobserved(events: Iterable[dict]) -> list[str]:
+    """What of `events` no parse may bring, by name: a kind that is no observation, and a login that bears a session's mark or
+    the login check's."""
+    named = {str(e.get("kind")) for e in events if e.get("kind") not in K.tagged(K.OBSERVATION)}
+    return sorted(named | {f"login.seen of basis {e['basis']}" for e in events
+                           if e.get("kind") == "login.seen" and e.get("basis", "stdout") not in M.READ_BASES})
+
+
 def selected(kind: Kind, artifact: Artifact, ctx: Context) -> Selection:
     """`kind`'s selection over `artifact`; ValueError, before any is recorded, when an event is no observation."""
     out = kind.select(artifact, ctx)
-    if other := sorted({str(e.get("kind")) for e in out.events} - K.tagged(K.OBSERVATION)):
+    if other := unobserved(out.events):
         raise ValueError(f"{kind.name} selected {', '.join(other)}: a selection yields observations only")
     return out
 

@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Annotated, Any, Literal, cast
+from urllib.parse import urlsplit
 
 from pydantic import (
     AfterValidator,
@@ -455,6 +456,11 @@ class LoginCheck(StrictModel):
     @property
     def host(self) -> str:
         return host_of(self.url) or ""
+
+    @property
+    def port(self) -> int:
+        at = urlsplit(self.url)
+        return at.port or (443 if at.scheme.lower() == "https" else 80)
 
 
 def egress_net(value: str) -> ipaddress.IPv4Network | ipaddress.IPv6Network:

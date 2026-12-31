@@ -400,16 +400,16 @@ def _cred_where(c: dict, keys: frozenset[str]) -> str:
 def _cred_rows(st: dict, mp: Mapping, si: str) -> list[str]:
     """The credentials a session on the row is told of (`access.credentials`), each with its recorded answers here."""
     keys = frozenset(RW.names_with(si, RW.hosts_of(mp, si)))
-    pairs: dict[str, list[str]] = {}
-    current = {c["cred"]: AC.account_of(c) for c in st["cred_approvals"]}
-    for row in AC.pairs(st, mp, si):
+    answers: dict[str, list[str]] = {}
+    current = {c["cred"]: (account, AC.domain_of(st, realm)) for c in st["cred_approvals"] for account, realm in (AC.account_of(c),)}
+    for row in AC.tried(st, mp, si):
         # an answer names its account only where that is not the credential's current one
         different = current.get(row["cred"]) != (row["account"], "" if row["realm"] == row["host"] else row["realm"])
         prefix = f"{AC.account_label(row)}: " if different else ""
-        pairs.setdefault(row["cred"], []).append(
+        answers.setdefault(row["cred"], []).append(
             f"{prefix}{row['service'] or 'service not recorded'} {row['answer']} (last {row['last_ts'] or 'time not recorded'})")
     return [_cred_row(st, c, _cred_where(c, keys),
-                      ", answers here: " + "; ".join(pairs[c["cred"]]) if c["cred"] in pairs else "")
+                      ", answers here: " + "; ".join(answers[c["cred"]]) if c["cred"] in answers else "")
             for c in AC.credentials(st, mp, si)]
 
 

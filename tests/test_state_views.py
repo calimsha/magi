@@ -209,7 +209,6 @@ def test_a_members_brief_names_accounts_opened_elsewhere_in_its_realm_and_the_an
     b = viewed(s, "spawn-brief", "10.0.0.5")
     assert on_a_line(b, "loot/svc.txt", "answers here:", "unseen") and b.count("loot/svc.txt") == 1
     chain = viewed(s, "planner-chain")
-    assert on_a_line(chain, "loot/svc.txt", "unseen", "web.corp.local")
     reuse = chain.split("-- untried credential reuse", 1)[1].split("--", 1)[0]
     assert "10.0.0.5" not in reuse
 

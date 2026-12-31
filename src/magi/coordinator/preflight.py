@@ -356,10 +356,15 @@ def mark(c: Coordinator, ref: str, status: str) -> None:
 
 def _settle(c: Coordinator, lc: LoginCheck | None, entries: Sequence[ProvidedCredential],
             accounts: Sequence[ProvidedCredential], verdicts: Mapping[str, Login]) -> list[Failure]:
-    """Record what the logins showed: an account that did not log in is out of use, one failed check each, and one that
-    did, or that the check no longer covers, is in use again. One the check did not judge stays as it was."""
+    """Record what the logins showed, each as the check's outcome at the form's service: an account that did not log in is
+    out of use, one failed check each, and one that did, or that the check no longer covers, is in use again. One the
+    check did not judge stays as it was."""
     rows = {x["cred"]: x for x in c.store.state["cred_approvals"]}
     covered = {pc.ref for pc in accounts}
+    for ref, got in verdicts.items():
+        assert lc is not None
+        c.apply({"kind": "login.seen", "basis": "check", "cred": ref, "service": f"{lc.port}/tcp", "place": "service",
+                 "answers": {"opened" if got.ok else "refused": {lc.host: []}}})
     failed: list[Failure] = []
     for pc in accounts:
         got = verdicts.get(pc.ref)
