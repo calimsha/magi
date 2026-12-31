@@ -161,6 +161,8 @@ ROLE: dict[str, Any] = {# a turn with no event of its session's (text, thought, 
                         "context_keep_results": 0, "context_evict_every": 0,
                         # read for the reviewer only: the drafts one session of a row's review holds (0 is the default)
                         "max_drafts_per_session": 5}
+# the planner's, whose one session is taken up again for each turn: `max_tool_calls` counts a turn's
+PLANNER: dict[str, Any] = {**ROLE, "max_tool_calls": 24, "context_keep_results": 10, "context_evict_every": 20}
 BINDING: dict[str, Any] = {"billing": "api"}
 # whose allowance a provider's rate limit spends, `account` (all its models share one) or `model` (each has its own), and
 # how many of a run's sessions may spend one at once (None: no limit)
@@ -186,18 +188,26 @@ WEB: dict[str, Any] = {"theme": "auto"}   # the UI theme until a browser picks o
 FINDING_SECTIONS: list[str] = ["Summary", "Where", "Impact", "Evidence"]
 # the turns a worker session runs before it ends at its turn count (`Limiter.TURN_CAP`)
 WORKER_MAX_TURNS = 40
-PLANNER_TURN_CALLS = 24            # the tool calls of one planner turn while `roles.planner.max_tool_calls` is unset
 SESSION_SEND_MAX_WAIT_S = 30       # a `session_send` that asks for a longer `wait` is cut to it
 
-# where each table applies in harness.yaml (`*` matches any entry name)
+# where each table applies in harness.yaml, `*` for any entry name (`matched`)
 TABLES: dict[KeyPath, dict[str, Any]] = {
     ("coordinator",): COORDINATOR, ("coordinator", "listener_ports"): LISTENER_PORTS,
     ("coordinator", "default_objectives", "domain"): INVENTORY_OBJECTIVE,
     ("coordinator", "default_objectives", "cidr"): INVENTORY_OBJECTIVE,
     ("coordinator", "default_objectives", "hosts"): NAMED_OBJECTIVE,
-    ("roles", "*"): ROLE, ("bindings", "*"): BINDING,
+    ("roles", "planner"): PLANNER, ("roles", "*"): ROLE, ("bindings", "*"): BINDING,
     ("runtime", "providers", "*"): PROVIDER, ("pods",): PODS, ("web",): WEB,
 }
+
+
+def matched[T](table: Mapping[KeyPath, T], path: KeyPath) -> T | None:
+    """What `table` holds for `path`: the entry that names it exactly, before one whose `*` stands for a name; None for
+    neither."""
+    if path in table:
+        return table[path]
+    return next((v for pat, v in table.items()
+                 if len(pat) == len(path) and all(p in ("*", x) for p, x in zip(pat, path, strict=True))), None)
 
 
 def pick(node: Mapping[str, Any] | None, table: Mapping[str, Any], key: str) -> Any:
@@ -236,7 +246,7 @@ def inventory_objective(cfg: Mapping[str, Any], kind: str) -> dict[str, Any]:
 def limit(cfg: Mapping[str, Any], role: str | None, key: str) -> Any:
     """A limit of `role`'s sessions, or its default; None when neither sets it."""
     v = ((cfg.get("roles") or {}).get(role or "") or {}).get(key)
-    return ROLE.get(key) if v is None else v
+    return (matched(TABLES, ("roles", role or "")) or {}).get(key) if v is None else v
 
 
 CHAIN_KEYS = frozenset({"binding", "fallback", "stuck_escalation", "needs", "by_class"})   # a role's keys that are no limit

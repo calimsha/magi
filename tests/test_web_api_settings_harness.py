@@ -462,6 +462,12 @@ def test_an_unset_key_shows_what_applies_and_one_is_unset_beside_another_edit(tm
     assert (unset["set"], unset["value"], unset["default"], unset["origin"]) == (False, 1800, 1800, "default")
     session = fields_of(c, "coordinator")["coordinator.planner_session"]                      # its default hangs on the planner's binding
     assert (session["value"], session["default"]) == ("off", "direct")
+    limits = ("max_tool_calls", "context_keep_results", "context_evict_every")               # the planner's own go before every role's
+    assert {role: [fields_of(c, "roles")[f"roles.{role}.{k}"]["default"] for k in limits] for role in ("planner", "handler")} == {
+        "planner": [24, 10, 20], "handler": [None, 0, 0]}
+    assert save(c, "roles", {"roles.planner.context_keep_results": 0}).status_code == 200
+    kept = fields_of(c, "roles")["roles.planner.context_keep_results"]
+    assert (kept["set"], kept["value"], kept["default"]) == (True, 0, 10)
     r = save(c, "roles", {"roles.scout.max_tool_calls": 61, "roles.cve.max_tool_calls": None})
     roles = load_yaml(harness_yaml)["roles"]
     assert r.status_code == 200 and "max_tool_calls" not in roles["cve"] and roles["scout"]["max_tool_calls"] == 61

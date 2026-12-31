@@ -449,8 +449,7 @@ def _budget(eff: Effective, cause: Wake | Said) -> ToolBudget:
     if isinstance(cause, Said):
         return ToolBudget(MESSAGE_CALLS, stall_window=0,
                           finish="answer the operator")
-    return ToolBudget(int(D.limit(eff.cfg, ROLE, "max_tool_calls") or D.PLANNER_TURN_CALLS), stall_window=0,
-                      finish="end your turn")
+    return ToolBudget(D.limit(eff.cfg, ROLE, "max_tool_calls"), stall_window=0, finish="end your turn")
 
 
 def _spawned(store: EventStore, row: str) -> tuple[dict, int]:

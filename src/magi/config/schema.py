@@ -30,6 +30,7 @@ from magi.config.containers import RUNNER_CONTAINER
 from magi.config.defaults import (
     BUDGETS,
     COORDINATOR_KEYS,
+    PLANNER,
     Knob,
     NonNegFloat,
     NonNegInt,
@@ -192,11 +193,13 @@ class Role(_S):
     fallback: list[str] | None = _key("bindings tried after it, in order", of="binding", ordered=True, label=FALLBACKS)
     stuck_escalation: str | list[str] | None = _key("what a stuck target's next session tries first", of="binding", ordered=True,
                                                     label="When a target is stuck")
-    max_tool_calls: NonNegInt | None = _key("tool calls a session may make (unset: no limit)", label="Tool call limit")
+    max_tool_calls: NonNegInt | None = _key(
+        f"tool calls a session may make (unset: no limit, but {PLANNER['max_tool_calls']} a turn for the planner)",
+        label="Tool call limit")
     context_retire_tokens: NonNegInt | None = _key(
         "a session retires at this context size; it only lowers the default, 40% of the model's window and less for a small one",
         label="Context size limit")
-    # the eviction of old tool results (runtime/context_budget.py): either of the two at 0 or unset turns it off
+    # the eviction of old tool results (runtime/context_budget.py): either of the two at 0 turns it off
     context_keep_results: NonNegInt | None = _key(
         "the last tool results a session keeps whole; older ones that can be read again shrink to a line (0: off)",
         label="Tool results kept whole")

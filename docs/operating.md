@@ -149,14 +149,14 @@ They are set in `harness.yaml` for a role, or on the Settings page under the rol
 | Setting | What it does | Default |
 |---|---|---|
 | `context_retire_tokens` | the size at which a session hands back and a fresh one goes on from the ledger; it can only lower the default | 40% of the model's window, less for a small one |
-| `context_keep_results`, `context_evict_every` | keep the newest results whole and, every so many model calls, replace the older ones that can be read again by one line saying where | 0 and 0: off |
+| `context_keep_results`, `context_evict_every` | keep the newest results whole and, every so many model calls, replace the older ones that can be read again by one line saying where | 10 and 20 for the planner; 0 and 0, which is off, for every other role |
 | `turn_timeout_seconds` | how long a session may send nothing at all before it is asked to hand back | 1800 |
 
-The two settings of the second line work only together; `harness.default.yaml` shows 10 and 20 for the handler. Each
-replacement makes the provider read the newer part of the session afresh, so a small `context_evict_every` can cost more
-than it saves. `uv run magi state usage --by-role` shows what each role sent and what came from the provider's cache. If
-the settings have no effect, the runner's image is older than they are: rebuild it with
-`docker compose up -d --build runner-pi` while no run is live.
+The two settings of the second line work only together: 0 for either one turns the replacing off, the planner's too.
+`harness.default.yaml` shows 10 and 20 for the handler. Each replacement makes the provider read the newer part of the
+session afresh, so a small `context_evict_every` can cost more than it saves. `uv run magi state usage --by-role` shows
+what each role sent and what came from the provider's cache. If the settings have no effect, the runner's image is older
+than they are: rebuild it with `docker compose up -d --build runner-pi` while no run is live.
 
 ### Limits that hold for every engagement
 
