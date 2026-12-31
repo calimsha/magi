@@ -1,7 +1,6 @@
 """Directory objects and SMB shares as the ledger reads them: the well-known privileged groups, an object's
-key, a domain's names and the credentials of its accounts, the domains and shares a coverage row's host
-serves, and the flags and counts a summary shows. A domain's AD CS objects (`PKI_KINDS`) are keyed by
-lower-case name.
+key, a domain's names, the domains and shares a coverage row's host serves, and the flags and counts a
+summary shows. A domain's AD CS objects (`PKI_KINDS`) are keyed by lower-case name.
 
 A flag is a fixed predicate over recorded attributes: an attribute never recorded (unknown) never raises
 one."""
@@ -54,7 +53,7 @@ def ref_key(ref: str) -> str:
         return ref.strip().lower()
 
 
-# ---------------------------------------------------------------- a domain's names and its accounts
+# ---------------------------------------------------------------- a domain's names
 
 def same_domain(a: str, b: str) -> bool:
     """Two domain names name one domain: equal case-insensitively, or one a NetBIOS name (no dot) that is the first
@@ -81,17 +80,6 @@ def known_domains(st: Mapping, announced: Iterable[str], given: Iterable[str]) -
     """The Windows domains known, by DNS name: those of the directory rows, those a host's `domain` fact names
     (`announced`: the facts' values) and those the scope gives as `ad_domain` (`given`)."""
     return {d["domain"] for d in st.get("directory") or ()} | {dom for v in announced if (dom := dns_name(st, v))} | {*given}
-
-
-def accounts_of(st: Mapping, domain: str) -> list[dict]:
-    """The credentials of domain `domain`'s accounts that work somewhere, in ledger order, by the realm of the
-    recorded identity: a local account and one recorded without a realm are none."""
-    netbios = ((RW.find(st.get("directory") or (), "domain", domain) or {}).get("netbios") or "").casefold()
-
-    def of(who: Mapping) -> bool:
-        realm = who.get("realm")
-        return bool(realm) and who.get("kind") != "local" and (same_domain(realm, domain) or realm.casefold() == netbios)
-    return [c for c in st.get("cred_approvals") or () if c.get("valid_on") and of(c.get("identity") or {})]
 
 
 # ---------------------------------------------------------------- what a coverage row's host is in and serves

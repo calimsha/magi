@@ -148,6 +148,13 @@ class Access:
             f"SELECT {', '.join(AC.COLUMNS)} FROM p_access WHERE {' AND '.join(given) or 'TRUE'} "
             "ORDER BY last_seq DESC, host, service, account, realm, cred", list(given.values()))])
 
+    def held(self, realms: Collection[str]) -> list[dict[str, Any]]:
+        """The pairs of `realms` that ever gave a right, the first recorded first."""
+        return self.ask(lambda conn: [dict(zip(AC.COLUMNS, r, strict=True)) for r in conn.execute(
+            f"SELECT {', '.join(AC.COLUMNS)} FROM p_access WHERE confirmed > 0 "
+            "AND realm IN (SELECT value FROM json_each(?)) ORDER BY first_seq, account, host, service, cred",
+            (json.dumps(sorted(realms)),))])
+
 
 def _access_rows(conn: sqlite3.Connection) -> PR.Rows:
     held: dict[str, dict] = {}                  # credential -> the snapshot of it alone, as its records so far leave it
@@ -209,7 +216,7 @@ def _access_update(conn: sqlite3.Connection, d: PR.Delta) -> None:
 
 
 # a change to `access.observed` changes the rows a ledger's events give, and bumps `version`
-PR.table(AC.ACCESS, reads=("cred_approvals",), kinds=AC.KINDS, version=5,
+PR.table(AC.ACCESS, reads=("cred_approvals",), kinds=AC.KINDS, version=6,
          ddl=(("CREATE TABLE IF NOT EXISTS p_access(account TEXT NOT NULL, realm TEXT NOT NULL, host TEXT NOT NULL, "
               "service TEXT NOT NULL, cred TEXT NOT NULL, answer TEXT NOT NULL, count INTEGER NOT NULL, "
               "first_seq INTEGER NOT NULL, first_ts TEXT NOT NULL, last_seq INTEGER NOT NULL, last_ts TEXT NOT NULL, "

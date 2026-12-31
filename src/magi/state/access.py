@@ -67,10 +67,11 @@ def service_key(text: str) -> str:
 
 def account_of(c: Mapping) -> tuple[str, str]:
     """(account, realm) credential row `c` names, the account as recorded: its typed identity, else its username where
-    that is one account, else the username whole; "" for what it does not say."""
+    that is one account, else the username whole; "" for what it does not say, and for the realm of a local account,
+    whose realm is its host whatever was typed beside it."""
     username = (c.get("username") or "").strip()
     who = AC.Account.model_validate(c["identity"]) if c.get("identity") else AC.named(username)
-    return (username, "") if who is None else (who.name, hostname(who.realm or ""))
+    return (username, "") if who is None else (who.name, "" if who.kind == "local" else hostname(who.realm or ""))
 
 
 def _service(c: Mapping, host: str) -> str:
@@ -149,15 +150,16 @@ def not_tried(st: Mapping, mp: Mapping, cred: Mapping, rows: Iterable[str], serv
 
 def credentials(st: Mapping, mp: Mapping, si: str) -> list[dict]:
     """The credential rows a session on row `si` is told of: in ledger order those valid or suspected on a name of its host
-    or with a pair there, then the accounts of each domain the host is in (`directory.domains_of`) that work somewhere."""
+    or with a pair there, then those that gave an account a right in a domain the host is in (`held_in`)."""
     names = _names(st, mp, si)
     tried = {p["cred"] for p in _recorded(st, mp, names)}
-    found = {c["cred"]: c for c in st["cred_approvals"] if c["cred"] in tried or any(
+    recorded = {c["cred"]: c for c in st["cred_approvals"]}
+    found = {ref: c for ref, c in recorded.items() if ref in tried or any(
         not names.isdisjoint((hostname(t), host_key(t))) for f in ("valid_on", "suspected_on") for t in c.get(f) or ())}
     hosts = RW.hosts_of(mp, si)
     for domain in D.domains_of(st, RW.names_with(si, hosts), hosts):
-        for c in D.accounts_of(st, domain):
-            found.setdefault(c["cred"], c)
+        for ref in (p["cred"] for p in held_in(st, mp, domain) if p["cred"] in recorded):
+            found.setdefault(ref, recorded[ref])
     return [*found.values()]
 
 
@@ -165,6 +167,14 @@ def _domain_names(st: Mapping, domain: str) -> set[str]:
     """The names a login's record gives domain `domain`: its DNS name, that name's first label, its recorded NetBIOS name."""
     netbios = (RW.find(st.get("directory") or (), "domain", domain) or {}).get("netbios")
     return {domain, domain.split(".", 1)[0], *((hostname(netbios),) if netbios else ())}
+
+
+def held_in(st: Mapping, mp: Mapping, domain: str) -> list[dict[str, Any]]:
+    """The pairs that gave a named account a right under any name of domain `domain`, the first recorded first."""
+    realms = _domain_names(st, domain)
+    held = (mp.tables.access(lambda view: view.held(realms)) if isinstance(mp, RW.MapView)
+            else [p for p in _confirmed(st) if p["realm"] in realms])
+    return [p for p in held if p["account"]]
 
 
 def realm_names(st: Mapping, mp: Mapping, si: str) -> set[str]:

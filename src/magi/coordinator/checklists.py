@@ -42,7 +42,6 @@ from magi.state import access as AC
 from magi.state import attempts as AT
 from magi.state import cve_tries as CT
 from magi.state import dead_ends as DE
-from magi.state import directory as D
 from magi.state import environment as EN
 from magi.state import facets as FC
 from magi.state import facts as FT
@@ -57,7 +56,6 @@ from magi.state import scanned as SC
 from magi.state import standing as SDG
 from magi.state import tracks as TR
 from magi.state import triggers as TG
-from magi.state.accounts import Account
 from magi.state.accounts import key as account_key
 from magi.state.changes import Changes, Cursor
 from magi.state.fold.map import CVES
@@ -258,12 +256,14 @@ def _domains(st: dict, mp: Mapping, si: str, hosts: list[dict]) -> list[str]:
 
 def _domain_accounts(st: dict, mp: Mapping, si: str, _row: Mapping, _d: CL.Declared, hosts: list[dict],
                      *_: object) -> list[Subject]:
-    """Each account the run holds of a domain the row controls, once a domain for all its credentials."""
+    """Each account that ever got a right in a domain the row controls, once a domain for all its logins and credentials.
+    One withheld from its label is keyed by a digest."""
     held: dict[str, str] = {}
     for domain in _domains(st, mp, si, hosts):
-        for c in D.accounts_of(st, domain):
-            who = Account.model_validate(c["identity"])
-            held.setdefault(f"{domain}/{account_key(who)}", who.text)
+        for p in AC.held_in(st, mp, domain):
+            who, label = p["account"], AC.account_label(p)
+            key = AC.subject_key(who) if label == AC.WITHHELD else account_key(who)
+            held.setdefault(f"{domain}/{key}", label)
     return [Subject(k, v) for k, v in held.items()]
 
 
@@ -359,7 +359,7 @@ HAS: Mapping[CL.Has, Callable[..., bool]] = {
     "identity": lambda st, mp, si, *_: bool(_gained(st, mp, si)),
     "credential": _working,
     "domain-account": lambda st, mp, si, row, f, s, hosts: (_working(st, mp, si, row, f, s, hosts)
-                                                            or bool(D.accounts_of(st, s.key))),
+                                                            or bool(AC.held_in(st, mp, s.key))),
     "conditions": _conditional,
     "source": _audited,
     "hostname": lambda st, mp, si, row, f, s, hosts: bool(host_names(hosts)),
