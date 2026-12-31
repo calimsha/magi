@@ -24,7 +24,7 @@ from fixtures.pod import MemoryPod
 from fixtures.projections import holds
 from fixtures.worker import helper_ctx, mcp_over, text_caller, worker_ctx
 
-from magi.mcp import tools_ledger as TL
+from magi.mcp import leadcheck
 from magi.mcp.budget import ToolBudget
 from magi.state import facets as FC
 from magi.state import findings as F
@@ -165,7 +165,7 @@ def test_on_a_repository_the_subject_of_a_lead_is_its_class_or_the_file_of_its_s
         ("worker:w1", {"claim": "a claim at no place of the code"}))]
 
     def alike(si: str, **ev: str) -> list[str]:
-        return [f["id"] for f in TL._same_subject(s, si, ev)]
+        return [f["id"] for f in leadcheck.alike(s, si, ev)]
     assert alike(parser, for_class="auth-session") == [ids[0]] and alike(parser, site="app/auth.py:login") == [ids[0]]
     assert alike(session, site="APP/xml.py:dump") == [ids[1]]
     assert alike(parser) == alike(parser, for_class="injection") == alike(parser, site="app/auth.py:logout") == []

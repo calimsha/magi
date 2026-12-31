@@ -5,8 +5,8 @@ import pytest
 from fixtures import planner_session as PS
 from fixtures.assistant import ScriptedRt, called
 from fixtures.coordinator import SI, lab
-from fixtures.ledger_seed import seed, seeded_store
-from fixtures.planner_session import OTHER, _ledger, _shadowed, _tools, _turn, _turns
+from fixtures.ledger_seed import on_one_host, seed, seeded_store, turned
+from fixtures.planner_session import OTHER, _direct, _ledger, _planner, _shadowed, _tools, _turn, _turns
 from fixtures.pod import local_pod, write_tree
 from fixtures.runtime import fake_hub  # noqa: F401  (autouse: an in-memory hub serves the tools)
 from fixtures.worker import context_of, tools_of
@@ -58,6 +58,28 @@ def test_an_order_may_come_from_a_lead_nobody_ruled_on_and_from_no_id_the_ledger
     _ctx, call = _tools(st, d)
     assert call("order", text="leave the export route alone", source="F-001") == "directed"
     assert call("order", text="leave it alone", source="F-002").startswith("REFUSED")
+
+
+def test_a_lead_on_the_subject_of_an_open_one_is_recorded_once_the_planner_names_that_one_as_read(tmp_path):
+    """Asked on a web application's row, of a lead that another row of its host was given."""
+    d, st = _ledger(tmp_path)
+    host, shop = on_one_host(st, SI)
+    st.apply({"kind": "lead.add", "scope_item": host, "claim": "the export joins its filter into the query",
+              "saw": "a 500 on a quote in the filter", "topic": "query"}, actor="operator")
+    [held] = st.state["findings"]
+
+    def lead(**given) -> str:
+        TU.take(d, "what of the shop's search?")
+        seen: list[str] = []
+        args = {"row": shop, "claim": "the search takes a quote into its query", "basis": [held["id"]], "topic": "query", **given}
+        turned(_planner(_direct(ScriptedRt({"opus": called(("lead", args), seen=seen)}), "lead"), d), st, TU.Said())
+        return seen[0]
+    said = lead()
+    assert not said.startswith("REFUSED") and held["id"] in said and held["title"] in said and "`steer`" in said
+    assert st.state["findings"] == [held]
+    said = lead(apart=[held["id"]])
+    assert not said.startswith("REFUSED"), said
+    assert len(st.state["findings"]) == 2 and st.log.events(0, ["lead.add"])[-1]["apart"] == [held["id"]] and st.verify()
 
 
 def test_a_valid_directive_is_journaled_and_leaves_the_snapshot_as_it_was(tmp_path):
