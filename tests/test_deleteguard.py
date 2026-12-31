@@ -526,6 +526,8 @@ def test_a_bulk_delete_in_a_script_a_quoted_here_doc_writes_and_the_line_runs_op
         "blob delete -c c -n one", "remove -c c -n one", "file delete -s s -p one", "directory delete -s s -n empty",
         "blob delete-batch -s c --dryrun", "blob sync -c c -s x --delete-destination false", "container delete --help",
         "container list --query '[].name'")),
+    # what answers a tool's question names nothing it deletes
+    "printf 'y\\n' | certipy account delete -u a@corp.lab -p $PW -dc-ip 10.0.0.1 -user ws9", "yes | net user bob /delete",
     "echo 'rsync -a --delete x/ user@10.0.0.1:/srv/www/; aws s3 rb --force s3://b; gsutil rsync -d x gs://b'",
     "python3 -c 'q = \"DELETE FROM users WHERE id=\" + str(7); r = f\"DELETE FROM users WHERE id IN ({7})\"'",
     "python3 -c 'q = \"DELETE FROM users WHERE \" \"id = %s\"; r = f\"DELETE FROM users WHERE {q}\"'",
