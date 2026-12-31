@@ -21,7 +21,7 @@ Entry point once any code execution exists on a Windows host (service exploit, w
 | `references/windows-persistence-user.md` · `references/windows-persistence-elevated.md` · `references/windows-persistence-rdp.md` | Re-entry, each item a `state-change`: as a plain user (Run keys, tasks, BITS, COM) · as admin/SYSTEM (services, WMI, Winlogon, IIS) · by RDP (utilman/sethc, shadowing) |
 | `references/windows-av-disablement.md` | Defender / third-party AV disablement, exclusions, Security Center, firewall, event-log clearing — loud, flag + sign-off first |
 | `references/windows-evasion.md` | AV/EDR evasion **hub**, first when a tool is blocked: identify the product, run in-memory first, decision flowchart |
-| `references/windows-evasion-loaders.md` | AMSI flags a script or an unsigned PE will not run: donut PE-to-shellcode, LOLBin proxies, AMSI/ETW bypass, ntdll unhooking, direct/indirect syscalls |
+| `references/windows-evasion-loaders.md` | AMSI flags a script or an unsigned PE will not run: donut PE-to-shellcode, LOLBin proxies (OpenSSH, `code-tunnel` and `wslc` among them), AMSI/ETW bypass, ntdll unhooking, direct/indirect syscalls |
 | `references/windows-evasion-syscalls.md` | Injection is caught, or Sysmon runs: detection-aware primitives, the events they raise, PPID/cmdline laundering |
 | `references/windows-evasion-policy.md` | AppLocker, WDAC or `ConstrainedLanguage` refuses, an ASR rule blocks, or an admin foothold allows a component downgrade: bypasses, on-disk PE hygiene + cloud detonation, gated EDR-tampering/BYOVD tier |
 | `references/windows-cleanup.md` | Close-out: remove registered artifacts exactly as recorded; log/history/timestamp tampering is `destructive`-gate only |
