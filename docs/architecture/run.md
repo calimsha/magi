@@ -100,7 +100,7 @@ A pass does its work in a fixed order. It ends pod work that was given up; reloa
 
 A beat runs every three seconds between and beside the passes. It reloads `harness.yaml`, writes the heartbeat, reads the operator's commands and cuts what they tell it to cut, so that a cancel does not wait for a long pass.
 
-A pass that changes nothing costs little: the expensive steps run only when a part of the ledger they read has changed, and every few minutes over everything. The checklists of all rows are then read in slices, a few rows at each pass, since the calls of the workers wait while a pass works; the first pass, the one before the run ends and one that comes after a long wait read them at once.
+A pass that changes nothing costs little: the expensive steps run only when a part of the ledger they read has changed, and every four minutes over everything. The checklists of all rows are then read in slices, a few rows at each pass and all within a minute, since the calls of the workers wait while a pass works; the first pass, the one before the run ends and one that comes after a long wait read them at once.
 
 ### What holds a start
 

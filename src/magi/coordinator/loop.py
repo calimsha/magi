@@ -115,8 +115,8 @@ Log = Callable[[str], None]
 # how long a stop, the window's close or the run's end leaves what is in flight before it is cut
 DRAIN_S = 300.0
 RUNNER_DOWN_PAUSE_S = 600.0   # a runner down this long, while the run can only wait for it, ends the run `paused`
-RECONCILE_S = 300.0           # how long after a pass over the whole ledger the next has read every row again, changed or not
-SLICED = 5                    # the slices of such a pass read every row within this part of `RECONCILE_S`
+RECONCILE_S = 300.0           # the passes over the whole ledger read every row again within this, changed or not
+SLICED = 5                    # the slices of such a pass come to the last row within this part of `RECONCILE_S`
 MORE_ROWS = "and {n} more rows"     # what a standstill's reasons say of the rows past their bound (`run.idle`)
 # a stage's end alone leaves a facet stalled; the rest says which facets it named and what was recorded on them
 STALLS = PS.Declared(frozenset({"handler.return"}),
@@ -178,9 +178,9 @@ class _Whole:
         return rows if gone >= span else math.ceil(rows * gone / span)
 
     def over(self) -> bool:
-        """Whether the next pass over the whole ledger begins: one that read every row itself is followed sooner, so that the
-        slices of the next come to the last row within `RECONCILE_S` seconds too."""
-        return time.monotonic() - self.ran >= RECONCILE_S * (1 if self.sliced is not None else 1 - 1 / SLICED)
+        """Whether the next pass over the whole ledger begins: in time for its slices to come within `RECONCILE_S` seconds to
+        a row added just after this one took its rows."""
+        return time.monotonic() - self.ran >= RECONCILE_S * (1 - 1 / SLICED)
 
 
 class Coordinator:

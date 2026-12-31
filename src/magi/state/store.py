@@ -58,7 +58,7 @@ from .fold import projection as PR
 from .fold import touched as touched_by
 from .fold.findings import judged_as, named_targets
 from .fold.leases import DERIVED
-from .fold.registry import NEEDS, Projected, handed
+from .fold.registry import Projected, handed
 from .frozen import FrozenDict, freeze
 from .kinds import granted as granted_kinds
 from .log import Log
@@ -741,7 +741,7 @@ def _after(st: dict, mp: dict, touched: Mapping[str, Collection[Any] | None],
     return {n: PR.keyed(st, mp, n, touched[n]) for n in names}
 
 
-def _advance(conn: sqlite3.Connection, moving: Iterable[PR.Projection], delta: PR.Delta, values: dict[str, Any]) -> None:
+def _advance(conn: sqlite3.Connection, moving: Iterable[PR.Projection], delta: PR.Delta, values: _Values) -> None:
     """Advance each projection `delta`'s event moves, in order: a table one on `conn`, in the event's transaction, a
     memory one in `values`, the write's own."""
     for p in moving:
@@ -761,11 +761,26 @@ def _on(conn: sqlite3.Connection) -> Callable[[str], Any]:
     return view
 
 
-def _batched(conn: sqlite3.Connection, values: Mapping[str, Any]) -> Callable[[str], Any]:
+class _Values(dict[str, Any]):
+    """The memory projections of one write, by name, each as the last of its events that moved it left it. One that none
+    moved yet stands as at the head the write starts from, where `start` reads it the first time it is wanted."""
+
+    def __init__(self, start: Callable[[PR.Memory], Any]) -> None:
+        super().__init__()
+        self.start = start
+
+    def __missing__(self, name: str) -> Any:
+        p = PR.PROJECTIONS[name]
+        assert isinstance(p, PR.Memory)             # a table one is asked by its view (`_batched`)
+        value = self[name] = self.start(p)
+        return value
+
+
+def _batched(conn: sqlite3.Connection, values: _Values) -> Callable[[str], Any]:
     """What a write's admission asks a projection by name: a memory one's value as the events before it in the
     write left it (`values`), else the view of a table one on `conn`."""
     view = _on(conn)
-    return lambda name: values[name] if name in values else view(name)
+    return lambda name: values[name] if isinstance(PR.PROJECTIONS[name], PR.Memory) else view(name)
 
 
 def _over(st: Mapping, mp: Mapping, views: Callable[[str], Any]) -> Callable[[str], Any]:
@@ -1371,7 +1386,7 @@ class EventStore:
             snap = self._fresh(conn, (self._ledger_id, last, gen))
             held = snap.versions
             assert held is not None                     # the cache's snapshot (`_fresh`), never a pinned read's own
-            values = self._values(snap, evs, lambda p: _kept(self._ledger_id, gen, held, p.reads))
+            values = _Values(lambda p: self._standing(p, snap, _kept(self._ledger_id, gen, held, p.reads)))
             projected = _batched(conn, values)
             if basis is not None and not basis(Head(Log(lambda: nullcontext(conn)), projected)):
                 raise Superseded("what the write was decided on no longer holds")
@@ -1437,16 +1452,11 @@ class EventStore:
                   self._file)
         return Written(deltas, positions, returned, self._cursor(head) if at is None or moved == {} else at)
 
-    def _values(self, snap: _Snap, evs: list[Any], key: Callable[[PR.Memory], tuple]) -> dict[str, Any]:
-        """Per memory projection that `evs` may move or their admission asks, its value at the head the write
-        starts from: the one the cache keeps under `key(projection)`, else built from `snap`."""
-        out: dict[str, Any] = {}
-        wanted = [*(p for ev in evs for p in PR.moving(ev.kind)),
-                  *(PR.PROJECTIONS[n] for ev in evs for n in NEEDS.get(ev.kind, ()))]
-        for p in {p.name: p for p in wanted if isinstance(p, PR.Memory)}.values():
-            value = self._cache.peek(_projected(p.name), key(p), self._file)
-            out[p.name] = PR.built(p, snap.st, snap.mp) if value is _ABSENT else value
-        return out
+    def _standing(self, p: PR.Memory, snap: _Snap, key: tuple) -> Any:
+        """Memory projection `p`'s value at the head of `snap`, to a write that holds the locks: the one the cache keeps
+        under `key`, else built."""
+        value = self._cache.peek(_projected(p.name), key, self._file)
+        return PR.built(p, snap.st, snap.mp) if value is _ABSENT else value
 
     def _admit(self, conn: sqlite3.Connection, projected: Projected, st: dict, mp: dict, ev: Any,
                loaded: set[str] | None = None, fork: _Fork | None = None, source: IN.Instances | None = None, *,
