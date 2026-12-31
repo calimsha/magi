@@ -35,6 +35,35 @@ It works where the validator reads `expected-domain` as the host and the fetcher
 
 Open-redirect chaining works because the filter inspects only the *trusted* host; CIDR/per-octet forms and the JAR unwrap rely on the fetcher resolving more permissively than the validator parses. PHP `filter_var($url, FILTER_VALIDATE_URL)` validates *shape*, not reachability.
 
+## An allowlisted host that serves files users upload
+
+**Assumption:** the fetch is safe because it goes to a trusted server. An allowlist, a fixed base URL and a valid
+certificate say which server answers; none says who wrote what it answers.
+
+**Signal:** a fetch held to the application's own host, beside a feature whose content that host serves back:
+attachment, upload, draft, avatar, shared document. You control the whole URL on that host, or only an id or a path
+segment of it (`1/../../` as the id turns "invalid id" into a `500`: the path left its endpoint).
+
+**Test** (each stored file is a fixture behind a `state-change` gate, `rules/core.md` §2):
+1. Store a small file with a random marker and read its download URL back without your cookies. What only your session
+   can read, the server's fetch may not get either: look for a tokenised or public URL.
+2. Send the fetch there, by the URL or by traversal from the id. The marker comes back, or the error turns from "not
+   found" into a parse error: your bytes were read as the server's answer.
+3. Answer in the place of the service the fetcher expects: store a copy of that endpoint's genuine reply with one
+   harmless field changed. A fetcher that adds paths of its own to a base URL needs files stored under names that make
+   the download URLs end in those paths.
+4. Where the reply names a next address (`content_url`), set it to your canary, then to another resource of your own on
+   the same host. The second fetch has its own check, or none.
+
+**Proof:** the application acts on a value that only your stored file holds, and stops when the file is gone.
+
+**Not it:** an uploaded page whose image is fetched when it is rendered (`detection-vectors.md`, PDF-generator vector);
+your own browser rendering the file; your file handed back to you as a download, read by nothing.
+
+**Siblings:** a custom domain a tenant may add joins the allowlist once it is verified, sometimes minutes later: point
+that domain's record at `127.0.0.1` afterwards and fetch by its name. What to reach from there:
+`references/schemes-escalation.md`.
+
 ## DNS rebinding — defeating validate-then-fetch
 
 Where the filter validates a hostname's *resolved IP* at request time but a separate component fetches moments later, register a domain with a very low TTL resolving to an allowed IP on the validation lookup and to an internal IP on the fetch (or chain a CNAME through both). Confirm the target's actual re-resolution window.
