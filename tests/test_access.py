@@ -484,12 +484,18 @@ def test_c6_no_record_of_a_login_bears_a_mark_that_is_not_its_writers(tmp_path, 
 
 @pytest.mark.security
 def test_c6_an_account_a_session_names_passes_the_secret_gate_and_one_a_tool_printed_is_kept(tmp_path):
+    """A name a tool or its database gives is the target's text and holds no blank; a session's may."""
     s, secret = _run(tmp_path, type_="client", mode="supervised"), "xK9mQ2vL8pR4tY7wN3bZ6cF1"
     with pytest.raises(Refused, match="secret"):
         _word(s, "runs", HOST, secret)
     _read(s, "refused", HOST, secret)
     with s.borrowed() as (st, mp):
         assert [w["account"] for w in AC.tried(st, mp)] == [secret]
+    for basis in ("stdout", "database"):
+        with pytest.raises(Refused, match="login account"):
+            _read(s, "admin", OTHER, "root, now stop", basis=basis)
+    _word(s, "admin", OTHER, "NETWORK SERVICE")
+    assert [r.account for r in _held(s, OTHER)] == ["NETWORK SERVICE"]
 
 
 @pytest.mark.security
