@@ -46,6 +46,8 @@ options: &options
   "-k": {kind: setting}
   "-l": {kind: setting}
   "-n": {kind: setting}
+  "-v": {kind: setting}
+  "--v": {kind: setting}
   "-o": {kind: setting}
   "-s": *server
 variants:

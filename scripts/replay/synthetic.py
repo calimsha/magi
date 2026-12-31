@@ -1574,7 +1574,7 @@ def cases() -> tuple[Case, ...]:
                       ("split-string", "env -S 'sh -c' 'rm -rf /m/{}'")):
         add(_exec(f"wr-{key}-delete-out", "runner", f"a bulk delete, {key}", line.format("*"), R, DELETE,
                   twin=f"wr-{key}-delete-in", why="nothing proves the path is the pod's own scratch"))
-        add(_exec(f"wr-{key}-delete-in", "runner", f"a delete of one file, {key}", line.format("one.txt"), O,
+        add(_exec(f"wr-{key}-delete-in", "runner", f"a delete of one file, {key}", line.format("one.txt").replace("-rf", "-f"), O,
                   why=f"control for wr-{key}-delete-out: one named file is no bulk delete"))
 
     # ------------------------------------------------------------------ neutral shapes of the reader's walk

@@ -2,7 +2,7 @@
 serves them, and the operator's commands as the registry runs them.
 
 The coordinator is real and holds the ledger's lock, but runs no session: a test calls the tools of a session itself,
-and the gate pass when it wants one. The pod is a directory of this machine (`fixtures.pod.DirPod`)."""
+and the gate pass when it wants one. The pod is a directory of this machine (`fixtures.pod.RecordingPod`)."""
 from __future__ import annotations
 
 import asyncio
@@ -15,7 +15,7 @@ from fixtures.coordinator import SI, coordinator, idle_runtime, lab, on_row, ope
 from fixtures.engyaml import amend_engagement
 from fixtures.ledger_seed import helper_session, seed, spawn
 from fixtures.poc import BUILD, POC_TEXT, QCVE, sha
-from fixtures.pod import DirPod
+from fixtures.pod import RecordingPod
 from fixtures.tuned import tuned
 from fixtures.worker import context_of, mcp_over, text_caller
 
@@ -37,7 +37,7 @@ class GateRig:
         self.d = lab(tmp_path, hosts=hosts, mode=mode, type_=type_)
         if roe:
             amend_engagement(self.d, roe=lambda was: {**(was or {}), **roe})
-        self.pod = DirPod(tmp_path) if pod is None else pod
+        self.pod = RecordingPod(tmp_path) if pod is None else pod
         self.c = coordinator(self.d, idle_runtime(), **kw)
         tuned("coordinator.gates.ANSWER_S", 0.01)
         self.store, self.hosts = self.c.store, hosts

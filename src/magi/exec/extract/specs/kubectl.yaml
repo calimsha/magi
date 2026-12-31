@@ -24,6 +24,8 @@ options:
   "--token": {kind: setting}
   "--user": {kind: setting}
   "--username": {kind: setting}
+  "--v": {kind: setting}
+  "-v": {kind: setting}
   "--vmodule": {kind: setting}
   "--replicas": {kind: setting}
   # given alone it previews; `none` and `false` do what the command says
@@ -61,7 +63,7 @@ examples:
     classes: [apart]
     pane: kept
     acts: {}
-  - line: "kubectl -n shop delete pvc data"
+  - line: "kubectl -v 6 -n shop delete pvc data"
     contacts: []
     acts: {destroyer: [remote]}
   - line: "kubectl -s api01:6443 delete pod web-0; kubectl scale deploy web --replicas 0; kubectl label pod web-0 a=b"
