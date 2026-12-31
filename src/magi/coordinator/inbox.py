@@ -130,14 +130,14 @@ class SessionInbox:
         """The worker of `si`'s running or stored handler session, None for none."""
         return (RW.find(self._store.state.get("handlers") or [], "scope_item", si) or {}).get("worker_id")
 
-    def _read(self, si: str, worker: str | None, *, aside: bool | None = None, beat: bool = False) -> Shown:
-        """What session `worker` on `si` reads, in one pin of the ledger. No decision is told while a hold withholds
-        them. `beat` reads the steers' records too, to find those that interrupt."""
+    def _read(self, si: str, worker: str | None, *, aside: bool | None = None, beat: bool = False, named: bool = True) -> Shown:
+        """What session `worker` on `si` reads, in one pin of the ledger; `named` is `inbox.addressed`'s. No decision is told
+        while a hold withholds them. `beat` reads the steers' records too, to find those that interrupt."""
         unrecorded = self._unrecorded.get((si, worker), set()) if worker is not None else set()
         with self._store.pinned():
             now = self._now()
             st, held = self._store.state, HD.held(self._store, now)
-            read = IB.addressed(st, self._store, si, IB.session(st, si, worker), held)
+            read = IB.addressed(st, self._store, si, IB.session(st, si, worker), held, named=named)
             again = frozenset(it.seq for it in read.items if it.seq in unrecorded)
             steers = st.get("steers") or []
             records = {e["seq"]: e for e in self._store.log.events_at(
@@ -216,7 +216,11 @@ class SessionInbox:
         """What `si`'s running session reads, the text that carries it, and the settle that records the read once sent.
         None with nothing to read, for a tool result with a command in it, and for the beat with nothing urgent."""
         worker = self._worker(si)
-        shown = self._read(si, worker, beat=beat)
+        with self._store.pinned():
+            # nothing addressed to a realm or a target interrupts: the beat reads the names of the row's host once a word does
+            shown = self._read(si, worker, beat=beat, named=not beat)
+            if beat and shown.urgent:
+                shown = self._read(si, worker, beat=True)
         ends = any(e["kind"] == "handler.end" for e in shown.urgent)
         if not (shown.read.items or shown.told) or (not shown.urgent if beat else ends):
             return None

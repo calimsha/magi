@@ -188,7 +188,7 @@ A row with no usable binding left is held too: by a `blocked` ask when every mod
 
 ## Owed records
 
-A success must leave its records behind. For everything achieved the row owes a finding, or a statement that there is none, and for every account that runs commands on the host its row owes five short facts about what the account can do. They are owed on live targets only, by the host's row and not by a lead's, whichever session gained the account. A fact answers for the account it names with its realm, so one about the host's own `admin` says nothing of a domain's.
+A success must leave its records behind. For everything achieved the row owes a finding, or a statement that there is none, and for every account that runs commands on the host its row owes five short facts about what the account can do. They are owed on live targets only, by the host's row and not by a lead's, whichever session gained the account. A fact answers for the account it names with its realm, so one about the host's own `admin` says nothing of a domain's. An account that no fact can name, because its name reads as a secret or cannot be written as one account, owes none, and the row's brief lists it, withheld where it reads as a secret.
 
 A handler cannot hand back while its row owes such records, unless the hand-back is blocked, waits for something or reports a refusal, or comes in a wrap-up turn. What is still owed then is settled in a stage of its own, and the coordinator does not close the row before it is.
 

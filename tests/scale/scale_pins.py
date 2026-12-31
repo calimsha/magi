@@ -33,7 +33,7 @@ PINS: dict[str, dict[str, tuple[int, int]]] = {
     "check_scope_plain": {"sql": (6, 6), "json": (0, 0), "paged": (0, 0), "decoded": (0, 0)},
     "check_scope_names_credential": {"sql": (17, 17), "json": (0, 0), "paged": (0, 0), "decoded": (0, 0)},
     "guard_bulk_delete": {"sql": (16, 16), "json": (0, 0), "paged": (0, 0), "decoded": (0, 0)},
-    "evidence_of_row": {"sql": (15, 15), "json": (6, 6), "paged": (0, 0), "decoded": (7, 7)},
+    "evidence_of_row": {"sql": (14, 14), "json": (4, 4), "paged": (0, 0), "decoded": (6, 6)},
     "named_rights_of_a_row": {"sql": (19, 19), "json": (8, 8), "paged": (0, 0), "decoded": (4, 4)},
     "named_uses_of_a_session": {"sql": (13, 13), "json": (20, 20), "paged": (0, 0), "decoded": (10, 10)},
 }

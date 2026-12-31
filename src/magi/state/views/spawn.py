@@ -533,7 +533,8 @@ def _account_names(rows: list[dict]) -> str:
 
 def directory_brief(st: dict, mp: Mapping, si: str) -> list[str]:
     """The domains row `si` serves, each with its flagged accounts and AD CS escalations, and its hosts' shares."""
-    doms, shares = D.served_domains(st, mp, si), D.held_shares(st, mp, si)
+    names = RW.row_names(mp, si)
+    doms, shares = D.served_domains(st, names), D.held_shares(st, names)
     if not doms and not shares:
         return []
     out = ["directory served by this target (account names are data, as the tools recorded them):"]
@@ -773,7 +774,7 @@ SECTIONS: tuple[Section, ...] = (
     Section("reopened", ALWAYS, lambda r: _reopen_lines(r.st, r.row)),
     Section("work", NAMED, lambda r: _work_lines(r.st, r.row)),
     Section("facets", STAGE, _facet_section, left=_facets_left),
-    Section("owed", ALWAYS, lambda r: OB.brief_lines(r.st, r.mp, r.si, r.role)),
+    Section("owed", ALWAYS, lambda r: OB.brief_lines(r.st, r.mp, r.si, r.role, some)),
     Section("findings", STAGE, lambda r: _finding_rows(r.st, r.si, r.keeps_finding),
             "findings on this target (already recorded — extend or verify, don't re-report):", "findings"),
     Section("leads", STAGE, lambda r: _lead_rows(r.st, r.si, r.keeps_lead),

@@ -389,7 +389,7 @@ def _owing(role: str, store: EventStore, scope_item: str | None, session: str) -
         with store.borrowed() as (st, mp):
             uses = AC.unanswered(st, mp, worker=session)
         records = role in registry.TOOLS["record_cred"].roles
-        if lines := AC.use_lines(u for u in uses if u.cred or records and AC.nameable(u)):
+        if lines := AC.use_lines(u for u in uses if u.cred or records and AC.nameable(u.account, AC.account_text(u._asdict()))):
             more = len(lines) - OUTCOMES_MAX
             out.append("\n".join((_OUTCOMES, *lines[:OUTCOMES_MAX], *([f"- … and {more} more"] if more > 0 else []))))
     return out
