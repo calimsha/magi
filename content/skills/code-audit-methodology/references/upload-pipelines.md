@@ -146,7 +146,8 @@ and whether anything validates or scans the object **after** upload before it is
   settings (`web-injection-xml`); SVG and PDF renderers that fetch URLs (SSRF, `web-injection-ssrf`);
   ImageMagick/Ghostscript delegates and coders enabled by default; image dimensions checked **before**
   decoding (pixel floods). Pillow raises `DecompressionBombError` at twice `Image.MAX_IMAGE_PIXELS` and
-  warns at the limit: read whether the warning is turned into an error.
+  warns at the limit: read whether the warning is turned into an error. LibreOffice run on uploads:
+  `skill_ref('web-injection-other', 'document-media-exiftool-office-pdf')` § A spreadsheet that loads its data source on conversion.
 - **Shell-outs** with the stored name (`convert $file`, `ffmpeg -i $name`): argument injection when the name
   begins with `-` (`web-injection-other`).
 

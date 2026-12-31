@@ -141,4 +141,4 @@ Gray-box grep targets: Java `new file`/`import`/`upload`/`getFileName`;
 C/C++ `open`/`fopen`; PHP `move_uploaded_file()`/`file_put_contents()`/
 `parse_ini_file()`/`copy()`/`include()`/`require()`.
 
-Once the upload is accepted and a server-side converter (ImageMagick, Ghostscript, ExifTool, LibreOffice, ffmpeg, LaTeX, wkhtmltopdf/Chrome/WeasyPrint) processes it: fingerprint the engine and test file read/SSRF classes → `skill_ref('web-injection-other', 'document-media-fingerprint-image')` (fingerprint first) then `document-media-exiftool-office-pdf`.
+Once the upload is accepted and a server-side converter (ImageMagick, Ghostscript, ExifTool, LibreOffice, ffmpeg, LaTeX, wkhtmltopdf/Chrome/WeasyPrint) processes it: fingerprint the engine and test file read/SSRF classes → `skill_ref('web-injection-other', 'document-media-fingerprint-image')` (fingerprint first) then `document-media-exiftool-office-pdf`. An office file converted by LibreOffice: `skill_ref('web-injection-other', 'document-media-exiftool-office-pdf')` § A spreadsheet that loads its data source on conversion.

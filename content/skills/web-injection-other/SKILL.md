@@ -29,7 +29,7 @@ Read the reference matching the sink you've found:
 | A create or update body that takes an extra field such as `role` (mass assignment, INPV-20); your text exported to CSV or Excel (formula injection) | `references/object-data-injection.md` |
 | SSTI (INPV-18) → `web-injection-ssti` · Prototype pollution (no official WSTG ID) → `web-injection-prototype-pollution` | *(own skills)* |
 | An upload, thumbnail or convert feature: engine fingerprint first, then ImageMagick, Ghostscript | `references/document-media-fingerprint-image.md` |
-| Photo metadata shown, office-to-PDF, video preview, "export to PDF": ExifTool, LibreOffice, ffmpeg, LaTeX, HTML-to-PDF | `references/document-media-exiftool-office-pdf.md` |
+| Photo metadata shown, office-to-PDF (a spreadsheet's data source that loads with links and macros off), video preview, "export to PDF": ExifTool, LibreOffice, ffmpeg, LaTeX, HTML-to-PDF | `references/document-media-exiftool-office-pdf.md` |
 | `%x` in input printing memory (format string, INPV-13), time that grows with input length (ReDoS), a payload stored now that fires elsewhere (INPV-14) | `references/dos-misc.md` |
 
 ## Structured inputs that validate

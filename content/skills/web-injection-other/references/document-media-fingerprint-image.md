@@ -16,6 +16,8 @@ Do not fire engine payloads blind. Establish which engine runs, then take only t
 | Timing | Image with huge declared dimensions, or a page with a slow remote subresource | Latency scaling with the remote delay = renderer fetching subresources (PDF generator) |
 | OOB | SVG/HTML/playlist referencing your canary URL: `<image href="http://CANARY/a.png"/>`, `<img src=//CANARY/a>` | Interaction + User-Agent identifies the fetcher (`Qt`/`wkhtmltopdf`, `HeadlessChrome`, `WeasyPrint`, `Lavf/…` for ffmpeg, `ImageMagick`/curl via delegate) |
 
+`LibreOffice` named, `.ods` accepted: `references/document-media-exiftool-office-pdf.md` § A spreadsheet that loads its data source on conversion.
+
 Negative control for every probe: the same file with the canary host replaced by an unresolvable name, to confirm interactions come from your payload and not an AV scanner or CDN prefetcher (a scanner fetching the upload, from a separate IP/UA, is a different component).
 
 ## 2. ImageMagick / GraphicsMagick
