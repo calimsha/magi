@@ -22,7 +22,6 @@ from .directory import OBJECT_KINDS, PKI_KINDS, held_shares, served_domains
 from .findings import entry_points, findings, linked
 from .fold import projection as PR
 from .fold.registry import TOUCHES
-from .queries import map_host
 from .tracks import hostkey
 
 Key = tuple[str | int | None, ...]
@@ -31,24 +30,23 @@ Evidence = frozenset[Key]
 
 @dataclass(frozen=True, slots=True)
 class _Target:
-    """A target by its coverage row, its host and the names it goes by (`rows.names_of`)."""
+    """A target by its coverage row, its host, the names it goes by (`rows.names_of`), its map hosts and those they add to
+    its names (`rows.row_names`)."""
     si: str
     host: str
     names: frozenset[str]
+    hosts: list[dict]
+    called: set[str]
 
     @classmethod
-    def of(cls, si: str) -> _Target:
-        return cls(si, hostkey(si), RW.names_of(si))
+    def of(cls, mp: Mapping, si: str) -> _Target:
+        hosts = RW.hosts_of(mp, si)
+        return cls(si, hostkey(si), RW.names_of(si), hosts, RW.names_with(si, hosts))
 
 
 def _hosts(st: dict, mp: Mapping, t: _Target | None) -> Iterator[Key]:
     """The ports and facts of every map host, or of the target's own."""
-    if t is None:
-        rows = RW.hosts(mp)
-    else:
-        own = map_host(mp, t.si)
-        rows = [own] if own else []
-    for h in rows:
+    for h in RW.hosts(mp) if t is None else t.hosts[:1]:
         yield from (("hosts", h["host"], "port", p["port"], p["proto"]) for p in h.get("ports") or [])
         yield from (("hosts", h["host"], "fact", FT.key(f["what"]), f["value"]) for f in h.get("facts") or [])
 
@@ -127,7 +125,7 @@ def _facets(st: dict, mp: Mapping, t: _Target | None) -> Iterator[Key]:
 def _directory(st: dict, mp: Mapping, t: _Target | None) -> Iterator[Key]:
     """Each attribute of a directory domain and of its objects, and each membership; for a target, those of the domains
     it serves."""
-    for d in (st.get("directory") or []) if t is None else served_domains(st, mp, t.si):
+    for d in (st.get("directory") or []) if t is None else served_domains(st, t.called):
         dom = d["domain"]
         yield from (("directory", dom, k, d[k]) for k in ("netbios", "sid") if k in d)
         if "counts" in d:
@@ -141,7 +139,7 @@ def _directory(st: dict, mp: Mapping, t: _Target | None) -> Iterator[Key]:
 
 def _shares(st: dict, mp: Mapping, t: _Target | None) -> Iterator[Key]:
     """Each share, and what each identity could do on it."""
-    for r in (st.get("shares") or []) if t is None else held_shares(st, mp, t.si):
+    for r in (st.get("shares") or []) if t is None else held_shares(st, t.called):
         for s in r["shares"]:
             name = s["name"].lower()
             yield ("shares", r["host"], name)
@@ -175,7 +173,7 @@ def evidence(st: dict, mp: Mapping, si: str | None = None, sections: AbstractSet
     """The evidence of target `si`, or of the whole ledger, in all sections or in those named. A snapshot holds neither
     the inventory nor the findings' instances nor the rights: `EventStore.evidence` is the read that loads them into
     `st`."""
-    t = None if si is None else _Target.of(si)
+    t = None if si is None else _Target.of(mp, si)
     keys: set[Key] = set()
     for name, rows in _SECTIONS.items():
         if sections is None or name in sections:

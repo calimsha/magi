@@ -11,7 +11,6 @@ from collections.abc import Callable, Collection, Iterable, Mapping
 from magi.addresses import hostname, in_domain
 
 from . import facts as FT
-from . import rows as RW
 from .models import canonical_sid, directory_domain
 
 # The well-known privileged groups: the AdminSDHolder protected groups, Group Policy Creator Owners and DnsAdmins, by
@@ -97,16 +96,14 @@ def domains_of(st: Mapping, names: Collection[str], hosts: Iterable[Mapping]) ->
     return sorted(tied)
 
 
-def served_domains(st: dict, mp: Mapping, si: str) -> list[dict]:
-    """The directory rows row `si` serves: one of its names (`rows.row_names`) is the domain's or one of the hosts that
-    served it."""
-    names = RW.row_names(mp, si)
-    return [d for d in st.get("directory") or [] if names & {hostname(d["domain"]), *map(hostname, d["hosts"])}]
+def served_domains(st: dict, names: Collection[str]) -> list[dict]:
+    """The directory rows that the row with `names` (`rows.row_names`) serves: one of them is the domain's or one of the
+    hosts that served it."""
+    return [d for d in st.get("directory") or [] if not {hostname(d["domain"]), *map(hostname, d["hosts"])}.isdisjoint(names)]
 
 
-def held_shares(st: dict, mp: Mapping, si: str) -> list[dict]:
-    """The share rows of the hosts row `si` goes by (`rows.row_names`)."""
-    names = RW.row_names(mp, si)
+def held_shares(st: dict, names: Collection[str]) -> list[dict]:
+    """The share rows of the hosts that `names`, a row's (`rows.row_names`), name."""
     return [r for r in st.get("shares") or [] if hostname(r["host"]) in names]
 
 
