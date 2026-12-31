@@ -535,13 +535,32 @@ export interface ChainModel extends IntelBase {
   hosts: ServerPage<FindingHost> | null // the hosts with a finding, while there is no link to draw
 }
 
+/** What stands for an account at a place, or by one credential. */
+export interface Right {
+  host: string
+  service: string // the one it stands on alone, '' where it stands on the host
+  right: string
+  claimed: boolean // a session says more than a tool showed
+  shown: string // the right a tool showed, '' for none
+  refused: { service: string; last: string } | null // the login that put it in doubt; `last` '' where its time is not known
+}
+
+/** What a page adds to a right: that a session claims it, beside what a tool showed, and that a refusal puts it in doubt. */
+export const rightMarks = (r: Right): string[] => [
+  ...(r.claimed ? [`${word('right-mark', 'claimed')}${r.shown ? `; a tool showed: ${word('login-answer', r.shown)}` : ''}`] : []),
+  ...(r.refused ? [`${word('right-mark', 'doubt')}: refused, ${r.refused.service}${r.refused.last ? ` ${stamp(r.refused.last).slice(5, 16)}` : ''}`] : []),
+]
+
+export const rightWords = (r: Right): string =>
+  [`${word('login-answer', r.right)}: ${r.host}${r.service ? ` ${r.service} alone` : ''}`, ...rightMarks(r)].join(', ')
+
 export interface Cred {
   id: string
   cred: string // its reference, or that it is withheld
   type: string
   username?: string | null
   found_on: string
-  valid_on: string[]
+  holds: { total: number; rights: Right[] } // the rights that stand by it, the first of them
   suspected_on: string[]
   status: string // whether its use is approved
   used_by?: string[] | null
@@ -571,7 +590,9 @@ export interface AccountLine {
   name: string
   services: string[]
   answers: Record<string, number>
-  was: Record<string, number> // a right the host once gave and its newest answer does not
+  was: Record<string, number> // a right the host once gave that no longer stands
+  claimed: number // its rights of which a session says more than a tool showed
+  doubt: number // those a refusal puts in doubt
   untried: number // the target hosts it was not tried on
   last: string // its newest login, '' where only a tool's database shows one
 }
@@ -594,8 +615,9 @@ export interface AccessModel extends IntelBase {
   access: AccessPage
 }
 
-/** An account on one host over one service, or a host it was not tried on, which lacks the optional fields. */
-export interface AccessTry {
+/** A right of an account, its login on one host over one service, or a host it was not tried on, each with its own of the
+ * optional fields. */
+export interface AccessTry extends Partial<Omit<Right, 'host' | 'service'>> {
   id: string
   host: string
   names: string[]
@@ -607,7 +629,7 @@ export interface AccessTry {
   last?: string
 }
 
-/** An account whole, its tries grouped by answer and the hosts it was not tried on last. */
+/** An account whole: its rights, its tries grouped by answer and the hosts it was not tried on last. */
 export interface AccountRead extends AccountLine, Grouped<AccessTry> {
   creds: string[] // references
 }

@@ -10,7 +10,7 @@ from fixtures.accounts import CredRig
 from fixtures.engyaml import edit_doc, new_engagement, set_scope
 from fixtures.fake_docker import FakeDocker
 from fixtures.frozen import frozen_cfg
-from fixtures.ledger_seed import each_line, journal_of, seed
+from fixtures.ledger_seed import as_worker, each_line, journal_of, on_a_line, seed
 from fixtures.lifecycle import lifecycle
 from fixtures.trufflehog import script_line, trufflehog_line
 from fixtures.web import (
@@ -380,7 +380,7 @@ def test_credentials_are_drawn_as_references_with_their_account_never_a_secret(t
     assert [(n["label"], n["sub"]) for n in creds] == [("ref:adm-hash", "corp/admin · hash")]
     assert all(n["label"].startswith(("evidence/", "loot/", "ref:")) for n in creds)
     words = {(e["from"], e["to"], e["label"]) for e in graph["edges"] if "cred:ref:adm-hash" in (e["from"], e["to"])}
-    assert {("host:10.0.0.5", "cred:ref:adm-hash", "found on"), ("cred:ref:adm-hash", "host:10.0.0.9", "valid on"),
+    assert {("host:10.0.0.5", "cred:ref:adm-hash", "found on"), ("cred:ref:adm-hash", "host:10.0.0.9", "opened, session says"),
             ("cred:ref:adm-hash", "host:10.0.0.20", "suspected on")} <= words
 
 
@@ -737,20 +737,23 @@ def test_the_access_page_gives_each_account_its_hosts_by_answer_and_those_it_was
         got = c.get(f"{ENG}/frags/account", params={"id": line["id"], **q}).json()["account"]
         return {g["key"]: {r["host"]: r for r in g["rows"]} for g in got["groups"]}
     whole = page()
-    assert lines(whole).keys() == {"admin corp.lab\\svc", "opened deploy", "refused corp.lab\\bob", "refused root"}
+    assert lines(whole).keys() == {"admin corp.lab\\svc", f"opened deploy on {APP}", "refused corp.lab\\bob", f"refused root on {DC}",
+                                   f"refused root on {FS}"}
     svc = lines(whole)["admin corp.lab\\svc"]
-    assert (svc["answers"], svc["was"], svc["untried"]) == ({"opened": 1, "refused": 1, "unseen": 2}, {"admin": 1}, 0)
-    assert [(r["realm"], r["accounts"], r["opened"]) for r in whole["realms"]] == [(".", 2, 1), ("corp.lab", 2, 1)]
+    assert (svc["answers"], svc["was"], svc["untried"]) == ({"opened": 1, "refused": 1, "unseen": 2}, {}, 0)
+    assert (svc["claimed"], svc["doubt"]) == (0, 1)
+    assert [(r["realm"], r["accounts"], r["opened"]) for r in whole["realms"]] == [(".", 3, 1), ("corp.lab", 2, 1)]
     held = account("corp.lab\\svc")
-    assert {k: list(at) for k, at in held.items()} == {"opened": [DC], "refused": [FS], "unseen": [FS, APP]}
-    assert (held["refused"][FS]["was"], held["refused"][FS]["names"]) == ("admin", ["fs02.corp.lab"])
+    assert {k: list(at) for k, at in held.items()} == {"held": [FS], "opened": [DC], "refused": [FS], "unseen": [FS, APP]}
+    assert (held["held"][FS]["right"], held["held"][FS]["refused"]["service"]) == ("admin", "smb")      # no recorded credential opened DC
+    assert (held["refused"][FS]["was"], held["refused"][FS]["names"]) == ("", ["fs02.corp.lab"])
     assert account("corp.lab\\svc", service="smb")["untried"].keys() == {APP}
-    deploy = account("deploy")
-    assert (deploy["opened"][APP]["count"], deploy["opened"][APP]["last"], lines(whole)["opened deploy"]["last"]) == (0, "", "")
-    assert deploy["untried"].keys() == {DC, FS}
-    assert lines(page(realm=".")).keys() == {"opened deploy", "refused root"}
+    deploy = account(f"deploy on {APP}")
+    assert (deploy["opened"][APP]["count"], deploy["opened"][APP]["last"], lines(whole)[f"opened deploy on {APP}"]["last"]) == (0, "", "")
+    assert "untried" not in deploy                                                     # it is no account of another host
+    assert lines(page(realm=".")).keys() == {f"opened deploy on {APP}", f"refused root on {DC}", f"refused root on {FS}"}
     assert lines(page(answer="admin")).keys() == {"admin corp.lab\\svc"}              # what a refusal since has not undone
-    assert lines(page(q="fs02")).keys() == {"admin corp.lab\\svc", "refused root"}
+    assert lines(page(q="fs02")).keys() == {"admin corp.lab\\svc", f"refused root on {FS}"}
 
 
 def test_the_access_page_shows_a_login_once_by_whatever_names_and_a_range_as_no_host(tmp_path):
@@ -766,10 +769,58 @@ def test_the_access_page_shows_a_login_once_by_whatever_names_and_a_range_as_no_
         s.apply({"kind": "cred.use", "cred": "loot/svc.txt", "scope_item": DC, "worker": "w1", "target": "10.0.0.0/24"})
     page = c.get(f"{ENG}/tabs/intel", params={"sub": "access", "q": FS}).json()["access"]
     line = page["groups"][0]["rows"][0]
-    assert (page["hosts"], line["answers"], line["was"], line["untried"]) == (1, {"refused": 1}, {"admin": 1}, 1)
+    assert (page["hosts"], line["answers"], line["was"], line["untried"]) == (1, {"refused": 1}, {}, 1)
     got = c.get(f"{ENG}/frags/account", params={"id": line["id"]}).json()["account"]["groups"]
     assert {g["key"]: [(r["host"], r.get("count")) for r in g["rows"]] for g in got} == {
-        "refused": [("fs02.corp.lab", 2)], "unseen": [("10.0.0.0/24", 1)], "untried": [(DC, None)]}
+        "held": [("fs02.corp.lab", None)], "refused": [("fs02.corp.lab", 2)], "unseen": [("10.0.0.0/24", 1)], "untried": [(DC, None)]}
+
+
+def test_one_ledger_shows_each_right_once_with_its_place_a_doubt_and_a_claim_in_the_lenses_the_brief_and_the_access_page(tmp_path):
+    """A shell that only a session claims, a login a refusal put in doubt, an application's administrator and a token of its
+    API; and the ranking puts the hosts that hold a right first."""
+    c, _root, d = seeded_client(tmp_path, browser=True)
+    none, shop, claim, doubt = "10.0.0.4", "shop.example", "runs, session says (a tool showed opened)", "opened, in doubt: refused at 10.0.0.7 smb, read "
+    with EventStore(d) as s:
+        for value in (none, FS, APP, shop):
+            s.apply({"kind": "scope.add", "section": "in", "entry_kind": "host", "value": value, "source": "operator"})
+        seed(s, none, FS, APP, shop)
+        for ref, user in (("loot/id_rsa", "deploy"), ("loot/svc.txt", "CORP\\svc"), ("ref:alice", "alice"), ("ref:ci-token", None)):
+            s.apply({"kind": "cred.set", "cred": ref, "type": "password", "found_on": DC, **({"username": user} if user else {})})
+        mine = next(h["worker_id"] for h in s.state["handlers"] if h["scope_item"] == DC)
+
+        def told(basis: str, answer: str, host: str, *accounts: str, **fields) -> None:
+            ev = {"kind": "login.seen", "basis": basis, "answers": {answer: {host: [*accounts]}}, **fields}
+            as_worker(s, ev, mine) if basis == "word" else s.apply(ev)
+        told("stdout", "opened", FS, "deploy", realm=FS, service="ssh", cred="loot/id_rsa")
+        told("word", "runs", FS, service="ssh", cred="loot/id_rsa")
+        for answer in ("opened", "refused"):
+            told("stdout", answer, APP, "svc", realm="corp", service="smb", cred="loot/svc.txt")
+        told("word", "admin", shop, service="443/tcp", place="service", cred="ref:alice")
+        told("word", "opened", shop, service="api", place="service", cred="ref:ci-token")
+        lens, planner, order = viewed(s, "access"), viewed(s, "planner-chain"), viewed(s, "next")
+        briefs = {si: viewed(s, "spawn-brief", si) for si in (FS, APP, shop)}
+        s.apply({"kind": "cred.set", "cred": "ref:spare", "type": "password", "found_on": DC})
+        assert on_a_line(viewed(s, "brief"), "CREDS 5", "unproven=1") and on_a_line(viewed(s, "debrief"), "proven_on_a_host=4 unproven=1")
+    alone = [f"{shop} 443/tcp alone: admin, session says", f"{shop} api alone: opened, session says"]
+    for right, host in ((f"{FS}: {claim}", FS), (f"{APP}: {doubt}", APP), *((x, shop) for x in alone)):
+        assert lens.count(f"holds {right}") == 1 and briefs[host].count(f"holds here {right}") == 1, right
+    tries = planner.split("-- recorded login tries", 1)[1].split("\n--", 1)[0]
+    assert on_a_line(tries, f"loot/svc.txt, user corp\\svc on {APP} smb: refused", f"; holds {doubt}")
+    assert on_a_line(tries, f"loot/id_rsa, user deploy on {FS} ssh: runs", f"; holds {claim}")
+    assert on_a_line(tries, f"ref:alice, user alice on {shop} 443/tcp alone: admin", "; holds admin, session says")
+    assert "service not recorded" not in tries
+    ranked = [x.split("]") for x in order.splitlines() if x[:1].isdigit()]
+    assert [(why.split("[")[1].strip(), rest.split()[0]) for why, rest in ranked] == [
+        ("first/held", FS), ("first/held", APP), ("first/held", shop), ("first/cold", none)]
+    page = c.get(f"{ENG}/tabs/intel", params={"sub": "access"}).json()["access"]
+    ids = [r["id"] for g in page["groups"] for r in g["rows"]]
+    got = [r for i in ids for g in c.get(f"{ENG}/frags/account", params={"id": i}).json()["account"]["groups"] if g["key"] == "held" for r in g["rows"]]
+    assert sorted((r["host"], r["service"], r["right"], r["shown"], r["claimed"], bool(r["refused"])) for r in got) == [
+        (FS, "", "runs", "opened", True, False), (APP, "", "opened", "opened", False, True),
+        (shop, "443/tcp", "admin", "", True, False), (shop, "api", "opened", "", True, False)]
+    creds = {x["cred"]: x["holds"] for x in c.get(f"{ENG}/tabs/intel", params={"sub": "creds"}).json()["creds"]}
+    assert {ref: [r["right"] for r in x["rights"]] for ref, x in creds.items()} == {"ref:spare": [],
+        "loot/id_rsa": ["runs"], "loot/svc.txt": ["opened"], "ref:alice": ["admin"], "ref:ci-token": ["opened"]}
 
 
 @pytest.mark.security

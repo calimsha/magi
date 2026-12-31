@@ -17,6 +17,7 @@ from magi.exec import service as S
 from magi.exec.service import CallStopped
 from magi.redaction import looks_like_secret, redact_secret_text
 from magi.state import Refused
+from magi.state import access as AC
 from magi.state import inventory as IV
 from magi.state import models as M
 from magi.state import pipeline_runs as RN
@@ -127,14 +128,18 @@ def journal(ctx, text: str, *, category: M.JournalCategory = "session") -> None:
 
 
 def _evidence(st, events: list[dict[str, Any]]) -> tuple[frozenset[str], Mapping[str, list[str]], PG.Evidence | None]:
-    """The sections the events can add evidence to, the inventory and map rows they name, and the evidence held there
-    before they apply. Only those rows are read: an event changes no other, and a wide scope holds tens of thousands."""
+    """The sections the events can add evidence to, the inventory and map rows and the hosts of logins they name, and the
+    evidence held there before they apply. Only those rows are read: an event changes no other, and a wide scope holds
+    tens of thousands."""
     sections = frozenset(s for e in events for s in PG.sections_of(e["kind"]))
     keys = {IV.SECTION: [k[0] for e in events if e["kind"] == "inventory.upsert"
                          and (k := IV.keyed(str(e.get("asset") or "")))],
             "hosts": [str(e["host"]) for e in events if e["kind"] == "map.upsert_host" and e.get("host")],
             "components": [str(e["component"]) for e in events
-                           if e["kind"] == "map.upsert_component" and e.get("component")]}
+                           if e["kind"] == "map.upsert_component" and e.get("component")],
+            AC.ACCESS: [h for e in events for h in (
+                (h for hosts in e["answers"].values() for h in hosts) if e["kind"] == "login.seen"
+                else (w for t in e.get("valid_on") or () for w in str(t).split()[:1]) if e["kind"] == "cred.set" else ())]}
     return sections, keys, st.evidence(sections=sections, keys=keys) if sections else None
 
 

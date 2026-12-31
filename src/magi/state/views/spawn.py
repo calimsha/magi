@@ -60,6 +60,7 @@ from .common import (
     identity,
     live_grants,
     removal_words,
+    some,
 )
 from .directory import domain_summary, shares_summary
 from .lease import lease_brief
@@ -373,7 +374,7 @@ def _kept_live_rows(st: dict, si: str) -> list[str]:
     return kept_live_lines(st, repo) if repo else []
 
 
-def _cred_services(c: dict, keys: frozenset[str]) -> str:
+def _cred_services(c: dict, keys: set[str]) -> str:
     """The services the credential is recorded for on the row's own names (`keys`)."""
     svcs = sorted({s for k, services in (c.get("services") or {}).items() if AC.host_key(k) in keys for s in services})
     return f" for {','.join(svcs)}" if svcs else ""
@@ -388,29 +389,36 @@ def _cred_row(st: dict, c: dict, where: str, answers: str = "") -> str:
         approval, used, (f", use: {c['use']}" if c.get("use") else "") + answers)
 
 
-def _cred_where(c: dict, keys: frozenset[str]) -> str:
-    if not keys.isdisjoint(map(AC.host_key, c.get("valid_on") or ())):
-        return "CONFIRMED" + _cred_services(c, keys)
+def _cred_where(c: dict, keys: set[str], held: Sequence[AC.Right], elsewhere: Sequence[AC.Right]) -> str:
+    """What credential `c` is to the row: the rights that stand by it there, else that it may work or was tried, or where it
+    gives one `elsewhere`."""
+    if held:
+        return "holds here " + "; ".join(map(AC.right_text, held))
     if not keys.isdisjoint(map(AC.host_key, c.get("suspected_on") or ())):
-        return "suspected" + _cred_services(c, keys)
-    valid = ",".join(c.get("valid_on") or ())
-    return f"confirmed on {valid}, not confirmed on this target" if valid else "tried here"
+        return "may work here" + _cred_services(c, keys)
+    return f"works on {some([*dict.fromkeys(r.host for r in elsewhere)])}, not seen here" if elsewhere else "tried here"
 
 
 def _cred_rows(st: dict, mp: Mapping, si: str) -> list[str]:
-    """The credentials a session on the row is told of (`access.credentials`), each with its recorded answers here."""
-    keys = frozenset(RW.names_with(si, RW.hosts_of(mp, si)))
-    answers: dict[str, list[str]] = {}
+    """The rights here that no recorded credential gives, then the credentials a session on the row is told of
+    (`access.credentials`), each with what it holds here and its recorded answers."""
+    keys = RW.names_with(si, RW.hosts_of(mp, si))
+    ways, answers = AC.tried(st, mp, si), dict[str, list[str]]()
     current = {c["cred"]: (account, AC.domain_of(st, realm)) for c in st["cred_approvals"] for account, realm in (AC.account_of(c),)}
-    for row in AC.tried(st, mp, si):
+    for w in ways:
         # an answer names its account only where that is not the credential's current one
-        different = current.get(row["cred"]) != (row["account"], "" if row["realm"] == row["host"] else row["realm"])
-        prefix = f"{AC.account_label(row)}: " if different else ""
-        answers.setdefault(row["cred"], []).append(
-            f"{prefix}{row['service'] or 'service not recorded'} {row['answer']} (last {row['last_ts'] or 'time not recorded'})")
-    return [_cred_row(st, c, _cred_where(c, keys),
-                      ", answers here: " + "; ".join(answers[c["cred"]]) if c["cred"] in answers else "")
-            for c in AC.credentials(st, mp, si)]
+        different = current.get(w["cred"]) != (w["account"], "" if w["realm"] == w["host"] else w["realm"])
+        prefix = f"{AC.account_label(w)}: " if different else ""
+        answers.setdefault(w["cred"], []).append(
+            f"{prefix}{AC.service_label(w['service'])} {w['answer']} (last {w['last_ts'] or 'time not recorded'})")
+    held, told = AC.by_cred(ways), AC.credentials(st, mp, si)
+    away = {c["cred"] for c in told} - answers.keys()
+    elsewhere = AC.by_cred(AC.tried(st, mp, cred=away)) if away else {}
+    return [*(f"  - no recorded credential: {AC.account_label(r._asdict())} holds here {AC.right_text(r)}"
+              for r in AC.rights(w for w in ways if not w["cred"])),
+            *(_cred_row(st, c, _cred_where(c, keys, held.get(c["cred"], ()), elsewhere.get(c["cred"], ())),
+                        ", answers here: " + "; ".join(answers[c["cred"]]) if c["cred"] in answers else "")
+              for c in told)]
 
 
 def _lockout_rows(r: RowBrief) -> list[str]:

@@ -67,6 +67,14 @@ def phase_line(st: dict) -> str:
     return f"PHASE working: goals unmet {unmet}" if unmet else "PHASE working: no goal in force"
 
 
+NAMES_SHOWN = 12         # what one list in a line names, then "(+N more)"
+
+
+def some(texts: Sequence[str]) -> str:
+    more = len(texts) - NAMES_SHOWN
+    return ", ".join(texts[:NAMES_SHOWN]) + (f" (+{more} more)" if more > 0 else "")
+
+
 def tally_line(values: Iterable[object]) -> str:
     """`value=count` for each distinct value, in value order."""
     return " ".join(f"{k}={v}" for k, v in counts(values).items())

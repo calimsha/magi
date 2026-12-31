@@ -184,7 +184,7 @@ def test_spawn_brief_shows_latest_facts_findings_cleanup_listeners_and_gates_bou
     assert "record_cleanup" in {r.name for r in RECORDS}
     assert on_a_line(b, "4444", "reverse shell") and "5555" not in b
     assert on_a_line(b, "state-change", "write marker")
-    assert "evidence/ftp.txt" in b and "CONFIRMED" in b
+    assert on_a_line(b, "evidence/ftp.txt", "holds here 10.0.0.5: opened, session says")
     for i in range(BRIEF_LIMITS["findings"] + 2):
         s.apply({"kind": "finding.add", "id": f"G{i}", "title": "t", "severity": "low", "artifact": "g.md", "scope_item": "10.0.0.5"})
     b = viewed(s, "spawn-brief", "10.0.0.5")
@@ -197,12 +197,13 @@ def test_a_members_brief_names_accounts_opened_elsewhere_in_its_realm_and_the_an
              "facts": ["domain=corp.local"]})
     s.apply({"kind": "map.upsert_host", "host": "10.0.0.6", "facts": ["domain=corp.local"]})
     s.apply({"kind": "map.upsert_host", "host": "10.0.0.7", "facts": ["domain=other.local"]})
+    s.apply({"kind": "directory.upsert", "domain": "corp.local", "hosts": ["10.0.0.6"]})
     s.apply({"kind": "cred.set", "cred": "loot/svc.txt", "username": "CORP\\svc", "type": "password",
              "found_on": "10.0.0.6", "valid_on": ["10.0.0.6"]})
     s.apply({"kind": "cred.set", "cred": "loot/local.txt", "username": "root", "type": "password",
              "found_on": "10.0.0.6", "valid_on": ["10.0.0.6"]})
     b = viewed(s, "spawn-brief", "10.0.0.5")
-    assert on_a_line(b, "loot/svc.txt", "confirmed on 10.0.0.6")
+    assert on_a_line(b, "loot/svc.txt", "works on 10.0.0.6, not seen here")
     assert "loot/local.txt" not in b and "loot/svc.txt" not in viewed(s, "spawn-brief", "10.0.0.7")
     s.apply({"kind": "cred.use", "cred": "loot/svc.txt", "scope_item": "10.0.0.6",
              "worker": "worker:w1", "target": "web.corp.local"})
@@ -223,8 +224,8 @@ def test_access_lines_keep_realms_and_a_mixed_case_hosts_confirmation(tmp_path):
                  "username": f"{realm}\\svc", "found_on": "dc01.corp.local",
                  "valid_on": ["DC01.CORP.LOCAL"], "services": {"DC01.CORP.LOCAL": ["ssh"]}})
     brief = viewed(s, "spawn-brief", "dc01.corp.local")
-    assert on_a_line(brief, "loot/old.txt", "CONFIRMED for ssh")
-    assert "confirmed on" not in brief
+    assert on_a_line(brief, "loot/old.txt", "holds here dc01.corp.local: opened, session says", "ssh opened")
+    assert "works on" not in brief
     chain = viewed(s, "planner-chain")
     assert on_a_line(chain, "old\\svc", "loot/old.txt")
     assert on_a_line(chain, "new\\svc", "loot/new.txt")
@@ -256,12 +257,12 @@ def test_the_credential_summary_reads_the_accounts_once_for_all_its_credentials(
             return super().__iter__()
 
     n = 300
-    st = {"cred_approvals": [{"cred": f"c{i}", "valid_on": ["h1"] if i % 3 else []} for i in range(n)],
+    st = {"cred_approvals": [{"cred": f"c{i}"} for i in range(n)],
           "accounts": Walked({"cred": f"c{i}", "status": "approved" if i % 2 else "denied"} for i in range(n - 100))}
     Walked.walks = 0
-    line = _cred_summary(st)
+    line = _cred_summary(st, {})
     assert Walked.walks == 1
-    assert line == f"CREDS {n}: approved=100 pending=100 denied=100 unproven=100"
+    assert line == f"CREDS {n}: approved=100 pending=100 denied=100 unproven=300"
 
 
 def test_the_brief_and_the_debrief_number_each_deliverable_review_as_its_documents_round(tmp_path):

@@ -13,7 +13,7 @@ from __future__ import annotations
 import re
 from collections import Counter
 from collections.abc import Collection, Mapping
-from functools import partial
+from functools import cached_property, partial
 
 from magi.state import access as AC
 from magi.state import chain_links as CL
@@ -135,6 +135,7 @@ class _Ledger:
     """The ledger's hosts, credentials and findings by name, and the graph's nodes made on first use."""
 
     def __init__(self, state: dict, mp: Mapping) -> None:
+        self._read = state, mp
         self.hosts: dict[str, dict] = {}
         self.by_hostname: dict[str, str] = {}
         for h in RW.hosts(mp):
@@ -149,6 +150,11 @@ class _Ledger:
         self.nodes: dict[str, dict] = {}
         self.links: list[dict] = []
         self.seen_links: set[tuple] = set()
+
+    @cached_property
+    def rights(self) -> dict[str, list[AC.Right]]:
+        """What stands by each credential."""
+        return AC.by_cred(AC.tried(*self._read))
 
     def node(self, nid: str, kind: str, label: str, sub: str = "", cls: str = "") -> dict:
         n = self.nodes.get(nid)
@@ -373,7 +379,7 @@ def _path_edges(g: _Ledger, links: list[dict]) -> _Edges:
 
 
 def _credential_edges(g: _Ledger, edges: _Edges) -> None:
-    """Where each credential on the path was found and where it works."""
+    """Where each credential on the path was found, the rights that stand by it, and where it may work."""
     for ref, c in g.creds.items():
         nid = "cred:" + g.cred_names[ref].id
         if nid not in g.nodes:
@@ -383,12 +389,14 @@ def _credential_edges(g: _Ledger, edges: _Edges) -> None:
             _edge(edges, g.node("entry:" + found, "entry", found)["id"], nid, "found on")
         elif found:
             _edge(edges, g.host_node(found)["id"], nid, "found on")
-        for v in c.get("valid_on") or []:
-            if v.strip():
-                _edge(edges, nid, g.host_node(v)["id"], "valid on")
+        works = set[str]()
+        for r in g.rights.get(ref, ()):
+            works.add(at := g.host_node(r.host)["id"])
+            says = AC.RIGHTS[r.strength] + (f" at {AC.service_label(r.service)}" if r.place == AC.SERVICE else "")
+            _edge(edges, nid, at, says + ", session says" * r.claimed + ", in doubt" * r.doubt)
         for v in c.get("suspected_on") or []:
-            if v.strip():
-                _edge(edges, nid, g.host_node(v)["id"], "suspected on", dashed=True)
+            if v.strip() and (at := g.host_node(v)["id"]) not in works:
+                _edge(edges, nid, at, "suspected on", dashed=True)
 
 
 def _fold_findings(g: _Ledger, edges: _Edges, by_host: dict[str, list[dict]], shown: list[str],

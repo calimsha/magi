@@ -120,7 +120,7 @@ def _wakes_update(conn: sqlite3.Connection, d: PR.Delta) -> None:
     was = conn.execute("SELECT marked FROM p_wakes_opened WHERE scope_item = ?",
                        (ev.scope_item,)).fetchone() if ev.kind == W.MEMORY else None
     cred = conn.execute("SELECT working FROM p_wakes_cred WHERE cred = ?",
-                        (ev.cred,)).fetchone() if ev.kind == "cred.set" else None
+                        (ev.cred,)).fetchone() if ev.kind in ("cred.set", "login.seen") else None
     # `asks` reads the gates as the write found them: the decision's fold has changed them by now
     shown, cause = W.woken(e, named=lambda: cred is not None, working=lambda: bool(cred and cred[0]),
                            asks=lambda: any(GT.session_question(g) for g in d.before.get(db.GATES, {}).values()),
@@ -133,6 +133,8 @@ def _wakes_update(conn: sqlite3.Connection, d: PR.Delta) -> None:
     if ev.kind == "cred.set":
         conn.execute("INSERT INTO p_wakes_cred VALUES (?, ?) ON CONFLICT(cred) DO UPDATE SET working = "
                      "working OR excluded.working", (ev.cred, bool(ev.valid_on)))
+    elif ev.kind == "login.seen" and W.gives(e):
+        conn.execute("UPDATE p_wakes_cred SET working = 1 WHERE cred = ?", (ev.cred,))
     if shown:
         conn.execute("INSERT INTO p_wakes VALUES (?, ?, ?, ?)", (d.seq, cause, ev.kind == "gate.open", ev.kind == W.IDLE))
 

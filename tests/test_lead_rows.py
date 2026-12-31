@@ -487,7 +487,7 @@ def test_two_scope_rows_of_one_host_run_together_up_to_the_hosts_ceiling(tmp_pat
     spawn(s, first)
     spawn(s, second)
     refused_spawn(s, lead, match="host at max_handlers_per_host=2")
-    assert not [x for x in rank(s.state)[0] if x["scope_item"] == lead]
+    assert not [x for x in rank(s.state, {})[0] if x["scope_item"] == lead]
     ret(s, second)
     spawn(s, lead)
     assert s.verify()

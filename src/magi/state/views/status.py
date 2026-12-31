@@ -14,6 +14,7 @@ from typing import Any, get_args
 
 from magi.clock import seconds_since
 
+from .. import access as AC
 from .. import dead_ends as DE
 from .. import facets as FC
 from .. import gates as GT
@@ -149,13 +150,13 @@ def _dead_end_summary(st: dict) -> str:
         len(de), " ".join(f"{s}={by[s]}" for s in lists), sum(1 for d in de if d.get("generalizes")))
 
 
-def _cred_summary(st: dict) -> str:
+def _cred_summary(st: dict, mp: Mapping | None) -> str:
     cr = st["cred_approvals"]
-    seen = LS.statuses(st)
+    seen, proven = LS.statuses(st), {ref for r in AC.held(st, {} if mp is None else mp) for ref in r.creds}
     by = Counter(seen[x["cred"]] for x in cr)
     approved, pending, denied = (by[s] for s in ("approved", "pending", "denied"))
     return "CREDS %d: approved=%d pending=%d denied=%d unproven=%d" % (
-        len(cr), approved, pending, denied, sum(1 for x in cr if not x.get("valid_on")))
+        len(cr), approved, pending, denied, sum(x["cred"] not in proven for x in cr))
 
 
 def await_line(x: dict, planner: bool) -> str:
@@ -307,18 +308,18 @@ def brief(st: dict, *, planner: bool = False, inventory: Digest | None, mp: Mapp
         *_inventory_summary(st, inventory),
         *_finding_summary(st, planner),
         _dead_end_summary(st),
-        _cred_summary(st),
+        _cred_summary(st, mp),
         *_gate_summary(st, planner),
         *_cleanup_summary(st, planner),
         *_listener_summary(st, planner),
     ])
 
 
-def fmt_next(st: dict, mp: Mapping, places: Sequence[FC.FacetPlace],
+def fmt_next(st: dict, mp: Mapping, rights: Sequence[AC.Right], places: Sequence[FC.FacetPlace],
              stage: Callable[[Mapping[str, Any]], str] = SG.words, *, now: datetime | None = None) -> str:
     """The allocation order, each candidate with the stage saved for its next session as `stage` words it, and its age
-    at `now` when given. `places` is the `order.facets` of the kind of work."""
-    cands, skipped = rank(st, places=places)
+    at `now` when given. `rights` are those the run holds, `places` is the `order.facets` of the kind of work."""
+    cands, skipped = rank(st, AC.by_name(st, mp, rights), places=places)
     out = []
     for i, c in enumerate(cands, 1):
         cr = ", ".join(f"{x['cred']}({x.get('username') or '-'},{x.get('status')})" for x in c["creds"][:3]) or "-"
@@ -339,7 +340,7 @@ def fmt_next(st: dict, mp: Mapping, places: Sequence[FC.FacetPlace],
 def rehydrate(st: dict, mp: Mapping, notes: Sequence[NoteLine] = (), *, inventory: Digest | None,
               places: Sequence[FC.FacetPlace], now: datetime | None = None) -> str:
     parts = [*brief(st, inventory=inventory, mp=mp).split("\n"), "", "-- next --",
-             *fmt_next(st, mp, places, now=now).split("\n"), *notes_lines(notes)]
+             *fmt_next(st, mp, AC.held(st, mp), places, now=now).split("\n"), *notes_lines(notes)]
     gen = [d for d in st["dead_ends"] if d.get("generalizes")]
     if gen:
         parts += ["", "-- generalizing dead ends (a standing one blocks everywhere) --"]

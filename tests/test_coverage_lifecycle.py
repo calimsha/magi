@@ -119,7 +119,7 @@ def test_rank_skips_done_rows_puts_a_resume_and_a_revisit_first_and_sinks_a_bloc
         if idle:
             st["handlers"] = [{"scope_item": SI, "status": "idle", "last_summary": "",
                                "live_helpers": 0, "objective": "o", "stop_condition": "s"}]
-        cands, skipped = rank(st)
+        cands, skipped = rank(st, {})
         order = ["10.9.9.1", SI, "10.9.9.2"]
         if done(r):
             order = ["10.9.9.1", "10.9.9.2"]

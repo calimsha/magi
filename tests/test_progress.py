@@ -27,6 +27,7 @@ from fixtures.worker import (
 )
 
 from magi.mcp.budget import ToolBudget
+from magi.mcp.recording import recorded
 from magi.mcp.registry import TOOLS
 from magi.mcp.worker import build_worker_mcp
 from magi.state import EventStore
@@ -124,6 +125,30 @@ def test_the_budget_and_the_coordinators_target_evidence_decide_every_recording_
         assert not text.startswith(("REFUSED", "ERROR")), (tool, args, text)
         got = (marked(), PG.gained(target, st.evidence("h1")), PG.gained(ledger, st.evidence()))
         assert got == (expected,) * 3, (tool, args)
+
+
+def test_a_right_the_target_did_not_show_is_progress_once_whoever_shows_it_and_a_weaker_one_or_another_way_to_it_is_none(tmp_path):
+    """What the lines of a login tool give, as the harness records them for the session's job, and a session's word."""
+    ctx = worker_ctx(tmp_path, "handler")
+    st, mine = ctx.store, {"cred": "loot/api.key"}
+    st.apply({"kind": "cred.set", **mine, "type": "api-key", "found_on": "h1"})
+    st.apply({"kind": "cred.set", "cred": "loot/old.key", "type": "api-key", "username": "ops", "found_on": "h1"})
+    st.apply({"kind": "map.upsert_host", "host": "h1", "hostnames": ["api.h1.test"]})
+
+    def login(answer: str, **fields: Any) -> tuple[bool, bool, bool]:
+        host, names = fields.pop("host", "h1"), fields.pop("names", [])
+        marked, target, ledger = watch_progress(ctx), st.evidence("h1"), st.evidence()
+        recorded(ctx, st, [{"kind": "login.seen", "service": "ssh", "answers": {answer: {host: names}}, **mine, **fields}])
+        return marked(), PG.gained(target, st.evidence("h1")), PG.gained(ledger, st.evidence())
+    new, old = (True,) * 3, (False,) * 3
+    assert login("refused", names=["ops"]) == old
+    assert login("opened", names=["ops"]) == new and login("opened", names=["ops"]) == old
+    assert login("opened", names=["ops"], cred="loot/old.key", host="api.h1.test") == old      # the same right by another way
+    assert login("runs", names=["ops"]) == new and login("opened", names=["ops"]) == old
+    assert login("opened", basis="word", place="service", service="443/tcp") == new             # the key's own, at a service
+    assert login("opened", basis="word", place="service", service="8443/tcp") == new
+    assert login("opened", names=["ops"], cred="") == old                                      # no recorded credential: no right
+    assert login("opened", names=["ops"], host="h2") == (True, False, True)
 
 
 def test_a_record_on_another_host_is_the_sessions_progress_and_not_its_targets(tmp_path):

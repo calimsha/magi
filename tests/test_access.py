@@ -41,26 +41,6 @@ def _use_of(s, cred, target, worker="w1"):
     s.apply({"kind": "cred.use", "cred": cred, "scope_item": HOST, "worker": worker, "target": target})
 
 
-def test_aliases_remove_a_tried_host_but_not_its_other_service_from_untried(tmp_path):
-    s = _world(tmp_path)
-    s.apply({"kind": "map.upsert_host", "host": OTHER, "hostnames": ["fs02.meridian.lab"]})
-    s.apply({"kind": "cred.set", "cred": REF, "type": "password", "found_on": HOST,
-             "username": "MERIDIAN\\svc", "valid_on": [HOST],
-             "services": {"fs02.meridian.lab": ["ssh"]}})
-    _use(s, "fs02.meridian.lab")
-    with s.borrowed() as (st, mp):
-        c = st["cred_approvals"][0]
-        assert len(AC.tried(st, mp, OTHER)) == 1
-        assert AC.not_tried(st, mp, c, [HOST, OTHER]) == []
-        assert AC.not_tried(st, mp, c, [OTHER], "ssh") == [OTHER]
-    s.apply({"kind": "cred.set", "cred": REF, "valid_on": [OTHER], "services": {OTHER: ["ssh"]}})
-    with s.borrowed() as (st, mp):
-        c = st["cred_approvals"][0]
-        assert AC.not_tried(st, mp, c, ["fs02.meridian.lab"], "ssh") == []
-        assert AC.not_tried(st, mp, c, [OTHER], "winrm") == [OTHER]
-    holds(s)
-
-
 def test_a_realm_rename_does_not_transfer_a_historical_confirmation(tmp_path):
     s = _world(tmp_path)
     s.apply({"kind": "cred.set", "cred": REF, "type": "password", "found_on": HOST,
@@ -83,9 +63,10 @@ def test_the_access_lens_says_what_was_lost_what_has_no_time_and_where_an_accoun
     s.apply({"kind": "login.seen", "job": "j2", "realm": "corp.lab", "service": "smb", "answers": {"refused": {HOST: ["svc", "bob"]}}})
     s.apply({"kind": "login.seen", "basis": "database", "realm": OTHER, "service": "ssh", "answers": {"opened": {OTHER: ["root"]}}})
     text = viewed(s, "access").splitlines()
-    assert text[text.index("  corp.lab\\svc"):][1:3] == [
-        f"    refused: {HOST} smb, was admin (2026-11-01 12:01)", f"    not tried: {OTHER}"]
-    assert text[text.index("  root"):][1:3] == [f"    opened: {OTHER} ssh (no time)", f"    not tried: {HOST}"]
+    assert text[text.index("  corp.lab\\svc"):][1:4] == [
+        f"    holds {HOST}: admin, in doubt: refused at {HOST} smb, read 2026-11-01 12:01",
+        f"    refused: {HOST} smb (2026-11-01 12:01)", f"    not tried: {OTHER}"]
+    assert text[text.index(f"  root on {OTHER}"):][1:3] == [f"    opened: {OTHER} ssh (no time)", "-- refused: 1 --"]
     assert text[text.index("  corp.lab\\bob"):][1:] == [f"    refused: {HOST} smb (2026-11-01 12:01)"]
 
 
@@ -248,6 +229,10 @@ def _judged(s, told: list[Told], hosts: dict[str, str], domains: dict[str, str])
         assert got() == want
         for si in (HOST, OTHER):
             assert got(si) == {k: v for k, v in want.items() if k[2] == si}
+        by_name = AC.by_name(st, mp, AC.held(st, mp))               # the ranking's question, every row at once
+        for si in (HOST, OTHER, "10.0.0.0/24", "corp.test", "b.corp.test"):
+            told_of = {ref for n in AC.own_names(si) for ref in by_name.get(n, ())}
+            assert told_of == {ref for r in AC.held(st, mp, si) for ref in r.creds}
 
 
 @pytest.mark.parametrize("seed_", range(12))
@@ -329,8 +314,6 @@ def test_a_use_keeps_the_account_its_credential_named_then_and_stands_as_a_try_u
             return {(w["account"], w["host"], w["answer"], w["count"]) for w in AC.tried(st, mp)}
     uses = {("svc", HOST, "unseen", 2), ("svc", "", "unseen", 2), ("svc", "10.0.0.0/24", "unseen", 1)}
     assert shown() == {*uses, ("renamed", "fs02.meridian.lab", "unseen", 1)}
-    with s.borrowed() as (st, mp):
-        assert AC.not_tried(st, mp, st["cred_approvals"][0], [HOST, OTHER]) == [OTHER]       # a range is no try of each host
     s.apply({"kind": "map.upsert_host", "host": OTHER, "hostnames": ["fs02.meridian.lab"]})
     assert shown() == {*uses, ("renamed", OTHER, "unseen", 1)}
     assert [x[0] for x in _owed(s, where=OTHER)] == [REF] and _owed(s, worker="w2") == [(REF, HOST)]
@@ -341,6 +324,24 @@ def test_a_use_keeps_the_account_its_credential_named_then_and_stands_as_a_try_u
     s.close()
     with EventStore(tmp_path, readonly=True) as s:
         assert shown() == before and s.verify()
+
+
+def test_a_credential_a_right_stands_by_is_untried_only_where_no_name_of_the_host_was_tried_or_suspected(tmp_path):
+    s = _run(tmp_path, (REF, "svc"), suspected_on=["shop.example"])
+
+    def part(head: str) -> str:
+        return viewed(s, "planner-chain").split(f"-- {head}", 1)[1].split("\n--", 1)[0]
+
+    def reuse() -> list[str]:
+        return [line.strip() for line in part("untried credential reuse").splitlines()[1:]]
+    s.apply({"kind": "map.upsert_host", "host": OTHER, "hostnames": ["fs02.meridian.lab"]})
+    _use(s, "fs02.meridian.lab")
+    assert reuse() == ["none"] and REF in part("unused credentials")        # nothing says that it works anywhere
+    seed(s, "10.0.0.7")
+    _read(s, "opened", HOST, "svc", cred=REF, realm=HOST)
+    assert reuse() == [f"{REF} (svc) works on {HOST} -> untried: 10.0.0.0/24, 10.0.0.7"] and REF not in part("unused credentials")
+    _word(s, "refused", HOST, cred=REF, service="smb")
+    assert reuse() == ["none"] and REF in part("unused credentials")
 
 
 def test_a_shell_a_tool_showed_settles_its_use_and_a_refusal_after_it_leaves_the_use_and_the_right_until_the_session_says(tmp_path):
@@ -355,13 +356,14 @@ def test_a_shell_a_tool_showed_settles_its_use_and_a_refusal_after_it_leaves_the
     assert _held(s, HOST, least=AC.ADMINISTERS) == _held(s, OTHER) == []
     _use_of(s, KEY, "web01.test")
     _read(s, "refused", HOST, "deploy", job="j2", **{**ssh, "realm": HOST})
-    assert _held(s, HOST) == [right._replace(doubt=True)] and _owed(s) == [(KEY, "web01.test")]
+    (doubted,) = _held(s, HOST)
+    assert doubted.doubt and doubted._replace(refusal=None) == right and _owed(s) == [(KEY, "web01.test")]
     _word(s, "unseen", cred=KEY, service="ssh")
     assert _held(s, HOST)[0].doubt and _owed(s) == []                       # it answers the use and leaves the doubt
     _word(s, "refused", cred=KEY, service="ssh")
     assert _held(s, HOST) == []
     _read(s, "opened", HOST, "deploy", **{**ssh, "realm": HOST})            # less than it once was, and all it is now
-    assert _held(s, HOST) == [right._replace(strength=AC.LOGS_IN)]
+    assert _held(s, HOST) == [right._replace(strength=AC.LOGS_IN, shown=AC.LOGS_IN)]
     assert "opened" in viewed(s, "access") and "was admin" not in viewed(s, "access")
     holds(s)
 

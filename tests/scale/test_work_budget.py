@@ -93,6 +93,7 @@ SPECS = [
     named(SP.ranking_cold, ONCE), named(SP.waiting, {**ONCE, **LOG}),
     named(SP.lens("planner-chain"), {**ONCE, **LOG}), named(SP.checkpoint_lens, {**ONCE, **LOG}),
     Spec(SP.rights_of_a_row, FLAT, LOG, named=True), Spec(SP.uses_of_a_session, FLAT, LOG, named=True), named(SP.rights_of_every_row, LOG),
+    named(SP.ranking_after_logins, LOG), named(SP.planner_lens_after_logins, LOG),
     # no LOG ceiling: these two read where scope.in named each host from the log, one event a host
     named(SP.recon, ONCE), named(SP.inventory_document, ONCE),
 ]

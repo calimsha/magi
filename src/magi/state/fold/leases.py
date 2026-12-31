@@ -164,7 +164,7 @@ class Access:
         return self._rows("p_access", AC.COLUMNS, "last_seq DESC, host, service, account, realm, cred, place",
                           host=hosts, cred=cred, realm=realms)
 
-    def uses(self, hosts: Collection[str] | None = None, cred: str | None = None, worker: str | None = None) -> list[dict[str, Any]]:
+    def uses(self, hosts: Collection[str] | None = None, cred: Collection[str] | str | None = None, worker: str | None = None) -> list[dict[str, Any]]:
         """The uses (`access.USE`), oldest first, only those of `hosts`, `cred` and session `worker` when given."""
         return self._rows("p_access_uses", AC.USE, "seq, host, account", host=hosts, cred=cred, worker=worker)
 

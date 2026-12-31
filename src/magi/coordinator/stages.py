@@ -44,6 +44,7 @@ from magi.runtime.ending import (
 from magi.runtime.request import HandlerPart, Resume, SessionRequest
 from magi.runtime.worker_run import new_worker_id
 from magi.skills import topics as LT
+from magi.state import access as AC
 from magi.state import changes as CH
 from magi.state import db
 from magi.state import dead_ends as DE
@@ -70,6 +71,7 @@ from magi.state.cve import POC_DIR
 from magi.state.fold.coverage import carry_refusal, close_hold, close_verdict
 from magi.state.fold.findings import root_cause
 from magi.state.fold.handlers import SESSIONS, aside_kind, keeps_state, starts_spent
+from magi.state.fold.leases import DERIVED
 from magi.state.models import (
     HELPER_ROLES,
     MEMORY_LIST_MAX,
@@ -1496,26 +1498,36 @@ def running_starts(c: Coordinator) -> dict[str, dict[str, str]]:
     return out
 
 
-# `allocation.rank` reads no observation section, so a pass that only added observations keeps its ranking
-RANKING = PS.Declared(frozenset({*db.SECTIONS, db.GATES, *db.SCALARS}) - db.OBSERVED)
+# a pass that only added observations keeps its ranking
+RANKING = PS.Declared(frozenset({*db.SECTIONS, db.GATES, *db.SCALARS, AC.ACCESS, DERIVED}) - db.OBSERVED,
+                      aside={db.HOSTS: "a name a host gains after a login on it orders its row at the next record that is no observation"})
 
 
 class Ranking:
-    """The ranking of the state the coordinator read last, `kept` per `queue` flag while nothing in `RANKING` moves.
-    `places` is the `order.facets` of the run's kind of work."""
+    """The ranking of the state the coordinator read last, `kept` per `queue` flag while nothing in `RANKING` moves. It keeps
+    the rights it reads apart, until one of `access.MOVED_BY` did. `places` is the `order.facets` of the run's kind of
+    work."""
 
     def __init__(self, places: Sequence[FC.FacetPlace]) -> None:
         self.places = places
         self.read: PS.Read | None = None
+        self.held: dict[str, dict[str, None]] = {}
+        self.held_at: CH.Cursor | None = None
         self.kept: dict[bool, tuple[list[dict], list[tuple[str, str]]]] = {}
+
+    def moved(self, read: PS.Read, _moved: CH.Changes) -> None:
+        self.kept.clear()
+        if read.store.changes(self.held_at).touches(AC.MOVED_BY):
+            self.held = AC.by_name(read.st, read.mp, AC.held(read.st, read.mp))
+        self.held_at = read.at
 
     def of(self, st: dict, *, queue: bool = True) -> tuple[list[dict], list[tuple[str, str]]]:
         """The ranking of `st`, kept only when `st` is the state read last. The result is shared, so the caller must not
         change it."""
         if self.read is None or st is not self.read.st:
-            return rank(st, queue=queue, places=self.places)
+            return rank(st, self.held, queue=queue, places=self.places)
         if (kept := self.kept.get(queue)) is None:
-            kept = self.kept[queue] = rank(st, queue=queue, leases=self.read.ix, places=self.places)
+            kept = self.kept[queue] = rank(st, self.held, queue=queue, leases=self.read.ix, places=self.places)
         return kept
 
 
@@ -1523,7 +1535,7 @@ def leased_state(c: Coordinator) -> tuple[dict, LS.Index]:
     """The ledger state and its lease index at one head, since an index answers for its own head's state alone. The
     coordinator's `Ranking` follows this read."""
     with c.steps.reading() as read:
-        c.steps.run(RANKING, lambda _read, _moved: c.ranking.kept.clear())
+        c.steps.run(RANKING, c.ranking.moved)
         c.ranking.read = read
     return read.st, read.ix
 
@@ -1562,7 +1574,7 @@ def _choices(c: Coordinator, st: dict, ix: LS.Index) -> Iterator[tuple[str, Call
         # the planner's queue lapses after so many spawns: the rows not tried yet are ranked again without it
         if room and st["control"]["spawns_used"] - first["control"]["spawns_used"] >= room:
             room = 0
-            cands, i = [y for y in rank(first, queue=False, leases=first_ix, places=c.ranking.places)[0]
+            cands, i = [y for y in rank(first, c.ranking.held, queue=False, leases=first_ix, places=c.ranking.places)[0]
                         if y["scope_item"] not in tried], 0
     with c.store.borrowed() as (st, mp):
         now, order = read_of(c, st, mp), c.work.order

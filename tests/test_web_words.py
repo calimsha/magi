@@ -96,6 +96,7 @@ VOCABULARIES: dict[str, Iterable[str]] = {
     "login-answer": get_args(M.LoginAnswer),
     "login-standing": by_account.ANSWERS,
     "login-was": filter(None, access.RIGHTS),
+    "right-mark": ("claimed", "doubt"),
     "cleanup-status": get_args(M.CleanupRowStatus),
     "cleanup-kind": get_args(M.CleanupKind),
     "cleanup-owner": get_args(M.CleanupOwner),

@@ -49,6 +49,7 @@ const groups = computed<LineGroup[]>(() =>
       chips: [
         ...Object.entries(a.answers).map(([k, n]) => ({ text: `${word('login-answer', k)} ${n}`, tone: ANSWER_TONE[k] ?? 'muted' })),
         ...Object.entries(a.was).map(([k, n]) => ({ text: `${word('login-was', k)} ${n}`, tone: 'muted' as const })),
+        ...(['claimed', 'doubt'] as const).filter((k) => a[k]).map((k) => ({ text: `${word('right-mark', k)} ${a[k]}`, tone: 'warn' as const })),
       ],
       end: a.last ? stamp(a.last).slice(5, 16) : 'no time',
       mono: true,
@@ -60,7 +61,7 @@ const sentence = computed(() => {
   if (!x) return ''
   if (!x.of) return 'No login is recorded.'
   const admin = x.tally.admin ?? 0
-  const got = admin + (x.tally.opened ?? 0)
+  const got = admin + (x.tally.runs ?? 0) + (x.tally.opened ?? 0)
   return `${plural(x.of, 'account')} tried on ${plural(x.hosts, 'host')}: ${got} got in${admin ? `, ${admin} as administrator` : ''}.`
 })
 const realmName = (r: string) => (r === '.' ? 'Local accounts' : r)

@@ -121,7 +121,7 @@ A repository's stages can also wait for toolchains ([`roles.md`](roles.md#tool-r
 
 ## Progress
 
-Progress means that the ledger holds something about the target it did not hold before, such as a port, a fact, a component, a finding, a dead end, a credential, an answered facet or an attempt that got somewhere. Repeating what is known, a failed try and a note are not progress. The coordinator compares what the ledger held for the row when a session opened with what it holds when the session ends.
+Progress means that the ledger holds something about the target it did not hold before, such as a port, a fact, a component, a finding, a dead end, a credential, a [right](ledger.md#credentials-and-accounts), an answered facet or an attempt that got somewhere. Repeating what is known, a failed try and a note are not progress. A stronger right of the same account at the same place is new, and another credential that gives a right the ledger holds is not. The coordinator compares what the ledger held for the row when a session opened with what it holds when the session ends.
 
 Three counts follow from it, and any progress sets all but the third back to zero at once:
 

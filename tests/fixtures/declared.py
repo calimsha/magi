@@ -102,12 +102,15 @@ class _St(dict):
         return dict(self.items()).values()
 
 
+_PARTS = {"access": ("access",), "derived": ("cred_derived",), "counts": ("hosts", "components")}       # else by the name
+
+
 class _Tables:
     def __init__(self, tables: Any, note: Callable[[str], None]) -> None:
         self._tables, self._note = tables, note
 
     def __getattr__(self, name: str) -> Any:
-        for part in ("hosts", "components") if name == "counts" else ("components",) if "component" in name else ("hosts",):
+        for part in _PARTS.get(name) or (("components",) if "component" in name else ("hosts",)):
             self._note(part)
         return getattr(self._tables, name)
 
@@ -157,7 +160,7 @@ class _Store:
         return self._store.projected(name)
 
     def __getattr__(self, name: str) -> Any:
-        if name in ("pinned", "head", "dir"):
+        if name in ("pinned", "head", "dir", "changes"):        # the feed names parts and tells none of what they hold
             return getattr(self._store, name)
         raise AssertionError(f"a declared step reads store.{name}, which no part of the change feed names")
 

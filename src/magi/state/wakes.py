@@ -6,8 +6,8 @@ The causes of a wake, none of them by a record of the planner's own:
 - `host`: the record that created a row;
 - `stall`: a gate that holds a row, a row's stalled facets, or a "does not apply" while its step waits for a ruling;
 - `idle`: the run's standstill, only while the planner directs;
-- `access`: an achieved attempt, a credential's first record as working, the accept of a finding's own draft, a hop
-  that opens an unmet goal on another target than its session's (`goals.open_targets`);
+- `access`: an achieved attempt, a credential's first record as working or first login that gave it a right, the accept
+  of a finding's own draft, a hop that opens an unmet goal on another target than its session's (`goals.open_targets`);
 - `question`: a handler's question about its row;
 - `gate`: any other gate that is left to the operator, once a gate pass has judged it.
 
@@ -31,6 +31,7 @@ from magi.clock import seconds_since
 from magi.config.schema import planner_session
 from magi.redaction import looks_like_secret
 
+from . import access as AC
 from . import db
 from . import facets as FC
 from . import gates as GT
@@ -58,6 +59,7 @@ DIGEST_MAX = 12_000         # characters
 VALUE_MAX = 300             # characters of one field's value in a line
 GOAL_ON = "goal open on"    # the field of a hop's line that lists `goals.open_targets`
 TARGETS_SHOWN = 20          # the targets it names, the rest counted
+GAVE = "got in"             # the field of a login's line that lists the hosts of each right it gave
 MORE = "({n} later record(s) follow with your next turn)"
 QUIET: frozenset[WakeCause] = frozenset({"gate", "access"})
 LOUD: frozenset[WakeCause] = frozenset(get_args(WakeCause)) - QUIET
@@ -95,6 +97,7 @@ SHOWN: Mapping[str, _Shown] = MappingProxyType({
     "attempt": _Shown("attempt", "scope_item", ("facet", "outcome", "access", "goal", "cve", "finding")),
     "chainlink": _Shown("hop", None, ("to", "finding", "reaches", GOAL_ON), cut=TARGETS_SHOWN * 60),
     "cred.set": _Shown("cred", None, ("type", "found_on", "valid_on")),
+    "login.seen": _Shown("login", None, (GAVE,)),
     "coverage.seed": _Shown("host", None, ("items",)),
     "coverage.decompose": _Shown("host", "scope_item", ("hosts",)),
     "coverage.set": _Shown("host", "scope_item", ("note",)),
@@ -115,7 +118,7 @@ MADE = ("coverage.seed", "coverage.decompose", "coverage.set")     # the records
 MEMORY = "target.memory"    # its `rescout` marks that the row waits for its scout
 LOGGED = tuple(dict.fromkeys((*KINDS, *GT.EVENTS, PICTURE)))       # the kinds `logged` reads, which move WAKES
 WAKES = "wakes"             # the name of the projection
-WAKES_VERSION = 11          # its rows' version: bumped with any change of `woken`, of a kind's cause or of `rows_made`
+WAKES_VERSION = 12          # its rows' version: bumped with any change of `woken`, of a kind's cause or of `rows_made`
 # the kinds of which every record that is not the planner's wakes with one cause
 _CAUSE: Mapping[str, WakeCause] = MappingProxyType({
     "coverage.scouted": "map", "coverage.seed": "host", "coverage.decompose": "host",
@@ -206,13 +209,21 @@ def _value(name: str, v: object, cut: int) -> str:
     return (" ".join(v.split()) if isinstance(v, str) else json.dumps(v, ensure_ascii=False))[:cut]
 
 
+def _gave(e: Mapping) -> str:
+    """The rights login record `e` gave, each with its hosts and what it stands on, and whether a session says so."""
+    given = "; ".join(f"{answer} on {_value(GOAL_ON, [*hosts], VALUE_MAX)}" for answer, hosts in e["answers"].items() if AC.right(answer))
+    service = AC.service_label(e.get("service", ""))
+    return (given + (f", {service} alone" if e.get("place") == AC.SERVICE else f" over {service}")
+            + (", a session says" if e.get("basis") == AC.WORD else ""))
+
+
 def _line(e: Mapping, st: Mapping, mp: Mapping) -> str:
     """Event `e`'s line; a finding's review shows the finding, and a hop the targets it opens a goal on, as the snapshot
     has them."""
     w = SHOWN[e["kind"]]
     src = next((f for f in findings(dict(st)) if f["id"] == e["id"]), e) if e["kind"] == "finding.review" else (
-        {**e, GOAL_ON: GL.open_targets(st, mp, e)} if e["kind"] == "chainlink" else e)
-    subject = "".join(shown_cred(src)) if e["kind"] == "cred.set" else str(src.get(w.subject) or "") if w.subject else ""
+        {**e, GOAL_ON: GL.open_targets(st, mp, e)} if e["kind"] == "chainlink" else {**e, GAVE: _gave(e)} if e["kind"] == "login.seen" else e)
+    subject = "".join(shown_cred(src)) if e["kind"] in ("cred.set", "login.seen") else str(src.get(w.subject) or "") if w.subject else ""
     shown = [n if src[n] is True else f"{n} {_value(n, src[n], w.cut)}" for n in w.fields
              if src.get(n) not in (None, "", [], {}, False)]
     return one_line(": ".join(x for x in (subject, "; ".join(shown)) if x))
@@ -225,6 +236,11 @@ def idle_wakes(cfg: Mapping[str, Any]) -> bool:
 
 
 _UNREAD: tuple[bool, WakeCause | None] = (False, None)
+
+
+def gives(e: Mapping[str, Any]) -> bool:
+    """Whether `login.seen` record `e` tells of a login that gave a credential a right."""
+    return bool(e.get("cred")) and any(map(AC.right, e["answers"]))
 
 
 def woken(e: Mapping[str, Any], *, named: Callable[[], bool], working: Callable[[], bool],
@@ -257,6 +273,8 @@ def woken(e: Mapping[str, Any], *, named: Callable[[], bool], working: Callable[
         case "cred.set":
             works = bool(e.get("valid_on")) and not working()
             return (True, "access") if works else (not named(), None)
+        case "login.seen":
+            return (True, "access") if gives(e) and named() and not working() else _UNREAD
         case "finding.review":          # the finding's own draft: no confirmation, no instance (`F-001.2`)
             return ((True, "access") if e.get("verdict") == "accept" and not e.get("confirms")
                     and "." not in str(e.get("id")) else _UNREAD)
@@ -532,6 +550,8 @@ def logged(events: Iterable[dict]) -> Logged:
                 records[e["seq"]] = Woken(e["seq"], cause, kind == "gate.open", kind == IDLE)
             if kind == "cred.set":
                 creds[e["cred"]] = creds.get(e["cred"], False) or bool(e.get("valid_on"))
+            elif kind == "login.seen" and gives(e) and e["cred"] in creds:
+                creds[e["cred"]] = True
             if kind == MEMORY:
                 if shown:
                     openings[e["scope_item"]] = (e["seq"], e["ts"], kind)
