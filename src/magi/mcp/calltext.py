@@ -17,7 +17,7 @@ from magi.exec.extract.walk import Line, walk
 from magi.exec.scope import Assessment, ScopeCheck, assess
 from magi.exec.service import ExecService
 
-from . import credguard, deleteguard, lockoutguard
+from . import credguard, deleteguard, lockoutguard, once
 from .accountguard import Reach
 from .pocguard import WORKSPACE
 
@@ -137,6 +137,12 @@ class CallText:
         line = walk(*opened) if away and opened is not None and taken is None else None
         to = names(found(line, Reader.EXEC, line.before, KNOWN_TLDS).contacts) if line is not None else ()
         return tuple(a if a.where != "here" else a._replace(where="remote" if away else None, to=to) for a in self._did)
+
+    @cached_property
+    def razed(self) -> list[once.Placed]:
+        """What it destroys in the pod outside the pod's scratch files, where exec hands it to the pod's shell."""
+        here = not self.shell.typed and any(a.kind == "destroyer" and a.where == "here" for a in self._did)
+        return deleteguard.razed(self) if here else []
 
     @cached_property
     def bulk(self) -> list[deleteguard.Bulk]:

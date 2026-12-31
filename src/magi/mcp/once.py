@@ -128,10 +128,12 @@ def _spelled(text: CallText) -> str:
 
 
 def placed(text: CallText, kinds: Collection[Class]) -> list[Placed]:
-    """What `text` does at a target, of the classes `kinds`, with what the here-docs do that it runs. Each names the line it stands
-    in, unless it spells all of it already."""
-    did = [(held, a) for held in _texts(text) for a in held.acts if a.kind in kinds]
-    if not did:
+    """What `text` does at a target, of the classes `kinds`, with what the here-docs do that it runs, and what it destroys in the
+    pod. Each names the line it stands in, unless it spells all of it already."""
+    texts = list(_texts(text))
+    did = [(held, a) for held in texts for a in held.acts if a.kind in kinds]
+    razed = [p for held in texts for p in held.razed] if "destroyer" in kinds else []
+    if not did and not razed:
         return []
     start, traced, line = text.start, functools.cache(_holds), _spelled(text) if text.by is None else ""
     known = [f"run from {start}" if isinstance(start, str) and start not in ("", WORKSPACE) else "", *brought(text)]
@@ -143,7 +145,7 @@ def placed(text: CallText, kinds: Collection[Class]) -> list[Placed]:
                                                      "a machine that nothing tells, the pod or another")
         out.append(Placed(a, say(said, masked), machine, ", ".join(filter(None, (f"through {carrier}" if by else carrier, *known)))))
     return [p if not line or line == f"`{p.what}`" or line in p.via else
-            p._replace(via=", ".join(filter(None, (p.via, f"in the line {line}")))) for p in out]
+            p._replace(via=", ".join(filter(None, (p.via, f"in the line {line}")))) for p in (*out, *razed)]
 
 
 class Words(NamedTuple):

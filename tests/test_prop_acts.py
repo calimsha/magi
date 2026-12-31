@@ -50,6 +50,11 @@ LINES: dict[str, tuple[tuple[str, str | None] | None, str | None]] = {
     "kubectl delete ns prod --dry-run=client": (None, None),
     f"{SQL}\"-- don't keep\n/* clean up */ DROP TABLE users\"": (DESTROY, "destructive"),
     f"find /tmp -exec sh -c 'rm -rf /tmp/x' \\; -exec ssh root@{SI} 'rm -rf /tmp/x' \\;": (DESTROY, "destructive"),
+    # of the pod, what lies outside /workspace and /tmp is not the worker's own alone: another machine's share, the tools
+    "rm -rf /mnt/share/app": (DESTROY, "destructive"),
+    "cd /opt && rm -rf venv": (DESTROY, "destructive"),
+    "rm -rf \"$OLD\"": (DESTROY, "destructive"),
+    "python3 - <<'E'\nimport subprocess\nsubprocess.run(['rm', '-rf', '/mnt/share/app'])\nE": (DESTROY, "destructive"),
     f"ssh root@{SI} 'rm /var/www/html/index.php'": (None, "destructive"),
     f"{SQL}'DELETE FROM users WHERE id=4'": (None, "destructive"),
     f"curl -X DELETE https://{SI}/api/users/4": (None, "destructive"),
@@ -72,6 +77,7 @@ LINES: dict[str, tuple[tuple[str, str | None] | None, str | None]] = {
     f"nmap -p 502 {SI}": (None, None),
     f"ssh root@{SI} 'systemctl status nginx' > /workspace/nginx.txt": (None, None),
     "rm -rf /workspace/x; service nginx stop; sqlite3 a.db 'DROP TABLE users'": (None, None),       # the pod is the worker's own
+    "cd /workspace/app && rm -rf node_modules /tmp/build; mkfs.ext4 /workspace/disk.img": (None, None),
     SEARCH: (None, None),
 }
 SAYS = {step: f"Take no {step} step." for step in get_args(Refusable)}
@@ -298,7 +304,7 @@ def test_g1_the_card_spells_the_line_that_the_step_stands_in(make):
     """G1: a loop, a second run and what is set in front are before him when he answers."""
     rig, stop = make(), f"ssh root@{SI} 'systemctl stop nginx'"
     call = rig.tools()
-    for line in (f"for i in 1 2; do {stop}; done", f"{stop}; sleep 9; {stop}", "KUBECONFIG=bank.yaml kubectl delete ns prod"):
+    for line in (f"for i in 1 2; do {stop}; done", f"{stop}; sleep 9; {stop}", "KUBECONFIG=bank.yaml kubectl delete ns prod", "cd /opt && rm -rf venv"):
         assert not rig.runs(call, line)
         [g] = rig.gates()
         assert f"`{line}`" in {c["label"]: c["value"] for c in GA.shown(g)}["Where"]

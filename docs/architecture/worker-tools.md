@@ -154,7 +154,7 @@ The refusal opens a `destructive` gate that shows each statement, its place and 
 
 ## The act guard
 
-On a client's and a program's target three kinds of act are for the operator to decide, in every mode: a command that destroys a store or a tree whole (`rm -rf /srv/app` over ssh, `DROP TABLE`, `mkfs`), one that stops or restarts a machine or a service (`shutdown`, `systemctl restart`), and one run for the load it makes (`hping3 --flood`, `ab`, `ffuf -t 200`). The tool's row says which it is, and the walk of the line says where it acts ([`scope.md`](scope.md#what-a-command-does-at-a-target)). What acts in the pod is the worker's own affair.
+On a client's and a program's target three kinds of act are for the operator to decide, in every mode: a command that destroys a store or a tree whole (`rm -rf /srv/app` over ssh, `DROP TABLE`, `mkfs`), one that stops or restarts a machine or a service (`shutdown`, `systemctl restart`), and one run for the load it makes (`hping3 --flood`, `ab`, `ffuf -t 200`). The tool's row says which it is, and the walk of the line says where it acts ([`scope.md`](scope.md#what-a-command-does-at-a-target)). What stops or floods in the pod is the worker's own affair. What destroys there is so only under `/workspace` and `/tmp`, by the delete guard's rule for a path, since a share of the client's may be mounted anywhere else in the pod.
 
 What acts where the text names no machine counts as at the target, and so does every line typed into a session. The terminal may be held by another program than the pod's own shell, one that no tool's row names among them, so a worker does through `exec` what it means for the pod.
 
@@ -164,7 +164,7 @@ No approval of another step covers it: neither one of a change the worker asked 
 
 The owner's file lists the acts that wait. A lab's and the operator's own list none, and there the guard refuses only what the engagement rules out whole ([`gates.md`](gates.md#refused-steps)).
 
-*In the code:* `mcp/actguard.py`, `mcp/once.py` (`placed`, `masked`), `exec/extract/acts.py` (`Act`), `exec/extract/roles.py` (`credentials`), `engagement/profile.py` (`OwnerProfile.asks`), `content/owners/`.
+*In the code:* `mcp/actguard.py`, `mcp/deleteguard.py` (`razed`), `mcp/once.py` (`placed`, `masked`), `exec/extract/acts.py` (`Act`), `exec/extract/roles.py` (`credentials`), `engagement/profile.py` (`OwnerProfile.asks`), `content/owners/`.
 
 ## The pipeline-run kill guard
 
