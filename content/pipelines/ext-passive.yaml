@@ -18,8 +18,9 @@ reaches: [anubisdb.com, api.driftnet.io, api.hackertarget.com, api.sub.md, api.s
 steps:
   # `-duc`: it would ask its maker for a newer version first
   - run: subfinder -dL {input} -all -es crtsh -silent -duc -o {work}/subfinder.txt
-  # crt.sh by HTTPS alone: subfinder asks its database's port first, which a gateway refuses
-  - run: while read -r d; do curl -q -sS -m 45 "https://crt.sh/?q=%25.$d&output=json" | jq -r '.[].name_value' || true; done < {input} >> {work}/subfinder.txt 2> {work}/crtsh.log
+  # crt.sh by HTTPS alone: subfinder asks its database's port first, which a gateway refuses. `-q`: the pod's file for curl holds
+  # the headers that name the tester, which are the target's alone
+  - run: while read -r d; do curl -q -A {user_agent} -sS -m 45 "https://crt.sh/?q=%25.$d&output=json" | jq -r '.[].name_value' || true; done < {input} >> {work}/subfinder.txt 2> {work}/crtsh.log
   - run: grep -E -x -f {seed_re} {work}/subfinder.txt | grep -v -E -x -f {exclude_re} | sort -u > {out}/names.txt
   - run: test ! -s {out}/names.txt || dnsx -l {out}/names.txt -a -aaaa -cname -resp -r {resolvers} -rl {rate} -json -silent -o {out}/dnsx.json
   # where none of them has a record, the resolvers are asked for one of each domain, as in ext-resolve.yaml
