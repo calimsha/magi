@@ -79,7 +79,8 @@ def logins(events: list[dict]) -> list[dict]:
 
 
 def seen(service: str, realm: str, **answers: dict[str, list[str]]) -> dict:
-    return {"kind": "login.seen", "basis": "database", "service": service, "realm": realm, "answers": answers}
+    return {"kind": "login.seen", "basis": "database", "service": service, "place": "service" if service in ("mssql", "ftp") else "host",
+            "realm": realm, "answers": answers}
 
 
 def user(n: int, domain: str | None, username: str) -> dict:

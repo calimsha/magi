@@ -106,6 +106,7 @@ _IDENTITY = re.compile(r"[\w.%-]*\\[^\\:\s]+", re.ASCII)
 _FTP_FILE = re.compile(r"(?:Downloaded|Uploaded): ")
 _PWNED = " (Pwn3d!)"                                     # it ends the line; a secret that ends so has a blank after it
 _SSH_PWNED = re.compile(r" \(Pwn3d!\) (?:with UAC - )?(?:Linux|Windows|Network Devices)(?: - Shell access!)?$")
+_SSH_SHELL = re.compile(r"  (?:Linux|Windows|Network Devices) - Shell access!$")      # two blanks where the mark would stand
 _GUEST = re.compile(r" \(Guest\)(?:\(Pwn3d!\))?$")
 _FTP_REPLY = re.compile(r".* \(Response:(.{0,3})")
 _MSSQL_TAIL = " Please try again with or without '--local-auth')"
@@ -122,6 +123,9 @@ _VERDICTS: dict[str, M.LoginAnswer] = {
     "STATUS_NOLOGON_WORKSTATION_TRUST_ACCOUNT": "restricted", "STATUS_PASSWORD_EXPIRED": "restricted",
     "STATUS_PASSWORD_MUST_CHANGE": "restricted", "KDC_ERR_KEY_EXPIRED": "restricted"}
 _LOGINS = 2000        # the pairs of account and host one event holds (`M.LoginSeen`)
+# what the login of each protocol gives its right on: the host, or the service alone
+_PLACE: dict[str, M.LoginPlace] = {"smb": "host", "ssh": "host", "winrm": "host", "rdp": "host", "wmi": "host",
+                                   "ldap": "service", "mssql": "service", "ftp": "service"}
 
 
 _HostRow = tuple[str, str | None, str]        # a host row's address, dotted domain and hostname ("": none)
@@ -228,7 +232,8 @@ def _login_sets(logins: dict[tuple[str, str], dict[tuple[str, str], M.LoginAnswe
             for (address, account), answer in some:
                 answers.setdefault(answer, {}).setdefault(address, []).append(account)
             # nxc keeps no time of a login, so this says the account had the right once
-            events.append({"kind": "login.seen", "basis": "database", "service": service, "realm": realm, "answers": answers})
+            events.append({"kind": "login.seen", "basis": "database", "service": service, "place": _PLACE[service], "realm": realm,
+                           "answers": answers})
     return events
 
 
@@ -318,7 +323,7 @@ def parse_nxc_logins(text_: str, *, source: str = "", confidence: M.Confidence =
         # a pair met again starts another event, so that each refusal and the success after it stay in order
         if (service, realm) != context or (address, account) in seen or len(seen) == _LOGINS:
             context, seen, answers = (service, realm), set(), {}
-            events.append({"kind": "login.seen", "service": service, "realm": realm, "answers": answers})
+            events.append({"kind": "login.seen", "service": service, "place": _PLACE[service], "realm": realm, "answers": answers})
         seen.add((address, account))
         answers.setdefault(answer, {}).setdefault(address, []).append(account)
     return events
@@ -362,7 +367,9 @@ def _passed(service: str, rest: str) -> M.LoginAnswer:
     if service in ("winrm", "ftp"):           # WinRM's mark follows every login
         return "opened"
     # over the other services nxc prints the mark after a test of the right
-    return "admin" if (_SSH_PWNED.search(rest) if service == "ssh" else rest.endswith(_PWNED)) else "opened"
+    if service == "ssh":
+        return "admin" if _SSH_PWNED.search(rest) else "runs" if _SSH_SHELL.search(rest) else "opened"
+    return "admin" if rest.endswith(_PWNED) else "opened"
 
 
 def _failed(service: str, rest: str) -> M.LoginAnswer | None:

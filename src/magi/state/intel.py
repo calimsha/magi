@@ -8,6 +8,7 @@ import re
 from collections.abc import Mapping, Sequence
 
 from . import access as AC
+from . import models as M
 from . import rows as RW
 from . import tracks as TR
 from .findings import findings, fmt_finding, lead_origin
@@ -117,6 +118,10 @@ def _entry_lines(owner: str, entrypoints) -> list[str]:
     return [f"entry point {n} on {owner}" for n in names]
 
 
+_LOGINS: Mapping[M.LoginBasis, str] = {"stdout": "logins", "database": "historical database access",
+                                       "check": "the harness's login check", "word": "logins as a session tells them"}
+
+
 def record_lines(st: dict, ev: dict, origin: str | None, mark: str = "") -> list[str]:
     """What intel record `ev`, recorded for row `origin`, says, each line opening with `mark`. A lead's line says who
     works the lead; every other names `origin`."""
@@ -131,11 +136,11 @@ def record_lines(st: dict, ev: dict, origin: str | None, mark: str = "") -> list
                  else f"placed on {at}, which owes it an answer")
         return [f"{mark}Lead {ev.get('id') or '?'} {whose} (rules/core.md §7):{where}{whence}: {ev['claim']}"]
     if kind == "login.seen":
-        counts = {answer: sum(map(len, hosts.values())) for answer, hosts in ev["answers"].items()}
-        accounts = {a for hosts in ev["answers"].values() for names in hosts.values() for a in names}
+        counts = {answer: sum(len(names) or 1 for names in hosts.values()) for answer, hosts in ev["answers"].items()}
+        accounts = {a for hosts in ev["answers"].values() for names in hosts.values() for a in names or ("",)}
         hosts = {h for targets in ev["answers"].values() for h in targets}
-        basis = "historical database access" if ev.get("basis") == "database" else "logins"
-        lines = [f"{basis} in {ev['realm']} over {ev['service']}: {len(accounts)} accounts on {len(hosts)} hosts, "
+        where = "".join((f" in {ev['realm']}" if ev.get("realm") else "", f" over {ev['service']}" if ev.get("service") else ""))
+        lines = [f"{_LOGINS[ev.get('basis', 'stdout')]}{where}: {len(accounts)} accounts on {len(hosts)} hosts, "
                  + ", ".join(f"{n} {answer}" for answer, n in counts.items())]
     elif kind == "cred.set":
         lines = [_cred_line(ev, by)]

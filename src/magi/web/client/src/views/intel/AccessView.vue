@@ -43,7 +43,7 @@ const groups = computed<LineGroup[]>(() =>
     lines: g.rows.map((a) => ({
       id: a.id,
       name: a.name,
-      where: [a.services.join(', '), ['admin', 'opened'].includes(g.key) && a.untried && `not tried on ${plural(a.untried, 'host')}`].filter(Boolean).join(' · '),
+      where: [a.services.join(', '), ['admin', 'runs', 'opened'].includes(g.key) && a.untried && `not tried on ${plural(a.untried, 'host')}`].filter(Boolean).join(' · '),
       dot: ANSWER_DOT[g.key] ?? 'bg-muted-foreground',
       says: word('login-standing', g.key),
       chips: [

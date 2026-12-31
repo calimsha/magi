@@ -584,6 +584,34 @@ def inventory_document(env):
 
 # ---------------------------------------------------------------- lenses and the planner's frame
 
+def _rights(env, question):
+    """`question(access, st, mp)` over the ledger of the named hosts once they were sprayed (`scale_seed.logins`)."""
+    from magi.state import access as AC
+    s, evs = env.store, SS.logins(env.scale)
+    for i in range(0, len(evs), 500):
+        s.apply_many(evs[i:i + 500])
+
+    def call(_i):
+        with s.borrowed() as (st, mp):
+            assert question(AC, st, mp)
+    return Path_(call)
+
+
+def rights_of_a_row(env):
+    """What the run holds and tried on one host, by an index of the projection."""
+    return _rights(env, lambda AC, st, mp: AC.held(st, mp, SS.named(7)) and AC.tried(st, mp, SS.named(7)))
+
+
+def uses_of_a_session(env):
+    """What one session's uses still owe."""
+    return _rights(env, lambda AC, st, mp: AC.unanswered(st, mp, worker="w4"))
+
+
+def rights_of_every_row(env):
+    """What the run holds and tried on every host: the table is read once and grouped once."""
+    return _rights(env, lambda AC, st, mp: AC.held(st, mp) and AC.tried(st, mp))
+
+
 def lens(name: str):
     def path(env):
         return Path_(lambda _i: viewed(env.store, name))

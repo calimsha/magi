@@ -664,8 +664,8 @@ export interface NotesModel extends IntelBase {
 // ---- display
 
 /** The tone of a login's answer. An answer that is not listed is muted. */
-export const ANSWER_TONE: Record<string, ChipTone> = { admin: 'ok', opened: 'ok', restricted: 'warn', locked: 'bad' }
-export const ANSWER_DOT: Record<string, string> = { admin: 'bg-ok', opened: 'bg-ok', restricted: 'bg-warn', locked: 'bg-bad' }
+export const ANSWER_TONE: Record<string, ChipTone> = { admin: 'ok', runs: 'ok', opened: 'ok', restricted: 'warn', locked: 'bad' }
+export const ANSWER_DOT: Record<string, string> = { admin: 'bg-ok', runs: 'bg-ok', opened: 'bg-ok', restricted: 'bg-warn', locked: 'bg-bad' }
 
 /** The colour of a log line, from the words of its `cls`. */
 export function lineTone(cls: string): string {

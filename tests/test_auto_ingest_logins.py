@@ -85,7 +85,7 @@ def test_database_relations_are_recorded_once_and_stale_access_never_replaces_a_
     w.call("exec", command=command)
     latest = w.st.projected(AC.ACCESS).rows()
     refused = next(p for p in latest if p["host"] == ROW)
-    assert (refused["answer"], refused["count"], refused["confirmed"]) == ("refused", 1, 2)
+    assert (refused["answer"], refused["count"], refused["best"]) == ("refused", 1, AC.ADMINISTERS)
     snapshot = [{"workspace": "default", "protocol": "smb", "hosts": [{"id": 1, "ip": ROW}],
                  "users": [{"id": 1, "domain": "corp", "username": "svc"}],
                  "admin_relations": [{"userid": 1, "hostid": 1}]}]
@@ -100,7 +100,7 @@ def test_database_relations_are_recorded_once_and_stale_access_never_replaces_a_
     (f"nxc ssh {ROW} -u root -p x", "", {("database", ROW)}),
     ("nxc ssh 10.0.0.0/29 -u root -p x", "", {("database", ROW), ("database", OTHER)}),
     ("nxc ssh app02.shop.test -u root -p x", "", {("database", OTHER)}),
-    ("nxc ssh hosts.lst -u root -p x", f"SSH {OTHER} 22 {OTHER} [+] root:x  Linux - Shell access!", {("stdout", OTHER)}),
+    ("nxc ssh hosts.lst -u root -p x", f"SSH {OTHER} 22 {OTHER} [+] root:x  Linux", {("stdout", OTHER)}),
     ("nxc ssh hosts.lst -u root -p x", "", set())])
 def test_a_login_of_the_tools_database_is_the_jobs_only_where_its_command_names_the_host(
         tmp_path, monkeypatch, command, said, seen):

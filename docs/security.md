@@ -910,18 +910,21 @@ Limits:
 
 ### C6. A login seen in a tool's output or database is an observation
 
-**A login that a tool's output or NetExec's database shows creates, approves and changes no credential and no account. Its record holds the account identifiers and what each was answered or had access to, never the printed field after an account's colon or a database's credential-value column.**
+**What came of a login is a record marked with who says it: a tool's output or database as the harness read it, the harness's login check, or a session's word. No session's tool sets another mark than its own. The record creates, approves and changes no credential and no account. A tool's answer holds the account identifiers and what each was answered, never the printed field after an account's colon or a database's credential-value column; a session's word passes the secret gate as its other records do. No tool's answer ends a right: a refusal where a login had worked puts it in doubt, and a session's word that it is refused ends it. Where a session claims more than a tool showed, both are shown.**
 
-The harness reads the lines a login tool printed, without a call of the worker, and records them as `login.seen` events: the service, the realm, each host and, per answer, the accounts. A password or a hash stands on such a line after the account and a colon, and is cut there before anything is recorded. The event names a credential only when the guard's reading of the command at ingestion names one recorded reference. A credential recorded or renamed while the job runs can change that association. The output itself stays where the tool left it, the pod and the session's own result (C3).
+The harness reads the lines a login tool printed, without a call of the worker, and records them as `login.seen` events: the service, the realm, each host and, per answer, the accounts, with the place a right stands on, the host or that service of it alone. A password or a hash stands on such a line after the account and a colon, and is cut there before anything is recorded. The event names a credential only when the guard's reading of the command at ingestion names one recorded reference. A credential recorded or renamed while the job runs can change that association. The output itself stays where the tool left it, the pod and the session's own result (C3).
 
 Of NetExec's databases the query in the pod selects, for a login, the identifiers and names that relate an account to a host, and no password, credential type, shell state or key data. Such a record is marked as the database's and stands for no attempt ([`ledger.md`](architecture/ledger.md#credentials-and-accounts)).
 
-The account position is kept as an identifier, not checked as an identity: a password supplied as the username, or a swapped username and password file, records that text as an account, and the secret detector passes over the record's answers, realm and job for that reason. Resolving a reference by username does not establish which value the job tried. Manually ingesting a login log again records its answers again; only the automatic job path deduplicates reads.
+The account position is kept as an identifier, not checked as an identity: a password supplied as the username, or a swapped username and password file, records that text as an account, and the secret detector passes over the answers, realm and job of a tool's record for that reason, and of no other. Resolving a reference by username does not establish which value the job tried. Manually ingesting a login log again records its answers again; only the automatic job path deduplicates reads.
 
-*In the code:* `state/models.py::LoginSeen`, `mcp/autoingest.py::job_ended`.
+*In the code:* `state/models.py::LoginSeen`, `mcp/autoingest.py::job_ended`, `ingest/artifacts.py::unobserved`, `state/fold/leases.py::_login_admit`, `state/access.py::held`.
 
 *Tests:* `test_nxc_logins.py::test_login_values_never_enter_observations`,
-`test_nxc_relations.py::test_database_relations_never_read_credential_values`.
+`test_nxc_relations.py::test_database_relations_never_read_credential_values`,
+`test_access.py::test_c6_no_record_of_a_login_bears_a_mark_that_is_not_its_writers`,
+`test_access.py::test_c6_an_account_a_session_names_passes_the_secret_gate_and_one_a_tool_printed_is_kept`,
+`test_access.py::test_c6_a_tools_refusal_ends_no_right_a_sessions_ends_one_way_alone_and_no_outcome_changes_a_credential`.
 
 ### C7. A try near a recorded lockout waits for a bounded decision
 
@@ -931,7 +934,7 @@ The lockout guard reads the same per-account count as the brief, planner lens, s
 
 Limits:
 
-- **KL-37.** The count is of refused logins the harness read from NetExec output, timed when it read the output rather than when the login was sent, and a login that worked does not clear it: both err towards the stop. Typed passwords, other clients, output not read by the harness and refusals sent outside it are not seen, and neither is how many hosts one command sends a password to: a wrong password sent to a whole range counts once here and once a host in the domain. Two commands that start before either records a new refusal both pass. An account the command does not show as a login, or one past the first 256 KB of a list, passes without the stop (KL-1).
+- **KL-37.** The count is of refused logins the harness read from NetExec output or met in its own login check, timed when it read the answer rather than when the login was sent, and a login that worked does not clear it: both err towards the stop. Typed passwords, other clients, output not read by the harness and refusals sent outside it are not seen, and neither is how many hosts one command sends a password to: a wrong password sent to a whole range counts once here and once a host in the domain. Two commands that start before either records a new refusal both pass. An account the command does not show as a login, or one past the first 256 KB of a list, passes without the stop (KL-1).
 
 *In the code:* `mcp/lockoutguard.py`,
 `state/access.py::lockouts`, `state/gate_ask.py::stands`, `state/gate_ask.py::lockout_pending`.

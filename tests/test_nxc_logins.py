@@ -100,9 +100,14 @@ def test_a_login_that_failed_is_refused_only_where_the_server_said_the_secret_is
 @pytest.mark.parametrize("label, said, expected", [
     ("SSH", f"[+] root:{SECRET} (Pwn3d!) Linux - Shell access!", "admin"),
     ("SSH", f"[+] root:{SECRET} (Pwn3d!) with UAC - Windows - Shell access!", "admin"),
-    ("SSH", f"[+] root:{SECRET}  Linux - Shell access!", "opened"),
+    # two blanks stand where the mark would: a shell without the administrator's right
+    ("SSH", f"[+] root:{SECRET}  Linux - Shell access!", "runs"),
+    ("SSH", f"[+] root:{SECRET} (keyfile: /workspace/id_rsa)  Network Devices - Shell access!", "runs"),
+    ("SSH", f"[+] root:{SECRET}  Linux", "opened"),
+    ("SSH", "[+] root:x - Shell access!  Linux", "opened"),
+    ("SSH", "[+] root:x  Shell access!  Windows", "opened"),
     ("SSH", f"[+] root:{SECRET} (keyfile: /workspace/id_rsa)  Network Devices", "opened"),
-    ("SSH", "[+] root:x (Pwn3d!)  Linux - Shell access!", "opened"),
+    ("SSH", "[+] root:x (Pwn3d!)  Linux - Shell access!", "runs"),
     ("SSH", f"[-] root:{SECRET}", "refused"),
     ("SSH", f"[-] root:{SECRET} Could not decrypt private key, invalid password", "unseen"),
     ("SSH", f"[-] root:{SECRET} Could not load private key, error: Private key file is encrypted", "unseen"),
@@ -162,6 +167,13 @@ def test_a_line_that_names_no_account_the_login_was_made_with_is_no_login(text):
     assert logins(text) == []
 
 
+@pytest.mark.parametrize("label, place", [
+    ("SMB", "host"), ("WINRM", "host"), ("RDP", "host"), ("WMI", "host"), ("LDAP", "service"), ("MSSQL", "service")])
+def test_a_directorys_or_a_databases_administrator_holds_the_service_and_not_its_host(label, place):
+    (event,) = logins(line(label, f"[+] corp.lab\\jdoe:{SECRET} (Pwn3d!)"))
+    assert event["place"] == place
+
+
 def test_colours_and_a_terminals_line_ends_change_nothing():
     said = f"\x1b[1m\x1b[34mSMB\x1b[0m         {HOST}  445    FS01   \x1b[1m\x1b[32m[+]\x1b[0m corp.lab\\jdoe:{SECRET} \x1b[33m(Pwn3d!)\x1b[0m\r"
     (event,) = logins(said)
@@ -204,7 +216,7 @@ def test_a_spray_of_more_accounts_than_one_event_holds_keeps_every_account():
 def test_a_long_mssql_failure_message_is_read_without_backtracking():
     rest = " (Login failed for user '" * 40000 + "'."
     events = logins(line("MSSQL", f"[-] corp.lab\\ann:Winter2026!{rest}"))
-    assert events == [{"kind": "login.seen", "service": "mssql", "realm": "corp.lab",
+    assert events == [{"kind": "login.seen", "service": "mssql", "place": "service", "realm": "corp.lab",
                        "answers": {"unseen": {HOST: ["ann"]}}}]
 
 

@@ -106,6 +106,25 @@ def routable(i: int) -> str:
     return f"20.{1 + i // 62500}.{(i // 250) % 250}.{i % 250 + 1}"
 
 
+LOGINS = 8            # the accounts tried on each named host
+SESSION_USES = 5      # the uses of a credential one session makes; the sessions grow with the scale
+
+
+def logins(scale: int) -> list[dict]:
+    """What the logins of a sprayed surface leave, on the ledger of the named hosts: `LOGINS` accounts of eight domains on
+    each, half of them with a recorded credential, each second host by its name, and one session a host that used one."""
+    n, at = NAMED * scale, lambda i, by: named(i) if (i + by) % 2 else routable(i)
+    out: list[dict] = [{"kind": "cred.set", "cred": f"loot/c{k}.txt", "type": "password", "username": f"D{k}\\user{k}", "found_on": named(0)}
+                       for k in range(LOGINS)]
+    out += [{"kind": "directory.upsert", "domain": f"d{k}.test", "netbios": f"D{k}", "hosts": [routable(k)]} for k in range(LOGINS)]
+    out += [{"kind": "login.seen", "job": f"spray{k}", "part": start, "realm": f"d{k}" if start % 2000 else f"d{k}.test", "service": "smb",
+             "cred": f"loot/c{k}.txt" if k % 2 else "", "answers": {("admin", "opened", "runs", "refused")[k % 4]: {
+                 at(i, k): [f"user{k}"] for i in range(start, min(start + 1000, n))}}}
+            for k in range(LOGINS) for start in range(0, n, 1000)]
+    return out + [{"kind": "cred.use", "cred": f"loot/c{(w + u) % LOGINS}.txt", "scope_item": named(w), "worker": f"w{w}",
+                   "target": at((w * 7 + u) % n, u)} for w in range(n) for u in range(SESSION_USES)]
+
+
 def named_engagement(d: Path, scale: int) -> Path:
     """A client's engagement at `d` whose scope.in names `NAMED` hosts times `scale`, admitted from the inventory."""
     new_engagement(d, d.name, "client", mode="supervised",

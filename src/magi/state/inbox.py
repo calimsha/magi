@@ -219,7 +219,9 @@ def item(e: Mapping, seq: int, n: int) -> tuple | None:
         return None
     origin = (e.get("stamp") or {}).get("row") or e.get("scope_item") or e.get("found_on")
     if kind == "login.seen":
-        return seq, INTEL, REALM, e["realm"], seq, actor, None, origin
+        hosts = {h for named in e["answers"].values() for h in named}      # with no realm the accounts are each host's own
+        to = e.get("realm") or (hosts.pop() if len(hosts) == 1 else None)
+        return (seq, INTEL, REALM, to, seq, actor, None, origin) if to else None
     if kind in CHANGES:
         return seq, INTEL, TARGET, changed_on(e), seq, actor, None, origin
     if kind == "lead.add":
