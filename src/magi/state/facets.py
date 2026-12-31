@@ -177,6 +177,14 @@ def subject_key(key: str, said: str, under: str = "") -> str:
     return kept if stands(kept := under + _digest(key)) else _digest(whole)
 
 
+def subject_words(row: Mapping, key: str) -> str:
+    """What a text calls the subject a step of `row` keeps under `key` (`subject_key`): the key, or the step's label
+    where the key holds a digest."""
+    if "sha256:" not in key:
+        return key
+    return next((f["subject"]["label"] for f in of(row) if (f.get("subject") or {}).get("key") == key), key)
+
+
 def product(f: Mapping) -> str:
     """The key of the product facet `f` waits for a lookup of (closed by the record `research`); empty for any other."""
     return f["subject"]["key"] if (f.get("closes") or {}).get("record") == "research" else ""

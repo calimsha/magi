@@ -1067,7 +1067,7 @@ A pipeline spends no model call, so its bound is time: it is killed after `coord
 Limits:
 
 - **KL-39.** What settles a row's work, a revision, a consolidation or a clean-up, passes the row's own ceilings. Close-out's reviews and reporter run past the spend ceiling, within their two rounds. The checks of `conform` and the probes of a failed binding are not counted. What a search service charges is in no budget of the harness: a run sends 200 queries at most, and one that failed is made once more.
-- **KL-40.** Only the run's budgets bound some of its work: `budgets.max_cost_usd`, which is off until the operator sets it, and `--max-spawns`. No ceiling counts the failed tries of a host over all its rows, so a host with many leads can spend a row's allowance on each, and a lead that names no site is never refused as already known. A stage that records only a new dead end counts as progress, so no stall holds its row. A closed host reopens when a new port or product shows on it, and the target says what shows. The harness's own pipelines are no handler starts: `--max-spawns` does not count them, and a run allowed none still makes them.
+- **KL-40.** Only the run's budgets bound some of its work: `budgets.max_cost_usd`, which is off until the operator sets it, and `--max-spawns`. No ceiling counts the failed tries of a host over all its rows, so a host with many leads can spend a row's allowance on each, and a lead that names no site is never refused as already known. A stage that records only a new dead end counts as progress, so no stall holds its row. A closed host reopens when a new port or product shows on it, or when a login shows a new account of a domain it controls, and the target says what shows. The harness's own pipelines are no handler starts: `--max-spawns` does not count them, and a run allowed none still makes them.
 
 *In the code:* `state/holds.py::overspent`, `coordinator/stages.py::start`, `coordinator/stages.py::brake`,
 `state/fold/handlers.py::_spawn_admit`, `state/tracks.py::admits`, `state/inventory.py::over_budget`,
@@ -1225,7 +1225,7 @@ The formats are told in [`worker-tools.md`](architecture/worker-tools.md#parsers
 
 Limits:
 
-- **KL-43.** A file server chooses the names and remarks of its shares, and nxc prints them raw. A remark with line breaks can put hosts, facts and shares of any address into the run's record, and logins that never happened; output of a remote command that nxc runs can imitate a login line too. Such a forged login can name any account on any host in scope, and one that claims administrative access can start the host work that follows from it. One odd line can also leave that log unread for the whole range, which the journal says.
+- **KL-43.** A file server chooses the names and remarks of its shares, and nxc prints them raw. A remark with line breaks can put hosts, facts and shares of any address into the run's record, and logins that never happened; output of a remote command that nxc runs can imitate a login line too. Such a forged login can name any account on any host in scope. One that claims administrative access can start the host work that follows from it, and one that only claims to have worked can open the steps for a domain's account. One odd line can also leave that log unread for the whole range, which the journal says.
 
 *In the code:* `mcp/results.py::unmarked`, `mcp/results.py::planner_block`, `mcp/results.py::feedback_block`,
 `coordinator/memory.py::render_steers`, `mcp/worker.py::_wrap`, `ingest/web.py::value_text`,
