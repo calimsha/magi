@@ -75,7 +75,7 @@ _LENS_VIEWS: dict[str, Callable[[dict, Mapping, str | None, Logged], str]] = {
                                                  logged.unclassed, logged.check),
     "directory": lambda st, mp, si, logged: directory.directory_view(st),
     "access": lambda st, mp, si, logged: access.access_view(st, mp),
-    "products": lambda st, mp, si, logged: products.products_view(st, logged.cves),
+    "products": lambda st, mp, si, logged: products.products_view(st, mp, logged.cves),
     "raw": lambda st, mp, si, logged: json.dumps({"state": st, "map": dict(RW.materialised(mp))}, indent=2,
                                                  ensure_ascii=False),
 }
@@ -94,7 +94,7 @@ DECISION_LENSES = frozenset({"debrief", "spawn-brief", "planner-brief", "planner
 # prints them whole, the second asks their tables while it renders, so inside the read transaction; the others ask none.
 WHOLE_MAP_LENSES = frozenset({"raw"})
 ROW_MAP_LENSES = frozenset({"brief", "planner-brief", "next", "spawn-brief", "seed-summary", "rehydrate", "debrief", "chain",
-                            "planner-chain", "access"})
+                            "planner-chain", "access", "products"})
 
 
 def view(st: dict, mp: Mapping, lens: str, scope_item: str | None = None, logged: Logged = Logged(),

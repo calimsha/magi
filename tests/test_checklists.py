@@ -29,7 +29,6 @@ from fixtures.ledger_seed import (
     surfaces,
 )
 
-from magi.coordinator import checklists as CHK
 from magi.coordinator import helpers as H
 from magi.ingest import ingest
 from magi.skills import checklists as CL
@@ -38,6 +37,7 @@ from magi.state import helpers as HS
 from magi.state import lifecycle as LC
 from magi.state import models as M
 from magi.state import obligations as OB
+from magi.state import products as PD
 from magi.state.views import spawn as SP
 
 ROW, OTHER, SHUT = "10.0.0.5", "10.0.0.6", "10.0.0.7"
@@ -244,7 +244,7 @@ def test_a_windows_build_is_one_research_and_one_more_once_it_carries_its_revisi
          facts=["os-build=10.0.19041|nmap", "service=Microsoft RPC 10.0.19041|nmap"])
     ssh = "openssh 8.2p1 ubuntu 4ubuntu0.5"
     assert _researched(s) == [ssh, "os 19041"]
-    limit = CHK.BUILDS["os-build"].unrevised
+    limit = PD.BUILDS["os-build"].unrevised
     assert limit and f"  P1: os build 10.0.19041{limit}" in booked()
     host(facts=["os-build=19041|registry"])
     assert _researched(s) == [ssh, "os 19041"]

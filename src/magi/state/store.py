@@ -21,7 +21,7 @@ import sqlite3
 import threading
 import weakref
 from collections import OrderedDict
-from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Collection, Hashable, Iterable, Iterator, Mapping, Sequence
 from collections.abc import Set as AbstractSet
 from contextlib import contextmanager, nullcontext
 from pathlib import Path
@@ -95,7 +95,7 @@ class Head(NamedTuple):
 
 class _MapTables:
     """The map's hosts and components read from their tables, at the one head they were lent at (`_key`): a
-    question at another raises `StaleRead`. The whole hosts and their placement are kept in the cache."""
+    question at another raises `StaleRead`. The whole hosts, their placement and what `kept` builds stay in the cache."""
     __slots__ = ("_asking", "_cache", "_file", "_key", "_ledger_id", "_view")
 
     def __init__(self, asking: Callable[[Callable[[sqlite3.Connection, tuple], Any]], Any],
@@ -163,6 +163,12 @@ class _MapTables:
 
     def fact_values(self, what: str, hosts: Collection[str] | None) -> list[tuple[str, str]]:
         return self._ask(lambda conn, _: db.fact_values(conn, what, hosts))
+
+    def kept(self, name: str, of: Hashable, build: Callable[[], _T]) -> _T:
+        """What `build` makes of the map's hosts for `of`, kept under `name` until a host changes or it is asked for
+        another."""
+        return self._ask(lambda conn, head: self._cache.memo(
+            name, (*_memo_key(conn, self._ledger_id, (db.HOSTS,)), of), build, head=head, file=self._file))
 
     def _placement(self, conn: sqlite3.Connection, head: tuple) -> PL.Placement:
         def build() -> PL.Placement:

@@ -207,15 +207,15 @@ def test_a_single_session_accounts_turn_goes_back_once_its_holder_recorded_a_ses
     as_worker(s, {"kind": "cred.set", "cred": "loot/carol-old.txt", "type": "token", "found_on": HOST,
                   "derived_from": CAROL}, f"worker:w-{first}")
     s.apply({"kind": "account.lease", "cred": CAROL, "scope_item": first})
-    assert RX.due(s.state, s.projected(CVES)) == []
+    assert RX.due(s.state, s.map, s.projected(CVES)) == []
     _as(ctx, pod, other)
     as_worker(s, {"kind": "cred.set", "cred": "loot/carol-b.txt", "type": "token", "found_on": HOST,
                   "derived_from": CAROL}, f"worker:w-{other}")
-    assert RX.due(s.state, s.projected(CVES)) == []
+    assert RX.due(s.state, s.map, s.projected(CVES)) == []
     _as(ctx, pod, first)
     as_worker(s, {"kind": "cred.set", "cred": "loot/carol-old.txt", "type": "token", "found_on": HOST,
                   "derived_from": CAROL}, f"worker:w-{first}")
-    assert RX.due(s.state, s.projected(CVES)) == [{"kind": "account.release", "cred": CAROL, "scope_item": first}]
-    s.apply(RX.due(s.state, s.projected(CVES))[0])
+    assert RX.due(s.state, s.map, s.projected(CVES)) == [{"kind": "account.release", "cred": CAROL, "scope_item": first}]
+    s.apply(RX.due(s.state, s.map, s.projected(CVES))[0])
     carol = next(c for c in s.state["cred_approvals"] if c["cred"] == CAROL)
-    assert LS.holder(s.state, carol) is None and RX.due(s.state, s.projected(CVES)) == []
+    assert LS.holder(s.state, carol) is None and RX.due(s.state, s.map, s.projected(CVES)) == []
