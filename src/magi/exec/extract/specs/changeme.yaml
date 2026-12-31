@@ -35,12 +35,13 @@ options:
 operands:
   - {kind: host, forms: [bare], role: list}
 classes:
-  - {class: online-guesser, when: {none: ["-f", "--fingerprint", "--dryrun", "--dump", "--validate", "--mkcred", "--contributors"]}}
+  - {class: online-guesser, when: &tries {none: ["-f", "--fingerprint", "--dryrun", "--dump", "--validate", "--mkcred", "--contributors"]}}
+  - {class: own-guesses, when: *tries}
 examples:
   - line: "changeme -k evil.io --shodan_key evil.io -q evil.io --shodan_query evil.io -ua evil.io --useragent evil.io -n evil.io --name evil.io -l evil.io --log evil.io -o evil.io --output evil.io web01"
     contacts: [web01]
     mentions: [evil.io]
-    classes: [online-guesser]
+    classes: [online-guesser, own-guesses]
   - line: "changeme --fingerprint --redishost redis01 -p http://192.0.2.10:8080 --protocols http 192.0.2.20"
     contacts: [redis01, "192.0.2.10", "192.0.2.20"]
     classes: []

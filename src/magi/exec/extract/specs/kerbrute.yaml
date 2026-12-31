@@ -3,18 +3,28 @@ pattern: {re: "kerbrute.*"}
 options: &options
   "--dc": {kind: host}
   "--delay": {kind: setting}
-  "--domain": {kind: setting}
+  "--domain": {kind: setting, part: realm}
   "--hash-file": {kind: file, role: written}
   "--output": {kind: file, role: written}
   "--threads": {kind: setting}
-  "-d": {kind: setting}
+  "-d": {kind: setting, part: realm}
   "-o": {kind: file, role: written}
   "-t": {kind: setting}
 operands:
   - {kind: text, repeat: true}
 variants:
-  - names: [bruteforce, bruteuser, passwordspray]
+  # a list of `account:password`
+  - names: [bruteforce]
     options: *options
+    operands: [{kind: credential, part: pair, listed: file}]
+    classes: [online-guesser]
+  - names: [bruteuser]
+    options: *options
+    operands: [{kind: credential, listed: file}, {kind: credential, part: user}]
+    classes: [online-guesser]
+  - names: [passwordspray]
+    options: *options
+    operands: [{kind: credential, part: user, listed: file}, {kind: credential}]
     classes: [online-guesser]
 examples:
   - line: "kerbrute --dc 10.0.0.1 --hash-file evil.io -o evil.io --output evil.io userenum users.txt"
@@ -48,3 +58,9 @@ examples:
     contacts: [dc01]
   - line: "kerbrute passwordspray --dc dc01 users.txt 2026.1"
     contacts: [dc01]
+  - line: "kerbrute passwordspray --dc 10.0.0.1 --hash-file evil.io -o evil.io --output evil.io users.txt Spring2026"
+    contacts: ["10.0.0.1"]
+    mentions: [evil.io]
+  - line: "kerbrute bruteforce --dc 10.0.0.1 --hash-file evil.io -o evil.io --output evil.io logins.txt"
+    contacts: ["10.0.0.1"]
+    mentions: [evil.io]

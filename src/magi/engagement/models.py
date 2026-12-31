@@ -52,7 +52,9 @@ from magi.config.defaults import YAML_OFF
 from magi.config.paths import content_dir
 from magi.config.schema import budget_fields
 from magi.redaction import secret_place
+from magi.state import access as AC
 from magi.state import leases as LS
+from magi.state.accounts import named
 from magi.state.models import NO_TARGET, CredType, ProofFloor, ScopeKind, Severity, Sharing
 from magi.state.modes import (
     AUTO_APPROVABLE,
@@ -600,6 +602,12 @@ class RefusedStep(StrictModel):
     sentence: str = Field(default="", description="the sentence of the brief that forbids it")
 
 
+class LoginLimit(StrictModel):
+    """`roe.logins`."""
+    tries: int = Field(ge=1, json_schema_extra={"label": "Logins an account at most"})
+    minutes: int = Field(ge=1, json_schema_extra={"label": "In any"})
+
+
 class Roe(StrictModel):
     """Rules of engagement as data; free text belongs in brief.md."""
     depth: Depth | None = Field(
@@ -625,6 +633,15 @@ class Roe(StrictModel):
         description="the word lists a worker may crack a hash with offline without asking you, with any rule files and for as long "
                     "as it takes, each by its file name as in rockyou.txt: the pod's own copy, wherever it keeps it, with or without "
                     "extension and compression. Any other guess asks you first")
+    logins: LoginLimit | None = Field(
+        default=None, json_schema_extra={"label": "Login tries", "unset": "no limit but that of a recorded lockout policy"},
+        description="how often one account may be logged in to, over every worker, tool and scan: a login past it, or one that cannot "
+                    "be counted, waits for you. A lockout policy on record holds beside it where it allows less")
+    reserved_accounts: list[str] = Field(
+        default_factory=list, json_schema_extra={"label": "Accounts nobody logs in to"},
+        description="the accounts the client keeps to himself, each as he names it: a name, name@realm or REALM\\name, the realm a "
+                    "domain, a host or an address. No command and no scan logs in as one, in every mode, whoever approves and "
+                    "whatever was approved before. Reading its hash and cracking it offline are no logins")
     ineligible: list[str] = Field(
         default_factory=list, json_schema_extra={**PER_FINDING, "label": "Findings the programme does not pay for"},
         description="finding classes listed in the index appendix with their reason, with no report of their own")
@@ -685,6 +702,13 @@ class Roe(StrictModel):
             raise ValueError(f"{bad!r} is no file name of a word list, as in rockyou.txt")
         return list(dict.fromkeys(names))
 
+    @field_validator("reserved_accounts")
+    @classmethod
+    def _accounts(cls, v: list[str]) -> list[str]:
+        if (bad := next((x for x in v if named(x) is None), None)) is not None:
+            raise ValueError(f"{bad!r} is no account: a name, name@realm or REALM\\name, the realm a domain, a host or an address")
+        return list(dict.fromkeys(map(str.strip, v)))
+
     @property
     def refusals(self) -> Refusals:
         return {r.step: r.sentence for r in self.refused}
@@ -740,6 +764,14 @@ class Roe(StrictModel):
             raise ValueError(f"{', '.join(bad)} cannot be approved unattended (auto_approve takes: "
                              f"{', '.join(AUTO_APPROVABLE)})")
         return v
+
+    @model_validator(mode="after")
+    def _provides_none_it_reserves(self) -> Roe:
+        for c in self.provided_credentials:
+            if c.username and (entry := AC.reserved({}, {}, self.reserved_accounts, c.username, [host_of(t) or t for t in c.targets])):
+                raise ValueError(f"the provided account {c.username} is one the client reserves (roe.reserved_accounts: {entry}): nobody "
+                                 "logs in to it, so take it off one of the two")
+        return self
 
 
 # the engagement subdirectory `pod.workspace` must be or sit below: the pod writes there, and no file of the harness's

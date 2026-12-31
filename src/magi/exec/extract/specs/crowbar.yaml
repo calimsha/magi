@@ -1,14 +1,14 @@
 names: [crowbar]
 options:
-  "-C": {kind: setting}
-  "--passwdfile": {kind: setting}
+  "-C": {kind: setting, listed: file}
+  "--passwdfile": {kind: setting, listed: file}
   "-S": {kind: file, role: list}
   "--serverfile": {kind: file, role: list}
   "--server": {kind: setting}
-  "--username": {kind: text}
-  "-U": {kind: setting}
+  "--username": {kind: credential, part: user}
+  "-U": {kind: setting, part: user, listed: file}
   "-b": {kind: setting}
-  "-c": {kind: text}
+  "-c": {kind: credential}
   "-k": {kind: setting}
   "-l": {kind: setting}
   "-m": {kind: setting}
@@ -18,10 +18,12 @@ options:
   "-p": {kind: setting}
   "-s": {kind: setting}
   "-t": {kind: setting}
-  "-u": {kind: text}
+  "-u": {kind: credential, part: user}
 classes:
   - burst
   - {class: online-guesser, when: {given: ["-C", "--passwdfile"]}}
+  # a directory of keys
+  - {class: uncounted, when: {given: ["-k"]}}
 examples:
   - line: "crowbar -b rdp -d -S hosts.txt -u root --passwdfile pass.txt"
     contacts: []

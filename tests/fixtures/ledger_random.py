@@ -20,6 +20,7 @@ from fixtures.ledger_seed import (
     stamp_of,
 )
 
+from magi.clock import utc_stamp
 from magi.state import EventStore, Refused
 from magi.state import facets as FC
 from magi.state import helpers as HS
@@ -583,6 +584,9 @@ def _login(s: EventStore, rnd: random.Random, i: int) -> Recorded:
         return {"kind": "finding.review", "id": rnd.choice(st["findings"])["id"], "verdict": rnd.choice(("accept", "reject"))}, "coordinator"
     if pick < 0.37 and creds:
         return {"kind": "cred.set", "cred": f"loot/session{rnd.randrange(3)}", "type": "token", "found_on": ROWS[1], "derived_from": rnd.choice(creds)}, None
+    if pick < 0.45:
+        return {"kind": "login.try", "realm": rnd.choice((host, DOMAIN)), "accounts": {f"u{n}": rnd.randint(1, 3) for n in rnd.sample(range(4), 2)},
+                "limit": rnd.choice((None, {"tries": 9, "minutes": 30, "quiet": rnd.random() < 0.5})), "at": utc_stamp()}, "coordinator"
     service, place = rnd.choice((("smb", "host"), ("ssh", "host"), ("443/tcp", "service")))
     cred, answer = rnd.choice((*creds, "")), rnd.choice(("admin", "runs", "opened", "opened", "refused") if place == "host" else ("admin", "opened", "refused"))
     ev = {"kind": "login.seen", "service": service, "place": place, "cred": cred}

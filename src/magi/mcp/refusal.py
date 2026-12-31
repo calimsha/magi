@@ -15,8 +15,8 @@ class GateWaits(ToolRefused):
 
 
 class RateWaits(ToolRefused):
-    """A pipeline's start refused only for want of a share of the request rate. A later try may pass, unless the rate is
-    too low for any share."""
+    """A pipeline's start refused only for want of a share of the request rate, or of room under a limit on logins that a later try
+    finds. The share never comes where the rate is too low for any."""
 
 
 class FormatRefused(ToolRefused):

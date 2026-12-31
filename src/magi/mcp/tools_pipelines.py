@@ -14,12 +14,16 @@ from __future__ import annotations
 
 import posixpath
 import threading
+from collections import Counter
 from collections.abc import Mapping
 from contextlib import nullcontext
 from dataclasses import replace
+from datetime import timedelta
+from functools import partial
 from types import TracebackType
 from typing import Any, Literal, NamedTuple, Self
 
+from magi.clock import utc_stamp
 from magi.engagement import artifacts as AF
 from magi.exec.fetchers import FETCHERS, FetchError, Job, unavailable
 from magi.exec.pipelines import (
@@ -48,6 +52,7 @@ from magi.exec.ratebucket import NoShare, Part
 from magi.exec.service import POD_FAILURES, ExecError, NoJob
 from magi.ingest import artifacts as AK
 from magi.ingest import ingest
+from magi.state import access as AC
 from magi.state import facets as FC
 from magi.state import gates as GT
 from magi.state import pipeline_runs as RN
@@ -59,6 +64,7 @@ from magi.state.refusal import ApprovalSpent, Refused, SeedDenied
 from magi.state.secret_gate import is_pod_ref
 
 from . import artifacts as MA
+from . import loginguard as LG
 from .autoingest import cut, summary
 from .recording import journal, of_run, ran, recorded, recorded_each
 from .refusal import GateWaits, RateWaits, ToolRefused
@@ -67,6 +73,7 @@ from .registry import Bodies
 STEP_CHARS = 300          # the characters of a rendered step the start's result shows
 NAMED = 10                # the endpoints a check for default logins does not ask that its journal entry names
 GATED = threading.Lock()  # held by a start gated on default credentials, from the read of its gate to its use
+WAITED = timedelta(hours=1)        # a check for default logins waits for no window of a limit that ends later
 
 
 class Covered(NamedTuple):
@@ -278,8 +285,9 @@ class PipelineTools(Bodies):
         if run is None:
             return fetched + self._ran(p, chosen, "ended", built, subject=subject, account=account, code=0, reason=said[:300])
         with Start(ctx, f"pipeline {p.name} on {chosen.text}", among, alone=p.alone, shares=p.shares_rate) as job:
-            if job.part is not None:
-                run = plan(p, chosen, built, ctx.scope, replace(ctx.pipeline_policy, part=job.part.rate),
+            sent = self._counted(p, built)
+            if job.part is not None or sent is not built:
+                run = plan(p, chosen, sent, ctx.scope, self._policy() if job.part is None else replace(ctx.pipeline_policy, part=job.part.rate),
                            orgs=self._orgs(), session=session)
             if account:
                 ctx.check_credential(chosen.text, " ".join(built.accounts or (account,)))      # every session at one head
@@ -380,6 +388,32 @@ class PipelineTools(Bodies):
                  else " Its pending gate named another endpoint set than the input holds now." if pending else "")
         raise GateWaits(f"{waits}{again} A gate is open for the operator ({len(built.items)} endpoint(s)); hand the step back "
                         "and carry on: once it is approved, a pipeline_start of it on this row starts the run, once.")
+
+    def _counted(self, p: Pipeline, built: Built) -> Built:
+        """`built` as its logins leave it once they are counted: less the steps that log in as an account that the client reserves or whose
+        limit is spent. A check for default logins counts the most of one account name it may send a host for every account there, since only
+        the pod's templates tell which it tries, and starts where a host has room."""
+        ctx, named = self.ctx, [s.login for s in p.steps if s.login]
+        terms, write = LG.Terms.of(ctx.roe, ctx.lockout_stops), partial(LG.count, ctx)
+        checks = p.gate == "default_credentials"
+        if not terms.bind or not (named or checks or terms.reserved and "services" in p.uses):
+            return built
+        withheld = {name: no[0] for name in named
+                    if (no := LG.reserve(ctx.store, terms, [LG.own(built.items, {name: 1})], write)) is not None}
+        host = lambda place: place.rpartition(":")[0]
+        served = Counter(map(host, {place for places in built.services.values() for place in places}))
+        at = LG.places(ctx.store, terms, served)
+        rooms = {h: int(min(x.room, served[h] * min(ctx.pipeline_policy.account_logins, built.of_account or x.room)))
+                 for h, x in at.items() if x.room is not None} if checks else {}
+        if rooms and len(rooms) == len(at) and not any(rooms.values()):
+            ends = min((x.until for x in at.values() if x.until is not None), default=None)
+            raise (ToolRefused if ends is None or ends - LG.clock() > WAITED else RateWaits)(
+                f"{p.name}: the accounts of every host here have had the logins that their limit allows"
+                f"{f', until {utc_stamp(ends)}' if ends else ''}. Nothing was sent")
+        if (no := LG.reserve(ctx.store, terms, [LG.own((h,), {AC.ANY: n}) for h, n in rooms.items() if n], write)) is not None:
+            raise RateWaits(f"{p.name}: {no[1]}. Nothing was sent; retry")
+        nobody = {item: tuple(sorted({n for place in places for n in at[host(place)].nobody})) for item, places in built.services.items()}
+        return replace(built, rooms=rooms, nobody=nobody, withheld=withheld)
 
     def _spend(self, p: Pipeline, seed: Seed, covered: Covered) -> None:
         """Spend the approval of the opening `covered` names on the job that has just started and, in the same write, record what it is to

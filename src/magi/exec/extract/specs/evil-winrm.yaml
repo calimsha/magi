@@ -3,8 +3,8 @@ syntax: gnu
 options:
   "--ip": {kind: host}
   "-i": {kind: host}
-  "-u": {kind: credential}
-  "--user": {kind: credential}
+  "-u": {kind: credential, part: user}
+  "--user": {kind: credential, part: user}
   "-p": {kind: credential}
   "--password": {kind: credential}
   "-H": {kind: credential, part: hash}

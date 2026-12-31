@@ -7,7 +7,7 @@ home of that decision. docs/architecture/run.md ("The preflight") tells each che
 - The probes and the logins go to no host outside the scope. The egress is the address the pod's own route selects, and
   no service is asked for it.
 - The pod reads the secret of a login from its file and sends it to the form alone. Of the answer the coordinator sees
-  the status and whether it matched.
+  the status and whether it matched. A login that a limit leaves no room for is left out, which the journal says.
 - The probes run on the event loop, with a beat between two entries. A login, which may take `LOGIN_SECONDS`, runs off
   it."""
 from __future__ import annotations
@@ -16,6 +16,7 @@ import asyncio
 import ipaddress
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
+from functools import partial
 from typing import TYPE_CHECKING, Literal
 
 from magi.addresses import address, hostname, network
@@ -28,11 +29,13 @@ from magi.exec.gui import evidence_path
 from magi.exec.ratebucket import rate_bucket
 from magi.exec.scope import ScopeCheck, login_scope
 from magi.exec.service import POD_FAILURES
+from magi.mcp import loginguard as LG
 from magi.redaction import redact_secret_text
 from magi.state import leases as LS
 from magi.state import reach as R
 from magi.state import rows as RW
 from magi.state.queries import map_host
+from magi.state.refusal import Refused
 from magi.state.views.planner import live_hosts
 
 from . import reach as RP
@@ -330,6 +333,7 @@ async def _logins(c: Coordinator, ex: ExecService, lc: LoginCheck, accounts: Seq
                   verdicts: dict[str, Login]) -> Failure | None:
     """Log each of `accounts` in once, filling `verdicts` by credential reference, until a request gives no verdict:
     that failed check is returned, and the rest stay unjudged. A stop or a hold ends it too, and is no failure."""
+    terms, write = LG.Terms.of(c.eng.roe, c.owner.lockout_stop), partial(c.apply_many, reraise=(Refused,))
     try:
         if (why := _refusal(c, ex, lc.host)) is not None:
             return Failure("login", lc.host, f"the login check was not run: {why}", _SCOPE_REMEDY)
@@ -339,6 +343,9 @@ async def _logins(c: Coordinator, ex: ExecService, lc: LoginCheck, accounts: Seq
             await _paced(c)
             if _halted(c, pc):      # the wait may outlast the window or the run
                 return None
+            if (no := LG.reserve(c.store, terms, [LG.own((lc.host,), {pc.username or "": 1}, pc.ref)], write)) is not None:
+                note(c, f"preflight: the login check leaves out {pc.label}: {no[1]}")
+                continue
             got = await asyncio.to_thread(_login, ex, lc, pc)
             if got.ok is None:
                 return Failure("login", lc.host, f"the login check at {lc.url} gave no verdict ({got.why})", _LOGIN_REMEDY)

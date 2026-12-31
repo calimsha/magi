@@ -32,10 +32,13 @@ options:
   "-t": {kind: file, role: written}
   "--har": {kind: file, role: written}
   "--second-req": {kind: file, role: config}
+  "--auth-cred": {kind: setting, part: user}
   "--proxy-file": {kind: file, role: config}
 operands:
   - {kind: text, repeat: true}
 stdin: list
+classes:
+  - uncounted
 examples:
   - line: "sqlmap -u http://offscope.test/ --data evil.io --cookie evil.io --headers 'Origin: evil.io' -H 'Origin: evil.io' -A evil.io --user-agent evil.io --referer evil.io -t evil.io --har evil.io --output-dir evil.io"
     contacts: [offscope.test]

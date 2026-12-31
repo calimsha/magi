@@ -14,17 +14,19 @@ operands:
   - {kind: text, repeat: true}
 variants:
   - {names: [passwordguesser], options: {"-s": {kind: host, forms: [bare]}, "-p": {kind: setting}, "-d": {kind: setting},
-      "--accounts-file": {kind: setting}}, classes: [online-guesser]}
+      "--accounts-file": {kind: setting}}, classes: [online-guesser, own-guesses]}
+classes:
+  - own-accounts
 examples:
   - line: "odat sidguesser -s db01 -p 1521 -U evil.io -P evil.io"
     contacts: [db01]
     mentions: [evil.io]
-    classes: []
+    classes: [own-accounts]
   - line: "odat tnscmd -l hosts.txt -p 1521"
     contacts: []
     files: {all: [hosts.txt]}
   - line: "odat passwordguesser -s db01 -p 1521 -d XE"
     contacts: [db01]
-    classes: [online-guesser]
+    classes: [online-guesser, own-accounts, own-guesses]
   - line: "odat 5.1.0 is installed"
     contacts: []

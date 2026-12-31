@@ -718,6 +718,36 @@ def test_s5_the_file_services_are_asked_by_the_guest_and_a_null_session_once_eac
         assert [sniff((out / log).read_bytes()) for log in ("smb-guest.log", "smb-null.log")] == ["nxc-anonymous"] * 2
 
 
+@pytest.mark.security
+@pytest.mark.parametrize(("roe", "cause"), [({"reserved_accounts": ["guest@10.0.0.7"]}, "reserved"), ({"logins": {"tries": 1, "minutes": 15}}, "limit")])
+def test_c7_the_file_services_are_not_asked_as_a_guest_that_is_reserved_or_past_its_limit_and_the_run_says_so(tmp_path, monkeypatch, roe, cause):
+    """C7: the guest's login counts for each host of the range before the run starts. Where the client reserves the guest of one
+    host of it, or the limit leaves no room, its step is left out and the run's end says so of each host; the rest runs."""
+    ctx, pod = scout(tmp_path / "c", POLICY, row="10.0.0.0/24"), JobPod()
+    ctx.roe = Roe.model_validate(roe)
+    if cause == "limit":
+        assert "job j1" in driven(ctx, pod, "int-smb") and "-u guest" in pod.jobs.pop()[0]
+        assert {tuple(e["accounts"].items()) for e in ctx.store.log.events(kinds=("login.try",))} == {(("guest", 1),)}
+        ctx.store.apply({"kind": "pipeline.run", "scope_item": "10.0.0.0/24", "pipeline": "int-smb", "seed": "10.0.0.0/24", "status": "failed",
+                         "reason": "gone"})
+    pod = JobPod()
+    driven(ctx, pod, "int-smb")
+    [(command, *_)] = pod.jobs
+    [told] = [text for path, text in pod.files.items() if path.endswith("/withheld.tsv")]
+    assert "-u guest" not in command and "-u ''" in command
+    assert {tuple(line.split("\t")[::2]) for line in told.splitlines()} == {(cause, "guest")}
+    w = Worker(tmp_path / "w", monkeypatch, role="scout", scope=("cidr 10.0.0.0/24",))
+    for known in ("10.0.0.7", "10.0.1.7"):
+        w.st.apply({"kind": "map.upsert_host", "host": known})
+    w.tool("nxc", 'case "$2" in --help) echo --no-write-check;; *) echo said;; esac')
+    seed = resolve_seed(scope(), "10.0.0.0/24")
+    run = plan(load_pipelines()["int-smb"], seed, Built(("10.0.0.0/24",), withheld={"guest": cause}), scope(), POLICY, now=NOW)
+    monkeypatch.setattr(pipelines, "WORK", f"{w.ws}/pipelines")
+    assert ran_on_pod(w, run) == 0
+    [end] = [e for e in w.st.log.events(kinds=("pipeline.run",)) if e["status"] == "ended"]
+    assert end["silent"] == [{"cause": cause, "hosts": ["10.0.0.7"], "names": ["a login as guest"], "parties": ""}]
+
+
 LDAPSEARCH = """
 case "$*" in
   *ldap://10.0.0.7:*|*ldap://10.0.0.8:10636*|*10.0.0.9:389*) echo "ldap_sasl_bind(SIMPLE): Can't contact LDAP server (-1)" >&2; exit 255;;

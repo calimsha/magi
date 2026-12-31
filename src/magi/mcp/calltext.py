@@ -17,7 +17,8 @@ from magi.exec.extract.walk import Line, walk
 from magi.exec.scope import Assessment, ScopeCheck, assess
 from magi.exec.service import ExecService
 
-from . import credguard, deleteguard, lockoutguard, once
+from . import credguard, deleteguard, once
+from . import logins as LG
 from .accountguard import Reach
 from .pocguard import WORKSPACE
 
@@ -80,6 +81,7 @@ class CallText:
     at: str = ""                            # the directory it starts in, where the call gives it
     by: Line | None = None                  # the line that runs or reads it, a file of the pod at `path`
     path: str = ""
+    within: tuple[Line, int] | None = None  # of a here-doc: the line it stands in, and where
     docs: list[CallText] = field(default_factory=list)       # the here-docs it runs, once their checks passed (`linecheck.here_docs`)
 
     @cached_property
@@ -117,8 +119,9 @@ class CallText:
         return credguard.reached(self.line, self.named)
 
     @cached_property
-    def logins(self) -> Sequence[lockoutguard.Logins]:
-        return lockoutguard.logins(self.line, self.named)
+    def logins(self) -> Sequence[LG.Login]:
+        """What it logs in as, and how often (`logins.read`)."""
+        return LG.read(self)
 
     @cached_property
     def _did(self) -> tuple[Act, ...]:
@@ -156,7 +159,7 @@ class CallText:
 
 
 class Login(NamedTuple):
-    """What the account, credential and lockout guards read of a tool that logs in by its parameters."""
+    """What the account, credential and login guards read of a tool that logs in by its parameters."""
     reach: Reach
-    logins: Sequence[lockoutguard.Logins] = ()
+    logins: Sequence[LG.Login] = ()
     ends: str = ""

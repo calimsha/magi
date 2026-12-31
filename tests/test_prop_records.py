@@ -523,7 +523,7 @@ def test_i2_a_track_and_a_vhost_record_about_the_host_they_share_and_nothing_mor
 
 # The kinds each role other than the handler may record (I2).
 OF_EVERY_HELPER = {"map.upsert_host", "map.upsert_component", "inventory.upsert", "lead.add", "journal", "cred.use", "login.seen",
-                   "artifact.recorded", "session.read", "scope.counted"}
+                   "login.try", "artifact.recorded", "session.read", "scope.counted"}
 OF_ROLE = {"scout": {"directory.upsert", "shares.upsert", "pipeline.run", "gate.open", "gate.use", "facet.answer",
                      "facet.waive", "endpoints.read"},
            "screen": {"cred.set", "account.set"}, "cve": set(), "generator": set()}

@@ -11,8 +11,11 @@ options:
   "-config": {kind: file, role: config}
   # the Host header
   "-vhost": {kind: sent}
+  "-id": {kind: setting, part: user}
 operands:
   - {kind: text, repeat: true}
+classes:
+  - uncounted
 examples:
   - line: "nikto -h web01 -o evil.io -output evil.io --output evil.io"
     contacts: [web01]

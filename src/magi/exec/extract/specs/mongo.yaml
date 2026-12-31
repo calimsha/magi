@@ -44,6 +44,7 @@ operands:
   - {kind: file, role: run-program, matches: {re: "[^:]*\\.js"}, repeat: true}
 stdin: sent
 classes:
+  - own-accounts
   - {class: shell-changer, when: {none: ["--eval"]}}
 examples:
   - line: "mongosh 192.0.2.10 --eval 'db.stats()'"

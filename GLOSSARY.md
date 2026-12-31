@@ -724,6 +724,17 @@ Giving a credential to a command that contacts a target. A credential a worker f
 **Outcome**:
 What came of a login: it was refused, it got in and how far, or nobody could tell. It says who tells it: a tool, the harness's login check, or a session. A session that used a credential owes one for each host before it hands back, unless a tool's output gave it.
 
+**Try**:
+A login as it is counted before it is sent: one password for one account of a realm, a repeated password too. One with a credential that the record shows opened there is none.
+_Avoid_: attempt (a stage of a row's work)
+
+**Limit on logins**:
+How many tries one account gets in any so many minutes, over every session, tool and scan. It comes from the brief or the operator, or from the lockout policy a run recorded. Where two hold, the stricter does, and without one no login is counted.
+
+**Reserved account**:
+An account the client keeps to himself. Nobody logs in to it, in any mode and whatever was approved.
+_Avoid_: denied credential (the operator's decision on one credential)
+
 **Right**:
 What an account may do at a place: log in, run commands, or administer. The place is a host, or one service of it, so an application's administrator has no right on the host the application runs on. A right is in doubt once a tool was refused where the account got in before, and ends when a session says that it no longer holds.
 _Avoid_: capability (what a finding makes possible)
@@ -868,6 +879,9 @@ _Avoid_: burst (many requests that serve a test, approved for their kind)
 
 **Brute-force guard**:
 The guard that keeps guessing passwords for last, and refuses to crack any until the operator approved it, at a gate or by a word list his brief names.
+
+**Login guard**:
+The guard that counts the tries of each account where a limit on logins holds, and lets no command log in to a reserved account.
 
 **Manual control**:
 The operator's own terminal or desktop in the pod while a run is live. What he types there passes no check.

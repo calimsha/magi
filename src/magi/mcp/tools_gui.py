@@ -88,7 +88,7 @@ class GuiTools(Bodies):
         password_ref is an evidence-file reference — never the password itself."""
         self.ctx.check_roe()
         self.ctx.check_destination(host)
-        self.ctx.check_credential(host, password_ref, username)
+        self.ctx.check_credential(host, password_ref, f"{domain}\\{username}" if domain and username else username)
         return _g(lambda: self._gui().rdp(host, username, password_ref, domain, width, height))
 
     def gui_vnc(self, host: str, port: int = 5900, password_ref: str = "") -> str:

@@ -17,6 +17,8 @@ options:
 operands:
   - {kind: host, forms: [bare]}
 stdin: sent
+classes:
+  - own-accounts
 examples:
   - line: "cqlsh -u evil.io --username evil.io -p evil.io --password evil.io -f report.cql db01 9042"
     contacts: [db01]

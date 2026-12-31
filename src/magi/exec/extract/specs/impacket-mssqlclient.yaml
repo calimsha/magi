@@ -24,6 +24,7 @@ operands:
   - {kind: host, forms: [target-spec], matches: {re: ".*@.*", dotall: true}}
 stdin: sent
 classes:
+  - {class: own-accounts, when: {none: ["-windows-auth"]}}
   - {class: shell-changer, when: {none: ["-command", "-file", "-h", "--help"]}}
 examples:
   - line: "mssqlclient.py --host-name evil.io --app-name evil.io --client-interface-name evil.io -hashes evil.io -hashes-smb evil.io -auth-smb evil.io -aesKey evil.io -named-pipe x acme/u:p@dbhost"

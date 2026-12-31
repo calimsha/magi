@@ -76,7 +76,7 @@ from magi.state.views import spawn as SV
 
 from . import artifacts as MA
 from . import autoingest as AI
-from . import bruteguard, credguard, leadcheck, lockoutguard
+from . import bruteguard, credguard, leadcheck, noiseguard
 from . import codecheck as CC
 from . import proofcheck as PC
 from . import skillhint as SH
@@ -1423,7 +1423,7 @@ class LedgerTools(Bodies):
         if answer is not None:
             return answer
         try:
-            facts = {**left, **led, **(lockoutguard.seen(self.st, si) if kind == "noise" else {})}
+            facts = {**left, **led, **(noiseguard.seen(self.st, si) if kind == "noise" else {})}
             ev = GA.gate(kind, si, next_step, host=host if kind in HOST_GATES else None,
                          address=seen) | ({"facts": facts} if facts else {})
             if cleanup.strip():

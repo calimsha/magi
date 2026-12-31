@@ -19,8 +19,8 @@ options:
   "--export-xlsx": {kind: file, role: written}
   "--export-sqlite": {kind: file, role: written}
   "--log-file": {kind: file, role: written}
-  "-d": {kind: setting}
-  "--domain": {kind: setting}
+  "-d": {kind: setting, part: realm}
+  "--domain": {kind: setting, part: realm}
   "-i": {kind: setting}
   "--interface": {kind: setting}
   "-I": {kind: setting}

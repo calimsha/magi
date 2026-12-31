@@ -18,8 +18,8 @@ options:
   "--pfx-password": {kind: credential}
   "-f": {kind: file, role: written}
   "--filename": {kind: file, role: written}
-  "-d": {kind: setting}
-  "--domain": {kind: setting}
+  "-d": {kind: setting, part: realm}
+  "--domain": {kind: setting, part: realm}
   "-td": {kind: setting}
   "--target-domain": {kind: setting}
   "-tl": {kind: setting}

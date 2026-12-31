@@ -270,6 +270,20 @@ def test_a_service_is_sent_two_logins_of_one_account_name_whatever_endpoints_and
 
 
 @pytest.mark.security
+def test_c7_a_host_is_sent_what_a_limit_leaves_it_over_its_services_and_no_login_of_a_reserved_account(tmp_path: Path) -> None:
+    """C7: a place with a number takes no more logins of one account name, however many services stand there; a name that no login
+    may be of is left out where its line says so, and told."""
+    pair, one, other = raw(POST, rows("clusterbomb", 1, 2)), "http/v/one-default-login.yaml", "http/v/other-default-login.yaml"
+    scanned, said = tries(tmp_path, {one: pair, other: pair.replace("username0", "someone")}, *(("http", names, at, places) for names, at, places in (
+        ("one", "https://a.example", "10.0.0.5:443,10.0.0.5=3"), ("one", "https://a.example:8443", "10.0.0.5:8443,10.0.0.5=3"),
+        ("other", "https://b.example", "10.0.0.6:443,10.0.0.6=1"), ("one,other", "https://c.example", "10.0.0.7:443\tusername0\tadmin@c.example"))))
+    assert scanned == {"https://a.example": [one], "https://c.example": [other]}
+    assert said == {"one-default-login.yaml": "(4 logins of username0 at https://a.example:8443)",
+                    "other-default-login.yaml": "(2 logins of someone at https://b.example)"}
+    assert (tmp_path / "work" / "withheld.tsv").read_text() == "reserved\thttps://c.example\tusername0\n"
+
+
+@pytest.mark.security
 def test_with_no_bound_a_countable_template_is_tried_however_often_and_the_count_is_said(tmp_path: Path) -> None:
     """S5: with no bound the counts are recorded, uncountable templates are still left out, and a check given the
     numbers its gate showed sends no more than either."""

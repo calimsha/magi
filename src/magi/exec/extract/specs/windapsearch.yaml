@@ -9,8 +9,8 @@ options:
   "-p": {kind: credential}
   "--password": {kind: credential}
   "--hash": {kind: credential, part: hash}
-  "-d": {kind: setting}
-  "--domain": {kind: setting}
+  "-d": {kind: setting, part: realm}
+  "--domain": {kind: setting, part: realm}
   "-m": {kind: setting}
   "--members": {kind: setting}
   "-o": {kind: file, role: written}

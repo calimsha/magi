@@ -1,5 +1,6 @@
 import fcntl
 import os
+import re
 import threading
 
 import pytest
@@ -214,6 +215,20 @@ def _sharing(d) -> list[tuple[str | None, str]]:
     """Each provided account of `d` with how rows share it on its engagement's target."""
     eng = load_engagement(d)
     return [(pc.username, pc.sharing_on(load_owner(eng.owner))) for pc in eng.roe.provided_credentials]
+
+
+def test_an_engagement_that_provides_an_account_the_client_reserves_is_refused_naming_both(tmp_path):
+    """The account of the entry's name, and where the entry gives a realm that one's alone."""
+    d = scaffolded(tmp_path)
+    for reserved, username, target, loads in (("bob", "Bob", "10.0.0.5", False), ("CORP\\bob", "corp\\bob", "10.0.0.5", False),
+                                              ("bob@10.0.0.5", "bob", "10.0.0.5", False), ("bob@10.0.0.5", "bob", "10.0.0.6", True)):
+        entry = {"username": username, "secret_file": "creds/1", "targets": [target]}
+        amend_engagement(d, roe=lambda cur, r=reserved, e=entry: {**cur, "reserved_accounts": [r], "provided_credentials": [e]})
+        if loads:
+            assert load_engagement(d).roe.reserved_accounts == [reserved]
+        else:
+            with pytest.raises(EngagementError, match=re.escape(f"{username} is one the client reserves (roe.reserved_accounts: {reserved})")):
+                load_engagement(d)
 
 
 def test_an_engagement_file_holding_a_shared_key_is_refused_naming_it_and_left_as_it_is(tmp_path):

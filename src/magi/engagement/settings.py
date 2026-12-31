@@ -463,6 +463,12 @@ Readers = Literal["every", "rows", "judges", "documents", "reporter"]       # wh
 # the settings that not every session reads; `documents`: the reporter's and those that review a document of the deliverable set
 READERS: Mapping[str, Readers] = {"roe.rating": "judges", "roe.delivery": "documents", "roe.contacts": "documents",
                                   "roe.ineligible": "documents", "deliverable.min_severity": "reporter"}
+Held = Literal["code", "words"]         # what keeps a run to a rule of the brief: code, or the sessions that read it alone
+
+
+def held_by(key: str) -> Held | None:
+    """What holds a run to setting `key`; None for one that only tells."""
+    return "words" if key in ("roe.allowed", "roe.prohibited") else None if key in READERS or key == "roe.about" else "code"
 
 
 def reads(key: str, role: str, *, document: bool) -> bool:

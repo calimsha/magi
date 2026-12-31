@@ -78,7 +78,7 @@ FIXTURE = "fixture"           # the fixtures a state change on fixtures of the r
 STAYS = "stays"               # the types of the objects such a gate creates that their author cannot remove
 CLEANUP = "cleanup"           # the cleanup item a removal is of
 CRED = "cred"                 # the credential whose account row holds the decision (`gate_table.Row.account`)
-LOCKOUT = "lockout"           # the accounts near a lockout, each `<realm>\t<account>\t<until>`
+LOCKOUT = "lockout"           # the accounts past their limit on logins, each `<realm>\t<account>\t<until>`
 _GOOD, _TURNED = ", for good", ", until you decide otherwise"
 SUBJECTS: Mapping[str, Subject] = {s.name: s for s in (
     Subject(LOCKOUT, "every", lambda _, g: [f"every login as {account} of {realm} until {until}" for realm, account, until, _ in _lockouts(g)],
@@ -640,18 +640,13 @@ def _lockout_ends(g: Mapping[str, Any]) -> dict[str, datetime]:
     return {lockout_key(realm, account): at for realm, account, _, at in _lockouts(g)}
 
 
-def lockout_pending(st: Mapping[str, Any], pairs: Iterable[tuple[str, str, str]], now: str) -> dict | None:
-    """The pending noise gate of any row that asks about each (realm, account, until) of `pairs`, for as long or longer
-    and still at `now`."""
-    want, current = [(lockout_key(a, b), parse_stamp(c)) for a, b, c in pairs], parse_stamp(now)
-    if current is None:
+def lockout_pending(st: Mapping[str, Any], accounts: Iterable[tuple[str, str]], now: str) -> dict | None:
+    """The pending noise gate of any row that asks about each (realm, account) of `accounts` until some time after `now`."""
+    if (current := parse_stamp(now)) is None:
         return None
-
-    def covers(g: Mapping[str, Any]) -> bool:
-        ends = _lockout_ends(g)
-        return all(end is not None and (at := ends.get(key)) is not None and at > current and at >= end for key, end in want)
-
-    return next((g for g in GT.of(st, kind="noise", status="pending") if covers(g)), None)
+    want = {lockout_key(realm, account) for realm, account in accounts}
+    return next((g for g in GT.of(st, kind="noise", status="pending")
+                 if want <= {key for key, at in _lockout_ends(g).items() if at > current}), None)
 
 
 def words(g: Mapping[str, Any], rulings: Sequence[GT.Ruling]) -> dict[tuple[str, str], Word | None]:

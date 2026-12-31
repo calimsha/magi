@@ -140,6 +140,7 @@ options:
 operands:
   - {kind: url, forms: [bare], repeat: true}
 classes:
+  - {class: own-accounts, when: {given: ["--http-user", "--user"]}}
   - {class: deleter, when: {given: ["--method"]}}
   - {class: changer, when: {valued: {"--method": {re: "PATCH|PUT", ignorecase: true}}}}
   - {class: bulk, when: {given: ["-i", "--input-file"]}}

@@ -8,7 +8,7 @@ A gate belongs to a row of the coverage or to the run itself, and then its row i
 
 | Kind | What it asks | Raised by |
 |---|---|---|
-| `noise` | a burst of requests to one host, a full collection of an Active Directory domain, logins that could lock an account, or a command that floods a target | a handler; the noise guard; the lockout guard; the act guard |
+| `noise` | a burst of requests to one host, a full collection of an Active Directory domain, logins past the limit on an account or that cannot be counted, or a command that floods a target | a handler; the noise guard; the login guard; the act guard |
 | `state-change` | a change on the target, or a command that stops a machine or a service there | a handler; the act guard |
 | `state-change-own` | a change on a fixture, an object the row registered before it created it | a handler's `state-change` request that names the fixture |
 | `destructive` | something that cannot be undone, the removal of an artifact that is no fixture, a bulk delete, or a command that destroys a store or a tree whole | a handler; `record_cleanup`; the delete guard; the act guard |
@@ -50,7 +50,7 @@ A decision either writes a record, or stands in the gate history, where a guard 
 | `new-host` | An approval brings the host into scope and places it ([Mapped hosts](#mapped-hosts)). |
 | `promote` | An approval makes each host a target. One that is refused gets a journal entry, and the others are still placed. |
 | `destructive` for a removal | It is recorded on the cleanup item, where the ledger looks when a worker reports the artifact removed. |
-| `noise` naming a burst or logins, and any gate naming a build | It stands for that burst or build on the host of the row that asked. A lockout gate names accounts, a realm and per-account end times; its approval or denial covers just those pairs until those times. |
+| `noise` naming a burst or logins, and any gate naming a build | It stands for that burst or build on the host of the row that asked. One about logins names accounts, a realm and per-account end times; its approval or denial covers just those pairs until those times. |
 | `crack` | It stands for that hash or file on the row that asked. A list of `roe.crack_lists` needs no such decision. |
 | `check` | It stands for that text on each host named, for every row. |
 | `capability` | It stands for the finding on every row, and the finding is never asked about again. |
@@ -190,7 +190,7 @@ Where the owner's file says `unremovable: operator`, as for a client and a progr
 
 ### The pipeline gate
 
-One gate opens for each pipeline, seed and row, where `roe.scan.default_credentials` is `gated`. It shows the endpoints whose default logins the run would try, the most logins one endpoint gets, and the most that use one account name at one service. The two numbers are the ones counted from the templates for these endpoints, not the owner's bound (`account_logins`, 2 on a client's and a program's target, none on a lab's and the operator's own). An approval covers one run on exactly that set at those numbers. When either has changed by the time the run starts, nothing runs and the gate opens again on the new one. The run counts anew from the templates it copies and leaves out one that would pass either number. It spends the approval after its job has started, in the write that records the endpoints as tried, so a start that fails spends nothing and leaves nothing tried.
+One gate opens for each pipeline, seed and row, where `roe.scan.default_credentials` is `gated`. It shows the endpoints whose default logins the run would try, the most logins one endpoint gets, and the most that use one account name at one service. The two numbers are the ones counted from the templates for these endpoints, not the owner's bound (`account_logins`, 2 on a client's and a program's target, none on a lab's and the operator's own). An approval covers one run on exactly that set at those numbers. When either has changed by the time the run starts, nothing runs and the gate opens again on the new one. The run counts anew from the templates it copies and leaves out one that would pass either number, or for which the limit on logins leaves a host no room. It spends the approval after its job has started, in the write that records the endpoints as tried, so a start that fails spends nothing and leaves nothing tried.
 
 No session is told of a gate for the harness's own run. Approved, the harness starts the run, and denied, it records the run as refused. The question holds nothing but that run: the seed's row closes beside it, set aside for that step alone, and its hosts may be promoted. The answer is taken up whether the harness closed the row by then or not, until the goals are met or the run finishes, and the row is then covered. On a row the operator set aside or closed himself nothing starts until he reopens it.
 

@@ -114,6 +114,7 @@ operands:
   - {kind: text, repeat: true}
 stdin: sent
 classes:
+  - own-accounts
   - {class: shell-changer, when: {none: ["--execute", "-e"]}}
 examples:
   - line: "mysql -h 192.0.2.10 -e 'show tables'"

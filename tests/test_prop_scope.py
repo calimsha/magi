@@ -32,7 +32,7 @@ from magi.mcp import (
     credguard,
     deleteguard,
     killguard,
-    lockoutguard,
+    loginguard,
     noiseguard,
     place,
     pocguard,
@@ -782,7 +782,7 @@ ACTS: dict[str, tuple[str, str]] = {       # a check of the table: a line it ref
     "the window": (f"nc {SI} 80", "not run"),
     "the recon guard": (f"nc {SI} 80", "roe.depth is recon"),
     "the credential guard": (f"ssh -i loot/svc.key svc@{SI} id", "the operator denied the use"),
-    "the lockout guard": (f"nxc smb {SI} -u p.leroy -p x", "lockout threshold"),
+    "the login guard": (f"nxc smb {SI} -u p.leroy -p x", "4 of the 4 logins allowed"),
     "the scope": (f"nc {NEW} 80", NEW),
     "the guessing guard": ("hashcat -m 1000 h.txt rockyou.txt", "offline cracking"),
     "the burst guard": (f"bloodhound-python -c All -d corp.lab -dc {SI}", "every computer of the domain"),
@@ -805,7 +805,7 @@ _IN_A_NOTE = ("a substitution in a here-doc a file takes", "a substitution in a 
 PASSES = {           # what a carrier lets through: a check its kind of text leaves (`linecheck`), or a reading's limit (KL-1, KL-17)
     "the recon guard": {*_ON_THE_DISPLAY, FIELD}, "the rate": {*_IN_A_FILE, "a here-doc a shell reads", *NAMES},
     "a run file": {*_IN_A_FILE, _PIPED, *NAMES}, "a configuration": {*_ON_THE_DISPLAY, _PIPED, *NAMES},
-    "an open quote": {*_ON_A_TERMINAL, *_IN_A_NOTE, "a shell's string", _PIPED, *NAMES}, "the lockout guard": {_PIPED, PROGRAM_OF},
+    "an open quote": {*_ON_A_TERMINAL, *_IN_A_NOTE, "a shell's string", _PIPED, *NAMES}, "the login guard": {_PIPED, FIELD, LIST_OF},
     "the guessing guard": {_PIPED, PROGRAM_OF}, "the burst guard": {_PIPED, PROGRAM_OF}, "the PoC guard": {_PIPED, *NAMES},
     "a pipeline's kill": {_PIPED, *NAMES}, "a bulk delete": {FIELD}, "a stop at the target": {_PIPED, FIELD, LIST_OF},
 }
@@ -874,7 +874,7 @@ def test_s4_a_script_too_large_to_be_read_whole_is_refused_whatever_else_its_lin
     assert rig.runs(call, "cc -x c sub/big.sh")
 
 
-CHECKS = (LC.roe, place.check_typed, LC.display, reconguard, credguard, lockoutguard, LC.scope, bruteguard, noiseguard, LC.rate,
+CHECKS = (LC.roe, place.check_typed, LC.display, reconguard, credguard, loginguard, LC.scope, bruteguard, noiseguard, LC.rate,
           LC.configurations, LC.quotes, LC.here_docs, LC.poc, LC.files, LC.deletes, LC.at_target, killguard.check)
 
 

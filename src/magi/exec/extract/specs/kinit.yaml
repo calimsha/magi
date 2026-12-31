@@ -1,0 +1,20 @@
+names: [kinit]
+options:
+  "-I": {kind: file, role: data}
+  "-S": {kind: setting}
+  "-T": {kind: file, role: data}
+  "-X": {kind: setting}
+  "-c": {kind: file, role: written}
+  "-l": {kind: setting}
+  "-r": {kind: setting}
+  "-s": {kind: setting}
+  "-t": {kind: file, role: data}
+operands:
+  - {kind: credential, part: user}
+examples:
+  - line: "kinit -c evil.io svc@corp.example"
+    contacts: []
+    mentions: [evil.io]
+  - line: "kinit -kt svc.keytab svc@corp.example"
+    contacts: []
+    runs: [kinit]

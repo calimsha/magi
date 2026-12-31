@@ -23,7 +23,7 @@ from fixtures.rights_model import Told, rights
 
 from magi.coordinator.inbox import SessionInbox
 from magi.ingest import FORMATS, ingest
-from magi.mcp import lockoutguard
+from magi.mcp import noiseguard
 from magi.state import EventStore, Refused
 from magi.state import access as AC
 from magi.state import gate_ask as GA
@@ -645,6 +645,6 @@ def test_the_brief_the_lens_the_intel_and_a_noise_gate_show_the_refused_logins_o
     assert all(line in text and AC.SEEN_NOTE in text for text in (brief, lens, intel))
     assert f"lockout policy not known: {OTHER}" in brief and "not known" not in lens
     assert "account lockout" not in viewed(s, "spawn-brief", OTHER)         # a view reads no clock: no time, no count
-    asked = GA.shown(GA.gate("noise", OTHER, "a spray", **cast(dict[str, Any], lockoutguard.seen(s, OTHER))))
+    asked = GA.shown(GA.gate("noise", OTHER, "a spray", **cast(dict[str, Any], noiseguard.seen(s, OTHER))))
     assert [x["label"] for x in asked] == ["Account lockout"]
     assert all(x in asked[0]["value"] for x in ("meridian.lab: 0 ", "30 minutes"))

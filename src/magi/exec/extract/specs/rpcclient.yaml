@@ -11,8 +11,8 @@ options:
   "--socket-options": *setting
   "-R": *setting
   "--name-resolve": *setting
-  "-W": *setting
-  "--workgroup": *setting
+  "-W": {kind: setting, part: realm}
+  "--workgroup": {kind: setting, part: realm}
   "-c": *setting
   "--command": *setting
   "--client-protection": *setting

@@ -2,7 +2,7 @@ names: [ldapwhoami, ldapcompare, ldapexop]
 # `-H` as `ldapmodify` takes it
 options:
   "-H": {kind: host, host: {re: "(\\S+)"}}
-  "-D": {kind: credential}
+  "-D": {kind: credential, part: user}
   "-w": {kind: credential}
   "-y": {kind: credential}
 operands:

@@ -9,8 +9,8 @@ options:
   "--hashes": {kind: credential, part: hash}
   "-o": {kind: file, role: written}
   "--output": {kind: file, role: written}
-  "-d": {kind: setting}
-  "--domain": {kind: setting}
+  "-d": {kind: setting, part: realm}
+  "--domain": {kind: setting, part: realm}
   "--ca-cert": {kind: setting}
   "--port": {kind: setting}
   "--format": {kind: setting}

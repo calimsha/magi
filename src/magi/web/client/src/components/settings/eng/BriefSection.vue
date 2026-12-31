@@ -113,7 +113,7 @@ const readers = (m: BriefMark) => [word('brief-readers', m.readers), m.rows.join
                   <RouterLink v-if="s.to" :to="s.to" class="font-medium text-primary hover:underline">{{ s.name }}</RouterLink>
                   <span v-else class="font-medium">{{ s.name }}</span>
                   <template v-if="m.lapsed">, {{ m.kind === 'scope' ? 'no longer in force' : word('brief-lapsed', m.lapsed) }}</template>
-                  <template v-if="m.kind !== 'scope' && m.lapsed !== 'back'">, {{ readers(m) }}</template>
+                  <template v-if="m.kind !== 'scope' && m.lapsed !== 'back'">, {{ readers(m) }}{{ m.held ? `; ${word('brief-held', m.held)}` : '' }}</template>
                   <span v-if="s.says" class="block">{{ s.says }}</span>
                 </template>
               </span>

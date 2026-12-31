@@ -86,7 +86,7 @@ from . import (
     accountguard,
     autoingest,
     credguard,
-    lockoutguard,
+    loginguard,
     registry,
     tools_artifacts,
     tools_bloodhound,
@@ -103,6 +103,7 @@ from . import (
     tools_requests,
 )
 from . import handback as HB
+from . import logins as LG
 from .budget import StallCall, ToolBudget
 from .calltext import CallText, Login
 from .guard import Asking, Guard, Ruling
@@ -345,7 +346,7 @@ class WorkerContext:
     listener_published: list[int] | None = None                  # the only bookable ports; None: any
     # the gate kinds the policy approves by itself: a credential that waits for that decision alone may be used already
     auto_gates: frozenset[str] = frozenset()
-    # whether a try near the lockout threshold is refused and asked (client, program) or only shown (lab, own)
+    # whether a recorded lockout policy limits the logins of the target's accounts (client, program) or is only shown (lab, own)
     lockout_stops: bool = False
     # the asks of `gate_table` that a command which destroys, stops or floods at a target waits for (`OwnerProfile.asks`)
     asks: frozenset[str] = frozenset()
@@ -594,13 +595,13 @@ class WorkerContext:
 
     def check_credential(self, host: str, ref: str, username: str = "") -> None:
         """Check and record the use on `host` of the credential a tool's parameters name (`ref`: its reference), like a
-        command's. This does not decide `host` as a destination."""
+        command's, and the login it is for. This does not decide `host` as a destination."""
         to = (host.strip().lower(),)
         login = Login(accountguard.Reach([(f"{ref} {username}", ())], [(0, to)]),
-                      [lockoutguard.Logins((username,), to)] if username else ())
-        uses = self.rule(credguard, login)
-        self.rule(lockoutguard, login)
+                      [LG.Login(to, (LG.Word((username,)),))] if username else ())
+        uses, tries = self.rule(credguard, login), self.rule(loginguard, login)
         self.recorded(credguard, uses)
+        self.recorded(loginguard, tries)
         self.goes_on()
 
     def check_destination(self, host: str, *, read_only: bool = False) -> None:

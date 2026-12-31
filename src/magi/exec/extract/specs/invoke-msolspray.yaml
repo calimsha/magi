@@ -7,7 +7,7 @@ common: cmdlet
 options:
   "-url": {kind: url, forms: [bare]}
   "-password": {kind: credential}
-  "-userlist": {kind: setting}
+  "-userlist": {kind: setting, part: user, listed: file}
   "-outfile": {kind: file, role: written}
 operands:
   - {kind: text, repeat: true}

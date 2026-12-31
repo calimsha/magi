@@ -124,6 +124,21 @@ def test_the_check_records_what_came_of_each_login_at_the_forms_service_and_a_la
     assert held() == [("jdoe", "80/tcp", "opened", (_ref("jdoe"),), True)]
 
 
+@pytest.mark.security
+def test_c7_the_check_counts_its_logins_and_leaves_out_an_account_that_has_none_left(tmp_path):
+    """C7: a login of the check is counted before it goes, where one of an account it logged in before is no try. An account past
+    the limit is not posted, is judged by nobody and stays as it was, and the journal says so."""
+    d = _engagement(tmp_path, "jdoe", "stale", logins={"tries": 1, "minutes": 60})
+    first, again = _pod("jdoe"), _pod("jdoe")
+    _start(d, first)
+    decide(d, "coordinator", "approved")
+    _start(d, again)
+    assert (_users(first), _users(again)) == (["jdoe", "stale"], ["jdoe"]) and _in_use(d, "jdoe", "stale") == [True, False]
+    with EventStore(d) as s:
+        assert [e["accounts"] for e in s.log.events(kinds=("login.try",))] == [{"jdoe": 1}, {"stale": 1}]
+    assert any("the login check leaves out stale" in e["text"] and "1 of the 1 logins" in e["text"] for e in journal_of(d))
+
+
 def test_a_form_that_does_not_answer_judges_no_account_and_one_the_check_leaves_out_stays_in_use(tmp_path):
     """The check stops at a request with no answer; an account with `login_check: false` is never posted."""
     dead = _engagement(tmp_path / "dead", "jdoe", "stale")

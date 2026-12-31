@@ -18,8 +18,10 @@ import functools
 import itertools
 import math
 import re
-from collections.abc import Callable, Iterable, Iterator
+from collections import defaultdict
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass, replace
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING, NamedTuple
 
 from magi.exec.extract.assembly import Contact, Found
@@ -31,24 +33,29 @@ from magi.exec.extract.tables import BUILTINS, KEYWORDS, NETWORK
 from magi.exec.extract.trace import Env, binds, varies, word_values
 from magi.exec.extract.walk import Command, Invoked, Line, Token, only_mentions
 from magi.exec.scope import explicit
+from magi.redaction import looks_like_secret
+from magi.state import access as AC
 from magi.state import gate_ask as GA
 from magi.state import gates as GT
 from magi.state.fold.gates import opens
 from magi.state.refusal import GateDecided
 from magi.state.tracks import hostkey
 
-from . import lockoutguard
 from .guard import Ask
 from .rounds import INLINE, LOOP, SOURCE, Block, blocks, combined, stated
 
 if TYPE_CHECKING:
+    from magi.state import EventStore
+    from magi.state.models import GateFact
+
     from .calltext import CallText
 
 # Tools whose whole job is repeated guesses: a run is a burst whatever its list holds.
 CRACKERS = frozenset(n for r in rows() if "burst" in r.classes for n in r.names)
-# `GUESS_MIN` is low since an account locks at a few tries, and no other guard counts those of a loop.
+# `GUESS_MIN` is low since an account locks at a few tries, and none is counted where no limit on logins holds (`loginguard`).
 BURST_MIN, GUESS_MIN, SPACING_S = 100, 10, 1.0
 WAYS = 1000                                # `WAYS`: the most ways to one command that are followed
+SHOWN = 5                                  # the lines of refused logins that `seen` gives; the rest is counted
 type At = tuple[int, int | None]           # a command: which text of the line holds it, and which of that text it is
 COLLECTION = "full-collection"             # the tool that a full collection's form names, whichever collector runs
 ASKS_ALL = "contacts every computer of the domain, in scope or not, for its sessions and local groups"
@@ -221,6 +228,41 @@ def _repeats(line: Line, runs: list[Invoked], texts: dict[int, str]) -> Iterator
         yield Block("", "", " ".join(c.argv), range(c.index, c.index + 1), c.index, count, k, kind, tool)
 
 
+class Repeats:
+    """What `line` repeats, and how its text comes to a command. `runs`: its invocations; `texts`: its texts that a shell reads, as
+    a loop's body shows them."""
+
+    def __init__(self, line: Line, runs: list[Invoked], texts: dict[int, str]) -> None:
+        text, lines = line.text, line.text.split("\n")
+        self.line, self.parallel = line, _FANOUT.search(text) is not None
+        programs = {at: held.text for held in line.texts if held.program and (at := text.find(held.text)) >= 0}
+        every = [*_repeats(line, runs, texts), *blocks(text, programs.items()), *(Block("", ln, ln, range(n, n + 1), n, stated(ln)) for n, ln in enumerate(lines)
+                                                         if self.parallel and _SPREAD.search(ln) and not INLINE.search(ln))]
+        self.functions, self.loops = [b for b in every if b.name], [b for b in every if not b.name]
+        self.commands: dict[At, Command] = {(k, c.index): c for k in texts for c in line.part(k).commands if c.joiner != "("}    # no function's head
+        self.said: dict[At, str] = {at: texts[at[0]][slice(*c.span)] for at, c in self.commands.items()} | {
+            (SOURCE, n): ln for n, ln in enumerate(lines)}
+
+    @functools.cached_property
+    def calls(self) -> dict[str, list[At]]:
+        """The commands and the lines of the source that call each function."""
+        by, names = defaultdict[tuple[bool, str], list[At]](list), {f.name for f in self.functions}
+        for at, ln in self.said.items():
+            for name in names.intersection(re.findall(r"\w+", ln) if at[0] == SOURCE else (self.commands[at].name,)):
+                by[at[0] == SOURCE, name].append(at)
+        return {f.name: [at for at in by[f.text == SOURCE, f.name] if at != (SOURCE, f.opens)] for f in self.functions}
+
+    def ways(self, at: At, loops: Sequence[Block], seen: tuple[str, ...] = ()) -> Iterator[tuple[tuple[At, ...], tuple[At, ...], list[Block]]]:
+        """For each way the text comes to command `at`: the commands that lead to it, those that hold it and the calls of the
+        function it stands in, then itself; those that lead to the innermost loop around it; those of `loops`, outermost first."""
+        of = min((f for f in self.functions if f.text == at[0] and at[1] in f.inside), key=lambda f: len(f.inside), default=None)
+        here = [r for r in loops if r.text == at[0] and at[1] in r.inside and (of is None or r.opens in of.inside)]
+        outer = _holders(self.line, at)[1:2] if of is None else self.calls[of.name] if of.name not in seen else []
+        led = itertools.chain.from_iterable(self.ways(a, loops, (*seen, of.name if of else "")) for a in outer) if outer else [((), (), [])]
+        for way, stands, rs in led:
+            yield (*way, at), (*(way if at[0] != SOURCE else ()), (at[0], here[-1].opens)) if here else stands, [*rs, *here]
+
+
 def _most(vs: Iterable[Volume]) -> Volume | None:
     """The largest of `vs`, one that is a burst first."""
     return max(vs, key=lambda v: (v.bursts, v.count is None, v.count or 0), default=None)
@@ -237,17 +279,13 @@ def volume(line: Line, named: Callable[[], Found]) -> Volume | None:
     repeats none. `named` is asked only where the text spells a repeat."""
     if not may_spell(_CUE, line.spelled(text := line.text)):
         return None
-    runs, contacts, lines, parallel = list(line.invocations()), named().contacts, text.split("\n"), _FANOUT.search(text) is not None
+    runs, contacts, lines = list(line.invocations()), named().contacts, text.split("\n")
     tries, texts = _logins(line, runs)
-    programs = {at: held.text for held in line.texts if held.program and (at := text.find(held.text)) >= 0}
-    every = [*_repeats(line, runs, texts), *blocks(text, programs.items()), *(Block("", ln, ln, range(n, n + 1), n, stated(ln)) for n, ln in enumerate(lines)
-                                                     if parallel and _SPREAD.search(ln) and not INLINE.search(ln))]
-    functions = [b for b in every if b.name]
+    every = Repeats(line, runs, texts)
+    functions, commands, said, calls, parallel = every.functions, every.commands, every.said, every.calls, every.parallel
     # in a program's source, one that does send in its body: a line may hold a comprehension beside a request
-    loops = [b for b in every if not b.name and (b.text != SOURCE or _sends(b.body, text)
-                                                 or any(re.search(rf"\b{f.name}\b", b.body) for f in functions if f.text == SOURCE))]
-    commands: dict[At, Command] = {(k, c.index): c for k in texts for c in line.part(k).commands if c.joiner != "("}    # no function's head
-    said = {at: texts[at[0]][slice(*c.span)] for at, c in commands.items()} | {(SOURCE, n): ln for n, ln in enumerate(lines)}
+    loops = [b for b in every.loops if b.text != SOURCE or _sends(b.body, text)
+             or any(re.search(rf"\b{f.name}\b", b.body) for f in functions if f.text == SOURCE)]
     reach = {(c.text, c.command): _one([c]) for c in contacts if c.unread or explicit(c.ips, c.hosts)}
     # a request contacts a destination (or its loopback: `ssh h 'curl localhost'`), reads its targets on stdin or is a client's call
     asked = {at for c in contacts if (at := (c.text, c.command)) in commands and _asks(commands[at])
@@ -255,19 +293,7 @@ def volume(line: Line, named: Callable[[], Found]) -> Volume | None:
     asked |= {(i.text, i.command.index) for i in runs if i.invocation.name in NETWORK and stdin_of(i.invocation.name, i.args) == "list"}
     sending = {h for at in asked for h in _holders(line, at)}
     asked |= ({at for at, ln in said.items() if _sends(ln, text)} | {(r.text, r.opens) for r in loops if r.kind != LOOP}) - sending
-    calls = {f.name: [at for at, ln in said.items() if (at[0] == SOURCE) == (f.text == SOURCE) and at != (SOURCE, f.opens)
-                      and (re.search(rf"\b{f.name}\b", ln) if at[0] == SOURCE else commands[at].name == f.name)] for f in functions}
-
-    def ways(at: At, seen: tuple[str, ...] = ()) -> Iterator[tuple[tuple[At, ...], tuple[At, ...], list[Block]]]:
-        """For each way the text comes to command `at`: the commands that lead to it, those that hold it and the calls of the
-        function it stands in, then itself; those that lead to the innermost loop around it; the loops, outermost first."""
-        of = min((f for f in functions if f.text == at[0] and at[1] in f.inside), key=lambda f: len(f.inside), default=None)
-        here = [r for r in loops if r.text == at[0] and at[1] in r.inside and (of is None or r.opens in of.inside)]
-        outer = _holders(line, at)[1:2] if of is None else calls[of.name] if of.name not in seen else []
-        led = itertools.chain.from_iterable(ways(a, (*seen, of.name if of else "")) for a in outer) if outer else [((), (), [])]
-        for way, stands, rs in led:
-            yield (*way, at), (*(way if at[0] != SOURCE else ()), (at[0], here[-1].opens)) if here else stands, [*rs, *here]
-    came = lambda at: itertools.islice(ways(at), WAYS)
+    came = lambda at: itertools.islice(every.ways(at, loops), WAYS)
     # a shell's text sleeps by a command, a program's where the pattern stands
     sleeps = [at for at, c in commands.items() if _SLEEP.fullmatch(c.name) and _spaced(" ".join(c.argv[c.word:]))]
     sleeps += [part.by for part in line.texts if part.read is None and part.by is not None and _spaced(part.text)]
@@ -349,6 +375,15 @@ class Ruling:
         return () if self.ask is None else (self.ask,)
 
 
+def seen(store: EventStore, target: str) -> dict[str, GateFact]:
+    """The fact of a `noise` gate that lists the refused logins seen in the realms of `target`, a row or a destination;
+    nothing where no policy is known. A line that reads as a secret is withheld: the store would refuse the whole gate."""
+    with store.pinned():
+        lines = AC.lockout_lines(AC.lockouts(store.state, store.map, target, datetime.now(UTC)), SHOWN)
+    shown = [x if looks_like_secret(x) is None else "a line withheld: it reads as a secret" for x in lines]
+    return {GA.LOCKOUT_SEEN: [*shown, AC.SEEN_NOTE]} if shown else {}
+
+
 def read(ctx, text: CallText) -> Reading | None:
     """What the guard decides `text` by; None when it holds no full collection and no burst on one destination."""
     v = collection(text.line) or volume(text.line, lambda: text.named)
@@ -367,7 +402,7 @@ def read(ctx, text: CallText) -> Reading | None:
         found = GA.opened(ctx.store.state, ev, anywhere=True, status="pending")
         word = GA.stands(ctx.store.projected(GT.HISTORY), GA.BURST, form, ctx.scope_item or where)
         if word is None and found is None:
-            ev["facts"] |= lockoutguard.seen(ctx.store, where)
+            ev["facts"] |= seen(ctx.store, where)
         return Reading(v, on, reach, Ask(ev, found), word)
 
 

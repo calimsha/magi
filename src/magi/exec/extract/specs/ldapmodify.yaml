@@ -2,7 +2,7 @@ names: [ldapmodify, ldapadd, ldapmodrdn, ldappasswd]
 # `-H` may hold several URIs in one word, blanks between them, each tried in turn
 options:
   "-H": {kind: host, host: {re: "(\\S+)"}}
-  "-D": {kind: credential}
+  "-D": {kind: credential, part: user}
   "-w": {kind: credential}
   "-y": {kind: credential}
 operands:

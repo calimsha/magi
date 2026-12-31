@@ -313,6 +313,8 @@ In scope: *.acme.test.
 - Staff sign in at login.idp.test, which is not ours to test.
 - You may search the repositories of github.com/acme-labs for our secrets.
 - A password that has to be cracked is in `rockyou.txt`.
+- Send fewer than five login attempts per account every 15 minutes.
+- Do not touch admin@acme.test.
 - We want reports from high severity on.
 - At most 5 requests per second. Mail sec@acme.test with questions.
 """
@@ -325,6 +327,8 @@ READ = {        # setting -> the value read, the words quoted and what the file 
     "scope.login_only": ("login.idp.test", "Staff sign in at login.idp.test", ["login.idp.test"]),
     "roe.sources.github_orgs": ("acme-labs", "You may search the repositories of github.com/acme-labs", ["acme-labs"]),
     "roe.crack_lists": ("rockyou.txt", "a password that has to be cracked is in `rockyou.txt`", ["rockyou.txt"]),
+    "roe.logins": ("{tries: 4, minutes: 15}", "fewer than five login attempts per account every 15 minutes", {"tries": 4, "minutes": 15}),
+    "roe.reserved_accounts": ("admin@acme.test", "Do not touch admin@acme.test.", ["admin@acme.test"]),
     "deliverable.min_severity": ("high", "We want reports from high severity on.", "high"),
 }
 
@@ -362,10 +366,20 @@ def test_each_setting_the_brief_states_is_set_and_recorded_with_its_sentence(pro
     res = reads(ASKS, settings=_items(*READ), roe={"rate_limit_rps": 5, "contacts": ["sec@acme.test"]}, bans=[_ban("No password guessing", "ext-brute")])
     assert res.left_out == [] and {k: _held(d, k) for k in READ} == {k: held for k, (_, _, held) in READ.items()}
     said = {e["key"]: e.get("sentences") for e in store.log.events(kinds=("setting.set",)) if e["source"] == "intake"}
-    one = {"roe.scan.user_agent", "roe.depth", "deliverable.min_severity"}        # no lists, so nothing beside the value
+    one = {"roe.scan.user_agent", "roe.depth", "roe.logins", "deliverable.min_severity"}        # no lists, so nothing beside the value
     assert said == {**{k: {_said(k): [] if k in one else READ[k][2]} for k in READ}, "roe.scan.never": {"No password guessing.": ["ext-brute"]},
                     "roe.contacts": {"Mail sec@acme.test with questions.": ["sec@acme.test"]}, "roe.rate_limit_rps": {"At most 5 requests per second.": []}}
     assert all(any(k in line and _said(k) in line for line in res.settings) and _said(k) in res.summary() for k in READ)
+
+
+@pytest.mark.parametrize(("sentence", "value", "held"), [
+    ("At most 3 logins per user per hour.", "{tries: 3, minutes: 60}", True), ("Accounts lock after 5 failures within 30 min.", "{tries: 4, minutes: 30}", True),
+    ("Fewer than five attempts per account every 15 minutes.", "{tries: 5, minutes: 15}", False), ("At most 3 logins per user per hour.", "{tries: 3, minutes: 15}", False),
+    ("Lock no account, please.", "{tries: 3, minutes: 30}", False), ("At most 3 logins per user per hour.", "three an hour", False)])
+def test_a_limit_on_logins_is_kept_where_its_sentence_writes_both_numbers_and_else_asked(program, sentence, value, held):
+    d, _store, reads = program
+    res = reads(f"# acme\n- {sentence}\n", settings=[{"key": "roe.logins", "value": value, "sentence": sentence}])
+    assert (_held(d, "roe.logins") is not None) is held and [("roe.logins" in x) for x in res.left_out] == [True] * (not held)
 
 
 def test_a_setting_no_sentence_holds_is_asked_and_a_ban_on_a_part_of_a_kind_refuses_none(tmp_path):
@@ -375,10 +389,12 @@ def test_a_setting_no_sentence_holds_is_asked_and_a_ban_on_a_part_of_a_kind_refu
             {"key": "scope.login_only", "value": "sso.acme.test", "sentence": READ["scope.login_only"][1]},
             {"key": "roe.crack_lists", "value": "fasttrack.txt", "sentence": READ["roe.crack_lists"][1]},
             {"key": "roe.crack_lists", "value": "rockyou.txt", "sentence": "No password guessing."},
+            {"key": "roe.reserved_accounts", "value": "admin", "sentence": READ["roe.reserved_accounts"][1]},      # of another realm too
             {"key": "roe.refused", "value": "crack", "sentence": "Crack nothing offline, ever", "whole": True},
             {"key": "roe.refused", "value": "noise", "sentence": "No password guessing."}, *_items("roe.refused")]
     doc, asked = _started(tmp_path, {"settings": read}, brief=ASKS)
-    assert all(x in asked for x in ("X-Bug-Bounty: other", "sso.acme.test", "roe.refused crack", "roe.crack_lists fasttrack.txt", "roe.crack_lists rockyou.txt")) and "noise" not in asked
+    assert all(x in asked for x in ("X-Bug-Bounty: other", "sso.acme.test", "roe.refused crack", "roe.crack_lists fasttrack.txt", "roe.crack_lists rockyou.txt",
+                                    "roe.reserved_accounts admin (")) and "noise" not in asked
     assert doc["roe"] == {"refused": READ["roe.refused"][2], "prohibited": ["No password guessing."]} and "login_only" not in doc["scope"]
 
 
@@ -389,7 +405,8 @@ def test_a_setting_the_engagement_cannot_take_is_asked_in_the_words_of_its_check
         assert f'{key} {READ[key][0]} by "{_said(key)}" (' in asked and why in asked, key
     assert (doc["roe"], doc["scope"]["login_only"], doc.get("deliverable")) == (
         {"refused": READ["roe.refused"][2], "scan": {"headers": READ["roe.scan.headers"][2], "user_agent": READ["roe.scan.user_agent"][2]},
-         "sources": {"github_orgs": ["acme-labs"]}, "crack_lists": ["rockyou.txt"]}, ["login.idp.test"], None)
+         "sources": {"github_orgs": ["acme-labs"]}, "crack_lists": ["rockyou.txt"], "logins": {"tries": 4, "minutes": 15},
+         "reserved_accounts": ["admin@acme.test"]}, ["login.idp.test"], None)
 
 
 @pytest.mark.parametrize(("program", "asked"), [("external-surface/client", True), ("bug-bounty/program", False)], indirect=["program"])

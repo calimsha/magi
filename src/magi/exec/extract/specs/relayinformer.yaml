@@ -16,8 +16,8 @@ options:
   "--hashes": {kind: credential, part: hash}
   "-nh": {kind: credential, part: hash}
   "--nthash": {kind: credential, part: hash}
-  "-d": {kind: setting}
-  "--domain": {kind: setting}
+  "-d": {kind: setting, part: realm}
+  "--domain": {kind: setting, part: realm}
   "--timeout": {kind: setting}
 operands:
   - {kind: text, repeat: true}

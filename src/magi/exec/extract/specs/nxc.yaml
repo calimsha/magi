@@ -22,7 +22,7 @@ options: &options
   "--depth": {kind: setting}
   "--dns-server": {kind: host}
   "--dns-timeout": {kind: setting}
-  "--domain": {kind: setting}
+  "--domain": {kind: setting, part: realm}
   "--dump-method": {kind: setting}
   "--exclude-dirs": {kind: setting}
   "--exclude-hosts": {kind: text, repeat: true}
@@ -66,7 +66,7 @@ options: &options
   "--gfail-limit": {kind: setting}
   "--gmsa-convert-id": {kind: setting}
   "--gmsa-decrypt-lsa": {kind: setting}
-  "--hash": {kind: credential, part: hash, repeat: true}
+  "--hash": {kind: credential, part: hash, repeat: true, listed: either}
   "--http-timeout": {kind: setting}
   "--jitter": {kind: setting}
   "--kdcHost": {kind: host}
@@ -78,7 +78,7 @@ options: &options
   "--module": {kind: setting}
   "--mssql-timeout": {kind: setting}
   "--nfs-timeout": {kind: setting}
-  "--password": {kind: credential, repeat: true}
+  "--password": {kind: credential, repeat: true, listed: either}
   "--pattern": {kind: setting, repeat: true}
   "--pem-cert": {kind: setting}
   "--pem-key": {kind: setting}
@@ -110,21 +110,21 @@ options: &options
   "--ufail-limit": {kind: setting}
   "--use-snapshot-id": {kind: setting}
   "--user": {kind: text}
-  "--username": {kind: credential, part: user, repeat: true}
+  "--username": {kind: credential, part: user, repeat: true, listed: either}
   "--users-export": {kind: file, role: written}
   "--vnc-sleep": {kind: setting}
   "--vnc-timeout": {kind: setting}
   "--wmi-namespace": {kind: setting}
   "--wmi-query": {kind: text}
-  "-H": {kind: credential, part: hash, repeat: true}
+  "-H": {kind: credential, part: hash, repeat: true, listed: either}
   "-M": {kind: setting}
-  "-d": {kind: setting}
+  "-d": {kind: setting, part: realm}
   "-id": {kind: setting, repeat: true}
   "-o": {kind: setting, repeat: true}
-  "-p": {kind: credential, repeat: true}
+  "-p": {kind: credential, repeat: true, listed: either}
   "-q": {kind: program, where: target, language: sql}
   "-t": {kind: setting}
-  "-u": {kind: credential, part: user, repeat: true}
+  "-u": {kind: credential, part: user, repeat: true, listed: either}
 operands:
   - {kind: text, matches: {re: "ftp|ldap|mssql|nfs|rdp|smb|ssh|vnc|winrm|wmi"}}
   # the words of up to four such options, given before the target
@@ -150,6 +150,10 @@ variants:
       - {kind: host, forms: [bare], repeat: true, role: list}
 classes:
   - {class: online-guesser, when: {several: ["--hash", "--password", "-H", "-p"]}}
+  - {class: own-accounts, when: {given: ["--local-auth"]}}
+  - {class: in-pairs, when: {given: ["--no-bruteforce"]}}
+  # logins of its own database
+  - {class: own-guesses, when: {given: ["-id"]}}
   - {class: sweep, when: {given: ["--bloodhound"], none: ["-c", "--collection"]}}
 examples:
   - line: "nxc --threads 5 --dns-timeout 3 --exclude-hosts 192.0.2.20 ws09 --log evil.io smb dc01"

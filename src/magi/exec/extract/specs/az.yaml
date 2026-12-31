@@ -33,6 +33,15 @@ options:
     "--only-show-errors": null
     "--verbose": null
 variants:
+  - names: [login]
+    options:
+      <<: *global
+      "--tenant": {kind: setting}
+      "--username": {kind: credential, part: user}
+      "-u": {kind: credential, part: user}
+      "--password": {kind: credential}
+      "-p": {kind: credential}
+      "-t": {kind: setting}
   # what it deletes is named by an option and lies at the service, so no slot holds it. An option that takes a value stands
   # here, as a class goes by the words that are left: the command
   - names: [storage]
@@ -133,6 +142,9 @@ examples:
     acts: {deleter: [target]}
   - line: "az login -u admin -p pw"
     contacts: [login.microsoftonline.com, management.azure.com]
+  - line: "az login -u evil.io --username evil.io -p evil.io --password evil.io --query evil.io"
+    contacts: [login.microsoftonline.com, management.azure.com]
+    mentions: [evil.io]
   - line: "az ad signed-in-user show"
     contacts: [graph.microsoft.com, login.microsoftonline.com]
   - line: "az config get"

@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import urlsplit
 
-from magi.addresses import host_of
+from magi.addresses import host_of, network
 from magi.engagement import artifacts as AF
 from magi.engagement import endpoints as EP
 from magi.exec import pipelines as PL
@@ -19,11 +19,13 @@ from magi.ingest import ingest
 from magi.ingest.table import KIND as TABLE
 from magi.ingest.web import json_lines, value_text
 from magi.redaction import redact_secret_text
+from magi.state import access as AC
 from magi.state import artifacts as SA
 from magi.state import models as M
 from magi.state import pipeline_runs as RN
 from magi.state import rank as RK
 from magi.state import replies as RP
+from magi.state import rows as RW
 from magi.state import tracks as TR
 from magi.state.fold.map import fact_rows
 
@@ -63,6 +65,8 @@ def read(ctx, run: RN.Run, kept: Mapping[str, str], found: Sequence[tuple[str, s
             _logins(run, posixpath.join(dirs[1], "templates"), file, left)
         if "asks_first" in p.uses:
             left.silent += _left_out(file)
+        if "sends_login" in p.uses or any(s.login for s in p.steps):
+            left.silent += _withheld(ctx, file)
     left.silent += _last_look(ctx, run, file, found)
     return left
 
@@ -108,6 +112,17 @@ def _left_out(file: File) -> Iterator[M.Silent]:
         yield M.Silent(cause="walled", hosts=unseen)
     if ruled := [*dict.fromkeys(filter(None, map(host_of, file(PL.RULED).split())))]:
         yield M.Silent(cause="dots", hosts=ruled, names=file(PL.DOT_NAMES).split())
+
+
+def _withheld(ctx, file: File) -> Iterator[M.Silent]:
+    """The hosts the run did not log in to as an account, by the account and why (`pipelines.WITHHELD`); of a range those the map holds."""
+    of: dict[tuple[str, str], dict[str, None]] = {}
+    for cause, at, name in (x for line in file(PL.WITHHELD).splitlines() if len(x := line.split("\t")) == 3 and x[0] in M.SILENT):
+        host = at if network(at) is not None else host_of(at) or at
+        inside = [h["host"] for h in RW.hosts(ctx.store.map) if AC.meet((h["host"],), (host,))] if network(host) is not None else []
+        of.setdefault((cause, name), {}).update(dict.fromkeys(inside or [host]))
+    for (cause, name), hosts in of.items():
+        yield M.Silent.model_validate({"cause": cause, "hosts": [*hosts], "names": [f"a login as {name}"]})
 
 
 def _last_look(ctx, run: RN.Run, file: File, found: Sequence[tuple[str, str, str]]) -> Iterator[M.Silent]:

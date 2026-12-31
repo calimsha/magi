@@ -22,6 +22,7 @@ steps:
   # account of the domain asked once a member. nxc then keeps the host under no domain, which the next step sets right
   - run: |-
       {{ echo 'nxc smb as guest'; nxc smb {input} -t {threads} -u guest -p '' --local-auth --shares $unwritten; }} > {out}/smb-guest.log 2>&1
+    login: guest
     tolerate: true
   - run: |-
       {{ echo 'nxc smb as anonymous'; nxc smb {input} -t {threads} -u '' -p '' --shares $unwritten --pass-pol; }} > {out}/smb-null.log 2>&1

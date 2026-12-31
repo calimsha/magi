@@ -29,6 +29,8 @@ options:
 operands:
   - {kind: text, repeat: true}
 stdin: list
+classes:
+  - uncounted
 examples:
   - line: "katana -u http://web01/ -H 'Origin: evil.io' -o evil.io -output evil.io"
     contacts: [web01]

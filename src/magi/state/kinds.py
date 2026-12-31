@@ -131,6 +131,7 @@ TABLE: tuple[Kind, ...] = (
     _k("deadend.add", FACT, _W, tags=(GAINED,)),
     _k("chainlink", FACT, _W),
     _k("cred.use", FACT, _W),
+    _k("login.try", FACT, _C, _W),     # logins counted before they are sent, which its own admission holds to a limit
     _k("login.seen", FACT, _C, _W, tags=(OBSERVATION, INTEL, GAINED)),
     _k("finding.report", FACT, _W),
     _k("report.summary", FACT, _W),

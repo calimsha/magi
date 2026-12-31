@@ -1232,6 +1232,25 @@ class LoginSeen(_Ev):
         return {answer: sum(len(names) or 1 for names in hosts.values()) for answer, hosts in self.answers.items()}
 
 
+class TryLimit(BaseModel):
+    """The most logins one account of a realm is sent: `tries` in any `minutes`. `quiet`: a directory counts them, which
+    forgets none before as many minutes passed without one."""
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    tries: int = Field(ge=0)
+    minutes: int = Field(ge=1)
+    quiet: bool = False
+
+
+class LoginTry(_Ev):
+    """The logins that a call, a run or the harness's own check is about to send in one realm, counted before any is sent. The
+    write that records them refuses what would take an account past `limit`."""
+    kind: Literal["login.try"] = "login.try"
+    realm: str = Field(max_length=253)                       # a domain, a host, or a range each host of which is sent them
+    accounts: dict[str, Annotated[int, Field(ge=1)]] = Field(min_length=1)        # by its key (`access.subject_key`), how many
+    limit: TryLimit | None = None                            # None: an approval lets them pass it
+    at: str                                                  # when: the window ends there
+
+
 class AccountLease(_Ev):
     """A live row takes a free test account: the use of an exclusive one, or the login turn of a single-session one."""
     kind: Literal["account.lease"] = "account.lease"
@@ -2267,11 +2286,12 @@ class EndpointsRead(_Ev):
 PipelineRunStatus = Literal["started", "ended", "empty", "refused", "failed"]
 
 
-SilentCause = Literal["unanswered", "walled", "turned", "dots", "unlooked"]
+SilentCause = Literal["unanswered", "walled", "turned", "dots", "unlooked", "reserved", "limit"]
 SILENT: Mapping[SilentCause, str] = {
     "unanswered": "no full answer", "walled": "refused by a firewall, not seen",
     "turned": "began to refuse us while it ran, so that it found nothing there does not count",
-    "dots": "their server refuses every name that begins with a dot", "unlooked": "the run's last look failed"}
+    "dots": "their server refuses every name that begins with a dot", "unlooked": "the run's last look failed",
+    "reserved": "the client reserves the account", "limit": "it would have passed the limit on logins"}
 PARTIES_MAX = 300
 
 
@@ -2659,6 +2679,7 @@ AnyEvent = Annotated[
     | CoverageDecompose
     | CoverageTracks
     | CoverageScouted
+    | LoginTry
     | AccountLease
     | AccountRelease
     | AccountSet,
@@ -2871,7 +2892,7 @@ def parse_recorded(row: dict) -> Any:
 
 # The version this MAGI writes on each event: a new kind, field or value and a changed shape bump it, and an event above
 # it is refused on read
-EVENT_VERSION = 170
+EVENT_VERSION = 171
 # The oldest version this MAGI reads: a ledger with an event below it is refused at open, so no model or fold keeps a
 # shape that only an older one recorded (ADR-0006)
 EVENT_FLOOR = 156

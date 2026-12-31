@@ -18,7 +18,7 @@ Kind = Literal["bool", "int", "float", "str", "choice", "time", "file", "list", 
 KINDS: dict[Any, Kind] = {bool: "bool", int: "int", float: "float", datetime: "time"}      # any other type is a text
 # what a number counts, by the last word of its name
 UNITS: Mapping[str, str] = {"seconds": "seconds", "usd": "US dollars", "rps": "requests per second", "tokens": "tokens",
-                            "pps": "packets per second", "qps": "queries per second", "calls": "calls"}
+                            "pps": "packets per second", "qps": "queries per second", "calls": "calls", "minutes": "minutes"}
 
 
 @dataclass(frozen=True, kw_only=True)

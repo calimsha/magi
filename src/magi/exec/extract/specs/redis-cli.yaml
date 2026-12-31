@@ -52,6 +52,7 @@ variants:
   - {names: ["--cluster"], operands: [{kind: host, forms: [bare, remote], repeat: true, matches: {re: "[^\\s:]+:[0-9]+"}}]}
 stdin: sent
 classes:
+  - own-accounts
   - shell-changer
   - {class: destroyer, when: {first: {re: "flushall|flushdb", ignorecase: true}}}
   - {class: stopper, when: {first: {re: shutdown, ignorecase: true}}}
