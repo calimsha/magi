@@ -266,6 +266,7 @@ class Use(NamedTuple):
     realm: str
     host: str               # as the command named it
     ts: str
+    doubts: tuple[Way, ...]     # the ways of the credential on the host that a tool's refusal puts in doubt
 
 
 def _asked(mp: Mapping, question: Callable[[Any], list[Row]]) -> list[Row]:
@@ -507,22 +508,36 @@ def tried(st: Mapping, mp: Mapping, where: str | None = None, cred: Collection[s
     return sorted(ways, key=lambda w: (-w["last_seq"], *(w[k] for k in ("host", "service", "account", "realm", "cred", "place"))))
 
 
-def unanswered(st: Mapping, mp: Mapping, *, worker: str | None = None, where: str | None = None) -> list[Use]:
+def unanswered(st: Mapping, mp: Mapping, *, worker: str | None = None, where: str | None = None,
+               ways: Iterable[Way] | None = None) -> list[Use]:
     """The uses that no outcome answers, of session `worker` and on the host of row `where` alone when given, the oldest
     first: one a session for a credential on a host, or for an account that logged in there with none. One whose command
-    spelled no destination owes nothing."""
+    spelled no destination owes nothing. `ways`: what `tried` gave of the same hosts, for a caller that holds it."""
     hosts = None if where is None else _names(st, mp, where)
     uses = [u for u in _asked(mp, lambda view: view.uses(hosts, worker=worker)) if u["host"]]
     if not uses:
         return []
-    tied, rows = _Tied(st, mp, (u["host"] for u in uses)), dict[tuple, Row]()
-    for creds in ({u["cred"] for u in uses} - {""}, None):        # a use asks its credentials alone, a login every account there
-        if at := {n for u in uses if bool(u["cred"]) == (creds is not None) for n in tied.called(u["host"])}:
-            rows |= {tuple(r[k] for k in KEY): r for r in _asked(mp, lambda view, at=at, creds=creds: view.rows(at, creds))}
-    tied = _Tied(st, mp, (r["host"] for r in (*uses, *rows.values())))
-    of = _open(tied, uses, (w for _, w in _ways(st, mp, tied, [*rows.values()])))
-    newest = {(u["worker"], key): u for key, same in of.items() for u in same}
-    return [Use(**{k: u[k] for k in Use._fields}) for u in sorted(newest.values(), key=itemgetter("seq"))]
+    tied = _Tied(st, mp, (u["host"] for u in uses))
+    if ways is None:
+        rows, who = dict[tuple, Row](), {u["account"].casefold() for u in uses if not u["cred"]}
+        for creds in ({u["cred"] for u in uses} - {""}, None):    # a use asks its credentials alone, a login its account
+            if at := {n for u in uses if bool(u["cred"]) == (creds is not None) for n in tied.called(u["host"])}:
+                rows |= {tuple(r[k] for k in KEY): r for r in _asked(mp, lambda view, at=at, creds=creds: view.rows(at, creds))
+                         if creds is not None or r["account"].casefold() in who}
+        tied = _Tied(st, mp, (r["host"] for r in (*uses, *rows.values())))
+        ways = (w for _, w in _ways(st, mp, tied, [*rows.values()]))
+    answered, doubts = [w for w in ways if w["basis"]], dict[tuple, list[Way]]()
+    for w in answered:
+        if w["cred"] and w["doubt"]:
+            doubts.setdefault((w["cred"], w["host"]), []).append(w)
+    newest = {(u["worker"], key): (u, doubts.get(key, ())) for key, same in _open(tied, uses, answered).items() for u in same}
+    return [Use(*(u[k] for k in Use._fields[:-1]), doubts=(*of,)) for u, of in sorted(newest.values(), key=lambda x: x[0]["seq"])]
+
+
+def nameable(u: Use) -> bool:
+    """Whether an outcome can name the account of `u`: its text reads back as that account, and as no secret."""
+    text = account_text(u._asdict())
+    return (who := AC.named(text)) is not None and who.name == u.account and looks_like_secret(text) is None
 
 
 # ---------------------------------------------------------------- what the lists ask of the rows as recorded
@@ -765,6 +780,29 @@ def right_text(r: Right) -> str:
 def account_label(pair: Mapping) -> str:
     """The recorded account for a neutral label, withheld when it reads as a secret."""
     return _user({"username": account_text(pair)}) or WITHHELD
+
+
+def use_lines(uses: Iterable[Use], names: Callable[[list[str]], str] = ", ".join) -> list[str]:
+    """`uses` by the entry of `record_outcome` that answers them, a line each with its hosts: a credential, apart each way of
+    it in doubt, which a session's refusal ends by its own account and service alone; then the accounts with no credential.
+    `names` joins the names of a line."""
+    on, bare = dict[tuple[str, str], dict[str, None]](), dict[str, dict[str, None]]()
+    for u in uses:
+        if not u.cred:
+            bare.setdefault(u.host, {})[account_label(u._asdict())] = None
+            continue
+        ref = f"cred {shown_cred({'cred': u.cred})[0]}"
+        for w in u.doubts:
+            who = f", accounts {account_label(w)}" if w["account"] else ""
+            entry = f"{ref}{who}, service {service_label(w['service'])}, place {w['place']}", strength_text(rights([w])[0])
+            on.setdefault(entry, {})[u.host] = None
+        if not u.doubts:
+            on.setdefault((ref, ""), {})[u.host] = None
+    same: dict[tuple[str, ...], list[str]] = {}
+    for host, accounts in bare.items():
+        same.setdefault((*sorted(accounts),), []).append(host)
+    return [*(f"- {entry}: {names([*hosts])}" + (f" ({doubt})" if doubt else "") for (entry, doubt), hosts in on.items()),
+            *(f"- no cred, accounts {names([*accounts])}: {names(hosts)}" for accounts, hosts in same.items())]
 
 
 class CredName(NamedTuple):

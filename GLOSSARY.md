@@ -722,7 +722,7 @@ A secret somebody provided or a worker found. The ledger holds a reference to it
 Giving a credential to a command that contacts a target. A credential a worker found is decided once, for every row and every host in scope, and until then its use waits at a gate. A test account follows rules of its own.
 
 **Outcome**:
-What came of a login: it was refused, it got in and how far, or nobody could tell. It says who tells it: a tool, the harness's login check, or a session.
+What came of a login: it was refused, it got in and how far, or nobody could tell. It says who tells it: a tool, the harness's login check, or a session. A session that used a credential owes one for each host before it hands back, unless a tool's output gave it.
 
 **Right**:
 What an account may do at a place: log in, run commands, or administer. The place is a host, or one service of it, so an application's administrator has no right on the host the application runs on. A right is in doubt once a tool was refused where the account got in before, and ends when a session says that it no longer holds.
