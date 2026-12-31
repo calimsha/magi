@@ -292,6 +292,29 @@ def test_g1_he_reads_the_command_its_machine_and_what_carries_it_with_no_passwor
 
 
 @pytest.mark.security
+def test_g1_a_typed_line_waits_whichever_program_holds_the_pane_and_names_the_machine_only_while_it_is_known(make):
+    """G1: nothing proves that the pod's shell reads what is typed, so what destroys or stops waits there, also behind a program that
+    no tool's row names. What the pod's own shell is to do passes through exec."""
+    rig = make()
+    call = rig.tools()
+
+    def runs_on(text: str) -> str:
+        said = call("session_send", name="s", text=text)
+        assert said.startswith("REFUSED: "), said
+        [g] = rig.gates()
+        _closed(rig)
+        return {c["label"]: c["value"] for c in GA.shown(g)}["Runs on"]
+    assert call("session_send", name="s", text=f"exploit {SI} --shell") == "sent"
+    for line in ("rm -rf /workspace/x", "systemctl stop nginx"):
+        assert runs_on(line) == "a machine that nothing tells, the pod or another" and rig.runs(call, line)
+    assert call("session_send", name="s", text=f"ssh root@{SI}") == "sent"
+    rig.pod.fg = "ssh"
+    assert runs_on("reboot") == SI
+    assert call("session_send", name="s", text="sudo -i") == "sent"
+    assert runs_on("reboot") == "a machine that the command does not name"
+
+
+@pytest.mark.security
 @pytest.mark.parametrize("role", ["scout", "generator"])
 def test_g1_a_session_that_opens_no_such_gate_is_told_to_hand_the_step_back(make, role):
     rig = make()

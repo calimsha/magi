@@ -154,9 +154,13 @@ The refusal opens a `destructive` gate that shows each statement, its place and 
 
 ## The act guard
 
-On a client's and a program's target three kinds of act are for the operator to decide, in every mode: a command that destroys a store or a tree whole (`rm -rf /srv/app` over ssh, `DROP TABLE`, `mkfs`), one that stops or restarts a machine or a service (`shutdown`, `systemctl restart`), and one run for the load it makes (`hping3 --flood`, `ab`, `ffuf -t 200`). The tool's row says which it is, and the walk of the line says where it acts ([`scope.md`](scope.md#what-a-command-does-at-a-target)). What acts in the pod is the worker's own affair, and what acts where the text names no machine counts as at the target.
+On a client's and a program's target three kinds of act are for the operator to decide, in every mode: a command that destroys a store or a tree whole (`rm -rf /srv/app` over ssh, `DROP TABLE`, `mkfs`), one that stops or restarts a machine or a service (`shutdown`, `systemctl restart`), and one run for the load it makes (`hping3 --flood`, `ab`, `ffuf -t 200`). The tool's row says which it is, and the walk of the line says where it acts ([`scope.md`](scope.md#what-a-command-does-at-a-target)). What acts in the pod is the worker's own affair.
 
-The refusal opens a `destructive`, a `state-change` or a `noise` gate that shows the command, the machine it runs on and what carries it there. No approval of another step covers it: neither one of a change the worker asked for, nor a fixture, nor `roe.auto_approve`. For the rest its gate lives as the delete guard's does. When that guard holds the text too, its gate names what else in it destroys, so that one run meets one `destructive` question.
+What acts where the text names no machine counts as at the target, and so does every line typed into a session. The terminal may be held by another program than the pod's own shell, one that no tool's row names among them, so a worker does through `exec` what it means for the pod.
+
+The refusal opens a `destructive`, a `state-change` or a `noise` gate that shows the command, the machine it runs on and what carries it there. For a line typed into a session the machine is the one that the line which opened the pane reaches, until another program takes the pane over; from then on the gate says that no machine is named.
+
+No approval of another step covers it: neither one of a change the worker asked for, nor a fixture, nor `roe.auto_approve`. For the rest its gate lives as the delete guard's does. When that guard holds the text too, its gate names what else in it destroys, so that one run meets one `destructive` question.
 
 The owner's file lists the acts that wait. A lab's and the operator's own list none, and there the guard refuses only what the engagement rules out whole ([`gates.md`](gates.md#refused-steps)).
 

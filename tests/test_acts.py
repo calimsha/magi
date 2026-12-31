@@ -40,14 +40,18 @@ FROM_HERE = {
     f"bloodyAD --host {T} -d corp.lab -u a -p b set password j.doe Changed123": "changer"}
 SEARCH = "import pathlib\nfor p in pathlib.Path('src').rglob('*.py'):\n    if any(w in p.read_text() for w in ('UPDATE', 'DELETE FROM', 'DROP TABLE')):\n        print(p)\n"
 QUIET = [
-    f"printf 'GET / HTTP/1.0\\r\\n\\r\\n' | nc {T} 80 > /workspace/a", f"ssh root@{T} id > /workspace/x", "rm -rf /workspace/x",
-    "systemctl restart postgresql", "echo reboot", "grep -r 'DROP TABLE' src", f"ffuf -w big.txt -u https://{T}/FUZZ", f"nmap -p 502 {T}",
+    "echo reboot", "grep -r 'DROP TABLE' src", f"ffuf -w big.txt -u https://{T}/FUZZ", f"nmap -p 502 {T}",
     f"curl -X POST https://{T}/api/users -d 'name=evil&role=admin'", f"curl -d @- https://{T}/x <<'EOF'\n<a>b</a>\nreboot\nEOF",
     f"curl -X POST https://{T}/account/password -d 'user=j.doe&new=Changed123'",
     f"for i in $(seq 1 500); do curl -s https://{T}/$i; done", "for i in $(seq 1 254); do nc -z -w1 10.0.0.$i 80; done",
     f"ssh root@{T} 'systemctl status nginx; cat /etc/passwd 2>/dev/null'", f"mysql -h {T} -e 'select 1'",
-    f"scp root@{T}:/etc/passwd /workspace/", f"curl -s https://{T}/ -o /workspace/out", f"python3 - <<'EOF'\n{SEARCH}EOF",
+    f"python3 - <<'EOF'\n{SEARCH}EOF",
     f"python3 - <<'EOF'\nimport requests\nprint('DROP TABLE' in requests.get('http://{T}/').text, 'Reboot of the host -> later')\nEOF"]
+# What exec does in the pod alone, by its row. Typed into a session, nothing says that the pod's shell does it.
+IN_POD = {
+    f"printf 'GET / HTTP/1.0\\r\\n\\r\\n' | nc {T} 80 > /workspace/a": "changer", f"ssh root@{T} id > /workspace/x": "changer",
+    f"scp root@{T}:/etc/passwd /workspace/": "changer", f"curl -s https://{T}/ -o /workspace/out": "changer",
+    "systemctl restart postgresql": "stopper", "rm -rf /workspace/x": "destroyer"}
 
 
 @pytest.fixture
@@ -84,10 +88,11 @@ def told(ctx, texts):
 
 @pytest.fixture
 def typed(ctx, texts):
-    """The acts of a line typed into a pane where `opened` was typed before it and `front` is the program in front."""
+    """The acts of a line typed into a pane where the lines of `opened` were typed before it, one a call, and `front` is the program
+    in front."""
     def of(line: str, opened: str = "", front: str = "zsh") -> list[Act]:
         pod = MemoryPod()
-        for text in filter(None, (opened, line)):
+        for text in filter(None, (*opened.split("\n"), line)):
             del texts[:]
             panes.session_send(ctx, pod, "s", text, True)
             pod.fg = front
@@ -129,10 +134,10 @@ def test_what_a_tool_of_the_pod_does_at_a_target_is_told_however_the_pod_runs_it
     assert _kinds(told(f"ssh root@{T} {shlex.quote(command)}")) == want
 
 
-@pytest.mark.parametrize("line", QUIET)
+@pytest.mark.parametrize("line", [*QUIET, *IN_POD])
 def test_a_line_that_does_nothing_at_a_target_tells_nothing(told, typed, line):
     assert told(line) == [] and told("bash x.sh", {"x.sh": f"{line}\n"}) == []
-    assert "\n" in line or typed(line) == []
+    assert "\n" in line or _kinds(typed(line)) == ({(IN_POD[line], None)} if line in IN_POD else set())
 
 
 def test_a_statement_is_told_where_a_program_a_file_or_a_client_hands_it_to_a_target(told, typed):
@@ -146,11 +151,11 @@ def test_a_statement_is_told_where_a_program_a_file_or_a_client_hands_it_to_a_ta
     for client in (f"mysql -h {T} shop < x.sql", f"psql -h {T} -f x.sql", f"sqlcmd -S {T} -i x.sql"):
         assert _kinds(told(client, {"x.sql": "select 1;\nDROP TABLE users;\n"})) == want, client
     assert _kinds(told(f"mysql -h {T} shop <<'EOF'\nselect 1;\ndrop table users;\nEOF")) == want
-    # typed into a client the pane was handed to, which may have ended since; a file's own is the pod's
-    assert _kinds(typed("drop table users;", f"mysql -h {T} shop", "mysql")) == {("destroyer", None)}
-    assert _kinds(typed("rm -rf /data", "kubectl exec -it web-0 -- sh", "kubectl")) == {("destroyer", None)}
-    assert typed("DROP TABLE users;", "sqlite3 /workspace/x.db", "sqlite3") == [] == typed("DROP TABLE users;")
-    assert typed("rm -rf /workspace/x", f"ssh root@{T}") == []                      # the client has ended: the pod's shell
+    # what is typed into a session is told, whichever program its pane was handed to and whether that has ended since
+    for line, opened, front in (("drop table users;", f"mysql -h {T} shop", "mysql"), ("DROP TABLE users;", "sqlite3 /workspace/x.db", "sqlite3"),
+                                ("rm -rf /data", "kubectl exec -it web-0 -- sh", "kubectl"), ("rm -rf /data", f"ssh root@{T}", "zsh"),
+                                ("rm -rf /data", f"exploit {T} --shell", "exploit"), ("DROP TABLE users;", "", "zsh")):
+        assert _kinds(typed(line, opened, front)) == {("destroyer", None)}, opened
 
 
 def test_an_operator_reads_what_a_command_does_where_and_what_takes_it_there(told, ctx):
@@ -165,3 +170,10 @@ def test_an_operator_reads_what_a_command_does_where_and_what_takes_it_there(tol
     # a terminal on the display may be anyone's
     [shown] = CallText(linecheck.DISPLAY, walk("reboot"), None, on_display(ctx.exec)).acts
     assert (shown.kind, shown.where) == ("stopper", None)
+
+
+def test_a_typed_line_names_the_machine_that_the_pane_was_opened_to_until_another_program_took_it(typed):
+    [stop] = typed("reboot", f"ssh root@{T}", "ssh")
+    assert (stop.where, stop.to) == ("remote", (T,))
+    [then] = typed("reboot", f"ssh root@{T}\nsudo -i", "ssh")
+    assert (then.where, then.to) == ("remote", ())
