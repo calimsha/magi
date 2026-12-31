@@ -59,6 +59,7 @@ MENTIONS_MAX = 50
 LINES = 30                  # the lines the thread opens with, and the turns one line of the planner's work holds
 NAMED = 200                 # characters a line keeps of a message, a command, its result, an order or a gate's step
 _HEADING = re.compile(r"^#.*$", re.MULTILINE)
+_ENDED = re.compile(r"^(?:no answer|interrupted|failed): ")        # what a turn's error opens with, before why it gave no answer
 # why the thread takes no message: a sentence, and under it the setting that says so
 PLANNER_OFF = ("The planner answers no messages, because its session is turned off.\n"
                "coordinator.planner_session in harness.yaml: shadow or direct turns it on")
@@ -255,15 +256,31 @@ SENT = {"standing": "sent", "turn": ""}     # how a message of the operator's st
 def _standings(recs: list[dict[str, Any]]) -> dict[str, dict[str, str]]:
     """How each message of the operator's stands that a turn holds, by its id, with that `turn`: `seen`, `answering` once
     the turn wrote or called something after it, then `answered`, or `unanswered` where the turn ended without an
-    answer."""
+    answer, with `why`."""
     out: dict[str, dict[str, str]] = {}
     for r in (r for r in recs if r.get("role") == "planner" and r.get("said")):
         parts = PT.parts(r)
         for i, p in enumerate(parts):
             at_work = "answering" if any(x["text"] or x["tools"] for x in parts[i:]) else "seen"
             standing = {"pending": at_work, "error": "unanswered"}.get(str(r.get("state")), "answered")
-            out |= {m: {"standing": standing, "turn": r["id"]} for m in p["said"]}
+            why = {"why": _ENDED.sub("", str(r.get("error") or ""))} if standing == "unanswered" else {}
+            out |= {m: {"standing": standing, "turn": r["id"], **why} for m in p["said"]}
     return out
+
+
+def _placed(recs: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """`recs`, each turn of the planner before the first message of the operator's that came after it began and that it
+    does not hold. The thread's file has a turn where it ended."""
+    at = {"": -1} | {r["id"]: i for i, r in enumerate(recs)}
+
+    def place(i: int, r: dict[str, Any]) -> tuple[int, bool]:
+        if r.get("role") == "planner" and (began := at.get(r.get("last"))) is not None:
+            held = r.get("said") or ()
+            for j in range(began + 1, i):
+                if recs[j].get("role") == "operator" and recs[j]["id"] not in held:
+                    return j, False
+        return i, True
+    return [r for _, r in sorted(enumerate(recs), key=lambda x: place(*x))]
 
 
 def _line(rec: dict[str, Any], *, whole: bool, standing: dict[str, str], direct: bool) -> dict[str, Any]:
@@ -280,7 +297,7 @@ def _line(rec: dict[str, Any], *, whole: bool, standing: dict[str, str], direct:
     elif role == "change":
         out["change"] = rec.get("change")
     elif role == "operator":
-        out |= {"waiting": standing == SENT, **standing}
+        out |= standing
     return message_model(rec, direct) | out if whole or _spoken(rec) else out
 
 
@@ -361,7 +378,7 @@ def thread_model(ctx, t: str, s: str, tid: str, before: str = "", limit: int = 0
     the planner do, in the whole thread. `owed`: a message waits and no turn is live. `running`: an approval runs, whose end
     the files may never tell."""
     d, why = thread_dir(ctx, t, s, tid), session_off(ctx)
-    recs = _asked(ctx, t, s, d, _records(d, tid))
+    recs = _placed(_asked(ctx, t, s, d, _records(d, tid)))
     lines = _lines(recs, directing(ctx))
     at = next((i for i, r in enumerate(recs) if r["id"] == before), None)
     start = max(0, len(lines) - LINES if at is None else sum(i <= at for i in lines) - 1 - limit)

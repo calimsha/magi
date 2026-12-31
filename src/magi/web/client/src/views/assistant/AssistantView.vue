@@ -15,6 +15,7 @@ import { ApiError } from '@/lib/api'
 import {
   answerWaiting,
   holds,
+  inParts,
   isQuiet,
   loadThread,
   moment,
@@ -50,7 +51,9 @@ let from = aim.value
 let more = from ? MORE : 0
 const thread = useResource(() => loadThread(eng, from, more))
 const t = computed(() => thread.data.value)
-const lines = computed(() => t.value?.messages ?? [])
+const lines = computed(() => inParts(t.value?.messages ?? []))
+/** A turn is at work, which reads a message that waits at its next step. */
+const working = computed(() => !t.value?.owed && lines.value.some((l) => l.state === 'pending'))
 
 // a half-typed message is kept across a reload, but never a `/` line, which may carry a secret
 const draftKey = `magi-draft:${eng.type}/${eng.slug}`
@@ -263,7 +266,7 @@ function edit(line: string) {
 /** Whether a line opens a new moment: the first one, one of another day, or one an hour after the line before it. */
 const opens = (i: number) => {
   const [was, now] = [lines.value[i - 1]?.ts, lines.value[i]?.since ?? lines.value[i]?.ts]
-  return !!now && (!was || was.slice(0, 10) !== now.slice(0, 10) || Date.parse(now) - Date.parse(was) > 3_600_000)
+  return !!now && (!was || was.slice(0, 10) < now.slice(0, 10) || Date.parse(now) - Date.parse(was) > 3_600_000)
 }
 /** Whether the line after one is quiet and follows a quiet one, or the one under an answer, and so stands close. */
 const close = (i: number) => {
@@ -334,6 +337,7 @@ onMounted(() => {
               :eng="eng"
               :line="l"
               :fresh="fresh(l)"
+              :working="working"
               :aim="aim"
               :class="close(i) ? 'mb-1.5' : 'mb-5'"
               @toggled="toggled"

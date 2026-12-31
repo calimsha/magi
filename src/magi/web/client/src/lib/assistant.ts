@@ -42,6 +42,14 @@ export interface Directive {
   says: Named[]
 }
 
+/** What a planner's turn wrote and looked at between two messages of the operator's that it took on its way. */
+export interface Part {
+  said: string[] // the messages it answers, none for what the turn did before the first
+  text: string
+  html?: string // `text` as markup that the server sanitised, missing while it streams
+  tools: string[]
+}
+
 /** A record of the thread, whole. */
 export interface Message {
   id: string
@@ -62,6 +70,8 @@ export interface Message {
   directives?: Directive[] // without the journaled ones where the planner directs
   questions?: string[] // the handlers' questions it read, each as `<row>: <question>`
   outside?: boolean // it ran outside a run
+  said?: string[] // the operator's messages that the turn holds
+  parts?: Part[] // a turn that took messages on its way, cut at each, oldest first; none for any other
   target?: string | null
   kind?: string | null
   ask?: string | null
@@ -70,18 +80,22 @@ export interface Message {
   decided?: string | null
 }
 
-/** A record of the thread in a few words, a run of the turns that said nothing to the operator (`worked`), or all that
- * stands between two messages and waits for nobody (`fold`). What was said to him or by him, and what is `whole`, holds
- * the whole record too. The fields that follow `waiting` are each of a single role. */
+/** A record of the thread in a few words, a run of the turns that said nothing to the operator (`worked`), all that
+ * stands between two messages and waits for nobody (`fold`), or a part of a turn that a message of his followed (`part`,
+ * from `inParts`). What was said to him or by him, and what is `whole`, holds the whole record too. The fields that
+ * follow `asks` are each of a single role. */
 export interface ThreadLine extends Partial<Omit<Message, 'id' | 'role' | 'ts'>> {
   id: string
-  role: Message['role'] | 'worked' | 'fold'
+  role: Message['role'] | 'worked' | 'fold' | 'part'
   ts: string | null
   since?: string | null // when a line of several records began
   name: string
   whole: boolean // it waits for the operator, it read an ask that does, or it is still being written
   asks: boolean // it waits for the operator
-  waiting?: boolean // an operator's message that no turn has taken
+  // a message of the operator's
+  standing?: 'sent' | 'seen' | 'answering' | 'answered' | 'unanswered'
+  turn?: string // the turn that holds it, '' for none
+  why?: string // why it is unanswered
   // a typed command, whose `ok` says that it did all it was asked
   result?: string
   from_card?: boolean // a card's approval ran it
@@ -149,7 +163,7 @@ export interface Sent {
   messages: Message[] // the message sent, or the record of the turn that took those waiting
 }
 
-/** The operator's message to the planner; one sent while a turn runs waits for the next. */
+/** The operator's message to the planner, which the turn at work or the next one reads. */
 export const sendMessage = (eng: EngRef, text: string) => post<Sent>(`${threadPath(eng)}/messages`, { text })
 
 /** Has the waiting messages answered. Without a live run that answers, the request returns once a turn has taken them,
@@ -174,15 +188,42 @@ export const turnWords = (l: ThreadLine): string[] => [
   ...(l.picture ? ['Updated its notes'] : []),
 ]
 
+/** Whether a turn answers the operator: his messages opened it, or it took one on its way. */
+export const answers = (l: Pick<ThreadLine, 'cause' | 'said'>) => l.cause === 'said' || !!l.said?.length
+
 /** Whether a turn is a message of the conversation: it answers the operator or puts a card to him. */
-export const spoken = (l: ThreadLine) => l.cause === 'said' || !!l.proposals?.length
+export const spoken = (l: ThreadLine) => answers(l) || !!l.proposals?.length
+
+const workWord = (k: string, n: number) => (n === 1 ? word('turn-work', k) : word('turn-work-many', k).replace('{n}', `${n}`))
+
+/** What a turn that a record woke is at, such as `Going through what 2 workers reported`. Its cause is the first word of
+ * each record of that kind that it read. */
+export const workWords = ({ cause, read }: Pick<Message, 'cause' | 'read'>) =>
+  workWord(cause ?? '', read?.filter((l) => l.split(/[ :]+/)[1] === cause).length || 1)
+
+/** How much a part of an answer looked at, in no words when it was nothing. */
+export const lookedWords = (tools: string[] = []) => (tools.length ? [workWord('looked', tools.length)] : [])
+
+/** The lines, with each part of a turn but its last before the message that the next part answers. */
+export function inParts(lines: ThreadLine[]): ThreadLine[] {
+  const before = new Map<string, ThreadLine>()
+  for (const { id, ts, cause, read, parts = [] } of lines)
+    parts.slice(1).forEach((next, i) =>
+      before.set(next.said[0]!, { ...parts[i]!, id: `${id}.${i}`, role: 'part', ts, cause, read, name: '', whole: true, asks: false }),
+    )
+  return lines.flatMap((l) => [before.get(l.id) ?? [], l].flat())
+}
 
 /** Whether a turn that is a message has a quiet line under it, for what it did. */
 export const told = (l: ThreadLine) => turnWords(l).length > 0 || !!l.tools?.length
 
 /** Whether a line is drawn as a quiet one. */
 export const isQuiet = (l: ThreadLine) =>
-  ['worked', 'fold', 'change'].includes(l.role) || (l.role === 'planner' && !spoken(l)) || (l.role === 'gate' && !l.whole) || !!l.from_card
+  ['worked', 'fold', 'change'].includes(l.role) ||
+  (l.role === 'planner' && !spoken(l)) ||
+  (l.role === 'part' && !answers(l)) ||
+  (l.role === 'gate' && !l.whole) ||
+  !!l.from_card
 
 /** Whether a line is record `id` or holds it. */
 export const holds = (l: ThreadLine, id: string): boolean =>
@@ -269,6 +310,8 @@ export interface AnswerHandlers {
   /** The text so far, whenever it changed. */
   text: (text: string) => void
   tool: (label: string) => void
+  /** All parts of a turn that took a message on its way, whenever one changed. */
+  parts: (parts: Part[]) => void
   proposal: (card: Proposal) => void
   directive: (d: Directive) => void
   done: (message: Message) => void
@@ -293,6 +336,7 @@ export function followAnswer(url: string, h: AnswerHandlers): () => void {
   })
   es.addEventListener('text', (ev) => h.text(json<{ text: string }>(ev).text))
   es.addEventListener('tool', (ev) => h.tool(String(json<{ label?: string }>(ev).label ?? '')))
+  es.addEventListener('parts', (ev) => h.parts(json<{ parts: Part[] }>(ev).parts))
   es.addEventListener('proposal', (ev) => h.proposal(json<Proposal>(ev)))
   es.addEventListener('directive', (ev) => h.directive(json<Directive>(ev)))
   es.addEventListener('done', (ev) => {

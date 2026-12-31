@@ -6,7 +6,7 @@ import ReadRecords from '@/components/assistant/ReadRecords.vue'
 import WouldDirect from '@/components/assistant/WouldDirect.vue'
 import { turnCause, type Message } from '@/lib/assistant'
 
-const props = defineProps<{ message: Message }>()
+const props = defineProps<{ message: Partial<Message> }>()
 
 const QUESTION = /^#\d+ question: /
 const read = computed(() => {

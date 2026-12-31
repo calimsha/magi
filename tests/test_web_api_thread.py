@@ -219,14 +219,14 @@ def test_a_turn_with_an_open_card_or_in_flight_stands_whole_and_a_line_before_th
     carded = _turn(d, "Hold it until the client answers.")
     card = TH.add_proposal(d, TH.PLANNER, carded["id"], {"slug": "hold", "args": {"target": SI}, "why": "the client asked"}) or {}
     asked = TH.post(d, "operator", HOSTILE_MARKUP)
-    assert [(m["whole"], m.get("waiting")) for m in _read(c)["messages"]] == [(True, None), (False, True)]
+    assert [(m["whole"], m.get("standing")) for m in _read(c)["messages"]] == [(True, None), (False, "sent")]
     assert _read(c)["owed"] is True and _read(c)["messages"][1]["name"] == HOSTILE_MARKUP
-    TH.begin(d, "planner", "", left="gone", cause="said", said=[asked["id"]])
+    TH.begin(d, "planner", "", left="gone", cause="said", said=[asked["id"]], last=asked["id"])
     with held_turn(d):
         TH.post(d, "operator", "and then?")
         page, tag = _read(c), {"If-None-Match": c.get(THREAD).headers["ETag"]}
-    assert [(m["whole"], m.get("waiting")) for m in page["messages"]] == [(True, None), (False, False), (False, True), (True, None)]
-    assert page["messages"][0]["proposals"][0]["why"] == "the client asked" and page["messages"][3]["state"] == "pending"
+    assert [(m["whole"], m.get("standing")) for m in page["messages"]] == [(True, None), (False, "seen"), (True, None), (False, "sent")]
+    assert page["messages"][0]["proposals"][0]["why"] == "the client asked" and page["messages"][2]["state"] == "pending"
     assert (page["owed"], c.get(THREAD, headers=tag).json()["owed"]) == (False, True)      # the turn's writer is gone
     for i in range(30):
         TH.post(d, "operator", f"message {i}")
@@ -239,34 +239,37 @@ def test_a_turn_with_an_open_card_or_in_flight_stands_whole_and_a_line_before_th
 def test_a_message_a_turn_took_on_its_way_reads_sent_seen_being_answered_and_answered_and_parts_the_turn(
         web, monkeypatch, ends):
     """The turn's earlier words and look-ups stand apart from its answer, in the page and in the turn's stream. A turn
-    that ends without an answer says so of the message, and one whose writer died gives it back."""
+    that ends without an answer says why of the message, and one whose writer died gives it back. The turn stands after
+    the messages it holds and before one that it did not take, though it ends after that one came."""
     c, d = web
     monkeypatch.setattr(WA, "POLL_S", 0.0)
-    said, seen = PT.turn_record(d, "handback", []), []
+    said = PT.turn_record(d, "handback", [])
     said.on_event(SessionEvent("text", "Reading the **report** 🔎."))
     said.on_event(SessionEvent("tool_call", "mcp__magi__ledger_view", {"input": {"lens": "brief"}}))
     asked = TH.post(d, "operator", "how far is the shop?")
 
-    def standing() -> tuple[str, str]:
-        [mine] = [m for m in _read(c)["messages"] if m["role"] == "operator"]
-        seen.append(mine["waiting"])
-        return mine["standing"], mine["turn"]
+    def standing() -> tuple[list[str], str, str]:
+        """The roles of the lines in their order, and how the first message stands."""
+        lines = _read(c)["messages"]
+        mine = next(m for m in lines if m["role"] == "operator")
+        return [m["role"] for m in lines], mine["standing"], mine["turn"]
 
     async def go() -> list[tuple[str, Any] | None]:
         said.flush()
         with held_turn(d):
             events = await WA.follow_message(d, TH.PLANNER, said.mid)
             got = [await anext(events), await anext(events)]
-            assert standing() == ("sent", "")
+            assert standing() == (["planner", "operator"], "sent", "")
             said.take()
             got.append(await anext(events))
-            assert standing() == ("seen", said.mid)
+            assert standing() == (["operator", "planner"], "seen", said.mid)
             said.on_event(SessionEvent("text", "The shop is **ours**."))
             said.flush()
-            assert standing() == ("answering", said.mid)
+            assert standing() == (["operator", "planner"], "answering", said.mid)
             got += [await anext(events), await anext(events)]
+            TH.post(d, "operator", "and the wiki?")
             if ends != "dead":
-                await said.end(state=ends)
+                await said.end(state=ends, error="no answer: a rate limit" if ends == "error" else None)
         if ends == "dead":
             TH.interrupt(d, TH.PLANNER, PT.INTERRUPTED)
         return got
@@ -275,8 +278,10 @@ def test_a_message_a_turn_took_on_its_way_reads_sent_seen_being_answered_and_ans
     answer = {"said": [asked["id"]], "text": "The shop is **ours**.", "tools": []}
     assert [k for k, _ in got] == ["tool", "text", "parts", "text", "parts"]
     assert [x for k, x in got if k == "parts"] == [[earlier, {**answer, "text": ""}], [earlier, answer]]
-    assert standing() == {"done": ("answered", said.mid), "error": ("unanswered", said.mid), "dead": ("sent", "")}[ends]
-    assert seen == [True, False, False, ends == "dead"]
+    between = ["operator", "planner", "operator"]
+    assert standing() == {"done": (between, "answered", said.mid), "error": (between, "unanswered", said.mid),
+                          "dead": (["worked", "operator", "operator"], "sent", "")}[ends]
+    assert [m.get("why") for m in _read(c)["messages"] if m["role"] == "operator"] == ["a rate limit" if ends == "error" else None, None]
     [turn] = c.get(f"{THREAD}/{said.mid}").json()["messages"]
     assert [(p["said"], "<strong>" in p["html"]) for p in turn["parts"]] == (
         [] if ends == "dead" else [([], True), ([asked["id"]], True)])

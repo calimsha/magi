@@ -361,6 +361,35 @@
     "question": "woken by a worker's question",
     "gate": "woken by an ask left to you"
   },
+  "turn-work": {
+    "handback": "Going through what a worker reported",
+    "map": "Going through what a scout mapped",
+    "host": "Looking at a new target",
+    "stall": "Looking at a target that stalled or is held",
+    "idle": "Looking at why the run stands still",
+    "access": "Looking at what a new access opens",
+    "question": "Reading a worker's question",
+    "gate": "Reading an ask left to you",
+    "looked": "Looked at one thing"
+  },
+  "turn-work-many": {
+    "handback": "Going through what {n} workers reported",
+    "map": "Going through what {n} scouts mapped",
+    "host": "Looking at {n} new targets",
+    "stall": "Looking at {n} targets that stalled or are held",
+    "idle": "Looking at why the run stands still",
+    "access": "Looking at what {n} new accesses open",
+    "question": "Reading the questions of {n} workers",
+    "gate": "Reading {n} asks left to you",
+    "looked": "Looked at {n} things"
+  },
+  "message-standing": {
+    "sent": "Sent",
+    "next-step": "Sent. The planner reads it at its next step.",
+    "seen": "Seen",
+    "answering": "Seen",
+    "unanswered": "The planner did not answer: {why}"
+  },
   "proof-kind": {
     "exec_marker": "A command run",
     "evidence_file": "A file",

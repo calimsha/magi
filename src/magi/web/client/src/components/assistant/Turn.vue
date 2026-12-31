@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // A turn of the planner. One that answers the operator or puts a card to him is a message: its text, its cards, and
-// under them one quiet line for what it did. Any other is that quiet line alone, which opens onto all of it.
+// under them one quiet line for what it did. Any other is that quiet line alone, which opens onto all of it. Of a turn
+// that took a message on its way only the last part stands here.
 import { computed, ref, shallowRef, watch } from 'vue'
 import ProposalCard from '@/components/assistant/ProposalCard.vue'
 import QuietLine from '@/components/assistant/QuietLine.vue'
@@ -17,6 +18,7 @@ const spoken = computed(() => isSpoken(props.line))
 const loaded = shallowRef<Message | null>(null)
 const failure = ref('')
 const whole = computed(() => (props.line.tools ? (props.line as ThreadLine & Message) : loaded.value))
+const last = computed(() => whole.value?.parts?.at(-1) ?? whole.value)
 watch(
   open,
   async (now) => {
@@ -42,8 +44,8 @@ const words = computed(() => {
 <template>
   <div class="space-y-3">
     <template v-if="spoken && whole">
-      <Markdown v-if="whole.html" :html="whole.html" class="text-[15px] text-foreground" />
-      <p v-if="whole.error" class="rounded-md border border-bad/45 px-3 py-2 text-sm wrap-anywhere text-bad">{{ whole.error }}</p>
+      <Markdown v-if="last?.html" :html="last.html" class="text-[15px] text-foreground" />
+      <p v-if="whole.error && !whole.said?.length" class="text-[13px] wrap-anywhere text-faint">{{ whole.error }}</p>
       <ProposalCard v-for="p in whole.proposals" :key="p.id" :eng="eng" :card="p" @decided="emit('decided', $event)" @edit="emit('edit', $event)" />
     </template>
     <QuietLine v-if="!spoken || told(line)" v-model:open="open" :words="words" :at="line.ts" :bad="!spoken && line.failed">
@@ -52,7 +54,7 @@ const words = computed(() => {
       <template v-else>
         <Markdown v-if="!spoken && whole.html" :html="whole.html" class="mb-3" />
         <p v-if="!spoken && whole.error" class="mb-3 text-sm wrap-anywhere text-bad">{{ whole.error }}</p>
-        <TurnDetails :message="whole" />
+        <TurnDetails :message="{ ...whole, tools: last?.tools }" />
       </template>
     </QuietLine>
   </div>
