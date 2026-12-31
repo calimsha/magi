@@ -36,6 +36,7 @@ from magi.exec.pipelines import (
 )
 from magi.exec.scope import lab_name
 from magi.mcp import results as R
+from magi.redaction import looks_like_secret
 from magi.skills import checklists as CL
 from magi.state import Refused
 from magi.state import access as AC
@@ -114,10 +115,13 @@ SCAN = PS.Declared(SKT.ROW_PARTS | {"dead_ends", "handlers", "helpers", "finding
 @dataclass(frozen=True)
 class Subject:
     """What one facet is about: its key ('' for the row itself), the words a brief shows and, for a port, its map
-    row."""
+    row. `under`: what stands in the key before `key`. `of`: the key as the ledger spells it, once `subjects` gave it the
+    form a step keeps."""
     key: str
     label: str
     port: Mapping | None = None
+    under: str = ""
+    of: str = ""
 
 
 # one exact version: a token that does not restart on its own first number after a hyphen (`3.5-3.10`, a range), then at
@@ -155,10 +159,10 @@ def _gained(st: dict, mp: Mapping, si: str) -> dict[str, str]:
     out: dict[str, str] = {}
     for p in AC.administrative(st, mp, si):
         who = AC.account_text(p)
-        out.setdefault(AC.subject_key(account_key(who)), AC.account_label(p))
+        out.setdefault(account_key(who), who)
     for r in TR.host_rows(st, si):
         for k, v in OB.identities(st, r["scope_item"]).items():
-            out.setdefault(AC.subject_key(k), v)
+            out.setdefault(k, v)
     return out
 
 
@@ -176,9 +180,13 @@ def _phase_reached(st: dict, mp: Mapping, si: str, row: Mapping, phase: str) -> 
 
 def subjects(st: dict, mp: Mapping, si: str, row: Mapping, d: CL.Declared, hosts: list[dict],
              tries: CT.Tries = CT.NONE) -> list[Subject]:
-    """The subjects declaration `d` opens a facet for on row `si`, one each. `tries` says who owes the try of a CVE."""
-    most = M.FACET_SUBJECT_MAX
-    return [Subject(s.key[:most], s.label[:most], s.port) for s in _subjects(st, mp, si, row, d, hosts, tries)]
+    """The subjects declaration `d` opens a facet for on row `si`, one each, in the form a step keeps: one the secret gate
+    refuses would hold back every step of its row. `tries` says who owes the try of a CVE."""
+    def kept(s: Subject) -> Subject:
+        label = s.label[:M.FACET_SUBJECT_MAX]
+        secret = looks_like_secret(s.label) or looks_like_secret(label)
+        return Subject(FC.subject_key(s.key, s.label, s.under), f"{d.per} withheld" if secret else label, s.port, of=s.under + s.key)
+    return [kept(s) for s in _subjects(st, mp, si, row, d, hosts, tries)]
 
 
 def _products(hosts: Iterable[Mapping]) -> dict[str, str]:
@@ -242,11 +250,11 @@ def _credentials(st: dict, mp: Mapping, si: str, _row: Mapping, _d: CL.Declared,
     sessions, and each such credential that belongs to no account."""
     names = RW.names_with(si, hosts)
     valid = (c for c in st.get("cred_approvals") or () if any(hostname(v) in names for v in c.get("valid_on") or ()))
-    held = {ref: ref for ref in ((LS.account_of(st, c["cred"]) or c)["cred"] for c in valid)}
+    held = {ref: Subject(ref, ref) for ref in ((LS.account_of(st, c["cred"]) or c)["cred"] for c in valid)}
     for p in AC.administrative(st, mp, si):
-        key = p["cred"] or f"login:{AC.subject_key(AC.account_text(p))}"
-        held.setdefault(key, p["cred"] or AC.account_label(p))
-    return [Subject(key, label) for key, label in held.items()]
+        ref, who = p["cred"], AC.account_text(p)
+        held.setdefault(ref or f"login:{who.lower()}", Subject(ref, ref) if ref else Subject(who.lower(), who, under="login:"))
+    return [*held.values()]
 
 
 def _domains(st: dict, mp: Mapping, si: str, hosts: list[dict]) -> list[str]:
@@ -256,15 +264,13 @@ def _domains(st: dict, mp: Mapping, si: str, hosts: list[dict]) -> list[str]:
 
 def _domain_accounts(st: dict, mp: Mapping, si: str, _row: Mapping, _d: CL.Declared, hosts: list[dict],
                      *_: object) -> list[Subject]:
-    """Each account that ever got a right in a domain the row controls, once a domain for all its logins and credentials.
-    One withheld from its label is keyed by a digest."""
-    held: dict[str, str] = {}
+    """Each account that ever got a right in a domain the row controls, once a domain for all its logins and credentials."""
+    held: dict[tuple[str, str], Subject] = {}
     for domain in _domains(st, mp, si, hosts):
         for p in AC.held_in(st, mp, domain):
-            who, label = p["account"], AC.account_label(p)
-            key = AC.subject_key(who) if label == AC.WITHHELD else account_key(who)
-            held.setdefault(f"{domain}/{key}", label)
-    return [Subject(k, v) for k, v in held.items()]
+            who = account_key(p["account"])
+            held.setdefault((domain, who), Subject(who, AC.account_text(p), under=f"{domain}/"))
+    return [*held.values()]
 
 
 def _cves(st: dict, mp: Mapping, si: str, _row: Mapping, _d: CL.Declared, _hosts: list[dict],
@@ -359,7 +365,7 @@ HAS: Mapping[CL.Has, Callable[..., bool]] = {
     "identity": lambda st, mp, si, *_: bool(_gained(st, mp, si)),
     "credential": _working,
     "domain-account": lambda st, mp, si, row, f, s, hosts: (_working(st, mp, si, row, f, s, hosts)
-                                                            or bool(AC.held_in(st, mp, s.key))),
+                                                            or bool(AC.held_in(st, mp, s.of))),
     "conditions": _conditional,
     "source": _audited,
     "hostname": lambda st, mp, si, row, f, s, hosts: bool(host_names(hosts)),

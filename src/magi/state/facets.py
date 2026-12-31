@@ -11,10 +11,13 @@ facet that goes by its findings id (`lead_facet`). Nor is a session's own subjec
 blocks nothing."""
 from __future__ import annotations
 
+import hashlib
 import re
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final, Literal, NamedTuple, get_args
+
+from magi.redaction import looks_like_secret
 
 from . import attempts as AT
 from . import chain_links as CL
@@ -157,6 +160,21 @@ def by_run(f: Mapping) -> bool:
     """Facet `f` is a step the record of its pipeline's run closes, a step about a seed: the harness's alone, no session
     runs it, answers it or says it does not apply."""
     return (f.get("closes") or {}).get("record") == "run"
+
+
+def _digest(text: str) -> str:
+    return "sha256:" + hashlib.sha256(text.encode()).hexdigest()
+
+
+def subject_key(key: str, said: str, under: str = "") -> str:
+    """The key a step keeps of the subject `under` + `key`, whose words as written are `said`: that to the letter or, where
+    either reads as a secret or the key is too long, the digest of `key` after `under`, else of the whole."""
+    def stands(kept: str) -> bool:
+        return len(kept) <= M.FACET_SUBJECT_MAX and looks_like_secret(kept) is None
+    whole = under + key
+    if stands(whole) and looks_like_secret(said) is None:
+        return whole
+    return kept if stands(kept := under + _digest(key)) else _digest(whole)
 
 
 def product(f: Mapping) -> str:
@@ -381,15 +399,20 @@ def proven(st: Mapping, f: Mapping) -> dict | None:
     return row if row is not None and row.get("review") not in (LEAD, "reject") else None
 
 
+def _directory(st: Mapping, f: Mapping) -> Mapping:
+    """The directory of the domain facet `f` is about, {} for one the ledger holds none of."""
+    key = f["subject"]["key"].lower()
+    return next((d for d in st.get("directory") or () if subject_key(d["domain"], d["domain"]) == key), {})
+
+
 def record_holds(st: dict, si: str, f: Mapping, mp: Mapping | None) -> bool:
     """The ledger holds the record that facet `f`'s `record` closer names (`RECORDS`), read now; without `mp`
     the records over the map (`MAP_RECORDS`) read as missing."""
     record = (f.get("closes") or {}).get("record")
-    key = ((f.get("subject") or {}).get("key") or "").lower()
     if _by(f) == CHAIN_LINK:
         return bool(_links(st, si, f))
     if record == "directory":
-        d = find(st.get("directory") or (), "domain", key) or {}
+        d = _directory(st, f)
         return bool(d.get("users") and d.get("groups"))
     if record == "research":
         return bool(_looked_up_by(st, f))
@@ -450,11 +473,10 @@ def record_evidence(st: dict, si: str, f: Mapping, mp: Mapping | None) -> str:
     """What the ledger holds now of the record facet `f`'s `record` closer reads, as one text. A reopen keeps
     it: only a change of it closes the facet again (`_record_superseded`)."""
     record = (f.get("closes") or {}).get("record")
-    key = ((f.get("subject") or {}).get("key") or "").lower()
     if _by(f) == CHAIN_LINK:
         held: list = _links(st, si, f)
     elif record == "directory":
-        d = find(st.get("directory") or (), "domain", key) or {}
+        d = _directory(st, f)
         held = [len(d.get("users") or ()), len(d.get("groups") or ())]
     elif record == "research":
         held = _looked_up_by(st, f)

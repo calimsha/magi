@@ -217,6 +217,10 @@ def test_the_accounts_the_host_was_worked_as_are_named(tmp_path):
     ref = "evidence/provided/alice.password"
     _step(s, "valid-on", phase="post-exploitation", subject={"per": "credential", "key": ref, "label": ref})
     assert [x for x in _debrief(s) if x.startswith(worked)] == [f"{worked}alice [{ref}]"]
+    kept = "loot/web01-Qx7Zp2Lm9Vt4Kd8s"                       # a file's name that reads as a secret: its step holds a digest
+    s.apply({"kind": "cred.set", "cred": kept, "type": "token", "username": "bob", "found_on": HOST})
+    _step(s, "reach", phase="post-exploitation", subject={"per": "credential", "key": FC.subject_key(kept, kept), "label": "credential withheld"})
+    assert [x for x in _debrief(s) if x.startswith(worked)] == [f"{worked}alice [{ref}]; bob [credential withheld]"]
 
 
 def test_a_route_that_waits_for_a_condition_is_parked_with_the_ways_to_it_whichever_row_holds_it(tmp_path):

@@ -14,6 +14,7 @@ from fixtures.ledger_seed import (
     audited,
     deadend,
     finding_event,
+    gated_store,
     helper_session,
     host_lead,
     knobs,
@@ -104,7 +105,7 @@ def test_only_administrative_observations_open_host_work_and_reopen_a_closed_hos
         assert "post/loot svc" in _states(s, ROW)
     else:
         subjects_ = [f["subject"] for f in FC.of(row(s, ROW))]
-        assert any(sub["label"] == "account withheld" for sub in subjects_)
+        assert any(sub["label"].endswith(" withheld") for sub in subjects_)
         assert account not in json.dumps(subjects_)
     assert any(step.startswith("post/reuse ") for step in _states(s, ROW))
     assert not any(c.get("valid_on") for c in s.state["cred_approvals"])
@@ -862,6 +863,55 @@ def test_a_guest_session_on_a_member_opens_no_step_of_the_domain_and_reopens_no_
     assert _reopened(s) == [] and _states(s, ROW) == before
     printed("ada:Winter2026! ")
     assert _reopened(s) == [(ROW, "account", f"{DOM}/ada")]
+
+
+HELD_BACK = {               # a subject whose key reads as a secret, and one beside it whose key does not
+    "a machine's account beside its domain": (
+        "domain-account", _maps(ports=["88/tcp:kerberos-sec", "389/tcp:ldap"], facts=["domain=corp.internal"]),
+        [{"kind": "login.seen", "realm": "corp.internal", "service": "smb",
+          "answers": {"opened": {OTHER: ["DESKTOP-AB1C2D3$", "bob"]}}}],
+        "corp.internal/sha256:", "corp.internal\\DESKTOP-AB1C2D3$", "corp.internal/bob"),
+    "a web session's file": (
+        "credential", _maps(ports=["443/tcp:https:nginx:1.26.2"]),
+        [{**_valid(ref), "username": who} for ref, who in (("loot/web01-Qx7Zp2Lm9Vt4Kd8s", "noah"), ("loot/ann.txt", "ann"))],
+        "sha256:", "credential withheld", "loot/ann.txt"),
+}
+
+
+@pytest.mark.parametrize(("per", "maps", "shown", "digest", "label", "beside"), HELD_BACK.values(), ids=HELD_BACK)
+def test_a_subject_that_reads_as_a_secret_holds_back_no_other_step_of_its_row_where_secrets_are_gated(
+        tmp_path, per, maps, shown, digest, label, beside):
+    """Its own step opens under a digest, once, and every other key keeps its form."""
+    s = gated_store(tmp_path, ROW, OTHER)
+    s.apply(maps)
+    s.apply_many(shown)
+    c = Coord(s, corpus(tmp_path, {"host": [decl("about", per=per, phase="post-exploitation"), decl("port", per="port"),
+                                            decl("whole")]}, live=["host"]))
+    scan(c)
+    steps = _states(s, ROW)
+    assert {"host/whole", f"host/about {beside}", *(f"host/port {p.partition(':')[0]}" for p in maps["ports"])} < steps.keys(), c.lines
+    [(key, told)] = [(f["subject"]["key"], f["subject"]["label"]) for f in FC.of(row(s, ROW)) if "sha256:" in f["subject"]["key"]]
+    assert key.startswith(digest) and told == label
+    s.apply_many(shown)
+    scan(c)
+    assert _states(s, ROW) == steps and s.verify()
+
+
+def test_a_domain_whose_name_reads_as_a_secret_keeps_its_steps_and_the_record_that_closes_one(tmp_path):
+    """A key too long for a step is told by its digest too, so two that begin alike stay two."""
+    domain = "d-9f86d081884c7d659a2feaa0.example"
+    s = seed(mk(tmp_path), ROW, OTHER)
+    s.apply(_maps(ports=["88/tcp:kerberos-sec", "389/tcp:ldap"], facts=[f"domain={domain}"]))
+    long = [f"loot/{'a/' * 100}{n}.txt" for n in (1, 2)]
+    s.apply_many([_valid(ref) for ref in long])
+    s.apply({"kind": "login.seen", "realm": domain, "service": "smb", "answers": {"opened": {OTHER: ["bob"]}}})
+    c = Coord(s, corpus(tmp_path, {"dom": [decl("collect", per="domain", when={"has": "domain-account"}, closes={"record": "directory"}),
+                                           decl("use", per="credential")]}, live=["dom"]))
+    scan(c)
+    states = _states(s, ROW)
+    assert sorted(k.partition(":")[0] for k in states) == ["dom/collect sha256", "dom/use sha256", "dom/use sha256"]
+    s.apply({"kind": "directory.upsert", "domain": domain, "hosts": [ROW], "users": [{"name": "bob"}], "groups": [{"name": "staff"}]})
+    assert [v for k, v in _states(s, ROW).items() if "collect" in k] == [FC.CLOSED]
 
 
 @pytest.mark.parametrize(("works_on", "reason"), (

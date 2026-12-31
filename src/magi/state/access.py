@@ -10,7 +10,6 @@ spell. The realm is the account's domain, else the host, whose own account it th
 try of the range, and of no host in it."""
 from __future__ import annotations
 
-import hashlib
 import re
 from collections.abc import Collection, Iterable, Iterator, Mapping
 from datetime import datetime, timedelta
@@ -24,6 +23,7 @@ from magi.redaction import looks_like_secret
 from . import accounts as AC
 from . import chain_links as CL
 from . import directory as D
+from . import facets as FC
 from . import facts as FT
 from . import models as M
 from . import neutral as N
@@ -363,11 +363,8 @@ def account_text(pair: Mapping) -> str:
 
 
 def subject_key(text: str) -> str:
-    """A stable case-insensitive subject identifier, digest-labelled instead of secret-looking text, which the text as
-    written shows and its lower case may not."""
-    key = text.lower()
-    plain = looks_like_secret(text) is None and looks_like_secret(key) is None
-    return key if plain else "sha256:" + hashlib.sha256(key.encode()).hexdigest()
+    """A stable case-insensitive subject identifier, kept as a step's subject is (`facets.subject_key`)."""
+    return FC.subject_key(text.lower(), text)
 
 
 def account_label(pair: Mapping) -> str:

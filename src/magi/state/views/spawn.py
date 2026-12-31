@@ -189,7 +189,8 @@ def _fact_lines(facts: list[dict]) -> list[str]:
 
 def _port_keys(p: dict) -> tuple[str, str]:
     """The keys by which a facet's subject names the port: `<port>/<proto>`, and `<product> <version>` in lower case."""
-    return f"{p['port']}/{p.get('proto') or 'tcp'}", f"{p.get('product') or ''} {p.get('version') or ''}".lower()
+    product = f"{p.get('product') or ''} {p.get('version') or ''}"
+    return f"{p['port']}/{p.get('proto') or 'tcp'}", FC.subject_key(product.lower(), product)
 
 
 def _host_lines(h: dict, ports: frozenset[str] | None = None) -> list[str]:

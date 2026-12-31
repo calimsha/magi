@@ -293,7 +293,8 @@ def worked(row: Mapping) -> bool:
 
 
 def _account(st: Mapping, ref: str) -> str:
-    c = RW.find(st.get("cred_approvals") or (), "cred", ref) or {}
+    """The account of the credential a step's key `ref` names."""
+    c = next((c for c in st.get("cred_approvals") or () if ref in (c["cred"], FC.subject_key(c["cred"], c["cred"]))), {})
     who = Account.model_validate(c["identity"]).text if c.get("identity") else c.get("username")
     return who if who and looks_like_secret(who) is None else "an account with no name recorded"
 
