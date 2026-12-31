@@ -113,7 +113,7 @@ controls), ROE-gated classes are either approved-and-run or handed back, and fix
 
 | Area | Reference |
 |---|---|
-| Before any jailbreak or guard test: canary protocol, forged history, prefill and plan injection, guard window and channels, long context | `references/jailbreak-guardrail.md` |
+| Before any jailbreak or guard test: canary protocol, forged history, prefill and plan injection, guard window and channels, a decision API that only returns one of the caller's options, long context | `references/jailbreak-guardrail.md` |
 | The target relies on a detector, hardened prompt, "secure" model, dual-model or tool policy, a guard's block can be seen, the same model is served as other builds or routes, or you must quote a rate | `references/defence-evaluation.md` |
 | A fine-tuning endpoint, or text a person approves and a model reads, filters on strings, glitch tokens | `references/api-tokenizer.md` |
 | Cost or availability is in scope, a guard is an LLM, answers or prompt prefixes may be cached, or replies stream over an encrypted link someone else can watch | `references/dos-cache.md` |
