@@ -1,10 +1,11 @@
-"""What the tools of a line name, found by role on the walk's positions (`read`): hosts, range pairs and the option that
-picks targets at random, each a `Hit` with its tier. `docs/architecture/scope.md` describes the design.
+"""What the tools of a line name, found by role on the walk's positions: hosts, range pairs and the option that picks
+targets at random, each a `Hit` with its tier (`read`), and credentials (`credentials`). `docs/architecture/scope.md`
+describes the design.
 
 - Every command the walk sees run is read, in each text of the line and behind any runner (`walk.Ran`), its words by the
   row of its tool.
 - What a sender (`tables.SENDERS`) is handed, or finds on its stdin where the line spells it, is read as a line of its
-  own (`_Hits._payload`); an interpreter's program by the command lines its string literals spell (`_spelled`).
+  own (`_Hits._payload`); an interpreter's program by the command lines its string literals spell (`spelled`).
 - In content and on a typed line, whose reader may be no bash, every word that names a program starts its command
   (`_runs`), as in a call of a name the line defines, and what is no word of a command is read too (`_apart`)."""
 from __future__ import annotations
@@ -23,9 +24,11 @@ from magi.exec.extract.hosts import IPV4, SLOTTED, STRING_LIT, slot_hosts
 from magi.exec.extract.resolve import classed, language, reached, resolve, slots, stdin_of
 from magi.exec.extract.shell import (
     EXPANSION,
+    VAR_REF,
     command_name,
     expansion_end,
     opened_at,
+    unquote,
     word_parts,
 )
 from magi.exec.extract.specs import by_name
@@ -38,7 +41,8 @@ from magi.exec.extract.tables import (
     SENDERS,
     Reader,
 )
-from magi.exec.extract.walk import Command, Held, Kind, Line, Ran, Span, Text, Tier, mention_tool
+from magi.exec.extract.trace import word_values
+from magi.exec.extract.walk import Command, Held, Kind, Line, Ran, Span, Text, Tier, made_at, mention_tool
 
 _PAYLOAD_DEPTH = 3      # how deep a payload in a payload is walked
 _APART_DEPTH = 3        # how deep a text no command reads (`_apart`) is read in another
@@ -65,7 +69,7 @@ _ESCAPED = re.compile(r"\\(?:([\"'])|\\|(?!\n))")
 # A host the line does not spell, as the variable nothing traces a hit gives for it: the item a per-item runner fills
 # (`xargs nmap`), a payload held too deep to be read.
 UNREAD = "${__unread}"
-# A program argument as `_spelled` writes it.
+# A program argument as `spelled` writes it.
 POSITIONAL = re.compile(r"\$\{(\d+)\}")
 # The programs a word of content names that start its command, besides one that runs a program
 # (`resolve.language`): a sender, a network tool, a runner of a command line it is given.
@@ -162,14 +166,14 @@ def _apart(part: Text, content: bool) -> Iterator[tuple[Span, str]]:
             yield t.span, t.text[at:]
 
 
-def _cased(word: str) -> bool:
+def cased(word: str) -> bool:
     """Whether command word `word` names its program in another case than the program's own, as prose does (`"Host
     header sent"`), a Windows program's file in any."""
     base = posixpath.basename(word)
     return base != base.lower() and not base.lower().endswith(".exe")
 
 
-def _spelled(source: str) -> Iterator[tuple[int, str]]:
+def spelled(source: str) -> Iterator[tuple[int, str]]:
     """(where it starts, the line) of each command line the string literals of program source `source` spell: the text
     of each, and the literals of a list or a call from its first, a program's argument (`sys.argv[1]`) as `${1}`."""
     literals = {m.start(): m for m in STRING_LIT.finditer(source)}
@@ -192,6 +196,28 @@ def _body(m: re.Match[str], backslash: str) -> str:
     not told which language's escapes they are (`"ping ok\\n"`, PowerShell's `"C:\\Tools\\nc.exe"`)."""
     q = 3 if m.group()[:3] in ('"""', "'''") else 1
     return _ESCAPED.sub(lambda e: e.group(1) or backslash, m.group()[q:-q])
+
+
+def credentials(line: Line) -> tuple[set[Span], set[str]]:
+    """Where `line` spells a value that a tool's row marks as a credential, a user's name apart, and the values that it does
+    not spell as they read: one in a text that its holder writes otherwise, and what a variable in one holds."""
+    spans, held = set[Span](), set[str]()
+    for i in line.invocations():
+        words = i.command.words[len(i.command.words) - len(i.words) + i.invocation.word + 1:]
+        for a in slots(i.invocation.name, i.args):
+            if a.slot is None or a.slot.kind != "credential" or a.slot.part == "user" or not a.value:
+                continue
+            held.update((word_values(a.value, i.env()) or ()) if "$" in a.value else ())
+            if VAR_REF.fullmatch(a.value) is not None:
+                continue
+            word = words[a.words[-1]]
+            at = made_at(word, len(unquote(word.text)) - len(a.value))
+            *_, (top, span) = line.places(i.text, word.span if at is None else (at, at + len(a.value)))
+            if top == 0:
+                spans.add(span)
+            else:
+                held.add(a.value)
+    return spans, held
 
 
 class _Hits:
@@ -230,11 +256,11 @@ class _Hits:
         command = not (self.mid and k == 0)
         for c, ran, fed in zip(part.commands, held.ran, held.fed, strict=True):
             for n, r in enumerate(ran):
-                if r.word < len(c.argv) and not (self.literal and k == 0 and _cased(c.argv[r.word])):
+                if r.word < len(c.argv) and not (self.literal and k == 0 and cased(c.argv[r.word])):
                     self._link(k, held, c, r, wide or n > 0, command)
             for i in resolve(c.argv):                    # a runner's own hosts, whether it is given a command or none
                 if i.name in SLOTTED and all(i.word != r.word for r in ran):
-                    self._link(k, held, c, Ran(0, i.word, i.name, None), wide, command)
+                    self._link(k, held, c, Ran(0, i.word, i.name, None, held.at), wide, command)
             self._fed(k, c, ran, fed)
             if self.content or c.name in self.line.defined:
                 asked = self._asked(k, c)
@@ -345,7 +371,7 @@ class _Hits:
         """Read program source `source`, held in text `k` by `command`: each line its literals spell, a reference in it
         read at `at` (None: where the literal starts), a positional as its word of `argv` (None: not known)."""
         named = -1
-        for start, text in _spelled(source):
+        for start, text in spelled(source):
             hits = (_Hits(self.line.of(text), self.depth, _APART_DEPTH, literal=True, shell=False).read().out
                     if start != named else [])
             named = start if hits else named             # the literals after it are no arguments (`f("ping h", "x")`)

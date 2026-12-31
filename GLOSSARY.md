@@ -866,6 +866,10 @@ A command that sends 100 requests or more to one host with no pause, or 10 that 
 **Bulk delete**:
 A command that deletes things it does not name one by one, anywhere but among the pod's own working files. It waits for the operator in every mode, unless `roe.refused` rules it out.
 
+**One-use ask**:
+The question a guard puts to the operator about one command: a bulk delete, or on a client's or a program's target a command that stops a machine or a service, floods, or destroys a store or a tree whole, among the pod's files too where they are not the worker's own. His approval lets that command run once.
+_Avoid_: burst (many requests that serve a test, approved for their kind)
+
 **Brute-force guard**:
 The guard that keeps guessing passwords for last, and refuses to crack any until the operator approved it, at a gate or by a word list his brief names.
 

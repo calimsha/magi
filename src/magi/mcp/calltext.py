@@ -3,20 +3,21 @@ what says which checks it passes (`Kind`, `Use`). `Login` stands for the text of
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import cached_property
 from types import ModuleType
 from typing import Any, Literal, NamedTuple
 
 from magi.exec.extract import KNOWN_TLDS, Env
+from magi.exec.extract.acts import Act, acts, names
 from magi.exec.extract.assembly import Found, found
 from magi.exec.extract.files import config_writes
 from magi.exec.extract.tables import Reader
-from magi.exec.extract.walk import Line
+from magi.exec.extract.walk import Line, walk
 from magi.exec.scope import Assessment, ScopeCheck, assess
 from magi.exec.service import ExecService
 
-from . import credguard, lockoutguard
+from . import credguard, deleteguard, lockoutguard, once
 from .accountguard import Reach
 from .pocguard import WORKSPACE
 
@@ -79,6 +80,7 @@ class CallText:
     at: str = ""                            # the directory it starts in, where the call gives it
     by: Line | None = None                  # the line that runs or reads it, a file of the pod at `path`
     path: str = ""
+    docs: list[CallText] = field(default_factory=list)       # the here-docs it runs, once their checks passed (`linecheck.here_docs`)
 
     @cached_property
     def line(self) -> Line:
@@ -117,6 +119,35 @@ class CallText:
     @cached_property
     def logins(self) -> Sequence[lockoutguard.Logins]:
         return lockoutguard.logins(self.line, self.named)
+
+    @cached_property
+    def _did(self) -> tuple[Act, ...]:
+        """What its commands do, each where the text itself says (`acts.acts`)."""
+        return acts(self.line, lambda: self.named.contacts, self.kind.mode, typed=self.kind.reader in (Reader.TYPED, Reader.CONTENT),
+                    by=self.by, path=self.path)
+
+    @cached_property
+    def acts(self) -> tuple[Act, ...]:
+        """What its commands do at a target. What one does in the shell that is given the text counts too, unless exec hands it
+        to the pod's: a typed line is never proven the pod's, as another program may hold the terminal. The machine is the one
+        that the line which opened the pane reaches, while no other took the pane over since."""
+        if not self.shell.typed or all(a.where != "here" for a in self._did):    # the pane is asked for no other act
+            return tuple(a for a in self._did if a.where != "here")
+        away, (opened, taken) = self.shell.elsewhere(), self.shell.handed
+        line = walk(*opened) if away and opened is not None and taken is None else None
+        to = names(found(line, Reader.EXEC, line.before, KNOWN_TLDS).contacts) if line is not None else ()
+        return tuple(a if a.where != "here" else a._replace(where="remote" if away else None, to=to) for a in self._did)
+
+    @cached_property
+    def razed(self) -> list[once.Placed]:
+        """What it destroys in the pod outside the pod's scratch files, where exec hands it to the pod's shell."""
+        here = not self.shell.typed and any(a.kind == "destroyer" and a.where == "here" for a in self._did)
+        return deleteguard.razed(self) if here else []
+
+    @cached_property
+    def bulk(self) -> list[deleteguard.Bulk]:
+        """The bulk deletes it holds outside the pod's scratch files."""
+        return deleteguard.outside(self)
 
     @property
     def ends(self) -> str:

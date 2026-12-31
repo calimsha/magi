@@ -107,7 +107,8 @@ Files and terminals:
 Modules, from the bottom: `specs` (the tool rows), `tables` (data computed from them), `shell` (the one lexer),
 `arguments` (a tool's words read by its row), `trace` (variables), `resolve` (what a command runs), `hosts` (the hosts
 of an argument or a URL), `walk` (a text read once), then its readers: `readings`, `roles` (the hosts of tools), `files`,
-`assembly` (the destinations), `session` and `signals` (the processes a line kills)."""
+`assembly` (the destinations), `acts` (what the commands do at a target), `session` and `signals` (the processes a line
+kills)."""
 from magi.exec.extract.assembly import (
     destination,
     destinations,

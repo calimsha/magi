@@ -1195,20 +1195,22 @@ def _decide_destructive(c: Coordinator, g: dict) -> Effect:
 DESTRUCTIVE = _kind("destructive", _decide_destructive)
 
 
-# ---------------------------------------------------------------- bulk-delete: a delete of objects no one named
+# ---------------------------------------------------------------- the asks that a guard opens for one run of a command
 
 
-def _decide_bulk_delete(c: Coordinator, g: dict) -> Effect:
-    """The delete guard reads the decision from the gate history: an approval passes the command it held once, a denial
-    refuses its statements on its row."""
+def _decide_once(c: Coordinator, g: dict) -> Effect:
+    """The guard reads the decision from the gate history: an approval passes the command it held once, a denial refuses
+    its statements on its row."""
     if g["status"] == "approved":
         return Effect(outcome="Send the same command again, the same way and to the same place: it passes once, and "
-                              "any other bulk delete asks again.", told=True)
-    return Effect(outcome="It stays refused on this row: remove what you created one object at a time, by name, and "
-                          "name what is left in your hand-back.", told=True)
+                              "any other asks again.", told=True)
+    left = ("remove what you created one object at a time, by name, and name what is left" if g["kind"] == "destructive"
+            else "name what it leaves untested")
+    return Effect(outcome=f"It stays refused on this row: {left} in your hand-back.", told=True)
 
 
-BULK_DELETE = _kind(GT.BULK_DELETE, _decide_bulk_delete)
+for _ask in TB.ONCE:
+    _kind(_ask, _decide_once)
 
 
 # ---------------------------------------------------------------- pipeline: a gated pipeline on one seed

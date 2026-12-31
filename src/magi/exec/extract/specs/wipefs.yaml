@@ -1,0 +1,15 @@
+names: [wipefs]
+operands:
+  - {kind: path, repeat: true}
+# without one of these it lists the signatures
+classes:
+  - {class: destroyer, when: {given: ["-a", "--all", "-o", "--offset"], none: ["-n", "--no-act"]}}
+examples:
+  - line: "ssh root@10.0.0.5 'wipefs -af /dev/sdb; wipefs /dev/sdc'"
+    contacts: ["10.0.0.5"]
+    acts: {destroyer: [remote]}
+  - line: "wipefs -an /dev/sdb"
+    contacts: []
+    files: {}
+    runs: [wipefs]
+    acts: {}

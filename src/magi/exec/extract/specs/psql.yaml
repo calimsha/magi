@@ -80,6 +80,15 @@ examples:
   - line: "psql -h 192.0.2.10 app"
     contacts: ["192.0.2.10"]
     pane: changed
+  # a path is a socket of the machine the client runs on; behind a loopback address there may be a tunnel
+  - line: "psql -h /workspace/tmp/pg/sock -U app -d postgres -qc 'drop database app'; S=/tmp/pg; psql -h \"$S\" -c 'drop table x'"
+    contacts: []
+    acts: {destroyer: [here]}
+  - line: "ssh root@10.0.0.5 \"psql 'host=/run/pg dbname=x' -c 'drop database app'\""
+    contacts: ["10.0.0.5"]
+    acts: {destroyer: [remote]}
+  - line: "psql -h 127.0.0.1 -c 'drop database app'"
+    acts: {destroyer: [target]}
   - line: "psql -h 10.0.0.1 -U evil.io --username evil.io -o evil.io --output evil.io -L evil.io --log-file evil.io"
     contacts: ["10.0.0.1"]
     mentions: [evil.io]

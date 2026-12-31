@@ -47,6 +47,9 @@ options:
 operands:
   - {kind: text, repeat: true}
 stdin: list
+classes:
+  # a hundred threads or more
+  - {class: flooder, when: {valued: {"-t": &many {re: "0*[1-9]\\d{2,}"}, "--threads": *many}}}
 examples:
   - line: "dirsearch -u web01 -d a=evil.io --data a=evil.io -H 'Origin: evil.io' --header 'Origin: evil.io' --user-agent evil.io --cookie evil.io -o evil.io --output-file evil.io --save-response evil.io --save-response-jsonl evil.io --log evil.io"
     contacts: [web01]
@@ -55,6 +58,10 @@ examples:
     contacts: [proxybox, web01, web02]
     files: {}
     runs: [dirsearch]
+    acts: {}
+  - line: "dirsearch -u http://web01/ -t 100"
+    contacts: [web01]
+    acts: {flooder: [target]}
   - line: "dirsearch.py -l hosts.txt -w words.txt"
     contacts: []
     files: {all: [hosts.txt]}

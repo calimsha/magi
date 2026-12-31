@@ -1,0 +1,21 @@
+names: [ldapdelete]
+# `-H` as `ldapmodify` takes it
+options:
+  "-H": {kind: host, host: {re: "(\\S+)"}}
+  "-D": {kind: credential}
+  "-w": {kind: credential}
+  "-y": {kind: credential}
+operands:
+  - {kind: text, repeat: true}
+classes:
+  - {class: deleter, when: {none: ["-n"]}}
+  # an entry with all that is under it
+  - {class: destroyer, when: {given: ["-r"], none: ["-n"]}}
+examples:
+  - line: "ldapdelete -x -H 'ldap://dir01 ldap://dir02' -D evil.io -w evil.io -y evil.io uid=a,ou=people,dc=corp"
+    contacts: [dir01, dir02]
+    mentions: [evil.io]
+    acts: {deleter: [target]}
+  - line: "ldapdelete -x -H ldap://10.0.0.5 -r ou=people,dc=corp"
+    contacts: ["10.0.0.5"]
+    acts: {destroyer: [target]}

@@ -15,7 +15,7 @@ from typing import Any, Final
 from . import gate_ask as GA
 from . import gates as GT
 from . import models as M
-from .rows import find
+from .rows import find, same_target
 
 ID_RE: Final = re.compile(r"fx-[1-9][0-9]*")
 ARTIFACT: Final[M.CleanupKind] = "artifact"       # the cleanup kind of an object left on a target
@@ -28,6 +28,7 @@ FREE: Final = "free"
 APPROVED: Final = "approved"
 DENIED: Final = "denied"
 UNDECIDED: Final = "undecided"
+_SCHEME = re.compile(r"\bhttps?://", re.IGNORECASE)
 
 
 def is_id(value: object) -> bool:
@@ -69,6 +70,24 @@ def registered(st: Mapping[str, Any], si: str, fid: str) -> dict | None:
     item = get(st, fid)
     owed = item is not None and item.get("scope_item") == si and item.get("status") in M.CLEANUP_OWED
     return item if owed else None
+
+
+def removes(st: Mapping[str, Any], mp: Mapping[str, Any], si: str, named: Sequence[str]) -> bool:
+    """Whether fixtures registered on row `si` and still owed spell each of `named`, all that a command says of what it
+    removes, whole in their removal or their note; a URL on the host a fixture stands on by its path alone too."""
+    told = [(_SCHEME.sub("", " ".join(f"{x.get('removal') or ''} {x.get('note') or ''}".split())),
+             [same_target(st, mp, host) for host in [e["host"] for e in x.get("elsewhere") or ()] or [si]])
+            for x in st.get("cleanup") or () if registered(st, si, str(x.get("id"))) is not None]
+
+    def spells(text: str, form: str) -> bool:
+        return re.search(rf"(?<![\w./-]){re.escape(form)}(?![\w/-]|\.\w)", text) is not None
+
+    def spelled(word: str) -> bool:
+        bare = _SCHEME.sub("", " ".join(word.split()))
+        host, _, path = bare.partition("/") if _SCHEME.match(word) else ("", "", "")
+        return any(spells(text, bare) or bool(path) and any(own(host) for own in stands) and spells(text, f"/{path}")
+                   for text, stands in told)
+    return bool(named) and all(map(spelled, named))
 
 
 def names(st: Mapping[str, Any]) -> list[tuple[str, str]]:

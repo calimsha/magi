@@ -28,7 +28,9 @@ from .gate_table import (  # noqa: F401  (the names of the kinds and of a hold's
     CHECK,
     CHOICE,
     CRACK,
+    DESTROY,
     FAULT,
+    FLOOD,
     GO_ON,
     HOLD,
     PIPELINE_RUN,
@@ -37,6 +39,7 @@ from .gate_table import (  # noqa: F401  (the names of the kinds and of a hold's
     SET_ASIDE,
     SPAWN_BUDGET,
     STALL,
+    STOP,
     TARGET_BLOCK,
 )
 from .models import PLANNER_QUESTION, GateStatus, parse_recorded
@@ -60,10 +63,9 @@ class Ruling(NamedTuple):
     gate: dict
 
 
-# What a bulk delete's step starts with. The store takes it from such a gate alone (`fold/gates.py::_gate_open_admit`),
-# so that no gate of another kind shares its identity and no decision of one lands on it.
-BULK_DELETE_STEP = "bulk delete: "
-# The same for the step of a pipeline gate.
+# What a pipeline gate's step starts with, as `gate_table.ONCE` says it of an ask whose approval covers one run of a command.
+# The store takes each from its own gate alone (`fold/gates.py::_gate_open_admit`), so that no gate of another kind shares
+# its identity and no decision of one lands on it.
 PIPELINE_STEP = "pipeline run: "
 # A pipeline gate's fact that the harness starts the run itself: no session waits for the gate or is told of it.
 DRIVEN: Final = "driven"
@@ -502,7 +504,7 @@ def lapses_by_terms(ev: Mapping[str, Any]) -> bool:
     """Whether an approval of the gate that `gate.open` event `ev` opens lapses with the stage that asked it, in whole
     or for what it names that has no terms of its own (`gate_ask.Subject.terms`)."""
     # The store stamps the answer on the opening (`models.GateOpen.stage`), so an old approval keeps the terms it was
-    # given. An ask does not lapse: the approval of a bulk delete keeps its one use across stages.
+    # given. An ask does not lapse: an approval of one of `gate_table.ONCE` keeps its one use across stages.
     from . import gate_ask as GA  # gate_ask imports this module
     terms = {s.terms for s in GA.SUBJECTS.values() if s.of(ev)}
     return (TB.TABLE[ev["gate_kind"]].lapses and str(ev.get("actor") or "").startswith("worker:")
@@ -540,7 +542,7 @@ def terms(g: Mapping[str, Any]) -> tuple[str, str]:
         return "one use", "it lapses when the stage that asked it ends"
     if named := next((s.terms for s in GA.SUBJECTS.values() if s.terms and s.of(g)), None):
         return named
-    if g.get("ask") == BULK_DELETE:
+    if g.get("ask") in TB.ONCE:
         return "one use", "it never lapses while unused"
     if g.get("ask") == PIPELINE_RUN:
         return "one run", "it lapses when its gate is opened again"
@@ -563,7 +565,7 @@ def standing(st: Mapping[str, Any], history: History, g: Mapping[str, Any]) -> S
     resolved = {x.get("id") for x in st.get("cleanup") or () if x.get("status") == "resolved"}
     if items and items <= resolved:
         return "resolved"
-    if g.get("ask") == BULK_DELETE and not history.single_use(si, g["next_step"], BULK_DELETE):
+    if (ask := str(g.get("ask"))) in TB.ONCE and not history.single_use(si, g["next_step"], ask):
         return "used"
     if g.get("ask") == PIPELINE_RUN and not history.run_approval(si, g["next_step"])[0]:
         return "used"
@@ -780,11 +782,11 @@ class History:
         return dict(self.decisions(status, got[0][0])).get(opening) if got else None
 
     def barred(self, handler: str) -> set[str]:
-        """The statements denied on `handler`'s bulk-delete gates. Each stays refused on that row for good, and no gate
-        opens for it again."""
-        rows = self._select("SELECT gate FROM p_gate_events WHERE handler = ? AND event = 'gate.decide' "
+        """The statements the operator denied on `handler`'s gates of `gate_table.ONCE`. Each stays refused on that row for
+        good, and no gate opens for it again. A denial of the gate policy is none: the rule it follows refuses for itself."""
+        rows = self._select("SELECT gate, actor FROM p_gate_events WHERE handler = ? AND event = 'gate.decide' "
                             "AND status = 'denied' ORDER BY seq, n", handler)
-        return {s for (gate,) in rows if (g := json.loads(gate)).get("ask") == BULK_DELETE
+        return {s for gate, actor in rows if (g := json.loads(gate)).get("ask") in TB.ONCE and not by_policy(g, actor)
                 for s in (g.get("facts") or {}).get("statements") or ()}
 
     def single_use(self, handler: str, step: str, ask: str) -> int:

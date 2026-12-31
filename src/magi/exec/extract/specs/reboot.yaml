@@ -1,0 +1,22 @@
+names: [halt, poweroff, reboot, shutdown]
+operands:
+  # Windows' `/m \\host`
+  - {kind: host, forms: [unc], repeat: true}
+classes:
+  # `-c` cancels a shutdown, `-k` and `-w` only pretend one, as Windows' `/a` and `/?` do; past Windows' `-r` or `-s`, `-c` is a
+  # comment
+  - {class: stopper, when: {none: ["-c", "-k", "-w", "--help", "--show", "--wtmp-only"], every: &real {re: "(?!/(?:a|\\?)$).*", ignorecase: true, dotall: true}}}
+  - {class: stopper, when: {given: ["-r", "-s"], none: ["-k"], every: *real}}
+examples:
+  - line: "ssh root@10.0.0.5 reboot > /workspace/a"
+    contacts: ["10.0.0.5"]
+    acts: {stopper: [remote], changer: [here]}
+  - line: "ssh root@10.0.0.5 'sudo shutdown -h now'"
+    contacts: ["10.0.0.5"]
+    acts: {stopper: [remote]}
+  - line: "nxc smb 10.0.0.5 -u a -p b -x 'shutdown /r /t 0'"
+    contacts: ["10.0.0.5"]
+    acts: {stopper: [target]}
+  - line: "ssh root@10.0.0.5 'shutdown -c; shutdown /a'"
+    contacts: ["10.0.0.5"]
+    acts: {}

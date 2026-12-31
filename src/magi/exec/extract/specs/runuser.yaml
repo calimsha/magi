@@ -34,14 +34,14 @@ classes:
 examples:
   - line: "runuser -u app -- rm -rf /workspace/x/y"
     runs: [runuser, rm]
-    classes: [deleter]
+    classes: [deleter, destroyer]
   - line: "runuser --user=app nc -zv dbhost 80"
     contacts: [dbhost]
     files: {}
     runs: [runuser, nc]
   - line: "runuser -l app -c 'rm -rf y'"
     runs: [runuser]
-    classes: [deleter, elsewhere]
+    classes: [deleter, destroyer, elsewhere]
   - line: "runuser \"-c\" 'nc evilbox 80' u"
     contacts: [evilbox]
     files: {}

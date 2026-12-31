@@ -1,0 +1,7 @@
+names: [passwd]
+classes:
+  - {class: changer, when: {none: ["-S", "--status", "--help"]}}
+examples:
+  - line: "ssh root@10.0.0.5 'passwd -S root; passwd -d root'"
+    contacts: ["10.0.0.5"]
+    acts: {changer: [remote]}

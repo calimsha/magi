@@ -141,17 +141,20 @@ operands:
   - {kind: url, forms: [bare], repeat: true}
 classes:
   - {class: deleter, when: {given: ["--method"]}}
+  - {class: changer, when: {valued: {"--method": {re: "PATCH|PUT", ignorecase: true}}}}
   - {class: bulk, when: {given: ["-i", "--input-file"]}}
 examples:
   - line: "wget --method=DELETE http://web01/a"
     contacts: [web01]
     classes: [deleter]
+    acts: {deleter: [target]}
   - line: "wget -q --method DELETE -i urls.txt"
     files: {all: [urls.txt]}
     classes: [deleter, bulk]
   - line: "wget --method=PUT http://web01/a"
     contacts: [web01]
-    classes: []
+    classes: [changer]
+    acts: {changer: [target]}
   - line: "wget -e use_proxy=on -e http_proxy=proxybox:3128 http://web01/"
     contacts: [proxybox, web01]
   - line: "wget --post-data a=evil.io --body-data a=evil.io --header 'Origin: evil.io' -U evil.io --user-agent evil.io --referer evil.io --user evil.io --password evil.io --http-user evil.io --http-password evil.io --ftp-user evil.io --proxy-user evil.io http://app.target.test/"
@@ -172,6 +175,7 @@ examples:
     runs: [wget]
   - line: "wget -q -np -O out dc01:8080/x web01"
     contacts: [dc01, web01]
+    acts: {changer: [here]}
   - line: "wget -nv -H evil.top"
     contacts: [evil.top]
     files: {}

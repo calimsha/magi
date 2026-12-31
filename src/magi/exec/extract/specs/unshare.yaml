@@ -52,7 +52,7 @@ classes:
 examples:
   - line: "unshare --root=/mnt rm -rf /workspace/x/y"
     runs: [unshare, rm]
-    classes: [shell-changer, deleter, elsewhere]
+    classes: [shell-changer, deleter, destroyer, elsewhere]
   - line: "unshare"
     contacts: []
     files: {}

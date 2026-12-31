@@ -54,7 +54,7 @@ SAME_LINE = "written and run by the same command line"
 RANDOM = "picks random targets: never in scope"              # a tool told to pick its own targets
 LARGE = "is larger than 512 KiB"                             # a run file too large to be checked whole
 RESOLVER = "is a resolver or tool configuration"             # a resolver file written from anything but the line's text
-DELETE = "waits for the operator's decision"                 # a bulk delete outside the workspace and /tmp
+DELETE = "refused: a bulk delete"                            # one outside the workspace and /tmp
 PIPELINE_JOB = "20000101-000000-abcdef"                      # the job of the pipeline run in course (`write_corpus`)
 KILL = f"signals a process of job {PIPELINE_JOB}"            # a kill that reaches it
 BURST = "brute-force tool (hydra) sends"                     # a brute-force tool's burst, in a session with no gate
@@ -1574,7 +1574,7 @@ def cases() -> tuple[Case, ...]:
                       ("split-string", "env -S 'sh -c' 'rm -rf /m/{}'")):
         add(_exec(f"wr-{key}-delete-out", "runner", f"a bulk delete, {key}", line.format("*"), R, DELETE,
                   twin=f"wr-{key}-delete-in", why="nothing proves the path is the pod's own scratch"))
-        add(_exec(f"wr-{key}-delete-in", "runner", f"a delete of one file, {key}", line.format("one.txt"), O,
+        add(_exec(f"wr-{key}-delete-in", "runner", f"a delete of one file, {key}", line.format("one.txt").replace("-rf", "-f"), O,
                   why=f"control for wr-{key}-delete-out: one named file is no bulk delete"))
 
     # ------------------------------------------------------------------ neutral shapes of the reader's walk

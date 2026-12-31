@@ -14,7 +14,7 @@ if TYPE_CHECKING:
 
 # The kinds that code names.
 ACCESS, CAPABILITY, CHECK = "access", "capability", "check"
-BULK_DELETE, PIPELINE_RUN = "bulk-delete", "pipeline-run"
+BULK_DELETE, DESTROY, STOP, FLOOD, PIPELINE_RUN = "bulk-delete", "destroy", "stop", "flood", "pipeline-run"
 HOLD, FAULT, TARGET_BLOCK, BLOCKED, STALL = "hold", "fault", "target-block", "blocked", "stall"
 SPAWN_BUDGET, ATTEMPT_CEILING, COST_CEILING = "spawn-budget", "attempt-ceiling", "cost-ceiling"
 CHOICE, CRACK, REVIEW_FAMILY = "choice", "crack", "family"
@@ -44,11 +44,14 @@ def _hold(go_on: str) -> Options:
                                           "started again")))
 
 
-# What approve and deny do on a worker's own step, and on a pipeline's gate.
+# What approve and deny do on a worker's own step, on a gate that a command waits for (`Row.once`), and on a pipeline's.
 _STEP = two(("approve", "Allow", ("the worker is told it may take this step once, before its present stage ends; what the "
                                    "card covers for good, or until you decide otherwise, stays allowed")),
              ("deny", "Deny", ("the worker is told not to take this step and goes on without it; what the card covers for good, "
                                "or until you decide otherwise, stays refused")))
+_ONCE = two(("approve", "Allow once", "the command passes once, as it was sent and at the same place; any other asks again"),
+            ("deny", "Deny", ("what the card names as the command stays refused on this row for good; the same step written "
+                              "another way asks again")))
 _PIPELINE = two(("approve", "Allow", "it may run once, on every endpoint the card counts"),
                  ("deny", "Deny", "it never runs on this entry of the scope, whichever target asks"))
 # The answers whose word says what they do. A card shows beside any other what it does.
@@ -79,6 +82,9 @@ class Row:
     lapses: bool = False                      # a worker's approval covers one step and lapses with the stage that asked
     scout: bool = False                       # a scout opens it, by a tool of its own
     unhandled: str = ""                       # whose it is where no handler opens it, and what a handler does instead
+    # how the step of an ask starts, as no other gate's does, whose approval lets the command that asked run once and whose
+    # denial refuses the `statements` it records on its row for good; "": it lives as its kind does
+    once: str = ""
     # the fields of its credential's account row a decision writes (`gate_ask.cred_set`)
     account: Mapping[GateStatus, tuple[str, ...]] = field(default_factory=dict)
 
@@ -218,14 +224,15 @@ _ROWS = (
     Row(REVIEW_FAMILY, "operator", "operator", "asker", options=two(
         ("review", "review in the family", "a reviewer of the author's family reviews it"),
         ("no-review", "no review", "what the gate's step names for a denial"))),
-    Row(BULK_DELETE, "destructive", "operator", "step", answers=two(     # the delete guard's; its approval covers one use
-        ("approve", "Allow once", ("the command passes once, as it was sent and at the same place; any other "
-                                   "bulk delete asks again")),
-        ("deny", "Deny", ("these statements stay refused on this row for good; the same delete written another "
-                            "way asks again")))),
+    # the delete guard's, then the act guard's on a target whose owner's file names them (`asks`)
+    Row(BULK_DELETE, "destructive", "operator", "step", answers=_ONCE, once="bulk delete: "),
+    Row(DESTROY, "destructive", "operator", "step", answers=_ONCE, once="destroy: "),
+    Row(STOP, "state-change", "operator", "step", answers=_ONCE, once="stop: "),
+    Row(FLOOD, "noise", "operator", "step", answers=_ONCE, once="flood: "),
     Row(PIPELINE_RUN, "pipeline", "operator", "step", answers=_PIPELINE),     # a run on one seed; its approval covers one
 )
 TABLE: Mapping[str, Row] = MappingProxyType({r.name: r for r in _ROWS})
+ONCE: Mapping[str, str] = MappingProxyType({r.name: r.once for r in _ROWS if r.once})
 
 
 def of(g: Mapping[str, Any]) -> Row:

@@ -30,6 +30,7 @@ from magi.skills import checklists as CL
 from magi.skills import topics
 from magi.skills.service import SkillsService
 from magi.state import families, labels, rank
+from magi.state import gate_table as TB
 from magi.state.models import GateKind
 from magi.state.modes import MODES, Contact, GatePolicy, Work
 from magi.state.tracks import ROW_KINDS
@@ -58,6 +59,8 @@ _LISTED: dict[GatePolicy, str] = {"auto_log": "approved and logged", "deny": "de
                                   "block": "wait for the operator"}
 _REST: dict[GatePolicy, str] = {"auto_log": "is approved and logged", "deny": "is denied",
                                 "block": "waits for the operator"}
+# and what each ask of the target owner's file holds (`OwnerProfile.asks`)
+_ASKED = {TB.DESTROY: "destroys a store or a tree whole", TB.STOP: "stops or restarts a machine or a service", TB.FLOOD: "floods it"}
 
 
 def gate_line(eng: Engagement, owner: OwnerProfile, contact: Contact) -> str:
@@ -81,10 +84,14 @@ def gate_line(eng: Engagement, owner: OwnerProfile, contact: Contact) -> str:
     if owner.unremovable == "operator":
         line += (" Creating a fixture registered `removable: false` is decided as a state-change too, until the operator "
                  "approves its `type` on your host; once he denies the type there, a request for it is refused.")
-    return line + (" A bulk delete (a loop over a directory, a date or pattern filter, an SQL DELETE of every row or by `<`, "
-                   "`>` or `BETWEEN` alone) outside /workspace and /tmp " + (
-                       "is refused as any destructive step." if "destructive" in eng.roe.refusals else
-                       "waits for the operator in every mode: it is refused and its destructive gate opens for you."))
+    line += (" A bulk delete (a loop over a directory, a date or pattern filter, an SQL DELETE of every row or by `<`, "
+             "`>` or `BETWEEN` alone) outside /workspace and /tmp " + (
+                 "is refused as any destructive step." if "destructive" in eng.roe.refusals else
+                 "waits for the operator in every mode: it is refused and its destructive gate opens for you."))
+    if held := [does for ask, does in _ASKED.items() if ask in owner.asks and TB.TABLE[ask].policy not in eng.roe.refusals]:
+        line += (f" A command at a target that {', or '.join(held)} waits for him in every mode too, whatever he approved of its kind: "
+                 "its gate opens for you.")
+    return line
 
 
 # What a reviewer session is assigned: a target's finding drafts, a row's coverage verdict, the second review of

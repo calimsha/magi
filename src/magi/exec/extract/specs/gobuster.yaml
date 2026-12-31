@@ -30,6 +30,9 @@ options:
   "-pattern": {kind: text, role: list}
   "--headers": {kind: sent}
   "-headers": {kind: sent}
+  "-t": {kind: setting}
+  "-threads": {kind: setting}
+  "--threads": {kind: setting}
 operands:
   - {kind: text, repeat: true}
 variants:
@@ -50,6 +53,9 @@ variants:
       "-timeout": {kind: setting}
       "-d": {kind: setting}
       "-delay": {kind: setting}
+classes:
+  # a hundred threads or more
+  - {class: flooder, when: {valued: {"-t": &many {re: "0*[1-9]\\d{2,}"}, "-threads": *many, "--threads": *many}}}
 examples:
   - line: "gobuster tftp -s tftp01 -w w.txt -o evil.io -output evil.io"
     contacts: [tftp01]
@@ -61,6 +67,10 @@ examples:
     contacts: ["10.0.0.1"]
     files: {}
     runs: [gobuster]
+    acts: {}
+  - line: "gobuster dir -u http://10.0.0.1 -w w.txt --threads 150"
+    contacts: ["10.0.0.1"]
+    acts: {flooder: [target]}
   - line: "gobuster vhost -u http://10.0.0.1 -w lists/subdomains.txt"
     contacts: ["10.0.0.1"]
     files: {}

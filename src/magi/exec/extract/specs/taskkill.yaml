@@ -1,0 +1,10 @@
+names: [taskkill]
+by: flags
+options:
+  "/s": {kind: host, forms: [bare]}
+classes:
+  - stopper
+examples:
+  - line: "nxc smb 10.0.0.5 -u a -p b -x 'taskkill /f /im w3wp.exe'"
+    contacts: ["10.0.0.5"]
+    acts: {stopper: [target]}

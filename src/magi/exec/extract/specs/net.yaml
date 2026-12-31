@@ -11,6 +11,15 @@ options:
 operands:
   - {kind: host, forms: [unc], repeat: true}
 stdin: sent
+classes:
+  - {class: stopper, when: {first: {re: stop, ignorecase: true}}}
+  - {class: stopper, when: {first: &samba {re: "ads|rap|rpc|sam"}, valued: {"": {re: "shutdown|stop"}}}}
+  # Windows' switches; `net start` alone lists the services
+  - {class: deleter, when: {valued: {"": {re: "/del(?:ete)?", ignorecase: true}}}}
+  - {class: changer, when: {valued: {"": {re: "/(?:active(?::.*)?|add|grant:.*)", ignorecase: true}}}}
+  - {class: changer, when: {first: {re: start, ignorecase: true}, valued: {"": {re: "(?!start$).+", ignorecase: true}}}}
+  - {class: deleter, when: {first: *samba, valued: {"": {re: "delete|delmem"}}}}
+  - {class: changer, when: {first: *samba, valued: {"": {re: "add(?:mem)?|join|leave|password|rename|set.*|start"}}}}
 examples:
   - line: "net rpc group members admins -U evil.io/svc%pw --user evil.io -S 192.0.2.10"
     contacts: ["192.0.2.10"]
@@ -23,3 +32,12 @@ examples:
     contacts: [fs01]
     files: {}
     runs: [net]
+  - line: "nxc smb 10.0.0.5 -u admin -H 00 -x 'net user evil P4ss /add & net user old /delete'"
+    contacts: ["10.0.0.5"]
+    acts: {changer: [target], deleter: [target]}
+  - line: "nxc smb 10.0.0.5 -u admin -H 00 -x 'net start & net stop spooler'"
+    contacts: ["10.0.0.5"]
+    acts: {stopper: [target]}
+  - line: "net rpc user add evil -S dc01 -U 'u%pw'"
+    contacts: [dc01]
+    acts: {changer: [target]}

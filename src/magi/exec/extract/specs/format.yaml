@@ -1,0 +1,11 @@
+names: [format]
+# Windows' own: a drive, then switches
+classes:
+  - {class: destroyer, when: {first: {re: "[a-z]:", ignorecase: true}}}
+examples:
+  - line: "nxc smb 10.0.0.5 -u a -p b -x 'format D: /fs:ntfs /q /y'"
+    contacts: ["10.0.0.5"]
+    acts: {destroyer: [target]}
+  - line: "format table"
+    contacts: []
+    acts: {}

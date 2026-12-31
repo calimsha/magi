@@ -60,7 +60,7 @@ from magi.exec.extract.shell import (
     word_parts,
 )
 from magi.exec.extract.shell import Command as Placed
-from magi.exec.extract.specs import Class, by_name, rows
+from magi.exec.extract.specs import Class, Where, by_name, rows
 from magi.exec.extract.tables import (
     ARGUMENT_RUNNERS,
     CHDIRS,
@@ -1008,6 +1008,30 @@ DEPTH = 16
 _STDIN = ("<", "<<", "<<-", "<<<")           # the redirections that give a command its stdin
 
 
+class Carried(NamedTuple):
+    """Where a text or a command runs, and what carried it there."""
+    where: Where                             # "here": in the shell the line is given to, whichever machine's that is
+    by: tuple[int, int] | None = None        # which text of the line, and which command of that text, hands it to the machine
+                                             # it runs on; None: none does
+
+
+HERE = Carried("here")
+
+
+def carried(found: Sequence[Invocation], words: Sequence[str], at: Carried, by: tuple[int, int]) -> list[Carried]:
+    """Where each of `found`, the invocations of the words `words` of command `by`, runs: the first at `at`, any other where
+    the one that runs it does, unless its slot says otherwise or that one is in the class `apart` (`kubectl exec`)."""
+    out: list[Carried] = []
+    for i in found:
+        if i.parent is None:
+            out.append(at)
+            continue
+        p = found[i.parent]
+        away = "remote" if i.where == "here" and classed(p.name, words[p.word + 1:p.end], "apart") else i.where
+        out.append(out[i.parent] if away == "here" else Carried(away, by))
+    return out
+
+
 class Ran(NamedTuple):
     """One program a command runs of its own words (`Held.ran`): its own, then that of each line which is plainly the rest
     of those words (`eval eval nc h 80`, `ssh h sudo bash`). Such a line is held no deeper than its command."""
@@ -1016,6 +1040,7 @@ class Ran(NamedTuple):
     name: str                                # the tool it is (`Invocation.name`)
     program: tuple[int, int] | None          # the word that holds the program an interpreter is given inline and
                                              # where the program starts in it, quotes removed; None: it is given none
+    at: Carried                              # where that line runs
 
 
 @dataclass(frozen=True, slots=True)
@@ -1047,6 +1072,9 @@ class Held:
     ran: tuple[tuple[Ran, ...], ...] = ()    # what each command of `read` runs of its own words
     fed: tuple[str | None, ...] = ()         # what each command of `read` finds on its stdin where a redirection of
                                              # the line spells it (`_stdin_text`); None: nothing it spells
+    at: Carried = HERE                       # where its commands run
+    made: tuple[tuple[str, Carried], ...] = ()       # the substitutions in it that a shell before its own expands, each with
+                                             # where (`ssh h "$(cmd)"`: `cmd` runs here)
 
     @property
     def deep(self) -> bool:
@@ -1063,6 +1091,7 @@ class Invoked(NamedTuple):
                                              # its command word as the line's variables hold it (`trace.bound`)
     invocation: Invocation
     env: Callable[[], Env]                   # the variables the command sees, read when asked
+    at: Carried                              # where it runs. What it does at another machine by itself its row says
 
     @property
     def args(self) -> tuple[str, ...]:
@@ -1143,7 +1172,7 @@ def config_file(path: str) -> bool:
 
 
 _NEWLINE = re.compile(r"(?:\\r)?\\n")                    # a line's end as `printf` and `echo -e` are given it
-_QUIET_DEVICES = ("/dev/null", "/dev/stdout", "/dev/stderr", "/dev/tty")     # the devices a write to which keeps nothing
+QUIET_DEVICES = ("/dev/null", "/dev/stdout", "/dev/stderr", "/dev/tty")     # the devices a write to which keeps nothing
 
 
 class _Prints:
@@ -1237,7 +1266,7 @@ class _Prints:
             ref = VAR_REF.fullmatch(r.target)
             values = (r.target,) if ref is None else self.line.of(part.text).env({}).values(r.target, r.span[0])
             path = values[0] if values is not None and len(values) == 1 else ""
-            if path in _QUIET_DEVICES:
+            if path in QUIET_DEVICES:
                 continue
             at = self.where()(c.span[0] if anchor is None else anchor)
             if not PLAIN_VALUE.fullmatch(path) or path.startswith("/dev/") or CONFIG_TARGET.search(path) \
@@ -1342,21 +1371,21 @@ def _stdin_text(c: Command, pipe: bool, inherited: str | None) -> str | None:
 
 class _Hold:
     """The texts of a line in the order they are read (`read`), the inline programs, which no shell reads, last. A text
-    several commands hold alike is read once, so the work is linear in the line for each of `DEPTH` levels."""
+    several commands hold alike, for one place, is read once, so the work is linear in the line for each of `DEPTH` levels."""
 
     def __init__(self, texts: Callable[[str], Text]) -> None:
         self.texts = texts                               # the product of a text a shell reads (`Line._text`)
         self.out: list[Held] = []
         self.todo: list[Held] = []
         self.programs: list[Held] = []
-        self.seen: set[tuple[str, int | None, str | None, int, str | None]] = set()
+        self.seen: set[tuple[str, int | None, str | None, int, str | None, Where]] = set()
 
     def read(self, text: str) -> tuple[Held, ...]:
         self.todo.append(Held(text, None, "line", "", None, 0, None, None, None, 0))
         while self.todo:
             held = self.todo.pop()
             reader = None if held.how in ("line", "substitution") else held.program
-            key = (held.text, held.anchor, held.stdin, held.depth, reader)
+            key = (held.text, held.anchor, held.stdin, held.depth, reader, held.at.where)
             if key in self.seen:
                 continue
             self.seen.add(key)
@@ -1377,48 +1406,51 @@ class _Hold:
         for c in part.commands:
             fed = _stdin_text(c, c.index in readers, held.stdin)
             anchor = c.span[0] if held.anchor is None else held.anchor
-            ran.append(self._command(c, (index, c.index), anchor, fed, held.depth + 1))
+            ran.append(self._command(c, held, (index, c.index), anchor, fed))
             feds.append(fed)
         return tuple(ran), tuple(feds)
 
-    def _command(self, c: Command, by: tuple[int, int], anchor: int, fed: str | None, depth: int
-                 ) -> tuple[Ran, ...]:
-        """What command `c` runs of its own words, the texts it holds queued in the order they are met. The first line it is
-        given that is plainly the rest of its words makes no text: the chain goes on in it."""
+    def _command(self, c: Command, held: Held, by: tuple[int, int], anchor: int, fed: str | None) -> tuple[Ran, ...]:
+        """What command `c` of text `held` runs of its own words, the texts it holds queued in the order they are met. The
+        first line it is given that is plainly the rest of its words makes no text: the chain goes on in it."""
         ran: list[Ran] = []
-        argv = c.argv
-        rest: int | None = 0
+        argv, depth, inner = c.argv, held.depth + 1, list(c.substitutions())
+        # a text its words spell holds their substitutions as written: each runs where the first shell that expands it does
+        first = {text: held.at for _k, text, _span in inner} | dict(held.made)
+        made = tuple(first.items())
         plain = len(argv) - next((n for n, a in enumerate(reversed(argv)) if not PLAIN_WORD.fullmatch(a)), len(argv))
+        rest: tuple[int, Carried] | None = (0, held.at)  # which word the line read next starts at, and where that line runs
         while rest is not None:
-            line, rest = rest, None
+            (line, at), rest = rest, None
             found = resolve(argv[line:])
             runners = {i.parent for i in found}
-            ran += [] if found else [Ran(line, len(argv), "", None)]
-            for i in (i for n, i in enumerate(found) if n not in runners):
+            ran += [] if found else [Ran(line, len(argv), "", None, at)]
+            for i, stand in (pair for n, pair in enumerate(zip(found, carried(found, argv[line:], at, by))) if n not in runners):
                 if i.name in RUNNERS and not i.lines:    # a runner given neither a command nor a line runs none
-                    ran.append(Ran(line, len(argv), "", None))
+                    ran.append(Ran(line, len(argv), "", None, at))
                     continue
                 word = line + i.word
                 p = program(i.name, argv[word + 1:line + i.end])
-                at = None if p is None or p.how != "program" else (word + 1 + p.at, p.offset)
-                ran.append(Ran(line, word, i.name, at))
+                inline = None if p is None or p.how != "program" else (word + 1 + p.at, p.offset)
+                ran.append(Ran(line, word, i.name, inline, at))
                 # read as the program, the text leaves its own commands no stdin to inherit
                 if p is not None and p.how == "stdin" and fed:
                     self.todo.append(Held(fed, by, "stdin", "" if p.runs == "shell" else i.name, None, 0, None, anchor,
-                                          None, depth))
-                if at is not None and depth <= DEPTH:
-                    self.programs.append(Held(argv[at[0]][at[1]:], by, "program", i.name, (at[0], at[0] + 1), at[1],
-                                              None, anchor, None, depth))
+                                          None, depth, at=stand, made=made))
+                if inline is not None and depth <= DEPTH:
+                    self.programs.append(Held(argv[inline[0]][inline[1]:], by, "program", i.name, (inline[0], inline[0] + 1),
+                                              inline[1], None, anchor, None, depth, at=stand))
                 for g in i.lines:
                     s, e = line + g.start, line + g.end
+                    to = stand if g.where == "here" else Carried(g.where, by)
                     if rest is None and not g.offset and e == len(argv) and s >= plain:
-                        rest = s
+                        rest = s, to
                         continue
                     self.todo += [Held(text, by, "words", "", (s, e) if g.shell in (None, "sh") else None, g.offset,
-                                       None, anchor, fed, depth) for text in g.texts(argv[line:])]
+                                       None, anchor, fed, depth, at=to, made=made) for text in g.texts(argv[line:])]
         # the commands of a substitution inherit no stdin
-        self.todo += [Held(text, by, "substitution", "", None if k is None else (k, k + 1), 0, span, anchor, None, depth)
-                      for k, text, span in c.substitutions()]
+        self.todo += [Held(text, by, "substitution", "", None if k is None else (k, k + 1), 0, span, anchor, None, depth,
+                           at=first[text]) for k, text, span in inner]
         return tuple(ran)
 
 
@@ -1610,9 +1642,11 @@ class Line:
             for c, ran in zip(held.read.commands, held.ran, strict=True) if held.read is not None else ():
                 seen = functools.partial(self._seen, self.before, t, c.index)
                 raws = [w.text for w in c.words]
-                for line in dict.fromkeys(r.line for r in ran):
+                for line, at in dict.fromkeys((r.line, r.at) for r in ran):
                     words = bound(c.argv[line:], raws[line:], seen)
-                    yield from (Invoked(t, c, words, i, seen) for i in resolve(words))
+                    found = resolve(words)
+                    yield from (Invoked(t, c, words, i, seen, stand)
+                                for i, stand in zip(found, carried(found, words, at, (t, c.index))))
 
     def given(self) -> tuple[list[tuple[str, tuple[int, ...]]], dict[int | None, int]]:
         """(texts, each with the earlier ones that stand in it too; which of them holds all a command is given, by its index,

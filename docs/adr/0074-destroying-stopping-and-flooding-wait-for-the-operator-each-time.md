@@ -1,0 +1,50 @@
+---
+status: accepted
+---
+
+# Destroying, stopping and flooding wait for the operator each time
+
+One command that names its object can harm a client: `rm -rf /srv/app`, `DROP TABLE users`, `reboot`, `hping3 --flood`. It
+is neither a bulk delete nor a burst, the two things a guard counts, and a rule in a prompt is the model's to keep. The walk of
+a line tells what each command does at a target, by the row of its tool (ADR-0050).
+
+## Decision
+
+**On a client's and a program's target a command that destroys a store or a tree whole, stops a machine or a service, or floods
+waits for the operator, in every mode.** Each opens a gate of the kind of step it is: `destructive`, `state-change` and `noise`.
+A stop is a change and no destruction. Which of the three are asked is a key of the target owner's file, and a lab's and the
+operator's own name none.
+
+**In the pod a step that destroys waits at a path the text tells to lie outside `/workspace` and `/tmp`**, by the delete guard's rule for a path; one that a variable hides passes. A stop or a
+flood there is the worker's own. A line typed into a session counts as at the target.
+
+**His approval lets that command run once.** The gate shows the command, the machine it runs on, what carries it there and the
+line it stands in. No other word stands for it: no approval of a change, no fixture, no `roe.auto_approve`. A bulk delete's gate
+lives in the same way, and the row of each such ask in the table of gates says so: it is asked again once its approval was used,
+its approval is used by the run alone, and his denial bars its statements on the row.
+
+**A kind of step the engagement refuses is refused wherever a row tells it**, whoever owns the target and whatever the mode: a
+deletion and what destroys as `destructive`, a change and a stop as `state-change`, a flood as `noise`. A command that only
+removes what its row registered as a fixture passes.
+
+**What no row tells passes.** That is a `POST` with a body, what a program does by a library, a command that is built as the line
+runs, a tool or an option without a row. There the rule in the prompt holds alone, and `docs/security.md` says so.
+
+## Considered options
+
+- Each change at a target asked about: on a web application that is a question for most of its forms, and answers to so many are
+  given unread.
+- An endpoint named once as a login, a query or a change, so that a `POST` to it is told: too many forms are none of the three,
+  and the name would be the worker's word.
+- A stop as a `destructive` step: a brief that forbids destruction would then forbid every restart.
+- An approval that lasts for the stage, as one of a change does: the second reboot would come unasked.
+- A denial in an unattended run, as for other gates nobody answers: a model takes a denial for a reason to try another way. The
+  run works on past the question and ends paused.
+- All that is done in the pod left to the worker: a share of the client's can be mounted there, and what is deleted from it is
+  gone.
+- A typed line read as the pod's while no known client is in front: a program that no row names can hold the terminal and hand
+  the line to a target.
+- A command at a target that cannot be read refused: many lines of ordinary work build theirs.
+- The delete guard widened to the three: it asks how many objects a delete takes, and its reading of paths and patterns says
+  nothing of a reboot.
+- The life of a bulk delete's gate copied for each ask: four places would say when an approval is spent.

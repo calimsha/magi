@@ -37,6 +37,9 @@ options:
   "--verbose": null
   "--version": null
   "--user": {kind: credential, part: user}
+  "-a": {kind: credential}
+  "--pass": {kind: credential}
+  "-s": {kind: setting, forms: [socket]}
   "-u": {kind: host}
   "--sni": {kind: text}
   "--rdb": {kind: file, role: written}
@@ -50,6 +53,11 @@ variants:
 stdin: sent
 classes:
   - shell-changer
+  - {class: destroyer, when: {first: {re: "flushall|flushdb", ignorecase: true}}}
+  - {class: stopper, when: {first: {re: shutdown, ignorecase: true}}}
+  - {class: deleter, when: {first: {re: "del|getdel|hdel|lrem|srem|unlink|xdel|zrem", ignorecase: true}}}
+  - {class: changer, when: {first: {re: "append|decr(?:by)?|expire(?:at)?|getset|h(?:m)?set(?:nx)?|incr(?:by(?:float)?)?|linsert|lpop|lpush|lset|ltrim|msetnx?|persist|p?setex|rename(?:nx)?|replicaof|restore|rpop|rpush|sadd|set(?:nx|range)?|slaveof|xadd|zadd", ignorecase: true}}}
+  - {class: changer, when: {first: {re: config, ignorecase: true}, valued: {"": {re: "set|rewrite", ignorecase: true}}}}
 examples:
   - line: "redis-cli --csv --keystats -h kv01 --sni evil.io --rdb evil.io --functions-rdb evil.io"
     contacts: [kv01]
@@ -71,5 +79,16 @@ examples:
     contacts: ["10.10.11.5"]
     files: {}
     runs: [redis-cli]
-  - line: "redis-cli -h kv01 incrbyfloat hits 1.5"
+  - line: "redis-cli -h kv01 incrbyfloat hits 1.5; redis-cli -h kv01 -a evil.io --pass evil.io DEL sess:1"
     contacts: [kv01]
+    mentions: [evil.io]
+    acts: {changer: [target], deleter: [target]}
+  - line: "redis-cli -h 10.0.0.5 -p 6379 -n 2 FLUSHDB; redis-cli -h 10.0.0.5 shutdown nosave"
+    contacts: ["10.0.0.5"]
+    acts: {destroyer: [target], stopper: [target]}
+  - line: "redis-cli -h 10.0.0.5 config get dir"
+    contacts: ["10.0.0.5"]
+    acts: {}
+  - line: "redis-cli -s /tmp/r.sock flushall"
+    contacts: []
+    acts: {destroyer: [here]}

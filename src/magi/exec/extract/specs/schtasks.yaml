@@ -14,9 +14,14 @@ options:
   "/st": {kind: setting}
   "/fo": {kind: setting}
   "/fi": {kind: setting}
+classes:
+  - {class: deleter, when: {valued: {"": {re: "/delete", ignorecase: true}}}}
 examples:
   - line: "schtasks /create /s dc01 /u evil.io /p evil.io /rp evil.io /tn t /tr 'nc evilbox 80' /sc once"
     contacts: [dc01, evilbox]
     mentions: [evil.io]
   - line: "tasklist /s ws01 /u u /p pw /svc"
     contacts: [ws01]
+  - line: "schtasks /delete /s ws01 /tn t /f"
+    contacts: [ws01]
+    acts: {deleter: [target]}

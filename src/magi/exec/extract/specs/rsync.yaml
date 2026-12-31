@@ -261,6 +261,7 @@ examples:
   - line: "rsync -a --delete x/ u@192.0.2.10:/srv/"
     contacts: ["192.0.2.10"]
     classes: [bulk, deleter]
+    acts: {deleter: [target]}
   - line: "rsync -avn --delete x/ u@192.0.2.10:/srv/"
     contacts: ["192.0.2.10"]
     classes: [bulk]

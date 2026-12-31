@@ -12,6 +12,7 @@ provided_sharing: shared      # a provided account whose entry names no `sharing
 cleanup_at_end: list         # once the goals are met, the debrief lists the cleanup owed and nothing is removed
 unremovable: fixture         # an object its author cannot remove is a fixture like any other: roe.fixtures decides its creation
 lockout_stop: false          # a login near a recorded lockout threshold is shown, and goes on
+asks: []                     # a command that destroys, stops or floods at a target waits for nobody
 account_logins: unbounded    # the default logins of one account name one service is sent: no bound, so a product that takes many is tried
 scan:                        # the pipelines' rates and policies (roe.scan overrides each field; ADR-0032)
   tcp_pps: 5000

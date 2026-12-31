@@ -24,6 +24,8 @@ options:
   "-t": *value
 operands:
   - {kind: file, role: written}
+classes:
+  - destroyer
 examples:
   - line: "mke2fs -q -t ext2 -d toy/tree -z undo.e2undo toy/img.ext2 2M"
     contacts: []
@@ -31,3 +33,6 @@ examples:
   - line: "mke2fs -z evil.io toy.img"
     contacts: []
     mentions: [evil.io]
+  - line: "ssh root@10.0.0.5 'mkfs.ext4 -F /dev/sdb1'"
+    contacts: ["10.0.0.5"]
+    acts: {destroyer: [remote]}

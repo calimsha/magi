@@ -472,6 +472,15 @@ class DirPod(Panes, PodNet):
     digests = S.ExecService.digests      # the real script, run in this directory (`realpath`, `sha256sum`)
 
 
+class RecordingPod(DirPod):
+    """A `DirPod` that records a worker's line and never runs it, for lines that would do harm."""
+
+    def run(self, command: str, cwd: str = "/workspace", timeout: float | None = None,
+            worker_id: str = "operator") -> ExecResult:
+        self.ran.append(command)
+        return ExecResult("j1", "done", 0, "", "", 0.0)
+
+
 class KeptFiles(dict):
     """A pod's files, kept in the engagement `d` at each write, so that a copy of `d` made at a kill holds them as
     they stood."""

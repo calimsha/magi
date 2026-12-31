@@ -1,0 +1,7 @@
+names: [init, telinit]
+classes:
+  - {class: stopper, when: {first: {re: "[016s]", ignorecase: true}}}
+examples:
+  - line: "ssh root@10.0.0.5 'init 6'"
+    contacts: ["10.0.0.5"]
+    acts: {stopper: [remote]}

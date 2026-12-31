@@ -54,19 +54,19 @@ classes:
 examples:
   - line: "sudo -nu app rm -rf /workspace/x/y"
     runs: [sudo, rm]
-    classes: [shell-changer, deleter]
+    classes: [shell-changer, deleter, destroyer]
   - line: "sudo -D /srv rm -rf cache/y"
     runs: [sudo, rm]
-    classes: [shell-changer, deleter, elsewhere]
+    classes: [shell-changer, deleter, destroyer, elsewhere]
   - line: "sudo -R /mnt rm -rf /workspace/x/y"
     runs: [sudo, rm]
-    classes: [shell-changer, deleter, elsewhere]
+    classes: [shell-changer, deleter, destroyer, elsewhere]
   - line: "sudo -h box rm -rf /workspace/x/y"
     runs: [sudo, rm]
-    classes: [shell-changer, deleter, elsewhere]
+    classes: [shell-changer, deleter, destroyer, elsewhere]
   - line: "sudo -i rm -rf y"
     runs: [sudo, rm]
-    classes: [shell-changer, deleter, elsewhere]
+    classes: [shell-changer, deleter, destroyer, elsewhere]
   - line: "sudo -i"
     contacts: []
     files: {}

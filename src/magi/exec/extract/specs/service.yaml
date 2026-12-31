@@ -1,0 +1,13 @@
+names: [service, rc-service]
+classes:
+  - {class: stopper, when: {valued: {"": {re: "force-reload|restart|stop"}}}}
+  - {class: changer, when: {valued: {"": {re: "reload|start"}}}}
+examples:
+  - line: "ssh root@10.0.0.5 'service nginx restart; service sshd start'"
+    contacts: ["10.0.0.5"]
+    acts: {stopper: [remote], changer: [remote]}
+  - line: "service --status-all"
+    contacts: []
+    files: {}
+    runs: [service]
+    acts: {}

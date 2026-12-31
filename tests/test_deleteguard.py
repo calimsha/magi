@@ -9,7 +9,7 @@ from fixtures.coordinator import (
     decided,
 )
 from fixtures.engyaml import engagement
-from fixtures.pod import DirPod, Sessions
+from fixtures.pod import RecordingPod, Sessions
 from fixtures.profiles import shipped
 from fixtures.scope import scope_check
 from fixtures.worker import caller, helper_ctx, mcp_over, ran, refused_text, send_tool, tool_text, worker_ctx
@@ -31,7 +31,7 @@ def _session(tmp_path, mode="ctf", hosts=("10.0.0.1", *CLOUD)):
     pod with no network client."""
     ctx = worker_ctx(tmp_path, "handler", mode=mode)
     ctx.scope = scope_check(*(f"host {h}" for h in hosts), rules=ctx.store)
-    pod = DirPod(tmp_path)
+    pod = RecordingPod(tmp_path)
     return ctx, pod, caller(mcp_over(ctx, pod))
 
 
@@ -577,5 +577,5 @@ def test_a_script_is_checked_where_a_line_runs_it_never_where_it_is_written(tmp_
 
 def test_a_session_that_holds_no_gate_is_told_to_hand_back(tmp_path):
     ctx = helper_ctx(tmp_path, "scout", "h1")
-    assert "holds no destructive gate" in refused_text(caller(mcp_over(ctx, DirPod(tmp_path)))("exec", command=SWEEP))
+    assert "holds no destructive gate" in refused_text(caller(mcp_over(ctx, RecordingPod(tmp_path)))("exec", command=SWEEP))
     assert ctx.store.state["gates"]["open"] == []

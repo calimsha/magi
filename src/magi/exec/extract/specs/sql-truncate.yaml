@@ -1,0 +1,9 @@
+names: [truncate]
+language: sql
+# a file's `truncate` takes its size by an option
+classes:
+  - {class: destroyer, when: {none: ["-c", "-o", "-r", "-s", "--no-create", "--reference", "--size"], valued: {"": {re: "(?!table$).+", ignorecase: true}}}}
+examples:
+  - line: "sqlcmd -S 10.0.0.5 -Q 'use shop; truncate table users'"
+    contacts: ["10.0.0.5"]
+    acts: {destroyer: [target]}

@@ -30,6 +30,7 @@ def _places(words: str) -> collections.Counter[str]:
 SLACK = 25
 LINES = {
     "exec/extract/__init__.py": 290,
+    "exec/extract/acts.py": 222,
     "exec/extract/arguments.py": 218,
     "exec/extract/assembly.py": 945,
     "exec/extract/files.py": 875,
@@ -46,14 +47,16 @@ LINES = {
     "exec/extract/walk.py": 1950,
     "exec/scope.py": 890,
     "mcp/accountguard.py": 263,
+    "mcp/actguard.py": 83,
     "mcp/bruteguard.py": 219,
     "mcp/credguard.py": 258,
-    "mcp/deleteguard.py": 1022,
+    "mcp/deleteguard.py": 848,
     "mcp/guard.py": 66,
     "mcp/killguard.py": 58,
     "mcp/linecheck.py": 992,
     "mcp/lockoutguard.py": 288,
     "mcp/noiseguard.py": 392,
+    "mcp/once.py": 266,
     "mcp/pocguard.py": 324,
     "mcp/reconguard.py": 263,
     "mcp/rounds.py": 146,
@@ -67,7 +70,7 @@ KNOWN_NAMES = {
     "exec/extract/signals.py": _places("kill"),
     "exec/extract/tables.py": _places("""
         builtin command diff docker env eval*2 exec*2 exit*2 ftp git go http
-        java*2 lua mariadb mysql nmap perl php python read rsync ruby scp script sftp sh sleep source sqlite ssh telnet
+        java*2 lua mariadb mysql nmap perl php python read rsync ruby scp script service sftp sh sleep source sqlite ssh telnet
         tftp time*2 trap ts az
     """),
     "exec/extract/walk.py": _places("printf read*2"),
@@ -92,15 +95,17 @@ KNOWN_OPTIONS = {
 def _engine() -> dict[str, Path]:
     """The engine's modules by their path below `magi/`."""
     paths = [*SRC.glob("exec/extract/*.py"), SPECS / "__init__.py", SRC / "exec/scope.py", SRC / "mcp/linecheck.py",
-             SRC / "mcp/rounds.py", *SRC.glob("mcp/*guard.py")]
+             SRC / "mcp/once.py", SRC / "mcp/rounds.py", *SRC.glob("mcp/*guard.py")]
     return {p.relative_to(SRC).as_posix(): p for p in paths}
 
 
 def _vocabulary() -> tuple[frozenset[str], frozenset[str]]:
-    """(the rows' tool names, the option spellings of rows and variants), without the slot kinds, which are neither."""
+    """(the rows' tool names, the option spellings of rows and variants), without the slot kinds and the places, which are
+    neither."""
+    grammar = {*get_args(specs.Kind), *get_args(specs.Where)}
     # `.` is the `source` builtin's other name, punctuation in code; `--` is the end of the options
-    names = {n for r in specs.rows() for n in r.names} - set(get_args(specs.Kind)) - {"."}
-    options = {o for r in specs.rows() for g in (r, *r.variants) for o in g.options} - set(get_args(specs.Kind)) - {"--"}
+    names = {n for r in specs.rows() for n in r.names} - grammar - {"."}
+    options = {o for r in specs.rows() for g in (r, *r.variants) for o in g.options} - grammar - {"--"}
     return frozenset(names), frozenset(options)
 
 

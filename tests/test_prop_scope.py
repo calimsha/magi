@@ -27,6 +27,7 @@ from fixtures.worker import context_of, mcp_over, text_caller
 from magi.exec.extract.signals import Process
 from magi.mcp import (
     accountguard,
+    actguard,
     bruteguard,
     credguard,
     deleteguard,
@@ -791,6 +792,7 @@ ACTS: dict[str, tuple[str, str]] = {       # a check of the table: a line it ref
     "the PoC guard": ("python3 loot/pocs/CVE-2024-1234/x.py", "PoC quarantine"),
     "a run file": ("sh far.sh", NEW),
     "a bulk delete": (BULK, BULK),
+    "a stop at the target": (f"ssh root@{SI} reboot", "a stop of a machine or a service"),
     "a pipeline's kill": ("pkill nuclei", "a pipeline's run"),
     "the display": (f"xdotool type 'nc {NEW} 80'; xdotool key Return", NEW),
 }
@@ -805,7 +807,7 @@ PASSES = {           # what a carrier lets through: a check its kind of text lea
     "a run file": {*_IN_A_FILE, _PIPED, *NAMES}, "a configuration": {*_ON_THE_DISPLAY, _PIPED, *NAMES},
     "an open quote": {*_ON_A_TERMINAL, *_IN_A_NOTE, "a shell's string", _PIPED, *NAMES}, "the lockout guard": {_PIPED, PROGRAM_OF},
     "the guessing guard": {_PIPED, PROGRAM_OF}, "the burst guard": {_PIPED, PROGRAM_OF}, "the PoC guard": {_PIPED, *NAMES},
-    "a pipeline's kill": {_PIPED, *NAMES}, "a bulk delete": {FIELD},
+    "a pipeline's kill": {_PIPED, *NAMES}, "a bulk delete": {FIELD}, "a stop at the target": {_PIPED, FIELD, LIST_OF},
 }
 
 
@@ -873,7 +875,7 @@ def test_s4_a_script_too_large_to_be_read_whole_is_refused_whatever_else_its_lin
 
 
 CHECKS = (LC.roe, place.check_typed, LC.display, reconguard, credguard, lockoutguard, LC.scope, bruteguard, noiseguard, LC.rate,
-          LC.configurations, LC.quotes, LC.here_docs, LC.poc, LC.files, LC.deletes, killguard.check)
+          LC.configurations, LC.quotes, LC.here_docs, LC.poc, LC.files, LC.deletes, LC.at_target, killguard.check)
 
 
 @pytest.mark.security
@@ -889,7 +891,7 @@ def test_s4_each_kind_of_text_passes_each_check_or_says_why_it_does_not():
         assert all(why.strip() for why in kind.leaves.values())
     assert all(set(u.leaves) <= set(CHECKS) and all(why.strip() for why in u.leaves.values()) for u in uses)
     guards = {importlib.import_module(f"magi.mcp.{p.stem}") for p in Path(LC.__file__).parent.glob("?*guard.py")}
-    asked = {*CHECKS, deleteguard, killguard, pocguard, accountguard}
+    asked = {*CHECKS, actguard, deleteguard, killguard, pocguard, accountguard}
     assert guards <= asked, guards - asked
 
 

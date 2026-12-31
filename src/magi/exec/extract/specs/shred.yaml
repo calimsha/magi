@@ -9,8 +9,13 @@ operands:
   - {kind: path, repeat: true}
 classes:
   - deleter
+  - destroyer
 examples:
   - line: "shred -n 3 x.key"
     contacts: []
     files: {}
     runs: [shred]
+    acts: {destroyer: [here]}
+  - line: "ssh root@10.0.0.5 shred -u /srv/shop.db"
+    contacts: ["10.0.0.5"]
+    acts: {destroyer: [remote]}

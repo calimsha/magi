@@ -349,8 +349,8 @@ LOCKOUT_SEEN = "lockout_seen"
 # How `shown` names a gate's facts to the operator; one it does not list goes by its own name.
 _LABELS: Mapping[str, str] = {
     "tool": "Tool", "packages": "Packages", "amount": "Grant", "cred": "Credential", "finding": "Finding",
-    GT.ACCOUNTS: "Accounts", "cause": "Cause", "families": "Families", "shapes": "Shape", "statements": "Deletes",
-    "via": "Where", "reason": "Why", GT.ENDS_WORK: "Its jobs and shells", "template": "Template", "requests": "Sends",
+    GT.ACCOUNTS: "Accounts", "cause": "Cause", "families": "Families", "shapes": "Shape", "statements": "Command",
+    "machine": "Runs on", "via": "Where", "reason": "Why", GT.ENDS_WORK: "Its jobs and shells", "template": "Template", "requests": "Sends",
     "to": "Goes to", "rule": "Judges by", "given": "Its own values", "variables": "Variables", "kept": "Whole text", "lead": "Lead",
     "hosts": "Hosts", "left": "Left by the recon", "asks": "Yours to decide", "picked": "Hosts you picked", "leads": "Leads nobody settled",
     "reasons": "Why nothing starts", "facets": "Facets owed", "held": "Rows on hold", TAKEN: "Led to", OUTSIDE: "Yours because",

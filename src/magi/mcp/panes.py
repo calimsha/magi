@@ -345,6 +345,7 @@ def _check_typed(ctx, pane: _Pane, text: str, *, gui: bool,
     if known and gui:
         passes(ctx, CallText(DISPLAY, walk("\n".join(line.text for line in known)), ctx.scope, shell), DISPLAY.checks)
         for line, (earlier, start) in zip(known, _line_starts(done), strict=True):
+            ctx.checking()
             notes.append(check_in_terminal(ctx, DISPLAY, line, shell, earlier=earlier, pane_start=start))
     else:
         for i, line in ((i, line) for i, (_, line) in enumerate(done) if line is not None and line.text):
