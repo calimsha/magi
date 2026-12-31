@@ -37,9 +37,11 @@ options:
 operands:
   - {kind: text, part: subject}
 classes:
+  # it writes the host's own files of accounts
+  - own-accounts
   - {class: changer, when: {none: ["--help"]}}
 examples:
   - line: "ssh root@10.0.0.5 'usermod -aG sudo bob; usermod --lock eve'"
     contacts: ["10.0.0.5"]
     acts: {changer: [remote]}
-    subjects: [bob, eve]
+    subjects: [".\\bob", ".\\eve"]

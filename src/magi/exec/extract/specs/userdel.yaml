@@ -1,17 +1,17 @@
-names: [delgroup, deluser, groupdel, userdel]
+names: [groupdel, userdel]
 options:
   "-P": {kind: setting}
   "--prefix": {kind: setting}
   "-R": {kind: setting}
   "--root": {kind: setting}
-  "--backup-to": {kind: setting}
-  "--conf": {kind: setting}
 operands:
   - {kind: text, part: subject}
 classes:
+  # it writes the host's own files of accounts
+  - own-accounts
   - {class: deleter, when: {none: ["--help"]}}
 examples:
-  - line: "ssh root@10.0.0.5 'userdel -r evil; deluser --backup-to /tmp eve sudo'"
+  - line: "ssh root@10.0.0.5 'userdel -r evil'"
     contacts: ["10.0.0.5"]
     acts: {deleter: [remote]}
-    subjects: [evil, eve]
+    subjects: [".\\evil"]

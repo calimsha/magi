@@ -174,7 +174,7 @@ A change or a deletion of one object that is typed into a session is judged more
 
 A loopback address counts as at the target, since a tunnel may lead from there to one. A code audit and OSINT have no live target but local instances, on a loopback address or on `10.77.0.0/16`. There whatever a command does without reaching another machine is the run's own, so a session fills, loads and drops what it started without asking, also where the engagement rules out that kind of step, and only a bulk delete waits. What it does over ssh or by a client's own configuration, as `kubectl` works, is still held.
 
-**An act on an account that the client reserves** is refused at every owner's target, in every mode and whatever was approved, and no gate opens: a new password, a group, a lock, a deletion. The tool's row marks the word of a command that names the account it acts on, and the account is known by the names the [login guard](#the-login-guard) goes by.
+**An act on an account that the client reserves** is refused at every owner's target, in every mode and whatever was approved, and no gate opens: a new password, a group, a lock, a deletion. The tool's row marks the word of a command that names the account it acts on, and the account is known by the names the [login guard](#the-login-guard) goes by. The row also says where the tool acts on a host's own accounts alone, as `usermod` and a database's `DROP ROLE` do.
 
 The owner's file says which acts wait, the three kinds above, a change and a deletion. A lab's and the operator's own name none of them. There the guard refuses only an act on a reserved account and what the engagement rules out ([`gates.md`](gates.md#refused-steps)).
 
@@ -241,13 +241,13 @@ A command that passes every check leaves its logins in the ledger and then runs.
 
 **Past the limit**, a handler's refusal opens one `noise` gate that names the accounts, their realm and the end of the window, and waits for the answer. Any other session is told to hand back. The same happens to a login whose account or number the text does not tell. An approval lets every login of these accounts pass until that end, a denial bars them as long, and the refusal says how a list goes on without them.
 
-**A reserved account**, one of `roe.reserved_accounts`, is logged in to by no command: by none of the names its realm has, and by its own name alone where the ledger does not know the realm, in every mode and whatever was approved. No gate opens. A list that holds one is refused with the filter that takes its lines out, and a list or a program whose accounts nothing tells is refused while any account is reserved. A form that gives a password and names no account passes. A refusal names twenty accounts at most and no password of a list. That no command changes one is for the [act guard](#the-act-guard).
+**A reserved account**, one of `roe.reserved_accounts`, is logged in to by no command: by none of the names its realm has, in every mode and whatever was approved. Where the ledger does not know the realm, it may be a directory's under another name, so the account's name is enough for a login whose realm is a directory's or is not known. A login as an account that the host keeps itself, on a web form, in a database or of the machine, passes where the ledger knows that host. No gate opens. A list that holds one is refused with the filter that takes its lines out, and a list or a program whose accounts nothing tells is refused while any account is reserved. A form that gives a password and names no account passes. A refusal names twenty accounts at most and no password of a list. That no command changes one is for the [act guard](#the-act-guard).
 
 The harness's own logins pass the same count before they are sent: the login check of the provided accounts, the guest login of the file services' scan, and the check for default logins ([Pipelines](#pipelines)). It asks nobody. What a limit or a reservation forbids is left out, and the journal or the run's record says so.
 
 What the count does not see is stated beside C7 in [`../security.md`](../security.md).
 
-*In the code:* `mcp/loginguard.py` (`read`, `decided`, `record`, `reserve`, `places`), `mcp/logins.py` (`read`), `state/access.py` (`realms`, `counted`, `proven`, `reserved`), `state/fold/leases.py` (`_try_admit`), `state/gate_ask.py` (`lockout_pending`), `content/owners/` (`lockout_stop`), ADR-0075.
+*In the code:* `mcp/loginguard.py` (`read`, `decided`, `record`, `reserve`, `places`), `mcp/logins.py` (`read`), `state/access.py` (`realms`, `counted`, `proven`, `reserved`, `unplaced`), `state/fold/leases.py` (`_try_admit`), `state/gate_ask.py` (`lockout_pending`), `content/owners/` (`lockout_stop`), ADR-0075.
 
 ## Fixtures and removals
 

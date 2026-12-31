@@ -640,10 +640,10 @@ class Roe(StrictModel):
     reserved_accounts: list[str] = Field(
         default_factory=list, json_schema_extra={"label": "Accounts nobody touches"},
         description="the accounts the client keeps to himself, each as he names it: a name, name@realm or REALM\\name, the realm a "
-                    "domain, a host or an address. A name alone, or with a realm that the run has not met, stands for every account "
-                    "called so. No command and no scan logs in as one, and no command that names one changes or "
-                    "deletes it, in every mode, whoever approves and whatever was approved before. Reading its hash and cracking it "
-                    "offline are neither")
+                    "domain, a host or an address. A name alone stands for every account called so, and with a realm that the run has "
+                    "not met for each but those that a host the run knows keeps itself. No command and no scan logs in as one, and no "
+                    "command that names one changes or deletes it, in every mode, whoever approves and whatever was approved before. "
+                    "Reading its hash and cracking it offline are neither")
     ineligible: list[str] = Field(
         default_factory=list, json_schema_extra={**PER_FINDING, "label": "Findings the programme does not pay for"},
         description="finding classes listed in the index appendix with their reason, with no report of their own")

@@ -9,17 +9,19 @@ variants:
       - {kind: text, part: subject, matches: {re: "\\[?([^\\]@]+)(?:[\\]@].*)?", dotall: true}}
       - {kind: text, repeat: true}
 classes:
+  # a login of the server's
+  - own-accounts
   # an object and its name; what lasts no longer than the client's session changes nothing
   - {class: changer, when: {opens: {re: "(?:or replace )?(?!(?:an?|global|it|local|me|my|or|our|session|temp|temporary|that|the|this|your) )\\S+ .+", ignorecase: true}}}
 examples:
   - line: "nxc mssql 10.0.0.5 -u sa -p x -q 'ALTER LOGIN sa ENABLE'"
     contacts: ["10.0.0.5"]
     acts: {changer: [target]}
-    subjects: [sa]
+    subjects: [".\\sa"]
   - line: "sqlcmd -S db01 -Q 'ALTER LOGIN [corp\\bob] DISABLE'; mysql -h db01 -e \"ALTER USER IF EXISTS 'bob'@'%' ACCOUNT LOCK\"; psql -h db01 -c 'alter table bob add x int'"
     contacts: [db01]
     acts: {changer: [target]}
-    subjects: [corpbob, "corp\\bob", bob]
+    subjects: [".\\corpbob", "corp\\bob", ".\\bob"]
   - line: "psql -h db01 -c 'create or replace function f() returns int as $$ select 1 $$ language sql'"
     contacts: [db01]
     acts: {changer: [target]}

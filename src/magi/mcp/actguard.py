@@ -6,7 +6,7 @@ counts as at a target. What is the run's own (`_own`) is held to nothing.
 - An act of a kind of step that the engagement refuses is refused, whoever owns the target and whatever was approved, and no
   gate opens. A deletion or a change passes where fixtures registered on the row spell all that it names.
 - An act on an account that the client reserves is refused so too, by the names the command shows (`acts.Act.on`), read as those
-  of a login are (`access.reserved`).
+  of a login are (`access.reserved`): with no realm it is a host's own only where the row says that the tool acts on those.
 - Any other act waits where the target's owner asks it (`OwnerProfile.asks`). One that destroys, stops or floods waits for the
   operator each time, and no approval of another step stands for his. A change or the deletion of one object needs an approval that
   the row's stage asked, or that of the build whose files show it (`fixtures.approved`), where the policy does not approve its kind
@@ -101,7 +101,7 @@ def _reserved(ctx, kept: Sequence[str], a: Act) -> str | None:
         there = {name for to in a.to or (ctx.scope_item,) if to for r in AC.realms(st, mp, to, None, policy=False) for name in r.names}
         for realm, name in map(who, a.on):
             typed, of = (name, there) if realm in ("", ".") else (f"{realm}\\{name}", ())
-            if (held := AC.reserved(st, mp, kept, typed, of)) is not None:
+            if (held := AC.reserved(st, mp, kept, typed, of, lost=AC.unplaced(st, mp, realm, a.to, own=False))) is not None:
                 return held
         return None
     return ctx.store.read(entry) if kept and a.on else None

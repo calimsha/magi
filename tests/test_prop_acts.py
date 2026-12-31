@@ -610,7 +610,7 @@ def test_g1_a_session_that_opens_no_such_gate_is_told_to_hand_the_step_back(make
 
 
 FAR = "10.0.0.6"               # a host of no domain, called WS01
-RESERVED = ["admin@meridian.lab", "WS01\\Administrator", "svc_backup"]
+RESERVED = ["admin@meridian.lab", "WS01\\Administrator", "svc_backup", "deploy@prod.example.com"]      # the ledger knows no prod.example.com
 # Acts on one of them, as the tools of a directory, of a machine and of a database name it.
 ON_RESERVED = (
     f"bloodyAD --host {SI} -d meridian.lab -u j.doe -p P4ss set password Admin N3w",
@@ -623,13 +623,18 @@ ON_RESERVED = (
     f"ldapdelete -x -H ldap://{SI} -D cn=j.doe -w P4ss cn=admin,ou=staff,dc=meridian,dc=lab",
     f"ssh root@{FAR} 'usermod -L svc_backup'", f"ssh root@{FAR} 'echo; passwd -d administrator'", f"ssh root@{FAR} 'userdel -r svc_backup'",
     f"ssh root@{FAR} 'rm -rf /srv/app; gpasswd -a svc_backup docker'", f"psql -h {FAR} -U postgres -c 'DROP ROLE svc_backup'",
-    f"mysql -h {FAR} -u app -e \"ALTER USER 'svc_backup'@'%' ACCOUNT LOCK\"")
+    f"mysql -h {FAR} -u app -e \"ALTER USER 'svc_backup'@'%' ACCOUNT LOCK\"",
+    # by an entry's name where the ledger does not know its realm: a directory's account, one of a realm that nothing tells or that the
+    # ledger does not know, one of a machine that it does not know
+    f"bloodyAD --host {SI} -d meridian.lab -u j.doe -p P4ss set password deploy N3w", f"nxc smb {FAR} -u j.doe -p P4ss -x 'net user deploy /active:no'",
+    f"sqlcmd -S {FAR} -U sa -P x -Q 'ALTER LOGIN [ACME\\deploy] DISABLE'", "ssh root@10.0.0.7 'usermod -L deploy'")
 
 
 def _reserving(make: Callable[..., GateRig], owner: str, mode: str) -> GateRig:
     """A rig over SI, of the domain meridian.lab, and FAR, whose client reserves `RESERVED`."""
     rig = make(owner, mode, hosts=(SI, FAR), reserved_accounts=RESERVED)
-    operator(rig.d, "scope rule", action="allow", host="meridian.lab")
+    for host in ("meridian.lab", "10.0.0.7"):
+        operator(rig.d, "scope rule", action="allow", host=host)
     rig.store.apply({"kind": "directory.upsert", "domain": "meridian.lab", "netbios": "MERIDIAN", "hosts": [SI]})
     rig.store.apply({"kind": "map.upsert_host", "host": FAR, "hostnames": ["ws01"]})
     return rig
@@ -658,12 +663,14 @@ def test_c7_no_command_that_names_a_reserved_account_changes_it_whatever_was_app
 
 @pytest.mark.security
 def test_c7_an_act_on_another_account_and_what_only_reads_a_reserved_one_go_on(make):
-    """C7: another realm's account of the same name is another account, and what exec does in the pod is no act at a target."""
+    """C7: another realm's account of the same name is another account, one that a known host keeps itself too where the ledger does not
+    know the realm that is reserved, and what exec does in the pod is no act at a target."""
     rig = _reserving(make, "lab", "ctf")
     call = rig.tools()
     for line in (f"ssh root@{FAR} 'usermod -L admin'", f"nxc smb {SI} -u j.doe -p P4ss --local-auth -x 'net user administrator /active:no'",
                  f"bloodyAD --host {SI} -d meridian.lab -u j.doe -p P4ss set password j.doe N3w",
                  f"bloodyAD --host {SI} -d meridian.lab -u j.doe -p P4ss get object svc_backup", f"net rpc user info svc_backup -U 'j.doe%P4ss' -S {SI}",
                  f"nxc smb {SI} -u j.doe -p P4ss -x 'net user svc_backup /domain'", f"ssh root@{FAR} 'passwd -S svc_backup; id svc_backup'",
+                 f"ssh root@{FAR} 'usermod -L deploy; userdel deploy'", f"psql -h {FAR} -U postgres -c 'DROP ROLE deploy'",
                  "useradd svc_backup"):
         assert rig.runs(call, line), line

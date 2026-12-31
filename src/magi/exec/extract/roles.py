@@ -234,10 +234,10 @@ def credentials(line: Line) -> tuple[set[Span], set[str]]:
 
 def subjects(name: str, args: Sequence[str], written: Sequence[Token], env: Callable[[], Env] | None = None) -> tuple[str, ...]:
     """The accounts that command `name` acts on by its row (`Slot.part`): as its `args`, which the text spells `written`, name
-    them, behind the realm the command gives. The `\\` of a name counts too where a shell takes it out: a Windows line and a
-    statement keep it."""
+    them, behind the realm the command gives, `.` where they are the host's own. The `\\` of a name counts too where a shell takes it
+    out: a Windows line and a statement keep it."""
     held = [(a.slot, a.value, written[a.words[-1]].text) for a in slots(name, args) if a.slot is not None and a.value]
-    realm, out = next((v for s, v, _ in held if s.part == "realm"), ""), list[str]()
+    realm, out = "." if classed(name, args, "own-accounts", env) else next((v for s, v, _ in held if s.part == "realm"), ""), list[str]()
     for s, v, raw in (x for x in held if x[0].part == "subject"):
         read = (word_values(v, env()) if env is not None and "$" in v else None) or (v,)
         for text in (*read, *([re.sub("[\"']", "", raw)] if "\\" in raw else ())):

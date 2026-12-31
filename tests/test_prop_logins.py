@@ -427,8 +427,9 @@ FORMS = [  # a login as one of them, by the session of a host
     (FAR, f"mysql -h {FAR} -u svc_backup -px -e 'select 1'"), (SI, f"nxc smb {SI} -u svc_backup -d MERIDIAN -H 31d6cfe0d16ae931b73c59d7e0c089c0"),
     (FAR, f"ssh -i loot/k svc_backup@{FAR}"), (FAR, f"python3 -c \"import paramiko as p; c = p.SSHClient(); c.connect('{FAR}', username='svc_backup', password='x')\""),
     (FAR, f"hydra -l svc_backup -P pw.txt ssh://{FAR}"), (FAR, f"wpscan --url http://{FAR}/ -U editor,svc_backup -P pw.txt"),
-    # by an entry's name alone, and by a typed realm, where the ledger does not know the realm
-    (FAR, f"nxc smb {FAR} -u deploy -p x"), (SI, f"nxc smb {SI} -u deploy -d MERIDIAN -p x"), (FAR, f"mysql -h {FAR} -u deploy -px -e 'select 1'"),
+    # by an entry's name where the ledger does not know its realm, unless a host that it knows keeps the account itself; by a typed realm
+    (FAR, f"nxc smb {FAR} -u deploy -p x"), (SI, f"nxc smb {SI} -u deploy -d MERIDIAN -p x"), (FAR, "mysql -h 10.0.0.7 -u deploy -px -e 'select 1'"),
+    (SI, "nxc smb 10.0.0.0/24 -u deploy -p x --local-auth"), (FAR, f"curl -s http://{FAR}/login -d 'username=deploy@acme.example&password=x'"),
     (SI, f"nxc smb {SI} -u admin -d ACME -p x"), (SI, f"nxc smb {FAR} -u admin -d ACME -p x"),
     (SI, f"curl -s http://{SI}/login -d 'username=ACME\\admin&password=x'"),
     (SI, f"curl -s http://{SI}/login --json '{{\"username\": \"MERIDIAN\\\\admin\", \"password\": \"x\"}}'"),
@@ -456,11 +457,14 @@ def test_c7_an_account_reserved_while_the_run_goes_is_left_alone_from_then_on(ri
 
 
 def test_c7_only_the_reserved_account_is_left_alone_and_what_is_no_login_goes_on(rigged):
-    """C7: another realm's account of the same name, and reading a reserved account's hash or listing it, pass. So does a form
+    """C7: another realm's account of the same name, and reading a reserved account's hash or listing it, pass. So does one that a known
+    host keeps itself, of a web form, a database or the machine, where the ledger does not know the realm that is reserved, and a form
     that gives a password and names no account (KL-37)."""
     rig = rigged(reserved_accounts=RESERVED, type_="lab")
     for on, line in ((FAR, f"mysql -h {FAR} -u admin -px -e 'select 1'"), (SI, f"nxc smb {SI} -u administrator -p x --local-auth"),
                      (SI, f"curl -s http://{SI}/login -d 'username=admin&password=x'"), (SI, f"nxc smb {SI} -u j.doe -p x --users"),
+                     (FAR, f"curl -s {LOGIN} -d 'username=deploy&password=x'"), (FAR, f"mysql -h {FAR} -u deploy -px -e 'select 1'"),
+                     (FAR, f"nxc smb {FAR} -u deploy -p x --local-auth"), (FAR, f"nxc smb {FAR} -u 'WS01\\deploy' -p x"),
                      (SI, "grep -i svc_backup hashes.txt"), (SI, "hashcat --show -m 1000 svc_backup.hash"),
                      (FAR, f"curl -s {LOGIN} -d 'username=svc_backup'"), (FAR, f"curl -s {LOGIN} -d 'password=x'")):
         assert rig.goes(line, on), line
