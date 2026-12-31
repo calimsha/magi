@@ -1,4 +1,4 @@
-names: [addgroup, adduser, chpasswd, delgroup, deluser, gpasswd, groupadd, groupdel, groupmod, newusers, useradd, userdel, usermod]
+names: [addgroup, adduser, chpasswd, gpasswd, groupadd, groupmod, newusers, useradd, usermod]
 classes:
   - {class: changer, when: {none: ["-D", "--defaults", "--help"]}}
 examples:

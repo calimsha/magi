@@ -61,13 +61,13 @@ def read(ctx, text: CallText) -> Reading | None:
 
 def _registered(ctx, a: Act) -> bool:
     """Whether act `a` removes what the session's row registered: a deletion or a change whose fixtures spell all that it
-    names."""
+    names. A deletion names the objects that its row places; any other act is spelled whole."""
     if a.kind not in ("deleter", "changer"):
         return False
     named = [a.said]
-    if a.kind == "deleter" and ":" not in a.tool:                    # a statement is spelled whole, as a change is
+    if a.kind == "deleter" and ":" not in a.tool:                    # no statement
         _kind, own, others = objects([w.text for w in walk(a.said).itself.commands[0].words])
-        named = [unquote(w) for w in (*own, *(w for w in others if not w.startswith("-") or "=" in w))]
+        named = [unquote(w) for w in (*own, *(w for w in others if not w.startswith("-") or "=" in w))] if own else named
     return FX.removes(ctx.store.state, ctx.scope_item or ctx.worker_id, named)
 
 

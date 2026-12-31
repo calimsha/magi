@@ -53,6 +53,8 @@ LINES: dict[str, tuple[tuple[str, str | None] | None, str | None]] = {
     f"ssh root@{SI} 'rm /var/www/html/index.php'": (None, "destructive"),
     f"{SQL}'DELETE FROM users WHERE id=4'": (None, "destructive"),
     f"curl -X DELETE https://{SI}/api/users/4": (None, "destructive"),
+    f"ldapdelete -x -H ldap://{SI} -D cn=admin -w P4ss uid=a,ou=people,dc=shop": (None, "destructive"),
+    f"redis-cli -h {SI} DEL sess:1": (None, "destructive"),
     f"ssh root@{SI} 'reboot'": (STOP, "state-change"),
     f"ssh root@{SI} 'shutdown -h now'": (STOP, "state-change"),
     f"ssh root@{SI} 'systemctl stop nginx'": (STOP, "state-change"),

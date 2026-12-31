@@ -47,7 +47,8 @@ classes:
   - {class: stopper, when: {none: *shows, first: {re: drain}}}
   - {class: stopper, when: {none: *shows, first: {re: rollout}, valued: {"": {re: restart}}}}
   - {class: stopper, when: {none: *shows, first: {re: scale}, valued: {"--replicas": {re: "0"}}}}
-  - {class: changer, when: {none: *shows, first: {re: "annotate|apply|autoscale|cordon|create|delete|edit|expose|label|patch|replace|run|scale|set|taint|uncordon"}}}
+  - {class: deleter, when: {none: *shows, first: {re: delete}}}
+  - {class: changer, when: {none: *shows, first: {re: "annotate|apply|autoscale|cordon|create|edit|expose|label|patch|replace|run|scale|set|taint|uncordon"}}}
 operands:
   - {kind: text, repeat: true}
 examples:
@@ -63,9 +64,9 @@ examples:
   - line: "kubectl -n shop delete pvc data"
     contacts: []
     acts: {destroyer: [remote]}
-  - line: "kubectl -s api01:6443 delete pod web-0; kubectl scale deploy web --replicas 0"
+  - line: "kubectl -s api01:6443 delete pod web-0; kubectl scale deploy web --replicas 0; kubectl label pod web-0 a=b"
     contacts: [api01]
-    acts: {changer: [remote], stopper: [remote]}
+    acts: {deleter: [remote], stopper: [remote], changer: [remote]}
   - line: "kubectl delete ns shop --dry-run=none"
     acts: {destroyer: [remote]}
   - line: "kubectl delete ns shop --dry-run; kubectl delete ns shop --dry-run=client; kubectl --dry-run=server drain n1; kubectl run box --image alpine --dry-run=true"

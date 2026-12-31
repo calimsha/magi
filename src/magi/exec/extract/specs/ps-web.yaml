@@ -33,7 +33,8 @@ options:
 operands:
   - {kind: url, forms: [bare]}
 classes:
-  - {class: changer, when: {valued: {"-method": &writes {re: "DELETE|PATCH|PUT", ignorecase: true}, "-custommethod": *writes}}}
+  - {class: deleter, when: {valued: {"-method": &deletes {re: DELETE, ignorecase: true}, "-custommethod": *deletes}}}
+  - {class: changer, when: {valued: {"-method": &writes {re: "PATCH|PUT", ignorecase: true}, "-custommethod": *writes}}}
   - {class: changer, when: {given: ["-infile"]}}
 examples:
   - line: "Invoke-WebRequest -Uri http://192.0.2.10/x -Body evil.io -UserAgent evil.io -OutFile evil.io"
@@ -53,4 +54,7 @@ examples:
     acts: {changer: [target]}
   - line: "irm -Uri http://192.0.2.10/api/users/4 -Method Delete"
     contacts: ["192.0.2.10"]
-    acts: {changer: [target]}
+    acts: {deleter: [target]}
+  - line: "iwr -Uri http://192.0.2.10/api/users/4 -CustomMethod DELETE"
+    contacts: ["192.0.2.10"]
+    acts: {deleter: [target]}

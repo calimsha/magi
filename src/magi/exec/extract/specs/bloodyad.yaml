@@ -24,7 +24,8 @@ options:
 operands:
   - {kind: text, repeat: true}
 classes:
-  - {class: changer, when: {first: {re: "add|remove|set"}}}
+  - {class: deleter, when: {first: {re: remove}}}
+  - {class: changer, when: {first: {re: "add|set"}}}
 examples:
   - line: "bloodyAD --host dc01 --dc-ip 192.0.2.10 -u evil.io --username evil.io -p evil.io --password evil.io get search --filter evil.io --attr evil.io"
     contacts: [dc01, "192.0.2.10"]
@@ -34,6 +35,6 @@ examples:
   - line: "bloodyAD -H dc01 -i 192.0.2.10 --dns 192.0.2.11 get writable"
     contacts: [dc01, "192.0.2.10", "192.0.2.11"]
     acts: {}
-  - line: "bloodyad -H dc01 set object u0 extensionAttribute1 -v 1.5 2.5"
+  - line: "bloodyad -H dc01 set object u0 extensionAttribute1 -v 1.5 2.5; bloodyad -H dc01 remove object u0"
     contacts: [dc01]
-    acts: {changer: [target]}
+    acts: {changer: [target], deleter: [target]}

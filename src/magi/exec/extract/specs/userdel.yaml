@@ -1,0 +1,7 @@
+names: [delgroup, deluser, groupdel, userdel]
+classes:
+  - {class: deleter, when: {none: ["--help"]}}
+examples:
+  - line: "ssh root@10.0.0.5 'userdel -r evil'"
+    contacts: ["10.0.0.5"]
+    acts: {deleter: [remote]}
