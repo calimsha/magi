@@ -147,7 +147,8 @@ The answer is recorded at once, and the coordinator applies it on its next pass.
 handler is told the decision with the note, and goes on with what it may do.
 
 The other gates work the same way: a change on the target, a password it found, a loud scan. An answer covers what the card
-lists and nothing more. [Operating MAGI](operating.md#answering-a-gate) names those that always wait for the operator.
+lists and nothing more, with one exception: on the target of a client or a bug bounty program, a yes to a change covers the
+handler's other changes there until its stage ends. [Operating MAGI](operating.md#answering-a-gate) names those that always wait for the operator.
 
 ## A finding is recorded and reviewed
 
