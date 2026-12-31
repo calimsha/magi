@@ -74,7 +74,8 @@
 - id: as-account
   title: The inputs asked again as this account
   phase: foothold
-  per: credential
+  per: account
+  at: service
   when: {web: true}
   closes: {fact: as-account, shape: names}
   do: Log in as this account, start `app-inputs-as`, then `app-access` and `app-react-as`; answer each place `access.tsv` makes a lead, read by who should not or one account's change, else the empty list.

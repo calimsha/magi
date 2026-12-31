@@ -27,6 +27,7 @@ from fixtures.engyaml import amend_engagement
 from fixtures.ledger_seed import (
     REPO,
     as_worker,
+    came_of,
     cut,
     deadend,
     finding_event,
@@ -73,7 +74,8 @@ def test_a_turn_that_reads_a_new_access_lists_the_dead_ends_that_wait_for_a_cond
     st.apply({"kind": "deadend.lift", "id": "DE-2", "lifted_by": "the key is in the pod"}, actor="operator")
     rt = ScriptedRt()
     _turn(rt, d, st)
-    st.apply({"kind": "cred.set", "cred": "ref:deploy", "type": "token", "found_on": OTHER, "valid_on": [OTHER]})
+    st.apply({"kind": "cred.set", "cred": "ref:deploy", "type": "token", "found_on": OTHER})
+    st.apply(came_of("ref:deploy", OTHER))
     st.apply({"kind": "gate.open", "scope_item": SI, "gate_kind": "state-change", "next_step": "write marker"})
     _turn(rt, d, st)
     before, after = (text.partition("DEAD ENDS THAT WAIT FOR A CONDITION")[2].partition("\n## ")[0] for text in rt.texts)

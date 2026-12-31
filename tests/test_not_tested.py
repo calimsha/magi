@@ -215,12 +215,16 @@ def test_the_accounts_the_host_was_worked_as_are_named(tmp_path):
     assert len([x for x in _debrief(s) if x.startswith(worked) and "alice" not in x]) == 1
     provided(s, "alice")
     ref = "evidence/provided/alice.password"
-    _step(s, "valid-on", phase="post-exploitation", subject={"per": "credential", "key": ref, "label": ref})
+    _step(s, "reuse-tried", phase="post-exploitation", subject={"per": "account", "key": ref, "label": "alice"})
     assert [x for x in _debrief(s) if x.startswith(worked)] == [f"{worked}alice [{ref}]"]
     kept = "loot/web01-Qx7Zp2Lm9Vt4Kd8s"                       # a file's name that reads as a secret: its step holds a digest
     s.apply({"kind": "cred.set", "cred": kept, "type": "token", "username": "bob", "found_on": HOST})
-    _step(s, "reach", phase="post-exploitation", subject={"per": "credential", "key": FC.subject_key(kept, kept), "label": "credential withheld"})
-    assert [x for x in _debrief(s) if x.startswith(worked)] == [f"{worked}alice [{ref}]; bob [credential withheld]"]
+    _step(s, "reach", phase="post-exploitation", subject={"per": "account", "key": f"corp.test/{FC.subject_key(kept, kept)}", "label": "corp.test\\bob, corp.test\\cy"})
+    token = "loot/api.key"                                     # a key that names no account is told so, never by its file
+    s.apply({"kind": "cred.set", "cred": token, "type": "api-key", "found_on": HOST})
+    _step(s, "own", phase="post-exploitation", subject={"per": "account", "key": token, "label": token})
+    assert [x for x in _debrief(s) if x.startswith(worked)] == [
+        f"{worked}alice [{ref}]; corp.test\\bob, corp.test\\cy [{kept}]; an account with no name recorded [{token}]"]
 
 
 def test_a_route_that_waits_for_a_condition_is_parked_with_the_ways_to_it_whichever_row_holds_it(tmp_path):
@@ -511,7 +515,7 @@ def test_the_clients_section_holds_what_the_ledgers_does_and_no_name_of_the_ledg
     provided(s, "alice")
     ref = "evidence/provided/alice.password"
     helper_session(s, "scout", HOST)
-    _step(s, "as-account", phase="foothold", subject={"per": "credential", "key": ref, "label": ref})
+    _step(s, "as-account", phase="foothold", subject={"per": "account", "key": ref, "label": "alice"})
     _sweep(s, "blocked")
     _answer(s, _step(s, "vhosts", subject=WEB), ["admin.acme.example"])
     fid = _lead(s, "the login form takes a quote into its query", "/login?user")

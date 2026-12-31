@@ -146,6 +146,16 @@ def controlled(st: Mapping, names: Collection[str], hosts: Collection[Mapping]) 
     return D.domains_of(st, names, hosts) if any(map(_serves_directory, hosts)) else []
 
 
+def controllers(st: Mapping, mp: Mapping, rows: RW.Names) -> dict[str, list[str]]:
+    """Each row of `rows` that is a controller, with the domains it is one of (`controlled`)."""
+    out: dict[str, list[str]] = {}
+    for si in {si for h in SC.showing(mp, _KERBEROS, "ldap-") for si in rows.owners_of(h)}:
+        hosts = RW.hosts_of(mp, si)
+        if domains := controlled(st, RW.names_with(si, hosts), SC.hosts(mp, hosts)):
+            out[si] = domains
+    return out
+
+
 def _lang_ref(value: str) -> str | None:
     """The language reference that a stack fact names, by its whole value, else by its first word that is a language."""
     v = value.strip().lower()

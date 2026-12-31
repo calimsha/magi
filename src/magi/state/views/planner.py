@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import json
 from collections import Counter
-from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Literal, get_args
@@ -163,29 +163,21 @@ def _hop_lines(st: dict, names: dict[str, str], accounts: dict[str, str]) -> lis
     return out
 
 
-def _account_entry(name: str, creds: list[str], hops: list[int], caps: list[str]) -> str:
-    """One account on a host, with the rights its logins showed or a hop states, and what ties it to the host."""
-    via = [f"credential {c}" for c in creds]
-    if hops:
-        via.append(("hops " if len(hops) > 1 else "hop ") + ", ".join(map(str, hops)))
-    order = ("admin", "runs", "opened", *N.CAPABILITY_ORDER)
-    did = ", ".join(sorted(caps, key=order.index)) or N.NOT_RECORDED
-    return f"{name or 'account not recorded'} — {did} ({', '.join(via) or 'achieved attempt'})"
+def _right_entry(r: AC.Right) -> str:
+    """One right on a host: the account, the service it stands at where that is not the host, how strongly, and by what."""
+    who = AC.account_label(r._asdict()) if r.account else "account not recorded"
+    at = f" at {AC.service_label(r.service)}" if r.place == AC.SERVICE else ""
+    via = ", ".join(f"credential {shown_cred({'cred': c})[0]}" for c in r.creds) or "no recorded credential"
+    return f"{who}{at} — {AC.strength_text(r)} ({via})"
 
 
-def _host_access_line(host: str, accts: dict[str, tuple[list[str], list[int], list[str]]]) -> str:
-    """The accounts associated with a host, those with no name recorded last."""
-    ordered = sorted(accts.items(), key=lambda kv: (kv[0] == "", kv[0].lower()))
-    return f"  {host}: " + "; ".join(_account_entry(name, *assoc) for name, assoc in ordered)
-
-
-def _access_lines(st: dict, mp: Mapping, names: dict[str, str], accounts: dict[str, str]) -> list[str]:
-    held = AC.associations(st, mp, names, accounts)
-    hosts = list(dict.fromkeys(names.values()))
-    quiet = [h for h in hosts if not held.get(h)]
-    out = [("-- accounts per host (what the answers to its logins showed of each: admin, runs, opened; what a hop records it could "
-            "do: runs commands, writes files, reads files) --"),
-           *[_host_access_line(h, held[h]) for h in hosts if held.get(h)],
+def _access_lines(rights: Iterable[AC.Right], names: dict[str, str]) -> list[str]:
+    held: dict[str, list[str]] = {h: [] for h in names.values()}
+    for r in rights:
+        held.setdefault(names.get(r.host, r.host), []).append(_right_entry(r))
+    quiet = [h for h, entries in held.items() if not entries]
+    out = ["-- accounts per host (the right each holds there: admin, runs, opened) --",
+           *[f"  {h}: {'; '.join(entries)}" for h, entries in held.items() if entries],
            *([f"  no account recorded: {some(quiet)}"] if quiet else [])]
     return out if len(out) > 1 else out + ["  none"]
 
@@ -446,8 +438,8 @@ def _revisit_candidate_lines(st: dict) -> list[str]:
 
 def _credential_revisit_lines(st: dict) -> list[str]:
     """The reopened rows, each with what reopened it: the keys of its grants not yet consumed."""
-    return ["-- reopened by a credential, a met dead end, a CVE proved elsewhere or a new port, product, domain or "
-            + "domain account (state=revisit) --",
+    return ["-- reopened by a new account, a met dead end, a CVE proved elsewhere or a new port, product or domain "
+            + "(state=revisit) --",
             "  " + (", ".join(f"{r['scope_item']}(<-{','.join(g['cred'] for g in live_grants(r))})"
                              for r in st["coverage"] if LC.state(r) == LC.REVISIT) or "none")]
 
@@ -466,9 +458,9 @@ def chain(st: dict, mp: Mapping, *, planner: bool = False, inventory: Digest | N
     names = shown_hosts(st, mp) if planner else {}
     accounts = _accounts(st) if planner else {}
     ways = AC.tried(st, mp)
-    rights = AC.by_cred(ways)
+    held, rights = AC.rights(ways), AC.by_cred(ways)
     return on_lines([
-        *([*_access_lines(st, mp, names, accounts), *_reach_lines(st, mp),
+        *([*_access_lines(held, names), *_reach_lines(st, mp),
            *_environment_lines(st, mp), *_directory_lines(st, names), *_inventory_lines(st, inventory),
            *_reading_lines(inventory)]
           if planner else []),
@@ -483,7 +475,7 @@ def chain(st: dict, mp: Mapping, *, planner: bool = False, inventory: Digest | N
         *_hop_section(st, planner, names, accounts),
         *(_finding_lines(st, names) if planner else []),
         "-- ranked next --",
-        *fmt_next(st, mp, AC.rights(ways), places, SG.closed_words if planner else SG.words, now=now).split("\n"),
+        *fmt_next(st, mp, held, places, SG.closed_words if planner else SG.words, now=now).split("\n"),
     ])
 
 

@@ -4,6 +4,7 @@
   title: Who the AWS credential is
   phase: post-exploitation
   per: row
+  right: logs-in
   when: {facet: cloud-methodology/cloud-identity is aws}
   closes: {fact: aws-caller, shape: text}
   do: Ask the `scope` gate for `amazonaws.com` by name before any call, then ask AWS who the credential is and answer the principal and its account; hand back an account the scope does not name.
@@ -12,6 +13,7 @@
   title: What the AWS principal may do
   phase: post-exploitation
   per: row
+  right: logs-in
   when: {facet: cloud-methodology/cloud-identity is aws}
   closes: {fact: aws-permissions, shape: names}
   do: With read calls only, list into the file all the principal may do, and answer the permissions that create, attach or assume a more privileged identity, or the empty list.
@@ -21,6 +23,7 @@
   title: The AWS resources the principal can read
   phase: post-exploitation
   per: row
+  right: logs-in
   when: {facet: cloud-methodology/cloud-identity is aws}
   closes: {fact: aws-services, shape: names}
   do: List the AWS services the principal can read and each one's resources by name into the file, reading no content and writing nothing, and answer the services that hold a resource.

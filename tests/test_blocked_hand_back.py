@@ -18,7 +18,7 @@ from fixtures.coordinator import (
     run_to_end,
 )
 from fixtures.engyaml import amend_engagement, new_engagement
-from fixtures.ledger_seed import attempt_event, on_a_line, rows_of
+from fixtures.ledger_seed import attempt_event, on_a_line, rows_of, session_says
 from fixtures.worker import context_of, text_caller
 
 from magi.engagement.render import Selection, render
@@ -100,15 +100,14 @@ def test_a_row_whose_access_is_missing_goes_on_with_its_other_open_facet_before_
     """The other facet is the step a credential opens, met in the session that lacked the access."""
     d = amend_engagement(new_engagement(tmp_path / "e", "e", "red-team/lab", "supervised"),
                          scope={"in": [{"kind": "host", "value": SI}]})
-    credential = {"kind": "cred.set", "cred": "evidence/noah.pw", "type": "password", "found_on": SI, "username": "noah",
-                  "valid_on": [SI]}
+    credential = {"kind": "cred.set", "cred": "evidence/noah.pw", "type": "password", "found_on": SI, "username": "noah"}
     waits = {"kind": "deadend.add", "target": SI, **_asleep(*ACCESSES["cloud role"])[1]}
 
     def works_the_step(_call: dict) -> dict:
         steps = [f["id"] for f in rows_of(d)[SI]["facets"]]
         return handback("it opens nothing", emit=[{"kind": "facet.answer", "scope_item": SI, "facet": x, "value": [],
                                                    "evidence": "evidence/reach.txt"} for x in steps])
-    script, calls = handler_script(handback("no way on", emit=[credential, waits]), works_the_step, CLEAN)
+    script, calls = handler_script(handback("no way on", emit=[credential, session_says("opened", SI, cred=credential["cred"]), waits]), works_the_step, CLEAN)
     assert run_to_end(d, FakeRuntime(script), wait_for_operator=False) == "done"
     assert len(calls) == 2 and "What the credential opens" in calls[1]["objective"]
     assert rows_of(d)[SI]["state"] == "covered"

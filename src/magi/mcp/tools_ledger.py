@@ -17,7 +17,7 @@ from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from functools import partial
 from types import NoneType, UnionType
-from typing import Annotated, Any, Union, get_args, get_origin
+from typing import Annotated, Any, Literal, Union, get_args, get_origin
 
 from pydantic import BaseModel, ConfigDict, Field, create_model
 from pydantic_core import to_jsonable_python
@@ -33,6 +33,7 @@ from magi.pods import provisioning as PV
 from magi.pods import requirements as RQ
 from magi.skills import topics
 from magi.skills.service import Open
+from magi.state import accounts
 from magi.state import attempts as AT
 from magi.state import capability as CP
 from magi.state import chain_links as CL
@@ -182,6 +183,32 @@ class Record:
         return {"kind": model.model_fields["kind"].default, **given}
 
 
+class Outcome(BaseModel):
+    """What came of the logins of one credential or account."""
+    kind: Literal["login.seen"] = "login.seen"
+    answers: dict[M.WordAnswer, list[str]] = Field(min_length=1, description=(
+        "answer -> hosts: `admin` administers the place, `runs` ran a command on the host, `opened` logged in, `refused` is not "
+        "or no longer accepted, `unseen` is not clear or never got there (it also takes the range a command named)"))
+    place: M.LoginPlace = Field(description=(
+        "what the right stands on: `host`, the system itself, or `service`, the application, API or store behind `service` alone"))
+    service: str = Field(default="", description="what the login went over: `443/tcp`, `ssh`")
+    cred: str = Field(default="", description="the credential used; left out for an account got without one, as by a shell")
+    accounts: list[str] = Field(default=[], description=(
+        "who got in, `REALM\\name` or the host's own `name`: with no `cred`, or where it is not the account `cred` is recorded for"))
+    finding: str | None = Field(default=None, description="the F-id that documents how the right was gained")
+
+    def events(self) -> list[dict[str, Any]]:
+        """A `login.seen` for each realm the accounts name; the store refuses what no record holds."""
+        by_realm: dict[str, list[str]] = {} if self.accounts else {"": []}
+        for text in self.accounts:
+            if (who := accounts.named(text)) is None:
+                raise ToolRefused(f"{text!r} is no one account: write `REALM\\name`, `name@realm` or `name`")
+            by_realm.setdefault(who.realm or "", []).append(who.name)
+        return [{"kind": self.kind, "basis": "word", "cred": self.cred, "service": self.service, "place": self.place, "realm": realm,
+                 "answers": {answer: dict.fromkeys(hosts, names) for answer, hosts in self.answers.items()},
+                 **({"finding": self.finding} if self.finding else {})} for realm, names in by_realm.items()]
+
+
 RECORDS: tuple[Record, ...] = (
     Record("record_map", (M.MapUpsertHost, M.MapUpsertComponent), keys=("host", "component"),
            omit=frozenset({"drop_hostnames", "run", "guessed"}), lists=("hosts", "components"), many=M.MAP_ENTRIES_MAX, doc=(
@@ -204,10 +231,10 @@ RECORDS: tuple[Record, ...] = (
         "(`scope.login_only`); a `read` of a host that is not of the part your assignment lists; a class other than "
         "`unknown` when the entry holds no `evidence` and you give none.")),
     Record("record_cred", (M.CredSet, M.AccountSet), keys=(None, "common"),
-           omit=frozenset({"status", "account", "sharing", "owner", "session_of", "ends_turn", "drain",
+           omit=frozenset({"valid_on", "status", "account", "sharing", "owner", "session_of", "ends_turn", "drain",
                            "retires", "drained", "renewed"}), doc=(
-        "Record a credential as a reference (never the value) and where it works or may work; a new one needs type "
-        "and found_on. It starts pending: using a recovered one waits for the cred-use gate (ctf: approved on "
+        "Record a credential as a reference (never the value) and where it may work (`suspected_on`); where it logged in is "
+        "record_outcome's. A new one needs type and found_on. It starts pending: using a recovered one waits for the cred-use gate (ctf: approved on "
         "record). A test account you created is recorded with test_account=true and `fixture`, its fx-N, on its "
         "first record: from the coordinator's next pass it is in use where that fixture's creation was approved and "
         "barred where it was denied, else in use once its `account` gate is approved. A session "
@@ -221,6 +248,11 @@ RECORDS: tuple[Record, ...] = (
         "of its host; another row's is refused. How rows share an account is the operator's (an exclusive one is "
         "asked with gate_request). A `username` in words needs `identity` beside it. Its fields: rules/core.md §7, "
         "Ledger tools.")),
+    Record("record_outcome", (Outcome,), lists=("outcomes",), many=M.OUTCOMES_MAX, doc=(
+        "Say what came of the credentials you used and which accounts you hold, an entry a credential and place with its hosts "
+        "by answer: a web session, a token, a database login, a shell. An answer the harness read from a tool's output needs "
+        "none. `refused` ends the right the credential gave there, so say it only of an answer you saw. Record a new credential "
+        "first. Each entry stands alone: the reply names each refused one by its position, with the reason.")),
     Record("record_finding", (M.FindingAdd,), omit=frozenset({"id", "site", "withdraws"}),
            require=frozenset({"severity", "draft", "root_cause"}), own="scope_item", doc=(
         "Record one finding from its draft, its evidence, its severity and its root cause (rules/core.md §3: the draft "
@@ -239,7 +271,7 @@ RECORDS: tuple[Record, ...] = (
         "no function), and a code block of the draft that quotes the repository opens with a comment holding only "
         "`path:lines` (`// src/app/auth.py:40-52`) and then quotes those lines as the file has them, spacing and blank "
         "lines aside. A fix site or a cited block the repository does not hold is refused, naming it.")),
-    Record("record_attempt", (M.Attempt,), own="scope_item", doc=(
+    Record("record_attempt", (M.Attempt,), omit=frozenset({"access", "account"}), own="scope_item", doc=(
         "Record one try at a success condition (facet) on your target (rules/core.md §7: the outcomes, what counts, "
         "what the note holds). It is recorded whatever the facet's state, and the reply says when it closes nothing, "
         "as on a facet an answer or a ledger record closes. A try that names a CVE, in `cve` or as its facet, is also on "
@@ -421,6 +453,31 @@ def _cred_tool(rec: Record, ctx, st):
         if ev.get("derived_from") and LS.renews(st.state, ctx.scope_item, ev["cred"]):
             evs.append({"kind": M.AccountSet.model_fields["kind"].default, "cred": ev["cred"], "renewed": True})
         return SH.hinted(ctx, [ev], recorded(ctx, st, evs)[0])
+    return _typed(rec, fn)
+
+
+def _outcome_tool(rec: Record, ctx, st):
+    """`record_outcome`: an event a realm of each entry, each admitted on its own."""
+    def fn(**given: list[BaseModel]) -> str:
+        entries, refused, said = given[rec.lists[0]], dict[int, str](), list[str]()
+        events, of = list[dict[str, Any]](), list[int]()
+        for n, e in enumerate(entries, 1):
+            try:
+                found = Outcome.model_validate(e.model_dump(exclude_unset=True)).events()
+            except ToolRefused as why:
+                refused[n] = str(why)
+            else:
+                events += found
+                of += [n] * len(found)
+        for n, got in zip(of, recorded_each(ctx, st, events), strict=True):
+            if isinstance(got, str):
+                said.append(got)
+            else:
+                refused[n] = str(got)
+        lines = [f"entry {n}: refused: {why}" for n, why in sorted(refused.items())]
+        if not said:
+            raise ToolRefused("no entry was recorded\n" + "\n".join(lines))
+        return "\n".join([*lines, *said])
     return _typed(rec, fn)
 
 
@@ -989,6 +1046,8 @@ def record_tools(ctx) -> list[Callable[..., str]]:
             tools.append(_met_tool(rec, ctx, st))
         elif rec.name == "record_cred":
             tools.append(_cred_tool(rec, ctx, st))
+        elif rec.name == "record_outcome":
+            tools.append(_outcome_tool(rec, ctx, st))
         elif rec.name == "record_cleanup":
             tools.append(_cleanup_tool(rec, ctx, st))
         elif rec.name == "record_fixture":

@@ -45,7 +45,7 @@ def _asked(root: Path) -> Path:
                  "closes": {"record": "directory"}, "title": "the directory", "phase": "recon", "do": "enumerate it",
                  "skill": "ad-methodology", "digest": "c" * 8})
         s.apply({"kind": "facet.open", "scope_item": "10.0.0.5", "declared": "ad-methodology/path",
-                 "subject": {"per": "identity", "key": "svc", "label": "svc"}, "closes": {"record": "chain-link"},
+                 "subject": {"per": "account", "key": "svc", "label": "svc"}, "closes": {"record": "chain-link"},
                  "title": "the way to svc", "phase": "recon", "do": "find the path", "skill": "ad-methodology", "digest": "d" * 8})
         s.apply({"kind": "facet.open", "scope_item": "10.0.0.0/29", "declared": "external-methodology/ext-web", "run": "ext-web",
                  "subject": {"per": "seed", "key": "", "label": "the seed"}, "closes": {"record": "run"},

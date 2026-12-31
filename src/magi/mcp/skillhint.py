@@ -82,7 +82,7 @@ def _map(ev: Mapping[str, Any], snapshot: Snapshot) -> list[Field]:
 
 def _cred(ev: Mapping[str, Any], snapshot: Snapshot) -> list[Field]:
     """The services a credential record names, each with its target, as the store reads them."""
-    if not (ev.get("valid_on") or ev.get("suspected_on") or ev.get("services")):
+    if not (ev.get("suspected_on") or ev.get("services")):
         return []
     st, mp = snapshot()
     named = cred_targets(st, mp, M.CredSet.model_validate(ev)).services

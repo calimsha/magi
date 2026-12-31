@@ -229,7 +229,7 @@ _REVISIT_WHY: Mapping[str, str] = {"valid_on": "access {key} is confirmed here",
                                    "condition": "a condition of dead end {key} is met",
                                    "cve": "{key} was proved on another host",
                                    "surface": "{key} was found on it after it closed",
-                                   "account": "an account of its domain, {key}, was won after it closed"}
+                                   "account": "a right on it or in its domain was won after it closed, as {key}"}
 
 
 def _reopened_lines(row: dict, live: list[dict]) -> list[str]:
@@ -560,7 +560,7 @@ ALWAYS, STAGE, NAMED = "always", "stage", "named"
 STAGE_FACETS_MAX = 12          # the facets a brief gives whole; a stage that names none works the first open ones
 _MAP_SUBJECTS = ("port", "product")          # a stage's map narrows only when each of its facets is about one of these
 # a facet about one makes its stage's brief `wide`
-_WIDE_SUBJECTS = ("domain", "domain-account", "identity", "credential", "object")
+_WIDE_SUBJECTS = ("domain", "account", "object")
 
 
 @dataclass(frozen=True)

@@ -1167,15 +1167,10 @@ def _ended_rows_hold_nothing(run: Run) -> tuple[list[Breach], Figures]:
 
 
 def _accounts_typed(run: Run) -> tuple[list[Breach], Figures]:
-    """An achieved attempt with an `access` and no typed `account`, and a credential with a `username` and no typed
-    `identity`."""
-    accesses = [e for e in of_kind(run, "attempt") if e.get("outcome") == "achieved" and e.get("access")]
+    """A credential with a `username` and no typed `identity`."""
     users = [e for e in of_kind(run, "cred.set") if e.get("username")]
-    out = [Breach("an access with no account" if e["kind"] == "attempt" else "a credential's user with no account",
-                  (e["seq"],), e.get("scope_item") or e.get("found_on")) for e in (*accesses, *users)
-           if not e.get("account" if e["kind"] == "attempt" else "identity")]
-    out.sort(key=lambda b: b.at)
-    return out, {"accesses": len(accesses), "users": len(users)}
+    return ([Breach("a credential's user with no account", (e["seq"],), e.get("found_on")) for e in users if not e.get("identity")],
+            {"users": len(users)})
 
 
 def _cve_not_staged_again(run: Run) -> tuple[list[Breach], Figures]:

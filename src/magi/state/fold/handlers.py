@@ -820,7 +820,7 @@ def _end(st, mp, ev: M.HandlerEnd, ts: str) -> str:
 @normalise("attempt")
 def _attempt_normalise(st, mp, ev: M.Attempt) -> M.Attempt:
     """CVE ids become canonical, and blanks are filled: `cve` from a label that holds exactly one id, the
-    label from `cve`, `account` from an `access` that names one. The label is not resolved to a facet here."""
+    label from `cve`. The label is not resolved to a facet here."""
     update: dict[str, Any] = {}
     cve = AT.tried_cve(ev.facet, ev.cve)          # ADMIT refuses a `cve` that is no CVE id
     if cve is not None and cve != ev.cve:
@@ -828,11 +828,6 @@ def _attempt_normalise(st, mp, ev: M.Attempt) -> M.Attempt:
     name = facet_name(ev.facet.strip()) if ev.facet.strip() else (cve or "")
     if name != ev.facet:
         update["facet"] = name
-    account = ev.account
-    if account is None and ev.access is not None:
-        account = accounts.named(ev.access)
-    if account is not ev.account:
-        update["account"] = account
     return ev.model_copy(update=update) if update else ev
 
 
@@ -846,14 +841,10 @@ def _attempt_admit(st, mp, ev: M.Attempt) -> None:
     if ev.outcome in ("achieved", "advanced") and ev.exhausted is not None:
         raise Refused(f"exhausted belongs to a failed or structural outcome — {ev.outcome} "
                       + ("closes the facet itself" if ev.outcome == "achieved" else "keeps the facet open"))
-    settles = (ev.finding is not None or ev.not_a_finding is not None or ev.access is not None
-               or ev.account is not None or ev.goal is not None)
-    if settles and ev.outcome != "achieved":
-        raise Refused("finding, not_a_finding, access, account and goal belong to an achieved outcome")
-    if (ev.actor.startswith("worker:") and ev.outcome == "achieved" and ev.access is not None
-            and ev.account is None):
-        raise Refused("access names no single account and account is not given — give `account` as one name "
-                      "(`REALM\\name`, `name@realm` or `name`), or name only one account in `access`")
+    if ev.access is not None or ev.account is not None:
+        raise Refused("access and account are no fields of an attempt: say which account got in, where and how far, with record_outcome")
+    if ev.outcome != "achieved" and not (ev.finding is ev.not_a_finding is ev.goal is None):
+        raise Refused("finding, not_a_finding and goal belong to an achieved outcome")
     if ev.finding is not None and ev.not_a_finding is not None:
         raise Refused("name the finding that documents the success or why it is none, not both")
     if ev.cve is not None and (canonical_cve(ev.cve) or "").upper() != ev.cve.upper():

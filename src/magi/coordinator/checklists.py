@@ -1,13 +1,13 @@
 """The checklist scan: which steps each row holds, opened and withdrawn as the ledger and the content change.
 
 A declaration opens one facet for each subject its `per` names (`PER`) that its `when` admits (`holds`), both read from
-the ledger. One whose words changed is opened again and keeps its state. One that left the content, or whose condition
+the ledger. One whose words or whose subject's label changed is opened again and keeps its state. One that left the content, or whose condition
 no longer holds, is withdrawn while it is unanswered, and stays once it is closed or ruled out. A row's events are
 recorded in one transaction.
 
 A closed host row is read too, because its leads' rows and its neighbours learn more of the host later. A port, product,
-domain, credential or account of a domain it controls that none of its steps was about reopens it, once for each
-(`_reopening`). A step new to the content about a known subject reopens nothing.
+domain or account that none of its steps was about reopens it, once for each (`_reopening`), an account that only logs in once
+with all those of its credential. A step new to the content about a known subject reopens nothing.
 
 A row is told of its new facets by a steer of the harness's own (`opening`). There is none before the row's first
 handler or while the row waits for its scout, whose brief lists them, and none for a step the harness's own run settles.
@@ -21,7 +21,6 @@ from functools import cache, cached_property
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal, NamedTuple, cast
 
-from magi.addresses import hostname
 from magi.clock import utc_stamp
 from magi.exec.fetchers import sources
 from magi.exec.pipelines import (
@@ -45,10 +44,8 @@ from magi.state import cve_tries as CT
 from magi.state import dead_ends as DE
 from magi.state import environment as EN
 from magi.state import facets as FC
-from magi.state import leases as LS
 from magi.state import lifecycle as LC
 from magi.state import models as M
-from magi.state import obligations as OB
 from magi.state import picks as PK
 from magi.state import pipeline_runs as RN
 from magi.state import products as PD
@@ -57,8 +54,8 @@ from magi.state import scanned as SC
 from magi.state import standing as SDG
 from magi.state import tracks as TR
 from magi.state import triggers as TG
-from magi.state.accounts import key as account_key
 from magi.state.changes import Changes, Cursor
+from magi.state.fold.leases import DERIVED
 from magi.state.fold.map import CVES
 from magi.state.queries import cve_facts
 from magi.state.store import owner_gates_secrets
@@ -80,7 +77,8 @@ if TYPE_CHECKING:
 
 class ChecklistState:
     """What the scan keeps between passes: the declarations and their stamp, by row the lines about its internal names
-    and about the scans `roe.scan.never` keeps out, and which of these lines this run journaled."""
+    and about the scans `roe.scan.never` keeps out, which of these lines this run journaled, and the position up to which its
+    events are acted on."""
 
     def __init__(self) -> None:
         self.stamp: tuple | None = None
@@ -88,6 +86,7 @@ class ChecklistState:
         self.inside: dict[str, tuple[str, str]] = {}
         self.never: dict[str, tuple[str, str]] = {}
         self.told: dict[tuple[str, str], tuple[str, str]] = {}
+        self.acted: int | None = None
 
 
 def _stamp(c: Coordinator) -> tuple:
@@ -107,7 +106,7 @@ def _reads(st: Mapping, row: Mapping) -> bool:
     return LC.takes_work(st, row) or _closed(st, row)
 
 
-SCAN = PS.Declared(SKT.ROW_PARTS | {"dead_ends", "handlers", "helpers", "findings", "cred_approvals", "engagement", AC.ACCESS}, inputs=_stamp,
+SCAN = PS.Declared(SKT.ROW_PARTS | {"dead_ends", "handlers", "helpers", "findings", "cred_approvals", "accounts", "engagement", AC.ACCESS, DERIVED}, inputs=_stamp,
                    aside={"attempts": "a facet a session's attempts exhausted or achieved, read at its hand-back, which moves the row",
                           RN.SECTION: "the run that closed a step (`facets.held`), whose answer no condition reads",
                           CVES: "a CVE fact, which moves the map host it is recorded on"})
@@ -117,56 +116,75 @@ SCAN = PS.Declared(SKT.ROW_PARTS | {"dead_ends", "handlers", "helpers", "finding
 class Subject:
     """What one facet is about: its key ('' for the row itself), the words a brief shows and, for a port, its map
     row. `under`: what stands in the key before `key`. `of`: the key as the ledger spells it, once `subjects` gave it the
-    form a step keeps. `account`: the label names an account."""
+    form a step keeps. `account`: the label names accounts. `said`: the words that tell whether the key reads as a secret, where
+    they are not the label."""
     key: str
     label: str
     port: Mapping | None = None
     under: str = ""
     of: str = ""
     account: bool = False
+    said: str = ""
 
 
-def _gained(st: dict, mp: Mapping, si: str) -> dict[str, str]:
-    """The accounts row `si` and its child rows gained, those with administrative rights included, key -> as first
-    named. A lead's gain opens the host's steps, while the records it owes stay with the lead's row."""
-    out: dict[str, str] = {}
-    for p in AC.administrative(st, mp, si):
-        who = AC.account_text(p)
-        out.setdefault(account_key(who), who)
-    for r in TR.host_rows(st, si):
-        for k, v in OB.identities(st, r["scope_item"]).items():
-            out.setdefault(k, v)
-    return out
+class Shared:
+    """What a scan of rows `among` (None: of any) reads once for all of them, each part when a step first asks for it. `tries`
+    says who owes the try of a CVE."""
+
+    def __init__(self, st: dict, mp: Mapping, among: Collection[str] | None = None, tries: CT.Tries = CT.NONE) -> None:
+        self.tries = tries
+        self.held = AC.Held(st, mp, among)
+        self.comps: Callable[[], list[dict]] = cache(lambda: RW.components(mp))
+        self._domains: dict[str, list[str]] = {}
+        self._st, self._mp = st, mp
+
+    def domains(self, si: str, hosts: list[dict]) -> list[str]:
+        """The domains row `si`, with map hosts `hosts`, is a controller of."""
+        if (got := self._domains.get(si)) is None:
+            got = self._domains[si] = TG.controlled(self._st, RW.names_with(si, hosts), SC.hosts(self._mp, hosts))
+        return got
 
 
-def _phase_reached(st: dict, mp: Mapping, si: str, row: Mapping, phase: str) -> bool:
-    """Whether a step of `phase` about the row as a whole opens. An attempt or an account of a child row counts for its
-    host's row, and a stated verdict counts even while facets hold it back."""
-    if phase == "recon":
+# what `right` and the answer of a login call the same strength
+STRENGTH: Mapping[CL.RightAsked, int] = {"logs-in": AC.LOGS_IN, "runs": AC.RUNS_COMMANDS, "administers": AC.ADMINISTERS}
+
+
+def _holders(si: str, at: str | None, least: int, hosts: list[dict], shared: Shared, domain: str | None = None) -> dict[str, list[AC.Right]]:
+    """The rights of strength `least` or more at the place `at` of row `si`, the oldest first: of its host under "", or of each
+    directory it serves, of `domain` alone when given, under its name."""
+    if at != AC.DIRECTORY:
+        return {"": shared.held.on(si, at, least)}
+    return {d: shared.held.of(d, least) for d in shared.domains(si, hosts) if domain in (None, d)}
+
+
+def _phase_reached(st: dict, si: str, row: Mapping, d: CL.Declared, hosts: list[dict], shared: Shared) -> bool:
+    """Whether step `d` about the row as a whole opens with its phase. An attempt of a child row counts for its host's row, and a
+    stated verdict counts even while facets hold it back."""
+    if d.phase == "recon":
         return True
-    if phase == "foothold":
+    if d.phase == "foothold":
         return any(AT.tried_on(st, r["scope_item"]) for r in TR.host_rows(st, si))
-    if phase == "post-exploitation":
-        return bool(_gained(st, mp, si))
+    if d.phase == "post-exploitation":
+        at, right = (d.at, d.right) if d.right else (d.at or AC.HOST, "runs")
+        return any(_holders(si, at, STRENGTH[right], hosts, shared).values())
     return bool(row.get("carried_verdict") or row.get("held_verdict"))
 
 
-def subjects(st: dict, mp: Mapping, si: str, row: Mapping, d: CL.Declared, hosts: list[dict],
-             tries: CT.Tries = CT.NONE) -> list[Subject]:
+def subjects(st: dict, mp: Mapping, si: str, row: Mapping, d: CL.Declared, hosts: list[dict], shared: Shared) -> list[Subject]:
     """The subjects declaration `d` opens a facet for on row `si`, one each, in the form a step keeps: one the secret gate
     refuses would hold back every step of its row. A label that reads as a secret is withheld where the owner gates
-    secrets, an account's everywhere. `tries` says who owes the try of a CVE."""
+    secrets, an account's everywhere."""
     def kept(s: Subject) -> Subject:
         label = s.label[:M.FACET_SUBJECT_MAX]
         if (looks_like_secret(s.label) or looks_like_secret(label)) and (s.account or owner_gates_secrets(st["engagement"]["owner"])):
             label = AC.WITHHELD if s.account else f"{d.per} withheld"
-        return Subject(FC.subject_key(s.key, s.label, s.under), label, s.port, of=s.under + s.key)
-    return [kept(s) for s in _subjects(st, mp, si, row, d, hosts, tries)]
+        return Subject(FC.subject_key(s.key, s.said or s.label, s.under), label, s.port, of=s.under + s.key)
+    return [kept(s) for s in _subjects(st, mp, si, row, d, hosts, shared)]
 
 
-def _itself(st: dict, mp: Mapping, si: str, row: Mapping, d: CL.Declared, *_: object) -> list[Subject]:
+def _itself(st: dict, _mp: Mapping, si: str, row: Mapping, d: CL.Declared, hosts: list[dict], shared: Shared) -> list[Subject]:
     """The row, once the declaration's phase is reached."""
-    return [Subject("", "the row")] if _phase_reached(st, mp, si, row, d.phase) else []
+    return [Subject("", "the row")] if _phase_reached(st, si, row, d, hosts, shared) else []
 
 
 def _ports(_st: dict, _mp: Mapping, _si: str, _row: Mapping, _d: CL.Declared, hosts: list[dict],
@@ -175,39 +193,41 @@ def _ports(_st: dict, _mp: Mapping, _si: str, _row: Mapping, _d: CL.Declared, ho
             for p in RW.open_ports(hosts)]
 
 
-def _credentials(st: dict, mp: Mapping, si: str, _row: Mapping, _d: CL.Declared, hosts: list[dict],
-                 *_: object) -> list[Subject]:
-    """Each account with a credential valid on the row or administrative rights there, once for all its recorded
-    sessions, and each such credential that belongs to no account."""
-    names = RW.names_with(si, hosts)
-    valid = (c for c in st.get("cred_approvals") or () if any(hostname(v) in names for v in c.get("valid_on") or ()))
-    held = {ref: Subject(ref, ref) for ref in ((LS.account_of(st, c["cred"]) or c)["cred"] for c in valid)}
-    for p in AC.administrative(st, mp, si):
-        ref, who = p["cred"], AC.account_text(p)
-        held.setdefault(ref or f"login:{who.lower()}", Subject(ref, ref) if ref else Subject(who.lower(), who, under="login:", account=True))
-    return [*held.values()]
+def _accounts(_st: dict, _mp: Mapping, si: str, _row: Mapping, d: CL.Declared, hosts: list[dict], shared: Shared) -> list[Subject]:
+    """The accounts that hold the right `d` asks for, the oldest first. One that runs commands or administers there is a subject
+    of its own. Those that only log in are one a credential, the first each got in with, whose label names them all."""
+    out: dict[str, Subject] = {}
+    for domain, held in _holders(si, d.at, STRENGTH[d.right or "logs-in"], hosts, shared).items():
+        of: dict[tuple[str, str], list[AC.Right]] = {}
+        for r in held:
+            of.setdefault(AC.account_key(r), []).append(r)
+        groups: dict[str, list[str]] = {}
+        for (under, name), rights in of.items():
+            who = AC.account_text(first := rights[0]._asdict())
+            if who and max(r.strength for r in rights) > AC.LOGS_IN:
+                out[under + name] = Subject(name, who, under=under, account=True)
+                continue
+            ref = rights[0].creds[0]
+            under = f"{domain}/" if domain else ""
+            groups.setdefault(ref, []).append(AC.account_label(first) if who else ref)
+            out[under + ref] = Subject(ref, _listed(groups[ref]), under=under, account=bool(who), said=ref)
+    return [*out.values()]
 
 
-def _domains(st: dict, mp: Mapping, si: str, hosts: list[dict]) -> list[str]:
-    """The domains the row is a controller of."""
-    return TG.controlled(st, RW.names_with(si, hosts), SC.hosts(mp, hosts))
-
-
-def _domain_accounts(st: dict, mp: Mapping, si: str, _row: Mapping, _d: CL.Declared, hosts: list[dict],
-                     *_: object) -> list[Subject]:
-    """Each account that ever got a right in a domain the row controls, once a domain for all its logins and credentials."""
-    held: dict[tuple[str, str], Subject] = {}
-    for domain in _domains(st, mp, si, hosts):
-        for p in AC.held_in(st, mp, domain):
-            who = account_key(p["account"])
-            held.setdefault((domain, who), Subject(who, AC.account_text(p), under=f"{domain}/", account=True))
-    return [*held.values()]
+def _listed(names: list[str]) -> str:
+    """`names` in a label's room, those past it counted."""
+    text = ", ".join(names)
+    for n in range(len(names) - 1, 0, -1):
+        if len(text) <= M.FACET_SUBJECT_MAX:
+            break
+        text = f"{', '.join(names[:n])} (+{len(names) - n} more)"
+    return text
 
 
 def _cves(st: dict, mp: Mapping, si: str, _row: Mapping, _d: CL.Declared, _hosts: list[dict],
-          tries: CT.Tries) -> list[Subject]:
+          shared: Shared) -> list[Subject]:
     """Each CVE with exploit code whose try the row owes."""
-    return [Subject(f["id"], f["id"]) for f in cve_facts(st, mp, si) if f["exploit"] != "none" and tries.owes(si, f["id"])]
+    return [Subject(f["id"], f["id"]) for f in cve_facts(st, mp, si) if f["exploit"] != "none" and shared.tries.owes(si, f["id"])]
 
 
 def _dead_ends(st: dict, _mp: Mapping, si: str, *_: object) -> list[Subject]:
@@ -237,16 +257,14 @@ class Per(NamedTuple):
     reopens: M.RevisitReason | None = None
 
 
-PER: Mapping[M.FacetPer, Per] = {
+PER: Mapping[CL.Per, Per] = {
     "row": Per("host", _itself),
     "port": Per("host", _ports, reopens="surface"),
     "product": Per("host", lambda st, mp, si, row, d, hosts, _: [Subject(k, v) for k, v in PD.of(hosts).items()],
                    reopens="surface"),
-    "identity": Per("host", lambda st, mp, si, *_: [Subject(k, v, account=True) for k, v in _gained(st, mp, si).items()]),
-    "credential": Per("host", _credentials, reopens="valid_on"),
-    "domain": Per("host", lambda st, mp, si, row, d, hosts, _: [Subject(x, x) for x in _domains(st, mp, si, hosts)],
+    "account": Per("host", _accounts, reopens="account"),
+    "domain": Per("host", lambda st, mp, si, row, d, hosts, shared: [Subject(x, x) for x in shared.domains(si, hosts)],
                   reopens="surface"),
-    "domain-account": Per("host", _domain_accounts, reopens="account"),
     "cve": Per("host", _cves),
     "deadend": Per("row", _dead_ends),
     "goal": Per("row", _goals),
@@ -256,11 +274,11 @@ PER: Mapping[M.FacetPer, Per] = {
 
 
 def _subjects(st: dict, mp: Mapping, si: str, row: Mapping, d: CL.Declared, hosts: list[dict],
-              tries: CT.Tries) -> list[Subject]:
+              shared: Shared) -> list[Subject]:
     per = PER[d.per]
     if per.holder == "host" and not TR.works_host(row):
         return []
-    return per.subjects(st, mp, si, row, d, hosts, tries)
+    return per.subjects(st, mp, si, row, d, hosts, shared)
 
 
 def evidence_unopened(st: dict, mp: Mapping, si: str, gid: str, decls: list[CL.InForce]) -> list[str]:
@@ -269,17 +287,19 @@ def evidence_unopened(st: dict, mp: Mapping, si: str, gid: str, decls: list[CL.I
     row = TR.coverage_row(st, si)
     if row is None or not LC.takes_work(st, row):
         return []
-    hosts = RW.hosts_of(mp, si)
-    said = Said(st, si, hosts, lambda: RW.components(mp))
+    hosts, shared = RW.hosts_of(mp, si), Shared(st, mp, (si,))
+    said = Said(st, si, hosts, shared)
     held = {(x.get("decl") or {}).get("declared") for x in FC.of(row) if FC.declared(x)
             and x.get("state") != FC.WITHDRAWN and (x.get("subject") or {}).get("key") == gid}
     return [f.full_id for f in decls if f.decl.per == "goal" and f.full_id not in held
             and any(s.key == gid and holds(st, mp, si, row, f, s, hosts, said)
-                    for s in subjects(st, mp, si, row, f.decl, hosts))]
+                    for s in subjects(st, mp, si, row, f.decl, hosts, shared))]
 
 
-def _working(st: dict, mp: Mapping, si: str, row: Mapping, f: CL.InForce, _s: Subject, hosts: list[dict]) -> bool:
-    return bool(_credentials(st, mp, si, row, f.decl, hosts))
+def _account_held(_st: dict, _mp: Mapping, si: str, _row: Mapping, f: CL.InForce, s: Subject, hosts: list[dict], shared: Shared) -> bool:
+    d = f.decl
+    held = _holders(si, d.at, STRENGTH[d.right or "logs-in"], hosts, shared, s.of if d.per == "domain" else None)
+    return any(held.values())
 
 
 def _conditional(st: dict, _mp: Mapping, _si: str, _row: Mapping, _f: CL.InForce, s: Subject, *_: object) -> bool:
@@ -293,13 +313,10 @@ def _audited(st: dict, _mp: Mapping, si: str, *_: object) -> bool:
 # what each value of a `has` condition asks of a row and a subject; `source` asks for an accepted finding in the audit
 # of the row's source code
 HAS: Mapping[CL.Has, Callable[..., bool]] = {
-    "identity": lambda st, mp, si, *_: bool(_gained(st, mp, si)),
-    "credential": _working,
-    "domain-account": lambda st, mp, si, row, f, s, hosts: (_working(st, mp, si, row, f, s, hosts)
-                                                            or bool(AC.held_in(st, mp, s.of))),
+    "account": _account_held,
     "conditions": _conditional,
     "source": _audited,
-    "hostname": lambda st, mp, si, row, f, s, hosts: bool(host_names(hosts)),
+    "hostname": lambda st, mp, si, row, f, s, hosts, _: bool(host_names(hosts)),
 }
 
 
@@ -309,7 +326,7 @@ class Said:
     st: dict
     si: str
     hosts: list[dict]
-    comps: Callable[[], list[dict]]
+    shared: Shared
 
     @cached_property
     def os(self) -> str | None:
@@ -318,7 +335,7 @@ class Said:
     @cached_property
     def services(self) -> list[TG.Mention]:
         """What the map calls the row's services."""
-        return TG.mentions(self.hosts, TG.row_facts(self.hosts, RW.components_among(self.st, self.comps(), self.si)))
+        return TG.mentions(self.hosts, TG.row_facts(self.hosts, RW.components_among(self.st, self.shared.comps(), self.si)))
 
 
 def holds(st: dict, mp: Mapping, si: str, row: Mapping, f: CL.InForce, s: Subject, hosts: list[dict],
@@ -337,7 +354,7 @@ def holds(st: dict, mp: Mapping, si: str, row: Mapping, f: CL.InForce, s: Subjec
             return False
         if k == "tls" and bool(v) != any(is_tls(p) for p in ports):
             return False
-        if k == "has" and not HAS[cast(CL.Has, v)](st, mp, si, row, f, s, hosts):
+        if k == "has" and not HAS[cast(CL.Has, v)](st, mp, si, row, f, s, hosts, said.shared):
             return False
         if k == "facet" and (pre := f.prerequisite):
             other, want = pre
@@ -356,10 +373,20 @@ def _depth(d: CL.Declared) -> str | None:
     return load_pipelines()[d.run].depth if d.run else None
 
 
+def _subject(f: CL.InForce, s: Subject) -> dict[str, str]:
+    return {"per": f.decl.per, "key": s.key, "label": s.label}
+
+
+def _said_again(x: Mapping, f: CL.InForce, s: Subject) -> bool:
+    """Whether held step `x` of declaration `f` about `s` says something else than they say now, an account's spelling apart."""
+    decl, about, now = x["decl"], x["subject"], _subject(f, s)
+    return ((decl["digest"], decl.get("depth"), about["per"], about["label"].casefold())
+            != (f.digest, _depth(f.decl), now["per"], now["label"].casefold()))
+
+
 def _open_event(si: str, f: CL.InForce, s: Subject) -> dict[str, Any]:
     d, depth = f.decl, _depth(f.decl)
-    return {"kind": "facet.open", "scope_item": si, "declared": f.full_id,
-            "subject": {"per": d.per, "key": s.key, "label": s.label},
+    return {"kind": "facet.open", "scope_item": si, "declared": f.full_id, "subject": _subject(f, s),
             **({"closes": d.closes.model_dump(exclude_none=True, exclude_defaults=True)}
                if d.closes.how != "attempt" else {}),
             "title": d.title, "phase": d.phase, "do": d.do, **({"skill": f.skill} if f.skill else {}),
@@ -367,16 +394,15 @@ def _open_event(si: str, f: CL.InForce, s: Subject) -> dict[str, Any]:
             **({"run": d.run} if d.run else {}), **({"depth": depth} if depth else {}), "digest": f.digest}
 
 
-def row_events(st: dict, mp: Mapping, si: str, decls: list[CL.InForce], comps: Callable[[], list[dict]],
-               tries: CT.Tries = CT.NONE) -> tuple[list[dict[str, Any]], int]:
+def row_events(st: dict, mp: Mapping, si: str, decls: list[CL.InForce], shared: Shared) -> tuple[list[dict[str, Any]], int]:
     """The `facet.withdraw` and `facet.open` that bring row `si`'s declared facets in line with `decls`, and how many
     new facets were left out because the row holds `FACETS_MAX`."""
     row = TR.coverage_row(st, si) or {}
     hosts = RW.hosts_of(mp, si)
-    said = Said(st, si, hosts, comps)
+    said = Said(st, si, hosts, shared)
     want: dict[tuple[str, str], tuple[CL.InForce, Subject]] = {}
     for f in decls:
-        for s in subjects(st, mp, si, row, f.decl, hosts, tries):
+        for s in subjects(st, mp, si, row, f.decl, hosts, shared):
             if holds(st, mp, si, row, f, s, hosts, said):
                 want.setdefault((f.full_id, s.key), (f, s))
     while gone_first := [k for k, (f, s) in want.items() if (pre := f.prerequisite) and (pre[0], s.key) not in want]:
@@ -399,26 +425,28 @@ def row_events(st: dict, mp: Mapping, si: str, decls: list[CL.InForce], comps: C
         x = held.get(key)
         if x is None and room <= 0:
             left += 1
-        elif x is None or x.get("state") == FC.WITHDRAWN or (x["decl"]["digest"], x["decl"].get("depth")) != (f.digest, _depth(f.decl)):
+        elif x is None or x.get("state") == FC.WITHDRAWN or _said_again(x, f, s):
             out.append(_open_event(si, f, s))
             room -= x is None or x.get("state") == FC.WITHDRAWN
     return out, left
 
 
 def _reopening(si: str, row: Mapping, evs: Iterable[Mapping]) -> dict[str, Any] | None:
-    """The event that reopens closed row `si` for the first subject of `evs` that no step of the row was ever about and
+    """The event that reopens closed row `si` for the first subject of `evs` whose key no step of the row was ever about and
     that has not reopened the row before, None when there is none. Withdrawn steps count too."""
-    held = {((x.get("subject") or {}).get("per"), (x.get("subject") or {}).get("key", "")) for x in FC.of(row)}
+    held = {(x.get("subject") or {}).get("key", "") for x in FC.of(row)}
     granted = {g["cred"] for g in row.get("revisits") or ()}
     about = (e["subject"] for e in evs if e["kind"] == "facet.open")
     return next(({"kind": "coverage.revisit", "scope_item": si, "key": s["key"], "reason": reason} for s in about
-                 if (reason := PER[s["per"]].reopens) and (s["per"], s["key"]) not in held and s["key"] not in granted),
+                 if (reason := PER[s["per"]].reopens) and s["key"] not in held and s["key"] not in granted),
                 None)
 
 
 OPENING = ("The harness opened {n} facet(s) of your row from its checklists: {facets}. Settle each by its closer: "
            "record_answer for one a fact closes, record_attempt for one an attempt closes; one a ledger record closes "
            "is closed once the ledger holds that record.")
+OPENED = "facets="                   # how the trigger of an opening steer begins
+RECORDS = ("facet.open", "facet.withdraw", "coverage.revisit")      # the kinds the scan records beside it
 OPENING_SHOWN = 12                   # the facets an opening line names by id; the rest are counted
 
 
@@ -428,7 +456,7 @@ def opening(si: str, opened: Sequence[Mapping]) -> dict[str, Any]:
              for f in opened[:OPENING_SHOWN]]
     more = f" and {len(opened) - OPENING_SHOWN} more" if len(opened) > OPENING_SHOWN else ""
     text = OPENING.format(n=len(opened), facets="; ".join(shown) + more)
-    return LV.steer_event(si, R.unmarked(text), trigger=f"facets={opened[0]['id']}")
+    return LV.steer_event(si, R.unmarked(text), trigger=f"{OPENED}{opened[0]['id']}")
 
 
 def opened_since(c: Coordinator, si: str, told: set[str]) -> Callable[[], tuple[str, Callable[[bool], None]] | None]:
@@ -556,12 +584,12 @@ def wanted(st: dict, mp: Mapping, held_to: Callable[[str], list[CL.InForce]], ro
     """What the scan records on the rows it reads, of `rows` alone when given. A closed row gets its reopening and
     nothing else."""
     out, left, reopens = {}, {}, []
-    comps = cache(lambda: RW.components(mp))            # read once for every row, when a condition first asks
+    shared = Shared(st, mp, rows, tries)
     for r in st.get("coverage") or ():
         si = r["scope_item"]
         if (rows is not None and si not in rows) or not _reads(st, r):
             continue
-        evs, n = row_events(st, mp, si, held_to(si), comps, tries)
+        evs, n = row_events(st, mp, si, held_to(si), shared)
         if LC.done(r):
             if (ev := _reopening(si, r, evs)) is not None:
                 reopens.append(ev)
@@ -573,29 +601,29 @@ def wanted(st: dict, mp: Mapping, held_to: Callable[[str], list[CL.InForce]], ro
     return Plan(out, left, reopens)
 
 
-def dirty_rows(st: dict, mp: Mapping, ch: Changes) -> set[str] | None:
+def dirty_rows(st: dict, mp: Mapping, ch: Changes, logins: Iterable[Mapping] | None) -> set[str] | None:
     """The rows whose steps change set `ch` can have changed, each with its host's row, which reads what its child rows
-    gained and tried. None for every row."""
-    if "login.seen" in ch.kinds:
-        return None
+    tried. `logins`: the login records of its span, None where they are not known. None for every row."""
     rows = SKT.dirty_rows(st, mp, ch, _reads)
-    if rows is None or any(ch.parts.get(part, ()) is None for part in ("handlers", "findings", "dead_ends", "cred_approvals")):
+    if rows is None or logins is None or any(ch.parts.get(part, ()) is None for part in ("handlers", "findings", "dead_ends", "cred_approvals", "accounts")):
         return None
     rows |= set(ch.parts.get("handlers") or ())
     code = [f for key in ch.parts.get("findings") or () if (f := RW.find(st["findings"], "id", key))]
     code += RW.components_keyed(mp, ch.parts.get("components") or ())
     repos = {TR.host_of(x.get("scope_item") or "") for x in code}
     rows |= {x["value"] for x in st.get("scope") or () if x["section"] == "in" and x.get("code") in repos}
-    ends = [d["target"] for key in ch.parts.get("dead_ends") or () if (d := RW.find(st["dead_ends"], "id", key))]
-    held = list[str]()                                         # where a credential that changed is valid
-    for key in ch.parts.get("cred_approvals") or ():
-        if c := RW.find(st.get("cred_approvals") or (), "cred", key):
-            if "cred.set" in ch.kinds and c.get("identity") and c.get("valid_on"):
-                return None                    # the controllers of its domain read it, wherever it is valid
-            held += c.get("valid_on") or ()
-    if ends or held:
+    ends = {d["target"] for key in ch.parts.get("dead_ends") or () if (d := RW.find(st["dead_ends"], "id", key))}
+    # where a right may have come or gone: a login, a credential's approval or source, a finding a session's word rests on
+    creds = {key for kind, part in (("account.set", "accounts"), ("cred.set", "cred_approvals")) if kind in ch.kinds
+             for key in ch.parts.get(part) or ()}
+    places = AC.places(st, mp, creds, ch.parts.get("findings") or ()) | {
+        (host, e.get("realm") or "") for e in logins for hosts in e["answers"].values() for host in hosts}
+    if ends or places:
         names = RW.Names(st, mp, vhosts=RW.vhosts(st))
-        rows.update(ends, *map(names.owners_of, (*ends, *held)))
+        rows.update(ends, *map(names.owners_of, ends | {host for host, _ in places}))
+        if realms := {n for _, realm in places if realm for n in (realm, AC.domain_of(st, realm))}:
+            rows |= {si for si, domains in TG.controllers(st, mp, names).items()
+                     if any(not realms.isdisjoint(AC.domain_names(st, d)) for d in domains)}
     return rows | {TR.host_of(si) for si in rows}
 
 
@@ -611,7 +639,7 @@ def scan(c: Coordinator) -> None:
             state.stamp = stamp
         st, mp = lent.st, lent.mp
         tries = CT.tries(st, mp, lent.store.projected(CVES))
-        rows = dirty_rows(st, mp, moved)
+        rows = dirty_rows(st, mp, moved, None if moved.whole or state.acted is None else lent.log(state.acted, ("login.seen",)))
         if rows is not None and not (rows := rows | tries.moved):
             return Plan({}, {}, []), lent.at
         return wanted(st, mp, _held_to(c, st), rows, tries), lent.at
@@ -644,6 +672,8 @@ def scan(c: Coordinator) -> None:
             except Refused as e:
                 c.telemetry.log_once(f"  checklist scan: {si}: {e}")
                 ok = False
+        if ok:
+            state.acted = at[1]
         return ok
 
     try:

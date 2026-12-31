@@ -260,6 +260,18 @@ def provided(s, *names, on="10.0.0.5", sharing=None) -> None:
                        **({"sharing": sharing} if sharing else {})}])
 
 
+def came_of(cred: str, *hosts: str, answer: str = "opened", accounts: Sequence[str] = (), **fields) -> dict:
+    """What came of the logins of `cred` on `hosts`: as a tool printed it of `accounts`, else as the harness's login check says it,
+    whose account is the one the credential is recorded for."""
+    return {"kind": "login.seen", "basis": "stdout" if accounts else "check", "cred": cred, "service": "ssh",
+            "answers": {answer: {h: [*accounts] for h in hosts}}, **fields}
+
+
+def session_says(answer: str, *hosts: str, accounts: Sequence[str] = (), **fields) -> dict:
+    """What a session says came of a login on `hosts`, by `cred` or as `accounts`: applied `as_worker`."""
+    return {"kind": "login.seen", "basis": "word", "answers": {answer: {h: [*accounts] for h in hosts}}, **fields}
+
+
 def gate_open(s, si, next_step, gate_kind="state-change", *, actor=None, **kw) -> str:
     """A `gate_kind` gate on `si` for `next_step`, opened by `actor` (None: the coordinator)."""
     ev = {"kind": "gate.open", "scope_item": si, "gate_kind": gate_kind, "next_step": next_step, **kw}

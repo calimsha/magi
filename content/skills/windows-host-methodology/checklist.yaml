@@ -3,7 +3,9 @@
 - id: privilege-level
   title: The account's privilege level
   phase: post-exploitation
-  per: identity
+  per: account
+  right: runs
+  at: host
   when: {os: windows}
   closes: {fact: privilege-level, shape: one-of, values: [user, admin, system]}
   do: Read the account's level on the host and answer `user`, `admin` or `system`, with the output that shows it as evidence.
@@ -102,7 +104,9 @@
 - id: autoruns
   title: The autoruns, services and tasks of the system
   phase: privilege-escalation
-  per: identity
+  per: account
+  right: runs
+  at: host
   when: {os: windows, facet: privilege-level is user}
   closes: {fact: autoruns, shape: names}
   do: Enumerate the services, scheduled tasks and autoruns and any stored credentials, and answer the ones this account may change, the empty list when none.
@@ -111,7 +115,9 @@
 - id: token-privileges
   title: The token privileges of the account
   phase: privilege-escalation
-  per: identity
+  per: account
+  right: runs
+  at: host
   when: {os: windows, facet: privilege-level is user}
   closes: {fact: token-privileges, shape: names}
   do: Read the account's token privileges and answer those an escalation can use, the empty list when none is enabled.

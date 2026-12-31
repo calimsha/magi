@@ -423,7 +423,7 @@ How many counted tries a row may have before an ask for more holds it. The opera
 Said of a row on which everything a try could settle was tried or ruled out, with nothing achieved. No further stage is made for those facets.
 
 **Owed record**:
-What a live row must still write down before it moves on: for each thing achieved, the finding or why it is none; for each account gained, the checks of what it gives access to.
+What a live row must still write down before it moves on: for each thing achieved, the finding or why it is none; for each account that runs commands on the host, the checks of what it gives access to.
 _Avoid_: checklist
 
 **Evidence**:
@@ -713,7 +713,7 @@ The permission to build fixtures with what an accepted finding makes possible, d
 Who may log in as whom: [`docs/architecture/tracks.md`](docs/architecture/tracks.md#test-accounts) and [`docs/architecture/worker-tools.md`](docs/architecture/worker-tools.md#the-credential-guard).
 
 **Account**:
-An identity named on the ledger: a name, with its realm and its kind where they are known.
+An identity named on the ledger: a name with its realm, which is a directory, a host or one service of a host. Two accounts of one name are two until a record ties their realms.
 
 **Credential**:
 A secret somebody provided or a worker found. The ledger holds a reference to it, never the secret itself.

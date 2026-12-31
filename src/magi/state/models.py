@@ -92,8 +92,9 @@ FacetShape = Literal["flag", "one-of", "count", "version", "names", "path", "tex
 FacetRecord = Literal["ports-versioned", "chain-link", "directory", "research", "run", "certificate"]
 WaiveKind = Literal["absent", "superseded", "access-lost", "barred", "other"]
 FacetPhase = Literal["recon", "foothold", "post-exploitation", "privilege-escalation", "close-out", "sweep"]
-FacetPer = Literal["row", "port", "product", "identity", "credential", "domain", "domain-account", "cve", "deadend",
-                   "goal", "seed", "object"]
+# `identity`, `credential` and `domain-account` are of recorded events alone: no declaration takes them
+FacetPer = Literal["row", "port", "product", "account", "identity", "credential", "domain", "domain-account", "cve",
+                   "deadend", "goal", "seed", "object"]
 HOP_LABEL: dict[str, str] = {"fallback": "fallback", "stuck-escalation": "stuck-escalation",   # metrics, console
                              "retired": "retired session", "rate-limited": "rate-limited"}
 Severity = Literal["critical", "high", "medium", "low", "info"]       # highest first: report order
@@ -510,12 +511,9 @@ class Attempt(_Ev):
         "achieved only: the id (F-NNN) of the finding that documents this success"))
     not_a_finding: str | None = Field(default=None, min_length=10, max_length=SAID_MAX, description=(
         "achieved only: why this success is no finding (a milestone such as a flag read, a known accepted finding)"))
-    # an identity, a name (`accounts.ACCOUNT_MAX`)
-    access: str | None = Field(default=None, min_length=1, max_length=accounts.ACCOUNT_MAX, description=(
-        "achieved only: the identity this success gave you (DOMAIN\\user, a local account, a service account)"))
-    account: _AccountField | None = Field(default=None, description=(
-        "achieved only: the account this success gave; filled at admission when `access` is one account name and "
-        "nothing else, and required beside an `access` in words"))
+    # of recorded events alone: the account a success gave is what `LoginSeen` says
+    access: str | None = Field(default=None, min_length=1, max_length=accounts.ACCOUNT_MAX)
+    account: _AccountField | None = None
     cve: str | None = Field(default=None, description=(
         "the CVE this attempt tried, canonical `CVE-YYYY-NNNN`; filled when the facet's name holds exactly one CVE "
         "id. achieved: the CVE was exploited; structural: the target is not vulnerable"))
@@ -1078,7 +1076,7 @@ class CredSet(_Ev):
         "account name and nothing else"))
     found_on: str | None = None
     use: str | None = None
-    valid_on: list[str] = Field(default_factory=list)
+    valid_on: list[str] = Field(default_factory=list)       # of recorded events alone: what came of a login is `LoginSeen`
     suspected_on: list[str] = Field(default_factory=list)
     services: dict[str, list[str]] = Field(default_factory=dict,
                                            description="coverage key -> the services the credential is for there")
@@ -1136,11 +1134,13 @@ LoginAnswer = Literal["admin", "runs", "opened", "restricted", "refused", "locke
 # Who says what came of a login: a tool's output or database as the harness read it, the harness's login check, or a session
 LoginBasis = Literal["stdout", "database", "check", "word"]
 READ_BASES: tuple[LoginBasis, ...] = ("stdout", "database")      # those a parse gives
+WordAnswer = Literal["admin", "runs", "opened", "refused", "unseen"]        # what a session can say
 _ANSWERS_OF: Mapping[LoginBasis, frozenset[LoginAnswer]] = {
     "stdout": frozenset(get_args(LoginAnswer)), "database": frozenset({"admin", "opened"}),
-    "check": frozenset({"opened", "refused"}), "word": frozenset({"admin", "runs", "opened", "refused", "unseen"})}
+    "check": frozenset({"opened", "refused"}), "word": frozenset(get_args(WordAnswer))}
 LoginPlace = Literal["host", "service"]
 LOGIN_SERVICE_MAX = 60
+OUTCOMES_MAX = 40             # the entries one `record_outcome` takes
 
 
 def service_key(text: str) -> str:

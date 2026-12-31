@@ -48,6 +48,7 @@ def scan(c: Coord) -> None:
 
 def _session(tmp_path):
     ctx = worker_ctx(tmp_path, "handler")
+    ctx.store.apply({"kind": "scope.add", "section": "in", "entry_kind": "host", "value": "h1", "source": "engagement.yaml"})
     return ctx, text_caller(build_worker_mcp(ctx)), Coord(ctx.store)
 
 
@@ -68,11 +69,10 @@ def test_an_identity_a_row_gains_attaches_no_material(tmp_path):
     attach nothing for an account, on a host of either OS family or of none."""
     ctx, call, c = _session(tmp_path)
     call("record_map", hosts=[{"host": "h1", "facts": ["os=Windows Server 2022|banner"]}])
-    call("record_attempt", facet="get execution", outcome="achieved", access="CORP\\svc_mail",
-         not_a_finding="a service account is a milestone, not a flaw")
+    assert "1 runs" in call("record_outcome", outcomes=[{"accounts": ["CORP\\svc_mail"], "place": "host", "answers": {"runs": ["h1"]}}])
     scan(c)
     call("record_map", hosts=[{"host": "h1", "facts": ["os=debian 12"]}])
-    call("record_attempt", facet="get root", outcome="achieved", access="root", not_a_finding="root is a milestone")
+    call("record_outcome", outcomes=[{"accounts": ["root"], "place": "host", "answers": {"admin": ["h1"]}}])
     scan(c)
     assert _harness(ctx.store) == []
 

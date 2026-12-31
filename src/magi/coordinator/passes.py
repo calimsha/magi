@@ -120,10 +120,10 @@ class Steps:
         return inputs, owed
 
     def quiet(self, step: Declared) -> bool:
-        """Whether nothing in the snapshot and none of `step`'s inputs moved since it last ran."""
+        """Whether nothing in the snapshot, nothing `step` reads and none of its inputs moved since it last ran."""
         with self.reading() as lent:
             moved = self._moved(step, lent)[1]
-        return not moved.whole and not moved.parts
+        return not moved.whole and not moved.parts and not moved.touches(step.reads)
 
     def whole(self, *steps: Declared) -> None:
         """Each of `steps`, every one when none is named, reads the whole ledger the next time it is asked."""

@@ -8,7 +8,7 @@ passes, what is refused and what asks for a gate is told in docs/architecture/wo
   of one gate: the credential stays undecided, and its next use asks again.
 - How rows share a test account in use is the account guard's to decide, in the same pin (`read`).
 - A provided login that names targets, and what derives from it, is given to those alone (`_away`), as engagement.yaml says
-  at the use: never by the ledger's `suspected_on` and `valid_on`, to which workers add. Its secret is the one value read, on
+  at the use: never by the ledger's `suspected_on` or an outcome on record, to which workers add. Its secret is the one value read, on
   the harness's side and for a host outside them (`_typed`); it enters no text, log or event."""
 from __future__ import annotations
 

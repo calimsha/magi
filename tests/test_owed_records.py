@@ -1,5 +1,5 @@
-"""What a live row owes before its handler hands back (`state/obligations.py`): the foothold checks of an identity it
-gained, answered by facts in any spelling; a blocked hand-back and a wrap-up turn's, which are taken with the debt,
+"""What a live row owes before its handler hands back (`state/obligations.py`): the foothold checks of an account that
+runs commands, answered by facts in any spelling; a blocked hand-back and a wrap-up turn's, which are taken with the debt,
 and the brief that carries it."""
 import pytest
 from fixtures.worker import text_caller, worker_ctx
@@ -14,6 +14,7 @@ HANDBACK = {"summary": "stage done", "next_objective": "keep going", "next_stop_
 
 def _session(tmp_path):
     ctx = worker_ctx(tmp_path, "handler")
+    ctx.store.apply({"kind": "scope.add", "section": "in", "entry_kind": "host", "value": "h1", "source": "engagement.yaml"})
     return ctx, text_caller(build_worker_mcp(ctx))
 
 
@@ -22,16 +23,16 @@ def _brief(ctx) -> str:
     return spawn_brief(st, mp, "h1")
 
 
-def test_an_identity_gained_owes_its_foothold_checks_answered_by_facts_in_any_spelling(tmp_path):
+def test_an_account_that_runs_commands_owes_its_foothold_checks_answered_by_facts_in_any_spelling_of_it(tmp_path):
     _ctx, call = _session(tmp_path)
-    call("record_attempt", facet="get execution", outcome="achieved", access="ACME\\svc_mail",
-         not_a_finding="the execution is documented by the CVE facet's finding")
+    call("record_attempt", facet="get execution", outcome="achieved", not_a_finding="the execution is documented by the CVE facet's finding")
+    call("record_outcome", outcomes=[{"accounts": ["acme.lab\\svc_mail"], "place": "host", "answers": {"runs": ["h1"]}}])
     refused = call("handback", **HANDBACK)
-    assert all(f"foothold.{c}=ACME\\svc_mail" in refused for c in CHECKS)
+    assert all(f"foothold.{c}=acme.lab\\svc_mail" in refused for c in CHECKS)
     call("record_map", hosts=[{"host": "h1", "facts": [f"foothold.{c}=svc_mail@acme.lab|checked" for c in CHECKS[:-1]]}])
     still = call("handback", **HANDBACK)
     assert still.startswith("REFUSED") and "directory-rights" in still and "privileges" not in still
-    call("record_map", hosts=[{"host": "h1", "facts": ["foothold.directory-rights=svc_mail|n/a: a local service account"]}])
+    call("record_map", hosts=[{"host": "h1", "facts": ["foothold.directory-rights=ACME.LAB\\svc_mail|n/a: a service account"]}])
     assert call("handback", **HANDBACK).startswith("hand-back recorded")
 
 

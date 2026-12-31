@@ -69,6 +69,7 @@ TABLE: dict[str, tuple[set[str], bool, bool, str | None]] = {
     "record_chainlink": ({"handler"}, True, False, None),
     "record_cleanup": ({"handler"}, True, True, None),
     "record_cred": ({"handler", "screen"}, True, True, None),
+    "record_outcome": ({"handler", "scout", "generator", "screen", "cve"}, True, True, None),
     "record_deadend": ({"handler"}, True, False, None),
     "record_finding": ({"handler"}, True, True, None),
     "record_fixture": ({"handler"}, True, True, None),

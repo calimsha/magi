@@ -17,8 +17,6 @@ from dataclasses import dataclass
 from functools import cache
 from typing import TYPE_CHECKING, Final, NamedTuple
 
-from magi.redaction import looks_like_secret
-
 from . import artifacts as SA
 from . import attempts as AT
 from . import cve_tries as CT
@@ -33,11 +31,11 @@ from . import pipeline_runs as RN
 from . import rows as RW
 from . import scanned as SC
 from . import tracks as TR
-from .accounts import Account
 from .findings import FINDING_ID, is_lead
 from .fold.map import CVES
 from .pipeline_runs import Run
 from .runs import CrackEnd
+from .secret_gate import shown_cred
 
 if TYPE_CHECKING:
     from .store import EventStore
@@ -292,18 +290,14 @@ def worked(row: Mapping) -> bool:
     return LC.state(row) in (LC.IN_PROGRESS, LC.COVERED, LC.REVISIT) or bool(row.get("work_calls"))
 
 
-def _account(st: Mapping, ref: str) -> str:
-    """The account of the credential a step's key `ref` names."""
-    c = next((c for c in st.get("cred_approvals") or () if ref in (c["cred"], FC.subject_key(c["cred"], c["cred"]))), {})
-    who = Account.model_validate(c["identity"]).text if c.get("identity") else c.get("username")
-    return who if who and looks_like_secret(who) is None else "an account with no name recorded"
-
-
 def _about(st: Mapping, f: Mapping) -> _About:
     s = f.get("subject") or {}
     label = str(s.get("label") or "")
-    if s.get("per") == "credential":
-        return _About(_account(st, s["key"]), (label,))
+    if s.get("per") == "account":       # the accounts of one credential go by its reference
+        c = next((c for c in st.get("cred_approvals") or () if s["key"] == (k := FC.subject_key(c["cred"], c["cred"]))
+                  or s["key"].endswith(f"/{k}")), None)
+        ref = () if c is None else (shown_cred(c)[0],)
+        return _About(label if c is None or label != c["cred"] else "an account with no name recorded", ref)
     if s.get("per") in ("row", "seed", "deadend", "goal"):         # the target itself, or a record only the ledger names
         return _About(refs=() if s["per"] in ("row", "seed") else (label,))
     return _About(label)
@@ -360,7 +354,7 @@ def _host(r: _Read, mp: Mapping, host: str, rows: Sequence[dict], mapped: Iterab
                 asked.setdefault(subject["key"], []).append((f, state, a))
                 if state != FC.CLOSED or value:
                     continue
-            if subject["per"] in ("credential", "identity"):
+            if subject["per"] == "account":
                 accounts.setdefault(about.at, Gap(about.at, refs=about.refs))
             if (f.get("closes") or {}).get("fact") == SERVICE:
                 services[subject["key"]] = state, value

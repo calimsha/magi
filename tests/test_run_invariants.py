@@ -582,17 +582,15 @@ def _ended_row_reaped(s, clock):
     return []
 
 
-def _access_with_no_account(s, clock):
-    _spawn(s, clock, "01:00")
-    return [((_raw(s, "attempt", {"scope_item": SI, "facet": "get a shell", "outcome": "achieved",
-                                  "access": "DARK\\svc", "not_a_finding": "a milestone of the lab"},
-                   actor="worker:h1"),), SI)]
+_USER = {"cred": "loot/svc.txt", "type": "password", "username": "DARK\\svc", "found_on": SI}
 
 
-def _access_typed(s, clock):
-    _spawn(s, clock, "01:00")
-    attempt(s, SI, "get a shell", "achieved", actor="worker:h1", access="DARK\\svc",
-            not_a_finding="a milestone of the lab")
+def _user_with_no_account(s, clock):
+    return [((_raw(s, "cred.set", _USER),), SI)]
+
+
+def _user_typed(s, clock):
+    s.apply({"kind": "cred.set", **_USER})
     return []
 
 
@@ -813,7 +811,7 @@ CASES = [
     ("bookings-end", _booking_left_open), ("bookings-end", _booking_ended),
     ("starts-returned", _start_never_returned), ("starts-returned", _starts_returned),
     ("ended-rows-hold-nothing", _ended_row_that_kept_its_work), ("ended-rows-hold-nothing", _ended_row_reaped),
-    ("accounts-typed", _access_with_no_account), ("accounts-typed", _access_typed),
+    ("accounts-typed", _user_with_no_account), ("accounts-typed", _user_typed),
     ("cve-not-staged-again", _cve_staged_again), ("cve-not-staged-again", _cve_staged_once),
 ]
 

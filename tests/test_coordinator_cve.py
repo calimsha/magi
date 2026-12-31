@@ -20,6 +20,7 @@ from fixtures.coordinator import (
 from fixtures.ledger_seed import (
     as_worker,
     attempt_event,
+    came_of,
     cve_fact,
     deadend,
     finding_event,
@@ -323,13 +324,12 @@ def test_a_step_the_operator_reopened_closes_only_on_a_record_made_since_whichev
     assert h.steps() == {CVE_A: FC.CLOSED} and h.staged() == {} and h.s.verify()
 
 
-def test_the_account_an_achieved_try_gained_on_a_leads_row_is_owed_its_checks_by_that_row(tmp_path):
+def test_the_account_a_try_gained_on_a_leads_row_is_owed_its_checks_by_the_hosts_row(tmp_path):
     h = Host(tmp_path, CVE_A)
-    h.tries(h.lead, CVE_A, "achieved", access="CORP\\svc")
+    h.tries(h.lead, CVE_A, "achieved")
+    h.s.apply(came_of("", HOST, answer="admin", accounts=["svc"], realm="CORP"))
     assert h.steps() == {CVE_A: FC.CLOSED}
-    assert OB.owed_by(h.s, HOST) == []
-    owed = OB.owed_by(h.s, h.lead)
-    assert [o.facet for o in owed if o.facet] == [CVE_A] and {o.identity for o in owed if o.identity} == {"CORP\\svc"}
+    assert {o.identity for o in OB.owed_by(h.s, HOST)} == {"corp\\svc"} and [o.facet for o in OB.owed_by(h.s, h.lead)] == [CVE_A]
 
 
 def test_the_operators_reopen_of_a_rows_exhausted_facets_names_no_step_another_row_closed(tmp_path):

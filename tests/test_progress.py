@@ -63,6 +63,10 @@ def test_a_target_holds_the_evidence_recorded_on_it_and_the_ledger_all_of_it(tmp
 
 # ---------------------------------------------------------------- one definition, two consumers
 
+def _logged_in(**entry: str) -> dict[str, Any]:
+    return {"outcomes": [{"cred": "evidence/c1.txt", "place": "host", "answers": {"opened": ["h1"]}, **entry}]}
+
+
 # (tool, arguments, whether it is progress): each call finds the ledger the calls before it left
 STEPS: list[tuple[str, dict[str, Any], bool]] = [
     ("record_map", {"hosts": [{"host": "h1", "ports": ["80/tcp:http"]}]}, True),                          # a new port
@@ -81,9 +85,9 @@ STEPS: list[tuple[str, dict[str, Any], bool]] = [
     ("record_finding", _FINDING, False),                                                      # the same draft: that finding
     ("record_cred", _CRED, True),
     ("record_cred", _CRED, False),
-    ("record_cred", {"cred": "evidence/c1.txt", "valid_on": ["h1 ssh"]}, True),               # now known to work on h1
-    ("record_cred", {"cred": "evidence/c1.txt", "valid_on": ["h1 ssh"]}, False),
-    ("record_cred", {"cred": "evidence/c1.txt", "valid_on": ["h1 smb"]}, True),               # and for one more service
+    ("record_outcome", _logged_in(service="ssh"), True),                                      # now known to work on h1
+    ("record_outcome", _logged_in(service="ssh"), False),
+    ("record_outcome", _logged_in(service="443/tcp", place="service"), True),                 # and at an application of it
     ("record_chainlink", {"from": "h1", "to": "h2", "via": "ssh", "credential": "evidence/c1.txt"}, True),
     ("record_chainlink", {"from": "h1", "to": "h2", "via": "ssh", "credential": "evidence/c1.txt"}, False),
     ("record_chainlink", {"from": "h1", "to": "h3", "via": "smb", "status": "hypothesis"}, True),        # a new link
@@ -118,6 +122,7 @@ def test_the_budget_and_the_coordinators_target_evidence_decide_every_recording_
     """The budget's mark, the target's evidence and the whole ledger's: all three say progress or none does."""
     ctx = worker_ctx(tmp_path, "handler")
     call, st = text_caller(mcp_over(ctx, drafts_pod(_FINDING["draft"]))), ctx.store
+    st.apply({"kind": "scope.add", "section": "in", "entry_kind": "host", "value": "h1", "source": "engagement.yaml"})
     for tool, args, expected in STEPS:
         marked = watch_progress(ctx)
         target, ledger = st.evidence("h1"), st.evidence()

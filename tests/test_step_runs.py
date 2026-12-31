@@ -34,7 +34,16 @@ from fixtures.coordinator import (
 from fixtures.engyaml import amend_engagement
 from fixtures.gateway_keeper import keeper
 from fixtures.gateway_says import refuses
-from fixtures.ledger_seed import attempt_event, helper_session, host_lead, on_a_line, provided, stamp_of
+from fixtures.ledger_seed import (
+    attempt_event,
+    came_of,
+    helper_session,
+    host_lead,
+    on_a_line,
+    provided,
+    session_says,
+    stamp_of,
+)
 from fixtures.pipelines import known_table, scope_of, ships
 from fixtures.pod_net import gateway_says
 from fixtures.scope_rig import operator
@@ -224,7 +233,7 @@ def test_the_ports_a_step_opens_on_are_the_ports_its_pipelines_input_holds(make,
 
 
 LATE, LEAD = "8443/tcp", f"{SI}#f-001"
-USED = decl("used", per="credential", phase="foothold")
+USED = decl("used", per="account", phase="foothold")
 
 
 def shut(rig: StepRig, *rows: str) -> bool:
@@ -276,23 +285,25 @@ def learns(rig: StepRig, new: str) -> None:
     if new == "a port":
         rig.map(SI, "8443:https")
     else:
-        rig.c.store.apply({"kind": "cred.set", "cred": "loot/late.pw", "type": "password", "found_on": SI, "valid_on": [SI]})
+        rig.c.store.apply({"kind": "cred.set", "cred": "loot/late.pw", "type": "password", "found_on": SI})
+        rig.c.store.apply(came_of("loot/late.pw", SI))
 
 
 def test_a_closed_host_reopens_for_an_account_new_to_it_and_for_no_further_session_of_one_it_had_a_step_about(make):
     """A closed host reopens for an account new to it, and not for a further session of one it already had a step about."""
-    alice, bob = "evidence/provided/alice.password", "evidence/provided/bob.password"
+    alice = "evidence/provided/alice.password"
 
-    def login(user: str, n: int) -> dict:
-        return {"kind": "cred.set", "cred": f"loot/{user}-{n}.txt", "type": "token", "found_on": SI, "valid_on": [SI],
-                "derived_from": f"evidence/provided/{user}.password"}
+    def login(user: str, n: int) -> tuple[dict, dict]:
+        ref = f"loot/{user}-{n}.txt"
+        return ({"kind": "cred.set", "cred": ref, "type": "token", "found_on": SI, "derived_from": f"evidence/provided/{user}.password"},
+                session_says("opened", SI, cred=ref))
 
     def works(call: dict) -> dict:
         if (row := call["scope_item"]) == SI:
             emit = [{"kind": "facet.answer", "scope_item": SI, "facet": f["id"], "value": "read", "evidence": "evidence/as.txt"}
-                    for f in rig.steps("used") if FC.standing(rig.st, SI, f) == FC.OPEN] or [login("alice", 0)]
+                    for f in rig.steps("used") if FC.standing(rig.st, SI, f) == FC.OPEN] or [*login("alice", 0)]
         else:
-            emit = [*(login("alice" if row == LEAD else "bob", n) for n in range(1, 6)),
+            emit = [*(ev for n in range(1, 6) for ev in login("alice" if row == LEAD else "bob", n)),
                     attempt_event(row, row[-5:].upper(), "achieved", not_a_finding="the reply holds nothing")]
         return handback("looked", coverage_verdict="clean", emit=emit)
     rig = make([USED], {}, rt=FakeRuntime(scout_script(base=handler_script(works)[0])[0]))
@@ -300,7 +311,7 @@ def test_a_closed_host_reopens_for_an_account_new_to_it_and_for_no_further_sessi
 
     async def go() -> None:
         await rig.passes(lambda: shut(rig))
-        assert rig.standing("used", subject=alice) == FC.CLOSED
+        assert rig.standing("used", subject="loot/alice-0.txt") == FC.CLOSED
         host_lead(rig.c.store, SI, "/login?user")
         await rig.passes(lambda: shut(rig, LEAD))
         await ticks(rig)
@@ -310,9 +321,9 @@ def test_a_closed_host_reopens_for_an_account_new_to_it_and_for_no_further_sessi
         await rig.passes(lambda: reopened(rig) and shut(rig, SI, f"{SI}#f-002"))
         await ticks(rig)
     asyncio.run(go())
-    assert reopened(rig) == [(SI, "valid_on", bob)] and shut(rig)
-    [step], again = rig.steps("used", subject=bob), rig.sessions("handler", SI)[-1]
-    assert f"- {step['id']}: the used step ({bob})" in again["objective"] and alice not in again["objective"]
+    assert reopened(rig) == [(SI, "account", "loot/bob-1.txt")] and shut(rig)
+    [step], again = rig.steps("used", subject="loot/bob-1.txt"), rig.sessions("handler", SI)[-1]
+    assert f"- {step['id']}: the used step (bob)" in again["objective"] and "alice" not in again["objective"]
     [at] = [e["seq"] for e in rig.c.store.log.events(kinds=("coverage.revisit",))]
     assert rig.c.store.log.events(at)[0]["kind"] == "facet.open"                       # the same pass, nothing between them
     assert [e["kind"] for e in rig.c.store.log.events(at, ("facet.open", "handler.spawn", "coverage.close"))

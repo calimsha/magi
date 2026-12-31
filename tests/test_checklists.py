@@ -1,10 +1,14 @@
 """Checklists as data: the coordinator's scan opens a declared facet on each open row a declaration in force applies
 to, records what a content edit or a new record changes, and opens a domain's steps on its controller."""
 import json
+import random
+from collections.abc import Sequence
+from typing import Any, cast
 
 import pytest
 from fixtures.checklists import Coord, corpus, decl, scan
 from fixtures.content import CONTENT
+from fixtures.ledger_random import random_run
 from fixtures.ledger_seed import (
     ALICE,
     BOB,
@@ -12,6 +16,7 @@ from fixtures.ledger_seed import (
     as_worker,
     attempt,
     audited,
+    came_of,
     deadend,
     finding_event,
     helper_session,
@@ -25,10 +30,12 @@ from fixtures.ledger_seed import (
     ret,
     row,
     seed,
+    session_says,
     spawn,
     surfaces,
 )
 
+from magi.coordinator import checklists as CHK
 from magi.coordinator import helpers as H
 from magi.ingest import ingest
 from magi.skills import checklists as CL
@@ -42,6 +49,11 @@ from magi.state.views import spawn as SP
 
 ROW, OTHER, SHUT = "10.0.0.5", "10.0.0.6", "10.0.0.7"
 TCP = decl("tcp-scan", closes={"fact": "tcp-scan", "shape": "one-of", "values": ["all", "partial"]})
+
+
+def _scoped(s, *hosts: str):
+    s.apply_many([{"kind": "scope.add", "section": "in", "entry_kind": "host", "value": si, "source": "engagement.yaml"} for si in hosts])
+    return s
 
 
 def _store(tmp_path, *rows: str):
@@ -64,57 +76,159 @@ def _states(s, si: str) -> dict[str, str]:
     return {k: v[0] for k, v in _declared(s, si).items()}
 
 
-def test_only_an_account_an_achieved_attempt_names_is_an_identity_a_working_credential_alone_is_none(tmp_path):
-    s = _store(tmp_path, ROW)
-    c = Coord(s, corpus(tmp_path, {"post": [decl("loot", per="identity", phase="post-exploitation"),
-                                            decl("reuse", per="credential", phase="post-exploitation")]},
-                        live=["post"]))
+def _logs_in(s, cred: str, username: str | None, *hosts: str, answer: str = "opened", **fields) -> None:
+    """`cred` recorded, of `username`, and what came of its logins on `hosts`."""
+    s.apply({"kind": "cred.set", "cred": cred, "type": "password", "found_on": OTHER, **({"username": username} if username else {})})
+    s.apply(came_of(cred, *hosts, answer=answer, accounts=(username,) if answer not in ("opened", "refused") and username else (), **fields))
+
+
+def test_an_account_opens_the_steps_of_the_right_it_holds_and_the_host_owes_the_checks_of_one_that_runs_commands(tmp_path):
+    s = _scoped(_store(tmp_path, ROW), ROW)
+    c = Coord(s, corpus(tmp_path, {"post": [decl("loot", per="account", right="runs", at="host", phase="post-exploitation"),
+                                            decl("kernel", phase="post-exploitation"), decl("cloud", phase="post-exploitation", right="logs-in"),
+                                            decl("reuse", per="account", phase="post-exploitation")]}, live=["post"]))
     s.apply({"kind": "map.upsert_host", "host": ROW})
-    s.apply({"kind": "cred.set", "cred": "evidence/noah.pw", "type": "password", "found_on": ROW,
-             "username": "noah", "valid_on": [ROW]})
+    _logs_in(s, "evidence/noah.pw", "noah", ROW)
     scan(c)
-    assert _states(s, ROW) == {"post/reuse evidence/noah.pw": FC.OPEN} and OB.owed(*s.snapshot(), ROW) == []
-    as_worker(s, {"kind": "attempt", "scope_item": ROW, "facet": "shell", "outcome": "achieved",
-                  "account": {"name": "svc_mail"}, "not_a_finding": "a foothold"}, "worker:w1")
+    assert _states(s, ROW) == dict.fromkeys(("post/reuse evidence/noah.pw", "post/cloud"), FC.OPEN) and OB.owed(*s.snapshot(), ROW) == []
+    as_worker(s, session_says("runs", ROW, accounts=["svc_mail"]), "worker:w1")
     scan(c)
-    assert sorted(_states(s, ROW)) == ["post/loot svc_mail", "post/reuse evidence/noah.pw"]
+    assert _states(s, ROW) == dict.fromkeys(("post/reuse evidence/noah.pw", "post/cloud", "post/loot svc_mail", "post/kernel",
+                                             "post/reuse svc_mail"), FC.OPEN)
     assert {o.identity for o in OB.owed(*s.snapshot(), ROW)} == {"svc_mail"}
 
 
-@pytest.mark.parametrize("ref", ("", "loot/svc.txt"))
+@pytest.mark.security
 @pytest.mark.parametrize("account", ("svc", "0123456789abcdef0123456789abcdef"))
-def test_only_administrative_observations_open_host_work_and_reopen_a_closed_host(tmp_path, ref, account):
+def test_i5_a_line_with_no_recorded_credential_opens_no_step_below_an_administrators(tmp_path, account):
+    """A target's text can hold such a line. One that claims administrative access opens the steps, once, and reopens the host."""
     s = seed(mk(tmp_path, "client", "supervised"), ROW, OTHER)
-    content = corpus(tmp_path, {"post": [decl("reuse", per="credential", phase="post-exploitation"),
-                                        decl("loot", per="identity", phase="post-exploitation")]}, live=["post"])
-    c = Coord(s, content)
-    if ref:
-        s.apply({"kind": "cred.set", "cred": ref, "type": "password", "found_on": OTHER, "username": "svc"})
+    c = Coord(s, corpus(tmp_path, {"post": [decl("reuse", per="account", phase="post-exploitation"),
+                                            decl("loot", per="account", right="runs", at="host", phase="post-exploitation"),
+                                            decl("held", when={"has": "account"})]}, live=["post"]))
     scan(c)
     _shuts(s, ROW)
-    s.apply({"kind": "login.seen", "realm": "corp", "service": "smb", "cred": ref,
-             "answers": {"opened": {ROW: [account]}}})
-    scan(c)
-    assert _reopened(s) == [] and _states(s, ROW) == {}
-    s.apply({"kind": "login.seen", "realm": "corp", "service": "smb", "cred": ref,
-             "answers": {"admin": {ROW: [account]}}})
-    scan(c)
-    assert [(si, reason) for si, reason, _key in _reopened(s)] == [(ROW, "valid_on")]
-    if account == "svc":
-        assert _reopened(s) == [(ROW, "valid_on", ref or "login:corp\\svc")]
-        assert "post/loot svc" in _states(s, ROW)
-    else:
-        subjects_ = [f["subject"] for f in FC.of(row(s, ROW))]
-        assert any(sub["label"].endswith(" withheld") for sub in subjects_)
-        assert account not in json.dumps(subjects_)
-    assert any(step.startswith("post/reuse ") for step in _states(s, ROW))
-    assert not any(c.get("valid_on") for c in s.state["cred_approvals"])
+
+    def printed(answer: str, realm: str, who: str) -> None:
+        s.apply({"kind": "login.seen", "realm": realm, "service": "smb", "answers": {answer: {ROW: [who]}}})
+        scan(c)
+    for answer in ("opened", "runs"):
+        printed(answer, "corp", account)
+        assert _reopened(s) == [] and _states(s, ROW) == {}
+    printed("admin", "corp", account)
+    [(si, reason, key)] = _reopened(s)
+    assert (si, reason) == (ROW, "account") and _states(s, ROW) == dict.fromkeys(
+        (f"post/reuse {key}", f"post/loot {key}", "post/held"), FC.OPEN)
+    labels = {f["subject"]["label"] for f in FC.of(row(s, ROW)) if f["subject"]["key"]}
+    assert (key, labels) == ("corp/svc", {"corp\\svc"}) if account == "svc" else account not in key and labels == {"account withheld"}
     _shuts(s, ROW)
-    s.apply({"kind": "login.seen", "realm": "CORP", "service": "smb", "cred": ref,
-             "answers": {"admin": {ROW: [account.upper()]}}})
+    printed("admin", "CORP", account.upper())
+    assert len(_reopened(s)) == 1 and row(s, ROW)["state"] == "covered" and s.verify()
+
+
+ACCOUNTS = [decl("reuse", per="account", phase="post-exploitation"), decl("loot", per="account", right="runs", at="host", phase="post-exploitation")]
+
+
+def test_the_accounts_that_only_log_in_with_one_credential_share_a_step_that_names_them_until_one_runs_commands(tmp_path):
+    """A spray leaves one step, not one an account. One that joins changes its label alone, whether it was answered or not."""
+    s = _store(tmp_path, ROW)
+    c = Coord(s, corpus(tmp_path, {"post": ACCOUNTS}, live=["post"]))
+    s.apply({"kind": "cred.set", "cred": "loot/spray.txt", "type": "password", "found_on": OTHER})
+
+    def step() -> dict:
+        scan(c)
+        return next(f for f in FC.of(row(s, ROW)) if f["subject"]["key"] == "loot/spray.txt")
+
+    def got_in(answer: str, *who: str) -> None:
+        s.apply(came_of("loot/spray.txt", ROW, answer=answer, accounts=who))
+    got_in("opened", "ann", "bob")
+    first = step()
+    assert first["subject"]["label"] == "ann, bob" and _states(s, ROW) == {"post/reuse loot/spray.txt": FC.OPEN}
+    _answers(s, "post/reuse loot/spray.txt", "tried on both")
+    got_in("opened", "cy")
+    assert (step()["id"], step()["subject"]["label"]) == (first["id"], "ann, bob, cy")
+    assert _states(s, ROW) == {"post/reuse loot/spray.txt": FC.CLOSED}
+    got_in("runs", "bob")
+    assert step()["subject"]["label"] == "ann, cy"
+    assert _states(s, ROW) == {"post/reuse loot/spray.txt": FC.CLOSED, "post/reuse bob": FC.OPEN, "post/loot bob": FC.OPEN}
+    got_in("opened", *(f"a-user-with-a-long-name-{n}" for n in range(30)))
+    label = step()["subject"]["label"]
+    assert label.startswith("ann, cy, a-user") and label.endswith(" more)") and len(label) <= M.FACET_SUBJECT_MAX
+    head = s.state["last_seq"]
     scan(c)
-    assert len(_reopened(s)) == 1 and row(s, ROW)["state"] == "covered"
-    assert s.verify()
+    assert s.state["last_seq"] == head and s.verify()
+
+
+def test_an_application_a_token_and_a_database_open_the_steps_at_their_service_and_none_of_the_host(tmp_path):
+    """Its administrator and the host's account of the same name are two. A tenant's key opens the cloud steps too."""
+    s = _scoped(_store(tmp_path, ROW), ROW)
+    s.apply({"kind": "map.upsert_host", "host": ROW, "ports": ["443/tcp:https"]})
+    c = Coord(s, CONTENT)
+
+    def steps() -> dict[str, set[str]]:
+        """The open steps a login or a shell opens, by their subject."""
+        scan(c)
+        out: dict[str, set[str]] = {}
+        for k, state in _states(s, ROW).items():
+            name, _, key = k.partition(" ")
+            if state == FC.OPEN and name in ("web-recon/as-account", "cloud-methodology/cloud-identity", "internal-methodology/foothold-proof",
+                                             "internal-methodology/os-build"):
+                out.setdefault(name.partition("/")[2], set()).add(key)
+        return out
+    for ref in ("ref:admin", "ref:tenant-key"):
+        s.apply({"kind": "cred.set", "cred": ref, "type": "token", "found_on": OTHER, **({"username": "admin"} if ref == "ref:admin" else {})})
+    web = {"service": "443/tcp", "place": "service"}
+    as_worker(s, session_says("opened", ROW, cred="ref:tenant-key", **web), "worker:w1")
+    assert steps() == {"as-account": {"ref:tenant-key"}, "cloud-identity": {""}}
+    as_worker(s, session_says("admin", ROW, cred="ref:admin", **web), "worker:w1")
+    assert steps() == {"as-account": {"ref:tenant-key", "443/tcp/admin"}, "cloud-identity": {""}}
+    as_worker(s, session_says("runs", ROW, accounts=["admin"]), "worker:w1")
+    assert steps() == {"as-account": {"ref:tenant-key", "443/tcp/admin"}, "cloud-identity": {""}, "foothold-proof": {"admin"}, "os-build": {""}}
+    assert {o.identity for o in OB.owed(*s.snapshot(), ROW)} == {"admin"}
+
+
+@pytest.mark.security
+def test_c6_a_tools_refusal_withdraws_no_step_and_a_sessions_withdraws_the_unanswered_ones_of_that_way_alone(tmp_path):
+    s = _store(tmp_path, ROW)
+    c = Coord(s, corpus(tmp_path, {"post": [*ACCOUNTS, decl("as", per="account", at="service")]}, live=["post"]))
+    web = {"service": "443/tcp", "place": "service"}
+    for ref, who, at in (("ref:shop", "shop", web), ("ref:deploy", "deploy", {}), ("ref:api", None, web)):
+        s.apply({"kind": "cred.set", "cred": ref, "type": "token", "found_on": OTHER, **({"username": who} if who else {})})
+        s.apply(came_of(ref, ROW, answer="opened" if at else "runs", accounts=[who] if who else [], **at))
+    scan(c)
+    every = _states(s, ROW)
+    assert set(every) == {"post/reuse ref:shop", "post/as ref:shop", "post/reuse ref:api", "post/as ref:api", "post/reuse deploy", "post/loot deploy"}
+    _answers(s, "post/as ref:shop", "the shop's orders")
+    every["post/as ref:shop"] = FC.CLOSED
+    s.apply(came_of("ref:shop", ROW, answer="refused", accounts=["shop"], **web))
+    s.apply(came_of("ref:deploy", ROW, answer="refused", accounts=["deploy"]))
+    scan(c)
+    assert _states(s, ROW) == every
+    as_worker(s, session_says("refused", ROW, cred="ref:shop", **web), "worker:w1")
+    scan(c)
+    assert _states(s, ROW) == {**every, "post/reuse ref:shop": FC.WITHDRAWN}
+    s.apply({"kind": "account.set", "cred": "ref:deploy", "status": "denied"}, actor="operator")
+    scan(c)
+    assert _states(s, ROW) == {**every, "post/reuse ref:shop": FC.WITHDRAWN, "post/reuse deploy": FC.WITHDRAWN, "post/loot deploy": FC.WITHDRAWN}
+    s.apply({"kind": "account.set", "cred": "ref:deploy", "status": "approved"}, actor="operator")
+    scan(c)
+    assert _states(s, ROW) == {**every, "post/reuse ref:shop": FC.WITHDRAWN} and s.verify()
+
+
+def test_the_steps_of_a_login_that_rests_on_another_rows_finding_go_once_that_finding_is_rejected(tmp_path):
+    s = _store(tmp_path, ROW, OTHER)
+    c = Coord(s, corpus(tmp_path, {"post": ACCOUNTS}, live=["post"]))
+    s.apply({"kind": "cred.set", "cred": "ref:db", "type": "token", "found_on": OTHER, "username": "db"})
+    s.apply({"kind": "scope.add", "section": "in", "entry_kind": "host", "value": ROW, "source": "operator"})
+    s.apply(finding_event(OTHER, "sqli", "unescaped-input"))
+    finding = s.state["findings"][-1]["id"]
+    as_worker(s, session_says("runs", ROW, cred="ref:db", finding=finding), "worker:w1")
+    scan(c)
+    assert _states(s, ROW) == {"post/reuse db": FC.OPEN, "post/loot db": FC.OPEN}
+    scan(c)                                    # reads what the first one opened: the review alone is left to read
+    s.apply({"kind": "finding.review", "id": finding, "verdict": "reject"})
+    scan(c)
+    assert _states(s, ROW) == {"post/reuse db": FC.WITHDRAWN, "post/loot db": FC.WITHDRAWN}
 
 
 def test_a_checklist_that_does_not_validate_stops_the_run_and_records_nothing_and_the_engagements_list_rules(tmp_path):
@@ -314,15 +428,17 @@ def test_two_products_two_builds_of_one_and_an_appliances_build_keep_keys_of_the
 
 @pytest.mark.parametrize(("skills", "live", "named", "why"), (
     ({"recon": [decl("x", closes={"record": "tries"})]}, ["recon"], None, "closes.record"),
-    ({"recon": [decl("x", closes={"record": "chain-link"})]}, ["recon"], None, "record chain-link closes a facet about identity"),
+    ({"recon": [decl("x", closes={"record": "chain-link"})]}, ["recon"], None, "record chain-link closes a facet about account"),
     ({"recon": [decl("x", per="port", closes="attempt")]}, ["recon"], None, "declared only per"),
     ({"recon": [decl("x", needs=["tool:" + "n" * 90])]}, ["recon"], None, "needs"),
     ({"recon": [TCP]}, "recon", None, "live is a list of skill names"),
     ({"recon": [TCP]}, ["recon"], ["recon", "recno"], "no skill keeps a checklist.yaml for recno"),
     ({"recon": [decl("x", when={"os": ["linux", "windows"]})]}, ["recon"], None, "os takes one value"),
     ({"recon": [decl("x", when={"service": []})]}, ["recon"], None, "when.service"),
-    ({"recon": [decl("x", when={"has": "credentials"})]}, ["recon"], None, "has is one of identity, credential"),
-    ({"recon": [decl("x", per="domain-account", when={"has": "domain-account"})]}, ["recon"], None, "says nothing"),
+    ({"recon": [decl("x", when={"has": "credentials"})]}, ["recon"], None, "has is one of account, conditions"),
+    ({"recon": [decl("x", per="account", when={"has": "account"})]}, ["recon"], None, "says nothing"),
+    ({"recon": [decl("x", per="credential")]}, ["recon"], None, "per"),
+    ({"recon": [decl("x", per="port", right="runs")]}, ["recon"], None, "right and at are of a step per account"),
     ({"recon": [TCP, decl("x", when={"facet": "tcp-scan"})]}, ["recon"], None, "facet is `<id> is <value>`"),
     ({"cloud": [decl("identity")], "aws": [decl("caller", when={"facet": "cloud/identity is aws"})]},
      ["cloud", "aws"], ["aws"], "aws/caller reads the answer of cloud/identity, which is not in force"),
@@ -439,9 +555,9 @@ def _step(s, name: str) -> str:
     return next(f["id"] for f in FC.of(row(s, ROW)) if f"{f['decl']['declared']} {f['subject']['key']}".strip() == name)
 
 
-def _answers(s, name: str, value: str) -> None:
+def _answers(s, name: str, value: str, by: str = "worker:w1") -> None:
     as_worker(s, {"kind": "facet.answer", "scope_item": ROW, "facet": _step(s, name), "value": value,
-                  "evidence": "evidence/said.txt"}, "worker:w1")
+                  "evidence": "evidence/said.txt"}, by)
 
 
 def _withdrawn(s) -> list[tuple[str, set[str]]]:
@@ -517,7 +633,7 @@ def test_a_step_answered_before_its_subject_or_its_checklist_went_stays_and_is_t
 
 def _led(tmp_path, *others: str):
     """ROW and `others`, no session on them, and the row of a lead of ROW with its worker; the lead's row."""
-    s = seed(mk(tmp_path), ROW, *others)
+    s = _scoped(seed(mk(tmp_path), ROW, *others), ROW)
     (lead,) = lead_rows(s, ROW, host_lead(s, ROW, "/login"))
     spawn(s, lead, worker_id="worker:lead")
     return s, lead
@@ -527,12 +643,11 @@ def test_a_steps_subjects_of_a_host_open_on_its_row_alone_and_none_on_a_leads(tm
     """Caught: a row opened for one lead asked every step of its host again."""
     s, lead = _led(tmp_path)
     s.apply({"kind": "map.upsert_host", "host": ROW, "ports": ["80/tcp:http:nginx:1.26.2", "443/tcp:https"]})
-    s.apply({"kind": "cred.set", "cred": "evidence/noah.pw", "type": "password", "found_on": ROW, "username": "noah",
-             "valid_on": [ROW]})
-    scan(Coord(s, corpus(tmp_path, {"host": [decl(per, per=per) for per in ("row", "port", "product", "credential")]},
+    _logs_in(s, "evidence/noah.pw", "noah", ROW)
+    scan(Coord(s, corpus(tmp_path, {"host": [decl(per, per=per) for per in ("row", "port", "product", "account")]},
                          live=["host"])))
     assert _states(s, ROW) == dict.fromkeys(("host/row", "host/port 80/tcp", "host/port 443/tcp",
-                                             "host/product nginx 1.26.2", "host/credential evidence/noah.pw"), FC.OPEN)
+                                             "host/product nginx 1.26.2", "host/account evidence/noah.pw"), FC.OPEN)
     assert _states(s, lead) == {}
 
 
@@ -541,29 +656,27 @@ def test_an_accounts_steps_open_once_whichever_row_logs_in_and_a_secret_of_no_ac
     s, lead = _led(tmp_path)
     spawn(s, ROW, worker_id="worker:host")
     provided(s, "alice", "bob", on=ROW, sharing="shared")
-    c = Coord(s, corpus(tmp_path, {"host": [decl("as", per="credential")]}, live=["host"]))
+    c = Coord(s, corpus(tmp_path, {"host": [decl("as", per="account", at="service")]}, live=["host"]))
 
-    def logs_in(worker: str, user: str, ref: str) -> None:
-        as_worker(s, {"kind": "cred.set", "cred": ref, "type": "token", "found_on": ROW, "valid_on": [ROW],
-                      "derived_from": f"evidence/provided/{user}.password"}, worker)
+    def logs_in(worker: str, ref: str, **source: str) -> None:
+        as_worker(s, {"kind": "cred.set", "cred": ref, "type": "token", "found_on": ROW, **source}, worker)
+        as_worker(s, session_says("opened", ROW, cred=ref, service="443/tcp", place="service"), worker)
         scan(c)
 
     scan(c)
     assert _states(s, ROW) == {}                                         # no login worked yet
-    logs_in("worker:host", "alice", "loot/alice-1.hdr")
-    alice = {f"host/as {ALICE}": FC.OPEN}
-    assert _states(s, ROW) == alice
-    logs_in("worker:lead", "alice", "loot/alice-2.hdr")
-    assert _states(s, ROW) == alice
-    (step,) = FC.of(row(s, ROW))
-    as_worker(s, {"kind": "facet.answer", "scope_item": ROW, "facet": step["id"], "value": "read",
-                  "evidence": "evidence/as-alice.txt"}, "worker:host")
-    logs_in("worker:lead", "alice", "loot/alice-3.hdr")
-    assert _states(s, ROW) == {f"host/as {ALICE}": FC.CLOSED}
-    logs_in("worker:lead", "bob", "loot/bob-1.hdr")
-    s.apply({"kind": "cred.set", "cred": "loot/api.key", "type": "api-key", "found_on": ROW, "valid_on": [ROW]})
-    scan(c)
-    assert _states(s, ROW) == {f"host/as {ALICE}": FC.CLOSED, f"host/as {BOB}": FC.OPEN, "host/as loot/api.key": FC.OPEN}
+    logs_in("worker:host", "loot/alice-1.hdr", derived_from=ALICE)
+    alice = "host/as loot/alice-1.hdr"
+    assert _states(s, ROW) == {alice: FC.OPEN}
+    logs_in("worker:lead", "loot/alice-2.hdr", derived_from=ALICE)
+    assert _states(s, ROW) == {alice: FC.OPEN}
+    _answers(s, alice, "read", "worker:host")
+    logs_in("worker:lead", "loot/alice-3.hdr", derived_from=ALICE)
+    assert _states(s, ROW) == {alice: FC.CLOSED}
+    logs_in("worker:lead", "loot/bob-1.hdr", derived_from=BOB)
+    logs_in("worker:lead", "loot/api.key")
+    assert _states(s, ROW) == {alice: FC.CLOSED, "host/as loot/bob-1.hdr": FC.OPEN, "host/as loot/api.key": FC.OPEN}
+    assert [f["subject"]["label"] for f in FC.of(row(s, ROW))] == ["alice", "bob", "loot/api.key"]
     assert _states(s, lead) == {} and s.verify()
 
 
@@ -580,56 +693,57 @@ def _maps(**given) -> dict:
     return {"kind": "map.upsert_host", "host": ROW, "run": "host-ports", **given}
 
 
-def _valid(ref: str) -> dict:
-    return {"kind": "cred.set", "cred": ref, "type": "password", "found_on": OTHER, "username": "noah", "valid_on": [ROW]}
+def _recorded(ref: str, username: str | None = "noah") -> dict:
+    return {"kind": "cred.set", "cred": ref, "type": "password", "found_on": OTHER, **({"username": username} if username else {})}
 
 
-NEW = {"port": (_maps(ports=["80/tcp:http"]), _maps(ports=["443/tcp:https"]), "surface", "443/tcp"),
-       "product": (_maps(ports=["80/tcp:http:nginx:1.26.2"]), _maps(ports=["81/tcp:http:apache:2.4.49"]), "surface",
-                   "apache 2.4.49"),
-       "domain": (_maps(ports=["88/tcp:kerberos-sec", "389/tcp:ldap"]), _maps(facts=["domain=corp.local"]), "surface",
-                  "corp.local"),
-       "credential": (_valid("loot/old.pw"), _valid("loot/new.pw"), "valid_on", "loot/new.pw"),   # one user's two passwords
-       "domain-account": (_maps(ports=["88/tcp:kerberos-sec", "389/tcp:ldap"], facts=["domain=corp.local"]),
-                          {**_valid("loot/ada.pw"), "username": "CORP\\ada", "valid_on": [OTHER]}, "account",
-                          "corp.local/ada")}
+CONTROLLER = _maps(ports=["88/tcp:kerberos-sec", "389/tcp:ldap"], facts=["domain=corp.local"])
+NEW = {"port": ({}, [_maps(ports=["80/tcp:http"])], [_maps(ports=["443/tcp:https"])], "surface", "443/tcp"),
+       "product": ({}, [_maps(ports=["80/tcp:http:nginx:1.26.2"])], [_maps(ports=["81/tcp:http:apache:2.4.49"])], "surface", "apache 2.4.49"),
+       "domain": ({}, [_maps(ports=["88/tcp:kerberos-sec", "389/tcp:ldap"])], [_maps(facts=["domain=corp.local"])], "surface", "corp.local"),
+       "account": ({}, [_recorded("loot/old.pw"), came_of("loot/old.pw", ROW)], [_recorded("loot/new.pw", "ada"), came_of("loot/new.pw", ROW)],
+                   "account", "loot/new.pw"),
+       "account that runs commands": ({"right": "runs"}, [_recorded("loot/old.pw"), came_of("loot/old.pw", ROW)],
+                                      [came_of("loot/old.pw", ROW, answer="runs", accounts=["noah"])], "account", "noah"),
+       "account of its domain": ({"at": "directory"}, [CONTROLLER], [_recorded("loot/ada.pw", "CORP\\ada"), came_of("loot/ada.pw", OTHER)],
+                                 "account", "corp.local/loot/ada.pw")}
 
 
-@pytest.mark.parametrize("per", NEW)
-def test_a_closed_host_reopens_once_on_a_port_a_product_a_domain_a_credential_or_an_account_no_step_of_it_was_ever_about(tmp_path, per):
+@pytest.mark.parametrize("case", NEW)
+def test_a_closed_host_reopens_once_on_a_port_a_product_a_domain_or_an_account_no_step_of_it_was_ever_about(tmp_path, case):
     """The record is a neighbour's, so no row of the host is taking work when the scan reads it."""
-    first, later, reason, key = NEW[per]
+    asks, first, later, reason, key = NEW[case]
     s = seed(mk(tmp_path), ROW, OTHER)
-    c = Coord(s, corpus(tmp_path, {"host": [decl("of-it", per=per)]}, live=["host"]))
+    c = Coord(s, corpus(tmp_path, {"host": [decl("of-it", per=case.split()[0], **asks)]}, live=["host"]))
     s.apply_many([_maps(), _maps(host=OTHER)])
-    s.apply(first)
+    s.apply_many(first)
     scan(c)
     _shuts(s, ROW)
     scan(c)
     held = _states(s, ROW)
     assert _reopened(s) == [] and f"host/of-it {key}" not in held
-    s.apply(later)
+    s.apply_many(later)
     scan(c)
     assert _reopened(s) == [(ROW, reason, key)] and row(s, ROW)["state"] == "revisit"
     assert _states(s, ROW) == {**held, f"host/of-it {key}": FC.OPEN}
     _shuts(s, ROW)
-    s.apply(later)
+    s.apply_many(later)
     scan(c)
     assert len(_reopened(s)) == 1 and row(s, ROW)["state"] == "covered" and s.verify()
 
 
 @pytest.mark.parametrize("work", ("flag-hunt", "pentest", "external-surface", "bug-bounty", "red-team"))
-def test_a_kind_of_work_that_logs_in_reopens_a_closed_host_for_a_credential_new_to_it(tmp_path, work):
-    """By the shipped content: a kind of work whose lists hold no step about a credential would drop one found
+def test_a_kind_of_work_that_logs_in_reopens_a_closed_host_for_an_account_new_to_it(tmp_path, work):
+    """By the shipped content: a kind of work whose lists hold no step about an account would drop one found
     late."""
     s = seed(mk(tmp_path), ROW, OTHER)
     c = Coord(s, CONTENT, work=work)
     s.apply(_maps())
     scan(c)
     _shuts(s, ROW)
-    s.apply(_valid("loot/late.pw"))
+    s.apply_many([_recorded("loot/late.pw"), came_of("loot/late.pw", ROW)])
     scan(c)
-    assert _reopened(s) == [(ROW, "valid_on", "loot/late.pw")] and FC.OPEN in {
+    assert _reopened(s) == [(ROW, "account", "loot/late.pw")] and FC.OPEN in {
         state for step, state in _states(s, ROW).items() if step.endswith(" loot/late.pw")}
 
 
@@ -677,23 +791,23 @@ def test_a_dead_end_of_a_leads_row_is_asked_of_that_row_and_not_of_its_host(tmp_
     assert (_states(s, ROW), _states(s, lead)) == ({}, {"host/untested-regions DE-1": FC.OPEN})
 
 
-def test_an_account_a_leads_row_gained_opens_its_hosts_steps_and_is_owed_by_the_row_that_gained_it(tmp_path):
-    """The host's steps per account, of an account gained and of the phase its first account opens, though no attempt
-    was made on the host's own row; the finding decision and the foothold checks stay the lead row's."""
+def test_an_account_a_leads_session_gained_opens_its_hosts_steps_and_its_checks_are_owed_by_the_hosts_row(tmp_path):
+    """The host's steps per account and those of the phase its first account opens, though no attempt was made on the host's own
+    row. The lead's row owes the finding decision alone."""
     s, lead = _led(tmp_path, OTHER)
     c = Coord(s, corpus(tmp_path, {"host": [
-        decl("proof", per="identity", phase="foothold"), decl("kernel", phase="post-exploitation"),
-        decl("audit", phase="foothold"), decl("held", when={"has": "identity"})]}, live=["host"]))
+        decl("proof", per="account", right="runs", at="host", phase="foothold"), decl("kernel", phase="post-exploitation"),
+        decl("audit", phase="foothold"), decl("held", when={"has": "account"})]}, live=["host"]))
     scan(c)
     assert (_states(s, ROW), _states(s, lead)) == ({}, {})
-    as_worker(s, {"kind": "attempt", "scope_item": lead, "facet": "shell", "outcome": "achieved",
-                  "account": {"name": "svc_mail", "realm": "CORP"}}, "worker:lead")
+    as_worker(s, {"kind": "attempt", "scope_item": lead, "facet": "shell", "outcome": "achieved"}, "worker:lead")
+    as_worker(s, session_says("runs", ROW, accounts=["svc_mail"], realm="CORP"), "worker:lead")
     ret(s, lead, ending="handback")
     scan(c)
-    assert _states(s, ROW) == dict.fromkeys(("host/proof svc_mail", "host/kernel", "host/audit", "host/held"), FC.OPEN)
+    assert _states(s, ROW) == dict.fromkeys(("host/proof corp/svc_mail", "host/kernel", "host/audit", "host/held"), FC.OPEN)
     assert (_states(s, lead), _states(s, OTHER)) == ({}, {})
     st, mp = s.snapshot()
-    assert OB.owed(st, mp, ROW) == [] and {o.identity for o in OB.owed(st, mp, lead)} == {None, "CORP\\svc_mail"}
+    assert {o.identity for o in OB.owed(st, mp, ROW)} == {"corp\\svc_mail"} and [o.facet for o in OB.owed(st, mp, lead)] == ["shell"]
 
 
 def test_a_row_with_source_code_is_held_to_its_audits_findings_once_one_is_accepted(tmp_path):
@@ -718,7 +832,7 @@ DOM = "corp.local"
 DOMAIN_STEPS = {f"{d} {DOM}" for d in ("ad-methodology/directory-collected", "ad-methodology/delegation",
                                        "ad-methodology/gpo", "ad-methodology/lockout-policy",
                                        "adcs-methodology/templates")}
-ACCOUNT_STEPS = {f"ad-methodology/acl-edges {DOM}/bob"}
+ACCOUNT_STEPS = {f"ad-methodology/acl-edges {DOM}/evidence/bob.pw"}
 
 
 def _domain(tmp_path, dc_fact: str = f"domain={DOM}"):
@@ -731,8 +845,11 @@ def _domain(tmp_path, dc_fact: str = f"domain={DOM}"):
     return s
 
 
-def _cred(s, **kw) -> None:
+def _cred(s, on: Sequence[str] = (), **kw) -> None:
+    """A credential, by default one named bob.pw, and the logins it did on the hosts `on`."""
     s.apply({"kind": "cred.set", "cred": "evidence/bob.pw", "type": "password", "found_on": OTHER, **kw})
+    if on:
+        s.apply(came_of(kw.get("cred", "evidence/bob.pw"), *on))
 
 
 def _per_domain(s, si: str) -> dict[str, str]:
@@ -745,7 +862,7 @@ def test_a_domains_steps_open_on_its_controller_once_an_account_of_it_works_on_a
     c = Coord(s, CONTENT)
     scan(c)
     assert (_per_domain(s, ROW), _per_domain(s, OTHER)) == ({}, {})
-    _cred(s, username=username, valid_on=[OTHER])
+    _cred(s, username=username, on=[OTHER])
     before = json.dumps([s.state["cred_approvals"], s.state["accounts"]])
     scan(c)
     assert (_per_domain(s, ROW), _per_domain(s, OTHER)) == (dict.fromkeys(DOMAIN_STEPS | ACCOUNT_STEPS, FC.OPEN), {})
@@ -754,11 +871,12 @@ def test_a_domains_steps_open_on_its_controller_once_an_account_of_it_works_on_a
 
 
 @pytest.mark.parametrize("cred", (
-    {"username": "bob", "valid_on": [OTHER]},
-    {"identity": {"name": "bob", "realm": "CORP", "kind": "local"}, "valid_on": [OTHER]},
-    {"username": "SALES\\bob", "valid_on": [OTHER]},
+    {"username": "bob", "on": [OTHER]},
+    {"identity": {"name": "bob", "realm": "CORP", "kind": "local"}, "on": [OTHER]},
+    {"username": "SALES\\bob", "on": [OTHER]},
     {"username": "CORP\\bob"},
-), ids=("no realm", "a local account", "another domain", "works nowhere"))
+    {"username": "bob", "on": [ROW]},
+), ids=("no realm", "a local account", "another domain", "works nowhere", "the controller's own"))
 def test_a_credential_that_is_no_working_account_of_the_domain_opens_none_of_its_steps(tmp_path, cred):
     s = _domain(tmp_path)
     _cred(s, **cred)
@@ -766,17 +884,10 @@ def test_a_credential_that_is_no_working_account_of_the_domain_opens_none_of_its
     assert _per_domain(s, ROW) == {}
 
 
-def test_a_credential_that_works_on_the_controller_opens_the_domains_steps_whatever_its_account(tmp_path):
-    s = _domain(tmp_path)
-    _cred(s, username="bob", valid_on=[ROW])
-    scan(Coord(s, CONTENT))
-    assert _per_domain(s, ROW) == dict.fromkeys(DOMAIN_STEPS, FC.OPEN)
-
-
 @pytest.mark.parametrize("fact", ("domain-joined=true", "domain=CORP"))
 def test_a_fact_that_gives_no_dns_name_names_no_domain_until_the_directory_holds_it(tmp_path, fact):
     s = _domain(tmp_path, fact)
-    _cred(s, username="CORP\\bob", valid_on=[ROW])
+    _cred(s, username="CORP\\bob", on=[ROW])
     c = Coord(s, CONTENT)
     scan(c)
     assert _per_domain(s, ROW) == {}
@@ -788,7 +899,7 @@ def test_a_fact_that_gives_no_dns_name_names_no_domain_until_the_directory_holds
 
 def test_a_controller_whose_fact_says_more_than_the_name_is_a_controller_of_the_domain_it_begins_with(tmp_path):
     s = _domain(tmp_path, f"domain={DOM.upper()} (NetBIOS CORP), forest root; DC01.{DOM}")
-    _cred(s, username="CORP\\bob", valid_on=[OTHER])
+    _cred(s, username="CORP\\bob", on=[OTHER])
     scan(Coord(s, CONTENT))
     assert _per_domain(s, ROW) == dict.fromkeys(DOMAIN_STEPS | ACCOUNT_STEPS, FC.OPEN)
 
@@ -819,56 +930,75 @@ def test_a_controller_no_record_ties_to_a_domain_is_of_the_closest_known_one_ove
 
 # ---------------------------------------------------------------- the narrowed scan against the whole one
 
-def test_each_account_held_of_a_domain_opens_one_step_on_its_controller_and_one_more_when_gained(tmp_path):
-    """One account under two credentials, in either spelling, is one subject. What a confirmation said stays with the
-    account it named, and an account whose name reads as a secret is told by a digest."""
+def test_the_accounts_held_of_a_domain_are_asked_on_its_controller_one_step_a_credential_and_one_an_account_that_administers(tmp_path):
+    """What a login said stays with the account it named, and an account whose name reads as a secret is told by no name."""
     s = _domain(tmp_path)
-    c = Coord(s, corpus(tmp_path, {"dom": [decl("paths", per="domain-account", phase="post-exploitation")]},
+    c = Coord(s, corpus(tmp_path, {"dom": [decl("paths", per="account", at="directory", phase="post-exploitation")]},
                         live=["dom"]))
-
-    def subjects() -> dict[str, str]:
-        scan(c)
-        assert _states(s, OTHER) == {}
-        return {f["subject"]["key"]: f["subject"]["label"] for f in FC.of(row(s, ROW))}
 
     def gained(cred: str, username: str) -> dict[str, str]:
-        _cred(s, cred=cred, username=username, valid_on=[OTHER])
-        return subjects()
-    held = {f"{DOM}/bob": "corp\\bob"}
+        _cred(s, cred=cred, username=username, on=[OTHER])
+        scan(c)
+        assert _states(s, OTHER) == {}
+        return {f["subject"]["key"]: f["subject"]["label"] for f in FC.of(row(s, ROW)) if f.get("state") != FC.WITHDRAWN}
+    held = {f"{DOM}/evidence/bob.pw": f"{DOM}\\bob"}
     assert gained("evidence/bob.pw", "CORP\\bob") == held
-    assert gained("evidence/bob.hash", f"Bob@{DOM}") == held
+    assert gained("evidence/bob.hash", f"Bob@{DOM}") == held                     # another way of the same account
     assert gained("evidence/eve.pw", "SALES\\eve") == held
-    held[f"{DOM}/ada"] = f"{DOM}\\ada"
+    held[f"{DOM}/evidence/ada.pw"] = f"{DOM}\\ada"
     assert gained("evidence/ada.pw", f"ada@{DOM}") == held
-    held[f"{DOM}/f004c02$"] = "corp\\F004C02$"
-    assert gained("evidence/machine.hash", "CORP\\F004C02$") == held
-    _cred(s, cred="evidence/ada.pw", username="CORP\\zoe")
-    assert subjects() == held
-    held[f"{DOM}/zoe"] = "corp\\zoe"
+    held[f"{DOM}/evidence/ada.pw"] += f", {DOM}\\zoe"
     assert gained("evidence/ada.pw", "CORP\\zoe") == held
+    s.apply(came_of("evidence/ada.pw", OTHER, answer="admin", accounts=["zoe"], realm="CORP"))
+    held |= {f"{DOM}/evidence/ada.pw": f"{DOM}\\ada", f"{DOM}/zoe": f"{DOM}\\zoe"}
+    assert gained("evidence/cy.pw", "SALES\\cy") == held
     secret = "xK9mQ2vL8pR4tY7wN3bZ6cF1"
-    s.apply({"kind": "login.seen", "realm": "CORP", "service": "smb", "answers": {"opened": {OTHER: [secret, "bob"]}}})
-    told = subjects()
-    assert len(told) == len(held) + 1 and held.items() < told.items() and secret.lower() not in json.dumps(told).lower()
-    assert set(_states(s, ROW).values()) == {FC.OPEN} and s.verify()
+    s.apply(came_of("evidence/bob.pw", OTHER, accounts=[secret], realm="CORP"))
+    held[f"{DOM}/evidence/bob.pw"] += ", account withheld"
+    assert gained("evidence/cy.pw", "SALES\\cy") == held
+    assert {v for k, v in _states(s, ROW).items()} == {FC.OPEN} and secret.lower() not in json.dumps(row(s, ROW)).lower() and s.verify()
 
 
-def test_the_narrowed_scan_follows_an_account_of_the_domain_wherever_it_works(tmp_path):
-    """A credential names the member it works on, never the controller, whose steps its record must still move."""
-    s = _domain(tmp_path)
-    c = Coord(s, corpus(tmp_path, {"dom": [decl("collect", per="domain", when={"has": "domain-account"})]},
-                        live=["dom"]))
-    scan(c)
-    _cred(s, identity={"name": "bob", "realm": "CORP"}, valid_on=[OTHER])
-    scan(c)
-    assert (_states(s, ROW), _states(s, OTHER)) == ({f"dom/collect {DOM}": FC.OPEN}, {})
+@pytest.mark.parametrize("seed_", range(12))
+def test_a_scan_of_the_rows_a_change_concerns_leaves_a_scan_of_all_rows_nothing_to_open(tmp_path, seed_):
+    """Logins by address and by name, under a domain's names before and after the directory tells them, approvals, reviews and
+    derived tokens, in any order: each is followed by the scan of its rows, which some of the time reads several at once."""
+    s, decls = mk(tmp_path), [
+        *(decl(f"{at or 'any'}-{right}", per="account", right=right, **({"at": at} if at else {}))
+          for at, right in ((None, "logs-in"), ("host", "runs"), ("service", "administers"), ("directory", "logs-in"), ("directory", "runs"))),
+        decl("kernel", phase="post-exploitation"), decl("cloud", phase="post-exploitation", right="logs-in"),
+        decl("collect", per="domain", at="directory", when={"has": "account"})]
+    content = corpus(tmp_path / "c", {"all": decls}, live=["all"])
+    c, partial, often = Coord(s, content), list[int](), random.Random(seed_)
+    real = CHK.dirty_rows
+
+    def scanned(*a) -> set[str] | None:
+        if (rows := real(*a)) is not None:
+            partial.append(len(rows))
+        return rows
+
+    def each(_ev: dict, _actor: str | None, _applied: bool) -> None:
+        if often.random() < 0.4:
+            return
+        head = None
+        while head != (head := s.state["last_seq"]):
+            scan(c)
+        with s.borrowed() as (st, mp):
+            missed = CHK.wanted(st, mp, CHK._held_to(cast(Any, c), st))
+        assert (missed.events, missed.reopens) == ({}, [])
+    with pytest.MonkeyPatch.context() as m:
+        m.setattr(CHK, "dirty_rows", scanned)
+        tally = random_run(s, seed_, 60, each, facets=True, logins=True)
+    opened = {e["declared"].partition("/")[2].partition("-")[0] for e in s.log.events(kinds=("facet.open",)) if e["declared"].startswith("all/")}
+    assert tally["login.seen"] > 5 and len(partial) > 20 and min(partial) < len(s.state["coverage"])
+    assert {"any", "host", "kernel", "cloud"} <= opened and s.verify()
 
 
 def _closed_controller(tmp_path):
     """The shipped content, and ROW a controller that closed with its step about CORP\\bob."""
     s = _domain(tmp_path)
     c = Coord(s, CONTENT)
-    _cred(s, username="CORP\\bob", valid_on=[OTHER])
+    _cred(s, username="CORP\\bob", on=[OTHER])
     scan(c)
     _shuts(s, ROW)
     return s, c
@@ -881,16 +1011,16 @@ def _paths(s) -> set[str]:
 
 def test_a_closed_controller_reopens_once_for_the_accounts_of_its_domain_won_on_a_member_and_asks_the_paths_of_each(tmp_path):
     s, c = _closed_controller(tmp_path)
-    _cred(s, cred="evidence/bob.hash", username=f"Bob@{DOM}", valid_on=[OTHER])
-    _cred(s, cred="evidence/eve.pw", username="SALES\\eve", valid_on=[OTHER])
+    _cred(s, cred="evidence/bob.hash", username=f"Bob@{DOM}", on=[OTHER])
+    _cred(s, cred="evidence/eve.pw", username="SALES\\eve", on=[OTHER])
     scan(c)
     assert _reopened(s) == [] and row(s, ROW)["state"] == "covered"      # an account it had a step about, and another domain's
     for name in ("ada", "cy"):
-        _cred(s, cred=f"evidence/{name}.pw", username=f"CORP\\{name}", valid_on=[OTHER])
+        _cred(s, cred=f"evidence/{name}.pw", username=f"CORP\\{name}", on=[OTHER])
     scan(c)
-    assert _reopened(s) == [(ROW, "account", f"{DOM}/ada")]
-    assert _paths(s) == {f"{DOM}/{name}" for name in ("bob", "ada", "cy")}
-    assert on_a_line(SP.spawn_brief(*s.snapshot(), ROW, "handler"), f"{DOM}/ada", "won after it closed")
+    assert _reopened(s) == [(ROW, "account", f"{DOM}/evidence/ada.pw")]
+    assert _paths(s) == {f"{DOM}/evidence/{name}.pw" for name in ("bob", "ada", "cy")}
+    assert on_a_line(SP.spawn_brief(*s.snapshot(), ROW, "handler"), f"{DOM}/evidence/ada.pw", "won after it closed")
     _shuts(s, ROW)
     scan(c)
     assert len(_reopened(s)) == 1 and row(s, ROW)["state"] == "covered" and s.verify()
@@ -898,13 +1028,13 @@ def test_a_closed_controller_reopens_once_for_the_accounts_of_its_domain_won_on_
 
 def test_an_account_recorded_without_its_domain_opens_its_step_and_reopens_the_controller_once_a_login_shows_it(tmp_path):
     s, c = _closed_controller(tmp_path)
-    _cred(s, cred="evidence/frank.pw", username="frank", valid_on=[OTHER])
-    s.apply({"kind": "login.seen", "realm": "CORP", "service": "smb", "answers": {"refused": {OTHER: ["frank"]}}})
+    _cred(s, cred="evidence/frank.pw", username="frank", on=[OTHER])
+    s.apply(came_of("evidence/frank.pw", OTHER, answer="refused", accounts=["frank"], realm="CORP"))
     scan(c)
-    assert _reopened(s) == [] and _paths(s).isdisjoint({f"{DOM}/frank"})
-    s.apply({"kind": "login.seen", "realm": "CORP", "service": "smb", "answers": {"opened": {OTHER: ["frank"]}}})
+    assert _reopened(s) == [] and _paths(s) == {f"{DOM}/evidence/bob.pw"}
+    s.apply(came_of("evidence/frank.pw", OTHER, accounts=["frank"], realm="CORP"))
     scan(c)
-    assert _reopened(s) == [(ROW, "account", f"{DOM}/frank")] and f"{DOM}/frank" in _paths(s)
+    assert _reopened(s) == [(ROW, "account", f"{DOM}/evidence/frank.pw")] and f"{DOM}/evidence/frank.pw" in _paths(s)
     _shuts(s, ROW)
     scan(c)
     assert len(_reopened(s)) == 1 and row(s, ROW)["state"] == "covered" and s.verify()
@@ -914,12 +1044,13 @@ def test_a_guest_session_on_a_member_opens_no_step_of_the_domain_and_reopens_no_
     s, c = _closed_controller(tmp_path)
     before = _states(s, ROW)
 
-    def printed(said: str) -> None:
-        s.apply_many(ingest(f"SMB   {OTHER}   445   FILES   [+] {DOM}\\{said}\n", "nxc-logins"))
+    def printed(said: str, mark: str = "") -> None:
+        s.apply_many(ingest(f"SMB   {OTHER}   445   FILES   [+] {DOM}\\{said} {mark}\n", "nxc-logins"))
         scan(c)
     printed("guest: (Guest)")
+    printed("ada:Winter2026!")                      # what no recorded credential did
     assert _reopened(s) == [] and _states(s, ROW) == before
-    printed("ada:Winter2026! ")
+    printed("ada:Winter2026!", "(Pwn3d!)")
     assert _reopened(s) == [(ROW, "account", f"{DOM}/ada")]
 
 
@@ -928,21 +1059,21 @@ COMMIT = f"1.22.0+{HEX}a3bf4f1b"                             # a version that ho
 HELD_BACK = {               # a subject whose key reads as a secret, its label by owner, and one beside it whose key does not:
                             # a client's map takes no version that reads as a secret
     "a machine's account beside its domain": (
-        "domain-account", _maps(ports=["88/tcp:kerberos-sec", "389/tcp:ldap"], facts=["domain=corp.internal"]),
+        {"at": "directory"}, _maps(ports=["88/tcp:kerberos-sec", "389/tcp:ldap"], facts=["domain=corp.internal"]),
         [{"kind": "login.seen", "realm": "corp.internal", "service": "smb",
-          "answers": {"opened": {OTHER: ["DESKTOP-AB1C2D3$", "bob"]}}}],
+          "answers": {"admin": {OTHER: ["DESKTOP-AB1C2D3$", "bob"]}}}],
         "corp.internal/sha256:", {"client": "corp.internal\\DESKTOP-AB1C2D3$", "lab": "corp.internal\\DESKTOP-AB1C2D3$"},
         "corp.internal/bob"),
     "an account named like a hash": (
-        "credential", _maps(ports=["22/tcp:ssh"]),
+        {}, _maps(ports=["22/tcp:ssh"]),
         [{"kind": "login.seen", "realm": ROW, "service": "ssh", "answers": {"admin": {ROW: [HEX, "bob"]}}}],
-        "login:sha256:", {"client": "account withheld", "lab": "account withheld"}, "login:bob"),
+        "sha256:", {"client": "account withheld", "lab": "account withheld"}, "bob"),
     "a web session's file": (
-        "credential", _maps(ports=["443/tcp:https:nginx:1.26.2"]),
-        [{**_valid(ref), "username": who} for ref, who in (("loot/web01-Qx7Zp2Lm9Vt4Kd8s", "noah"), ("loot/ann.txt", "ann"))],
-        "sha256:", {"client": "credential withheld", "lab": "loot/web01-Qx7Zp2Lm9Vt4Kd8s"}, "loot/ann.txt"),
+        {}, _maps(ports=["443/tcp:https:nginx:1.26.2"]),
+        [ev for ref in ("loot/web01-Qx7Zp2Lm9Vt4Kd8s", "loot/ann.txt") for ev in (_recorded(ref, None), came_of(ref, ROW))],
+        "sha256:", {"client": "account withheld", "lab": "loot/web01-Qx7Zp2Lm9Vt4Kd8s"}, "loot/ann.txt"),
     "a product built from a commit": (
-        "product", _maps(ports=[f"3000/tcp:http:Gitea:{COMMIT}", "80/tcp:http:nginx:1.26.2"]), [_maps()],
+        {"per": "product"}, _maps(ports=[f"3000/tcp:http:Gitea:{COMMIT}", "80/tcp:http:nginx:1.26.2"]), [_maps()],
         "sha256:", {"lab": f"Gitea {COMMIT}"}, "nginx 1.26.2"),
 }
 
@@ -952,11 +1083,11 @@ def test_a_subject_that_reads_as_a_secret_holds_back_no_other_step_of_its_row_an
         tmp_path, case, owner):
     """Its own step opens under a digest, once, and every other key keeps its form. An account's name is withheld on every
     engagement, any other label only where the owner gates secrets."""
-    per, maps, shown, digest, labels, beside = HELD_BACK[case]
+    asks, maps, shown, digest, labels, beside = HELD_BACK[case]
     s = seed(mk(tmp_path, owner, "supervised"), ROW, OTHER)
     s.apply(maps)
     s.apply_many(shown)
-    c = Coord(s, corpus(tmp_path, {"host": [decl("about", per=per, phase="post-exploitation"), decl("port", per="port"),
+    c = Coord(s, corpus(tmp_path, {"host": [decl("about", **{"per": "account", "phase": "post-exploitation", **asks}), decl("port", per="port"),
                                             decl("whole")]}, live=["host"]))
     scan(c)
     steps = _states(s, ROW)
@@ -990,10 +1121,10 @@ def test_a_domain_whose_name_reads_as_a_secret_keeps_its_steps_and_the_record_th
     s = seed(mk(tmp_path), ROW, OTHER)
     s.apply(_maps(ports=["88/tcp:kerberos-sec", "389/tcp:ldap"], facts=[f"domain={domain}"]))
     long = [f"loot/{'a/' * 100}{n}.txt" for n in (1, 2)]
-    s.apply_many([_valid(ref) for ref in long])
-    s.apply({"kind": "login.seen", "realm": domain, "service": "smb", "answers": {"opened": {OTHER: ["bob"]}}})
-    c = Coord(s, corpus(tmp_path, {"dom": [decl("collect", per="domain", when={"has": "domain-account"}, closes={"record": "directory"}),
-                                           decl("use", per="credential")]}, live=["dom"]))
+    s.apply_many([ev for ref in long for ev in (_recorded(ref, None), came_of(ref, ROW))])
+    s.apply(came_of(long[0], OTHER, accounts=["bob"], realm=domain))
+    c = Coord(s, corpus(tmp_path, {"dom": [decl("collect", per="domain", when={"has": "account"}, at="directory", closes={"record": "directory"}),
+                                           decl("use", per="account")]}, live=["dom"]))
     scan(c)
     states = _states(s, ROW)
     assert sorted(k.partition(":")[0] for k in states) == ["dom/collect sha256", "dom/use sha256", "dom/use sha256"]
@@ -1001,16 +1132,15 @@ def test_a_domain_whose_name_reads_as_a_secret_keeps_its_steps_and_the_record_th
     assert [v for k, v in _states(s, ROW).items() if "collect" in k] == [FC.CLOSED]
 
 
-@pytest.mark.parametrize(("works_on", "reason"), (
-    ([[OTHER, ROW]], "valid_on"), ([[OTHER], [ROW]], "account"), ([[ROW], [OTHER]], "valid_on"),
-), ids=("one pass", "the member first", "the controller first"))
-def test_an_account_that_works_on_a_member_and_on_the_closed_controller_reopens_it_once(tmp_path, works_on, reason):
+@pytest.mark.parametrize("works_on", ([[OTHER, ROW]], [[OTHER], [ROW]], [[ROW], [OTHER]]),
+                         ids=("one pass", "the member first", "the controller first"))
+def test_an_account_that_works_on_a_member_and_on_the_closed_controller_reopens_it_once(tmp_path, works_on):
     s, c = _closed_controller(tmp_path)
     for hosts in works_on:
-        _cred(s, cred="evidence/ada.pw", username="CORP\\ada", valid_on=hosts)
+        _cred(s, cred="evidence/ada.pw", username="CORP\\ada", on=hosts)
         scan(c)
-    assert [why for _, why, _ in _reopened(s)] == [reason] and f"{DOM}/ada" in _paths(s)
-    assert _of(s, "internal-methodology/valid-on") == {"evidence/ada.pw": FC.OPEN}
+    assert [why for _, why, _ in _reopened(s)] == ["account"] and f"{DOM}/evidence/ada.pw" in _paths(s)
+    assert _of(s, "internal-methodology/reuse-tried") == {"evidence/ada.pw": FC.OPEN}
     _shuts(s, ROW)
     scan(c)
     assert len(_reopened(s)) == 1 and row(s, ROW)["state"] == "covered"
@@ -1022,7 +1152,7 @@ def test_an_account_won_later_reopens_no_controller_the_operator_closed_or_set_a
     s, c = _closed_controller(tmp_path)
     s.apply(word, actor="operator")
     state = row(s, ROW)["state"]
-    _cred(s, cred="evidence/ada.pw", username="CORP\\ada", valid_on=[OTHER])
+    _cred(s, cred="evidence/ada.pw", username="CORP\\ada", on=[OTHER])
     scan(c)
     assert _reopened(s) == [] and row(s, ROW)["state"] == state
 
@@ -1057,7 +1187,7 @@ def test_the_look_for_virtual_hosts_opens_once_the_map_holds_a_domain_of_the_hos
 
 def test_a_build_a_service_tells_is_researched_and_the_exact_build_is_asked_of_who_got_in(tmp_path):
     """The step opens with the first account, and a build with no update revision leaves it open."""
-    s = _store(tmp_path, ROW)
+    s = _scoped(_store(tmp_path, ROW), ROW)
     c = Coord(s, CONTENT)
 
     def exact() -> list[str]:
@@ -1065,7 +1195,7 @@ def test_a_build_a_service_tells_is_researched_and_the_exact_build_is_asked_of_w
         return [*_of(s, "internal-methodology/os-build").values()]
     s.apply({"kind": "map.upsert_host", "host": ROW, "os": "Windows", "facts": ["windows-build=17763|nmap"]}, actor="coordinator")
     assert exact() == [] and _researched(s) == ["os 17763"]
-    attempt(s, ROW, "shell", "achieved", account={"name": "svc_mail"}, not_a_finding="a foothold")
+    as_worker(s, session_says("runs", ROW, accounts=["svc_mail"]), "worker:w1")
     assert exact() == [FC.OPEN]
     s.apply({"kind": "map.upsert_host", "host": ROW, "facts": ["os-build=10.0.17763.2114|ver"]}, actor="coordinator")
     assert exact() == [FC.CLOSED] and _researched(s) == ["os 17763.2114"]

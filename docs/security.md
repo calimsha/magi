@@ -918,9 +918,11 @@ Of NetExec's databases the query in the pod selects, for a login, the identifier
 
 The account position is kept as an identifier, not checked as an identity: a password supplied as the username, or a swapped username and password file, records that text as an account, and the secret detector passes over the answers, realm and job of a tool's record for that reason, and of no other. Resolving a reference by username does not establish which value the job tried. Manually ingesting a login log again records its answers again; only the automatic job path deduplicates reads.
 
-*In the code:* `state/models.py::LoginSeen`, `mcp/autoingest.py::job_ended`, `ingest/artifacts.py::unobserved`, `state/fold/leases.py::_login_admit`, `state/access.py::held`.
+*In the code:* `state/models.py::LoginSeen`, `mcp/autoingest.py::job_ended`, `ingest/artifacts.py::unobserved`, `state/fold/leases.py::_login_admit`, `state/access.py::held`, `mcp/tools_ledger.py::Outcome`.
 
 *Tests:* `test_nxc_logins.py::test_login_values_never_enter_observations`,
+`test_checklists.py::test_c6_a_tools_refusal_withdraws_no_step_and_a_sessions_withdraws_the_unanswered_ones_of_that_way_alone`,
+`test_tools_ledger.py::test_c6_a_session_says_what_came_of_its_logins_as_its_own_word_whatever_mark_it_asks_for`,
 `test_nxc_relations.py::test_database_relations_never_read_credential_values`,
 `test_access.py::test_c6_no_record_of_a_login_bears_a_mark_that_is_not_its_writers`,
 `test_access.py::test_c6_an_account_a_session_names_passes_the_secret_gate_and_one_a_tool_printed_is_kept`,
@@ -1070,7 +1072,7 @@ A pipeline spends no model call, so its bound is time: it is killed after `coord
 Limits:
 
 - **KL-39.** What settles a row's work, a revision, a consolidation or a clean-up, passes the row's own ceilings. Close-out's reviews and reporter run past the spend ceiling, within their two rounds. The checks of `conform` and the probes of a failed binding are not counted. What a search service charges is in no budget of the harness: a run sends 200 queries at most, and one that failed is made once more.
-- **KL-40.** Only the run's budgets bound some of its work: `budgets.max_cost_usd`, which is off until the operator sets it, and `--max-spawns`. No ceiling counts the failed tries of a host over all its rows, so a host with many leads can spend a row's allowance on each, and a lead that names no site is never refused as already known. A stage that records only a new dead end counts as progress, so no stall holds its row. A closed host reopens when a new port or product shows on it, or when a login shows a new account of a domain it controls, and the target says what shows. The harness's own pipelines are no handler starts: `--max-spawns` does not count them, and a run allowed none still makes them.
+- **KL-40.** Only the run's budgets bound some of its work: `budgets.max_cost_usd`, which is off until the operator sets it, and `--max-spawns`. No ceiling counts the failed tries of a host over all its rows, so a host with many leads can spend a row's allowance on each, and a lead that names no site is never refused as already known. A stage that records only a new dead end counts as progress, so no stall holds its row. A closed host reopens when a new port or product shows on it, or when a login with a recorded credential, a session's word or a line that claims administrative access shows a new account on it or in a domain it controls, and the target says what shows. The harness's own pipelines are no handler starts: `--max-spawns` does not count them, and a run allowed none still makes them.
 
 *In the code:* `state/holds.py::overspent`, `coordinator/stages.py::start`, `coordinator/stages.py::brake`,
 `state/fold/handlers.py::_spawn_admit`, `state/tracks.py::admits`, `state/inventory.py::over_budget`,
@@ -1228,7 +1230,7 @@ The formats are told in [`worker-tools.md`](architecture/worker-tools.md#parsers
 
 Limits:
 
-- **KL-43.** A file server chooses the names and remarks of its shares, and nxc prints them raw. A remark with line breaks can put hosts, facts and shares of any address into the run's record, and logins that never happened; output of a remote command that nxc runs can imitate a login line too. Such a forged login can name any account on any host in scope. One that claims administrative access can start the host work that follows from it, and one that only claims to have worked can open the steps for a domain's account. One odd line can also leave that log unread for the whole range, which the journal says.
+- **KL-43.** A file server chooses the names and remarks of its shares, and nxc prints them raw. A remark with line breaks can put hosts, facts and shares of any address into the run's record, and logins that never happened; output of a remote command that nxc runs can imitate a login line too. Such a forged login can name any account on any host in scope. One that claims administrative access can start the work that follows from it. One that claims less opens steps only for the recorded credential its command named, and one that reads as a refusal ends nothing. One odd line can also leave that log unread for the whole range, which the journal says.
 
 *In the code:* `mcp/results.py::unmarked`, `mcp/results.py::planner_block`, `mcp/results.py::feedback_block`,
 `coordinator/memory.py::render_steers`, `mcp/worker.py::_wrap`, `ingest/web.py::value_text`,
@@ -1245,6 +1247,7 @@ Limits:
 `test_worker_refusals.py::test_i5_a_marker_in_a_file_reads_in_round_brackets_on_each_page_and_the_harness_block_before_it_stands`,
 `test_planner_session_direct.py::test_i5_a_planners_steer_that_imitates_the_operators_is_read_whole_inside_the_planners_block`,
 `test_prop_records.py::test_i5_a_hostile_file_records_the_identifiers_its_format_names_or_nothing`,
+`test_checklists.py::test_i5_a_line_with_no_recorded_credential_opens_no_step_below_an_administrators`,
 `test_app_filters.py::test_i5_no_text_of_a_script_splits_its_hosts_fact_or_forges_another`,
 `test_endpoints.py::test_i5_a_hostile_description_writes_whole_lines_and_no_control_character`,
 `test_endpoints.py::test_i5_a_word_of_a_document_is_taken_of_a_scalar_alone`,
@@ -1407,7 +1410,7 @@ An answer from another row, from another kind of helper or without evidence is r
 
 A pipeline's run closes a step only when it ended with exit 0, left its table and is newer than the step's last reopening. If the run failed, the step stays open for a session, and so does a step that looks for names when the table shows one that differs. A seed's step works differently, since no session works a seed: a run that was given up closes it with no result, and its record says why. The operator can reopen the step, which asks for another run. A run that ended well closes its step though its bounds left something unasked, as the search of public code does past twenty terms; the journal says what.
 
-A hand-back is refused while the row owes a decision on a result it achieved, or the checks that follow a gained identity, unless it is blocked, waiting or cut short. A verdict handed back over an open step is kept, and counts once nothing is open. Where the kind of work reviews verdicts, the run closes the row only after that review. A row whose steps were all ruled out is closed by the operator, a lead's row whose lead was ruled out by the run, as unfinished work. The operator's `/close` asks no more than that: what the row still owes does not hold it. Clean-up does not hold a row; it stays listed past the run's end until it is done or waived.
+A hand-back is refused while the row owes a decision on a result it achieved, or the checks that follow an account that runs commands on its host, unless it is blocked, waiting, refused by its model or cut short. A verdict handed back over an open step is kept, and counts once nothing is open. Where the kind of work reviews verdicts, the run closes the row only after that review. A row whose steps were all ruled out is closed by the operator, a lead's row whose lead was ruled out by the run, as unfinished work. The operator's `/close` asks no more than that: what the row still owes does not hold it. Clean-up does not hold a row; it stays listed past the run's end until it is done or waived.
 
 Which records close which step is told in [`stages.md`](architecture/stages.md#attempts-and-facets).
 

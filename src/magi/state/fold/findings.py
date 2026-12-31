@@ -1514,7 +1514,7 @@ def _cred_names(st: dict, mp: dict, ev: M.CredSet) -> set[str]:
     """The names `cred_target` may look up on the map for the entries of `ev`, whose hosts the store then
     loads."""
     out: set[str] = set()
-    for raw in (*ev.valid_on, *ev.suspected_on, *ev.services):
+    for raw in (*ev.suspected_on, *ev.services):
         s = raw.strip()
         for spelled in (s, *((m.group(1).strip(),) if (m := _PAREN_SERVICE.fullmatch(s)) else ())):
             out |= {spelled, _word_host(spelled.partition(" ")[0])[0]}
@@ -1555,22 +1555,21 @@ def cred_targets(st, mp, ev: M.CredSet) -> M.CredSet:
     that is one account name fills `identity`."""
     if ev.identity is None and ev.username is not None and (found := accounts.named(ev.username)) is not None:
         ev = ev.model_copy(update={"identity": found})
-    if not (ev.valid_on or ev.suspected_on or ev.services):
+    if not (ev.suspected_on or ev.services):
         return ev
     services: dict[str, list[str]] = {}
-    lists: dict[str, list[str]] = {"valid_on": [], "suspected_on": []}
-    for field, keys in lists.items():
-        for raw in getattr(ev, field):
-            k, svcs = cred_target(st, mp, raw, field)
-            if k not in keys:
-                keys.append(k)
-            have = services.setdefault(k, [])
-            have.extend(s for s in svcs if s not in have)
+    suspected: list[str] = []
+    for raw in ev.suspected_on:
+        k, svcs = cred_target(st, mp, raw, "suspected_on")
+        if k not in suspected:
+            suspected.append(k)
+        have = services.setdefault(k, [])
+        have.extend(s for s in svcs if s not in have)
     for raw, svcs in ev.services.items():
         k, named = cred_target(st, mp, raw, "services")
         have = services.setdefault(k, [])
         have.extend(s for s in [*named, *svcs] if s and s not in have)
-    return ev.model_copy(update={**lists, "services": {k: v for k, v in services.items() if v}})
+    return ev.model_copy(update={"suspected_on": suspected, "services": {k: v for k, v in services.items() if v}})
 
 
 def _cred_set_worker(st, mp, ev: M.CredSet, w: Worker) -> None:
@@ -1585,7 +1584,7 @@ def _cred_set_worker(st, mp, ev: M.CredSet, w: Worker) -> None:
     if ev.test_account:
         raise Refused(f"{ev.actor} is a helper: a test account is recorded by the handler that created it")
     own = RW.names_of(w.target) - {""}
-    named = [*ev.valid_on, *ev.suspected_on] + ([ev.found_on] if ev.found_on else [])
+    named = [*ev.suspected_on, *((ev.found_on,) if ev.found_on else ())]
     other = [t for t in named if t not in own and hostkey(t) not in own]
     if other:
         raise Refused(f"{ev.actor} is a helper on {w.target!r}: its credential may name only that target, not {other} — "
@@ -1610,6 +1609,8 @@ worker_kind("cred.set", target=None, helpers=("screen",), check=_cred_set_worker
 def _cred_set_admit(st, mp, ev: M.CredSet) -> M.CredSet:
     """Stamps the row that creates a test account and the account the credential is a session of. Only its
     first record makes a credential a test account and names its `fixture`."""
+    if ev.valid_on:
+        raise Refused("valid_on is no field of a credential's record: say where it logged in, and how far, with record_outcome")
     c = RW.find(st["cred_approvals"], "cred", ev.cred)
     if ev.username is not None and ev.identity is None and ev.actor.startswith("worker:"):
         raise Refused("username names no single account and identity is not given — give `identity` as one account "

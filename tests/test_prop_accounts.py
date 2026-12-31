@@ -26,7 +26,16 @@ from fixtures.coordinator import (
 from fixtures.engyaml import amend_engagement, doc_of, with_provided
 from fixtures.frozen import frozen_cfg
 from fixtures.gate_rig import SI
-from fixtures.ledger_seed import as_worker, attempt_event, host_lead, lead_rows, ret, seed, spawn
+from fixtures.ledger_seed import (
+    as_worker,
+    attempt_event,
+    host_lead,
+    lead_rows,
+    ret,
+    seed,
+    session_says,
+    spawn,
+)
 from fixtures.pipelines import JobPod, left_table
 from fixtures.pod import DirPod, GuiPod
 from fixtures.pod_net import TUN_ROUTE, LoginPod
@@ -634,7 +643,7 @@ def test_c5_a_test_account_recorded_as_an_approved_fixture_is_its_rows_from_the_
     host.asks_change(first, user)
     host.decides_change("approve", user)
     host.record(other, "loot/far.pw", "password", username="far", test_account=True, fixture=user)
-    host.record(first, MINE, "password", username="qa1", test_account=True, fixture=user, valid_on=[SI, FAR])
+    host.record(first, MINE, "password", username="qa1", test_account=True, fixture=user, suspected_on=[SI, FAR])
     before = written(host)
     assert approvals(host, MINE) == []
     for call in (first, other):
@@ -957,7 +966,8 @@ def test_c5_a_provided_login_and_what_it_yields_are_used_on_its_targets_alone(cr
     assert ran(sends(OF_BOB, FAR)) == [(OF_BOB, FAR)]                       # no target: the whole scope
 
     given_for(crawls, name)
-    as_worker(crawls.store, {"kind": "cred.set", "cred": BOB, "valid_on": [FAR]}, "worker:w1")
+    as_worker(crawls.store, {"kind": "cred.set", "cred": BOB, "suspected_on": [FAR]}, "worker:w1")
+    as_worker(crawls.store, session_says("opened", FAR, cred=BOB), "worker:w1")
     used, before = crawls.uses(), [*shell.ran]
     for way in (sends(BOB, FAR), sends(OF_BOB, FAR), f"curl -s -u bob:{SECRET} http://{name}/ http://{FAR}/",
                 f"nxc smb 10.0.0.0/30 -u bob -p {SECRET}", f"P={SECRET}; curl -s http://bob:$P@{FAR}/"):
@@ -1238,7 +1248,8 @@ def test_c5_only_the_operator_turns_his_denial_of_a_credential(unattended):
     [at], before = rig.openings(), written(rig)
     pre_approves(rig)
     assert rig.c.apply({"kind": "account.set", "cred": KEY, "status": "approved"}) is None
-    rig.record(call, KEY, valid_on=[SI])
+    rig.record(call, KEY, suspected_on=[SI])
+    as_worker(rig.store, session_says("opened", SI, cred=KEY), "worker:w1")
     with pytest.raises(Refused):
         as_worker(rig.store, {"kind": "account.set", "cred": KEY, "status": "approved"}, "worker:w1")
     refused(call("gate_request", **ask), "the operator denied")
