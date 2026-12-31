@@ -53,7 +53,7 @@ IPs, or sensitive route names:
 curl -s https://<TARGET>/ | grep -oP '<script.*?</script>' -o
 grep -rnoEi '(api[_-]?key|secret|passw).{0,80}' /workspace/pipelines/<run>/scripts/
 ```
-If a cloud API key is found (e.g. Google Maps), check whether it's scoped by IP/referrer/service; an unrestricted key allows billable calls against the owner's account.
+What a hit is worth: "A repository name, a token setting or a vendor key in a front-end bundle", below.
 
 **Source maps** — a `.js` file frequently has a matching `.js.map`:
 ```bash
@@ -79,6 +79,34 @@ exiftool file.docx
 Tools: browser view-source/devtools, `curl`/`wget`, Burp/ZAP,
 [waybackurls](https://github.com/tomnomnom/waybackurls) (historical URLs
 worth re-checking for leftover leaks), `exiftool`.
+
+### A repository name, a token setting or a vendor key in a front-end bundle
+
+**Assumption:** each key-like string or repository name in a production bundle is a leaked secret.
+**Signal:** `github.com/<org>/<repo>`, a setting such as `GITHUB_TOKEN` or `VITE_<NAME>_TOKEN`, or a vendor's SDK or licence
+key, in a script, a source map or an inline configuration.
+**Test:** list the names alone, so that no value is printed, then read the code around each for whose it is and where it
+is sent:
+
+```bash
+grep -rhoE '\b(GITHUB_TOKEN|(NEXT_PUBLIC|VITE|REACT_APP)_[A-Z0-9_]+)' /workspace/pipelines/<run>/scripts/ | sort | uniq -c
+grep -rhoE 'github\.com[/:][A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+' /workspace/pipelines/<run>/scripts/ | sort | uniq -c   # most are libraries': keep the owner's own
+```
+
+| What the bundle holds | What it is | What would prove more |
+|---|---|---|
+| A repository's name | a lead for the source review; it grants nothing | the repository opens with no login and was not meant to: `curl -s https://api.github.com/repos/<org>/<repo>`, where the scope reaches GitHub; a `404` is a private repository or none |
+| A setting's name with no value, or a placeholder | the code reads a setting; no secret is there | the value itself, in another chunk, an older build or the source map |
+| A value under a client prefix (`NEXT_PUBLIC_`, `VITE_`) | the build put it there for every visitor to read | that it is a server's secret: a configuration finding, rated by what it opens |
+| A Firebase `apiKey` | names the project; its rules decide who reads | `skill_ref('cloud-gcp-methodology', 'firebase-dataml')` |
+| Another `AIza…` key (Maps, Gemini) | limited by website, address or application and by API, or by nothing | an answer from outside those limits: a Maps key with none bills its owner, and a key that the Gemini API accepts is never meant to be public (`skill_ref('cloud-gcp-methodology', 'identity-oauth')`) |
+| A vendor's client key (Stripe `pk_`, a Mapbox public token) | made to be public | its secret counterpart (`sk_`, `rk_`, a Mapbox token with secret scopes) in the same place |
+| A component's licence key | read by code that runs in the visitor's browser | the vendor's documentation says that it opens an account or an API, and one read there succeeds |
+
+**Proof:** one harmless read that the key should not allow, sent after the `cred-use` gate from an address and with a
+`Referer` that are not the application's; choose a request that bills nothing. A key accepted only with the application's
+own `Referer` is restricted by website, a header that any client can send: say so.
+**Not it:** the string alone, however secret its name sounds; a public key that works as its vendor means it to.
 
 ## Insecure Source Code Management
 

@@ -91,8 +91,9 @@ immutable subjects, the environment protection gate) is `references/cloud-oidc-t
 
 **Post-exploitation, once code executes in a run.** Beyond
 `printenv` and `secrets`-context enumeration, GitHub's log-masking
-only redacts known literal secret *values* — double-base64-encoding
-`${{ toJson(secrets) }}` evades it entirely and decodes cleanly
+redacts the literal secret *values* and some encodings of them, a single
+base64 as a rule; hex, a list of decimal character codes or a double
+base64 of `${{ toJson(secrets) }}` evades it and decodes cleanly
 offline. Secrets referenced directly in an expression get written to
 an on-disk generated shell script under
 `/home/runner/work/_temp/*`, readable directly. Most thoroughly:
@@ -107,12 +108,68 @@ metadata reachability — self-hosted runners are frequently deployed
 inside the same network or cluster as production infrastructure,
 unlike GitHub-hosted ones.
 
-**Rogue self-hosted runner registration.** [synacktiv/gh-hijack-runner](https://github.com/synacktiv/gh-hijack-runner) registers an attacker-controlled machine as a fresh self-hosted runner against a victim repo/org, then waits for real jobs (carrying real secrets) to land on it; check wherever runner-registration tokens might be reachable.
-
 **Agents in workflows.** An agent step that reads what a stranger wrote is a trigger of its own:
 `skill_ref('cicd-methodology', 'agents-in-ci')`.
 
 **Covering tracks.** GitHub doesn't let you delete a PR directly, but a **suspended or content-flagged account** has all its PRs automatically removed — deliberately getting a throwaway account flagged (e.g. by posting reportable content elsewhere) retroactively hides exploit PRs from the UI, detectable only via SIEM/audit-log review, never from the GitHub interface.
+
+### A pull request from a branch of the same repository runs with the secrets
+
+**Assumption:** the approval of outside contributors and the review before a merge stand between a changed workflow and
+the secrets.
+**Signal:** release secrets stored on the repository or the organisation, and writers who release nothing: a maintainer,
+a bot account, a GitHub App that writes contents and workflows, an organisation's App installed on a contributor's own
+repository.
+**Where:** a `push`, or a `pull_request` from a branch inside the repository, runs the workflow as that branch has it,
+with every repository and organisation secret it names, before any review. `permissions: contents: read` limits
+`GITHUB_TOKEN` and no stored secret. An environment holds its secrets back only where it has rules.
+**Test:** read-only, with a token that the client gave or whose use is approved:
+
+```bash
+gh api --paginate repos/<org>/<repo>/actions/secrets --jq '.secrets[].name'                  # any branch's workflow reads these
+gh api --paginate repos/<org>/<repo>/actions/organization-secrets --jq '.secrets[].name'     # and these
+gh api repos/<org>/<repo>/environments --jq '.environments[] | [.name, ([.protection_rules[].type] | join(",")), (.deployment_branch_policy | tostring)] | @tsv'
+gh api --paginate repos/<org>/<repo>/collaborators --jq '.[] | select(.permissions.push) | [.login, .type, .role_name] | @tsv'
+gh api repos/<org>/<repo>/contents/.github/workflows --jq '.[].path'
+gh api 'repos/<org>/<repo>/actions/runs?per_page=100' --jq '.workflow_runs[] | [.id, .created_at, .event, .actor.login, .head_repository.full_name, .head_branch, .path] | @tsv'
+```
+
+A run whose `path` the default branch does not have, on a branch that is gone, may be somebody's use of this route: the
+log stays when the pull request is closed and the branch deleted. Write such a log to a file under `loot/` without
+printing it, and record a finding at once if it holds encoded values.
+**Proof:** the two lists side by side: a publish token, a signing key or an App's private key that any branch reads, and
+an account outside the release that can push. Showing it live takes a branch and a run in the client's repository: a
+`state-change` gate, a secret made for the test, and the run and the branch removed afterwards.
+**What it reaches:** what a leaked signing key signs verifies as the client's until the verifiers drop that key, whoever
+has lost their access since. A deploy branch that a bot may push to directly meets a cloud trust policy pinned to exactly
+that branch (`references/cloud-oidc-trust.md`, Step 4). An App's private key: `references/scm-self-hosted-protection.md`.
+**Not it:** a fork's pull request, which gets no secret; an environment with required reviewers or a policy of protected
+branches; `***` in a log; a `Verified` commit, which shows who signed and not who allowed it; a green cloud-login job
+taken for a login: read the step's own output.
+
+### A new self-hosted runner is sent the secrets of the jobs that ask for its label
+
+**Assumption:** the machine that takes a job is the organisation's.
+**Signal:** a runner registered lately, a custom label that a single workflow asks for, a runner's name unlike the
+others.
+**Where:** an administrator of the repository or the organisation, or whoever holds a registration token, can register
+any machine. GitHub then hands it the jobs that ask for its label, with the secrets they name: these can be written to
+its disk, and neither the log nor the network of the organisation shows them leave.
+**Test:** read-only; the organisation's lists need an administrator's token and its audit log an owner's:
+
+```bash
+gh api --paginate orgs/<org>/actions/runners --jq '.runners[] | [.id, .name, .status, ([.labels[] | select(.type == "custom") | .name] | join(","))] | @tsv'   # also repos/<org>/<repo>/actions/runners
+gh api --paginate orgs/<org>/actions/runner-groups --jq '.runner_groups[] | [.name, .visibility, .allows_public_repositories, .restricted_to_workflows] | @tsv'
+gh api repos/<org>/<repo>/actions/runs/<run-id>/jobs --jq '.jobs[] | [.name, .runner_name, .runner_group_name, (.labels | join(","))] | @tsv'
+gh api --method GET orgs/<org>/audit-log -f phrase='action:org.register_self_hosted_runner'   # Enterprise Cloud; also repo.register_self_hosted_runner
+```
+
+**Proof:** a job that ran on a runner nobody at the client owns; or, before any incident, a group that every repository
+and workflow may use, with the accounts that can add a runner to it. Do not register one at a client: it would take real
+jobs with real secrets. [gh-hijack-runner](https://github.com/synacktiv/gh-hijack-runner) shows it in an organisation of
+your own.
+**Not it:** short-lived runners that an autoscaler registers all day; a name or a hostname taken as proof of the owner,
+since whoever registers the machine picks both.
 
 ## Next steps
 

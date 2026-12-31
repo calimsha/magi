@@ -30,6 +30,8 @@ Routing: Suggested Testing Order below. Signals that open a reference:
   Application Proxy, Intune → `references/ca-device-bypass.md`
 - No credential yet, or users who may sign in to the Azure CLI (code phishing, password spraying) →
   `references/initial-access.md`
+- Vault, Event Grid or SQL server names in a script, a certificate or a log; a `database.windows.net` host that answers
+  over HTTPS → `references/databases-files.md`
 - A directory or Azure RBAC role held, guest accounts, a guest-created subscription, a user who can move one out
   of the tenant → `references/entraid-privesc.md`
 - An app holding `Organization.ReadWrite.All`, a PIM-eligible role, rights over sign-in methods →
@@ -38,6 +40,7 @@ Routing: Suggested Testing Order below. Signals that open a reference:
   register devices (PRT, Windows Hello keys, cached tokens) → `references/endpoint-tokens-prt.md`
 - Mail, files or Teams within a token's reach; Power Platform environments, tenant isolation relied on beside the
   HTTP connector → `references/m365.md`
+- A host under `azure-api.net`, with or without a subscription key → `references/platform-services.md`
 
 **Arriving with a recovered credential** (SSRF'd managed-identity token, stolen
 SP secret/cert): `references/compute-vms.md` for the instance-metadata origin, then
