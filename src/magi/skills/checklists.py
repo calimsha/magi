@@ -15,6 +15,7 @@ import json
 import re
 from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass
+from functools import cached_property
 from pathlib import Path
 from typing import Annotated, Any, Literal, NamedTuple, get_args
 
@@ -148,7 +149,7 @@ class InForce:
     skill: str | None       # the skill that keeps it; for a work's own step the one its `ref` names, None for none
     decl: Declared
 
-    @property
+    @cached_property
     def full_id(self) -> str:
         return f"{self.checklist}/{self.decl.id}"
 
@@ -157,14 +158,14 @@ class InForce:
         """The name of its reference among those of `skill`."""
         return self.decl.ref and _named(self.decl.ref)[1]
 
-    @property
+    @cached_property
     def prerequisite(self) -> tuple[str, str] | None:
         """The full id of the step whose answer the `when: facet` reads, and the answer it asks for; None when it reads
         none. An id without a slash is of this checklist."""
         m = _FACET_WHEN.fullmatch(str(self.decl.when.get("facet") or ""))
         return (m[1] if "/" in m[1] else f"{self.checklist}/{m[1]}", m[2]) if m else None
 
-    @property
+    @cached_property
     def digest(self) -> str:
         return digest(self.decl, self.skill)
 

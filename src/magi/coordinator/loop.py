@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import math
 import threading
 import time
 from collections.abc import Awaitable, Callable, Mapping, Sequence
@@ -114,7 +115,8 @@ Log = Callable[[str], None]
 # how long a stop, the window's close or the run's end leaves what is in flight before it is cut
 DRAIN_S = 300.0
 RUNNER_DOWN_PAUSE_S = 600.0   # a runner down this long, while the run can only wait for it, ends the run `paused`
-RECONCILE_S = 300.0           # a tick's passes are over the whole ledger again once this passed since the last that were
+RECONCILE_S = 300.0           # how long after a pass over the whole ledger the next has read every row again, changed or not
+SLICED = 5                    # the slices of such a pass read every row within this part of `RECONCILE_S`
 MORE_ROWS = "and {n} more rows"     # what a standstill's reasons say of the rows past their bound (`run.idle`)
 # a stage's end alone leaves a facet stalled; the rest says which facets it named and what was recorded on them
 STALLS = PS.Declared(frozenset({"handler.return"}),
@@ -161,11 +163,24 @@ def execute_live(c: Coordinator, cmd: dict[str, Any]) -> Ran:
 @dataclass(frozen=True)
 class _Whole:
     """A pass over the whole ledger: the head it started `at`, when it `ran` (monotonic time), the `fault` that kept it
-    from deciding for every unit, and what its placement `left`."""
+    from deciding for every unit, and what its placement `left`. `sliced`: the rows whose checklists the ticks after it read
+    in slices, `read` of them so far; None where the pass read them all itself."""
     at: CH.Cursor
     ran: float
     fault: str | None = None
     left: T.Left = T.Left()  # noqa: RUF009 - frozen
+    sliced: Sequence[str] | None = None
+    read: int = 0
+
+    def due(self) -> int:
+        """How many of `sliced` are to be read by now, at an even pace."""
+        rows, span, gone = len(self.sliced or ()), RECONCILE_S / SLICED, time.monotonic() - self.ran
+        return rows if gone >= span else math.ceil(rows * gone / span)
+
+    def over(self) -> bool:
+        """Whether the next pass over the whole ledger begins: one that read every row itself is followed sooner, so that the
+        slices of the next come to the last row within `RECONCILE_S` seconds too."""
+        return time.monotonic() - self.ran >= RECONCILE_S * (1 if self.sliced is not None else 1 - 1 / SLICED)
 
 
 class Coordinator:
@@ -204,6 +219,7 @@ class Coordinator:
         self.checklist_scan = CHK.ChecklistState()         # the declarations in force the checklist scan last read
         self.steps = PS.Steps(self)                        # the pass's read of the ledger and what each declared step is owed
         self._whole: _Whole | None = None                  # the last pass over the whole ledger (`reconcile`)
+        self._ticked = 0.0                                 # when the last tick's placement step ran (`place_tick`)
         self._failing: float | None = None                 # since when the whole passes a run's end asked for raised (`_settled`)
         self._loop: asyncio.AbstractEventLoop | None = None   # the running loop: a worker thread's map hook calls into it
         self._drain: Drain | None = None                   # the run's end in flight: it drains, answering nothing
@@ -472,23 +488,39 @@ class Coordinator:
         return None
 
     def place_tick(self) -> None:
-        """A tick's placement step: over the whole ledger at the run's first tick and every `RECONCILE_S` seconds."""
-        whole = self._whole
-        if whole is None or time.monotonic() - whole.ran >= RECONCILE_S:
-            self.reconcile()
+        """A tick's placement step: over the whole ledger at the run's first tick, and again so that each row is read every
+        `RECONCILE_S` seconds. The checklist scan of a later one goes in slices, unless the ticks come too seldom for them."""
+        whole, before, self._ticked = self._whole, self._ticked, time.monotonic()
+        if whole is None or whole.over():
+            self.reconcile(sliced=whole is not None and self._ticked - before < RECONCILE_S / SLICED)
         else:
             self.place_map()
+        self._read_slice()
 
-    def reconcile(self) -> None:
-        """The pass over the whole ledger (ADR-0034): each declared step reads all of it when it runs next. What it
-        makes although nothing had moved is what the passes over the changes missed, and is logged."""
-        quiet = self.steps.quiet(T.PLACEMENT), self.steps.quiet(SKT.SCAN), self.steps.quiet(CHK.SCAN)
-        self.steps.whole()
+    def reconcile(self, *, sliced: bool = False) -> None:
+        """The pass over the whole ledger (ADR-0034): each declared step reads all of it when it runs next, `sliced` the
+        checklist scan by the slices of the ticks (`_read_slice`). What it makes although nothing had moved is what the
+        passes over the changes missed, and is logged."""
+        quiet = self.steps.quiet(T.PLACEMENT), self.steps.quiet(SKT.SCAN), not sliced and self.steps.quiet(CHK.SCAN)
+        self.steps.whole(but=(CHK.SCAN,) if sliced else ())
         at = self.store.head()
-        fault, left = self.place_map(whole=True)
-        self._whole = _Whole(at, time.monotonic(), fault, left)
+        rows = tuple(r["scope_item"] for r in self.store.state["coverage"]) if sliced else None
+        fault, left = self.place_map(whole=not sliced)
+        self._whole = _Whole(at, time.monotonic(), fault, left, rows)
         if any(quiet):
             self._said_missed(at, *quiet)
+
+    def _read_slice(self) -> None:
+        """Have the checklist scan read the next rows of a sliced pass, as many as keep an even pace. The scan is owed them
+        until it read them, so a slice that failed is read again at the next pass."""
+        whole = self._whole
+        if whole is not None and whole.sliced and (due := whole.due()) > whole.read:
+            quiet, at = self.steps.quiet(CHK.SCAN), self.store.head()
+            self.steps.again(CHK.SCAN, whole.sliced[whole.read:due])
+            self._whole = replace(whole, read=due)
+            self.scan_checklists()
+            if quiet:
+                self._said_missed(at, placed=False, scanned=False, stepped=True)
 
     def _said_missed(self, at: CH.Cursor, placed: bool, scanned: bool, stepped: bool) -> None:
         """Log what the whole pass begun at head `at` recorded, for the steps that were to find nothing: the placement
@@ -1263,10 +1295,10 @@ class Coordinator:
         return End("paused", "standstill")
 
     def _settled(self) -> bool:
-        """Whether the run may end on what the ledger holds: a whole pass at its present head wrote nothing and left
-        nothing to a later pass. Whole passes that raise hold the end for `RECONCILE_S` seconds at most."""
+        """Whether the run may end on what the ledger holds: a whole pass at its present head, none in slices, wrote nothing
+        and left nothing to a later pass. Whole passes that raise hold the end for `RECONCILE_S` seconds at most."""
         whole = self._whole
-        if whole is None or whole.at != self.store.head() or whole.left.waiting or whole.fault:
+        if whole is None or whole.sliced is not None or whole.at != self.store.head() or whole.left.waiting or whole.fault:
             self.reconcile()
             whole = self._whole
             assert whole is not None

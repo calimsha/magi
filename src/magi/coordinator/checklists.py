@@ -126,20 +126,28 @@ class Subject:
 
 
 class Shared:
-    """What a scan of rows `among` (None: of any) reads once for all of them, each part when a step first asks for it. `tries`
-    says who owes the try of a CVE."""
+    """What a scan of `rows` reads once for all of them, each part but their map hosts (`hosts`) when a step first asks for it.
+    `every`: they are all the rows. `tries` says who owes the try of a CVE."""
 
-    def __init__(self, st: dict, mp: Mapping, among: Collection[str] | None = None, tries: CT.Tries = CT.NONE) -> None:
+    def __init__(self, st: dict, mp: Mapping, rows: Collection[str], *, every: bool = False, tries: CT.Tries = CT.NONE) -> None:
         self.tries = tries
-        self.held = AC.Held(st, mp, among)
+        self.hosts = RW.hosts_of_rows(mp, rows)
+        self.held = AC.Held(st, mp, None if every else rows)
         self.comps: Callable[[], list[dict]] = cache(lambda: RW.components(mp))
+        self.depth: Callable[[str | None], str | None] = cache(_depth)
         self._domains: dict[str, list[str]] = {}
         self._st, self._mp = st, mp
+
+    @cached_property
+    def _scanned(self) -> dict[str, dict]:
+        """The rows' map hosts as the scans alone recorded them, by host."""
+        named = {h["host"]: h for hosts in self.hosts.values() for h in hosts}
+        return {h["host"]: h for h in SC.hosts(self._mp, [*named.values()])}
 
     def domains(self, si: str, hosts: list[dict]) -> list[str]:
         """The domains row `si`, with map hosts `hosts`, is a controller of."""
         if (got := self._domains.get(si)) is None:
-            got = self._domains[si] = TG.controlled(self._st, RW.names_with(si, hosts), SC.hosts(self._mp, hosts))
+            got = self._domains[si] = TG.controlled(self._st, RW.names_with(si, hosts), [self._scanned[h["host"]] for h in hosts])
         return got
 
 
@@ -221,13 +229,15 @@ def _listed(names: list[str]) -> str:
 def _cves(st: dict, mp: Mapping, si: str, _row: Mapping, _d: CL.Declared, _hosts: list[dict],
           shared: Shared) -> list[Subject]:
     """Each CVE with exploit code whose try the row owes."""
+    if not any(si in rows for rows in shared.tries.owing.values()):
+        return []
     return [Subject(f["id"], f["id"]) for f in cve_facts(st, mp, si) if f["exploit"] != "none" and shared.tries.owes(si, f["id"])]
 
 
 def _dead_ends(st: dict, _mp: Mapping, si: str, *_: object) -> list[Subject]:
     """The row's own dead ends that close a route: the structural ones that stand or are claimed, and the conditional
     ones of any kind."""
-    mine = [x for x in st.get("dead_ends") or () if x.get("target") == si]
+    mine = RW.rows_by(st.get("dead_ends") or (), "target", si)
     lapsed = DE.unconfirmed(st, mine)
     return [Subject(x["id"], x["id"]) for x in mine if DE.conditional(x)
             or x.get("kind") == "structural" and DE.listed(x, lapsed) in (DE.CLAIMED, DE.STANDING)]
@@ -235,6 +245,8 @@ def _dead_ends(st: dict, _mp: Mapping, si: str, *_: object) -> list[Subject]:
 
 def _goals(st: dict, _mp: Mapping, si: str, *_: object) -> list[Subject]:
     """Each goal that an achieved attempt of the row named, while that achievement stands."""
+    if not any(a.get("goal") for a in AT.of(st, si)):
+        return []
     return [Subject(g, f"goal {g}") for g in dict.fromkeys(a["goal"] for _, a in FC.recorded(st, si)
                                                            if a.get("achieved") and a.get("goal"))]
 
@@ -263,7 +275,7 @@ PER: Mapping[CL.Per, Per] = {
     "deadend": Per("row", _dead_ends),
     "goal": Per("row", _goals),
     "seed": Per("row", _seed),
-    "object": Per("host", lambda st, mp, si, *_: [Subject(x, x) for x in EN.types(st, mp, si)]),
+    "object": Per("host", lambda st, mp, si, row, d, hosts, shared: [Subject(x, x) for x in EN.types_on(st, si, hosts, shared.comps())]),
 }
 
 
@@ -281,7 +293,8 @@ def evidence_unopened(st: dict, mp: Mapping, si: str, gid: str, decls: list[CL.I
     row = TR.coverage_row(st, si)
     if row is None or not LC.takes_work(st, row):
         return []
-    hosts, shared = RW.hosts_of(mp, si), Shared(st, mp, (si,))
+    shared = Shared(st, mp, (si,))
+    hosts = shared.hosts[si]
     said = Said(st, si, hosts, shared)
     held = {(x.get("decl") or {}).get("declared") for x in FC.of(row) if FC.declared(x)
             and x.get("state") != FC.WITHDRAWN and (x.get("subject") or {}).get("key") == gid}
@@ -323,6 +336,10 @@ class Said:
     shared: Shared
 
     @cached_property
+    def ports(self) -> list[Mapping]:
+        return RW.open_ports(self.hosts)
+
+    @cached_property
     def os(self) -> str | None:
         return TG.os_family(TG.host_os(self.hosts))
 
@@ -337,7 +354,7 @@ def holds(st: dict, mp: Mapping, si: str, row: Mapping, f: CL.InForce, s: Subjec
     """Whether every condition of declaration `f` holds of subject `s`. For a port, `service`, `web` and `tls` read that
     port alone. `facet` reads the answer of the prerequisite's facet about the same subject."""
     d = f.decl
-    ports = [s.port] if s.port is not None else RW.open_ports(hosts)
+    ports = [s.port] if s.port is not None else said.ports
     for k, v in d.when.items():
         if k == "os" and said.os != str(v).lower():
             return False
@@ -362,24 +379,24 @@ def holds(st: dict, mp: Mapping, si: str, row: Mapping, f: CL.InForce, s: Subjec
     return True
 
 
-def _depth(d: CL.Declared) -> str | None:
-    """The `roe.depth` the pipeline of declaration `d` waits for, None when it waits for none."""
-    return load_pipelines()[d.run].depth if d.run else None
+def _depth(run: str | None) -> str | None:
+    """The `roe.depth` pipeline `run` waits for, None when it waits for none."""
+    return load_pipelines()[run].depth if run else None
 
 
 def _subject(f: CL.InForce, s: Subject) -> dict[str, str]:
     return {"per": f.decl.per, "key": s.key, "label": s.label}
 
 
-def _said_again(x: Mapping, f: CL.InForce, s: Subject) -> bool:
+def _said_again(x: Mapping, f: CL.InForce, s: Subject, depth: str | None) -> bool:
     """Whether held step `x` of declaration `f` about `s` says something else than they say now, an account's spelling apart."""
-    decl, about, now = x["decl"], x["subject"], _subject(f, s)
+    decl, about = x["decl"], x["subject"]
     return ((decl["digest"], decl.get("depth"), about["per"], about["label"].casefold())
-            != (f.digest, _depth(f.decl), now["per"], now["label"].casefold()))
+            != (f.digest, depth, f.decl.per, s.label.casefold()))
 
 
-def _open_event(si: str, f: CL.InForce, s: Subject) -> dict[str, Any]:
-    d, depth = f.decl, _depth(f.decl)
+def _open_event(si: str, f: CL.InForce, s: Subject, depth: str | None) -> dict[str, Any]:
+    d = f.decl
     return {"kind": "facet.open", "scope_item": si, "declared": f.full_id, "subject": _subject(f, s),
             **({"closes": d.closes.model_dump(exclude_none=True, exclude_defaults=True)}
                if d.closes.how != "attempt" else {}),
@@ -388,15 +405,19 @@ def _open_event(si: str, f: CL.InForce, s: Subject) -> dict[str, Any]:
             **({"run": d.run} if d.run else {}), **({"depth": depth} if depth else {}), "digest": f.digest}
 
 
-def row_events(st: dict, mp: Mapping, si: str, decls: list[CL.InForce], shared: Shared) -> tuple[list[dict[str, Any]], int]:
-    """The `facet.withdraw` and `facet.open` that bring row `si`'s declared facets in line with `decls`, and how many
+def row_events(st: dict, mp: Mapping, row: Mapping, decls: list[CL.InForce], shared: Shared) -> tuple[list[dict[str, Any]], int]:
+    """The `facet.withdraw` and `facet.open` that bring the declared facets of `row` in line with `decls`, and how many
     new facets were left out because the row holds `FACETS_MAX`."""
-    row = TR.coverage_row(st, si) or {}
-    hosts = RW.hosts_of(mp, si)
+    si = row["scope_item"]
+    hosts = shared.hosts[si]
     said = Said(st, si, hosts, shared)
     want: dict[tuple[str, str], tuple[CL.InForce, Subject]] = {}
+    about: dict[tuple, list[Subject]] = {}          # by all that `subjects` reads of a declaration
     for f in decls:
-        for s in subjects(st, mp, si, row, f.decl, hosts, shared):
+        d = f.decl
+        if (found := about.get(of := (d.per, d.phase, d.right, d.at))) is None:
+            found = about[of] = subjects(st, mp, si, row, d, hosts, shared)
+        for s in found:
             if holds(st, mp, si, row, f, s, hosts, said):
                 want.setdefault((f.full_id, s.key), (f, s))
     while gone_first := [k for k, (f, s) in want.items() if (pre := f.prerequisite) and (pre[0], s.key) not in want]:
@@ -419,8 +440,8 @@ def row_events(st: dict, mp: Mapping, si: str, decls: list[CL.InForce], shared: 
         x = held.get(key)
         if x is None and room <= 0:
             left += 1
-        elif x is None or x.get("state") == FC.WITHDRAWN or _said_again(x, f, s):
-            out.append(_open_event(si, f, s))
+        elif x is None or x.get("state") == FC.WITHDRAWN or _said_again(x, f, s, shared.depth(f.decl.run)):
+            out.append(_open_event(si, f, s, shared.depth(f.decl.run)))
             room -= x is None or x.get("state") == FC.WITHDRAWN
     return out, left
 
@@ -578,12 +599,10 @@ def wanted(st: dict, mp: Mapping, held_to: Callable[[str], list[CL.InForce]], ro
     """What the scan records on the rows it reads, of `rows` alone when given. A closed row gets its reopening and
     nothing else."""
     out, left, reopens = {}, {}, []
-    shared = Shared(st, mp, rows, tries)
-    for r in st.get("coverage") or ():
-        si = r["scope_item"]
-        if (rows is not None and si not in rows) or not _reads(st, r):
-            continue
-        evs, n = row_events(st, mp, si, held_to(si), shared)
+    read = {r["scope_item"]: r for r in st.get("coverage") or () if (rows is None or r["scope_item"] in rows) and _reads(st, r)}
+    shared = Shared(st, mp, read, every=rows is None, tries=tries)
+    for si, r in read.items():
+        evs, n = row_events(st, mp, r, held_to(si), shared)
         if LC.done(r):
             if (ev := _reopening(si, r, evs)) is not None:
                 reopens.append(ev)

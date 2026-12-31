@@ -129,6 +129,14 @@ class Steps:
             moved = self._moved(step, lent)[1]
         return not moved.whole and not moved.parts and not moved.touches(step.reads)
 
-    def whole(self, *steps: Declared) -> None:
-        """Each of `steps`, every one when none is named, reads the whole ledger the next time it is asked."""
-        self._owed = {step: owed for step, owed in self._owed.items() if steps and step not in steps}
+    def whole(self, *steps: Declared, but: Collection[Declared] = ()) -> None:
+        """Each of `steps`, every one when none is named, reads the whole ledger the next time it is asked, those of `but`
+        left out."""
+        self._owed = {step: owed for step, owed in self._owed.items() if step in but or steps and step not in steps}
+
+    def again(self, step: Declared, rows: Collection[str]) -> None:
+        """`step` is owed the coverage rows `rows` as if each had moved, beside what it is owed."""
+        with self.reading() as lent:
+            if (owed := self._owed.get(step)) is not None:
+                seq = int(lent.at[1])
+                self._owed[step] = owed.then(CH.Changes(lent.at, parts={"coverage": dict.fromkeys(rows, seq)}, after=seq))

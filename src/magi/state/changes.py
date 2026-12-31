@@ -59,12 +59,12 @@ class Changes:
 
     def then(self, later: Changes) -> Changes:
         """What this span and the one after it, `later`, touched between them. An event always names its kind, so a span
-        that names none holds none."""
+        that names none, nor a row owed again (`passes.Steps.again`), holds nothing."""
         if self.whole or later.whole:
             return Changes(later.at, whole=True)
-        if not self.kinds:
+        if not (self.kinds or self.parts):
             return later
-        if not later.kinds:
+        if not (later.kinds or later.parts):
             return replace(self, at=later.at)
         parts: dict[str, Mapping[Any, int] | None] = {**self.parts, **later.parts}
         for name in self.parts.keys() & later.parts.keys():

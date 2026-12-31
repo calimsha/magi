@@ -22,7 +22,13 @@ one it reads moves.
 read is bounded, and a test names each such walk with its bound.
 
 **A pass does again only what moved.** A step of the coordinator's pass can declare what it reads, and is then left
-out while none of that changed and no time it named has come. At a set interval all steps read the whole ledger again.
+out while none of that changed and no time it named has come.
+
+**A pass over the whole ledger finds what was missed.** At a set interval every step reads all of the ledger again. The
+scan of the checklists, which costs the most, does it in slices: each pass that follows reads a few rows, and a row that
+changes meanwhile is read as any change is. So a worker's call waits for a slice and not for all rows. The first such
+pass of a run and the one its end asks for go in no slices, and a run ends only once one of these wrote nothing at the
+present head of the ledger.
 
 **Growth is tested by counting work.** The tests run the frequent paths on a small and a larger ledger and count what
 they do, such as statements and rebuilds. A count does not depend on the machine's load.
@@ -34,6 +40,7 @@ they do, such as statements and rebuilds. A count does not depend on the machine
 - A second database fed after the write: a guard could then act on a state behind the ledger.
 - The copy of the state made cheaper: it would still grow with the engagement.
 - Projections kept by the write: chosen.
+- The whole ledger read in one pass each time: while it goes on every worker's call waits, longer with each row.
 
 ## Consequences
 

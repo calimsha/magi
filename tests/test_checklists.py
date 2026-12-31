@@ -34,11 +34,13 @@ from fixtures.ledger_seed import (
     spawn,
     surfaces,
 )
+from fixtures.owed_ledgers import HOSTS, random_ledger
 
 from magi.coordinator import checklists as CHK
 from magi.coordinator import helpers as H
 from magi.ingest import ingest
 from magi.skills import checklists as CL
+from magi.state import EventStore
 from magi.state import facets as FC
 from magi.state import helpers as HS
 from magi.state import lifecycle as LC
@@ -992,6 +994,28 @@ def test_a_scan_of_the_rows_a_change_concerns_leaves_a_scan_of_all_rows_nothing_
     opened = {e["declared"].partition("/")[2].partition("-")[0] for e in s.log.events(kinds=("facet.open",)) if e["declared"].startswith("all/")}
     assert tally["login.seen"] > 5 and len(partial) > 20 and min(partial) < len(s.state["coverage"])
     assert {"any", "host", "kernel", "cloud"} <= opened and s.verify()
+
+
+@pytest.mark.parametrize("type_", ("client", "lab"))
+def test_the_rows_read_a_few_at_a_time_are_given_what_a_scan_of_all_rows_gives_them(tmp_path, monkeypatch, type_):
+    d = random_ledger(tmp_path, 3, type_=type_, events=80, sessions=20)
+    with EventStore(d) as s:
+        s.apply_many([{"kind": "map.upsert_host", "host": h, "ports": ["80/tcp:http:nginx:1.18.0", "445/tcp:microsoft-ds"][:n % 3],
+                       "facts": ["os=Ubuntu 22.04|nmap"]} for n, h in enumerate(HOSTS)], actor="coordinator")
+        real, whole = CHK.wanted, list[CHK.Plan]()
+
+        def wanted(st, mp, held_to, rows, tries) -> CHK.Plan:
+            plan = real(st, mp, held_to, rows, tries)
+            if rows is None:
+                every = [r["scope_item"] for r in st["coverage"]]
+                parts = [real(st, mp, held_to, {*every[n:n + 7]}, tries) for n in range(0, len(every), 7)]
+                assert plan == CHK.Plan({si: evs for x in parts for si, evs in x.events.items()},
+                                        {si: n for x in parts for si, n in x.left.items()}, [ev for x in parts for ev in x.reopens])
+                whole.append(plan)
+            return plan
+        monkeypatch.setattr(CHK, "wanted", wanted)
+        scan(Coord(s, CONTENT))
+        assert sum(map(len, whole[0].events.values())) > 100
 
 
 def _closed_controller(tmp_path):
