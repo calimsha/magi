@@ -19,7 +19,7 @@ from magi.commands.pods import Docker
 from magi.config.paths import host_path
 from magi.engagement.deliverables import POD_ROOT
 from magi.engagement.loader import EngagementError, load_work
-from magi.engagement.models import PROVIDED_EVIDENCE_DIR
+from magi.engagement.models import PROVIDED_EVIDENCE_DIR, has_gateway
 from magi.exec.service import Withheld
 from magi.exec.side import stands
 from magi.runtime.maintenance import AgentError
@@ -99,7 +99,7 @@ class AgentPods:
         that does not load."""
         try:
             eng = self._eng()
-            return eng.pod.gateway is not None or stands(load_work(eng.work).contact)
+            return has_gateway(eng.pod.gateway) or stands(load_work(eng.work).contact)
         except EngagementError:
             return False
 

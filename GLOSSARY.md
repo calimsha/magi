@@ -433,8 +433,12 @@ Two things. What the ledger gained on a target, such as a port, a fact, a creden
 A record that something cannot be reached on a target (`DE-3`), which tells later sessions not to try it again. A *transient* one failed for a reason that may pass, a *structural* one cannot work. A structural one, and on a code audit any, is a *claim* until another session confirms it. The operator may *lift* one the harness or the network caused, and a finding that disproves one *refutes* it.
 
 **Condition**:
-What would undo a dead end, recorded with it or added later by the planner. When a finding, a lead, a fact or a credential meets the condition, the dead end is *met*: the way is open again.
+What would undo a dead end, recorded with it or added later by the planner: a sentence and its *wait*. When the ledger shows what the condition waits for, or somebody names the finding, the lead, the fact or the credential that meets it, the dead end is *met*: the way is open again.
 _Avoid_: precondition (what a finding needs)
+
+**Wait**:
+What kind of thing a condition waits for: a *right* the run can use, an open *port* of the target, a host the *scope* does not hold, or a *judgement*, which may be the client's to give. The coordinator sees the first three by itself, and a judgement is somebody's to make.
+_Avoid_: account wait, decision wait (what a row waits for)
 
 **Dormant facet**:
 A facet nobody works for now: a conditional dead end names it, or its pipeline waits for `roe.depth: testing`.
@@ -805,10 +809,10 @@ The container beside an engagement's pod where a target's code runs: `magi-side-
 What was taken from a target and a program is made to open or run, under `/workspace/taken`. A command that names a path there runs apart, in the side container.
 
 **Gateway**:
-The container an engagement's pod sends its traffic through when `pod.gateway` is set. It follows the rules file and holds no ledger. Under `record` it lists what the rules do not open, under `enforce` it refuses it. With a VPN it refuses in both what goes to a private address by no tunnel.
+The container an engagement's pod sends its traffic through when `pod.gateway` is `record` or `enforce`. It follows the rules file and holds no ledger. Under `record` it lists what the rules do not open, under `enforce` it refuses it. With a VPN it refuses in both what goes to a private address by no tunnel. A client's or a program's new engagement on a remote target starts with `enforce`.
 
 **Rules file**:
-What the scope admits, written out for the gateway: `gateway/in/rules.json`. It speaks for the pod, so it holds what any session may reach. magi-core keeps it in step with the ledger and the settings.
+What the scope admits, written out for the gateway: `gateway/in/rules.json`. It speaks for the pod, so it holds what any session may reach, and the third parties the harness's own scans ask. magi-core keeps it in step with the ledger and the settings.
 
 **Web history**:
 What the pod asked of the web, as the gateway recorded it: a line for each request it read and each session it passed on closed.

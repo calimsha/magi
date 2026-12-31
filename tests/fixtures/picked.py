@@ -4,7 +4,7 @@ are those a run's census, the operator and the scouts make."""
 from pathlib import Path
 
 from fixtures.engyaml import amend_engagement, new_engagement
-from fixtures.ledger_seed import as_worker, helper_session, proof_checked, seed
+from fixtures.ledger_seed import CLIENTS, as_worker, helper_session, proof_checked, seed
 
 from magi.state import EventStore
 from magi.state import gates as GT
@@ -38,7 +38,7 @@ def _ended(s: EventStore, state: str) -> None:
     if state == PK.CLEAR:
         as_worker(s, dead, worker)
     elif state == PK.CLIENT:
-        as_worker(s, {**dead, "unless": [QUESTION], "severity": "medium"}, worker)
+        as_worker(s, {**dead, "unless": [QUESTION], "awaits": CLIENTS, "severity": "medium"}, worker)
     elif state != PK.LEFT:
         as_worker(s, {"kind": "finding.add", "title": f"The export of {host_of(state)} answers anyone", "severity": "medium",
                       "draft": draft, "artifact": draft, "root_cause": "missing-authz-export", "scope_item": si, "facet": fid,

@@ -39,7 +39,6 @@ ATTEMPT_PER = ("cve", "goal", "row")                # what `closes: attempt` is 
 # what a `when: has` asks of a row and the subject of its step; `coordinator/checklists.py::HAS` reads each
 Has = Literal["account", "conditions", "source", "hostname"]
 Per = Literal["row", "port", "product", "account", "domain", "cve", "deadend", "goal", "seed", "object"]
-RightAsked = Literal["logs-in", "runs", "administers"]
 At = Literal["host", "service", "directory"]        # the row's host, one service of it, the directory it serves
 _FACET_WHEN = re.compile(r"((?:[a-z0-9-]+/)?[a-z0-9-]+) is (\S.*)")
 _Value = Annotated[str, Field(min_length=1, max_length=40)]
@@ -85,7 +84,7 @@ class Declared(BaseModel):
     per: Per
     # the right an account holds for the step, and where (None: anywhere on the row's host): of a step per account, one whose
     # `when` has an account, and one about the row in the phase post-exploitation, which asks `runs` on the host by default
-    right: RightAsked | None = None
+    right: M.RightAsked | None = None
     at: At | None = None
     when: dict[str, str | bool | _Names] = Field(default_factory=dict)
     closes: Closes

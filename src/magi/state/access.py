@@ -16,12 +16,12 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Callable, Collection, Iterable, Iterator, Mapping
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from datetime import datetime, timedelta
-from functools import cache, cached_property
+from functools import cache, cached_property, reduce
 from operator import itemgetter
 from types import MappingProxyType
-from typing import Any, Final, NamedTuple, TypedDict
+from typing import TYPE_CHECKING, Any, Final, NamedTuple, TypedDict
 
 from magi.addresses import address, host_matches, hostname, network
 from magi.clock import parse_stamp, utc_stamp
@@ -38,11 +38,15 @@ from . import tracks as TR
 from .secret_gate import shown_cred
 from .text import cut
 
+if TYPE_CHECKING:
+    from .changes import Changes
+
 ACCESS: Final = "access"
 KINDS: Final = ("cred.set", "cred.use", "login.seen", "login.try")
 UNSEEN, OPENED, RUNS, ADMIN, REFUSED = "unseen", "opened", "runs", "admin", "refused"
 RIGHTS: Final = ("", OPENED, RUNS, ADMIN)       # what a login gave, the weakest first: a strength is a place in it
 LOGS_IN, RUNS_COMMANDS, ADMINISTERS = 1, 2, 3
+STRENGTH: Final[Mapping[M.RightAsked, int]] = {"logs-in": LOGS_IN, "runs": RUNS_COMMANDS, "administers": ADMINISTERS}
 HOST, SERVICE, DIRECTORY = "host", "service", "directory"       # where a right stands; the first two are `LoginSeen.place`
 WORD, DATABASE = "word", "database"
 WITHHELD: Final = "account withheld"            # an account whose name reads as a secret, where a view names it
@@ -215,6 +219,12 @@ class _Tied:
 
 # ---------------------------------------------------------------- the ways, and the rights they give
 
+class Witness(NamedTuple):
+    """The newest record that shows a right at its strength, and the host as that record wrote it."""
+    seq: int                # 0 where a database relates the right beside answers that have a time
+    host: str
+
+
 class Way(TypedDict):
     """One credential and service an account was tried with on a host, over every name of each, or its uses that no outcome
     answers. The account is spelled as its newest record did."""
@@ -236,6 +246,7 @@ class Way(TypedDict):
     said: int               # the one that stands by what a session said
     doubt: int              # the position of the tool's refusal that puts it in doubt, 0 for none
     settled_at: int         # the newest position by which a use before it is answered
+    by: Witness             # of the right that stands
 
 
 class Right(NamedTuple):
@@ -250,6 +261,7 @@ class Right(NamedTuple):
     shown: int              # the strongest a tool, the check or a database showed; a session says the rest
     refusal: tuple[str, str] | None     # the tool's refusal since that puts every way of this strength in doubt: its
     #                                     service, and its time while no later answer hides it
+    by: Witness
 
     @property
     def claimed(self) -> bool:
@@ -313,37 +325,49 @@ def _rejected(st: Mapping, rows: Iterable[Row]) -> set[str]:
     return {f for f in {r["finding"] for r in rows} - {""} if (RW.find(st["findings"], "id", f) or {}).get("review") == "reject"}
 
 
-def _way(tied: _Tied, r: Row, *, barred: bool, rejected: Collection[str]) -> Way:
-    """The way of row `r`. Nothing from before a session's refusal counts, no word whose finding was rejected does, and a way of
-    a `barred` credential does not stand."""
-    ended, shown, given = r["ended_at"], 0, LATER
+def gave(r: Row, seq: int) -> int:
+    """The strongest right that the record at position `seq` last gave row `r`, 0 for none. What databases alone related stands
+    at the position of the strongest relation."""
+    if not r["count"]:
+        return r["best"] if seq in (UNDATED, r["last_seq"]) else 0
+    return max(r["said"] if r["said_at"] == seq else 0, *(n for n, k in enumerate(SHOWN, 1) if r[k] == seq), 0)
+
+
+def _way(who: _Who, tied: _Tied, of: Sequence[Row], *, barred: bool, rejected: Collection[str]) -> Way:
+    """The way of account `who` whose rows are `of`, one under each name. Nothing from before a session's refusal counts, no word
+    whose finding was rejected does, and a way of a `barred` credential does not stand."""
+    r = reduce(joined, of)
+    ended, shown_at, shown, given, stands = r["ended_at"], [r[k] for k in SHOWN], 0, LATER, (0, NEVER)
     if not barred:
-        standing = [(at, n) for n, k in enumerate(SHOWN, 1) if (at := r[k]) > ended]
+        standing = [(at, n) for n, at in enumerate(shown_at, 1) if at > ended]
         if standing:
-            shown, given = standing[-1][1], max(standing)[0]
+            shown, given, stands = standing[-1][1], max(standing)[0], standing[-1][::-1]
     says = not barred and r["said_at"] > ended and r["finding"] not in rejected
     if says:
-        given = max(r["said_at"], given if shown else NEVER)
+        given, stands = max(r["said_at"], given if shown else NEVER), max(stands, (r["said"], r["said_at"]))
     doubt = r["doubted_at"] if r["doubted_at"] > given else 0
     # a word settles every use before it. An answer read settles that of a credential, but for the refusal that puts the way
     # in doubt, which the session confirms
     settled_at = r["word_at"]
     if r["cred"]:
-        settled_at = max(settled_at, *(r[k] for k in SHOWN), NEVER if doubt == r["last_seq"] else r["last_seq"])
-    return Way(account=r["account"], realm=tied.realm(r), host=tied.host(r["host"]), service=r["service"], cred=r["cred"],
+        settled_at = max(settled_at, *shown_at, NEVER if doubt == r["last_seq"] else r["last_seq"])
+    x = r if len(of) == 1 else next((x for x in of if gave(x, stands[1]) == stands[0]), r)
+    return Way(account=r["account"], realm=who.realm if who.account else tied.realm(r), host=tied.host(r["host"]), service=r["service"], cred=r["cred"],
                place=r["place"], answer=r["answer"], basis=r["basis"], count=r["count"], first_seq=r["first_seq"],
                first_ts=r["first_ts"], last_seq=r["last_seq"], last_ts=r["last_ts"], best=r["best"], shown=shown,
-               said=r["said"] if says else 0, doubt=doubt, settled_at=settled_at)
+               said=r["said"] if says else 0, doubt=doubt, settled_at=settled_at,
+               by=Witness(x["last_seq"] if stands[1] == UNDATED and not x["count"] else max(stands[1], 0), x["host"]))
 
 
-def _ways(st: Mapping, mp: Mapping, tied: _Tied, rows: list[Row]) -> list[tuple[_Who, Way]]:
-    """The ways of `rows`, each with the identity of its account."""
-    same: dict[tuple, Row] = {}
+def _ways(st: Mapping, mp: Mapping, tied: _Tied, rows: list[Row],
+          fallen: tuple[Collection[str], Collection[str]] | None = None) -> list[tuple[_Who, Way]]:
+    """The ways of `rows`, each with the identity of its account. `fallen`: the barred credentials and the rejected findings of
+    `rows`, for a caller that asked them of more rows."""
+    same: dict[tuple, list[Row]] = {}
     for r in rows:
-        key = (tied.who(r), tied.host(r["host"]), r["place"], r["service"], r["cred"])
-        same[key] = r if (was := same.get(key)) is None else joined(was, r)
-    barred, rejected = _barred(st, mp, {r["cred"] for r in rows}), _rejected(st, rows)
-    return [(who, _way(tied, r, barred=cred in barred, rejected=rejected)) for (who, *_, cred), r in same.items()]
+        same.setdefault((tied.who(r), tied.host(r["host"]), r["place"], r["service"], r["cred"]), []).append(r)
+    barred, rejected = fallen or (_barred(st, mp, {r["cred"] for r in rows}), _rejected(st, rows))
+    return [(who, _way(who, tied, of, barred=cred in barred, rejected=rejected)) for (who, *_, cred), of in same.items()]
 
 
 def _open(tied: _Tied, uses: list[Row], ways: Iterable[Way]) -> dict[tuple, list[Row]]:
@@ -366,16 +390,18 @@ def _open(tied: _Tied, uses: list[Row], ways: Iterable[Way]) -> dict[tuple, list
     return out
 
 
-def held(st: Mapping, mp: Mapping, where: str | None = None, *, at: str | None = None, least: int = LOGS_IN) -> list[Right]:
+def held(st: Mapping, mp: Mapping, where: str | None = None, *, at: str | None = None, least: int = LOGS_IN,
+         hosts: Collection[str] | None = None) -> list[Right]:
     """The rights the run holds of strength `least` or more, the oldest first: on the host of row `where` under every name
     of it, at the place `at` (None: anywhere on it), or with DIRECTORY the accounts of domain `where` that hold one
-    anywhere. No `where` asks everywhere."""
+    anywhere, or on one of `hosts` alone. No `where` asks everywhere."""
     if at != DIRECTORY:
         got = _every(st, mp) if where is None else rights(_on(st, mp, _names(st, mp, where)))
         got = [r for r in got if at in (None, r.place)]
     else:
         domains = {where} if where is not None else {d["domain"] for d in st.get("directory") or ()}
-        rows = _asked(mp, lambda view: view.rows(realms={n for d in domains for n in domain_names(st, d)}))
+        names = None if hosts is None else set().union(*_spelled(st, mp, hosts).values())
+        rows = _asked(mp, lambda view: view.rows(names, realms={n for d in domains for n in domain_names(st, d)}))
         of: dict[_Who, list[Way]] = {}
         for who, w in sorted(_ways(st, mp, _Tied(st, mp, (r["host"] for r in rows), where), rows), key=lambda x: x[1]["first_seq"]):
             if _gives(w) and who.account and not who.host and who.realm in domains:
@@ -438,11 +464,34 @@ def places(st: Mapping, mp: Mapping, creds: Collection[str], findings: Collectio
     return {(host, realm) for host, realm in _asked(mp, lambda view: view.places(creds, findings))} if creds or findings else set()
 
 
-def held_at(st: Mapping, mp: Mapping, hosts: Iterable[str]) -> list[Right]:
-    """The rights on any of `hosts`, each as a record names it, asked in one question."""
-    named = {host_key(h) for h in hosts} - {""}
-    return rights(_on(st, mp, named.union(*(called for h in RW.hosts_naming(mp, named, lists=False)
-                                            if not named.isdisjoint(called := RW.called(h))))))
+def moved(st: Mapping, mp: Mapping, ch: Changes, log: Callable[[int, Collection[str]], Iterable[Mapping]]) -> set[tuple[str, str]] | None:
+    """The (host, realm), as recorded, of each way that change set `ch` can have moved: by a login of its span, which `log` reads
+    after a position, by its credential's approval or source, or by the finding its word rests on. None for any way."""
+    if ch.whole or any(ch.parts.get(part, ()) is None for part in ("findings", "cred_approvals", "accounts")):
+        return None
+    creds = {key for kind, part in (("account.set", "accounts"), ("cred.set", "cred_approvals")) if kind in ch.kinds
+             for key in ch.parts.get(part) or ()}
+    logins = log(ch.after, ("login.seen",)) if "login.seen" in ch.kinds else ()
+    return places(st, mp, creds, ch.parts.get("findings") or ()) | {
+        (host, e.get("realm") or "") for e in logins for hosts in e["answers"].values() for host in hosts}
+
+
+def _spelled(st: Mapping, mp: Mapping, hosts: Collection[str]) -> dict[str, set[str]]:
+    """Each of `hosts`, as a record names it, with every name the map gives it."""
+    tied = _Tied(st, mp, hosts)
+    return {h: tied.called(h) for h in hosts if h}
+
+
+def held_at(st: Mapping, mp: Mapping, hosts: Iterable[str]) -> dict[str, list[Right]]:
+    """The rights on each of `hosts`, asked in one question."""
+    named = {h: host_key(h) for h in hosts}
+    called = _spelled(st, mp, {*named.values()})
+    on: dict[str, list[Row]] = {}
+    for r in (rows := _asked(mp, lambda view: view.rows(set().union(*called.values())))):
+        on.setdefault(r["host"], []).append(r)
+    tied, fallen = _Tied(st, mp, on), (_barred(st, mp, {r["cred"] for r in rows}), _rejected(st, rows))
+    return {h: rights(w for _, w in _ways(st, mp, tied, [r for n in called.get(key, ()) for r in on.get(n, ())], fallen))
+            for h, key in named.items()}
 
 
 def by_name(st: Mapping, mp: Mapping, rights_: Iterable[Right]) -> dict[str, dict[str, None]]:
@@ -495,7 +544,8 @@ def _right(ways: list[Way], realm: str, host: str, place: str, service: str) -> 
     last = max(best, key=itemgetter("doubt"))
     return Right(ways[0]["account"], realm, host, place, service, strength, tuple(dict.fromkeys(w["cred"] for w in ways if w["cred"])),
                  shown=max(w["shown"] for w in ways),
-                 refusal=(last["service"], last["last_ts"] if last["last_seq"] == last["doubt"] else "") if all(w["doubt"] for w in best) else None)
+                 refusal=(last["service"], last["last_ts"] if last["last_seq"] == last["doubt"] else "") if all(w["doubt"] for w in best) else None,
+                 by=max(w["by"] for w in best))
 
 
 def tried(st: Mapping, mp: Mapping, where: str | None = None, cred: Collection[str] | str | None = None) -> list[Way]:
@@ -507,7 +557,7 @@ def tried(st: Mapping, mp: Mapping, where: str | None = None, cred: Collection[s
     ways = [w for _, w in _ways(st, mp, tied, rows)]
     ways += [Way(account=u["account"], realm=tied.realm(u), host=tied.host(u["host"]), service="", cred=u["cred"], place=HOST,
                  answer=UNSEEN, basis="", count=len(of), first_seq=of[0]["seq"], first_ts=of[0]["ts"], last_seq=u["seq"],
-                 last_ts=u["ts"], best=0, shown=0, said=0, doubt=0, settled_at=NEVER)
+                 last_ts=u["ts"], best=0, shown=0, said=0, doubt=0, settled_at=NEVER, by=Witness(0, u["host"]))
              for of in _open(tied, [u for u in uses if u["cred"]], ways).values() for u in of[-1:]]
     return sorted(ways, key=lambda w: (-w["last_seq"], *(w[k] for k in ("host", "service", "account", "realm", "cred", "place"))))
 

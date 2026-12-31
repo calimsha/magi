@@ -32,6 +32,8 @@
     "depth": "Waits for a request recon does not send",
     "scope": "Waits for a host the scope does not hold",
     "block": "Waits for the host to answer us again",
+    "right": "Waits for an access the run does not hold",
+    "port": "Waits for a port that is not open",
     "ruled-out": "Ruled out",
     "left": "Not settled",
     "unproven": "Not settled",
@@ -62,6 +64,15 @@
   "dead-end-kind": {
     "structural": "It cannot work on this target",
     "transient": "It did not work when it was tried"
+  },
+  "wait": {
+    "right": "Reopens by itself with an access",
+    "port": "Reopens by itself once the port is open",
+    "scope": "Reopens by itself once the host is in scope",
+    "judgement": "Somebody has to judge",
+    "client": "The client has to judge",
+    "depth": "A deeper test has to judge",
+    "block": "The host has to answer us again"
   },
   "facet-state": {
     "open": "open",
@@ -596,7 +607,8 @@
   },
   "gateway": {
     "record": "Record: what the scope would refuse goes through and is noted",
-    "enforce": "Enforce: nothing leaves the pod but what the scope opens"
+    "enforce": "Enforce: nothing leaves the pod but what the scope opens",
+    "off": "Off: none, on purpose; the network adds nothing to the check of a command's text"
   },
   "way-out": {
     "not filtered": "Each command's arguments are checked against the scope; the network adds nothing.",
@@ -744,6 +756,7 @@
     "ids": "In this order",
     "deadend": "Dead end",
     "unless": "Opens again when",
+    "awaits": "Waits for",
     "facet": "Question",
     "severity": "Would be rated",
     "condition": "Condition",

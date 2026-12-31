@@ -374,7 +374,7 @@ def _access_refusal(store: EventStore, scope_item: str | None, blocked_on: str, 
     else:
         return None
     return (f"blocked_on asks for an access, and {said} — nothing was handed back: record what needs the access with "
-            "record_deadend, its `unless` saying what would bring it, `waits: client` when the client alone can give it, and "
+            "record_deadend, its `unless` saying what would bring it (a `judgement` `of: client` when he alone can give it), and "
             "its `facets` or `facet` what you worked (rules/core.md §9), then call handback again without blocked_on: with the work that does without the "
             "access as next_objective, or with your coverage_verdict when none is left")
 
@@ -516,7 +516,7 @@ def handback_tool(ctx: WorkerContext) -> Callable[..., str] | None:
                 left := PK.unended(ctx.store.state, ctx.scope_item or "")):
             ctx.leads_asked = True
             raise FormatRefused("these leads of your host have no end yet — nothing was handed back: end each you can (a finding, a "
-                                "dead end, or a dead end whose `unless` says what it waits for), then call handback again. You are "
+                                "dead end, or a dead end whose `awaits` says what it waits for), then call handback again. You are "
                                 "asked once: say in the summary what is missing of one you leave open\n"
                                 + "\n".join(f"- {PK.asked(f)}" for f in left))
         if ctx.wrapping_up:

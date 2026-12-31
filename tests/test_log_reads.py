@@ -104,8 +104,6 @@ WALKS = {
                                         "that shows them and per gate pass while it is pending",
     ("state/picks.py", "looked"): "the leads recorded and the picks of them, once per `lead settle` and per lead named as worth a "
                                   "look, as the naming is judged and as the ask that shows it is opened or read again",
-    ("state/picks.py", "waits"): "the dead ends recorded, once per reading of the picked hosts: a page, a document, a debrief, \"Recon complete\", the "
-                                 "start and the end of a picked host's scout",
     ("state/recon.py", "_began"): "one container row's runs, back from the log's end to the oldest start of those its "
                                   "steps rest on, once per seed per reading of the recon",
     ("state/recon.py", "_named"): "the scope's entries added and removed since the oldest start the steps of the named "

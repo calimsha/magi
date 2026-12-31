@@ -358,7 +358,7 @@ def test_a_shell_a_tool_showed_settles_its_use_and_a_refusal_after_it_leaves_the
     _word(s, "refused", cred=KEY, service="ssh")
     assert _held(s, HOST) == []
     _read(s, "opened", HOST, "deploy", **{**ssh, "realm": HOST})            # less than it once was, and all it is now
-    assert _held(s, HOST) == [right._replace(strength=AC.LOGS_IN, shown=AC.LOGS_IN)]
+    assert _held(s, HOST) == [right._replace(strength=AC.LOGS_IN, shown=AC.LOGS_IN, by=AC.Witness(s.state["last_seq"], HOST))]
     assert "opened" in viewed(s, "access") and "was admin" not in viewed(s, "access")
     holds(s)
 

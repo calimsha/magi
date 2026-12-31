@@ -3,20 +3,37 @@
 
 - A claim stands once another session records a dead end that `confirms` it.
 - A conditional dead end (`unless`) neither confirms a claim nor is confirmed: it waits for a record that
-  meets one of its conditions, and its facet is dormant until then.
+  meets one of its conditions, each with an entry of what it waits for (`awaits`), and its facet is dormant until then.
+  The pass meets a right, a port and a scope that shows (`state/waits.py`); anybody names the record that meets any.
 - A finding refutes a dead end, so the refutation is recorded with the finding (`dead_ends.refute`)."""
 from __future__ import annotations
 
+from .. import access as AC
 from .. import attempts as AT
 from .. import dead_ends as DE
 from .. import facts as FT
 from .. import models as M
 from .. import rows as RW
+from .. import waits as WT
 from ..attempts import facet_name
+from ..kinds import COORDINATOR
 from ..refusal import Refused
 from ..secret_gate import shown_cred
 from .findings import named, resolve, settling
-from .registry import Worker, admit, fold, handler_row, hydrates, key, observes, planner_kind, worker_kind
+from .registry import (
+    Projected,
+    Worker,
+    admit,
+    admit_projected,
+    fold,
+    handler_row,
+    hydrates,
+    key,
+    observes,
+    planner_kind,
+    worker_kind,
+    writer,
+)
 
 
 def _deadend_scout(st: dict, mp: dict, ev: M.DeadendAdd, w: Worker) -> None:
@@ -56,10 +73,12 @@ def _deadend_admit(st, mp, ev: M.DeadendAdd) -> M.DeadendAdd:
     not in a dead end it records on another, such as a track's on its host row."""
     if ev.confirms is not None:
         _confirmable(st, ev)
-    if any((ev.unless, ev.facet, ev.severity, ev.waits)) and not all((ev.unless, ev.facet or ev.facets, ev.severity)):
-        raise Refused("unless, facets and severity come together: the conditions under which the claim falls, the "
-                      "facets of the target it closes and the severity its objective would have; waits says what those "
-                      "conditions wait for, and is left out without them")
+    if any((ev.unless, ev.awaits, ev.facet, ev.severity)) and not all((ev.unless, ev.facet or ev.facets, ev.severity)):
+        raise Refused("unless, awaits, facets and severity come together: the conditions under which the claim falls, what "
+                      "each waits for, the facets of the target it closes and the severity its objective would have")
+    if len(ev.awaits) != len(ev.unless):
+        raise Refused(f"`awaits` says what each condition of `unless` waits for, one entry a condition in their order: "
+                      f"{len(ev.unless)} condition(s), {len(ev.awaits)} of `awaits`")
     if (ev.facets or ev.facet is not None) and ev.stamp is not None and ev.stamp.row != ev.target:
         raise Refused(f"a dead end names facets of {ev.target} only from that row's session: record it without "
                       "facets, facet and unless, or on your own row")
@@ -75,6 +94,7 @@ def _deadend(st, mp, ev: M.DeadendAdd, ts: str) -> str:
     row = {"objective": ev.objective, "failure_signature": ev.failure_signature, "target": ev.target,
            "generalizes": ev.generalizes, "kind": ev.deadend_kind, "why": ev.why, **({"name": ev.name} if ev.name else {}),
            **({"unless": ev.unless, "severity": ev.severity} if ev.unless else {}),
+           **({"awaits": [_entry(n, w) for n, w in enumerate(ev.awaits, 1)]} if ev.awaits else {}),
            **({"facet": ev.facet} if ev.unless and ev.facet else {}),
            **({"facets": list(dict.fromkeys(ev.facets))} if ev.facets else {})}
     shown = f"{ev.target} [{ev.deadend_kind}{',generalizes' if ev.generalizes else ''}] {ev.objective!r}"
@@ -88,6 +108,11 @@ def _deadend(st, mp, ev: M.DeadendAdd, ts: str) -> str:
             + (f"; closed unless {DE.unless_words(row)}" if ev.unless else ""))
 
 
+def _entry(n: int, w: M.Wait) -> dict:
+    """What condition `n` of a dead end waits for, as its row keeps it."""
+    return {"condition": n, **w.model_dump()}
+
+
 def _words(text: str) -> str:
     """`text` without case or spacing: two conditions that read the same are one."""
     return "".join(text.split()).casefold()
@@ -95,13 +120,15 @@ def _words(text: str) -> str:
 
 @admit("deadend.condition")
 def _condition_admit(st, mp, ev: M.DeadendCondition) -> M.DeadendCondition:
-    """The first condition names the facet of the target's row it closes and the severity its objective would
-    have; a later one names neither, since they are the dead end's by then."""
+    """The condition says what it waits for. The first names the facet of the target's row it closes and the severity its
+    objective would have; a later one names neither, since they are the dead end's by then."""
     d = RW.find(st["dead_ends"], "id", ev.deadend)
     if d is None:
         raise Refused(f"no dead end {ev.deadend}")
     if d["status"] in DE.OPEN:
         raise Refused(f"{ev.deadend} is {DE.status_of(d)}: an open route takes no condition")
+    if ev.awaits is None:
+        raise Refused("`awaits` says what the condition waits for: a right, a port, the scope or a judgement")
     held = d.get("unless") or []
     if len(held) >= M.UNLESS_MAX:
         raise Refused(f"{ev.deadend} holds {M.UNLESS_MAX} conditions already: {DE.unless_words(d)}")
@@ -124,9 +151,12 @@ def _condition(st, mp, ev: M.DeadendCondition, ts: str) -> str:
     d = RW.find(st["dead_ends"], "id", ev.deadend)
     assert d is not None  # admission checked
     d["unless"] = [*(d.get("unless") or ()), ev.unless]
+    if ev.awaits is not None:
+        d["awaits"] = [*(d.get("awaits") or ()), _entry(len(d["unless"]), ev.awaits)]
     if ev.facet is not None:
         d["facet"], d["severity"] = ev.facet, ev.severity
-    return (f"deadend {ev.deadend}: closed unless {ev.unless} (condition {len(d['unless'])}); its facet "
+    n, said, waits = DE.conditions(d)[-1]
+    return (f"deadend {ev.deadend}: closed unless ({n}) {said} [{DE.wait_words(waits)}]; its facet "
             f"{d.get('facet') or ', '.join(d.get('facets') or ())!r} on {d['target']} dormant")
 
 
@@ -172,7 +202,7 @@ def _planner_meets(st: dict, mp: dict, ev: M.DeadendMeet) -> None:
 
 planner_kind("deadend.meet", check=_planner_meets)
 
-observes("deadend.meet", hosts=lambda st, mp, ev: (ev.on,) if ev.on else (),
+observes("deadend.meet", hosts=lambda st, mp, ev: [x for x in (ev.on, ev.host) if x],
          components=lambda st, mp, ev: (ev.on,) if ev.on else ())
 
 
@@ -188,7 +218,9 @@ def _meet_admit(st, mp, ev: M.DeadendMeet) -> None:
         raise Refused(f"{ev.deadend} is {DE.status_of(d)} — only a dead end closed unless a condition holds is met")
     if ev.condition > len(d["unless"]):
         raise Refused(f"{ev.deadend} has no condition {ev.condition} — its conditions: {DE.unless_words(d)}")
-    if sum(x is not None for x in (ev.finding, ev.fact, ev.cred)) != 1 or (ev.fact is None) != (ev.on is None):
+    if (ev.wait is not None) != (writer(ev.actor) == COORDINATOR) or (ev.wait is None) != (ev.host is None) or ev.login and ev.wait != "right":
+        raise Refused("only the coordinator's pass meets a condition by what it waits for, and it meets none by a record it names")
+    if sum(x is not None for x in (ev.finding, ev.fact, ev.cred, ev.wait)) != 1 or (ev.fact is None) != (ev.on is None):
         raise Refused("name the one record that meets the condition: `finding` (a finding's or a lead's id), `fact` (its "
                       "`what`) with the map host or component it is `on`, or `cred` (a credential's reference)")
     if ev.cred is not None and RW.find(st["cred_approvals"], "cred", ev.cred) is None:
@@ -201,7 +233,27 @@ def _meet_admit(st, mp, ev: M.DeadendMeet) -> None:
             raise Refused(f"no fact {ev.fact!r} on {ev.on} in the map — name a fact the ledger holds")
 
 
+@admit_projected("deadend.meet", AC.ACCESS)
+def _meet_shown(st, mp, ev: M.DeadendMeet, projected: Projected) -> None:
+    """What the pass read has to stand in the ledger this write is made in (`waits.stands`)."""
+    if ev.wait is None or ev.host is None:
+        return
+    w = DE.conditions(RW.find(st["dead_ends"], "id", ev.deadend) or {})[ev.condition - 1][2]
+    if w["kind"] != ev.wait or not WT.stands(st, mp, w, ev.host, ev.login or AC.UNDATED, projected(AC.ACCESS).rows):
+        raise Refused(f"nothing on {ev.host} shows what condition {ev.condition} of {ev.deadend} waits for: {DE.wait_words(w)}")
+
+
 hydrates("deadend.meet", lambda st, mp, ev, owners: named(ev.finding))     # the instance that meets a condition
+
+
+def _by(d: dict, ev: M.DeadendMeet) -> str:
+    """What met dead end `d`, as its `met_by` says it. A right names no account: its record does."""
+    if ev.wait is None:
+        return ev.finding or (f"{DE.CREDENTIAL}{ev.cred}" if ev.cred else f"fact {ev.fact} on {ev.on}")
+    if ev.wait == "right":
+        return f"a right on {ev.host}" + (f" (record {ev.login})" if ev.login else "")
+    w = DE.conditions(d)[ev.condition - 1][2]
+    return f"port {w['port']}/{w['proto']} open on {ev.host}" if ev.wait == "port" else f"{ev.host} in scope"
 
 
 def _named_subjects(st: dict, mp: dict, ev: M.DeadendMeet) -> list[tuple[str, str]]:
@@ -218,8 +270,7 @@ def _meet(st, mp, ev: M.DeadendMeet, ts: str) -> str:
     d = RW.find(st["dead_ends"], "id", ev.deadend)
     if d is None:
         return f"deadend {ev.deadend}: no such dead end"
-    by = ev.finding or (f"{DE.CREDENTIAL}{ev.cred}" if ev.cred else f"fact {ev.fact} on {ev.on}")
-    d["status"], d["met"], d["met_by"], d["met_after"] = DE.MET, ev.condition, by, st["last_seq"]
+    d["status"], d["met"], d["met_by"], d["met_after"] = DE.MET, ev.condition, _by(d, ev), st["last_seq"]
     out = f"deadend {ev.deadend} met by {DE.met_by(d)}: an open route again"
     for key_ in _named_subjects(st, mp, ev):
         a = next(x for x in st["attempts"] if (x["scope_item"], x["facet"]) == key_)

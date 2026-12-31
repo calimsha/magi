@@ -463,7 +463,7 @@ def _pick_named(st, mp, ev: M.LeadPick) -> M.LeadPick:
 
 @admit("lead.pick")
 def _pick_admit(st, mp, ev: M.LeadPick) -> None:
-    if why := PK.idle(st) or PK.barred(st, {}, ev.lead, IV.host(ev.asset or ""), lambda _host: any(
+    if why := PK.idle(st) or PK.barred(st, ev.lead, IV.host(ev.asset or ""), lambda _host: any(
             e["asset"] == ev.asset for e in IV.loaded(st))):
         raise Refused(why)
 

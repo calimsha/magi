@@ -8,6 +8,7 @@ from typing import Any
 
 from magi.commands.paging import whole_number
 from magi.coordinator import directives as DR
+from magi.state import dead_ends as DE
 from magi.state import facets as FC
 from magi.state import findings as FN
 from magi.state import gates as GT
@@ -31,7 +32,8 @@ GROUPS: dict[str, tuple[str, ...]] = {
 DECIDED = tuple(k for kinds in GROUPS.values() for k in kinds)
 # a field of such an event -> the name its directive's argument goes by, in the order an opened decision shows them
 SAYS = {"text": "text", "next_step": "question", "objective": "objective", "note": "note", "claim": "claim", "unless": "unless",
-        "reason": "reason", "added": "reason", "stop_condition": "stop", "limits": "limits", "skill": "skill", "refs": "refs", "facets": "facets",
+        "awaits": "awaits", "reason": "reason", "added": "reason", "stop_condition": "stop", "limits": "limits", "skill": "skill",
+        "refs": "refs", "facets": "facets",
         "ids": "ids", "accept": "accept", "refuse": "refuse", "rule_out": "rule_out", "reopen": "reopen", "source": "source", "basis": "basis",
         "topic": "topic", "site": "site", "apart": "apart", "facet": "facet", "severity": "severity", "deadend": "deadend", "condition": "condition",
         "finding": "finding", "fact": "fact", "on": "on", "cred": "cred", "results": "results", "answers": "answers", "leads": "leads",
@@ -92,6 +94,7 @@ def _question(state: Mapping[str, Any], si: str, fid: str) -> str:
 def _decision(e: Mapping[str, Any], state: Mapping[str, Any]) -> dict[str, Any]:
     (row, target), goal = _target(e, state), _goal(e, state)
     held = {**e, "goal": goal, "cred": e.get("cred") and shown_cred(e)[0], "added": [*(e.get("added") or {}).values()],
+            "awaits": e.get("awaits") and DE.wait_words(e["awaits"]),
             "accept": [_question(state, e["scope_item"], x) for x in e.get("accept") or ()]}
     return {"seq": e["seq"], "ts": e["ts"], "did": DR.did(e), "row": row, "target": goal or target, "why": short(_why(e), NAMED),
             "says": [{"name": name, "value": x} for k, name in SAYS.items() if (x := held.get(k)) not in (None, "", [], {}, False)]}

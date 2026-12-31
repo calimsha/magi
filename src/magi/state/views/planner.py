@@ -780,11 +780,16 @@ def reading(st: dict, mp: Mapping, history: GT.History, gained: Mapping[str, Seq
 
 
 def conditions(st: dict) -> str:
-    """The dead ends that wait for a condition, the newest first, each with its row and its numbered conditions."""
+    """The dead ends that wait for a condition: in one line how many wait for what the pass meets alone, with the three oldest, then
+    those that wait for a judgement, the newest first, each with its row and its numbered conditions."""
+    judged, met = list[dict](), list[dict]()
+    for d in filter(DE.conditional, st["dead_ends"]):
+        (judged if any(w["kind"] == DE.JUDGEMENT for *_, w in DE.conditions(d)) else met).append(d)
+    oldest = "; ".join(f"{d['id']} on {d['target']} ({' or '.join(DE.wait_words(w) for *_, w in DE.conditions(d))})" for d in met[:3])
     return "\n".join(fitted(
-        [f"  {d['target']}: {short_name(d['objective'], d.get('name'))!r}, {DE.waiting_words([d])}"
-         for d in reversed(st["dead_ends"]) if DE.conditional(d)], CONDITIONS_MAX,
-        lambda n: f'  (+{n} older: ledger_view(lens="spawn-brief", target=<row>) lists a row\'s)'))
+        [*([f"  {len(met)} that the harness meets itself, the oldest first: {oldest}"] if met else []),
+         *(f"  {d['target']}: {short_name(d['objective'], d.get('name'))!r}, {DE.waiting_words([d])}" for d in reversed(judged))],
+        CONDITIONS_MAX, lambda n: f'  (+{n} older: ledger_view(lens="spawn-brief", target=<row>) lists a row\'s)'))
 
 
 def open_facets(st: dict, mp: Mapping, *, planner: bool) -> str:

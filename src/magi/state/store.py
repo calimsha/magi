@@ -1102,7 +1102,8 @@ class EventStore:
                 st = {**st, progress.RECORDS: self.instances.ids(si)}
             if sections is None or AC.ACCESS in sections:
                 view = RW.MapView(mp, self._tables.at(snap.key))
-                st = {**st, progress.RIGHTS: AC.held(st, view, si) if keys is None else AC.held_at(st, view, keys.get(AC.ACCESS, ()))}
+                rights = [AC.held(st, view, si)] if keys is None else AC.held_at(st, view, keys.get(AC.ACCESS, ())).values()
+                st = {**st, progress.RIGHTS: [r for of in rights for r in of]}
             if keys is not None:
                 named = self.projected(FM.HOST_NAMES).keys({hostname(k) for k in keys.get(db.HOSTS, ())})
                 mp = {**mp, db.HOSTS: db.by_key(conn, db.HOSTS, named),
@@ -1222,7 +1223,7 @@ class EventStore:
         if (since is None or floor is None or since[0] != at[0] or since[2] != at[2]
                 or getattr(since, "file", None) not in (None, self._file) or not floor <= since[1] <= at[1]):
             return CH.Changes(at, whole=True)
-        return CH.answered(at, db.changes_since(conn, since[1]) if since[1] < at[1] else ())
+        return CH.answered(at, since[1], db.changes_since(conn, since[1]) if since[1] < at[1] else ())
 
     def positions(self, names: Collection[str]) -> dict[str, int]:
         """The position each of `names` (`changes.names`) was last touched at, or the head's where the feed

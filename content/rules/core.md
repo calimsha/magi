@@ -597,7 +597,7 @@ scope, gate approval, assignment or tools.
   meanwhile, so name the work that does without the access, and the next session is told the answer. Until then your
   own stage does not run again and the target does not close. Where the answer is already no, the hand-back is
   refused: the gate policy denies `access`, or the operator answered `not provided`. Then record what needs the
-  access as a dead end with `unless` (§9; `waits: client` when the client alone can give it), and hand back with the
+  access as a dead end with `unless` (§9; the client's `judgement` where he alone can give it), and hand back with the
   work that does without it or with your verdict. That dead end keeps nothing open: with nothing else left your target
   closes, and it reopens when a record meets the condition, so no next stage waits for the access.
   When you hand back on a choice between courses only the operator can make, `blocked_on` is the question and
@@ -727,14 +727,18 @@ evidence files anyway. A file hash or commit id you cite is fine when its line n
   closes, a lead and a facet an attempt closes among them, and an id written in its text answers nothing.
 - A dead end that holds only while something stays unknown or out of reach, an access nobody gives you among them
   (§7), says so. Record it with `unless`: each
-  condition under which the claim falls as one short sentence ("the signing key disclosed"), with the `facet` it
-  closes and the `severity` a finding of its objective would have; `why` still names the regions you did not test.
+  condition under which the claim falls as one short sentence ("the signing key disclosed"), with what it waits for in
+  `awaits` (a right the run can use, an open port, a host in scope, or somebody's judgement), the `facet` it
+  closes and the `severity` a finding of its objective would have; `why` still names the regions you did not test. A
+  condition the run meets already is refused: work that route.
   Such a dead end settles nothing. The brief lists it as closed unless its conditions, never as exhausted; its facet
   is dormant and takes no attempt, so do not retry it; a step of your row may ask the ways to its conditions; and it
-  answers no lead (§7). When a record of the ledger meets one of its conditions, a finding, a lead, a map fact or a
-  credential, yours or another row's, record that with `record_met`: the dead end is an open route again, its facet
-  takes attempts again, and its row, when it was closed with a verdict and the operator has not set it aside, is
-  reopened. A dead end recorded with `unless` is never confirmed and confirms no claim.
+  answers no lead (§7). The harness meets a right, an open port and a host in scope itself, once a record of any row shows
+  one: record what you saw, each login with `record_outcome` among it, and you owe that condition nothing more. When a
+  record of the ledger meets a judgement, a finding, a lead, a map fact or a credential, yours or another row's, record
+  that with `record_met`, which takes a condition of any kind where you see it met. Then the dead end is an open route
+  again, its facet takes attempts again, and its row, when it was closed with a verdict and the operator has not set it
+  aside, is reopened. A dead end recorded with `unless` is never confirmed and confirms no claim.
 <!-- /roles -->
 - Timeouts and resets: **transient**; a couple of bounded retries, not counted. A rate limit the target enforces is not
   transient: it is a sign of a block (§1).

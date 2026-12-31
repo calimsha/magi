@@ -77,12 +77,16 @@ class Steps:
                                          self._c.now() if held is None else held.now)
             yield held
 
+    def still(self, *steps: Declared) -> bool:
+        """Whether none of `steps` has to run. It asks for the ledger's head alone, and opens no pin."""
+        lent = self._lent
+        return lent is not None and self._stands(self._c.store.head()) and not [step for step in steps if self._to_run(step, lent)]
+
     def run[T](self, step: Declared, read: Callable[[Read, CH.Changes], T],
                act: Callable[[T], bool] = lambda _value: True) -> T | None:
         """Run `step` if it has to: `read` decides in one pin, given what moved, then `act` writes outside it. Unless
         `act` returns True the step is owed the same again. Returns what `read` gave, None when the step did not run."""
-        # the quiet case opens no pin
-        if self._lent is not None and self._stands(self._c.store.head()) and not self._to_run(step, self._lent):
+        if self.still(step):
             return None
         with self.reading() as lent:
             if not self._to_run(step, lent):

@@ -65,7 +65,8 @@ STATUSES = ("pending", "accept", "revise", "reject")    # the review states the 
 # the groups of the leads and of the dead ends in the order they are read, each with the standings it holds; `settle`
 # holds the leads nobody settled that a scout may be sent to (`_group`)
 LEAD_GROUPS = {"settle": (), "owed": (PK.OPEN,), "scout": (PK.DUE, PK.RUNNING, PK.HELD, PK.REVIEW, PK.BACK), "client": (PK.CLIENT,),
-               "held": (PK.HOLDS,), "closed": (PK.CLEAR, PK.RULED_OUT, PK.ASIDE, PK.LEFT, PK.UNPROVEN, PK.DEPTH, PK.SCOPE, PK.BLOCK, PK.DORMANT)}
+               "held": (PK.HOLDS,), "closed": (PK.CLEAR, PK.RULED_OUT, PK.ASIDE, PK.LEFT, PK.UNPROVEN, PK.DEPTH, PK.SCOPE, PK.BLOCK,
+                                               PK.RIGHT, PK.PORT, PK.DORMANT)}
 DEAD_END_GROUPS = {"conditional": (DE.CONDITIONAL,), "claimed": (DE.CLAIMED, DE.UNCONFIRMED),
                    "settled": (DE.STANDING, DE.REFUTED, DE.LIFTED, DE.MET)}
 
@@ -78,7 +79,7 @@ DELIVERABLES = ("report-render", *POD_UP)       # those the Deliverables offer
 
 # a lead's standing hangs on its row, its records and the scouts at work, and whether it may be picked on the scope and
 # its rules; its pane also asks whether the command takes it (`targets.no_scout`)
-LISTED = Reads(frozenset({"findings", "coverage", "attempts", "dead_ends", "deadend.add", "engagement", "scope", "scope_rules", "goals", "gates", "handlers", GL.FINISH}),
+LISTED = Reads(frozenset({"findings", "coverage", "attempts", "dead_ends", "engagement", "scope", "scope_rules", "goals", "gates", "handlers", GL.FINISH}),
                inputs={RUN: lambda v: sorted(scouted(v.co))})
 LEAD = Reads(LISTED.parts | {"lead.add", "lead.pick", "inventory"}, inputs={**LISTED.inputs, "settings": lambda v: v.settings})
 # what "Not tested" reads beside the snapshot: the map and the list of hosts, the CVEs looked up, the runs, the stages, the
@@ -540,19 +541,21 @@ def _dead_ends_list(v: TabView) -> dict[str, Any]:
     groups = {g: [d for d in reversed(every) if states[d["id"]] in held] for g, held in DEAD_END_GROUPS.items()}
 
     def text(d: dict[str, Any]) -> str:
-        return "\n".join((short_name(d["objective"], d.get("name")).lower(),
-                          _text(d, "objective", "failure_signature", "why", "unless", "target")))
+        return "\n".join((short_name(d["objective"], d.get("name")).lower(), DE.unless_words(d).lower(),
+                          _text(d, "objective", "failure_signature", "why", "target")))
     found = search(v.q.get("q", ""), lambda d: [_dead_end_host(d)], text, text)
     return grouped(v.q, groups, found, lambda d: _dead_end_line(d, states[d["id"]]))
 
 
 def frag_dead_end(v: TabView, out: dict[str, Any]) -> None:
-    """The dead end `?id=`, None for an id that names none. `unless`: the conditions it waits for; `met`: the number of
-    the one that is met."""
+    """The dead end `?id=`, None for an id that names none. `unless`: its conditions, each with what it waits for, `wait` a
+    kind of `models.Wait` or whose judgement it is, `detail` what it says beside; `met`: the number of the one that is met."""
     d = DE.by_id(v.state, v.q.get("id", ""))
     lapsed = DE.unconfirmed(v.state, [d] if d else [])
     out["dead_end"] = None if d is None else {
-        **_dead_end_line(d, DE.listed(d, lapsed)), "named": DE.named(d), "unless": d.get("unless") or [], "met_by": DE.met_by(d),
+        **_dead_end_line(d, DE.listed(d, lapsed)), "named": DE.named(d), "met_by": DE.met_by(d),
+        "unless": [{"text": u, "wait": w.get("of") or w["kind"], "detail": None if w.get("of") else DE.wait_detail(w) or None}
+                   for _, u, w in DE.conditions(d)],
         **{k: d.get(k) for k in ("objective", "failure_signature", "why", "kind", "severity", "met", "refuted_by",
                                  "lifted_by", "created_by")}}
     out["a"] = {} if d is None else v.actions(slugs=offered_at("dead-end"), pod=False, target=d["id"])[0]

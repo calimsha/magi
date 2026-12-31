@@ -45,7 +45,7 @@ from magi.config import defaults as D
 from magi.config import schema
 from magi.engagement.deliverables import audience, deliverable_set
 from magi.engagement.loader import EngagementError, engagement_from, read_doc
-from magi.engagement.models import Engagement, Roe, ScanPolicy, ScopeEntry, side_container
+from magi.engagement.models import Engagement, Roe, ScanPolicy, ScopeEntry, has_gateway, side_container
 from magi.engagement.profile import (
     Audience,
     OwnerProfile,
@@ -948,7 +948,7 @@ def make_exec(store: EventStore, container: str, *, soft_limit: float = 45.0, cl
     gated = store.secret_gated()        # the summaries and commands indexed then carry no credential value
     return ExecService(container, client=client, soft_limit=soft_limit, on_record=rec, redact_secrets=gated,
                        started_of=lambda path: store.runs.started_of(named(path)), scan=scan,
-                       gateway=store.dir if gateway else None,
+                       gateway=store.dir if has_gateway(gateway) else None,
                        enforce=store.state["engagement"]["slug"] if gateway == "enforce" else "")
 
 

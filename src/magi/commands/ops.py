@@ -91,6 +91,7 @@ from magi.engagement.models import (
     pod_container,
     role_slug,
 )
+from magi.engagement.profile import gateway_unfit
 from magi.exec.service import ExecService, files_given
 from magi.fileio import private_dir, write_atomic, write_private
 from magi.mcp import proofcheck as PC
@@ -663,7 +664,8 @@ def _met(ctx: Ctx, a: MetArgs) -> str:
     return f"{a.deadend} met by {DE.met_by(d)} — it is an open route again" + _met_row(ctx.state, a.deadend, d["target"])
 
 
-register(Command("met", "Open a dead end again because something recorded meets a condition it waited for.", MetArgs, _met,
+register(Command("met", ("Open a dead end again because something recorded meets a condition it waited for. MAGI sees a right, an "
+                         "open port and a host in scope itself."), MetArgs, _met,
                  targets=lambda ctx: Targets({d["id"]: "" if DE.conditional(d) else "it waits for no condition"
                                               for d in ctx.state["dead_ends"]},
                                              "no dead end closed unless a condition is met", arg="deadend"),
@@ -2704,7 +2706,9 @@ def _new(ctx: Ctx, a: NewArgs) -> str:
         raise CommandError("--list-first marks the hosts of --list: name the list, or write `first` before a scope line", 400)
     listed = _take_list(ctx, doc, a.list, a.column, "in", a.work, first=a.list_first) if a.list else ""
     creds = parse_creds(a.creds)
-    home = load_owner(a.owner).directory
+    work, owner = load_work(a.work), load_owner(a.owner)
+    ungated = gateway_unfit(work, a.network) if owner.gateway else ""
+    home = owner.directory
     ref = f"{home}/{a.slug}"
     d = scaffold(ctx.root / ref, a.slug, a.work, a.owner, a.mode, scope=doc["scope"]["in"], depth=a.depth,
                  cfg=ctx.cfg())
@@ -2712,7 +2716,8 @@ def _new(ctx: Ctx, a: NewArgs) -> str:
         vpn = {k: save_vpn(d, up, auth=k == "vpn_auth") for k, up in (("vpn", a.vpn), ("vpn_auth", a.vpn_auth)) if up}
         with EventStore(d) as st:
             with edit_engagement(d, st, source="operator", actor=ctx.actor, cfg=ctx.cfg(), via=ctx.source) as ed:
-                if pod := {**({"network": a.network} if a.network else {}), **({"desktop": True} if a.desktop else {}), **vpn}:
+                if pod := {**({"network": a.network} if a.network else {}), **({"desktop": True} if a.desktop else {}),
+                           **({"gateway": owner.gateway} if owner.gateway and not ungated else {}), **vpn}:
                     ed.doc["pod"] = pod
                 if creds:
                     save_provided_creds(d, ed.doc, creds)
@@ -2737,7 +2742,7 @@ def _new(ctx: Ctx, a: NewArgs) -> str:
         except (CommandError, EngagementError) as e:
             ctx.incomplete = True
             msg += f"; pod NOT created: {e}"
-    return "\n".join(filter(None, (msg, listed)))
+    return "\n".join(filter(None, (msg, listed, ungated and f"no gateway stands before its pod: {ungated}")))
 
 
 register(Command("new", "Create an engagement with its scope, its brief and, when asked, its pod.", NewArgs, _new, root=True,

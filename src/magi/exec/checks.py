@@ -47,8 +47,8 @@ _REFUSED = r"""FNR == 1 { url = ""; own = match($NF, /^https?:\/\/[^\/]+/) ? sub
   url = "" }"""
 SHOWN_MAX, SHOWN_CHARS = 20, 4000    # the requests, or the lines of the rule, a gate shows, and the characters of each
 # what a scout does with a claim no look it may take settles: that of its picked host it ends itself, any other it hands on
-LEFT = ("What needs more is, on the host the operator picked for you, a dead end whose `waits` is `depth` (record_deadend), and on "
-        "any other a lead (record_lead)")
+LEFT = ("What needs more is, on the host the operator picked for you, a dead end that awaits a `judgement` `of: depth` "
+        "(record_deadend), and on any other a lead (record_lead)")
 _LIST = "`grep -rl 'tags:.*<product>' {}/http` lists the files of a product's, each named for its id"
 
 

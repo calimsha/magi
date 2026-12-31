@@ -38,8 +38,9 @@ earlier version, and what its messages mean.
 
 Two choices at creation set the rules of the run and its documents, and cannot be changed afterwards. The **kind of
 work** (`--work`) says what the run is for and what it delivers. The **target owner** (`--owner`: a client, a bug bounty
-program, a lab or your own) says how careful it is: the modes, the gates and the scan rates. `magi engagement kinds`
-lists both, and [the overview](overview.md#kinds-of-work-target-owners-and-modes) explains them. An external surface on
+program, a lab or your own) says how careful it is: the modes, the gates, the scan rates and whether a new engagement's pod
+stands [behind a gateway](engagement-files.md#pods-vpn-and-tools). `magi engagement kinds` lists both, and
+[the overview](overview.md#kinds-of-work-target-owners-and-modes) explains them. An external surface on
 a lab needs `--mode supervised` or `--mode auto`, since the lab's default mode takes every host as a target.
 
 The kinds and owners are files under `content/`. After an edit, restart magi-web with `docker compose restart magi-web`;
@@ -134,10 +135,10 @@ magi lead settle F-003=www.example.com       # when it names several or none, or
 
 On the web, open the lead on the Findings page and press **Settle its host…**. One scout then looks at that host and
 settles every open lead on it. The host does not become a target and is not scanned. Each lead ends as a finding, as a
-dead end, or with what it waits for: the client's answer, a request `recon` does not send, a host the scope does not
-hold, or the end of a block. A lead the scout left open can be picked again. The command is refused for a host that is
-closed, excluded, already a target or not in the inventory, and for a lead of a repository or of another engagement. The
-answer says which.
+dead end, or with what it waits for: the client's answer, a request `recon` does not send, an access the run does not
+hold, a port that is not open, a host the scope does not hold, or the end of a block. A lead the scout left open can be
+picked again. The command is refused for a host that is closed, excluded, already a target or not in the inventory, and
+for a lead of a repository or of another engagement. The answer says which.
 
 The Findings page lists the leads by how they stand. The Targets page lists the hosts under **Hosts you picked**.
 
@@ -615,7 +616,13 @@ engagements to choose from.
 ### A dead end that waits on a condition
 
 A session that gives up on a route may say what would reopen it, such as a signing key it could not get. Such a dead end
-is listed as closed *unless* that comes. The session or the planner that sees the condition met records it. So can you:
+is listed as closed *unless* that comes. Beside each condition stands what it waits for: an access the run can use, an
+open port, a host in scope, or somebody's judgement. The report asks the client only what the session marked as his to
+judge.
+
+An access, a port and a host in scope MAGI sees by itself. The route opens again right after the record that shows it, such
+as a login that worked on another host, and the dead end's page names that record. A judgement is recorded by the session
+or the planner that sees it met. You can record any condition as met yourself:
 
 ```bash
 magi met DE-4 1 --finding F-012                              # condition 1 of DE-4 is met by this finding
@@ -633,6 +640,10 @@ The dead end's page under **Findings** has both as buttons, with its conditions 
 Before any worker starts, the run checks what its pod can reach: the route to each host, network, domain and URL of the
 scope, 32 at most, the address the pod leaves from, and the test accounts each host has. The journal holds what it saw.
 A target that cannot be reached yet gets its workers all the same. OSINT, which contacts nothing, has no such check.
+
+On a client's or a program's remote target, one line of the log and the journal says that no gateway stands before the pod
+and how to set one up, where `engagement.yaml` does not name `pod.gateway`. Nothing waits for it, and `magi set pod.gateway off`
+ends it.
 
 These failures are put to you at one gate, and nothing starts until you answer:
 
@@ -751,8 +762,10 @@ on the way.
 
 2. **Check the depth.** `magi config show --eng clients/acme` shows `roe.depth: recon`, the default here.
 
-3. **Start.** Press **Pod up**, then **Start**, or run `magi pod up` and `magi start`. While the pod is being made Start
-   is refused and says so; it is available by itself once the pod is ready.
+3. **Start.** The pod of a client's engagement stands [behind a gateway](engagement-files.md#pods-vpn-and-tools) that refuses
+   what the scope does not open. The public sources that MAGI's own scans ask are open; put one the client does not want
+   asked in `scope.out` first. Press **Pod up**, then **Start**, or run `magi pod up` and `magi start`. While the pod is
+   being made Start is refused and says so; it is available by itself once the pod is ready.
 
 4. **Confirm the goals** in Needs you, or with `magi approve coordinator`. The harness then resolves the names, scans
    the common ports, reads the web replies, certificates, scripts and SSH services, and runs its detection templates.

@@ -194,10 +194,11 @@ def session_open(store: EventStore, handler: Mapping[str, Any]) -> bool:
 
 def _lines_on(store: EventStore, state: dict[str, Any], si: str) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """The last LAST_LINES lines about row `si` that are not routine, and the others of its last HISTORY_LINES. The
-    lines about the findings filed on the row and the leads it owes are among them."""
+    lines about the findings filed on the row, its dead ends and the leads it owes are among them."""
     view, owed = store.projected(LINES), FC.leads_by_row(state).get(si, ())
     sent = dict.fromkeys((si, *(f["scope_item"] for f in owed)))        # a lead's address, which may be no row's name
-    filed = {f["id"] for f in F.findings(state) if f.get("scope_item") == si} | {f["id"] for f in owed}
+    filed = ({f["id"] for f in F.findings(state) if f.get("scope_item") == si} | {f["id"] for f in owed}
+             | {d["id"] for d in state["dead_ends"] if d["target"] == si})
 
     def last(limit: int, routine: bool | None) -> list[int]:
         # rows and findings are asked apart, since a row may be named like the id of a finding

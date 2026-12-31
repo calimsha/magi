@@ -297,8 +297,8 @@ def test_a_line_whose_tool_reads_no_file_gives_the_name_itself_and_the_headers_b
                         (text,) = [t for path, t in run.files.items() if path.endswith("/requests.curl")]
                         assert text.count(f"user-agent = {browsers.quoted(ODD)}\n") == text.count("url = ") > 0, name
                         assert all(text.count(f"header = {browsers.quoted(h)}\n") == text.count("url = ") for h in HEADERS), name
-                    else:
-                        assert after[:3] == [ODD, *HEADERS], name
+                    else:                                    # the headers are the target's alone
+                        assert after[:3] == ([ODD] if p.contacts == "third-party" else [ODD, *HEADERS]), name
                 elif c.name == "nmap":
                     assert after == [f"http.useragent={browsers.quoted(ODD)}"], name
                 elif c.name == "katana" and after:

@@ -40,7 +40,7 @@ The operator is trusted, and whoever holds the web's token is the operator, with
 
 **Five limits matter most on a client's systems:**
 
-- MAGI puts no filter on a pod's network unless the engagement sets `pod.gateway`, and `record` refuses nothing but a private address that the engagement's VPN does not lead to. The scope check reads what a command names, and is no firewall (KL-1, KL-7).
+- A gateway that enforces filters a pod's network, and only an engagement created on a client's or a program's remote target is written with one. Any other has no filter unless `pod.gateway` is set, one on the host's network can have none (KL-10), and `record` refuses nothing but a private address that the engagement's VPN does not lead to. The scope check reads what a command names, and is no firewall (KL-1, KL-7).
 - An exclusion by name does not cover the machine's address. Exclude both (KL-12).
 - The rate limit counts command lines, not requests, and what already runs goes on when the window closes, until it is cut or ends (KL-18, KL-3).
 - What a session sees goes to its model's provider, secrets included, and stays in the transcripts (KL-32, KL-33).
@@ -64,10 +64,10 @@ A pipeline is a fixed series of tools that the harness runs as one job. A sessio
 
 Limits:
 
-- **KL-7.** MAGI puts no filter on a pod's network unless the engagement sets `pod.gateway`. With `record` the gateway lists what a program reaches outside the rules and lets it through; only `enforce` refuses it (S6). A kind of work that contacts nothing, such as OSINT, has no destination check at all; its stricter gates (G2) stand in for one.
+- **KL-7.** MAGI puts no filter on a pod's network unless `pod.gateway` sets one. A new engagement is written with `enforce` where its owner is a client or a program and its kind of work contacts a remote target, unless its pod is on the host's network. Any other starts without a gateway. One whose file does not name the setting has none either, and on a client's or a program's remote target each run start says so. With `record` the gateway lists what a program reaches outside the rules and lets it through; only `enforce` refuses it (S6). A kind of work that contacts nothing, such as OSINT, has no destination check at all; its stricter gates (G2) stand in for one.
 - **KL-8.** A name in scope is contacted wherever its DNS points when the tool runs, be it an address the scope does not declare or, in a lab, a neighbour's. Whoever answers for that name, or rewrites the pod's `/etc/hosts`, decides where a command that passed goes. Its address is compared only with the exclusions and the held targets.
 - **KL-9.** `localhost` and a single loopback, unspecified, multicast, broadcast or reserved address pass undeclared. A multicast or broadcast address reaches every host of the pod's link, those outside the scope among them. An address kept for examples in documentation passes too, so a network that uses such a range is reached until an entry, a rule or a record names its hosts.
-- **KL-10.** A `pod.network: host` pod shares the host's network. The host's addresses pass as the pod's own unless they are excluded, and magi-web's port on the loopback is within the pod's reach, where only its sign-in holds (B1). The host's abstract unix sockets are shared too, an X server's among them, whatever `--no-gui` says (KL-55). No gateway can stand before such a pod.
+- **KL-10.** A `pod.network: host` pod shares the host's network. The host's addresses pass as the pod's own unless they are excluded, and magi-web's port on the loopback is within the pod's reach, where only its sign-in holds (B1). The host's abstract unix sockets are shared too, an X server's among them, whatever `--no-gui` says (KL-55). No gateway can stand before such a pod, a client's or a program's included; the creation of theirs says so.
 - **KL-57.** Behind a CDN or a shared proxy in scope, a request whose `Host` header holds a real foreign name reaches another customer's site; only a gateway that enforces, which checks the name at a shared address, holds it (S6). In the same way a raw request to a proxy (`CONNECT host:443` through `nc`) names a host that the proxy contacts, and the check takes the name for a mention.
 
 *In the code:* `mcp/worker.py::WorkerContext.check_scope`, `mcp/worker.py::WorkerContext._enforce`,
@@ -403,9 +403,9 @@ Limits:
 
 ### S6. A pod behind its gateway reaches only what the rules open
 
-**With `pod.gateway: enforce`, a pod sends nothing to an address its engagement's rules do not open, reaches a shared address by the web alone and under an admitted name, and is refused a forbidden path on the web ports of its host whoever sends it. The rules open what the scope check admits for at least one session of the engagement, and nothing an exclusion covers. Where the engagement sets a VPN, the pod reaches a private address by a tunnel or not at all, under `record` too.**
+**With `pod.gateway: enforce`, a pod sends nothing to an address its engagement's rules do not open, reaches a shared address by the web alone and under an admitted name, and is refused a forbidden path on the web ports of its host whoever sends it. The rules open what the scope check admits for at least one session of the engagement, on the web's ports the third parties that the harness's own scans ask, and nothing an exclusion covers. Where the engagement sets a VPN, the pod reaches a private address by a tunnel or not at all, under `record` too.**
 
-The gateway is a container of its own and the pod's only way out. The rules are computed from the ledger by the scope check, so what is open there is what some session may reach, by address, and by name at the addresses the name is answered with. They are the pod's and not a session's: the text check alone keeps a session from a target the scope order holds back from it, and from the advisory hosts of a cve session (S1). Under the unknown-host policy `allow` everything is open but the exclusions and what stands on an address whose names are read. The gateway judges each new connection in a fixed order: with a VPN the way to a private address first, then an exclusion, then the web ports of an address whose names have to be read, then what is open whole. An address of a CDN or of a web application firewall serves other parties too, so it is never open whole for a name in scope that stands on it.
+The gateway is a container of its own and the pod's only way out. The rules are computed from the ledger by the scope check, so what is open there is what some session may reach, by address, and by name at the addresses the name is answered with. They are the pod's and not a session's: the text check alone keeps a session from a target the scope order holds back from it, and from the advisory hosts of a cve session (S1). The third parties of the harness's scans are those the pipelines' files name. They are open on every engagement, whichever scans it runs, so a program whose destination the text check does not see reaches them too, and one that fetches a page it is asked for, as a web archive does, can contact a host the engagement excludes (KL-1). Under the unknown-host policy `allow` everything is open but the exclusions and what stands on an address whose names are read. The gateway judges each new connection in a fixed order: with a VPN the way to a private address first, then an exclusion, then the web ports of an address whose names have to be read, then what is open whole. An address of a CDN or of a web application firewall serves other parties too, so it is never open whole for a name in scope that stands on it.
 
 **The rules have to be fresh.** magi-core writes them anew at every change and every 20 seconds. On a file older than a minute, or on none, the gateway lets no new connection out. At each start of the gateway's container the pod's packets pass unfiltered for 50 to 60 milliseconds, until the first rules are loaded, and leave with the pod's own inner address, to which no answer finds its way back. A run does not start while the gateway is closed or follows another mode than the engagement sets, unless the operator says so.
 
@@ -427,10 +427,12 @@ Limits:
 
 *In the code:* `exec/gateway.py::rules`, `exec/gateway.py::behind`, `exec/gateway.py::during`,
 `exec/scope.py::ScopeCheck.opened`, `exec/service.py::ExecService.require_behind`,
-`coordinator/preflight.py::_gateway`, `engagement/profile.py::paths_problem`, `pods/gateway.py::Gateway.stand`,
+`coordinator/preflight.py::_gateway`, `coordinator/preflight.py::_ungated`, `engagement/profile.py::gateway_unfit`,
+`engagement/profile.py::paths_problem`, `pods/gateway.py::Gateway.stand`,
 `docker/gateway/keeper.py`.
 
 *Tests:* `test_gateway_rules.py::test_the_rules_open_exactly_what_the_scope_check_admits_for_some_session`,
+`test_gateway_rules.py::test_s6_the_third_parties_of_the_harnesss_scans_are_open_on_the_web_alone_and_none_an_exclusion_covers`,
 `test_gateway_keeper.py::test_a_new_connection_meets_the_steps_in_their_order`,
 `test_gateway_keeper.py::test_a_read_address_that_is_not_open_gives_the_web_alone`,
 `test_gateway_keeper.py::test_enforce_asks_first_whether_the_rules_are_fresh`,
@@ -447,6 +449,9 @@ Limits:
 `test_gateway_enforce.py`,
 `test_gateway_marks.py::test_s6_a_run_whose_gateway_died_or_fell_silent_settles_nothing_and_says_so`,
 `test_gateway_rules.py::test_s6_a_forbidden_path_starts_no_run_without_a_gateway_that_refuses`,
+`test_gateway_rules.py::test_s6_an_engagement_is_created_behind_an_enforcing_gateway_where_its_owner_asks_and_one_can_stand`,
+`test_gateway_run.py::test_s6_a_run_start_says_once_that_no_gateway_stands_where_the_owner_asks_for_one_and_the_file_is_silent`,
+`test_brief_intake.py::test_a_path_the_brief_forbids_stands_beside_the_gateway_a_new_engagement_is_written_with`,
 `test_gateway_dns.py::test_s6_an_address_the_clients_server_alone_gave_is_in_the_sets_before_the_pod_has_it`,
 `test_gateway_dns.py::test_s6_an_address_the_kernel_did_not_take_is_not_answered_and_ends_the_gateway`.
 
@@ -789,7 +794,8 @@ The gateway's record is no event: it is not in the ledger, and its web lines hol
 `test_prop_secrets.py::test_c2_a_url_that_reads_as_a_secret_keeps_its_fact_under_its_origin_and_its_value_and_its_origin_alone_is_asked`,
 `test_prop_secrets.py::test_c2_a_reply_of_a_target_whose_name_reads_as_a_secret_is_recorded_whole_and_a_secret_beside_the_name_goes`,
 `test_handback.py::test_c2_a_hand_back_may_name_its_own_target_whose_name_reads_as_a_secret_and_no_secret_beside_it`,
-`test_tools_ledger_verdict.py::test_c2_a_verdict_may_name_a_target_whose_name_reads_as_a_secret_and_no_secret_beside_it`.
+`test_tools_ledger_verdict.py::test_c2_a_verdict_may_name_a_target_whose_name_reads_as_a_secret_and_no_secret_beside_it`,
+`test_dead_end_unless.py::test_c2_a_condition_and_its_entry_pass_the_secret_detector_and_no_list_shows_an_account_that_reads_as_a_secret`.
 
 ### C3. What the harness writes and keeps is redacted
 
@@ -946,7 +952,8 @@ Limits:
 `test_prop_accounts.py::test_c5_the_operators_word_on_accounts_nobody_can_delete_carries_to_the_first_and_the_policys_to_the_next`,
 `test_prop_accounts.py::test_c5_the_operators_last_word_on_a_fixture_is_its_accounts_whatever_the_policy_approves`,
 `test_prop_accounts.py::test_c5_the_operators_approval_by_opening_puts_a_denied_test_account_in_use`,
-`test_prop_accounts.py::test_c5_through_a_run_a_hosts_row_and_its_leads_rows_are_separate_holders_of_the_hosts_accounts`.
+`test_prop_accounts.py::test_c5_through_a_run_a_hosts_row_and_its_leads_rows_are_separate_holders_of_the_hosts_accounts`,
+`test_dead_end_unless.py::test_c5_a_right_by_a_denied_credential_meets_no_condition_until_his_approval_comes_back`.
 
 ### C6. A login seen in a tool's output or database is an observation
 
@@ -1136,7 +1143,7 @@ A pipeline spends no model call, so its bound is time: it is killed after `coord
 Limits:
 
 - **KL-39.** What settles a row's work, a revision, a consolidation or a clean-up, passes the row's own ceilings. Close-out's reviews and reporter run past the spend ceiling, within their two rounds. The checks of `conform` and the probes of a failed binding are not counted. What a search service charges is in no budget of the harness: a run sends 200 queries at most, and one that failed is made once more.
-- **KL-40.** Only the run's budgets bound some of its work: `budgets.max_cost_usd`, which is off until the operator sets it, and `--max-spawns`. No ceiling counts the failed tries of a host over all its rows, so a host with many leads can spend a row's allowance on each, and a lead that names no site is never refused as already known. A stage that records only a new dead end counts as progress, so no stall holds its row. A closed host reopens when a new port or product shows on it, or when a login with a recorded credential, a session's word or a line that claims administrative access shows a new account on it or in a domain it controls, and the target says what shows. The harness's own pipelines are no handler starts: `--max-spawns` does not count them, and a run allowed none still makes them.
+- **KL-40.** Only the run's budgets bound some of its work: `budgets.max_cost_usd`, which is off until the operator sets it, and `--max-spawns`. No ceiling counts the failed tries of a host over all its rows, so a host with many leads can spend a row's allowance on each, and a lead that names no site is never refused as already known. A stage that records only a new dead end counts as progress, so no stall holds its row. A closed host reopens when a new port or product shows on it, or when a login with a recorded credential, a session's word or a line that claims administrative access shows a new account on it or in a domain it controls, and the target says what shows. A row closed on a dead end reopens once for that dead end when what one of its conditions waits for shows, and of a right, a port or a name of a host the target says that too. A port that opens and closes reopens its row each time a session records a new dead end on it. The harness's own pipelines are no handler starts: `--max-spawns` does not count them, and a run allowed none still makes them.
 
 *In the code:* `state/holds.py::overspent`, `coordinator/stages.py::start`, `coordinator/stages.py::brake`,
 `state/fold/handlers.py::_spawn_admit`, `state/tracks.py::admits`, `state/inventory.py::over_budget`,
@@ -1224,13 +1231,14 @@ The tools ask a worker for no author and no kind of event; the hub adds both. A 
 
 A *control* record is the run's own decision on who runs, what is held and what is closed. The coordinator writes it. What the operator orders is recorded as a request, and applied by the coordinator, or by the command itself under the same lock when no run is live. A worker's record brings one about in two cases: when a session's read tells it a decision, and when a call uses up an approval, the gate closes in the same write.
 
-A handler's records are about its own row. All exceptions but the last follow from what rows share. The handler of a lead's row may record about the host the lead is on, that of an audit surface about its repository, and one on a virtual host may record facts, shares and dead ends about the row that owns the address. A lead belongs to the host, whoever records it. A change that a handler registers may stand on another target, which the record names; the item stays its own row's. Last, a handler says what came of a login on another host in scope, which can open, reopen or withdraw steps of that host's row and make it owe the checks of an account that runs commands there.
+A handler's records are about its own row. All exceptions but the last follow from what rows share. The handler of a lead's row may record about the host the lead is on, that of an audit surface about its repository, and one on a virtual host may record facts, shares and dead ends about the row that owns the address. A lead belongs to the host, whoever records it. A change that a handler registers may stand on another target, which the record names; the item stays its own row's. Last, a handler says what came of a login on another host in scope, which can open, reopen or withdraw steps of that host's row and make it owe the checks of an account that runs commands there. A right, an open port or a host's name that any session records meets the conditions that wait for it, and the closed row of each such dead end reopens once. The coordinator writes that meeting, and no session or planner can. By hand, a session meets a condition of its own host alone.
 
 A helper records only the kinds its role is given, and may put other hosts on the map. A scout, for example, answers the recon steps of its row, and records findings only on the row of a lead the operator picked. The reporter records report text: an entry on an accepted finding, or the summary. No worker removes a host name from the map.
 
 *In the code:* `state/kinds.py::TABLE`, `state/fold/registry.py::check_actor`, `mcp/worker.py::WorkerContext.stamp`,
 `mcp/tools_ledger.py::Record`, `state/fold/registry.py::_on_shared_address`, `state/fold/findings.py::_finding_add_admit`,
-`state/fold/findings.py::own_draft`, `state/fold/findings.py::settling`, `state/fold/artifacts.py::_own_host`.
+`state/fold/findings.py::own_draft`, `state/fold/findings.py::settling`, `state/fold/artifacts.py::_own_host`,
+`state/fold/dead_ends.py::_meet_admit`, `state/waits.py::stands`.
 
 *Tests:*
 `test_paths_tools.py::test_every_worker_tool_answers_and_records_its_sessions_stamped_records_the_table_admits`,
@@ -1240,6 +1248,7 @@ A helper records only the kinds its role is given, and may put other hosts on th
 `test_prop_records.py::test_i2_a_lead_any_session_of_a_host_records_is_the_hosts_and_one_site_is_recorded_once`,
 `test_prop_records.py::test_i2_a_session_that_is_no_handler_records_the_kinds_of_its_role_alone`,
 `test_endpoints.py::test_i2_a_session_records_what_a_run_of_its_own_host_was_served_and_no_other_reading`,
+`test_dead_end_unless.py::test_i2_the_pass_alone_meets_a_condition_by_what_it_waits_for_and_only_where_the_ledger_shows_it`,
 `test_lead_settle.py::test_i2_a_lead_is_picked_by_the_operator_alone`,
 `test_lead_settle.py::test_i2_a_scout_concludes_about_the_host_he_picked_for_it_and_no_other`,
 `test_lead_settle.py::test_i2_only_the_scout_of_a_picked_lead_is_served_a_finding_and_a_dead_end`.
@@ -1295,7 +1304,7 @@ The formats are told in [`worker-tools.md`](architecture/worker-tools.md#parsers
 
 Limits:
 
-- **KL-43.** A file server chooses the names and remarks of its shares, and nxc prints them raw. A remark with line breaks can put hosts, facts and shares of any address into the run's record, and logins that never happened; output of a remote command that nxc runs can imitate a login line too. Such a forged login can name any account on any host in scope. One that claims administrative access can start the work that follows from it, and so can one that claims to run commands, where its command named a recorded credential. One that claims less opens steps only for that credential, and one that reads as a refusal ends nothing. One odd line can also leave that log unread for the whole range, which the journal says.
+- **KL-43.** A file server chooses the names and remarks of its shares, and nxc prints them raw. A remark with line breaks can put hosts, facts and shares of any address into the run's record, and logins that never happened; output of a remote command that nxc runs can imitate a login line too. Such a forged login can name any account on any host in scope. One that claims administrative access can start the work that follows from it, and so can one that claims to run commands, where its command named a recorded credential. One that claims less opens steps only for that credential, and one that reads as a refusal ends nothing. A forged login meets a condition that waits for the right it claims, within the same limits, and the closed row of that dead end reopens once. One odd line can also leave that log unread for the whole range, which the journal says.
 
 *In the code:* `mcp/results.py::unmarked`, `mcp/results.py::planner_block`, `mcp/results.py::feedback_block`,
 `coordinator/memory.py::render_steers`, `mcp/worker.py::_wrap`, `ingest/web.py::value_text`,
@@ -1314,6 +1323,7 @@ Limits:
 `test_planner_message_on_the_way.py::test_i5_a_targets_text_that_quotes_the_operators_marker_opens_no_block_of_his_in_a_result_or_a_prompt`,
 `test_prop_records.py::test_i5_a_hostile_file_records_the_identifiers_its_format_names_or_nothing`,
 `test_checklists.py::test_i5_a_line_with_no_recorded_credential_opens_no_step_below_an_administrators`,
+`test_dead_end_unless.py::test_i5_a_forged_login_meets_a_condition_by_what_it_claims_and_reopens_its_row_once`,
 `test_app_filters.py::test_i5_no_text_of_a_script_splits_its_hosts_fact_or_forges_another`,
 `test_endpoints.py::test_i5_a_hostile_description_writes_whole_lines_and_no_control_character`,
 `test_endpoints.py::test_i5_a_word_of_a_document_is_taken_of_a_scalar_alone`,

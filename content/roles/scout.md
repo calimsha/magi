@@ -69,9 +69,9 @@ each kind of claim is settled is `skill_ref('external-methodology', 'settle-by-l
   - it holds: write the draft and `record_finding`, `facet` the lead, `proof` the job of this session whose output shows
     it. Where the lead names a site, give the same `fix_site`. `hosts` stays empty;
   - it does not: `record_deadend`, `facets` the lead alone, `why` the answer that shows it and its file;
-  - it waits: `record_deadend` whose `unless` is the question or the condition, and `waits` what for: `client`, where only
-    he can say; `depth`, where a login or a write would settle it; `scope`, where the answer is on a host the scope does not
-    hold; `block`, where the host refuses you.
+  - it waits: `record_deadend` whose `unless` is the question or the condition, and `awaits` what for: a `judgement`
+    `of: client`, where only he can say, `of: depth`, where a login or a write would settle it, or `of: block`, where the
+    host refuses you; the `scope`, where the answer is on a host it does not hold.
 - **Another host is not yours to ask.** A request to one is refused. What you see of it is a `record_lead` that names it as
   `host`, for the operator to pick.
 - With none of the three a lead stays open, and your hand-back is refused once to ask you for it. Say there what you saw and

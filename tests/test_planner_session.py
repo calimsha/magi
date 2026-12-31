@@ -168,13 +168,19 @@ def test_on_five_hundred_rows_each_part_of_a_fresh_and_of_a_resumed_prompt_keeps
 
 
 def test_a_turn_that_reads_a_new_access_lists_the_dead_ends_that_wait_for_a_condition_on_every_row(seeded):
-    """Not one that is open again, and in no turn that reads no access."""
+    """Those that wait for a judgement whole, those the pass meets by itself counted, with the three oldest. Not one that is open
+    again, and in no turn that reads no access."""
     d, st = seeded
     st.apply({"kind": "map.upsert_host", "host": OTHER, "ports": ["443/tcp:https"]})
     waits = {"facet": "read the export", "severity": "high"}
-    st.apply(deadend(SI, objective="read the nightly export", unless=["a role that lists the buckets"], **waits))
+    st.apply(deadend(SI, objective="read the nightly export", unless=["a role that lists the buckets"],
+                     awaits=[{"kind": "right", "host": OTHER, "right": "administers"}], **waits))
     st.apply(deadend(SI, objective="forge the token", unless=["the signing key"], **waits))
     st.apply({"kind": "deadend.lift", "id": "DE-2", "lifted_by": "the key is in the pod"}, actor="operator")
+    st.apply(deadend(SI, objective="read the backups", unless=["the backup key", "a console"],
+                     awaits=[{"kind": "judgement", "of": "client"}, {"kind": "port", "host": OTHER, "port": 8443}], **waits))
+    for port in (9001, 9002, 9003):
+        st.apply(deadend(SI, objective=f"reach {port}", unless=["it opens"], awaits=[{"kind": "port", "host": OTHER, "port": port}], **waits))
     rt = ScriptedRt()
     _turn(rt, d, st)
     st.apply({"kind": "cred.set", "cred": "ref:deploy", "type": "token", "found_on": OTHER})
@@ -183,7 +189,22 @@ def test_a_turn_that_reads_a_new_access_lists_the_dead_ends_that_wait_for_a_cond
     _turn(rt, d, st)
     before, after = (text.partition("DEAD ENDS THAT WAIT FOR A CONDITION")[2].partition("\n## ")[0] for text in rt.texts)
     assert before == "" and "DE-2" not in after
-    assert on_a_line(after, SI, "nightly export", "DE-1", "(1) a role that lists the buckets")
+    assert on_a_line(after, SI, "the backups", "DE-3", f"(1) the backup key [judgement: the client's]; (2) a console [port: 8443/tcp open on {OTHER}]")
+    assert on_a_line(after, "4 that the harness meets itself", f"DE-1 on {SI} (right: any account administers {OTHER})", "DE-5") and "DE-6" not in after
+
+
+def test_a_condition_the_planner_adds_says_what_it_waits_for_and_none_waits_for_what_the_run_holds(seeded):
+    d, st = seeded
+    st.apply({"kind": "map.upsert_host", "host": OTHER, "hostnames": ["shop.box.test"], "ports": ["8443/tcp:https"]})
+    st.apply(deadend(SI, objective="read the orders"))
+    given, seen = {"deadend": "DE-1", "unless": "an account of the shop", "facet": "read the orders", "severity": "high"}, []
+    console, account = {"kind": "port", "host": "shop.box.test", "port": 8443}, {"kind": "right", "host": OTHER, "at": "service"}
+    rt = _direct(ScriptedRt({"opus": called(("condition", given), ("condition", {**given, "awaits": console}),
+                                            ("condition", {**given, "awaits": account}), seen=seen)}), "condition")
+    _turn(rt, d, st)
+    assert all(got.startswith("REFUSED") for got in seen[:2]) and "awaits" in seen[0] and f"8443/tcp is open on {OTHER}" in seen[1]
+    said = f"(1) an account of the shop [right: any account logs in at a service of {OTHER}]"
+    assert said in seen[2] and on_a_line(viewed(st, "spawn-brief", SI), "DE-1", said) and len(st.state["dead_ends"][0]["unless"]) == 1
 
 
 def test_the_first_login_that_gives_a_credential_a_right_wakes_the_planner_and_no_other_login_does(seeded):
@@ -230,7 +251,7 @@ def test_a_row_that_waits_for_an_api_token_reopens_once_when_another_row_recover
             briefs.append(viewed(s, "spawn-brief", app))
         return CLEAN if briefs[1:] else handback("the API wants a token", emit=[
             deadend(app, "transient", objective="read the invoices of the API", unless=["an API token"],
-                    facet="read the invoices", severity="high")])
+                    awaits=[{"kind": "right", "host": app, "at": "service"}], facet="read the invoices", severity="high")])
 
     async def reads(ctx, text, emit) -> str:
         if "DEAD ENDS THAT WAIT FOR A CONDITION" not in text or token not in text:

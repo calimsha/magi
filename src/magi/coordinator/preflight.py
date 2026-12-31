@@ -22,6 +22,7 @@ from typing import TYPE_CHECKING, Literal
 from magi.addresses import address, hostname, network
 from magi.engagement.loader import expanded
 from magi.engagement.models import LoginCheck, ProvidedCredential, ScopeEntry, egress_net
+from magi.engagement.profile import gateway_unfit
 from magi.exec import gateway as GW
 from magi.exec import side as SD
 from magi.exec.extract import destination
@@ -145,7 +146,7 @@ def _gateway(c: Coordinator, d: Path) -> list[Failure]:
     failed = [Failure("gateway", *fault) for fault in GW.faults(d, c.eng.pod)]
     if v6:
         failed.append(Failure("gateway", "IPv6", f"the scope holds {_some(v6)}, and nothing routes IPv6 behind the gateway",
-                              "take the IPv6 entries out of the scope, or remove pod.gateway and make the pod again"))
+                              "take the IPv6 entries out of the scope, or set pod.gateway to off and make the pod again"))
     if c.eng.pod.gateway == "record" and (said := GW.state(d) or {}).get("ready"):
         asked, way = ((", at public servers first and at the client's for a domain known to be its inside",
                        "a private address is reached by the VPN or not at all; ") if c.eng.pod.vpn else ("", ""))
@@ -434,6 +435,19 @@ def _unexpanded(c: Coordinator) -> None:
     name("out", scope.out)
 
 
+def _ungated(c: Coordinator) -> None:
+    """Journal and log that no gateway stands before the pod, where the owner's file asks for one and the engagement's
+    says nothing of it."""
+    if c.eng.pod.gateway is not None or c.owner.gateway is None or c.work.contact != "remote":
+        return
+    network = "pod.network=docker " if gateway_unfit(c.work, c.eng.pod.network) else ""
+    text = ("preflight: no gateway stands before the pod, so nothing holds a destination that a program works out or hides: "
+            f"`magi set {network}pod.gateway={c.owner.gateway}`, `magi pod remove` (its private workspace goes with it) and "
+            "`magi pod up` set one up; `magi set pod.gateway=off` goes without one, and ends this line")
+    c.log(f"  {text}")
+    note(c, text)
+
+
 async def preflight(c: Coordinator) -> list[Failure]:
     """Run the checks, journal what they show and return the failed ones. None is made while the rules of engagement
     hold, nor for a kind of work that contacts nothing."""
@@ -443,6 +457,7 @@ async def preflight(c: Coordinator) -> list[Failure]:
         c.log(f"  preflight not run: {hold.why}")
         return []
     _unexpanded(c)
+    _ungated(c)
     ex = c.exec()
     sc = ScopeCheck.from_engagement(c.eng, rules=c.store.state)
     failed = [*(_gateway(c, ex.gateway) if ex.gateway else []), *_side(c)]

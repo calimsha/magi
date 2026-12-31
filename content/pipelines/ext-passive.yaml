@@ -11,8 +11,16 @@ contacts: third-party
 input: seed
 rate: dns_qps
 table: answers.tsv
+# whom subfinder v2.17.0 asks under `-all` with no key of its own, those it calls keyed and asks all the same among them
+reaches: [anubisdb.com, api.driftnet.io, api.hackertarget.com, api.sub.md, api.subdomain.center, app.netlas.io, cavalier.hudsonrock.com,
+  certificatedetails.com, ci-www.threatcrowd.org, crt.name, crt.sh, ctl.shodan.io, index.commoncrawl.org, ip.thc.org, leakix.net, rapiddns.io,
+  scanmalware.com, web.archive.org, www.reconeer.com, www.sitedossier.com]
 steps:
-  - run: subfinder -dL {input} -all -silent -o {work}/subfinder.txt
+  # `-duc`: it would ask its maker for a newer version first
+  - run: subfinder -dL {input} -all -es crtsh -silent -duc -o {work}/subfinder.txt
+  # crt.sh by HTTPS alone: subfinder asks its database's port first, which a gateway refuses. `-q`: the pod's file for curl holds
+  # the headers that name the tester, which are the target's alone
+  - run: while read -r d; do curl -q -A {user_agent} -sS -m 45 "https://crt.sh/?q=%25.$d&output=json" | jq -r '.[].name_value' || true; done < {input} >> {work}/subfinder.txt 2> {work}/crtsh.log
   - run: grep -E -x -f {seed_re} {work}/subfinder.txt | grep -v -E -x -f {exclude_re} | sort -u > {out}/names.txt
   - run: test ! -s {out}/names.txt || dnsx -l {out}/names.txt -a -aaaa -cname -resp -r {resolvers} -rl {rate} -json -silent -o {out}/dnsx.json
   # where none of them has a record, the resolvers are asked for one of each domain, as in ext-resolve.yaml

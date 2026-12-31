@@ -20,6 +20,7 @@ from typing import Any, NamedTuple, Protocol
 from magi.config import defaults as D
 from magi.config.paths import host_path
 from magi.engagement.loader import read_doc
+from magi.engagement.models import has_gateway
 from magi.exec import gateway, inventory
 from magi.pods import provisioning as PV
 from magi.pods import requirements as RQ
@@ -149,7 +150,7 @@ def run_install(installer: Callable[[], ToolInstaller] | None, want: Wanted, eng
                            unqueued=str(r.get("unqueued") or ""))
         if done.code != 0 and want.script is None:
             mode = D.value_at(read_doc(eng_dir), ("pod", "gateway"))
-            refuses = gateway.refuses(eng_dir if mode else None, mode == "enforce")
+            refuses = gateway.refuses(eng_dir if has_gateway(mode) else None, mode == "enforce")
             done = replace(done, refused=gateway.during(eng_dir, began, time.time(), enforce=refuses).line)
     except Exception as e:  # noqa: BLE001 - whatever kept the install from running is one outcome
         return ToolInstall(seconds=time.monotonic() - t0, unserved=str(e)[:300] or type(e).__name__)

@@ -41,10 +41,10 @@ A `404` or a `405` to a method the site does not use says nothing. Ask with the 
   its marker a line of the answer. An open page is `reached`; what it gives away is an `effect` only beside the control that
   is refused it. Rate what was shown, not what might follow.
 - **It does not.** Name the answer that shows it and its file in `why`. An answer you could not get is no such answer.
-- **It waits.** `unless` says what would settle it and `waits` who or what gives it. `client`: a fact of the business or an
-  account of his; put the question so that he can answer it with a yes or a no: "is the export at /reports meant to be
-  public?". `depth`: a login or a write this run does not make. `scope`: an answer on a host the scope does not hold.
-  `block`: the host refuses you, and nothing was learnt of it.
+- **It waits.** `unless` says what would settle it and `awaits` what that is. A `judgement` `of: client`: a fact of the
+  business or an account of his; put the question so that he can answer it with a yes or a no: "is the export at /reports
+  meant to be public?". `of: depth`: a login or a write this run does not make. `of: block`: the host refuses you, and nothing
+  was learnt of it. The `scope`: an answer on a host it does not hold.
 
 **Completion**: each lead of the host, and each signal of the short pass, has one of the three ends, or the hand-back says
 which answer is missing and why it could not be had; what another host shows is a lead there; nothing was sent that the site's own pages would not send.

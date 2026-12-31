@@ -284,7 +284,7 @@ def test_a_lead_has_one_line_that_says_how_it_ended_and_tells_its_dead_end(tmp_p
     attempt(s, rows["/shut"], leads["/shut"], "failed", actor="worker:l5", exhausted=True)
     as_worker(s, deadend(rows["/shut"], objective="try shut", failure_signature="shut is out of scope"), "worker:l5")
     s.apply({"kind": "deadend.condition", "deadend": "DE-6", "unless": "its host is in scope", "facet": leads["/shut"],
-             "severity": "high"}, actor="planner")
+             "awaits": {"kind": "scope", "host": "shut.example.com"}, "severity": "high"}, actor="planner")
     ret(s, rows["/shut"])
     lines = _debrief(s)
 
@@ -522,13 +522,14 @@ def test_the_clients_section_holds_what_the_ledgers_does_and_no_name_of_the_ledg
     other = _lead(s, f"what {fid} read in evidence/app.js is a key of FT-1", "/app.js:key")
     _run(s, "ext-tls", HOST, "started", job="j1")
     _run(s, "ext-tls", HOST, "ended", job="j1", exit=1)
-    _waits(s, HOST, WORKER, "the filter is off")
+    waits = [{"kind": "right", "host": "api.acme.example", "account": "svc-export"}]        # a report tells the sentence alone
+    _waits(s, HOST, WORKER, "the filter is off", awaits=waits)
 
     def check(internal: str, client: str, *refs: str) -> None:
         refs = (*refs, fid, other, "FT-2", "DE-1", ref, "ext-tls", "evidence/ft-2.txt", "web-recon")
         assert [x for x in refs if x not in internal] == [] and [x for x in refs if x in client] == []
         assert not re.search(r"(?i)\bft-\d|#f-|\bde-\d|evidence/", client)
-        assert DL.held("client", client, "acme-app-v2") == ()
+        assert DL.held("client", client, "acme-app-v2") == () and "svc-export" not in internal + client
         for said in ("/login?user | the login form takes a quote into its query", "443/tcp", "answered blocked", "| 21/tcp |",
                      "alice", "443/tcp: The vhosts step", "sqli on /login: waf 403; reopens when (1) the filter is off",
                      "the automated reading of certificates did not complete"):
@@ -539,7 +540,7 @@ def test_the_clients_section_holds_what_the_ledgers_does_and_no_name_of_the_ledg
     ret(s, HOST)
     (si, _) = lead_rows(s, HOST, fid, other)
     spawn(s, si, worker_id="worker:w2", binding="b", session_id="s2")
-    _waits(s, si, "worker:w2", "the token is read")
+    _waits(s, si, "worker:w2", "the token is read", awaits=waits)
     check(_section(s, "internal"), _section(s, "client"), si)
 
 

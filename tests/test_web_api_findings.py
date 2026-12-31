@@ -247,7 +247,7 @@ def test_the_dead_ends_are_listed_by_what_would_open_them_again(picked):
     whole = c.get(f"{url}/frags/dead_end", params={"id": "DE-3"}).json()["dead_end"]
     assert (whole["objective"], whole["failure_signature"], whole["why"]) == (long, "401 to every try", "tried twice")
     asks = c.get(f"{url}/frags/dead_end", params={"id": "DE-2"}).json()["dead_end"]
-    assert (asks["unless"], asks["met"], asks["named"]) == ([QUESTION], None, [LEADS[PK.CLIENT]])
+    assert (asks["unless"], asks["met"], asks["named"]) == ([{"text": QUESTION, "wait": "client", "detail": None}], None, [LEADS[PK.CLIENT]])
     assert c.get(f"{url}/frags/dead_end", params={"id": "DE-9"}).json()["dead_end"] is None
 
 
@@ -256,11 +256,13 @@ def test_a_dead_ends_pane_offers_what_applies_to_it_and_a_form_its_own_condition
     add = {"kind": "deadend.add", "objective": "forge the cookie", "failure_signature": "the key is not known", "target": "10.0.0.5",
            "deadend_kind": "transient"}
     with EventStore(d) as st:
-        st.apply({**add, "unless": ["the key leaks", "the check is off"], "facet": "the cookie", "severity": "high"}, actor="operator")
+        st.apply({**add, "unless": ["the key leaks", "the console answers"], "facet": "the cookie", "severity": "high",
+                  "awaits": [{"kind": "judgement"}, {"kind": "port", "host": "10.0.0.6", "port": 8443}]}, actor="operator")
         st.apply({**add, "objective": "guess the key"}, actor="operator")
         st.apply({"kind": "map.upsert_host", "host": "10.0.0.5", "facts": [{"what": "signing key", "method": "read", "value": "in /app.js"}]})
         st.apply({"kind": "map.upsert_host", "host": "10.0.0.6"})
-        st.apply({**add, "objective": "sign a token", "unless": ["the key leaks"], "facet": "a token", "severity": "high"}, actor="operator")
+        st.apply({**add, "objective": "sign a token", "unless": ["the key leaks"], "awaits": [{"kind": "judgement"}], "facet": "a token",
+                  "severity": "high"}, actor="operator")
         st.apply({"kind": "cred.set", "cred": "evidence/app.key", "type": "api-key", "found_on": "10.0.0.6"})
 
     def why(did: str) -> dict[str, str]:
@@ -269,20 +271,35 @@ def test_a_dead_ends_pane_offers_what_applies_to_it_and_a_form_its_own_condition
         return {slug: rec["why_not"] for slug, rec in a.items()}
     assert why("DE-1") == {"deadend": "", "met": ""} and why("DE-2") == {"deadend": "", "met": "it waits for no condition"}
 
+    def offered(**given: str) -> dict[str, list[dict]]:
+        return c.get(f"{ENG}/actions/met", params={"deadend": "DE-1", **given}).json()
+
     def may(**given: str) -> dict[str, list[str]]:
-        return {k: [x["value"] for x in v] for k, v in c.get(f"{ENG}/actions/met", params={"deadend": "DE-1", **given}).json().items()}
+        return {k: [x["value"] for x in v] for k, v in offered(**given).items()}
     asked = may()
     assert (asked["condition"], asked["on"], asked["fact"]) == (["1", "2"], ["10.0.0.5"], []) and "F1" in asked["finding"]
+    assert "8443/tcp open on 10.0.0.6" in str(offered()["condition"][1])
     assert "signing-key" in may(on="10.0.0.5")["fact"]
     r = command(c, "met", deadend="DE-1", condition="2", on="10.0.0.5", fact="signing-key")
     assert r.status_code == 200, r.text
     whole = c.get(f"{ENG}/frags/dead_end", params={"id": "DE-1"}).json()["dead_end"]
     assert (whole["state"], whole["met"], whole["met_by"]) == ("met", 2, "fact signing-key on 10.0.0.5")
+    assert whole["unless"] == [{"text": "the key leaks", "wait": "judgement", "detail": None},
+                               {"text": "the console answers", "wait": "port", "detail": "8443/tcp open on 10.0.0.6"}]
+    assert _ids(_list(c, "dead-ends", ENG, q="8443/tcp")) == {"settled": ["DE-1"]}
     assert why("DE-1") == {"deadend": "it is an open route already", "met": "it waits for no condition"}
     assert "evidence/app.key" in may(deadend="DE-3")["cred"]
     r = command(c, "met", deadend="DE-3", condition="1", cred="evidence/app.key")
     assert r.status_code == 200, r.text
     assert c.get(f"{ENG}/frags/dead_end", params={"id": "DE-3"}).json()["dead_end"]["met_by"] == "credential evidence/app.key"
+    with EventStore(d) as st:
+        st.apply({**add, "objective": "log in to the console", "unless": ["it answers"], "facet": "the console", "severity": "high",
+                  "awaits": [{"kind": "port", "host": "10.0.0.6", "port": 8443}]}, actor="operator")
+        st.apply({"kind": "map.upsert_host", "host": "10.0.0.6", "ports": ["8443/tcp:https"]})
+        st.apply({"kind": "deadend.meet", "deadend": "DE-4", "condition": 1, "wait": "port", "host": "10.0.0.6"}, actor="coordinator")
+    assert c.get(f"{ENG}/frags/dead_end", params={"id": "DE-4"}).json()["dead_end"]["met_by"] == "port 8443/tcp open on 10.0.0.6"
+    for lines in (c.get(f"{ENG}/tabs/console").json()["lines"], c.get(f"{ENG}/targets/10.0.0.5").json()["card"]["lines"]):
+        assert [x["target"] for x in lines if "DE-4 is open again by itself" in x["text"] and "10.0.0.6" in x["text"]] == ["10.0.0.5"]
 
 
 def test_a_lead_and_a_dead_end_go_by_the_name_their_recorder_gave_with_the_sentence_whole_in_the_pane(tmp_path):

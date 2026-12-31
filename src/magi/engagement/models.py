@@ -16,7 +16,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
-from typing import TYPE_CHECKING, Annotated, Any, Literal, cast
+from typing import TYPE_CHECKING, Annotated, Any, Literal, cast, get_args
 from urllib.parse import urlsplit
 
 from pydantic import (
@@ -779,6 +779,14 @@ class Roe(StrictModel):
 POD_WORKSPACE_DIR = "workspace"
 
 
+GatewayMode = Literal["record", "enforce"]
+
+
+def has_gateway(value: object) -> bool:
+    """Whether `value` of `pod.gateway`, as a file or a model holds it, asks for a gateway: `off` and none do not."""
+    return value in get_args(GatewayMode)
+
+
 class Pod(StrictModel):
     """The engagement's Exegol container and the gateway before it; docs/architecture/pods.md tells how each is made.
     A value that would open the host to the pod is refused by `pods/hostsafe.py`, not here."""
@@ -787,13 +795,13 @@ class Pod(StrictModel):
     # own stack, for work on its segment
     network: Literal["docker", "nat", "host"] = Field(
         default="docker", description="what the pod is connected to (applies when the pod is created)")
-    # the container that is the pod's only way out; absent: the pod has none
-    gateway: Literal["record", "enforce"] | None = Field(
+    # the container that is the pod's only way out; absent: the pod has none, and nobody said so
+    gateway: Annotated[Literal[GatewayMode, "off"] | None, YAML_OFF] = Field(
         default=None, json_schema_extra={"label": "Gateway"},
         description="a container of its own the pod's traffic leaves by: `record` notes what the scope would refuse and lets "
-                    "it through, `enforce` refuses it; with a VPN both refuse a private address no tunnel leads to (not with "
-                    "network host; a pod gets one when it is created, and one that stands follows a change between the two "
-                    "within seconds)")
+                    "it through, `enforce` refuses it, `off` goes without one on purpose; with a VPN both refuse a private "
+                    "address no tunnel leads to (not with network host; a pod gets one when it is created, and one that stands "
+                    "follows a change between the two within seconds)")
     gateway_tls: Literal["paths", "all"] = Field(
         default="paths", json_schema_extra={"label": "TLS the gateway opens"},
         description="the HTTPS the gateway reads inside: that of the hosts roe.forbidden_paths names, or all of it. With all, the "
@@ -845,9 +853,9 @@ class Pod(StrictModel):
 
     @model_validator(mode="after")
     def _gateway_has_a_network(self) -> Pod:
-        if self.gateway is not None and self.network == "host":
+        if has_gateway(self.gateway) and self.network == "host":
             raise ValueError("gateway needs a network of the pod's own: network host shares the host's, which no gateway stands in "
-                             "front of; set network to docker or nat, or remove gateway")
+                             "front of; set network to docker or nat, or gateway to off")
         return self
 
 

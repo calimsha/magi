@@ -50,6 +50,7 @@ STEPS: dict[str, tuple[PS.Declared, Callable[[Any], object]]] = {
     "research": (H.RESEARCH, H.book_research),
     "row pipelines": (DV.RUNS, DV.step),
     "known endpoints": (EP.ROUTES, EP.step),
+    "meetings": (LP.MEETINGS, LP.Coordinator.react),
     "reactions": (LP.REACTIONS, LP.Coordinator.react),
     "lead rows": (SD.LEAD_ROWS, SD.lead_rows),
     "closed aside": (SD.CLOSED_ASIDE, SD._close_aside),

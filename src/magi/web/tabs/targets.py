@@ -65,7 +65,7 @@ def rows_of(st: EventStore, co: dict[str, Any]) -> tuple[dict[str, Any], list[di
         state, leases, _ = st.leased()
         t = st.projected(SESSIONS).tally()
         return state, targets(state, t.fresh, t.resumes, st.runs.sessions(), co, leases=leases,
-                              picked=PK.of(state, PK.waits(st.log), scouted(co)))
+                              picked=PK.of(state, scouted(co)))
 
 
 def annotate(rows: list[dict], pending: Mapping[str, list[dict]], alive: bool) -> None:

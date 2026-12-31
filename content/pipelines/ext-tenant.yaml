@@ -18,6 +18,7 @@ contacts: third-party
 input: searched
 rate: dns_qps
 table: tenants.tsv
+reaches: [login.microsoftonline.com]
 steps:
   # a pod that holds no curl fails here, as any pipeline whose tool is missing: it is no silence of Microsoft's
   - run: type curl > /dev/null

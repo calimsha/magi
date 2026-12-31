@@ -31,7 +31,7 @@ steps:
       jq -r .host {work}/curated-raw.json | dnsx -wd {seed} -r {resolvers} -rl {rate} -silent > {work}/curated-kept.txt &&
       jq -c -n --rawfile kept {work}/curated-kept.txt --rawfile any {work}/curated-any.txt -f {ext_brute} {work}/curated-raw.json > {out}/curated.json; }}
     brute: curated
-  - run: test ! -s {input} || alterx -l {input} -silent -limit 20000 | grep -E -x -f {seed_re} | grep -v -E -x -f {exclude_re} | dnsx -a -aaaa -cname -resp -r {resolvers} -rl {rate} -json -silent -o {work}/permutations-raw.json
+  - run: test ! -s {input} || alterx -l {input} -silent -duc -limit 20000 | grep -E -x -f {seed_re} | grep -v -E -x -f {exclude_re} | dnsx -a -aaaa -cname -resp -r {resolvers} -rl {rate} -json -silent -o {work}/permutations-raw.json
     brute: permutations
   - run: |-
       test ! -s {work}/permutations-raw.json || {{

@@ -1,6 +1,6 @@
 """The ledger's events as the console's lines: one sentence per event, read from the event alone. An event that says
-nothing to the operator has none. A line is about the row its event names, and for a finding event that names no row,
-about the row of its finding in the snapshot it is read with (`lines_of`).
+nothing to the operator has none. A line is about the row its event names, and where it names none, about the row of its
+finding, or of the dead end that was met, in the snapshot it is read with (`lines_of`).
 
 The projection LINES (`fold/logged.py`) keeps a row per event that has a line: its position, whom it is about and
 whether it is routine, never its text. A reader asks the view `Lines` for positions and renders the events at them
@@ -142,6 +142,17 @@ def _deadend(e: dict) -> Sentence:
                              f"{short(e.get('failure_signature'), 80)}")
 
 
+_MET_BY = {"right": "a right on {}", "port": "the port it waits for, open on {}", "scope": "{} in scope"}
+
+
+def _met(e: dict) -> Sentence | None:
+    """The pass's own meeting. Who names the record that meets a condition says so elsewhere."""
+    if e.get("wait") is None:
+        return None
+    return Sentence("event", f"{e['deadend']} is open again by itself: {_MET_BY[e['wait']].format(e['host'])}"
+                             + (f" (record {e['login']})" if e.get("login") else ""))
+
+
 def _cred(e: dict) -> Sentence:
     return Sentence("event", f"Credential {e.get('cred')} recorded")
 
@@ -181,14 +192,14 @@ _SENTENCES = {"handler.spawn": _spawn, "handler.return": _return, "finding.add":
               "deliverable.review": _deliverable_review, "coverage.review": _coverage_review, "coverage.close": _close,
               "coverage.set": _coverage_set, "gate.open": _gate_open,
               "gate.decide": _gate_decide, "gate.close": _gate_close, "checkpoint": _checkpoint,
-              "guardrail.add": _guardrail, "deadend.add": _deadend, "cred.set": _cred,
+              "guardrail.add": _guardrail, "deadend.add": _deadend, "deadend.meet": _met, "cred.set": _cred,
               "steer": _steer, "hop": _hop, "journal": _journal, "receipt": _receipt}
 
 # the kinds of the events that may have a line
 KINDS = frozenset(_SENTENCES)
 # The version of LINES's rows. It is raised with any change of which events have a line, whom a line is about or which
 # line is routine; a line's wording is not kept, so a change of wording raises nothing.
-VERSION = 2
+VERSION = 3
 
 
 def _line(e: dict) -> Sentence | None:
@@ -197,10 +208,12 @@ def _line(e: dict) -> Sentence | None:
 
 
 def _about(e: dict) -> tuple[str | None, str | None]:
-    """Whom event `e`'s line is about, as (row, finding): the row it names, else the id of a finding event's finding.
-    One of the two at least is None."""
+    """Whom event `e`'s line is about, as (row, record): the row it names, else the id of a finding event's finding or of the dead
+    end that was met. One of the two at least is None."""
     if e["kind"] == "deadend.add":
         return e.get("target"), None
+    if e["kind"] == "deadend.meet":
+        return None, e["deadend"]
     if e.get("scope_item"):
         return e["scope_item"], None
     fid = e.get("id")
@@ -209,14 +222,14 @@ def _about(e: dict) -> tuple[str | None, str | None]:
 
 def lines_of(events: Iterable[dict], state: dict[str, Any]) -> list[dict[str, Any]]:
     """The lines of those `events` that have one, in their order. A line's `target` is the row it is about, read from
-    snapshot `state` where the event names its finding alone."""
-    finding_row = {f["id"]: f.get("scope_item") for f in state["findings"]}
+    snapshot `state` where the event names its finding or its dead end alone."""
+    row_of = {x["id"]: x.get(at) for name, at in (("findings", "scope_item"), ("dead_ends", "target")) for x in state[name]}
     out = []
     for e in events:
         if (line := _line(e)) is not None:
             target, fid = _about(e)
             out.append({"seq": e["seq"], "ts": e["ts"], "kind": line.kind, "text": line.text,
-                        "target": target if fid is None else finding_row.get(fid), "routine": line.routine})
+                        "target": target if fid is None else row_of.get(fid), "routine": line.routine})
     return out
 
 

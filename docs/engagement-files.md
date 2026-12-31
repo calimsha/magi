@@ -7,9 +7,10 @@ a run makes.
 
 Most of what follows is a setting of `engagement.yaml`. A setting is changed with `magi set <key> <value>`, on the
 Settings page of the web, or in the file itself. Commands that act on an engagement take `--eng <owner>/<slug>`, which
-the examples leave out. A new file holds only what `magi new` was given, under a comment that names every setting with
-what it takes and its default. A key MAGI does not read, a misspelt one or one of an earlier version, keeps the file from
-loading, and the refusal names the line to delete; `harness.yaml` is read the same way.
+the examples leave out. A new file holds what `magi new` was given and, on a client's or a program's target, the
+[gateway](#pods-vpn-and-tools), under a comment that names every setting with what it takes and its default. A key MAGI
+does not read, a misspelt one or one of an earlier version, keeps the file from loading, and the refusal names the line
+to delete; `harness.yaml` is read the same way.
 
 ![Where a setting comes from: engagement.yaml over the owner's and the work's files, over harness.yaml, over the built-in defaults](images/settings.svg)
 
@@ -35,15 +36,37 @@ counts as reaching its provider, so `aws` is checked as `amazonaws.com`.
 makes it with the pod, and the VPN and the published ports are then the gateway's. Start such a pod with `magi pod up` or
 in the web: started with `exegol start` it has no route, and its state reads `no route`.
 
-Under `record` the gateway notes what the scope would refuse and refuses nothing, but for a private address your VPN does
-not lead to (see **VPN** below). Under `enforce` it refuses it. Record a first run, read `magi gateway report`, and set
-`enforce` once every host the work needs is in the scope, in `pod.extra_allow` or in a list. A pod that has a gateway
-follows a change between the two within seconds, and sessions that start from then on hold to it; a pod made without one
-has to be removed and created again.
+| `pod.gateway` | What it does |
+|---|---|
+| `enforce` | refuses what the scope would refuse |
+| `record` | notes that and refuses nothing, but for a private address your VPN does not lead to (see **VPN** below) |
+| `off` | no gateway, on purpose |
+
+`magi new` and the create page write `enforce` where the owner is a client or a program and the kind of work contacts a
+remote target. No gateway can stand before a pod on `network: host`, and a code audit or OSINT contacts no remote target: such
+an engagement gets none, and the answer says why. A lab's and your own get none either. The key `gateway` of the owner's file
+under `content/owners/` holds that default. Change the setting before the first **Pod up** if you want another one.
+
+An engagement whose file does not name the setting has no gateway. On a client's or a program's remote target each run
+start then says so in one line, until you set one up or set `off`.
+
+To see what a run needs before anything is refused, set `record`, read `magi gateway report` after it, and set `enforce` once
+every host the work needs is in the scope, in `pod.extra_allow` or in a list. A pod that has a gateway follows a change
+between the two within seconds, and sessions that start from then on hold to it; a pod made without one has to be removed
+and created again, and so has one whose setting becomes `off`.
 
 A host refused under `enforce` fails for the command as a closed port does, and the command's result ends with `refused by
 the gateway, not by the target` and the host. `pod.extra_allow` admits one within two seconds. If magi-core is down for a
 minute, the gateway lets nothing new out until it is back.
+
+The outside sources that MAGI's own scans ask are open from the start, on the web's ports: the web archives, Microsoft's
+sign-in service, GitHub, the maker of nuclei, and those that subfinder asks without a key. One that you put in `scope.out` is refused. Two
+kinds are open only once you name them in `pod.extra_allow`: the sources you gave subfinder a key for, and the providers
+at which `roe.scan.verify_leaks` tries a secret. The tools MAGI puts into [My-Resources](provisioning.md) are downloaded
+outside the pod, so no host has to be admitted for them.
+
+Behind a gateway there is no IPv6. A run on a scope that lists an IPv6 address or network says so and asks you before it
+starts.
 
 MAGI keeps the engagement's scope written out for the gateway, in `gateway/in/rules.json`, about two seconds behind any
 change. magi-core does it with `magi gateway keep`, which it starts by itself and which goes on until it is stopped; you
@@ -329,8 +352,7 @@ counts and bills them; MAGI keeps no account of them. The step's line says how m
 
 `ext-leaks` searches GitHub for the names, twenty searches a run, and scans the public repositories of the client's
 organizations for secrets, once `roe.sources.github_orgs` lists one: `magi set roe.sources.github_orgs acme`. It needs
-`MAGI_GITHUB_TOKEN` in `.env`; without it the run says so and finds nothing. Behind a gateway that enforces the scope,
-the scan of the repositories also needs `api.github.com` under `pod.extra_allow`. With `roe.scan.verify_leaks: true` the
+`MAGI_GITHUB_TOKEN` in `.env`; without it the run says so and finds nothing. With `roe.scan.verify_leaks: true` the
 secret scans also try each secret they find against its provider. That is a use of a found credential that no gate asks
 about: set it only where the rules of engagement allow it.
 

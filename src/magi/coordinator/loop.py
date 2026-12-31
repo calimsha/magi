@@ -61,7 +61,9 @@ from magi.state import reactions as RX
 from magi.state import receipts as RC
 from magi.state import steers as SR
 from magi.state import tracks as TR
+from magi.state import waits as WT
 from magi.state import wakes as W
+from magi.state.access import ACCESS
 from magi.state.allocation import skipped_words
 from magi.state.fold.control import recorded_settings
 from magi.state.fold.handlers import NO_PLANNER
@@ -119,6 +121,9 @@ STALLS = PS.Declared(frozenset({"handler.return"}),
                      aside=dict.fromkeys(("handlers", "coverage", "attempts", "dead_ends", "findings", "hosts", "helpers",
                                           "facet.stall", *FC.STAGE_KINDS), "what the stage that ended named and left"))
 QUIET = PS.Declared(frozenset(K.KINDS))       # any event may move the planner's fingerprint, or its newest turn
+# what can meet a condition of a dead end (`state/waits.py`)
+MEETINGS = PS.Declared(WT.MOVED_BY, aside={**dict.fromkeys((ACCESS, "cred_approvals"), "a use of a credential, which gives no right"),
+                                           "accounts": "a lease of an account, which gives none"})
 # what makes a reaction due (`state/reactions.py`), and the terms a counted host is added to scope under
 REACTIONS = PS.Declared(frozenset({"coverage", db.GATES, "cred_approvals", "dead_ends", "accounts", "helpers", "findings",
                                    "attempts", "scope", "scope_rules", "scope_counted", "hosts", CVES}),
@@ -665,8 +670,9 @@ class Coordinator:
         return done
 
     def react(self) -> None:
-        """Make the records that are due (`state/reactions.py`), each a decision of its own. One that is returned or
-        refused is due again at the next pass."""
+        """Make the records that are due, each a decision of its own: the meetings of conditions that the ledger shows
+        (`state/waits.py`), then what follows from the snapshot (`state/reactions.py`), where a dead end just met reopens its
+        row. One that is returned or refused is due again at the next pass."""
         def read(lent: PS.Read, _moved: CH.Changes) -> list[dict[str, Any]]:
             policy, gone = unknown_hosts_in_force(self.eng, self.owner), withdrawn(lent.store.log)
             return [*RX.due(lent.st, lent.mp, lent.store.projected(CVES)),
@@ -675,7 +681,9 @@ class Coordinator:
         def act(due: list[dict[str, Any]]) -> bool:
             made = [self.decide([ev]) for ev in due]
             return all(done is not None and not done.returned for done in made)
-        self.steps.run(REACTIONS, read, act)
+        if not self.steps.still(MEETINGS, REACTIONS):
+            self.steps.run(MEETINGS, lambda lent, moved: WT.due(lent.st, lent.mp, moved, lent.log), act)
+            self.steps.run(REACTIONS, read, act)
 
     def ask_refused(self) -> None:
         """Open the `scope` gates due for what the gateway refused since the last pass, under the unknown-host policy

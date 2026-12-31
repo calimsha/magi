@@ -45,7 +45,10 @@ const by = computed(() => (d.value?.state === 'refuted' ? d.value.refuted_by : d
             ><template v-if="d.state === 'lifted'">: {{ d.lifted_by }}</template>
           </Fact>
           <Fact v-if="d.unless.length" label="Opens again when">
-            <p v-for="(u, i) in d.unless" :key="i">{{ i + 1 }}. {{ u }} <Chip v-if="d.met === i + 1" tone="ok">Met</Chip></p>
+            <p v-for="(u, i) in d.unless" :key="i">
+              {{ i + 1 }}. {{ u.text }} <Chip>{{ word('wait', u.wait) }}</Chip>
+              <span v-if="u.detail" class="ml-1.5 text-xs text-muted-foreground">{{ u.detail }}</span> <Chip v-if="d.met === i + 1" tone="ok">Met</Chip>
+            </p>
           </Fact>
           <Fact label="Where"><span class="font-mono text-[13px]">{{ d.where }}</span></Fact>
           <Fact v-if="d.kind" label="Kind">{{ word('dead-end-kind', d.kind) }}{{ d.generalizes ? '; it holds on every target' : '' }}</Fact>

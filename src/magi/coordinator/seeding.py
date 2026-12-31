@@ -109,7 +109,7 @@ def _lead_objective(c: Coordinator, si: str) -> tuple[str, tuple[str, ...]]:
     """What the scout of picked host row `si` is to end, and the ids it names: what is left open or was sent back, every
     lead when nothing is. What was asked of the row's findings that were sent back comes first."""
     st = c.store.state
-    host = PK.host(st, PK.waits(c.store.log), si)
+    host = PK.host(st, si)
     notes = [M.ReviseNote(file=file, gap=f.get("note") or "").said for file, f in OW.revising_findings(st).items()
              if f.get("scope_item") == si]
     asked = [p for p in host.ends if p.state in (PK.LEFT, PK.BACK)] or list(host.leads)
@@ -130,7 +130,7 @@ def _lead_over(c: Coordinator, si: str, told: Collection[str] | None = None) -> 
     """Close picked host row `si`, whose scout is over: covered once its leads are answered and nothing is left open,
     else set aside. `told` is what the scout was told of; None asks for no lead that came too late for it."""
     st = c.store.state
-    row, host = TR.coverage_row(st, si), PK.host(st, PK.waits(c.store.log), si)
+    row, host = TR.coverage_row(st, si), PK.host(st, si)
     assert row is not None, "a picked host's row is never removed"
     left = [p.id for p in host.leads if p.state == PK.LEFT]
     # what was picked or sent back while the scout ran keeps the row open for one more scout, which is told of it

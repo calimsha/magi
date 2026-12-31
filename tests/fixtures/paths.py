@@ -60,7 +60,7 @@ def seeded_root(root: Path) -> Path:
                       "reason": "the host filters every TCP port but 80"}, WORKER)
         as_worker(s, {"kind": "deadend.add", "objective": "forge the cookie", "failure_signature": "the key is not known",
                       "target": R5, "deadend_kind": "structural", "unless": ["the signing key disclosed"],
-                      "facet": "forge the cookie", "severity": "high"}, WORKER)
+                      "awaits": [{"kind": "judgement"}], "facet": "forge the cookie", "severity": "high"}, WORKER)
         seed(s, REPO)
         surfaces(s, REPO, "auth-session", "file-acl")
         s.apply({"kind": "chainlink", "from": R6, "to": R5, "via": "a reused ssh key"})

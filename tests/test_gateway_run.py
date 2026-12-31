@@ -11,16 +11,19 @@ import time
 
 import pytest
 from fixtures.coordinator import SI, FakeRuntime, _clean_handler, lab, run_to_end
-from fixtures.engyaml import amend_engagement
+from fixtures.engyaml import amend_engagement, text_of
 from fixtures.gateway_keeper import FAULTS, told
 from fixtures.ledger_seed import journal_of, on_a_line
 from fixtures.pod import MemoryPod, local_pod, scripted_exec
-from fixtures.pod_net import INNER_ROUTE, GatedPod, gateway_says
+from fixtures.pod_net import INNER_ROUTE, TUN_ROUTE, GatedPod, LoginPod, gateway_says
 from fixtures.scope import scope_check
 from fixtures.tuned import tuned
 from fixtures.worker import caller, gave, mcp_over, refused_text, text_caller, tool_text, worker_ctx
 from test_scout_requests import HOST, Scout, Target, ask
+from typer.testing import CliRunner
 
+from magi.cli.main import app
+from magi.engagement.loader import load_engagement
 from magi.exec import gateway as GW
 from magi.exec import takein
 from magi.exec.service import ROUTES_PROBE, SELF_PROBE, ExecService
@@ -168,7 +171,8 @@ def test_a_healthy_gateway_fails_nothing_and_the_journal_says_what_recording_cha
     ("the pod does not stand behind its gateway", {"pod": {"networks": ("bridge",)}}),
     ("the pod does not stand behind its gateway", {"pod": {"networks": ("magi-in-e", "bridge")}}),
     ("no route: the pod has no default route", {"pod": {"default": ""}}),
-    ("the scope holds 2001:db8::7, and nothing routes IPv6", {"hosts": (SI, "2001:db8::7")})])
+    ("the scope holds 2001:db8::7, and nothing routes IPv6", {"hosts": (SI, "2001:db8::7")}),
+    ("the scope holds 2001:db8:1::/64, and nothing routes IPv6", {"hosts": (SI, "2001:db8:1::/64")})])
 def test_what_keeps_the_gateway_from_carrying_the_run_is_one_failed_check_with_its_remedy(tmp_path, why, case):
     asked, _lines = _start(tmp_path, **case)
     assert "1 check(s) failed" in asked and why in asked and ("magi pod up" in asked or "IPv6" in why)
@@ -192,6 +196,28 @@ def test_the_source_address_compared_is_the_gateways_and_never_the_pods_inner_on
     assert not any("from 10.213.0.3" in x or "10.213.0.3 toward" in x for x in lines)
     asked, _ = _start(tmp_path / "other", say={"routes": []}, roe={"egress_allow": [TUNNEL]})
     assert f"from {OUTER} (IPv4)" in asked
+
+
+@pytest.mark.security
+@pytest.mark.parametrize(("type_", "pod", "told"), [
+    ("client", {}, True), ("bug-bounty/program", {}, True), ("client", {"network": "host"}, True), ("client", {"gateway": "off"}, False),
+    ("pentest/lab", {}, False), ("pentest/own", {}, False), ("code-audit/client", {}, False)])
+def test_s6_a_run_start_says_once_that_no_gateway_stands_where_the_owner_asks_for_one_and_the_file_is_silent(tmp_path, type_, pod, told):
+    """S6, KL-7: the engagement stays as it is and its run goes on. The line names two commands, one that sets a gateway up
+    and one that ends the line, and both do."""
+    d = lab(tmp_path, type_=type_, mode="supervised", pod=pod)
+    if type_ == "code-audit/client":
+        amend_engagement(d, scope={"in": [{"kind": "local_instance", "value": "http://127.0.0.1:8080"}]})
+    was, log = text_of(d), []
+    run_to_end(d, FakeRuntime(_clean_handler), pod=LoginPod({SI: TUN_ROUTE}), wait_for_operator=False, max_spawns=0, log=log.append)
+    lines = [e["text"] for e in journal_of(d, "run") if "no gateway stands" in e["text"]]
+    assert len(lines) == told and [x.strip() for x in log if x.strip().startswith("preflight: no gateway stands")] == lines and text_of(d) == was
+    assert not any("gateway" in g["next_step"] for g in GT.pending(EventStore(d).state))
+    if told:
+        up, off = re.findall(r"`magi (set [^`]+)`", lines[0])
+        for words, value in ((up, "enforce"), (off, "off")):
+            done = CliRunner().invoke(app, [*words.split(), "--dir", str(d)])
+            assert done.exit_code == 0 and load_engagement(d).pod.gateway == value, done.output
 
 
 # ---------------------------------------------------------------- the proxy's readings

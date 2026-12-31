@@ -37,4 +37,6 @@ PINS: dict[str, dict[str, tuple[int, int]]] = {
     "named_rights_of_a_row": {"sql": (19, 19), "json": (8, 8), "paged": (0, 0), "decoded": (4, 4)},
     "named_uses_of_a_session": {"sql": (13, 13), "json": (20, 20), "paged": (0, 0), "decoded": (10, 10)},
     "named_login_counted_and_written": {"sql": (35, 35), "json": (10, 10), "paged": (0, 0), "decoded": (14, 14)},
+    "waits_after_a_login": {"sql": (27, 27), "json": (5, 5), "paged": (1, 1), "decoded": (2, 2)},
+    "waits_after_a_map_write": {"sql": (19, 19), "json": (1, 1), "paged": (0, 0), "decoded": (0, 0)},
 }

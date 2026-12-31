@@ -24,7 +24,9 @@ from fixtures.frozen import frozen_cfg
 from fixtures.runtime import fake_hub  # noqa: F401  (autouse: an in-memory hub serves the tools)
 from fixtures.scope_rig import operator
 from fixtures.step_runs import StepRig, row_step
+from typer.testing import CliRunner
 
+from magi.cli.main import app
 from magi.config.defaults import value_at
 from magi.coordinator import frame as FR
 from magi.coordinator import gate_kinds as GK
@@ -407,6 +409,18 @@ def test_a_setting_the_engagement_cannot_take_is_asked_in_the_words_of_its_check
         {"refused": READ["roe.refused"][2], "scan": {"headers": READ["roe.scan.headers"][2], "user_agent": READ["roe.scan.user_agent"][2]},
          "sources": {"github_orgs": ["acme-labs"]}, "crack_lists": ["rockyou.txt"], "logins": {"tries": 4, "minutes": 15},
          "reserved_accounts": ["admin@acme.test"]}, ["login.idp.test"], None)
+
+
+def test_a_path_the_brief_forbids_stands_beside_the_gateway_a_new_engagement_is_written_with(tmp_path):
+    done = CliRunner().invoke(app, ["new", "shop", "--work", "bug-bounty", "--owner", "program", "--scope", "*.acme.test", "--root", str(tmp_path)])
+    assert done.exit_code == 0, done.output
+    d = tmp_path / "programs" / "shop"
+    (d / "brief.md").write_text(ASKS)
+    with EventStore(d) as store:
+        eff = effective_in(store, frozen_cfg())
+        res = IN.apply_intake(d, IN.BriefIntake.model_validate({"settings": _items("roe.forbidden_paths")}), eff.work, eff.owner,
+                              cfg=frozen_cfg(), store=store)
+    assert res.left_out == [] and _held(d, "roe.forbidden_paths") == READ["roe.forbidden_paths"][2] and _held(d, "pod.gateway") == "enforce"
 
 
 @pytest.mark.parametrize(("program", "asked"), [("external-surface/client", True), ("bug-bounty/program", False)], indirect=["program"])

@@ -20,10 +20,12 @@ from pydantic import (
     ConfigDict,
     Field,
     PlainSerializer,
+    SerializerFunctionWrapHandler,
     TypeAdapter,
     ValidationError,
     create_model,
     field_validator,
+    model_serializer,
     model_validator,
     with_config,
 )
@@ -992,8 +994,105 @@ class ReportSummary(_Ev):
         "the organisation's exposure and what limits it, in business terms"))
 
 
-# what a conditional dead end waits for
-Waits = Literal["client", "depth", "scope", "block"]
+LoginPlace = Literal["host", "service"]
+LOGIN_SERVICE_MAX = 60
+Port = Annotated[int, Field(ge=0, le=65535)]
+PortProto = Literal["tcp", "udp", "sctp"]
+
+
+def service_key(text: str) -> str:
+    """A service as a login keeps it, lower case and each run of blanks one."""
+    return " ".join(text.split()).lower()
+
+
+def _login_service(value: str) -> str:
+    if len(kept := service_key(value)) > LOGIN_SERVICE_MAX or not kept.isprintable():
+        raise ValueError(f"a service is a word or two on one line, at most {LOGIN_SERVICE_MAX} characters")
+    return kept
+
+
+def _login_realm(value: str) -> str:
+    if not re.fullmatch(r"[A-Za-z0-9_.:%-]*", value):
+        raise ValueError("a realm is a domain or a local host")
+    return hostname(value)
+
+
+_LoginService = Annotated[str, AfterValidator(_login_service)]
+_LoginRealm = Annotated[str, Field(max_length=HOST_NAME_MAX), AfterValidator(_login_realm)]
+RightAsked = Literal["logs-in", "runs", "administers"]      # how strong a right a checklist or a condition asks for
+WaitKind = Literal["right", "port", "scope", "judgement"]
+JudgedBy = Literal["client", "depth", "block"]
+# by kind, the fields a `Wait` has to name and those it may; a `right` names a host or a realm (`Wait._held`)
+_WAIT_FIELDS: Mapping[WaitKind, tuple[frozenset[str], frozenset[str]]] = {
+    "right": (frozenset(), frozenset({"host", "realm", "account", "right", "at", "service"})),
+    "port": (frozenset({"host", "port"}), frozenset({"proto"})), "scope": (frozenset({"host"}), frozenset()),
+    "judgement": (frozenset(), frozenset({"of"}))}
+
+
+class Wait(BaseModel):
+    """What one condition of a dead end waits for. What it leaves out may be anything (`state/waits.py`)."""
+    model_config = ConfigDict(extra="forbid")
+    kind: WaitKind = Field(description=(
+        "`right`: an access the run can use, an account, a key or a token that gets in (one that is only disclosed is a "
+        "`judgement`); `port`: a port of the target that is open, never a listener of the pod; `scope`: a host the scope does "
+        "not hold; `judgement`: anything else, for somebody to judge. The harness meets the first three itself, once a record of "
+        "any row shows one"))
+    host: _FindingHost | None = Field(default=None, description=(
+        "of a `right`, a `port` and a `scope`: one host, by its name or its address, never a range"))
+    realm: _LoginRealm | None = Field(default=None, description=(
+        "of a `right`: the realm its account is of, a domain or a host; with no `host`, on any host its accounts get in"))
+    account: str | None = Field(default=None, description="of a `right`: the one account it has to be; left out, any will do")
+    right: RightAsked | None = Field(default=None, description="of a `right`: what it gives there, `logs-in` when left out")
+    at: LoginPlace | None = Field(default=None, description=(
+        "of a `right` on a `host`: `host`, the system itself, or `service`, an application, an API or a store on it; left "
+        "out, either will do"))
+    service: _LoginService | None = Field(default=None, description=(
+        "of a `right` at a service: which one, as its login names it (`443/tcp`, `ssh`); left out, any will do"))
+    port: Port | None = Field(default=None, description="of a `port`: its number")
+    proto: PortProto | None = Field(default=None, description="of a `port`: `tcp` when left out")
+    of: JudgedBy | None = Field(default=None, description=(
+        "of a `judgement`: `client`, a fact or an access he alone gives, which the report puts to him; `depth`, a request this "
+        "run's depth refuses, a login or a write; `block`, the host refuses us; left out, nobody's in particular"))
+
+    @field_validator("*", mode="before")
+    @classmethod
+    def _left_out(cls, value: Any) -> Any:
+        """A model may write an empty text for a field it leaves out."""
+        return None if isinstance(value, str) and not value.strip() else value
+
+    @model_validator(mode="after")
+    def _of_its_kind(self) -> Wait:
+        given, (needs, takes) = self.model_dump().keys() - {"kind"}, _WAIT_FIELDS[self.kind]
+        if other := sorted(given - needs - takes):
+            raise ValueError(f"a `{self.kind}` has no {', '.join(other)}: it takes {', '.join(sorted(needs | takes))}")
+        if left := sorted(needs - given):
+            raise ValueError(f"a `{self.kind}` names its {' and '.join(left)}")
+        if self.kind == "right":
+            self._held()
+        elif self.kind == "port":
+            self.proto = self.proto or "tcp"
+        return self
+
+    def _held(self) -> None:
+        """A right as it is compared: its account apart from its realm, its strength and its place said."""
+        if self.account is not None:
+            if (who := accounts.named(self.account)) is None or who.realm is not None and self.realm is not None:
+                raise ValueError("`account` is one account with its realm given once: `REALM\\name`, `name@realm`, or `name` "
+                                 "beside `realm`")
+            self.account, self.realm = who.name, self.realm if who.realm is None else _login_realm(who.realm)
+        if self.realm == "":            # `.`: the host's own accounts
+            self.realm = self.host
+        if self.host is None and self.realm is None:
+            raise ValueError("a `right` names the `host` it is on, or the `realm` its account is of where any host will do")
+        self.right, self.at = self.right or "logs-in", self.at or ("service" if self.service else None)
+        if self.at and self.host is None or self.service and self.at != "service":
+            raise ValueError("`at` says where on the `host` the right stands, and `service` which one where that is `service`")
+        if self.at == "service" and self.right == "runs":
+            raise ValueError("commands run on a host: `runs` stands at no service")
+
+    @model_serializer(mode="wrap")
+    def _named(self, dump: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        return {k: v for k, v in dump(self).items() if v is not None}
 
 
 class DeadendAdd(_Ev):
@@ -1013,7 +1112,7 @@ class DeadendAdd(_Ev):
     unless: list[Annotated[str, Field(min_length=1, max_length=UNLESS_CHARS)]] = Field(
         default_factory=list, max_length=UNLESS_MAX, description=(
             "the conditions under which this claim falls, one short sentence each (\"the signing key disclosed\"): "
-            "given, the dead end is closed only until a record meets one (rules/core.md §9), and `facet` and "
+            "given, the dead end is closed only until a record meets one (rules/core.md §9), and `awaits`, `facet` and "
             "`severity` are required"))
     facet: str | None = Field(default=None, min_length=1, description=(
         "with `unless`: the facet of `target` this dead end closes, by the name its attempts were recorded under"))
@@ -1022,10 +1121,10 @@ class DeadendAdd(_Ev):
     facets: _FacetIds = Field(default_factory=list, description=(
         "the ids of the facets of your row this dead end answers: closing its route closes them; with `unless` they are "
         "dormant until a record meets a condition"))
-    waits: Waits | None = Field(default=None, exclude_if=lambda v: v is None, description=(
-        "with `unless`, on a picked host always: what it waits for. `client`: a fact or an account he alone gives; `depth`: a "
-        "request this run's depth refuses, a login or a write; `scope`: a host the scope does not hold; `block`: the host "
-        "refuses us"))
+    awaits: list[Wait] = Field(default_factory=list, max_length=UNLESS_MAX, exclude_if=lambda v: not v, description=(
+        "with `unless`: what each of its conditions waits for, one entry a condition, in their order"))
+    # of recorded events alone: what a condition waits for is its entry of `awaits`
+    waits: Literal["client", "depth", "scope", "block"] | None = Field(default=None, exclude_if=lambda v: v is None)
 
 
 class DeadendMeet(_Ev):
@@ -1041,6 +1140,12 @@ class DeadendMeet(_Ev):
     cred: str | None = Field(default=None, min_length=1, description=(
         "the recorded credential that meets it (an account, a token, a key), by its reference"))
     reason: str | None = Field(default=None, min_length=3, max_length=SAID_MAX)      # stays on the event: no row keeps it
+    # the pass's alone, which reads what the condition waits for (`state/waits.py`): its kind, the host as the ledger names it
+    # where that shows, and for a right the position of the record that gave it, unless a database keeps none
+    wait: WaitKind | None = None
+    host: str | None = Field(default=None, min_length=1)
+    login: int | None = Field(default=None, ge=1)
+
 
 class DeadendCondition(_Ev):
     """Adds one condition to a dead end, whose facet is then dormant until a record meets one. The first condition names
@@ -1049,6 +1154,7 @@ class DeadendCondition(_Ev):
     deadend: _DeadEndId = Field(description="the id (DE-n) of the dead end")
     unless: str = Field(min_length=1, max_length=UNLESS_CHARS, description=(
         "one condition under which the dead end's claim falls, a short sentence (\"the signing key disclosed\")"))
+    awaits: Wait | None = Field(default=None, exclude_if=lambda v: v is None, description="what the condition waits for")
     facet: str | None = Field(default=None, min_length=1, description=(
         "on a dead end with no condition yet: the facet of its target row it closes, by the name its attempts were "
         "recorded under"))
@@ -1138,14 +1244,7 @@ WordAnswer = Literal["admin", "runs", "opened", "refused", "unseen"]        # wh
 _ANSWERS_OF: Mapping[LoginBasis, frozenset[LoginAnswer]] = {
     "stdout": frozenset(get_args(LoginAnswer)), "database": frozenset({"admin", "opened"}),
     "check": frozenset({"opened", "refused"}), "word": frozenset(get_args(WordAnswer))}
-LoginPlace = Literal["host", "service"]
-LOGIN_SERVICE_MAX = 60
 OUTCOMES_MAX = 40             # the entries one `record_outcome` takes
-
-
-def service_key(text: str) -> str:
-    """A service as a login keeps it, lower case and each run of blanks one."""
-    return " ".join(text.split()).lower()
 
 
 class LoginSeen(_Ev):
@@ -1154,27 +1253,13 @@ class LoginSeen(_Ev):
     kind: Literal["login.seen"] = "login.seen"
     job: str = Field(default="", max_length=128, pattern=r"^[A-Za-z0-9_-]*$")
     part: int = Field(default=0, ge=0)
-    service: str = ""                         # what the login went over, "" where a session names none
+    service: _LoginService = ""               # what the login went over, "" where a session names none
     place: LoginPlace = "host"                # what the right stands on: the host, or `service` of it alone
     basis: LoginBasis = "stdout"
-    realm: str = Field(default="", max_length=253)      # "": each host's own accounts
+    realm: _LoginRealm = ""                   # "": each host's own accounts
     cred: str = ""
     answers: dict[LoginAnswer, dict[str, list[str]]]    # answer -> host -> accounts, none beside a `cred` that names none
     finding: str | None = Field(default=None, min_length=1)     # a session's: the finding that documents the right
-
-    @field_validator("service")
-    @classmethod
-    def _service(cls, value: str) -> str:
-        if len(kept := service_key(value)) > LOGIN_SERVICE_MAX or not kept.isprintable():
-            raise ValueError(f"a service is a word or two on one line, at most {LOGIN_SERVICE_MAX} characters")
-        return kept
-
-    @field_validator("realm")
-    @classmethod
-    def _realm(cls, value: str) -> str:
-        if not re.fullmatch(r"[A-Za-z0-9_.:%-]*", value):
-            raise ValueError("a realm is a domain or a local host")
-        return hostname(value)
 
     @model_validator(mode="after")
     def _of_its_basis(self) -> LoginSeen:
@@ -2091,8 +2176,6 @@ class ChainLink(_Ev):
     gains: bool | None = None       # stamped: it led to a state no crossed hop led to, while a result goal was in force
 
 
-Port = Annotated[int, Field(ge=0, le=65535)]
-PortProto = Literal["tcp", "udp", "sctp"]
 PortState = Literal["open", "filtered", "closed"]
 
 

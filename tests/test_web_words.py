@@ -49,6 +49,7 @@ VOCABULARIES: dict[str, Iterable[str]] = {
     "dead-end-group": findings.DEAD_END_GROUPS,
     "dead-end": dead_ends.LISTS,
     "dead-end-kind": get_args(M.DeadKind),
+    "wait": (*get_args(M.WaitKind), *get_args(M.JudgedBy)),
     "facet-state": facets.STATES,
     "ask": gate_kinds.KINDS,
     "producer": get_args(M.Producer),

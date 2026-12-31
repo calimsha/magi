@@ -271,11 +271,13 @@ ROW, SISTER = SI, f"http://{SI}:8080"      # two rows of one host: a worker of o
 FORGE = "forge the session cookie"
 WAITS = [attempt_event(ROW, FORGE),
          {"kind": "deadend.add", "target": ROW, "objective": FORGE, "deadend_kind": "structural", "facet": FORGE,
-          "failure_signature": "the signing key is not known", "unless": ["the signing key disclosed"], "severity": "high"}]
+          "failure_signature": "the signing key is not known", "unless": ["the signing key disclosed", "the new console answers"],
+          "awaits": [{"kind": "judgement"}, {"kind": "port", "host": SI, "port": 8443}], "severity": "high"}]
 KEY = {"kind": "cred.set", "cred": "evidence/app.pw", "type": "password", "found_on": SI, "username": "app"}
 LOGIN = session_says("opened", ROW, cred=KEY["cred"])
 DISCLOSED = {"kind": "map.upsert_host", "host": SI, "facts": ["signing-key=in the backup"]}
 MET = {"kind": "deadend.meet", "deadend": "DE-1", "condition": 1, "fact": "signing-key", "on": SI}
+ANSWERS = {"kind": "map.upsert_host", "host": SI, "ports": ["8443/tcp:https"]}
 
 
 def _ran(d: Path, *emits: dict, done: bool = False) -> bool:
@@ -325,7 +327,8 @@ def test_o1_a_row_the_operator_held_or_set_aside_starts_nothing_until_he_release
     assert _ran(d)
 
 
-@pytest.mark.parametrize("records", [(KEY, DISCLOSED, MET), (KEY, LOGIN)], ids=["a met dead end", "a login"])
+@pytest.mark.parametrize("records", [(KEY, DISCLOSED, MET), (KEY, LOGIN), (ANSWERS,)],
+                         ids=["a met dead end", "a login", "a port a dead end waits for"])
 @pytest.mark.parametrize("held", [False, True], ids=["finished", "finished and held"])
 def test_o1_no_record_reopens_a_finished_row_the_operator_set_aside(tmp_path, held, records):
     """O1: a finished row that a record of its host's other row would reopen stays closed once the operator

@@ -10,6 +10,7 @@ from fixtures.changes import observed
 from fixtures.ledger_seed import (
     as_worker,
     attempt,
+    deadend,
     gate_open,
     ledger_digest,
     mk,
@@ -91,6 +92,8 @@ def test_a_ledger_as_the_floor_made_it_opens_in_both_modes_with_every_section_an
     s.apply({"kind": "picture.set", "text": "the shop first", "status": status, "started_at": s.state["last_seq"]}, actor="planner")
     s.apply({"kind": "login.seen", "service": "ssh", "answers": {"refused": {si: ["root"]}}})
     s.apply({"kind": "login.try", "realm": si, "accounts": {"root": 2}, "at": utc_stamp()})
+    waits = {"kind": "port", "host": si, "port": 8443, "proto": "tcp"}
+    as_worker(s, deadend(si, unless=["the console answers"], awaits=[waits], facet="the console", severity="low"), worker)
     assert s.verify()
     s = reopened(s, tmp_path)
     assert AC.counted(s.projected(AC.ACCESS), (si,), ("root",), M.TryLimit(tries=9, minutes=9), datetime.now(UTC))["root"][0] == 3
@@ -98,5 +101,6 @@ def test_a_ledger_as_the_floor_made_it_opens_in_both_modes_with_every_section_an
     assert FX.names(s.state) == [("cb1.lab.test", "10.10.14.9")]
     assert s.state["goals_met"][-1]["results"] and CL.reaching(s.state, hop) and s.runs.cracks()["j1"].whole
     assert (SD.status(s.state) or {})["next"] == status["next"]
+    assert [d.get("awaits") for d in s.state["dead_ends"]] == [None, [{"condition": 1, **waits}]]
     s.rebuild()                                                  # each table written whole
     assert reopened(s, tmp_path).verify()
