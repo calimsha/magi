@@ -3,7 +3,9 @@
 - id: privilege-level
   title: The account's privilege level
   phase: post-exploitation
-  per: identity
+  per: account
+  right: runs
+  at: host
   when: {os: linux}
   closes: {fact: privilege-level, shape: one-of, values: [user, admin, system]}
   do: Read the account's level on the host and answer `user`, `admin` for root or `system` for a service account, with the output that shows it as evidence.
@@ -48,7 +50,9 @@
 - id: sudo-suid
   title: The sudo rights and setuid files of the account
   phase: privilege-escalation
-  per: identity
+  per: account
+  right: runs
+  at: host
   when: {os: linux, facet: privilege-level is user}
   closes: {fact: sudo-suid, shape: names}
   do: Read what the account may run with sudo and the setuid and capability-holding files it can run, and answer those an escalation can use, the empty list when none.
@@ -57,7 +61,9 @@
 - id: timers-writable
   title: The scheduled jobs and the files they run that the account can write
   phase: privilege-escalation
-  per: identity
+  per: account
+  right: runs
+  at: host
   when: {os: linux, facet: privilege-level is user}
   closes: {fact: timers-writable, shape: names}
   do: Read the cron jobs and timers and the files they run, and answer those this account may write, the empty list when none.

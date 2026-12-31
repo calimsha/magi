@@ -92,7 +92,7 @@ PHASES: Final = get_args(M.FacetPhase)
 WHEN: Final = ("os", "service", "web", "tls", "has", "facet")
 CHAIN_LINK: Final = "chain-link"
 # a `record` closer -> the `per` of the facets it may close
-RECORDS: Final[Mapping[str, tuple[str, ...]]] = {"ports-versioned": ("row",), CHAIN_LINK: ("identity",),
+RECORDS: Final[Mapping[str, tuple[str, ...]]] = {"ports-versioned": ("row",), CHAIN_LINK: ("account",),
                                                  "directory": ("domain",), "research": ("product",),
                                                  "run": ("seed",), "certificate": ("port",)}
 MAP_RECORDS: Final = frozenset({"ports-versioned", "certificate"})      # the records read over the map (`record_holds`)

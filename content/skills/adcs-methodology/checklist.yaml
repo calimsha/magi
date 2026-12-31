@@ -1,10 +1,10 @@
-# The certificate services of a domain, on the row of its controller, once a credential works there or an account of the
-# domain works on another host.
+# The certificate services of a domain, on the row of its controller, once an account of the domain logs in anywhere.
 - id: templates
   title: The enrolment routes of the domain's certificate authorities
   phase: post-exploitation
   per: domain
-  when: {has: domain-account}
+  at: directory
+  when: {has: account}
   closes: {fact: enrolment-routes, shape: names}
   do: Enumerate the certificate authorities and their templates from a domain account and answer the enrolment routes found, the empty list when there is none.
   ref: adcs-enumeration

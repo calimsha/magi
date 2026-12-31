@@ -4,7 +4,7 @@ import itertools
 import json
 
 from fixtures.engyaml import new_engagement, set_scope
-from fixtures.ledger_seed import seed
+from fixtures.ledger_seed import came_of, seed
 
 from magi.state import DB_NAME, EventStore
 from magi.web import chain_graph as CG
@@ -23,7 +23,8 @@ def _ledger(d):
     s.apply({"kind": "finding.add", "id": "F2", "title": "Domain admin", "severity": "critical",
              "artifact": "findings/F2.md", "scope_item": "10.0.0.9"})
     s.apply({"kind": "cred.set", "cred": "ref:adm-hash", "type": "hash", "username": "corp/admin",
-             "found_on": "10.0.0.5", "valid_on": ["10.0.0.9"], "suspected_on": ["10.0.0.20"]})
+             "found_on": "10.0.0.5", "suspected_on": ["10.0.0.20"]})
+    s.apply(came_of("ref:adm-hash", "10.0.0.9"))
     s.apply({"kind": "chainlink", "from": "internet", "to": "10.0.0.5", "via": "exploit F1 web"})
     s.apply({"kind": "chainlink", "from": "10.0.0.5", "to": "ref:adm-hash", "via": "lsass dump"})
     s.apply({"kind": "chainlink", "from": "ref:adm-hash", "to": "10.0.0.9", "via": "pass-the-hash"})

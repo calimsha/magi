@@ -10,7 +10,7 @@ from fixtures.accounts import CredRig
 from fixtures.engyaml import edit_doc, new_engagement, set_scope
 from fixtures.fake_docker import FakeDocker
 from fixtures.frozen import frozen_cfg
-from fixtures.ledger_seed import as_worker, each_line, journal_of, on_a_line, seed
+from fixtures.ledger_seed import as_worker, came_of, each_line, journal_of, on_a_line, seed
 from fixtures.lifecycle import lifecycle
 from fixtures.trufflehog import script_line, trufflehog_line
 from fixtures.web import (
@@ -330,7 +330,8 @@ def chain_client(tmp_path, slug: str = "chainbox", *scope: str):
             s.apply({"kind": "finding.add", "id": "F2", "title": "Domain admin", "severity": "critical",
                      "artifact": "findings/F2.md", "scope_item": "10.0.0.9"})
             s.apply({"kind": "cred.set", "cred": "ref:adm-hash", "type": "hash", "username": "corp/admin",
-                     "found_on": "10.0.0.5", "valid_on": ["10.0.0.9"], "suspected_on": ["10.0.0.20"]})
+                     "found_on": "10.0.0.5", "suspected_on": ["10.0.0.20"]})
+            s.apply(came_of("ref:adm-hash", "10.0.0.9"))
             s.apply({"kind": "chainlink", "from": "internet", "to": "10.0.0.5", "via": "exploit F1 web"})
             s.apply({"kind": "chainlink", "from": "10.0.0.5", "to": "ref:adm-hash", "via": "lsass dump"})
             s.apply({"kind": "chainlink", "from": "ref:adm-hash", "to": "10.0.0.9", "via": "pass-the-hash"})
@@ -380,7 +381,7 @@ def test_credentials_are_drawn_as_references_with_their_account_never_a_secret(t
     assert [(n["label"], n["sub"]) for n in creds] == [("ref:adm-hash", "corp/admin · hash")]
     assert all(n["label"].startswith(("evidence/", "loot/", "ref:")) for n in creds)
     words = {(e["from"], e["to"], e["label"]) for e in graph["edges"] if "cred:ref:adm-hash" in (e["from"], e["to"])}
-    assert {("host:10.0.0.5", "cred:ref:adm-hash", "found on"), ("cred:ref:adm-hash", "host:10.0.0.9", "opened, session says"),
+    assert {("host:10.0.0.5", "cred:ref:adm-hash", "found on"), ("cred:ref:adm-hash", "host:10.0.0.9", "opened"),
             ("cred:ref:adm-hash", "host:10.0.0.20", "suspected on")} <= words
 
 

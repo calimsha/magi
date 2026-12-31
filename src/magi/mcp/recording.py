@@ -137,9 +137,7 @@ def _evidence(st, events: list[dict[str, Any]]) -> tuple[frozenset[str], Mapping
             "hosts": [str(e["host"]) for e in events if e["kind"] == "map.upsert_host" and e.get("host")],
             "components": [str(e["component"]) for e in events
                            if e["kind"] == "map.upsert_component" and e.get("component")],
-            AC.ACCESS: [h for e in events for h in (
-                (h for hosts in e["answers"].values() for h in hosts) if e["kind"] == "login.seen"
-                else (w for t in e.get("valid_on") or () for w in str(t).split()[:1]) if e["kind"] == "cred.set" else ())]}
+            AC.ACCESS: [h for e in events if e["kind"] == "login.seen" for hosts in e["answers"].values() for h in hosts]}
     return sections, keys, st.evidence(sections=sections, keys=keys) if sections else None
 
 

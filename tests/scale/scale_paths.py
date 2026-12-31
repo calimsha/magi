@@ -159,7 +159,7 @@ def apply_cred_set_new(env):
 
 def apply_cred_set_existing(env):
     return _apply(env, lambda i: {"kind": "cred.set", "cred": f"evidence/creds/u{i}.password",
-                                  "valid_on": [env.hosts[i + 2]]})
+                                  "suspected_on": [env.hosts[i + 2]]})
 
 
 def _row(env, i):
@@ -616,6 +616,21 @@ def ranking_after_logins(env):
     """The rows in the order allocation takes them, with the rights on every host asked anew: a pass after a login."""
     from magi.state.allocation import rank
     return _rights(env, lambda AC, st, mp: rank(st, AC.by_name(st, mp, AC.held(st, mp))))
+
+
+def checklist_scan_after_a_login(env):
+    """The checklist scan after a host's own account logged in where every host was sprayed: it reads that host's rights."""
+    from fixtures.checklists import Coord, scan
+    from fixtures.content import CONTENT
+    s, hosts = env.store, env.hosts
+    s.apply_many([{"kind": "login.seen", "job": f"spray{k}", "part": at, "service": "ssh", "answers": {
+        ("admin", "opened", "runs", "refused")[k % 4]: {h: [f"user{k}"] for h in hosts[at:at + 1000]}}}
+        for k in range(SS.LOGINS) for at in range(0, len(hosts), 1000)])
+    c = Coord(s, CONTENT, work="pentest")
+    for _ in range(3):
+        scan(c)
+    return Path_(lambda _i: scan(c), before=lambda i: s.apply(
+        {"kind": "login.seen", "job": f"one{i}", "service": "ssh", "answers": {"admin": {hosts[3 + i]: [f"late{i}"]}}}))
 
 
 def planner_lens_after_logins(env):

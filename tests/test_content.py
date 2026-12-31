@@ -864,8 +864,8 @@ def test_each_rule_of_a_checklist_reports_its_fault_in_a_corpus_that_breaks_it_o
              "words", "ghost", "good"]
     content = corpus(tmp_path, {
         "good": [decl("fine", per="port", when={"web": True}, ref="fine", needs=["tool:nmap", "helper:cve"]),
-                 decl("level", per="identity", closes={"fact": "level", "shape": "one-of", "values": ["user", "admin"]}),
-                 decl("rooted", per="identity", when={"facet": "level is user"}), decl("shared", closes={
+                 decl("level", per="account", closes={"fact": "level", "shape": "one-of", "values": ["user", "admin"]}),
+                 decl("rooted", per="account", when={"facet": "level is user"}), decl("shared", closes={
                      "fact": "shared", "shape": "names"})],
         "bad-file": [{**decl("x"), "phase": "lunch"}],
         "twice": [decl("dup"), decl("dup")],
@@ -877,7 +877,7 @@ def test_each_rule_of_a_checklist_reports_its_fault_in_a_corpus_that_breaks_it_o
                   decl("c", closes={"fact": "os-build", "shape": "text"}),
                   decl("d", closes={"fact": "smb-signing", "shape": "one-of", "values": ["required", "maybe"]})],
         "shapes": [decl("two", closes={"fact": "shared", "shape": "text"})],
-        "when": [decl("x", per="identity", when={"facet": "fine is yes"})],
+        "when": [decl("x", per="account", when={"facet": "fine is yes"})],
         "unmet": [decl("x", when={"facet": "stray/x is yes"})],
         "refs": [decl("x", ref="missing")],
         "needs": [decl("helper", needs=["helper:wizard"]), decl("tool", needs=["tool:hammer"]),

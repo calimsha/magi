@@ -8,6 +8,7 @@ import shutil
 from pathlib import Path
 
 from fixtures.engyaml import amend_engagement, new_engagement
+from fixtures.ledger_seed import came_of
 
 from magi.state import EventStore
 
@@ -75,12 +76,11 @@ def build(root: Path, scale: int) -> Path:
         # the closed rows: odd (their gate is settled) rows of the upper half that no path of the gate takes (`scale_paths`
         # works the first rows, `hosts[101]` and the last ten)
         closed = [H[i] for i in range(rows // 2 + 3, rows - 10) if i % 2][:n["closed"]]
-        # every other credential is valid on a closed row, recorded before the row closes, so nothing reopens it; so is
+        # every other credential logs in on a closed row, recorded before the row closes, so nothing reopens it; so is
         # each met dead end (a conditional one of a closed row, its condition met by a map fact before the close)
         batches([{"kind": "cred.set", "cred": f"evidence/creds/u{i}.password", "type": "password", "username": f"user{i}",
-                  "found_on": H[i % n["hosts"]], "suspected_on": [H[(i * 7) % n["hosts"]]],
-                  **({"valid_on": [closed[i // 2 % len(closed)]]} if i % 2 == 0 else {})}
-                 for i in range(n["creds"])])
+                  "found_on": H[i % n["hosts"]], "suspected_on": [H[(i * 7) % n["hosts"]]]} for i in range(n["creds"])])
+        batches([came_of(f"evidence/creds/u{i}.password", closed[i // 2 % len(closed)]) for i in range(0, n["creds"], 2)])
         for k in range(n["dead_ends"]):
             s.apply({"kind": "deadend.add", "objective": f"reach {k}", "failure_signature": "refused", "target": closed[k],
                      "deadend_kind": "structural", "unless": ["a banner names the build"], "facet": f"f{k}",

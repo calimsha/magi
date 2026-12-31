@@ -22,7 +22,7 @@ from fixtures.coordinator import (
     scout_script,
 )
 from fixtures.engyaml import edit_doc, scoped, text_of
-from fixtures.ledger_seed import journal_of, mk, promoted, row, rows_of, seed
+from fixtures.ledger_seed import came_of, journal_of, mk, promoted, row, rows_of, seed
 from fixtures.scope_rig import operator
 
 from magi.coordinator import seeding as SD
@@ -252,7 +252,8 @@ def test_a_domain_a_member_names_is_recognised_and_its_controller_gets_its_metho
     assert _domains(c) == [DOM]
     _hosts(c, CONTROLLER, hostnames=[f"dc01.{DOM}"], ports=["88/tcp:kerberos-sec", "636/tcp:ldapssl"], run="int-ports")
     c.store.apply({"kind": "cred.set", "cred": "evidence/bob.pw", "type": "password", "found_on": MEMBER,
-                   "username": "CORP\\bob", "valid_on": [MEMBER]})
+                   "username": "CORP\\bob"})
+    c.store.apply(came_of("evidence/bob.pw", MEMBER))
     _pass(c)
     assert [(s["scope_item"], s["trigger"]) for s in c.store.state["steers"] if s.get("skill") == "ad-methodology"] == [
         (CONTROLLER, f"domain={DOM}")]

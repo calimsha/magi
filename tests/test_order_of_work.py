@@ -19,7 +19,7 @@ from fixtures.coordinator import (
 )
 from fixtures.coordlog import log_texts
 from fixtures.engyaml import amend_engagement, new_engagement
-from fixtures.ledger_seed import attempt_event, row_of, seed, stamp_of
+from fixtures.ledger_seed import attempt_event, row_of, seed, session_says, stamp_of
 from fixtures.owed_ledgers import AGAIN, OWN, session
 from fixtures.profiles import work_doc
 from pydantic import ValidationError
@@ -216,13 +216,12 @@ def test_a_red_team_opens_no_facet_from_a_checklist_and_starts_what_is_directed(
 
 
 def test_the_stage_of_a_step_of_the_works_own_has_the_skill_of_the_rows_first_stage(tmp_path):
-    """A credential that works on the row opens red-team's own step about it, which no skill keeps. The stage for that
+    """A credential that logs in on the row opens red-team's own step about it, which no skill keeps. The stage for that
     step runs with the material the row's first stage has, and nothing says that an unknown skill was dropped."""
     d = amend_engagement(new_engagement(tmp_path / "e", "e", "red-team/lab", "supervised"),
                          scope={"in": [{"kind": "host", "value": SI}]})
-    credential = {"kind": "cred.set", "cred": "evidence/noah.pw", "type": "password", "found_on": SI, "username": "noah",
-                  "valid_on": [SI]}
-    script, calls = handler_script(handback("mapped", emit=[credential]), handback("read"))
+    credential = {"kind": "cred.set", "cred": "evidence/noah.pw", "type": "password", "found_on": SI, "username": "noah"}
+    script, calls = handler_script(handback("mapped", emit=[credential, session_says("opened", SI, cred=credential["cred"])]), handback("read"))
     c = coordinator(d, FakeRuntime(script), DELIV, max_spawns=2)
     asyncio.run(asyncio.wait_for(c.run(), timeout=20))
     first, own = calls[:2]

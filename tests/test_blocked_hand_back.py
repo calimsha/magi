@@ -18,7 +18,7 @@ from fixtures.coordinator import (
     run_to_end,
 )
 from fixtures.engyaml import amend_engagement, new_engagement
-from fixtures.ledger_seed import attempt_event, on_a_line, rows_of
+from fixtures.ledger_seed import attempt_event, on_a_line, rows_of, session_says
 from fixtures.worker import context_of, text_caller
 
 from magi.engagement.render import Selection, render
@@ -100,15 +100,14 @@ def test_a_row_whose_access_is_missing_goes_on_with_its_other_open_facet_before_
     """The other facet is the step a credential opens, met in the session that lacked the access."""
     d = amend_engagement(new_engagement(tmp_path / "e", "e", "red-team/lab", "supervised"),
                          scope={"in": [{"kind": "host", "value": SI}]})
-    credential = {"kind": "cred.set", "cred": "evidence/noah.pw", "type": "password", "found_on": SI, "username": "noah",
-                  "valid_on": [SI]}
+    credential = {"kind": "cred.set", "cred": "evidence/noah.pw", "type": "password", "found_on": SI, "username": "noah"}
     waits = {"kind": "deadend.add", "target": SI, **_asleep(*ACCESSES["cloud role"])[1]}
 
     def works_the_step(_call: dict) -> dict:
         steps = [f["id"] for f in rows_of(d)[SI]["facets"]]
         return handback("it opens nothing", emit=[{"kind": "facet.answer", "scope_item": SI, "facet": x, "value": [],
                                                    "evidence": "evidence/reach.txt"} for x in steps])
-    script, calls = handler_script(handback("no way on", emit=[credential, waits]), works_the_step, CLEAN)
+    script, calls = handler_script(handback("no way on", emit=[credential, session_says("opened", SI, cred=credential["cred"]), waits]), works_the_step, CLEAN)
     assert run_to_end(d, FakeRuntime(script), wait_for_operator=False) == "done"
     assert len(calls) == 2 and "What the credential opens" in calls[1]["objective"]
     assert rows_of(d)[SI]["state"] == "covered"
@@ -177,6 +176,26 @@ def test_a_blocked_hand_back_repeated_before_its_answer_was_read_leaves_the_answ
     assert [x["set_aside"] for x in calls] == [None, "owed", None]
     assert [note in _told(x) for x in calls] == [False, False, True]
     assert len(_ledger(d, "gate.open")) == len(_ledger(d, "gate.close")) == 1
+
+
+def test_a_use_its_session_left_unanswered_starts_no_stage_and_is_told_to_the_rows_next_session(tmp_path):
+    """The session was cut before it could say what came of the login. The row owes nothing for it: it goes on, and closes."""
+    d, ref, briefs = lab(tmp_path), "loot/console.token", []
+
+    def cut_off(call: dict) -> dict:
+        return handback("cut", next_objective="Read the public pages.", next_stop_condition="mapped", emit=[
+            {"kind": "cred.set", "cred": ref, "type": "token", "found_on": SI},
+            {"kind": "cred.use", "cred": ref, "scope_item": SI, "worker": call["worker_id"], "target": SI}])
+
+    def goes_on(_call: dict) -> dict:
+        with EventStore(d) as s:
+            briefs.append(viewed(s, "spawn-brief", SI))
+        return CLEAN
+    script, calls = handler_script(cut_off, goes_on)
+    assert run_to_end(d, FakeRuntime(script), wait_for_operator=False) == "done"
+    assert [(x["set_aside"], x["objective"].startswith("Read the public pages.")) for x in calls[1:]] == [(None, True)]
+    assert on_a_line(briefs[0].split("used here with no outcome on record")[1], f"- cred {ref}: {SI}")
+    assert rows_of(d)[SI]["state"] == "covered"
 
 
 @pytest.mark.parametrize("status", ["approved", "denied"])

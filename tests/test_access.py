@@ -7,7 +7,17 @@ from typing import Any, cast
 
 import pytest
 from fixtures.content import real_skills
-from fixtures.ledger_seed import as_worker, clock, finding_event, helper_session, mk, ret, seed, spawn  # noqa: F401 (fixture)
+from fixtures.ledger_seed import (  # noqa: F401 (fixture)
+    as_worker,
+    came_of,
+    clock,
+    finding_event,
+    helper_session,
+    mk,
+    ret,
+    seed,
+    spawn,
+)
 from fixtures.projections import holds
 from fixtures.rights_model import Told, rights
 
@@ -41,17 +51,13 @@ def _use_of(s, cred, target, worker="w1"):
     s.apply({"kind": "cred.use", "cred": cred, "scope_item": HOST, "worker": worker, "target": target})
 
 
-def test_a_realm_rename_does_not_transfer_a_historical_confirmation(tmp_path):
+def test_a_realm_rename_does_not_transfer_what_a_login_showed(tmp_path):
     s = _world(tmp_path)
-    s.apply({"kind": "cred.set", "cred": REF, "type": "password", "found_on": HOST,
-             "username": "OLD\\svc", "valid_on": [HOST]})
-    _use(s, HOST)
+    s.apply({"kind": "cred.set", "cred": REF, "type": "password", "found_on": HOST, "username": "OLD\\svc"})
+    s.apply(came_of(REF, HOST))
     s.apply({"kind": "cred.set", "cred": REF, "username": "NEW\\svc"})
     _use(s, HOST, "w2")
-    with s.borrowed() as (st, mp):
-        held = AC.associations(st, mp, {HOST: HOST}, {"svc": "NEW\\svc"})[HOST]
-        assert set(held) == {"old\\svc"}
-        assert held["old\\svc"][2] == ["opened"]              # what it gave stays, though no later use says it
+    assert [(r.account, r.realm, r.strength) for r in _held(s)] == [("svc", "old", AC.LOGS_IN)]     # though no later use says it
     holds(s)
 
 
@@ -92,7 +98,7 @@ def test_login_answers_keep_each_refusal_time_and_survive_rebuild(tmp_path, cloc
         assert all(f["ts"] and f["n"] == 1 for f in failures)
         assert [f["ts"] for f in failures] == ["2026-11-01T12:00:00Z", "2026-11-01T12:02:00Z"]
         assert AC.refusals(mp, "meridian", "2026-11-01T12:01:00Z") == failures[1:]
-        assert len(AC.administrative(st, mp, HOST)) == 1
+        assert len(AC.held(st, mp, HOST, least=AC.ADMINISTERS)) == 1
         assert st["cred_approvals"] == []
     with pytest.raises(Refused, match="recorded already"):
         s.apply({"kind": "login.seen", "job": "job1", "part": 0, "realm": "meridian", "service": "smb",
@@ -160,21 +166,11 @@ def test_realm_login_intel_is_delivered_but_does_not_resume_a_parked_stage(tmp_p
 
 def test_the_brief_names_the_historical_account_beside_a_changed_credential_username(tmp_path):
     s = _world(tmp_path)
-    s.apply({"kind": "cred.set", "cred": REF, "type": "password", "username": "OLD\\svc", "found_on": HOST,
-             "valid_on": [HOST]})
+    s.apply({"kind": "cred.set", "cred": REF, "type": "password", "username": "OLD\\svc", "found_on": HOST})
+    s.apply(came_of(REF, HOST))
     s.apply({"kind": "cred.set", "cred": REF, "username": "NEW\\svc"})
     brief = viewed(s, "spawn-brief", HOST)
-    assert "user=NEW\\svc" in brief and "old\\svc: service not recorded opened" in brief
-
-
-def test_what_a_login_gave_stays_with_its_host_after_a_use_nobody_read_and_on_a_range(tmp_path):
-    s = _world(tmp_path)
-    s.apply({"kind": "cred.set", "cred": REF, "type": "password", "username": "root", "found_on": HOST,
-             "valid_on": [HOST, "10.0.0.0/24"]})
-    _use(s, HOST)
-    held = [x for x in viewed(s, "planner-chain").splitlines() if "root" in x and "opened (credential" in x]
-    assert [x.strip().split(":")[0] for x in held] == [HOST, "10.0.0.0"]
-    holds(s)
+    assert "user=NEW\\svc" in brief and "old\\svc: ssh opened" in brief
 
 
 # ---------------------------------------------------------------- the rights, their ends and the uses
@@ -229,6 +225,8 @@ def _judged(s, told: list[Told], hosts: dict[str, str], domains: dict[str, str])
         assert got() == want
         for si in (HOST, OTHER):
             assert got(si) == {k: v for k, v in want.items() if k[2] == si}
+        for si in (HOST, OTHER, "10.0.0.0/24"):                     # and a scan's, of all rows and of some
+            assert AC.held(st, mp, si) == AC.Held(st, mp).on(si) == AC.Held(st, mp, (si, HOST)).on(si)
         by_name = AC.by_name(st, mp, AC.held(st, mp))               # the ranking's question, every row at once
         for si in (HOST, OTHER, "10.0.0.0/24", "corp.test", "b.corp.test"):
             told_of = {ref for n in AC.own_names(si) for ref in by_name.get(n, ())}
@@ -251,7 +249,7 @@ def test_the_rights_are_those_of_the_reference_model_whatever_the_order_of_recor
     for _ in range(60):
         host, finding = rng.choice((HOST, OTHER, *named)), None
         cred = rng.choice((REF, KEY, TOKEN, "loot/bob.txt"))
-        do = rng.choice(("read", "read", "word", "word", "check", "database", "approval", "review", "host", "directory", "valid"))
+        do = rng.choice(("read", "read", "word", "word", "check", "database", "approval", "review", "host", "directory"))
         account, realm = rng.choice(("ann", "Ann", "bob")), rng.choice(("corp", "corp.test", host))
         service, place = rng.choice((("smb", "host"), ("ssh", "host"), ("mssql", "service"), ("443/tcp", "service")))
         ev: dict[str, Any] = {"kind": "login.seen", "basis": do, "service": service, "place": place}
@@ -272,11 +270,6 @@ def test_the_rights_are_those_of_the_reference_model_whatever_the_order_of_recor
             (account, realm), answer = stamped[cred], rng.choice(("admin", "opened", "refused", "unseen", *(("runs",) if place == "host" else ())))
             finding = rng.choice((None, fid)) if s.state["findings"][0].get("review") != "reject" else None
             as_worker(s, {**ev, "cred": cred, "finding": finding, "answers": {answer: {host: []}}}, W1)
-        elif do == "valid":
-            cred = rng.choice((REF, KEY, "loot/bob.txt"))
-            (account, realm), answer, service, place = stamped[cred], "opened", "ssh", "host"
-            s.apply({"kind": "cred.set", "cred": cred, "valid_on": [HOST], "services": {HOST: ["ssh"]}})
-            host, do = HOST, "word"
         else:
             if do == "approval":
                 s.apply({"kind": "account.set", "cred": cred, "status": rng.choice(("denied", "approved"))}, actor="operator")
@@ -519,24 +512,24 @@ def _domain(tmp_path):
 
 
 def test_the_credential_of_an_account_typed_without_a_realm_is_told_on_a_member_once_a_login_shows_its_domain(tmp_path):
-    """A web application's account and a host's own, though a domain is typed beside it, are held in no domain, by the
-    projection and by the plain map alike."""
+    """A web application's account and a host's own, though a domain is typed beside it, are held in no domain, and a plain map
+    holds nothing."""
     s = _domain(tmp_path)
     own, web = "loot/root.txt", "loot/shop.txt"
-    s.apply({"kind": "cred.set", "cred": REF, "type": "password", "found_on": HOST, "username": "svc", "valid_on": [HOST]})
-    s.apply({"kind": "cred.set", "cred": own, "type": "password", "found_on": HOST, "valid_on": [HOST],
-             "identity": {"name": "root", "realm": "MERIDIAN", "kind": "local"}, "services": {HOST: ["ssh"]}})
-    s.apply({"kind": "cred.set", "cred": web, "type": "password", "found_on": HOST, "username": "shop@example.test",
-             "valid_on": [HOST], "services": {HOST: ["http"]}})
+    s.apply({"kind": "cred.set", "cred": REF, "type": "password", "found_on": HOST, "username": "svc"})
+    s.apply({"kind": "cred.set", "cred": own, "type": "password", "found_on": HOST, "identity": {"name": "root", "realm": "MERIDIAN", "kind": "local"}})
+    s.apply({"kind": "cred.set", "cred": web, "type": "password", "found_on": HOST, "username": "shop@example.test"})
+    for ref, service in ((REF, "ssh"), (own, "ssh"), (web, "http")):
+        s.apply(came_of(ref, HOST, service=service))
 
     def told() -> tuple[list[str], list[str]]:
         with s.borrowed() as (st, mp):
-            assert AC.held_in(st, {}, "meridian.lab") == []
-            return [c["cred"] for c in AC.credentials(st, mp, OTHER)], [p["account"] for p in AC.held_in(st, mp, "meridian.lab")]
+            assert AC.held(st, {}, "meridian.lab", at=AC.DIRECTORY) == []
+            return [c["cred"] for c in AC.credentials(st, mp, OTHER)], [r.account for r in AC.held(st, mp, "meridian.lab", at=AC.DIRECTORY)]
     assert told() == ([], [])
     s.apply({"kind": "login.seen", "realm": "MERIDIAN", "service": "smb", "cred": REF, "answers": {"opened": {HOST: ["svc"]}}})
     s.apply({"kind": "login.seen", "realm": "meridian.lab", "service": "ldap", "answers": {"opened": {HOST: ["ann"]}}})
-    assert told() == ([REF], ["svc", "ann"])
+    assert told() == ([REF], ["svc"])               # what no recorded credential did gives no right below an administrator's
     holds(s)
 
 

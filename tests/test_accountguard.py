@@ -207,7 +207,7 @@ def test_a_worker_cannot_re_record_an_account_row_as_another_account_or_a_found_
     """The rules of an account rest on its credential row staying an account row, so not even the row that holds or created
     the account may record it under another type, host or username."""
     ctx, as_, (third, first, other) = _world(tmp_path)
-    made = _tool(ctx, first, "record_cred", cred=QA1, type="password", username="qa1", found_on=HOST, valid_on=[HOST],
+    made = _tool(ctx, first, "record_cred", cred=QA1, type="password", username="qa1", found_on=HOST, suspected_on=[HOST],
                  test_account=True)
     assert not made.startswith("REFUSED"), made
     ctx.store.apply({"kind": "account.set", "cred": QA1, "status": "approved", "account": "approved"}, actor="operator")

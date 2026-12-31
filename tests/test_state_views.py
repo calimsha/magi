@@ -8,8 +8,10 @@ from fixtures.content import state_skel
 from fixtures.engyaml import new_engagement
 from fixtures.ledger_seed import (
     REPO,
+    as_worker,
     attempt,
     audited,
+    came_of,
     cleaned,
     cve_facet,
     cve_fact,
@@ -23,6 +25,7 @@ from fixtures.ledger_seed import (
     product_facet,
     ret,
     seed,
+    session_says,
     spawn,
     surfaces,
 )
@@ -71,10 +74,8 @@ def test_the_planner_lenses_name_hosts_access_and_reach_and_leave_the_technique_
     purposes) stays out of the planner's lenses; the operator's keep it."""
     s = narrated(mk(tmp_path))
     chain, brief = viewed(s, "planner-chain"), viewed(s, "planner-brief")
-    assert on_a_line(chain, "10.0.0.5: owen", "opened", "evidence/owen.pw", "hop 2")
-    assert on_a_line(chain, "root", "reads files", "hop 2") and on_a_line(chain, "account not recorded", "runs commands",
-                                                                           "hop 1")
-    assert on_a_line(chain, "10.0.0.6: administrator", "capability not recorded", "hop 3")   # its name grants none
+    assert "  10.0.0.5: owen — opened (credential evidence/owen.pw)" in chain.splitlines()       # a hop's words give no right
+    assert on_a_line(chain, "no account recorded", "10.0.0.6")
     assert "admin-root" not in chain
     assert on_a_line(chain, "10.0.0.5", "reach direct", "22/tcp:ssh", "80/tcp:http")
     assert on_a_line(chain, "10.0.0.6", "reach unknown", "445/tcp:microsoft-ds")
@@ -105,8 +106,7 @@ def _hop_section(text: str) -> list[str]:
 
 
 def test_the_operators_lenses_show_each_links_status_and_the_planners_only_the_standing_links(tmp_path):
-    """A standing link is confirmed or has no status; a hypothesis or failed link gives the planner no account on a
-    host."""
+    """A standing link is confirmed or has no status."""
     s = mk(tmp_path)
     seed(s, "h1", "h2", "h3")
     s.apply({"kind": "chainlink", "from": "internet", "to": "h1", "via": "ftp"})
@@ -119,8 +119,6 @@ def test_the_operators_lenses_show_each_links_status_and_the_planners_only_the_s
                      "h1>root@h3(spray)[failed]", "h1>h2(reuse)[confirmed]")
     planner = viewed(s, "planner-chain")
     assert _hop_section(planner) == ["1. ? > h1", "4. h1 > h2 [confirmed]"]
-    assert on_a_line(planner, "h2: account not recorded", "capability not recorded", "hop 4")   # not root through hop 2
-    assert on_a_line(planner, "no account recorded", "h3")                                     # nothing through hop 3
 
 
 @pytest.mark.parametrize("title, category", [
@@ -174,7 +172,8 @@ def test_spawn_brief_shows_latest_facts_findings_cleanup_listeners_and_gates_bou
     s.apply({"kind": "listener.alloc", "port": 4444, "handler": "10.0.0.5", "purpose": "reverse shell"})
     s.apply({"kind": "listener.alloc", "port": 5555, "handler": "10.0.0.6"})
     gate_open(s, "10.0.0.5", "write marker")
-    s.apply({"kind": "cred.set", "cred": "evidence/ftp.txt", "type": "password", "found_on": "10.0.0.5", "valid_on": ["10.0.0.5"]})
+    s.apply({"kind": "cred.set", "cred": "evidence/ftp.txt", "type": "password", "found_on": "10.0.0.5"})
+    s.apply(came_of("evidence/ftp.txt", "10.0.0.5"))
     b = viewed(s, "spawn-brief", "10.0.0.5")
     shown = [i for i in range(BRIEF_LIMITS["facts"] + 3) if re.search(rf"\bv{i}\b", b)]
     assert shown == list(range(3, BRIEF_LIMITS["facts"] + 3)) and "5 more" in b      # the newest facts, the rest counted
@@ -184,7 +183,7 @@ def test_spawn_brief_shows_latest_facts_findings_cleanup_listeners_and_gates_bou
     assert "record_cleanup" in {r.name for r in RECORDS}
     assert on_a_line(b, "4444", "reverse shell") and "5555" not in b
     assert on_a_line(b, "state-change", "write marker")
-    assert on_a_line(b, "evidence/ftp.txt", "holds here 10.0.0.5: opened, session says")
+    assert on_a_line(b, "evidence/ftp.txt", "holds here 10.0.0.5: opened")
     for i in range(BRIEF_LIMITS["findings"] + 2):
         s.apply({"kind": "finding.add", "id": f"G{i}", "title": "t", "severity": "low", "artifact": "g.md", "scope_item": "10.0.0.5"})
     b = viewed(s, "spawn-brief", "10.0.0.5")
@@ -198,17 +197,17 @@ def test_a_members_brief_names_accounts_opened_elsewhere_in_its_realm_and_the_an
     s.apply({"kind": "map.upsert_host", "host": "10.0.0.6", "facts": ["domain=corp.local"]})
     s.apply({"kind": "map.upsert_host", "host": "10.0.0.7", "facts": ["domain=other.local"]})
     s.apply({"kind": "directory.upsert", "domain": "corp.local", "hosts": ["10.0.0.6"]})
-    s.apply({"kind": "cred.set", "cred": "loot/svc.txt", "username": "CORP\\svc", "type": "password",
-             "found_on": "10.0.0.6", "valid_on": ["10.0.0.6"]})
-    s.apply({"kind": "cred.set", "cred": "loot/local.txt", "username": "root", "type": "password",
-             "found_on": "10.0.0.6", "valid_on": ["10.0.0.6"]})
+    for ref, username in (("loot/svc.txt", "CORP\\svc"), ("loot/local.txt", "root")):
+        s.apply({"kind": "cred.set", "cred": ref, "username": username, "type": "password", "found_on": "10.0.0.6"})
+        s.apply(came_of(ref, "10.0.0.6"))
     b = viewed(s, "spawn-brief", "10.0.0.5")
     assert on_a_line(b, "loot/svc.txt", "works on 10.0.0.6, not seen here")
     assert "loot/local.txt" not in b and "loot/svc.txt" not in viewed(s, "spawn-brief", "10.0.0.7")
     s.apply({"kind": "cred.use", "cred": "loot/svc.txt", "scope_item": "10.0.0.6",
              "worker": "worker:w1", "target": "web.corp.local"})
     b = viewed(s, "spawn-brief", "10.0.0.5")
-    assert on_a_line(b, "loot/svc.txt", "answers here:", "unseen") and b.count("loot/svc.txt") == 1
+    assert on_a_line(b, "loot/svc.txt (password", "works on 10.0.0.6, not seen here") and "answers here:" not in b
+    assert on_a_line(b.split("used here with no outcome on record")[1], "cred loot/svc.txt: web.corp.local")
     chain = viewed(s, "planner-chain")
     reuse = chain.split("-- untried credential reuse", 1)[1].split("--", 1)[0]
     assert "10.0.0.5" not in reuse
@@ -221,27 +220,27 @@ def test_access_lines_keep_realms_and_a_mixed_case_hosts_confirmation(tmp_path):
     seed(s, "dc01.corp.local")
     for realm in ("OLD", "NEW"):
         s.apply({"kind": "cred.set", "cred": f"loot/{realm.lower()}.txt", "type": "password",
-                 "username": f"{realm}\\svc", "found_on": "dc01.corp.local",
-                 "valid_on": ["DC01.CORP.LOCAL"], "services": {"DC01.CORP.LOCAL": ["ssh"]}})
+                 "username": f"{realm}\\svc", "found_on": "dc01.corp.local"})
+        s.apply(came_of(f"loot/{realm.lower()}.txt", "DC01.CORP.LOCAL"))
     brief = viewed(s, "spawn-brief", "dc01.corp.local")
-    assert on_a_line(brief, "loot/old.txt", "holds here dc01.corp.local: opened, session says", "ssh opened")
+    assert on_a_line(brief, "loot/old.txt", "holds here dc01.corp.local: opened", "ssh opened")
     assert "works on" not in brief
     chain = viewed(s, "planner-chain")
     assert on_a_line(chain, "old\\svc", "loot/old.txt")
     assert on_a_line(chain, "new\\svc", "loot/new.txt")
 
 
-def test_an_achieved_account_keeps_its_own_realm(tmp_path):
+def test_an_account_a_session_gained_keeps_its_own_realm(tmp_path):
     host = "10.0.0.5"
     s = mk(tmp_path)
     s.apply({"kind": "scope.add", "section": "in", "entry_kind": "host", "value": host, "source": "operator"})
     seed(s, host)
     spawn(s, host, worker_id="worker:w1")
-    attempt(s, host, "an authenticated session", "achieved", account={"name": "svc", "realm": "OLD"})
+    as_worker(s, session_says("runs", host, accounts=["svc"], realm="OLD"), "worker:w1")
     s.apply({"kind": "cred.set", "cred": "loot/new.txt", "type": "password", "found_on": host,
              "username": "NEW\\svc"})
     chain = viewed(s, "planner-chain").split("-- accounts per host", 1)[1].split("\n--", 1)[0]
-    assert "OLD\\svc" in chain and "NEW\\svc" not in chain
+    assert "old\\svc — runs, session says (no recorded credential)" in chain and "NEW\\svc" not in chain
 
 
 def test_the_credential_summary_reads_the_accounts_once_for_all_its_credentials():
@@ -304,8 +303,8 @@ def debrief(tmp_path_factory):
     gate_open(s, "h2", "write marker")
     gate_open(s, "h3", "scan", "noise")
     gate_decide(s, "h3", "denied", "scan", actor="operator")
-    s.apply({"kind": "cred.set", "cred": "evidence/al.pw", "type": "password", "username": "al", "found_on": "h1",
-             "valid_on": ["h1"]})
+    s.apply({"kind": "cred.set", "cred": "evidence/al.pw", "type": "password", "username": "al", "found_on": "h1"})
+    s.apply(came_of("evidence/al.pw", "h1"))
     s.apply({"kind": "cred.set", "cred": "evidence/bo.pw", "type": "password", "username": "bo", "found_on": "h2"})
     s.apply({"kind": "chainlink", "from": "attacker", "to": "h1", "via": "ssh"})
     s.apply({"kind": "chainlink", "from": "h1", "to": "h2", "via": "reuse", "credential": "evidence/al.pw"})

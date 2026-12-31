@@ -129,7 +129,7 @@ def _leases_its_own(rig) -> tuple[Callable[..., str], int]:
     """Row SI creates qa1, which is approved and marked exclusive, and its next session leases it: returns that
     session's tools and the opening of the approval."""
     first = rig.at(SI)
-    rig.record(first, QA1, "password", username="qa1", test_account=True, valid_on=[SI, FAR])
+    rig.record(first, QA1, "password", username="qa1", test_account=True, suspected_on=[SI, FAR])
     rig.passes()
     [asked] = rig.openings()
     rig.operator("approve", QA1)

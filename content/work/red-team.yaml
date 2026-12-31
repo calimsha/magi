@@ -35,8 +35,8 @@ facets:                      # the work's own steps: the checklist named after i
 - id: credential-reach
   title: What the credential opens
   phase: post-exploitation
-  per: credential
+  per: account
   closes: {fact: credential-reach, shape: names}
-  do: Use the credential only where it is valid on the row's hosts, record a lead for each way it opens towards the objective, and answer what it opens, the empty list for nothing.
+  do: Use the credential only where it logs in on the row's hosts, record a lead for each way it opens towards the objective, and answer what it opens, the empty list for nothing.
 tools:                       # manifest ids (content/tools.yaml) Pod up installs before it creates the pod
 - gpohound

@@ -41,26 +41,6 @@ def account_key(name: str) -> str:
     return name.strip().rsplit("\\", 1)[-1].split("@", 1)[0].strip(".:").lower()
 
 
-# What a hop's text says the account it arrived as could do, strongest first. An account's name implies no capability:
-# an application account can be called administrator, and reading a file of root's is not a shell.
-_CAPABILITIES = (
-    ("runs commands", re.compile(r"\b(?:shell|command execution|code execution|rce|remote code|interactive|ssh|winrm|"
-                                 r"psexec|wmiexec|terminal)\b")),
-    ("writes files", re.compile(r"\b(?:file write|writes? (?:a |any |arbitrary )?files?|overwrite\w*)\b")),
-    ("reads files", re.compile(r"\b(?:file read|reads? (?:a |any |arbitrary )?files?)\b")),
-)
-CAPABILITY_ORDER = tuple(name for name, _ in _CAPABILITIES)
-NOT_RECORDED = "capability not recorded"
-
-
-def capability(text: str | None) -> str | None:
-    """The capability that a hop's destination states, as in "root (arbitrary file read)". The hop's `via` must not be
-    read for it, since that names what earlier steps produced."""
-    low = (text or "").lower()
-    return next((name for name, pattern in _CAPABILITIES if pattern.search(low)), None)
-
-
-
 def end_parts(text: str | None, hosts: Mapping[str, str], accounts: Mapping[str, str]) -> tuple[str | None, str | None]:
     """The host and the account a free-text endpoint names, as `hosts` and `accounts` show them. The user of a
     `user@host` word may be in neither. An account name counts only there, right after the host or after an `as`."""

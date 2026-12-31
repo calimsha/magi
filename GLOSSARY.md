@@ -423,7 +423,7 @@ How many counted tries a row may have before an ask for more holds it. The opera
 Said of a row on which everything a try could settle was tried or ruled out, with nothing achieved. No further stage is made for those facets.
 
 **Owed record**:
-What a live row must still write down before it moves on: for each thing achieved, the finding or why it is none; for each account gained, the checks of what it gives access to.
+What a live row must still write down before it moves on: for each thing achieved, the finding or why it is none; for each account that runs commands on the host, the checks of what it gives access to.
 _Avoid_: checklist
 
 **Evidence**:
@@ -713,7 +713,7 @@ The permission to build fixtures with what an accepted finding makes possible, d
 Who may log in as whom: [`docs/architecture/tracks.md`](docs/architecture/tracks.md#test-accounts) and [`docs/architecture/worker-tools.md`](docs/architecture/worker-tools.md#the-credential-guard).
 
 **Account**:
-An identity named on the ledger: a name, with its realm and its kind where they are known.
+An identity named on the ledger: a name with its realm, which is a directory, a host or one service of a host. Two accounts of one name are two until a record ties their realms.
 
 **Credential**:
 A secret somebody provided or a worker found. The ledger holds a reference to it, never the secret itself.
@@ -722,7 +722,7 @@ A secret somebody provided or a worker found. The ledger holds a reference to it
 Giving a credential to a command that contacts a target. A credential a worker found is decided once, for every row and every host in scope, and until then its use waits at a gate. A test account follows rules of its own.
 
 **Outcome**:
-What came of a login: it was refused, it got in and how far, or nobody could tell. It says who tells it: a tool, the harness's login check, or a session.
+What came of a login: it was refused, it got in and how far, or nobody could tell. It says who tells it: a tool, the harness's login check, or a session. A session that used a credential owes one for each host before it hands back, unless a tool's output gave it.
 
 **Right**:
 What an account may do at a place: log in, run commands, or administer. The place is a host, or one service of it, so an application's administrator has no right on the host the application runs on. A right is in doubt once a tool was refused where the account got in before, and ends when a session says that it no longer holds.

@@ -1,11 +1,12 @@
-# The order of an Active Directory domain, on the row of its controller, once a credential works there or an account of
-# the domain works on another host: the directory collected, then delegation, the paths from each account held, the
+# The order of an Active Directory domain, on the row of its controller, once an account of the domain
+# logs in anywhere: the directory collected, then delegation, the paths from each account held, the
 # group policies and the lockout policy read from it.
 - id: directory-collected
   title: The domain's directory collected
   phase: post-exploitation
   per: domain
-  when: {has: domain-account}
+  at: directory
+  when: {has: account}
   closes: {record: directory}
   do: Collect the domain's users, groups and their relations from the domain controller with DCOnly and ingest the collection. A full collection is for a lab or the operator's approval.
   ref: recon-bloodhound
@@ -15,7 +16,8 @@
   title: The domain's delegation settings
   phase: post-exploitation
   per: domain
-  when: {has: domain-account}
+  at: directory
+  when: {has: account}
   closes: {fact: delegation, shape: names}
   do: Find the accounts and computers trusted for delegation and answer their names, the empty list when there are none.
   ref: kerberos-delegation
@@ -23,7 +25,8 @@
 - id: acl-edges
   title: The shortest paths from this account
   phase: post-exploitation
-  per: domain-account
+  per: account
+  at: directory
   closes: {fact: acl-edges, shape: names}
   do: Ask the graph for shortest paths from this account to the goal's object or the privileged groups when none is named; record one lead a path at its first hop and answer the first hops, empty for none.
   ref: recon-bloodhound
@@ -32,7 +35,8 @@
   title: The domain's group policies
   phase: post-exploitation
   per: domain
-  when: {has: domain-account}
+  at: directory
+  when: {has: account}
   closes: {fact: gpo, shape: names}
   do: Read the domain's group policy objects, where they link and who may write them, and answer the ones an account you own can change.
   ref: gpo-abuse
@@ -42,6 +46,7 @@
   title: The domain's lockout policy
   phase: post-exploitation
   per: domain
-  when: {has: domain-account}
+  at: directory
+  when: {has: account}
   closes: {fact: lockout-policy, shape: text}
   do: Read the domain's lockout threshold and observation window from its password policy and answer both in one sentence, or say it could not be read.

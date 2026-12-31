@@ -1,18 +1,19 @@
-"""What a live row owes for what it achieved: a finding decision for each achieved facet, and the post-exploitation
-checks of each account it gained. docs/architecture/stages.md (Owed records) tells what waits for them.
+"""What a live row owes: a finding decision for each facet it achieved and, where it works the host, the post-exploitation
+checks of each account that runs commands there. docs/architecture/stages.md (Owed records) tells what waits for them.
 
 An achieved facet is settled by another `record_attempt` that names the finding which documents it, or says why it is no
-finding. An account owes its checks once, however many wordings named it. Each check is answered by a fact on one of the
-row's map hosts, `foothold.<check>=<identity>|<what it showed, or why it does not apply>`.
+finding. An account owes its checks once, whichever row gained it. Each check is answered by a fact on one of the row's map
+hosts, `foothold.<check>=<identity>|<what it showed, or why it does not apply>`, whose identity names the account with its
+realm.
 
 `owed` is derived from the ledger alone, so what one session leaves owed reaches the row's next one."""
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from . import accounts as AC
+from . import access as AC
 from . import facets as FC
 from . import rows as RW
 from . import tracks as TR
@@ -49,32 +50,26 @@ class Owed:
                 "or why it does not apply>")
 
 
-def identities(st: Mapping, si: str) -> dict[str, str]:
-    """The accounts that the achieving records of row `si` named, by key, each as it was first named."""
-    out: dict[str, str] = {}
-    for _, f in FC.recorded(st, si):
-        if f.get("achieved"):
-            for account in map(AC.Account.model_validate, f.get("accounts") or ()):
-                out.setdefault(AC.key(account), account.text)
-    return {k: v for k, v in out.items() if k}
+def _checks(st: Mapping, mp: Mapping, si: str, gained: Iterable[AC.Right]) -> list[Owed]:
+    """The checks of the accounts `gained` on the host of row `si` that no fact answers yet."""
+    accounts = {"".join(AC.account_key(r)): AC.account_text(r._asdict()) or r.creds[0] for r in gained}
+    if not accounts:
+        return []
+    hosts = RW.hosts_of(mp, si)
+    names = RW.names_with(si, hosts)
+    done = {(f["what"][len(FOOTHOLD):], AC.key_named(st, names, f.get("value") or ""))
+            for h in hosts for f in h.get("facts") or () if f.get("what", "").startswith(FOOTHOLD)}
+    return [Owed(identity=name, check=c) for key, name in accounts.items() for c, _ in CHECKS if (c, key.casefold()) not in done]
 
 
-def _answered(mp: Mapping, si: str) -> set[tuple[str, str]]:
-    """(check, identity key) of each foothold fact on a map host of row `si`."""
-    return {(f["what"][len(FOOTHOLD):], AC.key(f.get("value") or ""))
-            for h in RW.hosts_of(mp, si)
-            for f in h.get("facts") or () if f.get("what", "").startswith(FOOTHOLD)}
-
-
-def owed(st: Mapping, mp: Mapping, si: str) -> list[Owed]:
+def owed(st: Mapping, mp: Mapping, si: str, held: AC.Held | None = None) -> list[Owed]:
     """What row `si` owes, its facets first. A repository or a surface of one owes nothing: its facets are no
-    exploitation."""
-    if TR.coverage_row(st, si) is None or TR.row_kind(st, si) != TR.LIVE:
+    exploitation. `held`: what the run holds, for a caller that asks of many rows."""
+    if (row := TR.coverage_row(st, si)) is None or TR.row_kind(st, si) != TR.LIVE:
         return []
     out = [Owed(facet=f["name"]) for f, a in FC.recorded(st, si) if a.get("achieved") and not a.get("settled")]
-    done = _answered(mp, si)
-    for key, name in identities(st, si).items():
-        out += [Owed(identity=name, check=c) for c, _ in CHECKS if (c, key) not in done]
+    if TR.works_host(row):
+        out += _checks(st, mp, si, (held or AC.Held(st, mp, (si,))).on(si, AC.HOST, AC.RUNS_COMMANDS))
     return out
 
 

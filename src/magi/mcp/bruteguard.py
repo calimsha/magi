@@ -26,6 +26,7 @@ from magi.exec.service import POD_FAILURES
 from magi.state import gate_ask as GA
 from magi.state import gates as GT
 from magi.state import obligations as OB
+from magi.state import tracks as TR
 from magi.state.fold.gates import opens
 
 from . import cracks as CK
@@ -164,7 +165,7 @@ def read(ctx, text: CallText) -> Reading | None:
     attacks = {f: a for f in cracks if f.crack is not None and (a := CK.look(ctx, text, f.crack, text.ends)) is not None}
     barred = _barred(ctx, text) if cracks else frozenset()
     with ctx.store.pinned():
-        owed = ([o for o in OB.owed_by(ctx.store, ctx.scope_item) if o.check in BRUTE_CHECKS]
+        owed = ([o for o in OB.owed_by(ctx.store, TR.host_of(ctx.scope_item)) if o.check in BRUTE_CHECKS]
                 if ctx.scope_item and any(f.kind == "online" for f in held) else [])
         if not cracks:
             return Reading(held, owed, {}, ())
@@ -192,7 +193,7 @@ def record(_ctx, ruling: Ruling) -> str:
 def _online_refusal(got: Reading, f: Found) -> str:
     if not got.owed:
         return ""
-    return (f"refused: online brute force ({f.tool}) is a last resort — this row still owes foothold checks that may "
+    return (f"refused: online brute force ({f.tool}) is a last resort — this host's row still owes foothold checks that may "
             f"hold the credential already:\n{OB.words(got.owed)}\nRead the local configuration files and binaries and "
             "the credential stores first, record those facts, then retry (the noise guard still applies). One known "
             "credential tried across many users is reuse and is not refused, but by a tool whose every run guesses (kerbrute "

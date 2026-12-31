@@ -477,7 +477,7 @@ class Coordinator:
     def reconcile(self) -> None:
         """The pass over the whole ledger (ADR-0034): each declared step reads all of it when it runs next. What it
         makes although nothing had moved is what the passes over the changes missed, and is logged."""
-        quiet = self.steps.quiet(T.PLACEMENT), self.steps.quiet(SKT.SCAN)
+        quiet = self.steps.quiet(T.PLACEMENT), self.steps.quiet(SKT.SCAN), self.steps.quiet(CHK.SCAN)
         self.steps.whole()
         at = self.store.head()
         fault, left = self.place_map(whole=True)
@@ -485,13 +485,17 @@ class Coordinator:
         if any(quiet):
             self._said_missed(at, *quiet)
 
-    def _said_missed(self, at: CH.Cursor, placed: bool, scanned: bool) -> None:
+    def _said_missed(self, at: CH.Cursor, placed: bool, scanned: bool, stepped: bool) -> None:
         """Log what the whole pass begun at head `at` recorded, for the steps that were to find nothing: the placement
-        (`placed`) and the skill-trigger scan (`scanned`)."""
+        (`placed`), the skill-trigger scan (`scanned`) and the checklist scan after them (`stepped`)."""
         made: list[str] = []
         attached: list[str] = []
+        steps: list[str] = []
         total = 0
         for e in self.store.log.tail(at[1], None):
+            if e["kind"] in CHK.RECORDS or e["kind"] == "steer" and str(e.get("trigger")).startswith(CHK.OPENED):
+                steps.append(f"{e['kind']} on {e['scope_item']}")
+                continue
             total += 1
             if e["kind"] == "steer" and e["actor"] == HARNESS:
                 attached.append(f"{e['scope_item']} ({e.get('trigger')})")
@@ -505,7 +509,8 @@ class Coordinator:
                 made.append(f"a new-host gate for {e.get('host')}")
         scanned = scanned and len(attached) == total       # else a steer may be owed to a record of this pass
         for units, what in ((made if placed else (), "the map placement"),
-                            (attached if scanned else (), "the skill-trigger scan")):
+                            (attached if scanned else (), "the skill-trigger scan"),
+                            (dict.fromkeys(steps) if stepped and not total else (), "the checklist scan")):
             if units:
                 self.telemetry.log_once(f"  reconcile: {what} over the whole ledger made what its passes over the "
                                         f"changes had left: {', '.join(units)}")

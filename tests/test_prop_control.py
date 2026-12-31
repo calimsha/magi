@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from fixtures.accounts import CredRig
 from fixtures.assistant import ScriptedRt, called
 from fixtures.commands import operator_ctx
 from fixtures.coordinator import (
@@ -40,6 +41,7 @@ from fixtures.ledger_seed import (
     ret,
     row,
     seed,
+    session_says,
     spawn,
     stamp_of,
     turned,
@@ -553,8 +555,8 @@ def test_o4_the_operators_commands_clear_what_the_planner_put_in_place(standing)
 
 CHECKS = ("privileges", "services", "listeners", "credential-stores", "directory-rights")
 GAINED = [
-    {"kind": "attempt", "scope_item": SI, "facet": "code execution", "outcome": "achieved", "access": "a shell",
-     "account": {"name": "svc_mail"}},
+    {"kind": "attempt", "scope_item": SI, "facet": "code execution", "outcome": "achieved"},
+    session_says("runs", SI, accounts=["svc_mail"]),
     {"kind": "fixture.add", "what": "user t1", "where": SI, "removal": "delete it"},
 ]
 DEBTS = ("code execution", "svc_mail")
@@ -735,6 +737,34 @@ def test_r4_a_hand_back_is_refused_while_the_row_owes_and_only_the_operator_rule
     _operator(d, "facet rule-out", target=SI, id=fid, reason=RULING)
     with EventStore(d) as s:
         assert _ruled_out(s, fid)
+
+
+@pytest.mark.security
+def test_r4_a_hand_back_is_refused_while_its_session_owes_what_came_of_a_credential_it_used(tmp_path):
+    """R4: one refusal names a web session, a token and a key with the hosts each was used on, to the session that used them
+    alone, and one call answers it. An answer by address is one for the host's name once the map ties them."""
+    shop, api, web = "shop.test", "api.test", "web01.test"
+    rig = CredRig(tmp_path, "ctf", hosts=(SI, shop))
+    for host in (api, web):
+        rig.store.apply({"kind": "scope.add", "section": "in", "entry_kind": "host", "value": host, "source": "operator"})
+    mine, other = rig.tools(), rig.tools(worker="w2", row=shop)
+    for ref, type_ in (("loot/alice.jar", "token"), ("loot/ci.token", "api-key"), ("loot/id_rsa", "ssh-key")):
+        rig.record(mine, ref, type_)
+    for line in (f"curl -s -b loot/alice.jar http://{shop}/account", f"curl -s http://{shop}/v1/me -d @loot/ci.token",
+                 f"curl -s http://{api}/v1/me -d @loot/ci.token", f"ssh -i loot/id_rsa deploy@{web} id"):
+        assert rig.runs(mine, line)
+    said = mine("handback", summary="done")
+    assert said.startswith("REFUSED") and {x for x in said.splitlines() if x.startswith("- ")} == {
+        f"- cred loot/alice.jar: {shop}", f"- cred loot/ci.token: {shop}, {api}", f"- cred loot/id_rsa: {web}"}
+    assert other("handback", summary="done").startswith("hand-back recorded")
+    mine("record_outcome", outcomes=[
+        {"cred": "loot/alice.jar", "service": "443/tcp", "place": "service", "answers": {"admin": [shop]}},
+        {"cred": "loot/ci.token", "service": "443/tcp", "place": "service", "answers": {"opened": [api], "refused": [shop]}},
+        {"cred": "loot/id_rsa", "service": "ssh", "place": "host", "answers": {"opened": [SI]}}])
+    assert [x for x in mine("handback", summary="done").splitlines() if x.startswith("- ")] == [f"- cred loot/id_rsa: {web}"]
+    mine("record_map", hosts=[{"host": SI, "hostnames": [web]}])
+    assert mine("handback", summary="done").startswith("hand-back recorded")
+    rig.close()
 
 
 @pytest.mark.security

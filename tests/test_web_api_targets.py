@@ -73,7 +73,7 @@ def test_a_target_that_owes_a_facet_is_found_by_it_whatever_its_state(tmp_path):
     _two_targets(d)
     with EventStore(d) as s:
         s.apply({"kind": "facet.open", "scope_item": "app.box1.htb", "declared": "ad-methodology/path",
-                 "subject": {"per": "identity", "key": "svc", "label": "svc"}, "closes": {"record": "chain-link"},
+                 "subject": {"per": "account", "key": "svc", "label": "svc"}, "closes": {"record": "chain-link"},
                  "title": "the way to svc", "phase": "recon", "do": "find the path", "skill": "ad-methodology", "digest": "d" * 8})
     owes = {x["id"]: x["owes"] for x in _lines(c)}
     assert owes["app.box1.htb"] == 1 and _ids(_lines(c, state="owes")) == [si for si, n in owes.items() if n]

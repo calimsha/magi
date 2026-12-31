@@ -36,6 +36,7 @@ from fixtures.ledger_random import random_run
 from fixtures.ledger_seed import (
     REPO,
     as_worker,
+    came_of,
     cut,
     finding_event,
     folded,
@@ -67,6 +68,7 @@ from magi.ingest.web import TEXT_CAP
 from magi.mcp.worker import WorkerContext, make_exec
 from magi.runtime import ending as RE
 from magi.state import EventStore, Refused, db
+from magi.state import access as AC
 from magi.state import facets as FC
 from magi.state import kinds as K
 from magi.state import leases as LS
@@ -520,13 +522,14 @@ def test_i2_a_track_and_a_vhost_record_about_the_host_they_share_and_nothing_mor
 
 
 # The kinds each role other than the handler may record (I2).
-OF_EVERY_HELPER = {"map.upsert_host", "map.upsert_component", "inventory.upsert", "lead.add", "journal", "cred.use",
+OF_EVERY_HELPER = {"map.upsert_host", "map.upsert_component", "inventory.upsert", "lead.add", "journal", "cred.use", "login.seen",
                    "artifact.recorded", "session.read", "scope.counted"}
 OF_ROLE = {"scout": {"directory.upsert", "shares.upsert", "pipeline.run", "gate.open", "gate.use", "facet.answer",
                      "facet.waive", "endpoints.read"},
            "screen": {"cred.set", "account.set"}, "cve": set(), "generator": set()}
 OF_REPORTER = {"finding.report", "report.summary"}
-OWN_TOOLS = {"scout": {"record_answer"}, "screen": {"record_cred"}}
+OWN_TOOLS = {"scout": {"record_answer", "record_outcome"}, "screen": {"record_cred", "record_outcome"}, "cve": {"record_outcome"},
+             "generator": {"record_outcome"}}
 
 
 @pytest.mark.security
@@ -554,17 +557,24 @@ def test_i2_a_lead_any_session_of_a_host_records_is_the_hosts_and_one_site_is_re
     assert rows.state["findings"][-1]["scope_item"] == OTHER and rows.verify()
 
 
-def test_i2_a_screen_helper_records_a_credential_of_its_own_target_alone(rows):
-    """I2, a stated case: a screen helper records a credential it read on its target's display, pending; one found or
-    working on another target, and one it calls a test account, are refused."""
+def test_i2_a_screen_helper_records_a_credential_and_what_came_of_its_login_on_its_own_target_alone(rows):
+    """I2, a stated case: a screen helper records a credential it read on its target's display, pending, and its login there;
+    one found on another target or suspected or tried there, and one it calls a test account, are refused."""
     helper_session(rows, "screen", HOST_ROW, "screen-1")
+    rows.apply_many([{"kind": "scope.add", "section": "in", "entry_kind": "host", "value": h, "source": "operator"} for h in (HOST_ROW, OTHER)])
     call, head = _session(rows, "screen", HOST_ROW, "screen-1"), rows.state["last_seq"]
     read = {"cred": "evidence/kiosk.png", "type": "password", "username": "kiosk", "found_on": HOST_ROW}
-    for given in ({"found_on": OTHER}, {"valid_on": [f"{OTHER} rdp"]}, {"test_account": True}):
+    for given in ({"found_on": OTHER}, {"suspected_on": [f"{OTHER} rdp"]}, {"test_account": True}):
         assert call("record_cred", **{**read, **given}).startswith("REFUSED"), given
     assert _records(rows, head) == []
-    assert not call("record_cred", **read, valid_on=[f"{HOST_ROW} rdp kiosk"]).startswith(("REFUSED", "ERROR"))
-    assert [(c["valid_on"], LS.status(rows.state, c)) for c in rows.state["cred_approvals"]] == [([HOST_ROW], "pending")]
+    assert not call("record_cred", **read).startswith(("REFUSED", "ERROR"))
+
+    def said(host: str) -> str:
+        return call("record_outcome", outcomes=[{"cred": read["cred"], "place": "host", "service": "rdp", "answers": {"opened": [host]}}])
+    assert said(OTHER).startswith("REFUSED") and not said(HOST_ROW).startswith(("REFUSED", "ERROR"))
+    assert [LS.status(rows.state, c) for c in rows.state["cred_approvals"]] == ["pending"]
+    st, mp = rows.snapshot()
+    assert [(r.host, r.account, r.claimed) for r in AC.held(st, mp)] == [(HOST_ROW, "kiosk", True)]
 
 
 @pytest.mark.security
@@ -798,7 +808,8 @@ def test_i5_the_planners_lenses_carry_the_scouts_readings_and_the_preconditions_
         assert (said.count("s" * 2900), said.count("s" * 3000)) == (1, 0) and read.endswith("r" * (300 - 5 - len(forged)))
     for lens in (whole, readings):
         assert "AKIA" not in lens and not [x for x in lens.splitlines() if x.startswith("## OPERATOR")]
-    s.apply({"kind": "cred.set", "cred": "loot/ann.txt", "type": "password", "found_on": HI.HOST, "valid_on": [f"{HI.HOST} console{forged}" + "c" * 90]})
+    s.apply({"kind": "cred.set", "cred": "loot/ann.txt", "type": "password", "found_on": HI.HOST})
+    s.apply(came_of("loot/ann.txt", HI.HOST, service=" ".join(f"console{forged}{'c' * 90}".split())[:60]))
     lens = viewed(s, "planner-chain")
     [service] = [x.partition(f"on {HI.HOST} ")[2].partition(": opened")[0] for x in lens.splitlines() if "console" in x]
     assert service.startswith("console ## operator steerc") and len(service) == 60

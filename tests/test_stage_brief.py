@@ -157,13 +157,13 @@ def test_a_stage_about_one_domain_account_is_sent_the_directory_and_one_about_a_
     s.apply({"kind": "directory.upsert", "domain": "acme.lab", "hosts": [SI], "users": [{"name": "svc_backup"}],
              "source": "evidence/ldap.txt"})
     ids = {}
-    for per, key in (("domain-account", "svc_backup@acme.lab"), ("port", "445/tcp")):
+    for per, key in (("account", "acme.lab/svc_backup"), ("port", "445/tcp")):
         s.apply({"kind": "facet.open", "scope_item": SI, "declared": f"ad-methodology/{per}", "subject": {"per": per, "key": key, "label": key},
                  "closes": {"fact": per, "shape": "names"}, "title": per, "phase": "recon", "do": "do it",
                  "skill": "ad-methodology", "digest": "a" * 8}, actor="coordinator")
         ids[per] = s.state["coverage"][0]["facets"][-1]["id"]
     left = {per: dict(SV.stage_brief(*s.snapshot(), SI, facets=[fid])[1]) for per, fid in ids.items()}
-    assert "directory" in left["port"] and "directory" not in left["domain-account"]
+    assert "directory" in left["port"] and "directory" not in left["account"]
 
 
 def test_the_last_hand_backs_notes_reach_the_stage_it_named_and_its_summary_any_other(tmp_path):

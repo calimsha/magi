@@ -10,6 +10,7 @@ from fixtures.ledger_seed import (
     REPO,
     as_worker,
     attempt,
+    came_of,
     cut,
     cve_facet,
     finding_event,
@@ -248,8 +249,8 @@ def test_r4_a_confirmed_link_closes_the_step_it_names_on_its_host_and_its_sessio
     reopened on. A link that later fails closes it no more."""
     ctx, call = _handler(tmp_path)
     s = ctx.store
-    attempt(s, SI, "authenticate", "achieved", access="svc_mail", not_a_finding="a lab milestone")
-    checklist_scan(Coord(s, corpus(tmp_path / "c", {"recon": [TCP, decl("hop", per="identity", phase="foothold",
+    s.apply(came_of("", SI, answer="admin", accounts=["svc_mail"]))
+    checklist_scan(Coord(s, corpus(tmp_path / "c", {"recon": [TCP, decl("hop", per="account", right="runs", phase="foothold",
                                                                         closes={"record": "chain-link"})]}, live=["recon"])))
     tcp, hop = (f["id"] for f in FC.of(row(s, SI)))
     link = {"from": "internet", "to": "svc_mail@h1", "via": "a reused password"}
@@ -326,9 +327,9 @@ def test_a_finding_naming_a_facet_closes_it_its_rejection_reopens_it_and_a_merge
 def test_r4_a_waiting_link_closes_no_facet_or_route_until_its_finding_is_accepted(tmp_path):
     ctx, call = _handler(tmp_path)
     s = ctx.store
-    attempt(s, SI, "authenticate", "achieved", access="svc_mail", not_a_finding="a lab milestone")
+    s.apply(came_of("", SI, answer="admin", accounts=["svc_mail"]))
     checklist_scan(Coord(s, corpus(tmp_path / "c", {"recon": [
-        decl("hop", per="identity", phase="foothold", closes={"record": "chain-link"})]}, live=["recon"])))
+        decl("hop", per="account", right="runs", phase="foothold", closes={"record": "chain-link"})]}, live=["recon"])))
     (f,) = FC.of(row(s, SI))
     s.apply(finding_event(SI, "reused-password", "reused-password"))
     said = call("record_chainlink", **{"from": "internet", "to": "svc_mail@h1", "via": "a reused password",

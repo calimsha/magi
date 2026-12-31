@@ -27,6 +27,7 @@ from fixtures.ledger_seed import (
     as_worker,
     attempt_event,
     audited,
+    came_of,
     cve_fact,
     deadend,
     finding_event,
@@ -506,7 +507,7 @@ def _reopened(d: Path) -> list[tuple[str, str]]:
 
 
 def test_what_reopens_a_lead_row_and_what_reopens_its_host_row(tmp_path):
-    """A newly valid credential reopens the host row alone; a met condition reopens the row its dead end is on."""
+    """A login new to it reopens the host row alone; a met condition reopens the row its dead end is on."""
     d = amend_engagement(lab(tmp_path), checklists=["internal-methodology"])
     with seed(d, SI, OTHER) as s:
         host_lead(s, SI, LOGIN)
@@ -517,8 +518,9 @@ def test_what_reopens_a_lead_row_and_what_reopens_its_host_row(tmp_path):
         s.apply({"kind": "coverage.close", "scope_item": lead, "verdict": "exhausted_transient"})
         s.apply({"kind": "coverage.close", "scope_item": SI, "verdict": "clean"})
         s.apply({"kind": "map.upsert_host", "host": SI, "ports": ["80/tcp:http"]})
-        s.apply({"kind": "cred.set", "cred": "loot/late.pw", "type": "password", "found_on": OTHER, "valid_on": [SI]})
-    assert _reopened(d) == [(SI, "valid_on")]
+        s.apply({"kind": "cred.set", "cred": "loot/late.pw", "type": "password", "found_on": OTHER})
+        s.apply(came_of("loot/late.pw", SI))
+    assert _reopened(d) == [(SI, "account")]
     with private(d) as s:
         s.apply(finding_event(OTHER, "key", "key-disclosure"))
         s.apply({"kind": "deadend.meet", "deadend": "DE-1", "condition": 1, "finding": "F-002"},

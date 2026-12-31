@@ -101,9 +101,9 @@ SHOWN: Mapping[str, _Shown] = MappingProxyType({
         "target", "deadend_kind", "generalizes", "objective", "why", "unless", "facet", "severity", "confirms")),
     "finding.review": _Shown("finding", "id", (
         "scope_item", "title", "severity", "root_cause", "fix_site", "preconditions")),
-    "attempt": _Shown("attempt", "scope_item", ("facet", "outcome", "access", "goal", "cve", "finding")),
+    "attempt": _Shown("attempt", "scope_item", ("facet", "outcome", "goal", "cve", "finding")),
     "chainlink": _Shown("hop", None, ("to", "finding", "reaches", GOAL_ON), cut=TARGETS_SHOWN * 60),
-    "cred.set": _Shown("cred", None, ("type", "found_on", "valid_on")),
+    "cred.set": _Shown("cred", None, ("type", "found_on")),
     "login.seen": _Shown("login", None, (GAVE,)),
     "coverage.seed": _Shown("host", None, ("items",)),
     "coverage.decompose": _Shown("host", "scope_item", ("hosts",)),
@@ -125,7 +125,7 @@ MADE = ("coverage.seed", "coverage.decompose", "coverage.set")     # the records
 MEMORY = "target.memory"    # its `rescout` marks that the row waits for its scout
 LOGGED = tuple(dict.fromkeys((*KINDS, *GT.EVENTS, PICTURE)))       # the kinds `logged` reads, which move WAKES
 WAKES = "wakes"             # the name of the projection
-WAKES_VERSION = 12          # its rows' version: bumped with any change of `woken`, of a kind's cause or of `rows_made`
+WAKES_VERSION = 13          # its rows' version: bumped with any change of `woken`, of a kind's cause or of `rows_made`
 # the kinds of which every record that is not the planner's wakes with one cause
 _CAUSE: Mapping[str, WakeCause] = MappingProxyType({
     "coverage.scouted": "map", "coverage.seed": "host", "coverage.decompose": "host",
@@ -278,8 +278,7 @@ def woken(e: Mapping[str, Any], *, named: Callable[[], bool], working: Callable[
         case "gate.decide":             # of a question the planner's session asked
             return (True, None) if e["scope_item"] == "coordinator" and asks() else _UNREAD
         case "cred.set":
-            works = bool(e.get("valid_on")) and not working()
-            return (True, "access") if works else (not named(), None)
+            return not named(), None
         case "login.seen":
             return (True, "access") if gives(e) and named() and not working() else _UNREAD
         case "finding.review":          # the finding's own draft: no confirmation, no instance (`F-001.2`)
@@ -362,8 +361,7 @@ def toucher(st: dict) -> Callable[[Mapping[str, Any]], list[str]]:
     finding_row = {str(f["id"]): f.get("scope_item") for f in findings(st)}
 
     def rows(e: Mapping[str, Any]) -> list[str]:
-        named = [e.get("scope_item"), e.get("target"), e.get("found_on"), *(e.get("valid_on") or ()),
-                 *(e.get("rows") or ())]
+        named = [e.get("scope_item"), e.get("target"), e.get("found_on"), *(e.get("rows") or ())]
         if e["kind"] == "finding.review":
             named.append(finding_row.get(str(e.get("id") or "").split(".")[0]))
         if e["kind"] == "login.seen":
@@ -433,15 +431,14 @@ def _spoken(store: EventStore, e: Mapping[str, Any]) -> int:
 
 
 def _named_anew(store: EventStore, after: int) -> Callable[[Mapping[str, Any]], dict[str, Any]]:
-    """Reads the credential records after position `after`, oldest first: each keeps only the hosts that no record of the
+    """Reads the credential records after position `after`, oldest first: each keeps its host only where no record of the
     credential before it gave it."""
-    named = set[tuple[str, str, str]]()
+    named = set[tuple[str, str | None]]()
 
     def anew(e: Mapping[str, Any]) -> dict[str, Any]:
-        given = {"found_on": [e.get("found_on")], "valid_on": e.get("valid_on") or []}
-        left = {k: [h for h in hosts if (e["cred"], k, h) not in named] for k, hosts in given.items()}
-        named.update((e["cred"], k, h) for k, hosts in left.items() for h in hosts)
-        return {**e, "found_on": next(iter(left["found_on"]), None), "valid_on": left["valid_on"]}
+        new = (found := (e["cred"], e.get("found_on"))) not in named
+        named.add(found)
+        return {**e, "found_on": found[1] if new else None}
     for e in store.log.backward(("cred.set",), before=after + 1):
         anew(e)
     return anew
@@ -556,7 +553,7 @@ def logged(events: Iterable[dict]) -> Logged:
             if shown:
                 records[e["seq"]] = Woken(e["seq"], cause, kind == "gate.open", kind == IDLE)
             if kind == "cred.set":
-                creds[e["cred"]] = creds.get(e["cred"], False) or bool(e.get("valid_on"))
+                creds.setdefault(e["cred"], False)
             elif kind == "login.seen" and gives(e) and e["cred"] in creds:
                 creds[e["cred"]] = True
             if kind == MEMORY:

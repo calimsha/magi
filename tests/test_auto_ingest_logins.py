@@ -36,7 +36,6 @@ def test_a_synchronous_exec_records_its_own_answers_and_only_in_scope_hosts(tmp_
     assert len(events) == 1 and events[0]["cred"] == REF and events[0]["job"]
     assert events[0]["answers"] == {"admin": {ROW: ["svc"]}, "refused": {OTHER: ["svc"]}}
     assert "Winter2026!" not in json.dumps(events) + json.dumps(w.journal())
-    assert not w.st.state["cred_approvals"][0].get("valid_on")
     assert w.st.verify()
 
 

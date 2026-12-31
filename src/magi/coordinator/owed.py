@@ -19,6 +19,7 @@ from typing import TYPE_CHECKING, Any, Literal
 from magi.clock import seconds_since
 from magi.engagement.profile import StepKind, StepOrder
 from magi.state import EventStore
+from magi.state import access as AC
 from magi.state import cve_tries as CT
 from magi.state import facets as FC
 from magi.state import findings as F
@@ -198,6 +199,10 @@ class Read:
         return cleanup_by_row(self.st)
 
     @cached_property
+    def held(self) -> AC.Held:
+        return AC.Held(self.st, self.mp)
+
+    @cached_property
     def tries(self) -> CT.Tries:
         return CT.tries(self.st, self.mp, self.store.projected(CVES))
 
@@ -278,7 +283,7 @@ class _Row:
 
     @cached_property
     def left(self) -> list[OB.Owed]:
-        return OB.owed(self.read.st, self.read.mp, self.si)
+        return OB.owed(self.read.st, self.read.mp, self.si, self.read.held)
 
     @cached_property
     def revisions(self) -> bool:
