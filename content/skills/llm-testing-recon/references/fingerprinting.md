@@ -118,4 +118,6 @@ answer and models misname themselves, so ask one neutral question at most and ma
 - `/mcp`, `/sse` or MCP sign-in metadata → `skill_ref('llm-testing-mcp', 'architecture-enum')`.
 - Chat or tool endpoint → `skill_ref('llm-testing-agents', 'extraction-hijack')`; A2A card or open agent registration →
   `skill_ref('llm-testing-agents', 'multi-agent-trust')`.
+- An endpoint that takes a question with options and returns one of them with probabilities →
+  `skill_ref('llm-testing-model-attacks', 'jailbreak-guardrail')` § "A decision model".
 - A guard or filter in the way → `skill_ref('llm-testing-model-attacks', 'jailbreak-guardrail')`.

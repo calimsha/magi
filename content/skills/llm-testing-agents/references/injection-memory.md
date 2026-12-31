@@ -132,5 +132,7 @@ is High; a proven deserialisation execution is Critical.
 
 Injected text steering a tool: `references/tool-agent-abuse.md`; stored facts passed between agents:
 `references/multi-agent-trust.md`; getting data out: `references/exfil-execution.md`. A
-coding agent's rules, hooks or memory: `skill_ref('llm-testing-supply-chain', 'coding-assistant-keys')`. Report:
+coding agent's rules, hooks or memory: `skill_ref('llm-testing-supply-chain', 'coding-assistant-keys')`. Planted text that
+an open-weight model ignores in a long history: `skill_ref('llm-testing-model-integrity', 'adversarial')` § "An optimised
+prompt injection". Report:
 `skill_ref('llm-testing-methodology', 'reporting')`.

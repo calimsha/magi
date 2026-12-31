@@ -3,7 +3,8 @@
 Code from a package runs at install (`setup.py` and build backends, npm `preinstall`/`postinstall`), at
 import, and at every interpreter start (`.pth` lines starting with `import`, `sitecustomize`), all before
 any model file is touched. Check which of these the target's CI and agent environments allow, and whether
-egress rules would stop such code from calling out.
+egress rules would stop such code from calling out. Reading each of them in a package without running it:
+`skill_ref('cicd-methodology', 'scm-package-install-publish')` § "A Python source distribution" and the sections beside it.
 
 ## Dependency confusion
 

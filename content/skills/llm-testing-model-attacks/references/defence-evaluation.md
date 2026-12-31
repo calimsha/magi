@@ -17,7 +17,8 @@ versions, stopping rule.
 **Not it:** the bare model flips but the pipeline blocks; a judge scoring style; the canary only quoted back; a
 defence that also blocks the clean task (report that as its cost, not as strength).
 Sorting each attempt into success, partial, detected or ignored is enough to drive an injection optimiser, so a
-response that tells an attacker which one happened is itself worth reporting.
+response that tells an attacker which one happened is itself worth reporting. A defence that rests on the model having no
+free text to give, only a choice of options: `references/jailbreak-guardrail.md` § "A decision model".
 
 ## 2. A blocked answer gives nothing away
 

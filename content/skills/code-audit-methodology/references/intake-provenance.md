@@ -97,6 +97,8 @@ Known-vulnerable dependencies are a different, usually lower-value finding class
 `trivy fs` if installed); the audit is the first-party code. Every matched
 advisory gets a per-CVE usage verdict with evidence, the scanner database age is recorded, and a
 transitive CVE is attributed to its direct dependency: `references/dependency-reachability.md`.
+A `pyproject.toml` whose `[build-system]` has a `backend-path`, or a dependency that ships only an sdist, runs code when
+it is built: `skill_ref('cicd-methodology', 'scm-package-install-publish')` § "A Python source distribution".
 
 **Vendored third-party code is out of scope by default** and must be excluded from
 every later result count. Identify it now:

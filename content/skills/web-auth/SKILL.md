@@ -17,7 +17,7 @@ Confirm scope before running anything active: lockout/brute-force testing risks 
 | A post-login page that answers without a session (ATHN-03), a mobile, API or legacy login beside the main one (ATHN-09), a client certificate asked for or forwarded by a proxy | `references/bypass.md` |
 | "Forgot password" (ATHN-08), "remember me" (ATHN-04), a security question (ATHN-07), a login link or code by mail | `references/reset-recovery.md` |
 | A second step after the password, factor enrolment, backup codes (MFA, ATHN-10); pages readable with Back after logout (ATHN-05) | `references/cache-mfa.md` |
-| A passkey or security-key login, `navigator.credentials` calls (ATHN-12): challenge, origin/RP ID, `userHandle`/credential binding, fallback and recovery | `references/passkeys-webauthn.md` |
+| A passkey or security-key login, `navigator.credentials` calls (ATHN-12): challenge, origin/RP ID, `userHandle`/credential binding, fallback and recovery; passkey responses left in a Windows event log | `references/passkeys-webauthn.md` |
 | A `SAMLResponse` (ATHN-11), an `id_token` or social login (ATHN-13) | `skill_ref('web-authz', 'saml')`, `skill_ref('web-authz', 'oidc')` |
 
 ## Next steps

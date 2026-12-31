@@ -21,7 +21,8 @@ names like telemetry, metrics or cache warm-up.
 **Where:** module-level statements, `__init__.py`, `.pth` lines starting with `import`,
 `sitecustomize.py`, `setup.py` and build backends, `conftest.py`, `package.json` lifecycle scripts, CI
 steps and repository configs an assistant executes on open. An interpreter start is enough for a `.pth`
-file: no import of the package is needed.
+file: no import of the package is needed. A `pyproject.toml` with a `backend-path`:
+`skill_ref('cicd-methodology', 'scm-package-install-publish')` § "A Python source distribution".
 
 ## What ships differs from what was reviewed
 

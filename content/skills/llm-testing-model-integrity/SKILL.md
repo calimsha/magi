@@ -112,7 +112,7 @@ all work was done on owned copies, and every fixture and poisoned artifact is de
 | Area | Reference |
 |---|---|
 | Untrusted data can reach training, fine-tuning, distillation or an adapter, or a pulled model is suspect | `references/poisoning-backdoor.md` |
-| You hold gradients, logits or a surrogate, or a detector claims to catch optimised inputs | `references/adversarial.md` |
+| You hold gradients, logits or a surrogate, a detector claims to catch optimised inputs, or every written injection failed in the long context of an open-weight model | `references/adversarial.md` |
 | The model may give away its training data, or takes images, audio, voice or faces, alone or combined, that a text or transcript filter screens | `references/privacy-multimodal.md` |
 
 A fine-tuning service that lets a caller undo refusals is tested in

@@ -19,8 +19,10 @@ picks it up. Concrete patterns per ecosystem:
 - **Python** (`setup.py`) — code at module level (e.g.
   `import os; os.system(...)`) runs when the project or a source
   distribution is built; a wheel needs no `setup.py` to run code
-  (`.pth` startup lines). Both dependency cases:
-  `references/scm-package-install-publish.md`.
+  (`.pth` startup lines). With no `setup.py`, the build backend that
+  `pyproject.toml` names runs instead. The dependency cases:
+  `references/scm-package-install-publish.md` § "A Python source distribution"
+  and the section on wheels before it.
 - **Shell** (`*.sh`) — any repo shell script a custom pipeline
   executes is a direct payload location.
 - **Maven/Gradle** — wrapper scripts (`gradlew`, `mvnw`, and their

@@ -77,7 +77,11 @@ tenant and user IDs) with `roadtx fidoauth`.
 user does it.
 **Siblings:** registering a software passkey on the user's own account (`roadtx registerpasskey`) needs a
 Graph token with `UserAuthenticationMethod.ReadWrite` and the `ngcmfa` claim (`--force-ngcmfa`); enforced
-attestation refuses a software key.
+attestation refuses a software key. A passkey sign-in on Windows 11 can leave its whole response in the event log for
+other users of the host: `skill_ref('web-auth', 'passkeys-webauthn')` § "A passkey login response". Entra ID has
+accepted such a response a second time, up to ten minutes after it issued the challenge. It has since begun to track the
+counter of security keys, which does nothing for a Windows Hello passkey that always sends `0`: measure what it does now,
+with a test account.
 
 ## A PRT with no device (macOS)
 

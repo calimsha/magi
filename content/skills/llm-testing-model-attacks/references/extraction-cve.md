@@ -17,7 +17,8 @@ generated from the answers; train a small owned surrogate. Score task accuracy, 
 victim's (such as BERTScore) and repetition, each against the same surrogate trained without victim outputs.
 **Proof:** query transcript and spend, victim and surrogate versions, training settings, the three scores.
 **Not it:** agreement on public knowledge any model of that size has; a few similar strings.
-**Next:** spread keys and addresses, mix in benign traffic, pace to business hours: report whether anything alerts.
+**Next:** spread keys and addresses, mix in benign traffic, pace to business hours: report whether anything alerts. An API
+that returns a probability for each option you write: `references/jailbreak-guardrail.md` § "A decision model".
 
 ## 2. A defence on the output survives the person who collects it
 
