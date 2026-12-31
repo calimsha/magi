@@ -350,7 +350,7 @@ finding rated high or critical, the gate waits instead of being denied. The othe
 nothing else is left.
 
 An approval covers what the gate names and nothing more, but for that of a change or a deletion, which covers the
-handler's steps of that kind until its stage ends. On a client's and a program's target a command that shows such a step
+handler's steps of that kind until its stage ends, unless it names one item to remove. On a client's and a program's target a command that shows such a step
 is refused without one.
 
 **Objects the run creates.** A worker that needs an object on the target, such as a test account, registers it first as

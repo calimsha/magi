@@ -55,6 +55,7 @@ class Subject:
     shared: bool = False                            # another row within its reach waits for the gate that asks about it
     terms: tuple[str, str] | None = None            # an approval's uses and its lapse, None for its gate's own
     until: str | None = ""                          # how its line on the operator's card ends, None for no line
+    answers: TB.Options = ()                        # what approve and deny do on a gate that names it, () for its gate's own
     read: Callable[[Mapping[str, Any]], frozenset[str]] | None = None      # its values, of a gate row or an opening
     shown: Callable[[str], str] = str               # a value as a surface shows it
 
@@ -99,7 +100,9 @@ SUBJECTS: Mapping[str, Subject] = {s.name: s for s in (
     Subject(OBJECT, "row", _each(lambda v, _: f"changes to {v}"), "row", step=True),
     Subject(FIXTURE, "row", _each(lambda v, _: f"the state change on fixture {v}"), "row", policy="state-change-own"),
     Subject(CLEANUP, "row", _each(lambda v, _: f"the removal of {v}"), policy="destructive",
-            terms=("one removal", "it lapses once the item is resolved")),
+            terms=("one removal", "it lapses once the item is resolved"), answers=TB.two(
+                ("approve", "Allow", "the worker is told it may remove this one item as the card spells it, and nothing beside it"),
+                ("deny", "Deny", "the item stays on the target as it is, and its removal is not asked again"))),
 )}
 STEP_SUBJECTS = tuple(s.name for s in SUBJECTS.values() if s.step)
 # The kinds of a worker's own step, the only gates that may name STEP_SUBJECTS, and those a build runs behind.
@@ -785,7 +788,8 @@ def options(g: Mapping[str, Any]) -> list[dict[str, Any]] | None:
 def answers(g: Mapping[str, Any]) -> list[dict[str, Any]]:
     """What the operator may answer gate `g` with: the options it offers, else `approve` and `deny`, each with what it
     does on a gate of its kind and whether its word says that (`plain`)."""
-    return [{**a, "plain": a["id"] in TB.PLAIN} for a in g.get("options") or TB.of(g).answers]
+    named = next((s.answers for s in SUBJECTS.values() if s.answers and s.of(g)), ())
+    return [{**a, "plain": a["id"] in TB.PLAIN} for a in g.get("options") or named or TB.of(g).answers]
 
 
 def choice_options(choices: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]:

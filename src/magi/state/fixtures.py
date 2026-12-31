@@ -96,10 +96,11 @@ def removes(st: Mapping[str, Any], mp: Mapping[str, Any], si: str, named: Sequen
 
 
 def approved(st: Mapping[str, Any], history: GT.History, si: str, kind: str) -> bool:
-    """Whether an approval that row `si`'s stage in course asked covers a step of `kind` that a command shows. One for
-    fixtures does while one it names is owed, and none does once the operator ended what it names."""
+    """Whether an approval that row `si`'s stage in course asked covers a step of `kind` that a command shows. One that names
+    items does while a fixture among them is owed, so that of another item's removal covers none, and none does once the operator
+    ended what it names."""
     def covers(g: Mapping[str, Any]) -> bool:
-        ids = GA.SUBJECTS[GA.FIXTURE].of(g)
+        ids = GA.items(g)
         return ((not ids or any(registered(st, si, x) is not None for x in ids))
                 and "denied" not in GA.turns(st, g, GA.rulings(history, g)).values())
     return any(g["kind"] in _COVERED_BY[kind] and covers(g) for g in history.approvals(si, GT.stage_in_course(st, si)))

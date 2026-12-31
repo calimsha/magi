@@ -48,10 +48,10 @@ _ONCE: Mapping[Class, once.Words] = {
     "destroyer": once.Words("step that destroys a store or a tree whole", _BACK, f"{_ON}; {PLAIN}", _LEFT),
     "stopper": once.Words("stop of a machine or a service", _BACK, f"{_ON}. {_POD}", _LEFT),
     "flooder": once.Words("flood of a target", _BACK, _ON, _LEFT)}
-# Those that an approval of the row's stage covers: what one is called, and what its request names beside the step.
+# Those that an approval of the row's stage covers: what one is called, and what one that names an item serves.
 _STEPS: Mapping[Class, tuple[str, str]] = {
-    "changer": ("change", "fixture=<its fx-N> for an object you registered with record_fixture"),
-    "deleter": ("deletion", "cleanup=<its id> for an item you recorded with record_cleanup")}
+    "changer": ("change", "one with fixture=<its fx-N>, for an object you registered with record_fixture, does so while you owe it"),
+    "deleter": ("deletion", "one with cleanup=<its id>, for an item you recorded with record_cleanup, serves that item's removal alone")}
 
 
 class Reading(NamedTuple):
@@ -139,7 +139,7 @@ def decided(ctx, got: Reading | None) -> once.Ruling:
     if got.refused:
         own = f" The removal of a fixture {undone}" if p.act.kind in _STEPS else ""
         return once.Ruling(f"{ctx.refused({'kind': kind})} The step it refuses: {p.what} ({p.place}).{own}{pod}")
-    step, names = _STEPS[p.act.kind]
+    step, item = _STEPS[p.act.kind]
     said, end = f"refused: {p.what} ({p.place}) is a {step} at a target, and", "Do not reshape it to get past this check."
     if not opens(ctx.role, kind):
         return once.Ruling(f"{said} a {ctx.role} session holds no {kind} gate — hand back {_BACK}. {end}")
@@ -147,8 +147,8 @@ def decided(ctx, got: Reading | None) -> once.Ruling:
         " The gate policy here denies it, but for a fixture's under `roe.fixtures: own` and one whose `finding` names the high or "
         "critical path it serves, which may wait for the operator.")
     return once.Ruling(f"{said} no approval that your row asked in this stage covers one (rules/core.md §2). Ask first: "
-                       f'gate_request(kind="{kind}", next_step=<the exact {step}>), with {names}. One approval serves your whole '
-                       f"stage.{denied} The undoing of an item {undone}{pod} {_ON}. {end}")
+                       f'gate_request(kind="{kind}", next_step=<the exact {step}>). One approval serves your whole stage; '
+                       f"{item}.{denied} The undoing of an item {undone}{pod} {_ON}. {end}")
 
 
 record = once.record

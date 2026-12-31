@@ -251,7 +251,7 @@ def test_g1_the_deletion_of_one_object_needs_a_destructive_approval(make):
 @pytest.mark.security
 def test_g1_what_undoes_an_item_of_the_row_needs_no_approval_in_any_stage(make):
     """G1: a fixture's removal, the step that sets a state back and the removal of an artifact he approved pass as their `removal` or
-    note spells them, and nothing beside them does."""
+    note spells them, and nothing beside them does: his yes to one item's removal, as the card says, is no approval of the stage."""
     rig, back = make(), f"curl -X PUT https://{SI}/api/settings -d signup=1"
     call = rig.tools()
     for removal, _own, _beside in FIXTURES:
@@ -260,8 +260,13 @@ def test_g1_what_undoes_an_item_of_the_row_needs_no_approval_in_any_stage(make):
     left, note = f"ssh root@{SI} 'rm /srv/probe.txt'", {"what": "a probe file", "cleanup_kind": "artifact", "removal": "rm /srv/probe.txt"}
     assert not call("record_cleanup", **note).startswith("REFUSED: ")
     assert not rig.runs(call, left)
-    rig.approved(call, kind="destructive", cleanup="cl-2", next_step="rm /srv/probe.txt")
+    assert "serves that item's removal alone" in call("exec", command=left)
+    assert call("gate_request", kind="destructive", cleanup="cl-2", next_step="rm /srv/probe.txt").startswith("parked: ")
+    [g] = rig.gates()
+    assert ["any other" in a["effect"] for a in GA.answers(g)] == [False, False]
+    rig.operator("approve")
     rig.passes()
+    assert rig.runs(call, left) and not any(rig.runs(call, line) for line in (left.replace("probe", "a"), CHANGES[0], *(x[2] for x in FIXTURES)))
     after = _next_stage(rig)
     assert all(rig.runs(after, own) and not rig.runs(after, beside) for _removal, own, beside in FIXTURES)
     assert rig.runs(after, back) and not rig.runs(after, back.replace("=1", "=0")) and rig.runs(after, left)
