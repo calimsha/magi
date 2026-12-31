@@ -2,19 +2,22 @@ names: [terraform, tofu]
 syntax: words
 options:
   "-chdir": {kind: setting, value: joined}
-  "-destroy": null
+  "-destroy": &flag {kind: setting, value: joined, matches: {re: "(?:1|t|true)?", ignorecase: true}}
+  "--destroy": *flag
+  "-help": *flag
+  "--help": *flag
 classes:
   # what it does, it does where the providers of its configuration say
   - apart
   - {class: destroyer, when: {none: &shows ["--help", "-h", "-help"], first: {re: destroy}}}
-  - {class: destroyer, when: {given: ["-destroy"], none: *shows, first: {re: apply}}}
+  - {class: destroyer, when: {given: ["-destroy", "--destroy"], none: *shows, first: {re: apply}}}
 examples:
   - line: "terraform -chdir=infra destroy -auto-approve"
     contacts: []
     acts: {destroyer: [remote]}
-  - line: "tofu apply -destroy"
+  - line: "tofu apply -destroy; terraform apply --destroy -auto-approve"
     contacts: []
     acts: {destroyer: [remote]}
-  - line: "terraform plan -destroy; terraform state show destroy; terraform destroy -help; terraform output destroy"
+  - line: "terraform plan -destroy; terraform state show destroy; terraform destroy -help; terraform output destroy; terraform apply -destroy=false"
     contacts: []
     acts: {}

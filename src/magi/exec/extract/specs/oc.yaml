@@ -15,6 +15,14 @@ options: &options
   "--context": {kind: setting}
   # as `kubectl`'s
   "--dry-run": {kind: setting, value: joined, matches: {re: "(?:client|server|true)?"}}
+  "--help": &flag {kind: setting, value: joined, matches: {re: "(?:1|t|true)?", ignorecase: true}}
+  "--list": *flag
+  "--retries": {kind: setting}
+  "--disable-compression": null
+  "--insecure-skip-tls-verify": null
+  "--match-server-version": null
+  "--no-preserve": null
+  "--warnings-as-errors": null
   "--env": {kind: setting}
   "--filename": {kind: setting}
   "--image": {kind: setting}
@@ -33,6 +41,7 @@ options: &options
   "--request-timeout": {kind: setting}
   "--restart": {kind: setting}
   "--server": &server {kind: setting, host: {re: "\\A(.+)"}}
+  "--proxy-url": *server
   "--shell": {kind: setting}
   "--template": {kind: setting}
   "--timeout": {kind: setting}
@@ -50,29 +59,6 @@ options: &options
   "--v": {kind: setting}
   "-o": {kind: setting}
   "-s": *server
-  "--cascade": {kind: setting}
-  "--field-manager": {kind: setting}
-  "--field-selector": {kind: setting}
-  "--grace-period": {kind: setting}
-  "--retries": {kind: setting}
-  "--selector": {kind: setting}
-  "--all": null
-  "--all-namespaces": null
-  "--disable-compression": null
-  "--edit": null
-  "--force": null
-  "--ignore-not-found": null
-  "--insecure-skip-tls-verify": null
-  "--match-server-version": null
-  "--no-preserve": null
-  "--now": null
-  "--recursive": null
-  "--save-config": null
-  "--validate": null
-  "--wait": null
-  "--warnings-as-errors": null
-  "-A": null
-  "-R": null
 variants:
   # `oc login [URL]` (pkg/cli/login/login.go), with no scheme or port too
   - names: [login]
@@ -110,14 +96,13 @@ operands:
 # as `kubectl`'s
 classes:
   - apart
-  - {class: destroyer, when: {none: &shows ["--dry-run", "--help", "-h"], opens: {re: "delete (?:(?:\\S+,)?(?:all|crds?|customresourcedefinitions?|namespaces?|no|nodes?|ns|persistentvolume(?:claim)?s?|projects?|pvc?|statefulsets?|sts)(?:,\\S+)?|(?:\\S+ )*(?:crds?|customresourcedefinitions?|namespaces?|no|nodes?|ns|persistentvolume(?:claim)?s?|projects?|pvc?|statefulsets?|sts)/\\S+)"}}}
+  - {class: destroyer, when: {none: &shows ["--dry-run", "--help", "-h"], first: {re: delete}, valued: {"": {re: "(?:.*,)?(?:all|crds?|customresourcedefinitions?|namespaces?|no|nodes?|ns|persistentvolume(?:claim)?s?|projects?|pvc?|statefulsets?|sts)(?:[,/].*)?"}}}}
   - {class: destroyer, when: {given: ["--all"], none: *shows, first: {re: delete}}}
-  - {class: stopper, when: {none: *shows, opens: {re: "rollout restart"}}}
+  - {class: stopper, when: {none: *shows, first: {re: "rollout"}, valued: {"": {re: "restart"}}}}
   - {class: deleter, when: {none: *shows, first: {re: delete}}}
   - {class: changer, when: {none: ["--dry-run", "--help", "--list", "-h"], first: {re: "annotate|edit|expose|label|new-app|new-project|patch|replace|run|scale|set"}}}
-  - {class: changer, when: {none: *shows, first: {re: "adm|apply|policy"}, every: {re: "(?!(?:can-i|inspect|node-logs|release|scc-review|scc-subject-review|top|view-last-applied|who-can)$).*", dotall: true}}}
+  - {class: changer, when: {none: *shows, first: {re: "adm|apply|create|policy"}, every: {re: "(?!(?:can-i|inspect|node-logs|release|scc-review|scc-subject-review|token|top|view-last-applied|who-can)$).*", dotall: true}}}
   - {class: changer, when: {none: *shows, opens: {re: "create (?!token$)\\S+"}}}
-  - {class: changer, when: {given: ["--filename", "--kustomize", "-f", "-k"], none: *shows, first: {re: create}}}
   - {class: changer, when: {none: *shows, opens: {re: "cp .+ [^\\s:]+:.*"}}}
 examples:
   - line: "oc get pods -n ns"
@@ -127,10 +112,13 @@ examples:
   - line: "oc delete project shop; oc rollout restart deploy/web; oc label node n1 a=b; oc delete pod web-0 --dry-run=none"
     contacts: []
     acts: {destroyer: [remote], stopper: [remote], changer: [remote], deleter: [remote]}
-  - line: "oc delete pod nodes; oc cp ./x.sh web-0:/tmp/x.sh; oc cp web-0:/etc/hosts ./hosts; oc rollout status restart"
-    acts: {deleter: [remote], changer: [remote]}
   - line: "oc adm policy add-scc-to-user privileged -z app"
     acts: {changer: [remote]}
+  - line: "oc create secret generic token; oc cp ./x.sh web-0:/tmp/x.sh; oc cp web-0:/etc/hosts ./hosts"
+    acts: {changer: [remote]}
+  - line: "oc --proxy-url http://127.0.0.1:8080 rollout restart deploy/web"
+    contacts: ["127.0.0.1"]
+    acts: {stopper: [remote]}
   - line: "oc adm policy who-can get secrets; oc policy can-i --list; oc create token app; oc adm top nodes"
     acts: {}
   - line: "oc login api01:6443 --username evil.io -u evil.io -p evil.io --password evil.io"

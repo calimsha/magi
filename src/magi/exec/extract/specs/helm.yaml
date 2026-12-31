@@ -7,7 +7,7 @@ options:
   "--kube-ca-file": {kind: setting}
   "--kube-context": {kind: setting}
   "--kube-tls-server-name": {kind: setting}
-  "--kube-token": {kind: setting}
+  "--kube-token": {kind: credential}
   "--kubeconfig": {kind: setting}
   "--namespace": {kind: setting}
   "--qps": {kind: setting}
@@ -17,6 +17,7 @@ options:
   "-n": {kind: setting}
   # given alone it previews
   "--dry-run": {kind: setting, value: joined, matches: {re: "(?:client|server|true)?"}}
+  "--help": {kind: setting, value: joined, matches: {re: "(?:1|t|true)?", ignorecase: true}}
 classes:
   # what it does, it does in the cluster
   - apart
@@ -28,6 +29,10 @@ examples:
     acts: {destroyer: [remote]}
   - line: "helm --kube-apiserver https://api01:6443 delete web"
     contacts: [api01]
+    acts: {destroyer: [remote]}
+  - line: "helm --kube-token evil.io uninstall web --dry-run=false"
+    contacts: []
+    mentions: [evil.io]
     acts: {destroyer: [remote]}
   - line: "helm uninstall web --dry-run; helm status uninstall; helm list -A; helm plugin uninstall diff; helm uninstall --help"
     contacts: []

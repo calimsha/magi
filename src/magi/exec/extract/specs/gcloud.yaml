@@ -52,12 +52,14 @@ variants:
       "--encryption-key": {kind: setting}
       "--exclude": {kind: setting}
       "--gzip-in-flight": {kind: setting}
+      "--gzip-local": {kind: setting}
       "--if-generation-match": {kind: setting}
       "--if-metageneration-match": {kind: setting}
       "--predefined-acl": {kind: setting}
       "--storage-class": {kind: setting}
       "-j": {kind: setting}
       "-x": {kind: setting}
+      "-z": {kind: setting}
       "--manifest-path": {kind: setting}
       "--retain-until": {kind: setting}
       "--retention-mode": {kind: setting}
@@ -71,6 +73,7 @@ variants:
       "--do-not-decompress": null
       "--dry-run": null
       "--gzip-in-flight-all": null
+      "--gzip-local-all": null
       "--ignore-symlinks": null
       "--include-managed-folders": null
       "--no-clobber": null
@@ -90,6 +93,7 @@ variants:
       "-P": null
       "-R": null
       "-U": null
+      "-Z": null
       "-a": null
       "-c": null
       "-n": null
@@ -110,8 +114,9 @@ variants:
       - {class: deleter, when: {none: ["--dry-run"], every: {re: "(?!(?:batch-operations|buckets|cat|cp|diagnose|du|folders|hash|hmac|insights|intelligence-configs|intelligence-findings|ls|managed-folders|mv|objects|operations|restore|rsync|service-agent|sign-url)$).*", dotall: true}}}
       - {class: destroyer, when: {given: ["-r", "-R", "--recursive"], none: ["--dry-run"], valued: {"": {re: rm}}}}
       - {class: destroyer, when: {opens: {re: "storage buckets delete"}}}
-      # to a bucket
-      - {class: changer, when: {none: ["--dry-run", "--help", "-h"], opens: {re: "storage (?:cp|mv|rsync) .+ (?:gs|s3)://.*"}}}
+      # to a bucket, which stands last: behind a word that is none, or with buckets alone
+      - {class: changer, when: {none: &previews ["--dry-run", "--help", "-h"], opens: {re: "storage (?:cp|mv|rsync) (?:.+ )?(?!(?:gs|s3)://)\\S+ (?:gs|s3)://.*"}}}
+      - {class: changer, when: {none: *previews, opens: {re: "storage (?:cp|mv|rsync) .+ (?:gs|s3)://.*"}, every: {re: "storage|cp|mv|rsync|(?:gs|s3)://.*", dotall: true}}}
 # by its command: its groups, then the first verb, then the names it is given
 classes:
   # of `compute`, what holds data or runs
@@ -184,7 +189,11 @@ examples:
     contacts: [googleapis.com]
     files: {}
     acts: {changer: [target]}
-  - line: "gcloud storage cp -r gs://b/site ./site; gcloud storage rsync --dry-run ./site gs://b; gcloud storage cp --help"
+  - line: "gcloud storage cp -z html gs://a/x ./y gs://b/"
+    acts: {changer: [target]}
+  - line: "gcloud storage mv gs://a/x gs://b/x"
+    acts: {changer: [target]}
+  - line: "gcloud storage cp -r gs://b/a gs://b/c ./site; gcloud storage rsync --dry-run ./site gs://b; gcloud storage cp --help"
     contacts: [googleapis.com]
     acts: {}
   - line: "gcloud version"

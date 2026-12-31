@@ -27,17 +27,8 @@ options:
   "-p": {kind: setting}
   "-t": {kind: setting}
   "-z": {kind: setting}
-  "-4": null
-  "-6": null
-  "-E": null
-  "-K": null
-  "-Y": null
-  "-Z": null
-  "-a": null
-  "-c": null
-  "-v": null
 classes:
-  - {class: stopper, when: {opens: {re: "(?:chassis )?power (?:cycle|off|reset|soft)"}}}
+  - {class: stopper, when: {first: {re: "chassis|power"}, valued: {"": {re: "cycle|off|reset|soft"}}}}
 examples:
   - line: "ipmitool -I lanplus -H bmc01 -U evil.io -P evil.io -k evil.io -y evil.io chassis power cycle"
     contacts: [bmc01]

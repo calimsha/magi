@@ -1,8 +1,8 @@
 names: [vssadmin]
 # `/shadow=` names one copy; without it the copies of a volume, or all, go
 classes:
-  - {class: destroyer, when: {opens: &deletes {re: "delete shadows", ignorecase: true}, every: {re: "(?!/(?:\\?$|shadow=)).*", ignorecase: true, dotall: true}}}
-  - {class: deleter, when: {opens: *deletes, every: {re: "(?!/\\?$).*", dotall: true}}}
+  - {class: destroyer, when: {first: &deletes {re: delete, ignorecase: true}, valued: &shadows {"": {re: shadows, ignorecase: true}}, every: {re: "(?!/(?:\\?$|shadow=)).*", ignorecase: true, dotall: true}}}
+  - {class: deleter, when: {first: *deletes, valued: *shadows, every: {re: "(?!/\\?$).*", dotall: true}}}
 examples:
   - line: "nxc smb 10.0.0.5 -u a -p b -x 'vssadmin Delete Shadows /All /Quiet'"
     contacts: ["10.0.0.5"]

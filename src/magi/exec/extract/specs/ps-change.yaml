@@ -12,11 +12,23 @@ options:
   "-server": {kind: host, forms: [bare]}
   "-domaincontroller": {kind: host, forms: [bare]}
   "-password": {kind: credential}
-  "-identity": {kind: setting, part: subject}
-  "-member": {kind: setting, part: subject}
-  "-members": {kind: setting, part: subject}
+  "-identity": &account {kind: setting, part: subject}
+  # PowerShell takes a parameter by as much of its name as tells it from the cmdlet's others
+  "-id": *account
+  "-ide": *account
+  "-iden": *account
+  "-ident": *account
+  "-identi": *account
+  "-identit": *account
+  "-name": *account
+  "-targetidentity": *account
+  "-member": &accounts {kind: setting, part: subject, repeat: true, matches: {re: "(.*?),?", dotall: true}}
+  "-members": *accounts
   # `Set-ExecutionPolicy -Scope Process` lasts as long as the session
   "-scope": {kind: setting, matches: {re: process, ignorecase: true}}
+# an account, or a group and who goes into it, but where the first word is a path
+operands:
+  - {kind: text, part: subject, repeat: true, matches: {re: "(?![A-Za-z]+:|[./~]|.*/)(.*?),?", dotall: true}}
 classes:
   - {class: changer, when: {none: ["-scope", "-whatif", "-whati", "-what", "-wha", "-wh", "-wi", "-whatif:$true", "-wi:$true"]}}
 examples:
@@ -34,5 +46,11 @@ examples:
     mentions: [evil.io]
     acts: {changer: [target]}
     subjects: [bob, ops, eve]
+  - line: "nxc winrm 10.0.0.5 -u a -p b -X \"Set-ADUser krbtgt -Replace x; Add-ADGroupMember 'Domain Admins' eve; Add-ADGroupMember -Id ops -Members bob, 'CORP\\ann'\""
+    contacts: ["10.0.0.5"]
+    acts: {changer: [target]}
+    subjects: [krbtgt, x, "Domain Admins", eve, ops, bob, "CORP\\ann"]
+  - line: "Set-LocalUser -Name adm -Description y; Add-DomainObjectAcl -TargetIdentity svc -Rights All; Set-Content C:/x.txt bob"
+    subjects: [adm, y, svc, All]
   - line: "New-GPO -Name x -ComputerName ws01; Add-DomainObjectAcl -CN ws02"
     contacts: [ws01, ws02]

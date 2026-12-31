@@ -1,5 +1,6 @@
 """The tool rows (`exec/extract/specs`): what the tables computed from them may not gain or lose, and each row's examples,
 read through today's readers (`facts`)."""
+import re
 import shlex
 from typing import cast, get_args
 
@@ -211,6 +212,21 @@ def test_every_act_a_row_tells_stands_in_an_example_that_tells_it():
             for line in [walk(e.line)] for a in acts(line, lambda line=line: found(line, Reader.EXEC, None, set()).contacts)}
     assert [(r.names[0], kind) for r in specs.rows() for n, kind in enumerate(KINDS)
             if any(g.under(kind) for g in (r, *r.variants)) and not any(map(r.has, KINDS[:n])) and (id(r), kind) not in told] == []
+
+
+# of these the words that open the line say which of many commands it is, and one behind an option that no row lists may be its value
+BY_THEIR_ORDER = frozenset({"aws", "az", "gcloud", "mysqladmin"})
+
+
+def test_an_option_that_no_row_lists_hides_no_stop_and_no_destruction_behind_it():
+    """Nor does one make it another kind of act, or an act of the pod's own."""
+    for r in specs.rows():
+        option = "--zz=1" if r.by == "flags" else "--zz"
+        command = re.compile(rf"(?<![\w/.-])({'|'.join(map(re.escape, r.names))})(?=\s)", re.IGNORECASE)
+        for e in r.examples if not r.language and not BY_THEIR_ORDER.intersection(r.names) else ():
+            told = {a for a in cast(set[tuple[str, str]], facts(e.line)["acts"]) if a[0] in ("destroyer", "stopper")}
+            line = command.sub(rf"\1 {option}", e.line)
+            assert told <= cast(set[tuple[str, str]], facts(line)["acts"]), line
 
 
 def test_every_option_that_lowers_its_value_stands_in_an_example_that_mentions_it():

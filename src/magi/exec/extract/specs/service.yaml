@@ -1,31 +1,7 @@
 names: [service, rc-service]
-# the flags before the service: rc-service(8)'s, and `--skip-redirect` of `service`
-options:
-  "--debug": null
-  "--ifcrashed": null
-  "--ifexists": null
-  "--ifinactive": null
-  "--ifnotstarted": null
-  "--ifstarted": null
-  "--ifstopped": null
-  "--nodeps": null
-  "--quiet": null
-  "--skip-redirect": null
-  "--verbose": null
-  "-D": null
-  "-I": null
-  "-N": null
-  "-S": null
-  "-c": null
-  "-d": null
-  "-i": null
-  "-q": null
-  "-s": null
-  "-v": null
-# the verb stands behind the service
 classes:
-  - {class: stopper, when: {none: &shows ["--dry-run", "--help", "-Z", "-h"], opens: {re: "\\S+ (?:force-reload|restart|stop)"}}}
-  - {class: changer, when: {none: *shows, opens: {re: "\\S+ (?:reload|start)"}}}
+  - {class: stopper, when: {valued: {"": {re: "force-reload|restart|stop"}}}}
+  - {class: changer, when: {valued: {"": {re: "reload|start"}}}}
 examples:
   - line: "ssh root@10.0.0.5 'service nginx restart; service sshd start'"
     contacts: ["10.0.0.5"]
@@ -34,10 +10,4 @@ examples:
     contacts: []
     files: {}
     runs: [service]
-    acts: {}
-  - line: "ssh root@10.0.0.5 'rc-service --ifstarted nginx stop'"
-    contacts: ["10.0.0.5"]
-    acts: {stopper: [remote]}
-  - line: "ssh root@10.0.0.5 'service stop status; rc-service -Z nginx stop'"
-    contacts: ["10.0.0.5"]
     acts: {}

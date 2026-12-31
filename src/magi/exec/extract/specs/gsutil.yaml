@@ -46,7 +46,9 @@ variants:
     classes:
       - bulk
       - {class: deleter, when: {given: ["-d"], none: ["-n"]}}
-      - {class: changer, when: {none: ["-n"], opens: &into {re: "(?:cp|mv|rsync) .+ (?:gs|s3)://.*"}}}
+      # to a bucket, which stands last: behind a word that is none, or with buckets alone
+      - {class: changer, when: {none: ["-n"], opens: &into {re: "(?:cp|mv|rsync) (?:.+ )?(?!(?:gs|s3)://)\\S+ (?:gs|s3)://.*"}}}
+      - {class: changer, when: {none: ["-n"], opens: &copies {re: "(?:cp|mv|rsync) .+ (?:gs|s3)://.*"}, every: &buckets {re: "cp|mv|rsync|(?:gs|s3)://.*", dotall: true}}}
   - names: [cp, mv]
     options:
       "-L": {kind: setting}
@@ -69,9 +71,9 @@ variants:
       "-p": null
       "-r": null
       "-v": null
-    # to a bucket
     classes:
       - {class: changer, when: {opens: *into}}
+      - {class: changer, when: {opens: *copies, every: *buckets}}
 classes:
   - {class: destroyer, when: {first: {re: rb}}}
 examples:
@@ -86,7 +88,9 @@ examples:
     contacts: [storage.googleapis.com]
     files: {}
     acts: {changer: [target]}
-  - line: "gsutil -m cp -r gs://b/site ./site; gsutil rsync -n ./site gs://b"
+  - line: "gsutil mv gs://a/x gs://b/x"
+    acts: {changer: [target]}
+  - line: "gsutil -m cp -r gs://b/a gs://b/c ./site; gsutil rsync -n ./site gs://b"
     contacts: [storage.googleapis.com]
     acts: {}
   - line: "gsutil -m rm -r gs://b"

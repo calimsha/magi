@@ -11,8 +11,12 @@ options:
   "--host": *daemon
   "-f": {kind: setting}
   "-p": {kind: setting}
+  "--dry-run": &flag {kind: setting, value: joined, matches: {re: "(?:1|t|true)?", ignorecase: true}}
+  "--help": *flag
+  "--volumes": *flag
 # as `docker compose`'s
 classes:
+  - apart
   - {class: stopper, when: {none: &shows ["--dry-run", "--help"], first: {re: "down|kill|pause|restart|stop"}}}
   - {class: destroyer, when: {given: ["--volumes", "-v"], none: *shows, first: {re: down}}}
 examples:
@@ -21,7 +25,10 @@ examples:
     acts: {destroyer: [remote], stopper: [remote]}
   - line: "docker-compose -H tcp://box:2375 restart web"
     contacts: [box]
-    acts: {stopper: [target]}
+    acts: {stopper: [remote]}
+  - line: "docker-compose --dry-run=false down -v; docker-compose --dry-run stop"
+    contacts: []
+    acts: {destroyer: [remote]}
   - line: "ssh root@10.0.0.5 'docker-compose -f stop ps; docker-compose logs restart'"
     contacts: ["10.0.0.5"]
     acts: {}

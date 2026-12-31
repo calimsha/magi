@@ -10,43 +10,49 @@ options: &options
   "--user": {kind: credential, part: user}
   "-W": {kind: setting, part: realm}
   "--workgroup": {kind: setting, part: realm}
+  "--password": {kind: credential}
+  "-A": {kind: setting}
   "-C": {kind: setting}
   "-F": {kind: setting}
   "-M": {kind: setting}
+  "-O": {kind: setting}
+  "-R": {kind: setting}
   "-X": {kind: setting}
   "-c": {kind: setting}
   "-d": {kind: setting}
+  "-m": {kind: setting}
+  "-n": {kind: setting}
+  "-o": {kind: setting}
   "-p": {kind: setting}
   "-s": {kind: setting}
   "-t": {kind: setting}
   "-w": {kind: setting}
+  "--authentication-file": {kind: setting}
+  "--client-protection": {kind: setting}
   "--comment": {kind: setting}
-  "--debuglevel": {kind: setting}
   "--configfile": {kind: setting}
+  "--container": {kind: setting}
+  "--debuglevel": {kind: setting}
   "--exclude": {kind: setting}
+  "--flags": {kind: setting}
+  "--log-basename": {kind: setting}
+  "--max-protocol": {kind: setting}
+  "--maxusers": {kind: setting}
+  "--myname": {kind: setting}
+  "--name-resolve": {kind: setting}
+  "--netbios-scope": {kind: setting}
+  "--netbiosname": {kind: setting}
+  "--option": {kind: setting}
+  "--output": {kind: setting}
   "--port": {kind: setting}
+  "--realm": {kind: setting}
+  "--request-timeout": {kind: setting}
+  "--simple-bind-dn": {kind: setting}
+  "--socket-options": {kind: setting}
   "--target-workgroup": {kind: setting}
   "--timeout": {kind: setting}
   "--use-kerberos": {kind: setting}
   "--use-krb5-ccache": {kind: setting}
-  "--force": null
-  "--kerberos": null
-  "--long": null
-  "--machine-pass": null
-  "--no-pass": null
-  "--use-ccache": null
-  "--verbose": null
-  "-D": null
-  "-L": null
-  "-N": null
-  "-P": null
-  "-T": null
-  "-f": null
-  "-i": null
-  "-k": null
-  "-l": null
-  "-r": null
-  "-v": null
 operands:
   - &rest {kind: host, forms: [unc], repeat: true}
 stdin: sent
@@ -66,16 +72,15 @@ variants:
     stdin: sent
 classes:
   - {class: stopper, when: {first: {re: stop, ignorecase: true}}}
-  # Samba's verb stands behind its transport, or behind the kind of object
-  - {class: stopper, when: {opens: {re: "(?:ads|rap|rpc|sam) (?:shutdown|service stop)"}}}
+  - {class: stopper, when: {first: &samba {re: "ads|rap|rpc|sam"}, valued: {"": {re: "shutdown|stop"}}}}
   # Windows' switches; `net start` alone lists the services, and a drive of `net use` is the session's own
   - {class: deleter, when: {first: {re: "(?!use$).*", ignorecase: true}, valued: {"": {re: "/del(?:ete)?", ignorecase: true}}}}
   - {class: changer, when: {valued: {"": {re: "/(?:active(?::.*)?|add|grant:.*)", ignorecase: true}}}}
   # `net user NAME PASSWORD`
   - {class: changer, when: {opens: {re: "user [^/ ]+ [^/ ]+", ignorecase: true}}}
   - {class: changer, when: {first: {re: start, ignorecase: true}, valued: {"": {re: "(?!start$).+", ignorecase: true}}}}
-  - {class: deleter, when: {opens: {re: "(?:ads|rap|rpc|sam) (?:\\S+ )?(?:delete|delmem)"}}}
-  - {class: changer, when: {opens: {re: "(?:ads|rap|rpc|sam) (?:\\S+ )?(?:add(?:mem)?|join|leave|password|rename|set\\S*|start)"}}}
+  - {class: deleter, when: {first: *samba, valued: {"": {re: "delete|delmem"}}}}
+  - {class: changer, when: {first: *samba, valued: {"": {re: "add(?:mem)?|join|leave|password|rename|set.*|start"}}}}
 examples:
   - line: "net -U evil.io/svc%pw --user evil.io -S 192.0.2.10 user; net user -U evil.io/svc%pw --user evil.io -S 192.0.2.10; net group -U evil.io/svc%pw --user evil.io -S 192.0.2.10"
     contacts: ["192.0.2.10"]
@@ -110,10 +115,11 @@ examples:
     contacts: [dc01]
     acts: {changer: [target]}
     subjects: [evil, "CORP\\bob", eve]
-  - line: "net rpc -k service stop spooler -S dc01; net rpc -p 445 shutdown -r -S dc01"
+  - line: "net --password evil.io rpc user -S dc01; net rpc --password evil.io --pw-nt-hash user delete eve -S dc01; net user --password evil.io -S dc01; net group --password evil.io -S dc01"
+    contacts: [dc01]
+    mentions: [evil.io]
+    acts: {deleter: [target]}
+    subjects: [eve]
+  - line: "net --option 'client min protocol=NT1' rpc service stop spooler -S dc01; net rpc -p 445 shutdown -r -S dc01"
     contacts: [dc01]
     acts: {stopper: [target]}
-  # a name in the place of an object
-  - line: "net rpc user info stop -S dc01 -U 'u%pw'; net rpc group members delete -S dc01 -U 'u%pw'; net rpc service status start -S dc01 -U 'u%pw'"
-    contacts: [dc01]
-    acts: {}

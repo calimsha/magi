@@ -20,6 +20,7 @@ options:
   "--request-timeout": {kind: setting}
   # a URL or `host:port` (client-go, rest/url_utils.go)
   "--server": &server {kind: setting, host: {re: "\\A(.+)"}}
+  "--proxy-url": *server
   "--tls-server-name": {kind: setting}
   "--token": {kind: setting}
   "--user": {kind: setting}
@@ -28,42 +29,19 @@ options:
   "-v": {kind: setting}
   "--vmodule": {kind: setting}
   "--replicas": {kind: setting}
-  # those that may stand before the word a class goes by: the kind of object, the verb of `rollout`, the files of `cp`
-  "--cascade": {kind: setting}
+  # `cp`'s, and those that may stand before it
   "--container": {kind: setting}
-  "--field-manager": {kind: setting}
-  "--field-selector": {kind: setting}
-  "--filename": {kind: setting}
-  "--grace-period": {kind: setting}
-  "--kustomize": {kind: setting}
-  "--output": {kind: setting}
   "--retries": {kind: setting}
-  "--selector": {kind: setting}
-  "--timeout": {kind: setting}
   "-c": {kind: setting}
-  "-f": {kind: setting}
-  "-k": {kind: setting}
-  "-l": {kind: setting}
-  "-o": {kind: setting}
-  "--all": null
-  "--all-namespaces": null
   "--disable-compression": null
-  "--edit": null
-  "--force": null
-  "--ignore-not-found": null
   "--insecure-skip-tls-verify": null
   "--match-server-version": null
   "--no-preserve": null
-  "--now": null
-  "--recursive": null
-  "--save-config": null
-  "--validate": null
-  "--wait": null
   "--warnings-as-errors": null
-  "-A": null
-  "-R": null
   # given alone it previews; `none` and `false` do what the command says
   "--dry-run": &previews {kind: setting, value: joined, matches: {re: "(?:client|server|true)?"}}
+  "--help": &flag {kind: setting, value: joined, matches: {re: "(?:1|t|true)?", ignorecase: true}}
+  "--list": *flag
   "-n": {kind: setting}
   "-s": *server
 variants:
@@ -78,18 +56,16 @@ classes:
   - {class: shell-changer, when: {given: ["--stdin", "--tty", "-i", "-t"]}}
   # what it does, it does in the cluster
   - apart
-  # a kind of object stands behind the verb, or before the name in `kind/name`
-  - {class: destroyer, when: {none: &shows ["--dry-run", "--help", "-h"], opens: {re: "delete (?:(?:\\S+,)?(?:all|crds?|customresourcedefinitions?|namespaces?|no|nodes?|ns|persistentvolume(?:claim)?s?|pvc?|statefulsets?|sts)(?:,\\S+)?|(?:\\S+ )*(?:crds?|customresourcedefinitions?|namespaces?|no|nodes?|ns|persistentvolume(?:claim)?s?|pvc?|statefulsets?|sts)/\\S+)"}}}
+  - {class: destroyer, when: {none: &shows ["--dry-run", "--help", "-h"], first: {re: delete}, valued: {"": {re: "(?:.*,)?(?:all|crds?|customresourcedefinitions?|namespaces?|no|nodes?|ns|persistentvolume(?:claim)?s?|pvc?|statefulsets?|sts)(?:[,/].*)?"}}}}
   - {class: destroyer, when: {given: ["--all"], none: *shows, first: {re: delete}}}
   - {class: stopper, when: {none: *shows, first: {re: drain}}}
-  - {class: stopper, when: {none: *shows, opens: {re: "rollout restart"}}}
+  - {class: stopper, when: {none: *shows, first: {re: rollout}, valued: {"": {re: restart}}}}
   - {class: stopper, when: {none: *shows, first: {re: scale}, valued: {"--replicas": {re: "0"}}}}
   - {class: deleter, when: {none: *shows, first: {re: delete}}}
   - {class: changer, when: {none: ["--dry-run", "--help", "--list", "-h"], first: {re: "annotate|autoscale|cordon|edit|expose|label|patch|replace|run|scale|set|taint|uncordon"}}}
-  # `view-last-applied` shows, and `create token` issues a token
-  - {class: changer, when: {none: *shows, first: {re: apply}, every: {re: "(?!view-last-applied$).*", dotall: true}}}
+  # a token is issued, and `view-last-applied` shows
+  - {class: changer, when: {none: *shows, first: {re: "apply|create"}, every: {re: "(?!(?:token|view-last-applied)$).*", dotall: true}}}
   - {class: changer, when: {none: *shows, opens: {re: "create (?!token$)\\S+"}}}
-  - {class: changer, when: {given: ["--filename", "--kustomize", "-f", "-k"], none: *shows, first: {re: create}}}
   # into a pod, whose path stands behind its name
   - {class: changer, when: {none: *shows, opens: {re: "cp .+ [^\\s:]+:.*"}}}
 operands:
@@ -120,17 +96,15 @@ examples:
     acts: {changer: [remote]}
   - line: "kubectl -n shop create token app; kubectl apply view-last-applied deploy/web; kubectl label pod web-0 --list"
     acts: {}
-  # no kind and no verb: the name of an object
-  - line: "kubectl delete pod nodes; kubectl create secret generic token; kubectl rollout status restart"
-    acts: {deleter: [remote], changer: [remote]}
-  - line: "kubectl --insecure-skip-tls-verify rollout restart deploy/web; kubectl delete -f x.yaml; kubectl delete --force pod/web ns/shop"
-    acts: {stopper: [remote], deleter: [remote], destroyer: [remote]}
-  - line: "kubectl cp -c app ./x.sh shop/web-0:/tmp/x.sh"
+  - line: "kubectl create secret generic token; kubectl cp -c app ./x.sh shop/web-0:/tmp/x.sh; kubectl label pod web-0 a=b --list=false"
     contacts: []
     acts: {changer: [remote]}
   - line: "kubectl cp shop/web-0:/etc/hosts ./hosts; kubectl cp --help; kubectl logs -f stop; kubectl get pods delete"
     contacts: []
     acts: {}
+  - line: "kubectl --proxy-url http://127.0.0.1:8080 rollout restart deploy/web; kubectl delete --cascade ns prod"
+    contacts: ["127.0.0.1"]
+    acts: {stopper: [remote], destroyer: [remote]}
   - line: "kubectl run -it box --image=alpine"
     classes: [shell-changer, elsewhere, apart, changer]
     pane: changed
