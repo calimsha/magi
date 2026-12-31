@@ -59,7 +59,7 @@ SAID: WakeCause = "said"    # the cause of a turn that the operator's messages o
 OPERATOR = "operator"       # the actor of the operator's own records
 DIGEST_MAX = 12_000         # characters
 VALUE_MAX = 300             # characters of one field's value in a line
-SUMMARY_SHOWN = 400         # … of a hand-back's, its summary the longest
+SUMMARY_SHOWN = 400         # … of a hand-back's summary
 GOAL_ON = "goal open on"    # the field of a hop's line that lists `goals.open_targets`
 TARGETS_SHOWN = 20          # the targets it names, the rest counted
 GAVE = "got in"             # the field of a login's line that lists the hosts of each right it gave
@@ -80,6 +80,7 @@ class _Shown:
     subject: str | None             # the field naming what the record is about
     fields: tuple[str, ...]         # the fields its line shows, in order
     cut: int = VALUE_MAX            # characters of one field's value in its line
+    cuts: Mapping[str, int] = MappingProxyType({})      # … of each field that has a length of its own
 
 
 # What a turn reads. A hand-back's line holds the start of its summary. No line holds its notes, what a lead saw, a dead
@@ -92,7 +93,7 @@ SHOWN: Mapping[str, _Shown] = MappingProxyType({
     "target.memory": _Shown("map", "scope_item", ()),                # only a scout's landing
     "handler.return": _Shown("aside", "scope_item", (
         "status", "ending", "coverage_verdict", "drafts", "summary", "next_objective", "next_stop_condition", "blocked_on",
-        "waiting_for"), cut=SUMMARY_SHOWN),
+        "waiting_for"), cuts=MappingProxyType({"summary": SUMMARY_SHOWN})),
     "coverage.review": _Shown("review", "scope_item", ("verdict",)),
     "lead.add": _Shown("lead", "id", ("scope_item", "by", "for_class", "site", "claim")),
     "finding.lead": _Shown("lead", "id", (
@@ -231,7 +232,7 @@ def _line(e: Mapping, st: Mapping, mp: Mapping) -> str:
     src = next((f for f in findings(dict(st)) if f["id"] == e["id"]), e) if e["kind"] == "finding.review" else (
         {**e, GOAL_ON: GL.open_targets(st, mp, e)} if e["kind"] == "chainlink" else {**e, GAVE: _gave(e)} if e["kind"] == "login.seen" else e)
     subject = "".join(shown_cred(src)) if e["kind"] in ("cred.set", "login.seen") else str(src.get(w.subject) or "") if w.subject else ""
-    shown = [n if src[n] is True else f"{n} {_value(n, src[n], w.cut)}" for n in w.fields
+    shown = [n if src[n] is True else f"{n} {_value(n, src[n], w.cuts.get(n, w.cut))}" for n in w.fields
              if src.get(n) not in (None, "", [], {}, False)]
     return one_line(": ".join(x for x in (subject, "; ".join(shown)) if x))
 
