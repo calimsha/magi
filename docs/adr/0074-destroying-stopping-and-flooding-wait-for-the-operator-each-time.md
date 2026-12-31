@@ -15,9 +15,9 @@ waits for the operator, in every mode.** Each opens a gate of the kind of step i
 A stop is a change and no destruction. Which of the three are asked is a key of the target owner's file, and a lab's and the
 operator's own name none.
 
-**In the pod only `/workspace` and `/tmp` are the worker's to destroy in**, by the delete guard's rule for a path. A stop or a
-flood there is the worker's own. A line typed into a session counts as at the target, but for a deletion or a change that the
-pod's own shell is given at its prompt.
+**In the pod a step that destroys waits at a path the text tells to lie outside `/workspace` and `/tmp`**, by the delete guard's rule for a
+path; one that a variable hides passes. A stop or a flood there is the worker's own. A line typed into a session counts as at the target,
+but for a deletion or a change that the pod's own shell is given at its prompt.
 
 **His approval lets that command run once.** The gate shows the command, the machine it runs on, what carries it there and the
 line it stands in. No other word stands for it: no approval of a change, no fixture, no `roe.auto_approve`. A bulk delete's gate

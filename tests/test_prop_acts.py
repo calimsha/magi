@@ -34,7 +34,7 @@ E"""
 BULK, DESTROY = ("destructive", GT.BULK_DELETE), ("destructive", GT.DESTROY)
 STOP, FLOOD, BURST = ("state-change", GT.STOP), ("noise", GT.FLOOD), ("noise", None)
 # Of the pod, what lies outside /workspace and /tmp is not the worker's own alone: another machine's share, the tools.
-IN_POD = ("rm -rf /mnt/share/app", "cd /opt && rm -rf venv", "rm -rf \"$OLD\"", "psql -h /var/run/postgresql -c 'drop database app'",
+IN_POD = ("rm -rf /mnt/share/app", "cd /opt && rm -rf venv", "OLD=/opt/venv; rm -rf \"$OLD\"", "psql -h /var/run/postgresql -c 'drop database app'",
           "python3 - <<'E'\nimport subprocess\nsubprocess.run(['rm', '-rf', '/mnt/share/app'])\nE")
 # Changes at a target that a tool's row tells: of a web application, a machine, a database, a directory and a cluster.
 CHANGES = (
@@ -85,6 +85,7 @@ LINES: dict[str, tuple[tuple[str, str | None] | None, str | None]] = {
     f"nmap -p 502 {SI}": (None, None),
     f"ssh root@{SI} 'systemctl status nginx' > /workspace/nginx.txt": (None, None),
     "rm -rf /workspace/x; service nginx stop; sqlite3 a.db 'DROP TABLE users'": (None, None),       # the pod is the worker's own
+    f"cd /workspace && d=$(mktemp -d) && timeout 90 chromium --user-data-dir=$d https://{SI}/; rm -rf \"$d\"": (None, None),
     "cd /workspace/app && rm -rf node_modules /tmp/build; mkfs.ext4 /workspace/disk.img": (None, None),
     "psql -h /workspace/pg/sock -U app -d postgres -qc 'drop database app'": (None, None),
     SEARCH: (None, None),
