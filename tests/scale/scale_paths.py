@@ -356,7 +356,7 @@ def coordinator_tick(env):
 
 
 def coordinator_tick_whole(env):
-    """The steady tick with its passes over the whole ledger, as every `loop.RECONCILE_S` and before a run ends."""
+    """The steady tick with its passes over the whole ledger, the checklist scan in no slices, as before a run ends."""
     _c, tick = _ticking(env, reconcile=0)
     return Path_(lambda _i: tick())
 

@@ -14,6 +14,7 @@ These run inside the write transaction, while the writes of every other session 
 | R3 | Every finding, to find those on the same host and the next free id; for a host that no scope entry is written as, the scope entries too | `state/fold/findings.py` (`on_host`, `_next_finding_id`), `state/tracks.py` (`code_of`) | each `finding.add` | findings, scope entries |
 | R4 | Every object and membership of the domain is indexed again, validated and written | `state/fold/directory.py`, `state/db.py` (`_write_section`) | each `directory.upsert` | the domain's objects and memberships |
 | R14 | The coverage list is searched once per item of the event | `state/fold/coverage.py` (`_seed`), `state/fold/scope.py` (`_decompose`) | the seeding, each decomposition | items × rows |
+| R29 | Every step of every row, to number those a new audit surface opens with; the number of any other step is kept | `state/fold/coverage.py` (`_tracks`), `state/facets.py` (`highest`) | each `coverage.tracks` | rows, steps |
 
 M9 and R14 share a cause: a fold works on a plain copy of each section it touches, which has none of the indexes the lent snapshot keeps.
 

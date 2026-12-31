@@ -2,8 +2,11 @@
 step runs when a part or an input of it moved or its time came, and is owed what it did not act on. The planner's
 thread follows the log by its own position."""
 import asyncio
+import random
+import time
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 from typing import Any, cast
 
 import pytest
@@ -341,6 +344,156 @@ def test_the_pass_over_the_whole_ledger_says_which_steps_the_scans_of_the_change
     c.reconcile()
     assert steps("ref:c2") and [x for x in said if "the checklist scan" in x and SI in x]
     c.close()
+
+
+WEB = tuple(f"10.0.0.{n}" for n in range(1, 41))
+
+
+class _Sliced:
+    """A coordinator over the web hosts `WEB`, its clock moved by hand. `read`: what each checklist scan since `tick` was asked
+    of, the rows or None for all."""
+
+    def __init__(self, tmp_path, monkeypatch) -> None:
+        self.d = amend_engagement(lab(tmp_path, hosts=WEB), checklists=["web-recon"])
+        self.st = seed(EventStore(self.d), *WEB)
+        self.at, self.read, self.said, self.monkeypatch = 1000.0, list[set[str] | None](), list[str](), monkeypatch
+        monkeypatch.setattr(LP, "time", SimpleNamespace(monotonic=lambda: self.at, time=time.time))
+        real = CHK.wanted
+
+        def wanted(st, mp, held_to, rows=None, *a):
+            self.read.append(None if rows is None else set(rows))
+            return real(st, mp, held_to, rows, *a)
+        monkeypatch.setattr(CHK, "wanted", wanted)
+        self.start()
+
+    def start(self) -> None:
+        self.c = shadow_coordinator(self.d, FakePlanner())
+        self.monkeypatch.setattr(self.c.telemetry, "log_once", self.said.append)
+        self.monkeypatch.setattr(self.c, "log", self.said.append)
+
+    def tick(self, after: float = 2.0) -> list[set[str] | None]:
+        """The placement and the checklist steps of a tick `after` seconds from the last; what its scans read."""
+        self.at += after
+        self.read.clear()
+        self.c.steps.begin()
+        self.c.scan_checklists()
+        self.c.place_tick()
+        self.c.scan_checklists()
+        return [*self.read]
+
+    def begins(self) -> None:
+        """Ticks until a whole pass in slices begins."""
+        while self.c._whole is None or self.c._whole.sliced is None:
+            assert self.tick(20.0) == []
+
+    def opens_web(self, *hosts: str, missed: bool = False) -> None:
+        """A web port on each of `hosts`; `missed`: the scan of the changes passes over them."""
+        self.st.apply_many([{"kind": "map.upsert_host", "host": h, "ports": ["80/tcp:http"]} for h in hosts], actor="coordinator")
+        if missed:
+            with self.monkeypatch.context() as m:
+                m.setattr(CHK, "dirty_rows", lambda *_a: set())
+                self.c.steps.begin()
+                self.c.scan_checklists()
+                self.c.place_map()
+                self.c.scan_checklists()
+
+    def stepped(self) -> set[str]:
+        return {r["scope_item"] for r in self.st.state["coverage"] if any(f["subject"]["per"] == "port" for f in FC.of(r))}
+
+    def named(self) -> list[str]:
+        """The rows the lines on what the scans of the changes missed name, in order."""
+        return [h for x in self.said if "the checklist scan over the whole ledger made" in x
+                for h in dict.fromkeys(w.rstrip(",") for w in x.split() if w.startswith("10."))]
+
+
+@pytest.fixture
+def sliced(tmp_path, monkeypatch):
+    t = _Sliced(tmp_path, monkeypatch)
+    yield t
+    t.c.close()
+
+
+def test_a_step_the_scans_of_the_changes_missed_comes_from_the_slices_of_the_next_whole_pass_and_is_named_once(sliced):
+    """The first pass reads every row itself. The next begins in time for its last row, reads none in its own tick, and the
+    rows of the ticks after it each once. A row that changes meanwhile is read by the scan of the changes."""
+    t = sliced
+    assert None in t.tick()
+    while t.tick(0.0):
+        pass
+    late, missed = WEB[-1], WEB[:-1]
+    t.opens_web(*missed, missed=True)
+    t.begins()
+    assert t.stepped() == set()
+    slices = [t.stepped()]
+    while not t.stepped() >= {*missed}:
+        if len(slices) == 5:
+            t.opens_web(late)
+            assert late in set().union(*t.tick(0.0)) and late in t.stepped()            # long before its slice
+        assert None not in t.tick()
+        slices.append(t.stepped() - {late})
+        assert len(slices[-1] - slices[-2]) <= 2
+    assert t.at - 1000.0 <= LP.RECONCILE_S + 2 and t.named() == [*missed]
+    assert [t.tick() for _ in range(5)][-1] == [] and t.st.verify()
+
+
+def test_a_run_ends_on_no_whole_pass_in_slices_and_a_coordinator_started_again_reads_every_row_first(sliced):
+    t = sliced
+    while t.tick():
+        pass
+    head = t.c.store.head()
+    assert t.c._settled() and t.read == []                                              # the first pass, at this head
+    t.opens_web(*WEB[-2:], missed=True)
+    head = t.c.store.head()
+    t.begins()
+    assert {*WEB[:2]} <= set().union(*t.tick(4.0)) and t.c.store.head() == head         # between two slices, nothing written yet
+    t.read.clear()
+    assert not t.c._settled() and t.read[0] is None and t.stepped() == {*WEB[-2:]}
+    assert not any(t.tick(0.0)[1:]) and t.c._settled()
+    t.begins()
+    t.tick(4.0)
+    t.c.close()
+    t.start()
+    assert None in t.tick()
+
+
+def test_a_slice_that_failed_is_told_as_a_whole_pass_is_and_read_again_with_the_next(sliced):
+    t = sliced
+    while t.tick():
+        pass
+    t.opens_web(*WEB[:3], missed=True)
+    t.begins()
+    with t.monkeypatch.context() as m:
+        m.setattr(CHK, "wanted", lambda *_a: 1 / 0)
+        t.tick(4.0)
+    assert t.stepped() == set() and [x for x in t.said if "checklist scan failed (ZeroDivisionError" in x and "the next pass retries" in x]
+    t.tick()
+    assert t.stepped() == {*WEB[:3]}
+
+
+@pytest.mark.parametrize("seed_", range(3))
+def test_every_row_is_read_in_each_five_minutes_and_a_few_at_a_time_unless_the_ticks_come_minutes_apart(sliced, seed_):
+    """A run's end is asked for between some of the ticks, and reads every row itself."""
+    t, rnd = sliced, random.Random(seed_)
+    t.tick()
+    last = dict.fromkeys(WEB, t.at)
+
+    def gaps(ticks: int, least: float, most: float) -> tuple[float, int]:
+        """The longest a row went unread over `ticks` ticks `least` to `most` seconds apart, and the most rows a tick read."""
+        longest, widest = 0.0, 0
+        for _ in range(ticks):
+            read = t.tick(rnd.uniform(least, most))
+            widest = max([widest, *(len(WEB if rows is None else rows) for rows in read)])
+            if most < 10 and rnd.random() < 0.01:
+                assert t.c._settled()
+                read = [*t.read]
+            for si in {si for rows in read for si in (WEB if rows is None else rows)}:
+                last[si] = t.at
+            longest = max(longest, *(t.at - at for at in last.values()))
+        return longest, widest
+    longest, widest = gaps(600, 1, 9)
+    assert longest <= LP.RECONCILE_S + 2 * 9 and 0 < widest <= 8
+    gaps(2, 320, 400)
+    assert gaps(6, 320, 400)[0] <= 400                          # each of these passes reads every row
 
 
 def test_a_planner_found_quiet_is_asked_again_only_once_the_ledger_moved(tmp_path, monkeypatch):

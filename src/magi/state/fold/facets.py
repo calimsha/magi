@@ -19,9 +19,13 @@ from .. import tracks as TR
 from ..findings import is_lead
 from ..refusal import Refused
 from ..rows import find
+from . import projection as PR
 from .map import _host_row
-from .registry import WHOLE, admit, fold, key, normalise, observes, worker_kind
+from .registry import WHOLE, Projected, admit, admit_projected, fold, key, normalise, observes, worker_kind
 from .rows import _need, row_hosts, subject
+
+PR.memory(FC.NUMBER, reads=("coverage",), build=lambda st, mp: FC.highest(st["coverage"]),
+          update=lambda top, d: max(top, FC.highest(d.after["coverage"].values())))
 
 
 def _row(st: dict, si: str) -> dict:
@@ -58,8 +62,8 @@ def _declared(r: dict, declared: str, subject: str) -> dict | None:
 # ---------------------------------------------------------------- facet.open
 
 
-@admit("facet.open")
-def _open_admit(st, mp, ev: M.FacetOpen) -> M.FacetOpen:
+@admit_projected("facet.open", FC.NUMBER)
+def _open_admit(st, mp, ev: M.FacetOpen, projected: Projected) -> M.FacetOpen:
     """The store stamps the id: a row holds one facet per declaration and subject, so opening it again takes
     the id it has. `FACETS_MAX` stops only a new one."""
     r = _row(st, ev.scope_item)
@@ -70,7 +74,7 @@ def _open_admit(st, mp, ev: M.FacetOpen) -> M.FacetOpen:
     held = _declared(r, ev.declared, ev.subject.key)
     if held is None and FC.live(r) >= M.FACETS_MAX:
         raise Refused(f"{ev.scope_item} holds {M.FACETS_MAX} facets: no more open on it")
-    fid = held["id"] if held is not None else FC.next_id(st)
+    fid = held["id"] if held is not None else f"FT-{projected(FC.NUMBER) + 1}"
     return ev if ev.id == fid else ev.model_copy(update={"id": fid})
 
 

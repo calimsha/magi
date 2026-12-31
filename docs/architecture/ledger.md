@@ -95,7 +95,7 @@ Each section has a version, the position of the last event that touched it. A pr
 
 A **projection** is an answer derived from the ledger that is asked often, such as the gate history or the names of a host. It is kept up to date by the write itself, so that no reader walks the log. It is declared beside the folds with the sections and kinds that move it, an update from one event, and a full computation that the update must equal. Like a fold, an update reads only the ledger.
 
-All projections are tables but one, the index of account leases, which lives in memory. A change of what a projection holds needs a higher `version` in its declaration. The next writable open then builds the table again.
+All projections are tables but two, which live in memory: the index of account leases and the highest number a facet of a row has, from which a new one takes the next. A change of what a projection holds needs a higher `version` in its declaration. The next writable open then builds the table again.
 
 ### The change feed
 

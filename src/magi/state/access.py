@@ -423,6 +423,7 @@ class Held:
     def __init__(self, st: Mapping, mp: Mapping, among: Collection[str] | None = None) -> None:
         self._st, self._mp, self._among = st, mp, among
         self._domains: dict[str, list[Right]] = {}
+        self._rows: dict[str, list[Right]] = {}
 
     @cached_property
     def _by_name(self) -> Mapping[str, tuple[tuple[int, Right], ...]]:
@@ -444,8 +445,10 @@ class Held:
 
     def on(self, si: str, at: str | None = None, least: int = LOGS_IN) -> list[Right]:
         """`held` on the host of row `si`."""
-        found = {n: r for name in own_names(si) for n, r in self._by_name.get(name, ())}
-        return [r for _, r in sorted(found.items()) if at in (None, r.place) and r.strength >= least]
+        if (got := self._rows.get(si)) is None:
+            found = {n: r for name in own_names(si) for n, r in self._by_name.get(name, ())}
+            got = self._rows[si] = [r for _, r in sorted(found.items())]
+        return [r for r in got if at in (None, r.place) and r.strength >= least]
 
     def of(self, domain: str, least: int = LOGS_IN) -> list[Right]:
         """`held` in `domain`."""

@@ -8,12 +8,11 @@ create one. `impossible`: no account creates one here. A type's state is its new
 takes none back. The states are fixed words, so a lens shows a type without a word of free text."""
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from typing import Any, Final
 
 from . import rows as RW
 from . import tracks as TR
-from .queries import map_component, map_host
 from .refusal import Refused
 
 PREFIX: Final = "object:"                 # the `what` of an environment fact starts with it; the type follows
@@ -79,13 +78,19 @@ def recorded(facts: Iterable[Mapping[str, Any]]) -> dict[str, str]:
 
 
 def types(st: Mapping[str, Any], mp: Mapping, si: str) -> dict[str, str]:
-    """Row `si`'s business object types → their states, the last result read standing: the map host's over the
-    map component's over the source repository's. Empty for a repository row or one of its surfaces."""
+    """`types_on` of row `si` by its map."""
+    return types_on(st, si, RW.hosts_of(mp, si, limit=1), RW.components(mp))
+
+
+def types_on(st: Mapping[str, Any], si: str, hosts: Sequence[Mapping], comps: Sequence[dict]) -> dict[str, str]:
+    """Row `si`'s business object types → their states, the last result read standing: that of the first of its map hosts
+    `hosts` over its map component's over the source repository's, both of `comps`, the map's. Empty for a repository row
+    or one of its surfaces."""
     if TR.is_repo(st, TR.host_of(si)):
         return {}
     repo = TR.code_of(st, si)
-    source = RW.components_of(st, mp, repo) if repo else []
-    own = [x for x in (map_component(st, mp, si), map_host(mp, si)) if x is not None]
+    source = RW.components_among(st, comps, repo) if repo else []
+    own = [*RW.components_among(st, comps, si)[:1], *hosts[:1]]
     return recorded(f for x in (*source, *own) for f in x.get("facts") or [])
 
 

@@ -566,8 +566,7 @@ def _tracks(st, mp, ev: M.CoverageTracks, ts: str) -> str:
     host = find(st["coverage"], "scope_item", ev.scope_item)
     if host is None:
         return f"tracks {ev.scope_item}: no such target"
-    new, seeded, base = [], 0, FC.next_id(st)
-    n = int(base.removeprefix("FT-"))
+    new, seeded, n = [], 0, FC.highest(st["coverage"]) + 1        # a replay holds no projection to ask
     container = TR.kind_of(st, ev.scope_item).container
     for slug in dict.fromkeys(ev.tracks):
         si = TR.track_key(ev.scope_item, slug)
