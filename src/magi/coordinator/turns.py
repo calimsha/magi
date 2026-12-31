@@ -4,7 +4,8 @@ planner's thread") tell why a turn starts, what it reads and what its directives
 `turn` is the one way a turn runs, in a run or outside one. These rules hold over its steps:
 - The turn lock is held from the claim to the end of the turn's thread record, so one turn runs at a time.
 - The newest turn record in the ledger says what was read and which session to resume. A cut turn's wake stays owed.
-- The thread alone says which messages a turn answered.
+- The thread alone says which messages a turn answered. A turn takes those that came while it runs, with the result of
+  its session's next call, and each session it opens later reads all it holds in its prompt.
 - Once the run's stop is read, no session starts. A turn that the stop ends before any session's backend opened
   leaves no ledger record, and its messages wait.
 - A directive is recorded, made a card or journaled only while its call is live, checked last before the write.
@@ -31,7 +32,8 @@ from magi.exec.service import CallStopped
 from magi.mcp.budget import ToolBudget
 from magi.mcp.refusal import ToolRefused
 from magi.mcp.registry import TOOLS
-from magi.mcp.worker import WorkerContext, make_exec, planner_context
+from magi.mcp.results import unmarked
+from magi.mcp.worker import Steers, WorkerContext, make_exec, planner_context
 from magi.pods.manager import PodManager
 from magi.redaction import redact_deep
 from magi.runtime import context_budget as CB
@@ -85,7 +87,7 @@ OnRecord = Callable[[dict[str, Any]], None]
 # The registry's check of a proposed console line, passed in by whoever runs the turn (`commands.cards.checker`):
 # the proposal to store (line, slug, args, level), or `mcp.refusal.ToolRefused` naming why the line is refused.
 Check = Callable[[str], dict[str, Any]]
-ANSWER_ONLY = "a card is proposed only in answer to the operator's message: the run's records woke this turn"
+ANSWER_ONLY = "a card is proposed only in answer to the operator's message: this turn holds none"
 
 
 @dataclass(frozen=True)
@@ -130,10 +132,18 @@ class _Came:
     held: threading.Lock = field(default_factory=threading.Lock)     # guards `interrupted` across the tools' threads
 
 
+@dataclass
+class _Held:
+    """The operator's messages whose text a session of the turn has, oldest first: those that opened it and those a
+    result brought (`_arrived`). `records` are the thread's others, as the last of them found it."""
+    said: list[dict[str, Any]] = field(default_factory=list)
+    records: list[dict[str, Any]] = field(default_factory=list)
+
+
 @dataclass(frozen=True)
 class _Read:
     """What a turn read under its lock before any session, the ledger at one head. `found` are the records rendered,
-    and `digest` shows the first `shown` of them, up to position `through`."""
+    and `digest` shows the first `shown` of them, up to position `through`. `held` alone changes as the turn runs."""
     upto: int                       # the ledger's head
     at: W.Position
     found: list[W.Record]
@@ -142,10 +152,8 @@ class _Read:
     through: int
     gates: list[int]
     questions: list[str] = field(default_factory=list)
-    records: list[dict[str, Any]] = field(default_factory=list)
-    said: list[dict[str, Any]] = field(default_factory=list)
-    last: str = ""                  # the id of the last record of the thread's file it read
-    taken: dict[str, int] = field(default_factory=dict)     # the ledger position of each message's record (`_positions`)
+    held: _Held = field(default_factory=_Held)
+    last: str = ""                  # the id of the last record of the thread's file as the turn began, "" for none
     # what the rows the shown records touched gained since the position read (`_gained`), and the stages that wait on
     # their hosts
     reading: str = ""
@@ -227,10 +235,10 @@ def _memory(st: Mapping[str, Any]) -> list[FR.Part]:
 
 
 def _hooks(store: EventStore, eff: Effective, came: _Came, log: Log, said: Answer,
-           check: Check | None, *, started_at: int, message: bool, answers: frozenset[str] = frozenset()
+           check: Check | None, *, started_at: int, held: _Held
            ) -> tuple[Callable[..., str], Callable[[WorkerContext], None]]:
     """A session's two hooks: what a directive that passed its tool's checks becomes, and what is written of a refused
-    one. `message`: the operator's messages opened the turn; `answers`: their ids, the only ones it may classify."""
+    one."""
     def entry(ctx: WorkerContext, text: str, **what: Any) -> None:
         ctx.live()
         line = text[:JOURNAL_MAX]
@@ -285,12 +293,12 @@ def _hooks(store: EventStore, eff: Effective, came: _Came, log: Log, said: Answe
             said.picture = True
             return KEPT
         if name == CLASSIFY:
-            if args["message"] not in answers:
+            if all(args["message"] != m["id"] for m in held.said):
                 raise ToolRefused(f"{args['message']} is no message of the operator's this turn answers: name each "
                                   "by the id its block gives")
             came.kinds[args["message"]] = args["kind"]
             return f"message {args['message']} classified {args['kind']}"
-        if (why := DR.refusal(name, store, args, message, eff.eng, eff.cfg)) is not None:
+        if (why := DR.refusal(name, store, args, bool(held.said), eff.eng, eff.cfg)) is not None:
             raise ToolRefused(why)
         cuts = (entry := DR.TABLE.get(name)) is not None and entry.interrupts
         if cuts:
@@ -358,18 +366,18 @@ def _gained(store: EventStore, shown: Sequence[Mapping[str, Any]], after: int, t
 def _read(eng_dir: Path, store: EventStore, cause: Wake | Said, idle: bool, *, directs: bool = False) -> _Read | None:
     """What turn `cause` reads, None when nothing is left to read. The ledger is read at one head, a page at a time
     until the digest is full. The records past it are only counted, and follow with the next turn."""
-    records: list[dict[str, Any]] = []
-    said: list[dict[str, Any]] = []
-    last = ""
+    held, last = _Held(), ""
     with store.pinned():
         if isinstance(cause, Said):     # read after the head: the next turn finds the record of a message this one missed
-            filed, held = TH.read(eng_dir, TH.PLANNER)
-            recs = filed if held is None else [*filed, held]
+            filed, pending = TH.read(eng_dir, TH.PLANNER)
+            recs = filed if pending is None else [*filed, pending]
             if not (said := TH.waiting(recs)):
                 return None
             ids = {m["id"] for m in said}
-            records = [r for r in recs if r["id"] not in ids]
+            held = _Held(said, [r for r in recs if r["id"] not in ids])
             last = filed[-1]["id"]                      # a message waits there, so the file holds a record
+        else:
+            last = TH.last(eng_dir, TH.PLANNER)
         # the snapshot and the position of one head: a reset up to it closes the session there, one after it the
         # turn's admission does (`started_at`)
         st, mp = store.snapshot()
@@ -399,10 +407,8 @@ def _read(eng_dir: Path, store: EventStore, cause: Wake | Said, idle: bool, *, d
                        saved=saved, planner=directs, now=datetime.now(UTC)), W.fingerprint(s, mp)))
         asked = _settled(store.projected(RQ.REQUESTS).settled(DR.ACTOR, at.read_to, through))
         conditions = PV.conditions(st) if any(r.cause == "access" or r.word == "cred" for r in found[:shown]) else ""
-    taken = _positions(store, said) if said else {}     # outside the pin: a message read may be recorded past its head
     return _Read(upto, at, found, digest, shown, through, gates, questions=_questions(waking[:shown]),
-                 records=records, said=said, last=last, taken=taken, reading=reading, fp=fp, asked=asked,
-                 conditions=conditions)
+                 held=held, last=last, reading=reading, fp=fp, asked=asked, conditions=conditions)
 
 
 def _settled(rows: Sequence[RQ.Row]) -> str:
@@ -427,21 +433,24 @@ def _woke(cause: Wake | Said, read: _Read) -> list[FR.Part]:
     return [(span if isinstance(cause, Said) else f"WOKEN BY {cause.cause}: {span}", read.digest), *rows, *waits, *asked]
 
 
-def _message(store: EventStore, read: _Read, *, resumed: bool, live: bool) -> list[FR.Part]:
-    """What a turn that the operator's messages opened reads after the digest."""
-    since = FR.since_last(read.records) if resumed else ""
+def _told(said: Sequence[Mapping[str, Any]]) -> str:
+    """The operator's messages `said` as a session reads them, each under its id."""
+    return "\n\n".join(f"[message {m['id']}]\n{m.get('text') or ''}" for m in said)
+
+
+def _message(store: EventStore, held: _Held, *, resumed: bool, live: bool) -> list[FR.Part]:
+    """What the prompt of a turn that holds messages of the operator's ends with."""
+    since = FR.since_last(held.records) if resumed else ""
     parts: list[FR.Part] = [("SINCE YOUR LAST TURN", since)] if since else []
     if not live:
         parts.append(OUTSIDE)
-    texts = [str(m.get("text") or "") for m in read.said]
-    if mentions := FR.mentioned(store, "\n".join(texts)):
+    if mentions := FR.mentioned(store, "\n".join(str(m.get("text") or "") for m in held.said)):
         parts.append(("MENTIONED", mentions))
-    head = "OPERATOR" if len(texts) == 1 else f"OPERATOR ({len(texts)} messages, oldest first)"
-    return [*parts, (head + " (classify each by its message id)",
-                     "\n\n".join(f"[message {m['id']}]\n{text}" for m, text in zip(read.said, texts, strict=True)))]
+    head = "OPERATOR" if len(held.said) == 1 else f"OPERATOR ({len(held.said)} messages, oldest first)"
+    return [*parts, (head + " (classify each by its message id)", _told(held.said))]
 
 
-MESSAGE_CALLS = 12     # the counted tool calls of a turn the operator's messages open, however many wait
+MESSAGE_CALLS = 12     # the counted tool calls a turn has left at least as the first of the operator's messages reaches it
 
 
 def _budget(eff: Effective, cause: Wake | Said) -> ToolBudget:
@@ -451,6 +460,27 @@ def _budget(eff: Effective, cause: Wake | Said) -> ToolBudget:
                           finish="answer the operator")
     return ToolBudget(int(D.limit(eff.cfg, ROLE, "max_tool_calls") or D.PLANNER_TURN_CALLS), stall_window=0,
                       finish="end your turn")
+
+
+def _arrived(held: _Held, said: Answer, budget: ToolBudget, log: Log) -> Steers:
+    """The operator's messages that came while the turn runs, as the text a result carries and its claim. The turn holds
+    them once that result went back, and gives them back when it did not."""
+    try:
+        new, records = said.take()
+    except OSError as e:
+        log(f"  planner: the messages that wait were not taken ({e}): the session's next call takes them")
+        return None
+    if not new:
+        return None
+    if not held.said:                   # the first the turn holds: a later one adds no call
+        budget.raise_cap(max(0, budget.calls + MESSAGE_CALLS - (budget.cap or 0)))
+
+    def settle(sent: bool) -> None:
+        if sent:
+            held.said, held.records = [*held.said, *new], records
+        else:
+            said.release([m["id"] for m in new])
+    return _told(new), settle
 
 
 def _spawned(store: EventStore, row: str) -> tuple[dict, int]:
@@ -490,12 +520,12 @@ def _stored(said: Answer, made: dict[str, Any], why: str, card: DR.Card | None) 
     return stored
 
 
-def _proposer(cause: Wake | Said, said: Answer, check: Check | None) -> Callable[[str, str], str]:
+def _proposer(held: _Held, said: Answer, check: Check | None) -> Callable[[str, str], str]:
     """The hook of the session's `propose`. The call's chip is recorded before anything is refused, so a refused
     proposal shows in the thread too."""
     def proposed(line: str, why: str) -> str:
         said.chip_once("propose", line)
-        if not isinstance(cause, Said):
+        if not held.said:
             raise ToolRefused(ANSWER_ONLY)
         if check is None:
             raise ToolRefused("this session proposes nothing")
@@ -572,7 +602,7 @@ def _claim(eng_dir: Path, store: EventStore, cause: Wake | Said, cfg: dict[str, 
     new = [r.text for r in read.found[:read.shown] if r.seq > read.at.seen_to]
     try:
         said = PT.turn_record(eng_dir, cause.cause, [] if unbound else read.gates, read=[] if unbound else new,
-                              said=[m["id"] for m in read.said], last=read.last, outside=not live,
+                              said=[m["id"] for m in read.held.said], last=read.last, outside=not live,
                               questions=[] if unbound else read.questions, admit=admitted)
     except _Withdrawn as e:
         if e.args[0]:
@@ -604,6 +634,7 @@ async def _locked(rt: Any, eng_dir: Path, store: EventStore, cause: Wake | Said,
                   on_record: OnRecord | None, live: bool, check: Check | None,
                   stopping: Callable[[], bool] | None) -> Turned:
     eff, read, said, unbound = claimed.eff, claimed.read, claimed.said, claimed.unbound
+    held = read.held
     if on_record is not None and (rec := TH.record(eng_dir, TH.PLANNER, said.mid)) is not None:
         on_record(rec)
     if unbound is not None:
@@ -617,26 +648,27 @@ async def _locked(rt: Any, eng_dir: Path, store: EventStore, cause: Wake | Said,
     got: tuple[str, str] | None = None
     try:
         woke = _woke(cause, read)
-        message = isinstance(cause, Said)
-        thread = ([("THIS THREAD SO FAR (a summary of its earlier records)", FR.summary(read.records))]
-                  if message and read.records else [])
-        built: list[str] = []
+        frame: list[FR.Part] = []
 
-        def fresh() -> str:
-            if not built:
+        def prompt(*, resumed: bool) -> str:
+            """What a session of the turn is opened with: a fresh one reads the frame too, the same at every attempt. No
+            text of it, a record's or a file's, opens or closes a block of the harness."""
+            if not resumed and not frame:
                 facets = store.read(lambda s, mp: PV.open_facets(s, mp, planner=DR.directs("rank", eff.cfg)))
-                parts = [*FR.brief_part(eng_dir),
-                         ("SNAPSHOT", FR.snapshot(eng_dir, store, eff.max_cost_usd)),
-                         *([("OPEN FACETS (in your rank, then as recorded)", facets)] if facets else []),
-                         *_memory(store.state), *thread, *woke]
-                built.append(FR.joined([*parts, *(_message(store, read, resumed=False, live=live) if message else [])]))
-            return built[0]
-        resumed = FR.joined([*woke, *(_message(store, read, resumed=True, live=live) if message else [])])
+                frame.extend([*FR.brief_part(eng_dir),
+                              ("SNAPSHOT", FR.snapshot(eng_dir, store, eff.max_cost_usd)),
+                              *([("OPEN FACETS (in your rank, then as recorded)", facets)] if facets else []),
+                              *_memory(store.state)])
+            parts = woke
+            if not resumed:
+                thread = FR.summary(held.records)
+                parts = [*frame, *([("THIS THREAD SO FAR (a summary of its earlier records)", thread)] if thread else []),
+                         *woke]
+            return unmarked(FR.joined([*parts, *(_message(store, held, resumed=resumed, live=live) if held.said else [])]))
         system = build_system_prompt(Path(rt.content_dir), ROLE, eff.eng, eff.work, eff.owner, rt.skills, planner=SESSION)
         ex = make_exec(store, PodManager.container_for(eff.eng),
                        soft_limit=float(eff.cfg["exec"]["soft_limit_seconds"]), client=getattr(rt, "client", None), gateway=eff.eng.pod.gateway)
-        directed, refused = _hooks(store, eff, came, log, said, check, started_at=read.upto, message=message,
-                                   answers=frozenset(str(m["id"]) for m in read.said))
+        directed, refused = _hooks(store, eff, came, log, said, check, started_at=read.upto, held=held)
         budget = _budget(eff, cause)
 
         def events(e: SessionEvent) -> None:
@@ -652,13 +684,14 @@ async def _locked(rt: Any, eng_dir: Path, store: EventStore, cause: Wake | Said,
             came.asked.append(b)
             ctx = planner_context(store, eng_dir, rt.skills, ex, budget=budget, in_run=live,
                                   on_directive=lambda name, args: directed(ctx, name, args),
-                                  on_propose=_proposer(cause, said, check))
+                                  on_propose=_proposer(held, said, check),
+                                  message_poll=lambda: _arrived(held, said, budget, log))
             if live:
                 ctx.on_refusal = lambda _text: refused(ctx)
 
             async def one(resume: str | None):
                 said.attempt()
-                text = resumed if resume else fresh()
+                text = prompt(resumed=resume is not None)
                 try:
                     return await rt.one_shot(eng_dir, binding_name=b, system_prompt=system,
                                              text=text, role=ROLE, ctx=ctx,
@@ -695,7 +728,8 @@ async def _locked(rt: Any, eng_dir: Path, store: EventStore, cause: Wake | Said,
                 walk.capacity.provider_failed(b, status, why[:200])
                 came.refused_on += [b] if status is Ending.REFUSAL else []
                 return Failed(status, None, why=why[:200])
-            if not (said.text or r.text).strip() and (isinstance(cause, Said) or not ctx.tally.calls):
+            # a message is answered by the words that follow it
+            if not (said.words() if said.text else r.text).strip() and (held.said or not ctx.tally.calls):
                 came.failed[b] = "an empty answer"
                 return Failed(Ending.EMPTY_TURN, None)
             came.gauge, came.text = r.usage, said.text or r.text
@@ -719,7 +753,8 @@ async def _locked(rt: Any, eng_dir: Path, store: EventStore, cause: Wake | Said,
             log("  planner turn: the run is stopping: no further binding is asked")
         finally:
             refusals.end(number, walk.refused, got[0] if got else None, came.failed)
-        record = _record(eff, cause, read, got, came, int((time.monotonic() - t0) * 1000), log)
+        record = _record(eff, cause, read, got, came, _positions(store, held.said) if got else {},
+                         int((time.monotonic() - t0) * 1000), log)
     except BaseException as e:
         await said.end(**PT.cut_short(e, started=bool(came.opened)), asked=came.asked)
         if isinstance(e, NotStarted):           # the turn ends with no session: no record moves its cause
@@ -729,8 +764,8 @@ async def _locked(rt: Any, eng_dir: Path, store: EventStore, cause: Wake | Said,
     return Turned((*hops, record))
 
 
-def _record(eff: Effective, cause: Wake | Said, read: _Read, got: tuple[str, str] | None, came: _Came, ms: int,
-            log: Log) -> dict[str, Any]:
+def _record(eff: Effective, cause: Wake | Said, read: _Read, got: tuple[str, str] | None, came: _Came,
+            taken: Mapping[str, int], ms: int, log: Log) -> dict[str, Any]:
     """The turn's ledger record. It names no session to resume once this one reached its retire line."""
     binding, sid = got or ((None, None) if came.lost else (read.at.binding, read.at.session_id))
     fixed = came.fixed if got else read.at.fixed_prompt
@@ -743,8 +778,8 @@ def _record(eff: Effective, cause: Wake | Said, read: _Read, got: tuple[str, str
         "binding": binding, "records": read.shown, "ms": ms, "tool_calls": came.tool_calls,
         "tool_refusals": came.tool_refusals, "directives": came.directives, "applied": came.applied,
         "refused_on": came.refused_on, "started_at": read.upto,
-        "messages": [{"at": read.taken[m["id"]], "kind": came.kinds.get(m["id"], "unclassified")}
-                     for m in read.said if m["id"] in read.taken][:M.MESSAGES_MAX] if got else [],
+        "messages": [{"at": taken[m["id"]], "kind": came.kinds.get(m["id"], "unclassified")}
+                     for m in read.held.said if m["id"] in taken][:M.MESSAGES_MAX],
         "batch": _batch(read.found[:read.shown]), "fp": read.fp}
 
 

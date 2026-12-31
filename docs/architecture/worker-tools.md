@@ -43,7 +43,7 @@ Every call goes through one wrapper, in this order:
 3. The settings and the scope in force are read from the ledger.
 4. The call is counted, and refused when the budget is spent, unless its tool is budget-free.
 5. The tool's body runs, with the checks of the sections below.
-6. A long result is shortened, and the harness's notes are added ([The reply](#the-reply)).
+6. A long result is shortened. What the operator wrote to the planner while its call ran is put before the result, and the harness's notes are added ([The reply](#the-reply)).
 
 The body runs in a thread, which cannot be killed. When the call is cancelled or the session ends, a stop signal is set. The body looks for it before each access to the pod and each write to the ledger, and goes no further. A steer can cancel a call this way without the connection being closed.
 
@@ -243,7 +243,7 @@ A port that a protocol fixes is booked by its number. When another row holds it,
 
 ## Budgets
 
-A worker session has a number of calls, its role's `max_tool_calls`; with none set it has no limit. Past it, each counted call is refused, and the session gets a last turn with 3 calls to record and hand back. The operator can raise a running session's limit with `/budget`. A turn of the planner has its own number: `roles.planner.max_tool_calls`, 24 by default, or 12 for an operator's message. Its `queue` and `stage` are not counted, so that a queue refused for stages the planner has to answer first can be sent again in the same turn.
+A worker session has a number of calls, its role's `max_tool_calls`; with none set it has no limit. Past it, each counted call is refused, and the session gets a last turn with 3 calls to record and hand back. The operator can raise a running session's limit with `/budget`. A turn of the planner has its own number: `roles.planner.max_tool_calls`, 24 by default, or 12 for a turn that an operator's message opened. The first message that another turn reads on its way leaves it 12 at least. Its `queue` and `stage` are not counted, so that a queue refused for stages the planner has to answer first can be sent again in the same turn.
 
 A role with `extend_calls` gets that many calls more at the limit, if one of the last 20 calls made **progress**: it recorded evidence that the ledger did not have, or took a screenshot that had changed. Such an extension never takes the limit past twice its first value.
 
@@ -265,7 +265,7 @@ A result holds more than the tool's own text. Before it stand the steers that wa
 
 After it stand, in this order, what changed of the settings and the scope since the session was last told, a line when the same call came back with the same result for the third time in a row or more, and how many calls are left once 80 % of them are used.
 
-A steer counts as delivered when the result that carries it goes back. If the call is cancelled, the steer waits for the next one.
+A steer counts as delivered when the result that carries it goes back. If the call is cancelled, the steer waits for the next one. The same holds of a message that the planner reads on its way ([`sessions.md`](sessions.md#the-planners-session)).
 
 A long text is cut to the session's result budget, 8,000 characters unless the kind of work raises it. A few tools, such as `skill_load`, are never cut (`mcp/registry.py`). A job's full output stays in the pod, and a cut result says how to read the rest or how to narrow the call. A call of a tool that takes `max_chars` can ask for more or less with it, up to the limit of the kind of work, or up to the session's own budget where that is larger.
 

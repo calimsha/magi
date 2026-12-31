@@ -46,7 +46,6 @@ from magi.state import requests as RQ
 from magi.state.lines import short
 from magi.state.store import Head
 from magi.state.text import short_name
-from magi.state.wakes import SAID as SAID_CAUSE
 
 from . import audit as AU
 from .gates import pending_gates, yours
@@ -124,8 +123,9 @@ def directive_model(d: dict[str, Any]) -> dict[str, Any]:
 
 def message_model(rec: dict[str, Any], direct: bool = False) -> dict[str, Any]:
     """A thread record whole, as the client reads it. Its text is as stored, already redacted on a secret-gated
-    engagement; the `html` of a planner's turn is sanitised, and the only markup the client shows. `gate`: the pending gate
-    of a posting, which the ledger holds (`_asked`)."""
+    engagement; the `html` of a planner's turn is sanitised, and the only markup the client shows. `parts`: a turn that took
+    messages on its way, cut at each (`thread.parts`), [] for any other. `gate`: the pending gate of a posting, which the
+    ledger holds (`_asked`)."""
     role, text = rec.get("role"), _text(rec)
     out: dict[str, Any] = {"id": rec.get("id") or "", "role": role, "ts": rec.get("ts"), "text": text}
     if role == "planner":
@@ -136,7 +136,8 @@ def message_model(rec: dict[str, Any], direct: bool = False) -> dict[str, Any]:
                 "directives": [directive_model(x) for x in directives_of(rec, direct)],
                 "questions": [str(q) for q in rec.get("questions") or []],
                 "said": [str(m) for m in rec.get("said") or []], "outside": bool(rec.get("outside")),
-                "picture": bool(rec.get("picture"))}
+                "picture": bool(rec.get("picture")),
+                "parts": [{**p, "html": str(md(p["text"])) if p["text"] else ""} for p in _parts(rec)]}
     elif role == "gate":
         out |= {"target": rec.get("target"), "kind": rec.get("kind"), "ask": rec.get("ask"),
                 "covers": rec.get("covers") or [], "gate": rec.get("gate"), "decided": rec.get("decided")}
@@ -145,6 +146,11 @@ def message_model(rec: dict[str, Any], direct: bool = False) -> dict[str, Any]:
     elif role == "result":
         out["ok"] = bool(rec.get("ok"))
     return out
+
+
+def _parts(rec: dict[str, Any]) -> list[dict[str, Any]]:
+    """The parts of turn `rec` (`thread.parts`) once it took a message on its way, else []."""
+    return PT.parts(rec) if rec.get("taken") else []
 
 
 def _records(d: Path, tid: str) -> list[dict[str, Any]]:
@@ -212,7 +218,7 @@ def _open(rec: dict[str, Any]) -> bool:
 def _spoken(rec: dict[str, Any]) -> bool:
     """Whether `rec` is a message of the conversation: the operator's, the turn that answered him, or one that put a
     card to him."""
-    return rec.get("role") == "operator" or (rec.get("role") == "planner" and (rec.get("cause") == SAID_CAUSE or bool(_cards(rec))))
+    return rec.get("role") == "operator" or (rec.get("role") == "planner" and (PT.answers(rec) or bool(_cards(rec))))
 
 
 def _quiet(rec: dict[str, Any]) -> bool:
@@ -243,8 +249,26 @@ def _turn_line(rec: dict[str, Any], text: str, direct: bool) -> dict[str, Any]:
             "picture": bool(rec.get("picture")), "failed": bool(rec.get("error"))}
 
 
-def _line(rec: dict[str, Any], *, whole: bool, waiting: bool, direct: bool) -> dict[str, Any]:
-    """A thread record as a line, with all of `message_model` when `whole` or a message of the conversation."""
+SENT = {"standing": "sent", "turn": ""}     # how a message of the operator's stands that no turn holds
+
+
+def _standings(recs: list[dict[str, Any]]) -> dict[str, dict[str, str]]:
+    """How each message of the operator's stands that a turn holds, by its id, with that `turn`: `seen`, `answering` once
+    the turn wrote or called something after it, then `answered`, or `unanswered` where the turn ended without an
+    answer."""
+    out: dict[str, dict[str, str]] = {}
+    for r in (r for r in recs if r.get("role") == "planner" and r.get("said")):
+        parts = PT.parts(r)
+        for i, p in enumerate(parts):
+            at_work = "answering" if any(x["text"] or x["tools"] for x in parts[i:]) else "seen"
+            standing = {"pending": at_work, "error": "unanswered"}.get(str(r.get("state")), "answered")
+            out |= {m: {"standing": standing, "turn": r["id"]} for m in p["said"]}
+    return out
+
+
+def _line(rec: dict[str, Any], *, whole: bool, standing: dict[str, str], direct: bool) -> dict[str, Any]:
+    """A thread record as a line, with all of `message_model` when `whole` or a message of the conversation. `standing`:
+    how a message of the operator's stands (`_standings`)."""
     role, text = rec.get("role"), _text(rec)
     out: dict[str, Any] = {"id": rec["id"], "role": role, "ts": rec.get("ts"), "whole": whole, "asks": _asks(rec), "name": short(text, NAMED)}
     if role == "planner":
@@ -256,7 +280,7 @@ def _line(rec: dict[str, Any], *, whole: bool, waiting: bool, direct: bool) -> d
     elif role == "change":
         out["change"] = rec.get("change")
     elif role == "operator":
-        out["waiting"] = waiting
+        out |= {"waiting": standing == SENT, **standing}
     return message_model(rec, direct) | out if whole or _spoken(rec) else out
 
 
@@ -298,7 +322,7 @@ def _lines(recs: list[dict[str, Any]], direct: bool) -> dict[int, dict[str, Any]
     line of their own, a decided ask folds the asks of the same step decided before it (`repeats`), the turns that said
     nothing to the operator fold into one line (`_worked`), and so does all that stands between two messages
     (`_folded`)."""
-    waiting = {r["id"] for r in TH.waiting(recs)}
+    standings = _standings(recs)
     pending = {r.get("seq"): i for i, r in enumerate(recs) if r.get("role") == "gate" and _open(r)}
     lines: dict[int, dict[str, Any]] = {}
     decided: dict[tuple[Any, ...], int] = {}
@@ -311,7 +335,7 @@ def _lines(recs: list[dict[str, Any]], direct: bool) -> dict[int, dict[str, Any]
             # a turn that read an ask still pending is shown whole: the operator's answer rests on that reading
             asks = [(pending[g], r["id"]) for g in r.get("gates") or [] if g in pending]
             read_by += asks
-            lines[i] = _line(r, whole=_open(r) or bool(asks), waiting=r["id"] in waiting, direct=direct)
+            lines[i] = _line(r, whole=_open(r) or bool(asks), standing=standings.get(r["id"], SENT), direct=direct)
             if role == "gate" and not lines[i]["whole"]:
                 key = tuple(r.get(k) for k in ("target", "kind", "ask", "text"))
                 if (before := decided.get(key)) is not None:
@@ -464,9 +488,11 @@ class _Sent:
     tools: int = 0
     cards: int = 0
     directives: int = 0
+    parts: list[dict[str, Any]] = field(default_factory=list)
 
     def news(self, rec: dict[str, Any]) -> list[tuple[str, Any]]:
-        """The events that bring the stream to `rec`. A changed text is sent whole."""
+        """The events that bring the stream to `rec`. A changed text is sent whole, and so are the changed parts of a turn
+        that took a message on its way."""
         tools, named = [str(c) for c in rec.get("tools") or []], rec.get("directives") or []
         cards = _cards(rec)
         text = str(rec.get("text") or "")
@@ -474,7 +500,9 @@ class _Sent:
         out += [("proposal", p) for p in cards[self.cards:]] + [("directive", x) for x in named[self.directives:]]
         if text != self.text:
             out.append(("text", text))
-        self.text, self.tools, self.cards, self.directives = text, len(tools), len(cards), len(named)
+        if (parts := _parts(rec)) != self.parts:
+            out.append(("parts", parts))
+        self.text, self.tools, self.cards, self.directives, self.parts = text, len(tools), len(cards), len(named), parts
         return out
 
 

@@ -257,6 +257,8 @@ class CallTally:
 
 # (worker id, document, what in its text had it refused: empty once it is written)
 OnDeliverable = Callable[[str, str, Sequence[Hit]], None]
+# what waits to be told a session: its text, or its text with the claim told whether it reached the session; None for nothing
+Steers = str | tuple[str, Callable[[bool], None] | None] | None
 
 
 @dataclass(frozen=True)
@@ -291,8 +293,10 @@ class WorkerContext:
     in_run: bool = True                     # False: a planner's turn outside a run, which is served no directive
     on_refusal: Callable[[str], None] | None = None   # each refusal's text, for the coordinator log
     on_notice: Callable[[str], None] | None = None    # what the harness did for the session unasked, for the coordinator log
-    # the steers pending for the session: their text, or the text with the claim that `_wrap` settles
-    steer_poll: Callable[[], str | tuple[str, Callable[[bool], None] | None] | None] | None = None
+    # the steers pending for the session as a call begins: their text, or the text with the claim that `_wrap` settles
+    steer_poll: Callable[[], Steers] | None = None
+    # … and what the operator wrote to the session while the call ran, asked as its result goes back
+    message_poll: Callable[[], Steers] | None = None
     reads: frozenset[str] = frozenset()     # the hosts whose reading a scout records: those of its part
     # why no helper of a role starts for the session's row now, None while one would. Without this hook no helper is
     # booked, since no pass would start it
@@ -908,12 +912,13 @@ def result_budget(work: WorkProfile) -> int:
 
 def planner_context(store: EventStore, eng_dir: Path, skills: SkillsService, ex: ExecService, *, budget: ToolBudget,
                     on_directive: Callable[[str, dict[str, Any]], str], in_run: bool = True,
-                    on_propose: Callable[[str, str], str] | None = None) -> WorkerContext:
+                    on_propose: Callable[[str, str], str] | None = None,
+                    message_poll: Callable[[], Steers] | None = None) -> WorkerContext:
     """The context of one session of a planner's turn, whose sessions share `budget`. It has no scope check, because no
     call of the role contacts a destination."""
     return WorkerContext(worker_id="planner", role="planner", scope_item=None, store=store, exec=ex, skills=skills,
                          budget=budget, eng_dir=eng_dir, on_directive=on_directive, in_run=in_run,
-                         on_propose=on_propose)
+                         on_propose=on_propose, message_poll=message_poll)
 
 
 def worker_context(eng: Engagement, work: WorkProfile, owner: OwnerProfile, cfg: dict, store: EventStore, eng_dir: Path, *, worker_id: str,
@@ -1067,10 +1072,10 @@ class InForce:
             return "\n".join(self.told)
 
 
-def _steer_block(ctx: WorkerContext) -> tuple[str, Callable[[bool], None] | None]:
-    """The pending steers as the prefix of a result (the planner's block, the review feedback's, the operator's) and the
+def _steer_block(poll: Callable[[], Steers] | None) -> tuple[str, Callable[[bool], None] | None]:
+    """What `poll` gives as the prefix of a result (the planner's block, the review feedback's, the operator's) and the
     claim to settle. A marker their text quotes is put in round brackets, so only the harness's end line ends a block."""
-    s = ctx.steer_poll() if ctx.steer_poll else None
+    s = poll() if poll else None
     text, settle = s if isinstance(s, tuple) else (s or "", None)
     planner, rest = planner_part(text)
     feedback, rest = feedback_part(rest)
@@ -1151,7 +1156,7 @@ def _wrap(ctx: WorkerContext, fn):
         ctx.journal.append(_journal_line(name, {k: v for k, v in kw.items() if defaults.get(k, kw) != v}, result))
 
     async def answer(block: str, a: tuple[Any, ...], kw: dict[str, Any], told: list[str],
-                     answers: list[GateAnswer]):
+                     answers: list[GateAnswer], claims: list[Callable[[bool], None] | None]):
         stalled_call: StallCall | None = None
         shown: str | None = None             # the text the worker reads of the call, before the steer and any note
         call = _Call(ctx.stopped, answers=answers)
@@ -1194,24 +1199,30 @@ def _wrap(ctx: WorkerContext, fn):
                 repeat = ctx.budget.stall.end(name, kw, stalled_call, compared)
             else:                            # refused before it began: counted among the calls in a row all the same
                 repeat = "" if spec.stall_exempt else ctx.budget.stall.repeat(name, kw, compared)
+        # asked last, once the body ran: what the operator wrote meanwhile goes with this result, not with the next. A
+        # session that ended reads no result
+        late, claim = ("", None) if ctx.stopped.is_set() else _steer_block(ctx.message_poll)
+        claims.append(claim)
         # the notes go last, so that the tool's text still starts with its `REFUSED:` or `ERROR:`
-        return with_note(with_note(with_note(r, told[0]), repeat), ctx.budget.note(spec))
+        return with_note(with_note(with_note(_with_block(late, r), told[0]), repeat), ctx.budget.note(spec))
 
     @functools.wraps(fn)
     async def inner(*a, **kw):
-        block, settle = _steer_block(ctx)
+        block, settle = _steer_block(ctx.steer_poll)
+        claims = [settle]                               # of the blocks the result carries
         told = [""]                                     # what of the reading's changes the result carries
         owed: list[GateAnswer] = []                     # the answers the result may carry (`_Call.answers`)
         ctx.turn.begin()                                # after the block: one that raises leaves the guard as it was
         try:
-            r = await answer(block, a, kw, told, owed)
+            r = await answer(block, a, kw, told, owed, claims)
             if told[0]:                                 # before the settles: a call ended here settles nothing as sent
                 await asyncio.to_thread(ctx.told_in_force, told[0])
         except BaseException:
-            for part in (settle, *(got.deliver for got in owed)):
-                _settle(ctx, part, False)               # no result carries the block: its steers are open again
+            for part in (*claims, *(got.deliver for got in owed)):
+                _settle(ctx, part, False)               # no result carries the blocks: what they hold waits again
             raise
-        _settle(ctx, settle, True)
+        for part in claims:
+            _settle(ctx, part, True)
         for got in owed:                                # an answer the result left out is no delivery
             _settle(ctx, got.deliver, _carries(r, got.words))
         return r

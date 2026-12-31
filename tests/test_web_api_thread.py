@@ -1,8 +1,11 @@
 """The planner's thread as the Planner tab reads it (`GET …/threads/planner`, `…/planner/<id>`): its newest lines
 and those before them, what one line holds of a command, a turn and a decided ask with its repeats, the turns that said
 nothing to the operator folded into one line and all that stands between two messages into another, what stands whole
-while the operator or a writer has it open, and when an unchanged thread is answered `304`."""
+while the operator or a writer has it open, how a message of his stands, and when an unchanged thread is answered
+`304`."""
+import asyncio
 import threading
+from typing import Any
 
 import pytest
 from fixtures.engyaml import amend_engagement
@@ -11,9 +14,12 @@ from fixtures.planner_thread import SI
 from fixtures.web import ENG, HOSTILE_MARKUP, command, in_shadow, saved_anew, seeded_client, stream_events
 
 from magi.config.paths import harness_path
+from magi.coordinator import thread as PT
 from magi.engagement import threads as TH
+from magi.runtime.base import SessionEvent
 from magi.state import EventStore
 from magi.state import gates as GT
+from magi.web import assistant as WA
 
 THREAD = f"{ENG}/threads/{TH.PLANNER}"
 STEP = "write marker"
@@ -227,6 +233,54 @@ def test_a_turn_with_an_open_card_or_in_flight_stands_whole_and_a_line_before_th
     assert (_read(c)["earlier"], _read(c)["earlier_asks"]) == (4, 1)
     TH.dismiss(d, TH.PLANNER, card["id"])
     assert _read(c)["earlier_asks"] == 0
+
+
+@pytest.mark.parametrize("ends", ["done", "error", "dead"])
+def test_a_message_a_turn_took_on_its_way_reads_sent_seen_being_answered_and_answered_and_parts_the_turn(
+        web, monkeypatch, ends):
+    """The turn's earlier words and look-ups stand apart from its answer, in the page and in the turn's stream. A turn
+    that ends without an answer says so of the message, and one whose writer died gives it back."""
+    c, d = web
+    monkeypatch.setattr(WA, "POLL_S", 0.0)
+    said, seen = PT.turn_record(d, "handback", []), []
+    said.on_event(SessionEvent("text", "Reading the **report** 🔎."))
+    said.on_event(SessionEvent("tool_call", "mcp__magi__ledger_view", {"input": {"lens": "brief"}}))
+    asked = TH.post(d, "operator", "how far is the shop?")
+
+    def standing() -> tuple[str, str]:
+        [mine] = [m for m in _read(c)["messages"] if m["role"] == "operator"]
+        seen.append(mine["waiting"])
+        return mine["standing"], mine["turn"]
+
+    async def go() -> list[tuple[str, Any] | None]:
+        said.flush()
+        with held_turn(d):
+            events = await WA.follow_message(d, TH.PLANNER, said.mid)
+            got = [await anext(events), await anext(events)]
+            assert standing() == ("sent", "")
+            said.take()
+            got.append(await anext(events))
+            assert standing() == ("seen", said.mid)
+            said.on_event(SessionEvent("text", "The shop is **ours**."))
+            said.flush()
+            assert standing() == ("answering", said.mid)
+            got += [await anext(events), await anext(events)]
+            if ends != "dead":
+                await said.end(state=ends)
+        if ends == "dead":
+            TH.interrupt(d, TH.PLANNER, PT.INTERRUPTED)
+        return got
+    got = [ev for ev in asyncio.run(go()) if ev]
+    earlier = {"said": [], "text": "Reading the **report** 🔎.", "tools": ["ledger_view brief"]}
+    answer = {"said": [asked["id"]], "text": "The shop is **ours**.", "tools": []}
+    assert [k for k, _ in got] == ["tool", "text", "parts", "text", "parts"]
+    assert [x for k, x in got if k == "parts"] == [[earlier, {**answer, "text": ""}], [earlier, answer]]
+    assert standing() == {"done": ("answered", said.mid), "error": ("unanswered", said.mid), "dead": ("sent", "")}[ends]
+    assert seen == [True, False, False, ends == "dead"]
+    [turn] = c.get(f"{THREAD}/{said.mid}").json()["messages"]
+    assert [(p["said"], "<strong>" in p["html"]) for p in turn["parts"]] == (
+        [] if ends == "dead" else [([], True), ([asked["id"]], True)])
+    assert stream_events(c, f"{THREAD}/stream?m={said.mid}")[-1][1]["parts"] == turn["parts"]
 
 
 def test_an_unchanged_thread_is_answered_304_but_while_a_cards_approval_runs(web):

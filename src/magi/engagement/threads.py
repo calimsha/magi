@@ -1,10 +1,10 @@
 """The planner's thread, `threads/planner.jsonl`: one JSON record a line, oldest first, its times in `index.json`.
 
 Every write holds `threads/.lock`. A line without its `\\n` is no record: readers skip it and the next append cuts it
-off. Any other change replaces the file whole. The record of a turn that the operator's messages opened is held,
-pending, in the side file `<tid>.live`, so that writing it leaves the thread's file alone. The write that ends it
-appends it to that file, then removes the side file. If the writer dies in between, both hold the record, and the
-thread's file counts.
+off. Any other change replaces the file whole. The record of a planner's turn is held, pending, in the side file
+`<tid>.live`, so that writing it leaves the thread's file alone. The write that ends it appends it to that file, then
+removes the side file: a turn's record stands after all that was posted while it ran. If the writer dies in between,
+both hold the record, and the thread's file counts.
 
 A proposal runs at most once: only an `open` one can be claimed. One left `running` while nobody holds the approvals
 lock has lost its approval (`sweep`). Where secrets are gated, the texts of `_TEXT_FIELDS`, `_TEXT_LISTS` and
@@ -201,6 +201,11 @@ def _redacted_proposal(p: dict[str, Any], gated: bool) -> dict[str, Any]:
     return {k: redact_secret_text(v) if k in _PROPOSAL_TEXT and isinstance(v, str) else v for k, v in p.items()}
 
 
+def stored(eng_dir: Path, text: str) -> str:
+    """`text` as a record's text is stored."""
+    return redact_secret_text(text) if secret_gated(eng_dir) else text
+
+
 def fit(eng_dir: Path, text: str, limit: int) -> str:
     """`text` on one line, cut to `limit`. Where secrets are gated, a text the redaction would change is REDACTED_SECRET
     alone, since a cut could keep a part of a secret that reads as none."""
@@ -234,6 +239,11 @@ def records(eng_dir: Path, tid: str) -> list[dict[str, Any]]:
     """Thread `tid`'s records, oldest first, the one held last (`read`)."""
     recs, held = read(eng_dir, tid)
     return recs if held is None else [*recs, held]
+
+
+def last(eng_dir: Path, tid: str) -> str:
+    """The id of the last record of thread `tid`'s file, "" when it holds none."""
+    return (_last(_path(Path(eng_dir) / THREADS_DIR, tid)) or {"id": ""})["id"]
 
 
 def record(eng_dir: Path, tid: str, mid: str) -> dict[str, Any] | None:
@@ -336,8 +346,8 @@ def _ending(why: str, mid: str | None, gated: bool) -> Callable[[list[dict[str, 
         out = []
         for i, r in enumerate(recs):
             if r.get("state") == "pending" and mid in (None, r["id"]):
-                recs[i] = _redacted({**r, "state": "error", "error": why, **({"said": []} if r.get("said") else {})},
-                                    gated)
+                recs[i] = _redacted({**r, "state": "error", "error": why, **({"said": [], "taken": []} if r.get("said")
+                                                                             else {})}, gated)
                 out.append(recs[i])
         return out or None
     return change
