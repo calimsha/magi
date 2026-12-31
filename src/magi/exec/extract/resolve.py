@@ -10,8 +10,9 @@
 A subcommand or an option that names a variant of the row changes the grammar the words after it are read by."""
 from __future__ import annotations
 
+import itertools
 import re
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import replace
 from functools import cache, lru_cache
 from typing import Literal, NamedTuple
@@ -162,16 +163,23 @@ def _matches(matches: Regex, value: str, env: Callable[[], Env] | None) -> bool:
     return bool(got and all(pattern.fullmatch(v) for v in got))
 
 
-def _under(when: When, args: list[Arg], env: Callable[[], Env] | None) -> bool:
-    """Whether condition `when` holds of `args` (`slots`). An option whose slot `matches` counts as given only with such
-    a value (kill's `-s 0`, patator's `password=FILE0`)."""
+def _under(tool: Row, when: When, args: list[Arg], env: Callable[[], Env] | None) -> bool:
+    """Whether condition `when` holds of `args` (`slots`), given to the tool of row `tool`. An option whose slot `matches`
+    counts as given only with such a value (kill's `-s 0`, patator's `password=FILE0`)."""
     given = [a.option for a in args if a.index < 0 and (
         a.slot is None or a.slot.matches is None or _matches(a.slot.matches, a.value or "", env))]
     said = [a.value or "" for a in args if a.index >= 0]
     return ((not when.given or any(o in when.given for o in given)) and not any(o in when.none for o in given)
             and (not when.several or sum(o in when.several for o in given) > 1)
             and (not when.valued or any(_matches(when.valued[a.option], a.value or "", env) for a in args if a.option in when.valued))
-            and all(rx.compiled().fullmatch(v) for rx, vs in ((when.first, said[:1] or [""]), (when.every, said)) if rx for v in vs))
+            and all(rx.compiled().fullmatch(v) for rx, vs in ((when.first, said[:1] or [""]), (when.every, said)) if rx for v in vs)
+            and (when.opens is None or any(map(when.opens.compiled().fullmatch, _words(tool, args)))))
+
+
+def _words(tool: Row, args: list[Arg]) -> Iterator[str]:
+    """The words of the command `args` give the tool of row `tool` (`When.opens`), one more each time."""
+    path = itertools.takewhile(lambda a: a.index >= 0 or a.slot is not None or a.option in tool.flags, args)
+    return itertools.accumulate((a.value or "" for a in path if a.index >= 0), "{} {}".format)
 
 
 def classed(name: str, args: Sequence[str], of: Class, env: Callable[[], Env] | None = None) -> bool:
@@ -184,7 +192,7 @@ def classed(name: str, args: Sequence[str], of: Class, env: Callable[[], Env] | 
         return bool(own)
     read = slots(name, args)
     first = next((a.value for a in read if a.index == 0), None)
-    return any(_under(w, read, env) for w in own) or any(_under(w, read, env) for names, whens in held
+    return any(_under(tool, w, read, env) for w in own) or any(_under(tool, w, read, env) for names, whens in held
         if first in names or any(a.option in names for a in read) for w in whens)
 
 
@@ -195,7 +203,7 @@ def reached(name: str, args: Sequence[str]) -> list[str]:
     if tool is None or not tool.reaches:
         return []
     read = slots(name, args)
-    return [h for r in tool.reaches if _under(r.when, read, None) for h in r.hosts]
+    return [h for r in tool.reaches if _under(tool, r.when, read, None) for h in r.hosts]
 
 
 def by_list(name: str, args: Sequence[str], env: Callable[[], Env] | None = None) -> bool:
@@ -204,7 +212,7 @@ def by_list(name: str, args: Sequence[str], env: Callable[[], Env] | None = None
     if (tool := row(name)) is None or tool.attack is None:
         return False
     read = slots(name, args)
-    return all(a.index >= 0 or a.option in tool.options for a in read) and _under(tool.attack.by_list, read, env)
+    return all(a.index >= 0 or a.option in tool.options for a in read) and _under(tool, tool.attack.by_list, read, env)
 
 
 def stays(name: str, args: Sequence[str]) -> bool:

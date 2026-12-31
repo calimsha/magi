@@ -99,6 +99,9 @@ class When(_Strict):
     none: tuple[str, ...] = ()             # none of these is
     several: tuple[str, ...] = ()          # these hold more than one value
     first: Regex | None = None             # the first operand, a program, matches
+    # the command's words, a blank between them, begin with what matches, to the end of one: the operands up to an option the
+    # row does not list, as what follows that one may be its value
+    opens: Regex | None = None
     every: Regex | None = None             # every operand matches
     valued: dict[str, Regex] = Field(default_factory=dict)       # one of these options, "" an operand, has a value that matches
 
@@ -204,6 +207,11 @@ class Row(Grammar):
     def has(self, of: Class) -> bool:
         """Whether the tool is in class `of` unconditionally."""
         return of in self.classes
+
+    @cached_property
+    def flags(self) -> frozenset[str]:
+        """The options that the row or a variant of it lists as taking no value."""
+        return frozenset().union(*(g.reads[1] for g in (self, *self.variants)))
 
     def slots(self) -> list[Slot]:
         """Every slot of the row and its variants, options first."""

@@ -175,8 +175,9 @@ def pinned(name: str, args: Sequence[Arg]) -> dict[int, str]:
     another address for it (`specs.Pin`)}: the word of a URL every entry that fits it moves, and those of its entries. Names
     compare without their case, and one with a trailing dot is another name."""
     tool, same = row(name), lambda text: text if VAR_REF.search(text) else text.lower()
-    entries = [(a.words[-1], p, [same(f) for f in _FIELD_COLON.split(a.value.removeprefix("-"))] + [""])
-               for p in (() if tool is None else tool.pins) if _under(p.when, list(args), None)
+    entries = [] if tool is None else [
+               (a.words[-1], p, [same(f) for f in _FIELD_COLON.split(a.value.removeprefix("-"))] + [""])
+               for p in tool.pins if _under(tool, p.when, list(args), None)
                for a in args if a.option == p.option and a.slot is not None and a.value]
     out: dict[int, str] = {}
     for a in args if entries else ():
