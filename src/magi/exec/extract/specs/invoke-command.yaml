@@ -1,0 +1,22 @@
+names: [invoke-command]
+# the block runs on the machine that `-ComputerName` or a session names. One that opens with its first command in the same word
+# (`{Set-Content`) gives that command alone, and what follows a `;` or a `|` in one is read as the line's own
+syntax: powershell
+common: cmdlet
+options:
+  "-computername": {kind: host, forms: [bare]}
+  "-cn": {kind: host, forms: [bare]}
+operands:
+  - {kind: text, repeat: true, matches: {re: "(?!\\{).*", dotall: true}}
+  - {kind: line, where: target, shell: powershell, matches: {re: "\\{(.+?)\\}?", dotall: true}}
+  - {kind: line, where: target, shell: powershell, repeat: true, matches: {re: "\\{"}}
+examples:
+  - line: "Invoke-Command -ComputerName dc01 -ScriptBlock x"
+    contacts: [dc01]
+  - line: "Invoke-Command -ScriptBlock { Set-ADUser bob -Replace x } -ComputerName dc01; Invoke-Command -CN ws01 {Stop-Service w3svc}"
+    contacts: [dc01, ws01]
+    acts: {changer: [target], stopper: [target]}
+    subjects: [bob, ""]
+  - line: "Invoke-Command -ComputerName dc01 { Get-Service w3svc }"
+    contacts: [dc01]
+    acts: {}

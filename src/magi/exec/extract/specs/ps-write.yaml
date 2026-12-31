@@ -1,0 +1,23 @@
+names: [add-content, new-item, out-file, set-content]
+# the cmdlets that write a file of the machine their shell runs on: neither the path nor what is written names a host
+syntax: powershell
+common: cmdlet
+options:
+  "-value": {kind: text}
+  "-inputobject": {kind: text}
+operands:
+  - {kind: text, repeat: true}
+classes:
+  - {class: changer, when: {none: ["-whatif", "-whati", "-what", "-wha", "-wh", "-wi", "-whatif:$true", "-wi:$true"]}}
+examples:
+  - line: "Add-Content -Path C:/x.txt -Value https://evil.io/; Out-File -FilePath C:/x.txt -InputObject evil.io"
+    contacts: []
+    mentions: [evil.io]
+    acts: {changer: [here]}
+  - line: "nxc winrm 10.0.0.5 -u a -p b -X 'Get-Date | Out-File C:/x.txt; Set-Content C:/inetpub/x.txt bob'"
+    contacts: ["10.0.0.5"]
+    acts: {changer: [target]}
+    subjects: []
+  - line: "nxc winrm 10.0.0.5 -u a -p b -X 'New-Item C:/x -WhatIf'"
+    contacts: ["10.0.0.5"]
+    acts: {}

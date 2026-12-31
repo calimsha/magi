@@ -51,3 +51,8 @@ examples:
     contacts: [evilbox]
     files: {}
     runs: [pwsh]
+  - line: "pwsh -NoProfile -Command 'Add-Content -Path /workspace/urls.txt -Value https://10.0.0.5/'"
+    acts: {changer: [here]}
+    subjects: []
+  - line: "pwsh -c 'Invoke-Command -ComputerName dc01 -ScriptBlock { Set-Content C:/x.txt a }'"
+    acts: {changer: [target]}

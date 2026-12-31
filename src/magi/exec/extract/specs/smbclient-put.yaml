@@ -1,0 +1,16 @@
+names: [chmod, chown, hardlink, link, md, mkdir, mput, posix_mkdir, put, rename, reput, scopy, setmode, symlink]
+language: smbclient
+classes: [changer]
+examples:
+  - line: "smbclient //10.0.0.5/c$ -U 'a%b' -c 'cd Temp; put /workspace/x.exe x.exe'"
+    contacts: ["10.0.0.5"]
+    acts: {changer: [target]}
+  - line: "smbclient //10.0.0.5/web -N --command 'prompt; mput *; mkdir a; rename a b'"
+    contacts: ["10.0.0.5"]
+    acts: {changer: [target]}
+  - line: "smbclient //10.0.0.5/web -N <<< 'put shell.aspx'"
+    contacts: ["10.0.0.5"]
+    acts: {changer: [remote]}
+  - line: "smbclient //10.0.0.5/web -N -c 'recurse; prompt; ls; mget *; get put.txt; more del'"
+    contacts: ["10.0.0.5"]
+    acts: {}

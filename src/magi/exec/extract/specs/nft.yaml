@@ -1,0 +1,14 @@
+names: [nft]
+# its command may stand in one word
+classes:
+  - {class: stopper, when: {none: ["--check", "--help", "-c", "-h"], first: {re: "flush(?: .*)?"}, valued: {"": {re: "(?:flush )?ruleset(?: .*)?"}}}}
+examples:
+  - line: "ssh root@10.0.0.5 'nft -a flush ruleset'"
+    contacts: ["10.0.0.5"]
+    acts: {stopper: [remote]}
+  - line: "ssh root@10.0.0.5 \"nft 'flush ruleset'\""
+    contacts: ["10.0.0.5"]
+    acts: {stopper: [remote]}
+  - line: "ssh root@10.0.0.5 'nft list ruleset; nft -c flush ruleset'"
+    contacts: ["10.0.0.5"]
+    acts: {}

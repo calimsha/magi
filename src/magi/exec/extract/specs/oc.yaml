@@ -15,6 +15,14 @@ options: &options
   "--context": {kind: setting}
   # as `kubectl`'s
   "--dry-run": {kind: setting, value: joined, matches: {re: "(?:client|server|true)?"}}
+  "--help": &flag {kind: setting, value: joined, matches: {re: "(?:1|t|true)?", ignorecase: true}}
+  "--list": *flag
+  "--retries": {kind: setting}
+  "--disable-compression": null
+  "--insecure-skip-tls-verify": null
+  "--match-server-version": null
+  "--no-preserve": null
+  "--warnings-as-errors": null
   "--env": {kind: setting}
   "--filename": {kind: setting}
   "--image": {kind: setting}
@@ -27,18 +35,19 @@ options: &options
   "--node-name": {kind: setting}
   "--output": {kind: setting}
   "--overrides": {kind: setting}
-  "--password": {kind: setting}
+  "--password": {kind: credential}
   "--pod-running-timeout": {kind: setting}
   "--port": {kind: setting}
   "--request-timeout": {kind: setting}
   "--restart": {kind: setting}
   "--server": &server {kind: setting, host: {re: "\\A(.+)"}}
+  "--proxy-url": *server
   "--shell": {kind: setting}
   "--template": {kind: setting}
   "--timeout": {kind: setting}
   "--tls-server-name": {kind: setting}
   "--to-namespace": {kind: setting}
-  "--token": {kind: setting}
+  "--token": {kind: credential}
   "--user": {kind: setting}
   "--username": {kind: setting}
   "-c": {kind: setting}
@@ -58,7 +67,7 @@ variants:
       "--username": {kind: credential, part: user}
       "-p": {kind: credential}
       "--password": {kind: credential}
-      "--token": {kind: setting}
+      "--token": {kind: credential}
       "--server": *server
       "-s": *server
       "-c": {kind: setting}
@@ -93,6 +102,8 @@ classes:
   - {class: deleter, when: {none: *shows, first: {re: delete}}}
   - {class: changer, when: {none: ["--dry-run", "--help", "--list", "-h"], first: {re: "annotate|edit|expose|label|new-app|new-project|patch|replace|run|scale|set"}}}
   - {class: changer, when: {none: *shows, first: {re: "adm|apply|create|policy"}, every: {re: "(?!(?:can-i|inspect|node-logs|release|scc-review|scc-subject-review|token|top|view-last-applied|who-can)$).*", dotall: true}}}
+  - {class: changer, when: {none: *shows, opens: {re: "create (?!token$)\\S+"}}}
+  - {class: changer, when: {none: *shows, opens: {re: "cp .+ [^\\s:]+:.*"}}}
 examples:
   - line: "oc get pods -n ns"
     contacts: []
@@ -103,6 +114,11 @@ examples:
     acts: {destroyer: [remote], stopper: [remote], changer: [remote], deleter: [remote]}
   - line: "oc adm policy add-scc-to-user privileged -z app"
     acts: {changer: [remote]}
+  - line: "oc create secret generic token; oc cp ./x.sh web-0:/tmp/x.sh; oc cp web-0:/etc/hosts ./hosts"
+    acts: {changer: [remote]}
+  - line: "oc --proxy-url http://127.0.0.1:8080 rollout restart deploy/web"
+    contacts: ["127.0.0.1"]
+    acts: {stopper: [remote]}
   - line: "oc adm policy who-can get secrets; oc policy can-i --list; oc create token app; oc adm top nodes"
     acts: {}
   - line: "oc login api01:6443 --username evil.io -u evil.io -p evil.io --password evil.io"
@@ -110,8 +126,10 @@ examples:
     mentions: [evil.io]
   - line: "oc login --context dev -u u -p pw api01"
     contacts: [api01]
-  - line: "oc login --token sha256~x"
+  - line: "oc login --token evil.io; oc --token evil.io --username u --password evil.io delete pod web-0; oc exec --token evil.io --password evil.io web-0"
     contacts: []
+    mentions: [evil.io]
+    acts: {deleter: [remote]}
   - line: "oc --server api01:6443 get pods"
     contacts: [api01]
   - line: "oc login --server=https://192.0.2.10:6443 --token sha256~x"

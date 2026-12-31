@@ -4,6 +4,10 @@ options:
 operands:
   - {kind: file, role: schedule}
 stdin: schedule
+# `-l` lists, `-T` and Debian's `-n` only check a file; without a file it reads its input
+classes:
+  - {class: deleter, when: {given: ["-r"], none: &shows ["--help", "-T", "-V", "-c", "-h", "-l", "-n"]}}
+  - {class: changer, when: {none: *shows}}
 examples:
   - line: "crontab < /workspace/rn-st-crontab.txt"
     contacts: []
@@ -17,3 +21,12 @@ examples:
     contacts: []
     files: {unreadable: ["$F"]}
     runs: [crontab]
+  - line: "ssh root@10.0.0.5 '(crontab -l; echo x) | crontab; crontab -u bob /tmp/c'"
+    contacts: ["10.0.0.5"]
+    acts: {changer: [remote]}
+  - line: "ssh root@10.0.0.5 'crontab -u bob -r'"
+    contacts: ["10.0.0.5"]
+    acts: {deleter: [remote]}
+  - line: "ssh root@10.0.0.5 'crontab -l; crontab -lu bob; crontab -T /tmp/c'"
+    contacts: ["10.0.0.5"]
+    acts: {}

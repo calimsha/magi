@@ -1,0 +1,17 @@
+names: [icacls]
+# the paths may be on another machine's share
+operands:
+  - {kind: host, forms: [unc], repeat: true}
+# with none of these switches it shows, looks for an account, or saves what it read
+classes:
+  - {class: changer, when: {valued: {"": {re: "/(?:deny|grant(?::r)?|inheritance:[der]|remove(?::[dg])?|reset|restore|setintegritylevel|setowner)", ignorecase: true}}}}
+examples:
+  - line: "nxc winrm 10.0.0.5 -u a -p b -X 'icacls C:/app /grant:r bob:F'"
+    contacts: ["10.0.0.5"]
+    acts: {changer: [target]}
+  - line: "nxc winrm 10.0.0.5 -u a -p b -X 'icacls C:/app; icacls C:/app /save acl.txt /t'"
+    contacts: ["10.0.0.5"]
+    acts: {}
+  - line: "icacls '\\\\fs01\\share' /grant bob:F"
+    contacts: [fs01]
+    acts: {changer: [target]}

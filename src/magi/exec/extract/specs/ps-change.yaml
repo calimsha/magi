@@ -1,0 +1,30 @@
+names: [new-adidnsnode, new-gplink, new-gpo]
+# the cmdlets that create or set an object, but an account (`ps-account`) or a file (`ps-write`). Those left out change the session
+# alone: a variable, a module, a connection, an object in memory. So are the words that are none and look like one: a header
+# (`set-cookie`), a place, an English word. A row reads its name in any case, so another such word is read as a cmdlet
+pattern:
+  re: "add-(?!(?:ins?|ons?|az(?:ure(?:rm)?)?account|history|member|pssnapin|type)$)[a-z]\\w*|new-(?!(?:age|born|delhi|england|found|hampshire|jersey|look|mexico|orleans|style|wave|years?|york|zealand|alias|azstoragecontext|cimsession(?:option)?|event|guid|inmemorymodule|module|object|psdrive|pssession(?:option)?|pstransportoption|scheduledtask(?:action|principal|settingsset|trigger)?|smbmapping|temporaryfile|timespan|variable|webserviceproxy|wsmansessionoption)$)[a-z]\\w*|set-(?!(?:aside|backs?|cookie2?|offs?|piece|theoretic|top|ups?|alias|awscredentials?|azcontext|clipboard|defaultawsregion|location|psbreakpoint|psdebug|psreadline(?:keyhandler|option)|strictmode|tracesource|variable)$)[a-z]\\w*"
+syntax: powershell
+common: cmdlet
+options:
+  "-computername": {kind: host, forms: [bare]}
+  "-cn": {kind: host, forms: [bare]}
+  "-server": {kind: host, forms: [bare]}
+  "-domaincontroller": {kind: host, forms: [bare]}
+  "-password": {kind: credential}
+  # `Set-ExecutionPolicy -Scope Process` lasts as long as the session
+  "-scope": {kind: setting, matches: {re: process, ignorecase: true}}
+classes:
+  - {class: changer, when: {none: ["-scope", "-whatif", "-whati", "-what", "-wha", "-wh", "-wi", "-whatif:$true", "-wi:$true"]}}
+examples:
+  - line: "nxc winrm 10.0.0.5 -u a -p b -X 'Set-ItemProperty HKLM:/x -Name a -Value 1; New-Service bob -BinaryPathName C:/x.exe'"
+    contacts: ["10.0.0.5"]
+    acts: {changer: [target]}
+    subjects: []
+  - line: "nxc winrm 10.0.0.5 -u a -p b -X 'Set-Location C:/; Set-ExecutionPolicy Bypass -Scope Process -Force; New-Object Net.WebClient; Add-Type -AssemblyName x; New-Service x -WhatIf; new-york hotels; set-cookie a=b'"
+    contacts: ["10.0.0.5"]
+    acts: {}
+  - line: "New-GPO -Name x -ComputerName ws01 -Password evil.io; New-GPLink -CN ws02; New-ADIDNSNode -Node a -DomainController dc01"
+    contacts: [ws01, ws02, dc01]
+    mentions: [evil.io]
+    acts: {changer: [target]}

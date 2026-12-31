@@ -1,0 +1,25 @@
+names: [apk]
+options:
+  "--arch": {kind: setting}
+  "--cache-dir": {kind: setting}
+  "--cache-max-age": {kind: setting}
+  "--keys-dir": {kind: setting}
+  "--progress-fd": {kind: setting}
+  "--repositories-file": {kind: setting}
+  "--repository": {kind: setting}
+  "--root": {kind: setting}
+  "--timeout": {kind: setting}
+  "--virtual": {kind: setting}
+  "--wait": {kind: setting}
+  "-X": {kind: setting}
+  "-p": {kind: setting}
+  "-t": {kind: setting}
+classes:
+  - {class: changer, when: {none: ["--help", "--simulate", "-h", "-s"], first: {re: "add|del|upgrade"}}}
+examples:
+  - line: "ssh root@10.0.0.5 'apk --no-cache add curl; apk del curl'"
+    contacts: ["10.0.0.5"]
+    acts: {changer: [remote]}
+  - line: "ssh root@10.0.0.5 'apk add -s curl; apk info add; apk list --installed'"
+    contacts: ["10.0.0.5"]
+    acts: {}

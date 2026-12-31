@@ -10,6 +10,49 @@ options: &options
   "--user": {kind: credential, part: user}
   "-W": {kind: setting, part: realm}
   "--workgroup": {kind: setting, part: realm}
+  "--password": {kind: credential}
+  "-A": {kind: setting}
+  "-C": {kind: setting}
+  "-F": {kind: setting}
+  "-M": {kind: setting}
+  "-O": {kind: setting}
+  "-R": {kind: setting}
+  "-X": {kind: setting}
+  "-c": {kind: setting}
+  "-d": {kind: setting}
+  "-m": {kind: setting}
+  "-n": {kind: setting}
+  "-o": {kind: setting}
+  "-p": {kind: setting}
+  "-s": {kind: setting}
+  "-t": {kind: setting}
+  "-w": {kind: setting}
+  "--authentication-file": {kind: setting}
+  "--client-protection": {kind: setting}
+  "--comment": {kind: setting}
+  "--configfile": {kind: setting}
+  "--container": {kind: setting}
+  "--debuglevel": {kind: setting}
+  "--exclude": {kind: setting}
+  "--flags": {kind: setting}
+  "--log-basename": {kind: setting}
+  "--max-protocol": {kind: setting}
+  "--maxusers": {kind: setting}
+  "--myname": {kind: setting}
+  "--name-resolve": {kind: setting}
+  "--netbios-scope": {kind: setting}
+  "--netbiosname": {kind: setting}
+  "--option": {kind: setting}
+  "--output": {kind: setting}
+  "--port": {kind: setting}
+  "--realm": {kind: setting}
+  "--request-timeout": {kind: setting}
+  "--simple-bind-dn": {kind: setting}
+  "--socket-options": {kind: setting}
+  "--target-workgroup": {kind: setting}
+  "--timeout": {kind: setting}
+  "--use-kerberos": {kind: setting}
+  "--use-krb5-ccache": {kind: setting}
 operands:
   - &rest {kind: host, forms: [unc], repeat: true}
 stdin: sent
@@ -72,3 +115,11 @@ examples:
     contacts: [dc01]
     acts: {changer: [target]}
     subjects: [evil, "CORP\\bob", eve]
+  - line: "net --password evil.io rpc user -S dc01; net rpc --password evil.io --pw-nt-hash user delete eve -S dc01; net user --password evil.io -S dc01; net group --password evil.io -S dc01"
+    contacts: [dc01]
+    mentions: [evil.io]
+    acts: {deleter: [target]}
+    subjects: [eve]
+  - line: "net --option 'client min protocol=NT1' rpc service stop spooler -S dc01; net rpc -p 445 shutdown -r -S dc01"
+    contacts: [dc01]
+    acts: {stopper: [target]}

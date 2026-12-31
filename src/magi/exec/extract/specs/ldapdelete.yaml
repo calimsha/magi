@@ -5,6 +5,20 @@ options:
   "-D": {kind: credential}
   "-w": {kind: credential}
   "-y": {kind: credential}
+  "-E": {kind: setting}
+  "-O": {kind: setting}
+  "-P": {kind: setting}
+  "-R": {kind: setting}
+  "-U": {kind: credential, part: user}
+  "-X": {kind: setting}
+  "-Y": {kind: setting}
+  "-d": {kind: setting}
+  "-e": {kind: setting}
+  "-f": {kind: setting}
+  "-h": {kind: host, forms: [bare]}
+  "-o": {kind: setting}
+  "-p": {kind: setting}
+  "-z": {kind: setting}
 operands:
   - {kind: text, part: subject, repeat: true}
 classes:
@@ -20,3 +34,9 @@ examples:
   - line: "ldapdelete -x -H ldap://10.0.0.5 -r ou=people,dc=corp"
     contacts: ["10.0.0.5"]
     acts: {destroyer: [target]}
+  # it reads the entries that no word names
+  - line: "ldapdelete -Y GSSAPI -U evil.io -h dir01 -p 389 -P 3 -o nettimeout=5 -d 0"
+    contacts: [dir01]
+    mentions: [evil.io]
+    acts: {deleter: [target]}
+    subjects: []

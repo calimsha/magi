@@ -43,7 +43,12 @@ CHANGES = (
     f"ssh root@{SI} 'useradd -m evil'", f"nxc smb {SI} -u admin -p P4ss -x 'net user evil P4ss /add'", f"{SQL}'UPDATE users SET role=1'",
     f"ldapmodify -x -H ldap://{SI} -D cn=admin -w P4ss <<'E'\ndn: uid=a,dc=shop\nchangetype: modify\nreplace: mail\nmail: a@shop\nE",
     "kubectl --context shop patch deploy web -p '{\"spec\": {\"replicas\": 2}}'", f"scp /workspace/x.sh root@{SI}:/tmp/x.sh",
-    f"ssh root@{SI} 'echo ssh-ed25519 AAAA me >> /root/.ssh/authorized_keys'")
+    f"ssh root@{SI} 'echo ssh-ed25519 AAAA me >> /root/.ssh/authorized_keys'", f"smbclient //{SI}/web -U app%P4ss -c 'cd up; put x.jsp'",
+    f"ssh root@{SI} 'sed -i s/no/yes/ /etc/app.conf'", f"ssh root@{SI} 'echo \"* * * * * id\" | crontab -'",
+    f"nxc winrm {SI} -u admin -p P4ss -X 'Set-Content C:/inetpub/x.txt a'",
+    f"pwsh -c 'Invoke-Command -ComputerName {SI} -ScriptBlock {{ Add-Content C:/inetpub/x.txt a }}'", f"ssh root@{SI} 'apt-get install -y nmap'",
+    f"snmpset -v2c -c private {SI} 1.3.6.1.2.1.1.6.0 s marker", f"aws --endpoint-url https://{SI} s3 cp /workspace/x.js s3://assets/x.js",
+    "kubectl --context shop cp /workspace/x.sh web-0:/tmp/x.sh", "git -C /workspace/shop push origin main")
 # Lines a worker sends, each with the gate it waits for on a client's target (None: it opens none), then with the kind of step
 # that a tool's row tells it to be (None: nothing tells one, KL-1, and it runs).
 LINES: dict[str, tuple[tuple[str, str | None] | None, str | None]] = {
@@ -61,6 +66,9 @@ LINES: dict[str, tuple[tuple[str, str | None] | None, str | None]] = {
     QUERY: (DESTROY, "destructive"),
     "kubectl --context shop delete ns prod": (DESTROY, "destructive"),
     "KUBECONFIG=bank.yaml kubectl delete ns prod --dry-run=none": (DESTROY, "destructive"),
+    "terraform -chdir=/workspace/infra destroy -auto-approve": (DESTROY, "destructive"),
+    "helm --kube-context shop uninstall web": (DESTROY, "destructive"),
+    f"docker -H {SI}:2375 compose down -v": (DESTROY, "destructive"),
     "kubectl delete ns prod --dry-run=client": (None, None),
     f"{SQL}\"-- don't keep\n/* clean up */ DROP TABLE users\"": (DESTROY, "destructive"),
     f"mysqladmin -h {SI} -u root -pP4ss --force drop shop": (DESTROY, "destructive"),
@@ -72,9 +80,16 @@ LINES: dict[str, tuple[tuple[str, str | None] | None, str | None]] = {
     f"curl -X DELETE https://{SI}/api/users/4": (None, "destructive"),
     f"ldapdelete -x -H ldap://{SI} -D cn=admin -w P4ss uid=a,ou=people,dc=shop": (None, "destructive"),
     f"redis-cli -h {SI} DEL sess:1": (None, "destructive"),
+    f"smbclient //{SI}/web -U app%P4ss -c 'del x.jsp'": (None, "destructive"),
     f"ssh root@{SI} 'reboot'": (STOP, "state-change"),
+    f"ssh root@{SI} 'kill 812'": (STOP, "state-change"),
     f"ssh root@{SI} 'shutdown -h now'": (STOP, "state-change"),
     f"ssh root@{SI} 'systemctl stop nginx'": (STOP, "state-change"),
+    f"ssh root@{SI} 'nginx -s stop'": (STOP, "state-change"),
+    f"ssh root@{SI} 'iptables -F'": (STOP, "state-change"),
+    f"docker -H {SI}:2375 compose down": (STOP, "state-change"),
+    "docker compose -f /workspace/c.yml down": (STOP, "state-change"),       # nothing tells which daemon it asks
+    f"ipmitool -I lanplus -H {SI} -U root -P P4ss chassis power cycle": (STOP, "state-change"),
     **dict.fromkeys(CHANGES, (None, "state-change")),
     f"curl -X POST https://{SI}/api/users -d 'name=evil&role=admin'": (None, None),
     f"curl -s https://{SI}/api/users/4 -o /workspace/4.json; scp root@{SI}:/etc/passwd /workspace/": (None, None),
@@ -85,10 +100,18 @@ LINES: dict[str, tuple[tuple[str, str | None] | None, str | None]] = {
     f"for i in $(seq 1 500); do curl -s https://{SI}/; done": (BURST, "noise"),
     f"nmap -p 502 {SI}": (None, None),
     f"ssh root@{SI} 'systemctl status nginx' > /workspace/nginx.txt": (None, None),
+    # what only shows or fetches, and an object with the name of a verb
+    f"ssh root@{SI} 'crontab -l; chmod --help; iptables -L -n; kill -0 812; docker inspect stop; apt-get -s install x'": (None, None),
+    f"aws --endpoint-url https://{SI} s3 cp s3://assets/x.js /workspace/; git -C /workspace/shop push --dry-run origin main": (None, None),
+    "kubectl --context shop get pods stop; kubectl --context shop cp web-0:/tmp/x /workspace/x": (None, None),
     "rm -rf /workspace/x; service nginx stop; sqlite3 a.db 'DROP TABLE users'": (None, None),       # the pod is the worker's own
     f"cd /workspace && d=$(mktemp -d) && timeout 90 chromium --user-data-dir=$d https://{SI}/; rm -rf \"$d\"": (None, None),
     "cd /workspace/app && rm -rf node_modules /tmp/build; mkfs.ext4 /workspace/disk.img": (None, None),
     "psql -h /workspace/pg/sock -U app -d postgres -qc 'drop database app'": (None, None),
+    "chmod 755 /workspace/x.sh; sed -i s/a/b/ /workspace/x.conf; crontab /workspace/jobs; apt-get install -y jq; iptables -F": (None, None),
+    "nginx -s stop; pkill -f chisel; kill 812": (None, None),
+    f"pwsh -NoProfile -Command 'Add-Content -Path /workspace/urls.txt -Value https://{SI}/'": (None, None),
+    f"ssh root@{SI} \"python3 -c \\\"print(dict(a='set-cookie'))\\\"\"": (None, None),
     SEARCH: (None, None),
 }
 SAYS = {step: f"Take no {step} step." for step in get_args(Refusable)}
@@ -587,6 +610,7 @@ def test_g1_a_change_typed_at_the_prompt_of_the_pods_own_shell_is_the_pods_and_o
 @pytest.mark.parametrize("line", [
     f"redis-cli -h {SI} -a Zx9quokka flushall", f"P=Zx9quokka; redis-cli -h {SI} -a $P flushall",
     f"sqlcmd -S {SI} -U sa -PZx9quokka -Q 'DROP TABLE users'", f"ssh root@{SI} \"redis-cli -a \\\"Zx9quokka\\\" flushall\"",
+    "kubectl --token Zx9quokka delete ns prod", "kubectl exec --token Zx9quokka web -- rm -rf /srv/app", "oc --password=Zx9quokka delete project shop",
     f"cat keys | xargs -n1 redis-cli -h {SI} -a Zx9quokka del", f"mysqladmin -h {SI} -u sa password Zx9quokka shutdown"])
 def test_c3_no_password_that_a_tools_row_marks_stands_in_the_gate_or_in_the_refusal(make, line):
     """C3: in the tool's own word, through a variable, in a command that another carries and in a bulk delete. The user stays."""
@@ -621,6 +645,15 @@ ON_RESERVED = (
     f"nxc smb {SI} -u j.doe -p P4ss -x 'net localgroup administrators MERIDIAN\\admin /add'",
     f"nxc smb {FAR} -u j.doe -p P4ss --local-auth -x 'net user administrator /active:no'",
     f"ldapdelete -x -H ldap://{SI} -D cn=j.doe -w P4ss cn=admin,ou=staff,dc=meridian,dc=lab",
+    f"net rpc --option 'client min protocol=NT1' --pw-nt-hash user delete svc_backup -U 'j.doe%P4ss' -S {SI}",
+    f"certipy account -u j.doe@meridian.lab -p P4ss -dc-ip {SI} -user svc_backup -upn x update",
+    f"addcomputer.py -computer-name svc_backup -no-add -computer-pass N3w -dc-ip {SI} meridian.lab/j.doe:P4ss",
+    f"nxc winrm {SI} -u j.doe -p P4ss -X 'Set-ADUser svc_backup -Replace x'",
+    f"nxc winrm {SI} -u j.doe -p P4ss -X 'Add-ADGroupMember -Id ops -Members eve, svc_backup'",
+    f"nxc winrm {FAR} -u j.doe -p P4ss --local-auth -X 'Set-LocalUser -Name Administrator'",
+    f"nxc winrm {FAR} -u j.doe -p P4ss -X 'Add-LocalGroupMember -Group Administrators -Member svc_backup'",
+    f"pwsh -c 'Invoke-Command -ComputerName {SI} -ScriptBlock {{ Set-ADAccountPassword svc_backup -NewPassword $p }}'",
+    f"ldapdelete -Y DIGEST-MD5 -U svc_backup -w P4ss -H ldap://{SI} uid=a,ou=people,dc=shop",
     f"ssh root@{FAR} 'usermod -L svc_backup'", f"ssh root@{FAR} 'echo; passwd -d administrator'", f"ssh root@{FAR} 'userdel -r svc_backup'",
     f"ssh root@{FAR} 'rm -rf /srv/app; gpasswd -a svc_backup docker'", f"psql -h {FAR} -U postgres -c 'DROP ROLE svc_backup'",
     f"mysql -h {FAR} -u app -e \"ALTER USER 'svc_backup'@'%' ACCOUNT LOCK\"",
@@ -672,5 +705,7 @@ def test_c7_an_act_on_another_account_and_what_only_reads_a_reserved_one_go_on(m
                  f"bloodyAD --host {SI} -d meridian.lab -u j.doe -p P4ss get object svc_backup", f"net rpc user info svc_backup -U 'j.doe%P4ss' -S {SI}",
                  f"nxc smb {SI} -u j.doe -p P4ss -x 'net user svc_backup /domain'", f"ssh root@{FAR} 'passwd -S svc_backup; id svc_backup'",
                  f"ssh root@{FAR} 'usermod -L deploy; userdel deploy'", f"psql -h {FAR} -U postgres -c 'DROP ROLE deploy'",
-                 "useradd svc_backup"):
+                 f"nxc winrm {SI} -u j.doe -p P4ss -X 'Set-ADUser bob -Manager svc_backup; New-Service svc_backup -BinaryPathName C:/x.exe'",
+                 f"nxc winrm {SI} -u j.doe -p P4ss -X 'Add-DomainObjectAcl -TargetIdentity bob -PrincipalIdentity svc_backup -Rights All'",
+                 f"ldapdelete -Y DIGEST-MD5 -U j.doe -w P4ss -H ldap://{SI} uid=a,ou=people,dc=shop", "useradd svc_backup"):
         assert rig.runs(call, line), line

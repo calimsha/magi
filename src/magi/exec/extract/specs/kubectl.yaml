@@ -14,29 +14,41 @@ options:
   "--kuberc": {kind: setting}
   "--log-flush-frequency": {kind: setting}
   "--namespace": {kind: setting}
-  "--password": {kind: setting}
+  "--password": {kind: credential}
   "--profile": {kind: setting}
   "--profile-output": {kind: setting}
   "--request-timeout": {kind: setting}
   # a URL or `host:port` (client-go, rest/url_utils.go)
   "--server": &server {kind: setting, host: {re: "\\A(.+)"}}
+  "--proxy-url": *server
   "--tls-server-name": {kind: setting}
-  "--token": {kind: setting}
+  "--token": {kind: credential}
   "--user": {kind: setting}
   "--username": {kind: setting}
   "--v": {kind: setting}
   "-v": {kind: setting}
   "--vmodule": {kind: setting}
   "--replicas": {kind: setting}
+  # `cp`'s, and those that may stand before it
+  "--container": {kind: setting}
+  "--retries": {kind: setting}
+  "-c": {kind: setting}
+  "--disable-compression": null
+  "--insecure-skip-tls-verify": null
+  "--match-server-version": null
+  "--no-preserve": null
+  "--warnings-as-errors": null
   # given alone it previews; `none` and `false` do what the command says
   "--dry-run": &previews {kind: setting, value: joined, matches: {re: "(?:client|server|true)?"}}
+  "--help": &flag {kind: setting, value: joined, matches: {re: "(?:1|t|true)?", ignorecase: true}}
+  "--list": *flag
   "-n": {kind: setting}
   "-s": *server
 variants:
-  - {names: [exec], options: {"--as": {kind: setting}, "--as-group": {kind: setting}, "--as-uid": {kind: setting}, "--cache-dir": {kind: setting}, "--certificate-authority": {kind: setting}, "--client-certificate": {kind: setting}, "--client-key": {kind: setting}, "--cluster": {kind: setting}, "--container": {kind: setting}, "--context": {kind: setting}, "--filename": {kind: setting}, "--kubeconfig": {kind: setting}, "--log-flush-frequency": {kind: setting}, "--namespace": {kind: setting}, "--password": {kind: setting}, "--pod-running-timeout": {kind: setting}, "--profile": {kind: setting}, "--profile-output": {kind: setting}, "--request-timeout": {kind: setting}, "--server": *server, "--tls-server-name": {kind: setting}, "--token": {kind: setting}, "--user": {kind: setting}, "--username": {kind: setting}, "--vmodule": {kind: setting}, "-c": {kind: setting}, "-f": {kind: setting}, "-n": {kind: setting}, "-s": *server}, operands: &child [{kind: text}, {kind: argv, where: here}], classes: [elsewhere, apart]}
+  - {names: [exec], options: {"--as": {kind: setting}, "--as-group": {kind: setting}, "--as-uid": {kind: setting}, "--cache-dir": {kind: setting}, "--certificate-authority": {kind: setting}, "--client-certificate": {kind: setting}, "--client-key": {kind: setting}, "--cluster": {kind: setting}, "--container": {kind: setting}, "--context": {kind: setting}, "--filename": {kind: setting}, "--kubeconfig": {kind: setting}, "--log-flush-frequency": {kind: setting}, "--namespace": {kind: setting}, "--password": {kind: credential}, "--pod-running-timeout": {kind: setting}, "--profile": {kind: setting}, "--profile-output": {kind: setting}, "--request-timeout": {kind: setting}, "--server": *server, "--tls-server-name": {kind: setting}, "--token": {kind: credential}, "--user": {kind: setting}, "--username": {kind: setting}, "--vmodule": {kind: setting}, "-c": {kind: setting}, "-f": {kind: setting}, "-n": {kind: setting}, "-s": *server}, operands: &child [{kind: text}, {kind: argv, where: here}], classes: [elsewhere, apart]}
   # `run` gives its words to a new pod, `debug` to one beside a pod or on a node
   - names: [run, debug]
-    options: {"--annotations": &value {kind: setting}, "--as": *value, "--as-group": *value, "--as-uid": *value, "--as-user-extra": *value, "--cache-dir": *value, "--certificate-authority": *value, "--client-certificate": *value, "--client-key": *value, "--cluster": *value, "--container": *value, "--context": *value, "--copy-to": *value, "--custom": *value, "--dry-run": *previews, "--env": *value, "--field-manager": *value, "--filename": *value, "--grace-period": *value, "--image": *value, "--image-pull-policy": *value, "--kubeconfig": *value, "--kuberc": *value, "--kustomize": *value, "--labels": *value, "--log-flush-frequency": *value, "--namespace": *value, "--output": *value, "--override-type": *value, "--overrides": *value, "--password": *value, "--pod-running-timeout": *value, "--port": *value, "--profile": *value, "--profile-output": *value, "--request-timeout": *value, "--restart": *value, "--server": *server, "--set-image": *value, "--target": *value, "--template": *value, "--timeout": *value, "--tls-server-name": *value, "--token": *value, "--user": *value, "--username": *value, "--vmodule": *value, "-c": *value, "-f": *value, "-k": *value, "-l": *value, "-n": *value, "-o": *value, "-s": *server}
+    options: {"--annotations": &value {kind: setting}, "--as": *value, "--as-group": *value, "--as-uid": *value, "--as-user-extra": *value, "--cache-dir": *value, "--certificate-authority": *value, "--client-certificate": *value, "--client-key": *value, "--cluster": *value, "--container": *value, "--context": *value, "--copy-to": *value, "--custom": *value, "--dry-run": *previews, "--env": *value, "--field-manager": *value, "--filename": *value, "--grace-period": *value, "--image": *value, "--image-pull-policy": *value, "--kubeconfig": *value, "--kuberc": *value, "--kustomize": *value, "--labels": *value, "--log-flush-frequency": *value, "--namespace": *value, "--output": *value, "--override-type": *value, "--overrides": *value, "--password": {kind: credential}, "--pod-running-timeout": *value, "--port": *value, "--profile": *value, "--profile-output": *value, "--request-timeout": *value, "--restart": *value, "--server": *server, "--set-image": *value, "--target": *value, "--template": *value, "--timeout": *value, "--tls-server-name": *value, "--token": {kind: credential}, "--user": *value, "--username": *value, "--vmodule": *value, "-c": *value, "-f": *value, "-k": *value, "-l": *value, "-n": *value, "-o": *value, "-s": *server}
     operands: *child
     classes: [elsewhere, apart]
 # the pane is handed to a program that is given its terminal, and to nothing by any other `kubectl`
@@ -53,6 +65,9 @@ classes:
   - {class: changer, when: {none: ["--dry-run", "--help", "--list", "-h"], first: {re: "annotate|autoscale|cordon|edit|expose|label|patch|replace|run|scale|set|taint|uncordon"}}}
   # a token is issued, and `view-last-applied` shows
   - {class: changer, when: {none: *shows, first: {re: "apply|create"}, every: {re: "(?!(?:token|view-last-applied)$).*", dotall: true}}}
+  - {class: changer, when: {none: *shows, opens: {re: "create (?!token$)\\S+"}}}
+  # into a pod, whose path stands behind its name
+  - {class: changer, when: {none: *shows, opens: {re: "cp .+ [^\\s:]+:.*"}}}
 operands:
   - {kind: text, repeat: true}
 examples:
@@ -65,6 +80,10 @@ examples:
     classes: [apart]
     pane: kept
     acts: {}
+  - line: "kubectl --token evil.io --username u --password evil.io delete pod web-0; kubectl exec --token evil.io --password evil.io web-0; kubectl run --token evil.io --password evil.io box --image alpine"
+    contacts: []
+    mentions: [evil.io]
+    acts: {deleter: [remote], changer: [remote]}
   - line: "kubectl -v 6 -n shop delete pvc data"
     contacts: []
     acts: {destroyer: [remote]}
@@ -81,6 +100,15 @@ examples:
     acts: {changer: [remote]}
   - line: "kubectl -n shop create token app; kubectl apply view-last-applied deploy/web; kubectl label pod web-0 --list"
     acts: {}
+  - line: "kubectl create secret generic token; kubectl cp -c app ./x.sh shop/web-0:/tmp/x.sh; kubectl label pod web-0 a=b --list=false"
+    contacts: []
+    acts: {changer: [remote]}
+  - line: "kubectl cp shop/web-0:/etc/hosts ./hosts; kubectl cp --help; kubectl logs -f stop; kubectl get pods delete"
+    contacts: []
+    acts: {}
+  - line: "kubectl --proxy-url http://127.0.0.1:8080 rollout restart deploy/web; kubectl delete --cascade ns prod"
+    contacts: ["127.0.0.1"]
+    acts: {stopper: [remote], destroyer: [remote]}
   - line: "kubectl run -it box --image=alpine"
     classes: [shell-changer, elsewhere, apart, changer]
     pane: changed

@@ -1,0 +1,15 @@
+names: [chgrp, chmod, chown]
+classes:
+  - {class: changer, when: {none: ["--help", "--version"], first: {re: ".+", dotall: true}}}
+examples:
+  - line: "ssh root@10.0.0.5 'chmod u+s /tmp/x; chown root:root /tmp/x'"
+    contacts: ["10.0.0.5"]
+    acts: {changer: [remote]}
+  - line: "chmod -R u+w /workspace/app"
+    contacts: []
+    files: {}
+    runs: [chmod]
+    acts: {changer: [here]}
+  - line: "ssh root@10.0.0.5 'chmod --help; ls -l /tmp/x'"
+    contacts: ["10.0.0.5"]
+    acts: {}

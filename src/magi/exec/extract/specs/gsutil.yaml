@@ -8,6 +8,10 @@ options:
   "-i": {kind: credential, part: user}
   "-o": {kind: setting}
   "-u": {kind: setting}
+  "-D": null
+  "-DD": null
+  "-m": null
+  "-q": null
 variants:
   # `rm` names what it deletes, a wildcard a pattern of it, `rsync` a source before what it writes to
   - names: [rm]
@@ -23,12 +27,52 @@ variants:
       "-j": {kind: setting}
       "-x": {kind: setting}
       "-y": {kind: setting}
+      "-C": null
+      "-J": null
+      "-P": null
+      "-R": null
+      "-U": null
+      "-c": null
+      "-d": null
+      "-e": null
+      "-i": null
+      "-n": null
+      "-p": null
+      "-r": null
+      "-u": null
     operands:
       - {kind: text}
       - {kind: path}
     classes:
       - bulk
       - {class: deleter, when: {given: ["-d"], none: ["-n"]}}
+      - {class: changer, when: {none: ["-n"], opens: {re: "rsync .+ (?:gs|s3)://.*"}}}
+  - names: [cp, mv]
+    options:
+      "-L": {kind: setting}
+      "-a": {kind: setting}
+      "-j": {kind: setting}
+      "-s": {kind: setting}
+      "-z": {kind: setting}
+      "--stet": null
+      "-A": null
+      "-D": null
+      "-I": null
+      "-J": null
+      "-P": null
+      "-R": null
+      "-U": null
+      "-Z": null
+      "-c": null
+      "-e": null
+      "-n": null
+      "-p": null
+      "-r": null
+      "-v": null
+    # the last is what it writes to, a bucket or a file of this machine
+    operands:
+      - {kind: path, repeat: true}
+      - {kind: path, role: copied-to, forms: [unc]}
 classes:
   - {class: destroyer, when: {first: {re: rb}}}
 examples:
@@ -39,6 +83,22 @@ examples:
     runs: [gsutil]
   - line: "gsutil cp gs://bucket-name/o http://192.0.2.10/o"
     contacts: ["192.0.2.10", storage.googleapis.com]
+  - line: "gsutil -m cp -r -z html ./site gs://b/site; gsutil -m rsync -r ./site gs://b"
+    contacts: [storage.googleapis.com]
+    files: {}
+    acts: {changer: [target]}
+  - line: "gsutil mv gs://a/x gs://b/x"
+    acts: {changer: [target]}
+  - line: "gsutil cp 'gs://a/team report.txt' gs://a/y gs://a/z/"
+    contacts: [storage.googleapis.com]
+    acts: {changer: [target]}
+  - line: "gsutil -m cp -r gs://b/a gs://b/c ./site; gsutil cp gs://a/x gs://a/y cp; gsutil cp 'gs://a/team report.txt' gs://a/y /workspace/e/"
+    contacts: [storage.googleapis.com]
+    files: {}
+    acts: {changer: [here]}
+  - line: "gsutil rsync -n ./site gs://b; gsutil rsync 'gs://a/team report' ./site; gsutil cp gs://a/x -"
+    contacts: [storage.googleapis.com]
+    acts: {}
   - line: "gsutil -m rm -r gs://b"
     contacts: [storage.googleapis.com]
     mentions: []
@@ -53,7 +113,7 @@ examples:
     contacts: [storage.googleapis.com]
     mentions: []
     files: {}
-    classes: [bulk, deleter]
+    classes: [bulk, changer, deleter]
   - line: "gsutil rsync -n -d x gs://b"
     classes: [bulk]
   - line: "gsutil rb gs://b"

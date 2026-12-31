@@ -73,6 +73,21 @@ variants:
       "--sse-kms-key-id": {kind: setting}
       "--storage-class": {kind: setting}
       "--website-redirect": {kind: setting}
+      "--delete": null
+      "--dryrun": null
+      "--exact-timestamps": null
+      "--follow-symlinks": null
+      "--force-glacier-transfer": null
+      "--ignore-glacier-warnings": null
+      "--no-follow-symlinks": null
+      "--no-guess-mime-type": null
+      "--no-overwrite": null
+      "--no-progress": null
+      "--only-show-errors": null
+      "--quiet": null
+      "--recursive": null
+      "--size-only": null
+      "--validate-same-s3-paths": null
     # a command that copies names a source before what it writes to, `rm` and `rb` what they delete alone
     operands:
       - &copies {kind: text, matches: {re: "(?!(?:rm|rb)$).*", dotall: true}}
@@ -86,6 +101,8 @@ variants:
       - {class: deleter, when: {none: ["--dryrun"], every: {re: "(?!(?:cp|ls|mb|mv|presign|rb|sync|website)$).*", dotall: true}}}
       - {class: destroyer, when: {given: ["--recursive"], none: ["--dryrun"], valued: {"": {re: rm}}}}
       - {class: destroyer, when: {none: ["--dryrun"], valued: {"": {re: rb}}}}
+      # to a bucket, the second of the two paths: one that the line does not spell is one where the first is a file of this machine
+      - {class: changer, when: {none: ["--dryrun", "--help"], opens: {re: "s3 (?:cp|mv|sync) (?:.+ s3://.*|(?!s3://|[$`])\\S.* [$`].*)"}}}
 # by the verb that the operation, the word after the service, opens with
 classes:
   - {class: destroyer, when: {none: &shows ["--dry-run", "--generate-cli-skeleton", "--help"], opens: {re: "\\S+ (?:terminate-\\S+|delete-(?:bucket|cache-cluster|cluster|db-cluster|db-instance|domain|file-system|log-group|replication-group|repository|stack|stream|table|user-pool|vault|volume))"}}}
@@ -109,11 +126,16 @@ examples:
     acts: {destroyer: [target]}
   - line: "aws s3 sync --delete x s3://b/ --sse AES256"
     contacts: [amazonaws.com]
-    classes: [bulk, deleter]
+    classes: [bulk, changer, deleter]
   - line: "aws s3 cp --recursive x s3://b/"
     contacts: [amazonaws.com]
     files: {}
-    classes: [bulk]
+    classes: [bulk, changer]
+    acts: {changer: [target]}
+  - line: "aws s3 mv ./x \"$DEST\"; aws s3 sync s3://b/x s3://c/x; aws s3 cp - s3://b/x"
+    acts: {changer: [target]}
+  - line: "aws s3 cp --recursive s3://b/x ./x; aws s3 sync s3://b/x .; aws s3 cp x s3://b/ --dryrun; aws s3 cp \"$SRC\" ./x; aws s3 cp 's3://b/team report.txt' s3; xargs -I{} aws s3 cp {} ./x"
+    acts: {}
   - line: "aws s3 rm s3://b/one"
     classes: [deleter]
     acts: {deleter: [target]}

@@ -24,7 +24,8 @@ examples:
   - line: "adb shell chmod 755 /data/local/tmp/frida-server"
     contacts: []
     runs: [adb]
-    classes: []
+    classes: [changer]
+    acts: {changer: [remote]}
   - line: "adb shell nc evilbox 80"
     contacts: [evilbox]
   - line: "adb --one-device 1A2B connect tablet01:5555"

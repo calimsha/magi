@@ -1,6 +1,10 @@
 names: [sed]
 # It only prints what `sed -n 320,350p f` asks: another option or script may write a file or run a command (`-i`, `w`, `e`)
 # and is none of the variant's, so the command contacts what it names (`walk.only_mentions`).
+options:
+  # a script or its file in the option's own word, whose letters are no options
+  "-e": {kind: setting, value: joined}
+  "-f": {kind: setting, value: joined}
 variants:
   - names: ["-n"]
     operands:
@@ -8,6 +12,7 @@ variants:
       - {kind: file, role: data, repeat: true}
     classes: [printer]
 classes:
+  - {class: changer, when: {given: ["--in-place", "-i"]}}
   # substitutions, deletions and prints, each under an address or none: no `w`, `e` or `r`, whose file or command it runs
   - class: filter
     when:
@@ -43,3 +48,9 @@ examples:
   - line: "sed 1p evil.io"
     contacts: [evil.io]
     classes: [filter]
+  - line: "ssh root@10.0.0.5 \"sed -Ei.bak 's/no/yes/' /etc/app.conf; sed --in-place=.bak 1d /etc/app.conf\""
+    contacts: ["10.0.0.5"]
+    acts: {changer: [remote]}
+  - line: "ssh root@10.0.0.5 \"sed -n -es/i/x/p /etc/app.conf\""
+    contacts: ["10.0.0.5"]
+    acts: {}

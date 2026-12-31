@@ -1,0 +1,21 @@
+names: [snmpset]
+common: snmp
+operands:
+  - {kind: host, forms: [bare, remote, field], fields: {udp: [1], tcp: [1], udp6: [1], tcp6: [1], tls: [1], dtls: [1], ssh: [1]}}
+  # the internet's subtree of object identifiers, then the type and the value that each is set to
+  - {kind: number, matches: {re: "\\.?1\\.3(?:\\.\\d+)*"}}
+  - {kind: text, repeat: true}
+classes:
+  - {class: changer, when: {none: ["--help", "--version", "-H", "-V", "-h"]}}
+examples:
+  - line: "snmpset -v2c -c private sw01 1.3.6.1 a 10.9.9.9"
+    contacts: [sw01, "10.9.9.9"]
+  - line: "snmpset -v2c -c private 192.0.2.10 1.3.6.1.2.1.1.6.0 s marker"
+    contacts: ["192.0.2.10"]
+    acts: {changer: [target]}
+  - line: "snmpset -v3 -c evil.io -u evil.io -A evil.io -X evil.io -l authPriv rtr02 sysLocation.0 s marker"
+    contacts: [rtr02]
+    mentions: [evil.io]
+  - line: "snmpset -h"
+    contacts: []
+    acts: {}
