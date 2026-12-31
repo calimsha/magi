@@ -30,6 +30,7 @@ from magi.state.fold.coverage import shut_to_leads
 from magi.state.listeners import ListenerPurpose
 
 from . import codecheck as CC
+from . import leadcheck
 from .refusal import ToolRefused
 from .registry import Bodies
 
@@ -250,17 +251,23 @@ class PlannerTools(Bodies):
                                                 description=M.LeadAdd.model_fields["topic"].description)] = None,
              site: Annotated[str | None, Field(min_length=3, max_length=M.FIX_SITE_MAX, pattern=M.FIX_SITE_RE,
                                                description=(
-                 "only for a flaw at a place, one token: path:function, or a route"))] = None) -> str:
+                 "only for a flaw at a place, one token: path:function, or a route"))] = None,
+             apart: Annotated[list[str] | None, Field(description=(
+                 "the open leads on the same subject that the reply to this call listed, by id (F-NNN), once you read "
+                 "them and yours asks another question"))] = None) -> str:
         """Open a lead on your claim, from the records `basis` names: on a host it is the host's, whichever of its rows
         you name, and the run opens a row of its own for it; on a repository it is a facet of the row you name. It owes
         an answer: the sessions of the row that owes it read it in their brief, a verdict is not carried and that row
         does not close covered until it is answered or ruled out, and a lead with a `site` is answered by a finding at
         that site. Under the operator's settings it is recorded, or is journaled and applied to nothing: the result
-        says which; the operator rules it out. Refused: a row that is no coverage row, a row whose leads no session
-        would work (a closed repository row, a host the operator set aside: the operator reopens it), a topic not in
-        the list, missing on a host or given on a repository, a basis that names no record of the ledger, a site a row
-        of the host records already as a lead or a finding, and a host you recorded 20 leads for. The sessions read your
-        claim, never the operator's message: a lead that rests on one says in its claim what the message told.
+        says which; the operator rules it out. While the target has open leads on the same subject (on a host the
+        `topic`, `other` apart; on a repository the file of the `site`), nothing is recorded yet: the reply lists the
+        newest, and the call sent again with those you read in `apart` is recorded. Refused: a row that is no coverage
+        row, a row whose leads no session would work (a closed repository row, a host the operator set aside: the
+        operator reopens it), a topic not in the list, missing on a host or given on a repository, a basis that names
+        no record of the ledger, a site a row of the host records already as a lead or a finding, and a host you
+        recorded 20 leads for. The sessions read your claim, never the operator's message: a lead that rests on one
+        says in its claim what the message told.
 
         The topics, each with the question its lead asks:
         {topics}"""
@@ -269,7 +276,10 @@ class PlannerTools(Bodies):
                               "met, or by the operator")
         if why := topics.refusal(topic, TR.kind_of(self.st.state, row).leads_home):
             raise ToolRefused(why)
-        return self._directed("lead", row=row, claim=claim, basis=list(dict.fromkeys(basis)), name=name, topic=topic, site=site)
+        if found := leadcheck.alike(self.st, row, {"topic": topic, "site": site, "apart": apart or []}):
+            return leadcheck.asked_first(self.st.state, found, None, "what it lacks you tell its row with `steer`")
+        return self._directed("lead", row=row, claim=claim, basis=list(dict.fromkeys(basis)), name=name, topic=topic,
+                              site=site, apart=apart or None)
 
     def rule(self, row: Row,
              accept: Annotated[Sequence[str], Field(max_length=M.FACET_IDS_MAX, description=(

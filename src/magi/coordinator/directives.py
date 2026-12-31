@@ -150,13 +150,13 @@ def _takes_answer(store: EventStore, row: str, of: int | None) -> bool:
 
 
 def build_lead(args: Mapping[str, Any], store: EventStore, cfg: Mapping[str, Any]) -> dict[str, Any]:
-    """`lead(row, claim, basis[, name, topic, site])` as the planner's `lead.add`. The first record of `basis` is its
+    """`lead(row, claim, basis[, name, topic, site, apart])` as the planner's `lead.add`. The first record of `basis` is its
     `source`, and `saw` is fixed words that name them all."""
     basis = list(args["basis"])
     return {"kind": "lead.add", "scope_item": args["row"], "claim": args["claim"], "source": basis[0],
             **({"basis": basis[1:]} if basis[1:] else {}),
             "saw": f"read by the planner in {', '.join(basis)}"[:M.SAID_MAX],
-            **{k: args[k] for k in ("name", "topic", "site") if args.get(k)}}
+            **{k: args[k] for k in ("name", "topic", "site", "apart") if args.get(k)}}
 
 
 def build_rule(args: Mapping[str, Any], store: EventStore, cfg: Mapping[str, Any]) -> dict[str, Any]:
