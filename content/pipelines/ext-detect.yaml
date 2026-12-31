@@ -17,6 +17,8 @@ words: the automated detection of known flaws
 stage: detection
 range: any
 contacts: target
+# whom the daily refresh of nuclei's templates (`-ut`) asks for their newest version
+reaches: [api.pdtm.sh]
 input: fingerprints
 after: [ext-web, int-ssh, ext-mail-probe, ext-archive-check, ext-auth-surface]
 needs: [ext-web]
