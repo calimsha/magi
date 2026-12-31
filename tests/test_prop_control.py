@@ -32,6 +32,7 @@ from fixtures.coordinator import (
 from fixtures.engyaml import scaffolded
 from fixtures.ledger_seed import (
     REPO,
+    as_worker,
     attempt,
     audited,
     host_lead,
@@ -57,6 +58,7 @@ from magi.coordinator import stages as ST
 from magi.coordinator import turns as TU
 from magi.coordinator.gate_kinds import stall_gate
 from magi.engagement import threads as TH
+from magi.mcp.registry import TOOLS
 from magi.state import EventStore, Refused
 from magi.state import facets as FC
 from magi.state import goals as GL
@@ -740,26 +742,35 @@ def test_r4_a_hand_back_is_refused_while_the_row_owes_and_only_the_operator_rule
 
 
 @pytest.mark.security
-def test_r4_a_hand_back_is_refused_while_its_session_owes_what_came_of_a_credential_it_used(tmp_path):
+@pytest.mark.parametrize("role", ["handler", "scout", "generator", "screen", "cve"])
+def test_r4_a_hand_back_is_refused_while_its_session_owes_what_came_of_a_credential_it_used(tmp_path, role):
     """R4: one refusal names a web session, a token and a key with the hosts each was used on, to the session that used them
-    alone, and one call answers it. An answer by address is one for the host's name once the map ties them."""
+    alone, and one call answers it, a helper's with `unseen` for a host that is not its target. An answer by address is one for
+    the host's name once the map ties them."""
     shop, api, web = "shop.test", "api.test", "web01.test"
     rig = CredRig(tmp_path, "ctf", hosts=(SI, shop))
     for host in (api, web):
         rig.store.apply({"kind": "scope.add", "section": "in", "entry_kind": "host", "value": host, "source": "operator"})
-    mine, other = rig.tools(), rig.tools(worker="w2", row=shop)
+    first, other = rig.tools(), rig.tools(worker="w2", row=shop)
+    mine = first if role == "handler" else rig.tools(role, f"{role}-1")
     for ref, type_ in (("loot/alice.jar", "token"), ("loot/ci.token", "api-key"), ("loot/id_rsa", "ssh-key")):
-        rig.record(mine, ref, type_)
-    for line in (f"curl -s -b loot/alice.jar http://{shop}/account", f"curl -s http://{shop}/v1/me -d @loot/ci.token",
-                 f"curl -s http://{api}/v1/me -d @loot/ci.token", f"ssh -i loot/id_rsa deploy@{web} id"):
-        assert rig.runs(mine, line)
+        rig.record(first, ref, type_)
+    for ref, host, line in (("loot/alice.jar", shop, f"curl -s -b loot/alice.jar http://{shop}/account"),
+                            ("loot/ci.token", shop, f"curl -s http://{shop}/v1/me -d @loot/ci.token"),
+                            ("loot/ci.token", api, f"curl -s http://{api}/v1/me -d @loot/ci.token"),
+                            ("loot/id_rsa", web, f"ssh -i loot/id_rsa deploy@{web} id")):
+        if role in TOOLS["exec"].roles:
+            assert rig.runs(mine, line)
+        else:                                       # it runs no command: the use as the guard of its own tools records it
+            as_worker(rig.store, {"kind": "cred.use", "cred": ref, "scope_item": SI, "worker": f"{role}-1", "target": host}, f"worker:{role}-1")
     said = mine("handback", summary="done")
     assert said.startswith("REFUSED") and {x for x in said.splitlines() if x.startswith("- ")} == {
         f"- cred loot/alice.jar: {shop}", f"- cred loot/ci.token: {shop}, {api}", f"- cred loot/id_rsa: {web}"}
     assert other("handback", summary="done").startswith("hand-back recorded")
+    alice, ci = ({"admin": [shop]}, {"opened": [api], "refused": [shop]}) if role == "handler" else ({"unseen": [shop]}, {"unseen": [api, shop]})
     mine("record_outcome", outcomes=[
-        {"cred": "loot/alice.jar", "service": "443/tcp", "place": "service", "answers": {"admin": [shop]}},
-        {"cred": "loot/ci.token", "service": "443/tcp", "place": "service", "answers": {"opened": [api], "refused": [shop]}},
+        {"cred": "loot/alice.jar", "service": "443/tcp", "place": "service", "answers": alice},
+        {"cred": "loot/ci.token", "service": "443/tcp", "place": "service", "answers": ci},
         {"cred": "loot/id_rsa", "service": "ssh", "place": "host", "answers": {"opened": [SI]}}])
     assert [x for x in mine("handback", summary="done").splitlines() if x.startswith("- ")] == [f"- cred loot/id_rsa: {web}"]
     mine("record_map", hosts=[{"host": SI, "hostnames": [web]}])
