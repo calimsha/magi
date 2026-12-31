@@ -61,6 +61,7 @@ from magi.state.accounts import key as account_key
 from magi.state.changes import Changes, Cursor
 from magi.state.fold.map import CVES
 from magi.state.queries import cve_facts
+from magi.state.store import owner_gates_secrets
 from magi.state.tracks import is_tls, is_web
 from magi.state.triggers import HARNESS
 from magi.state.views.spawn import open_recon, source_findings
@@ -106,7 +107,7 @@ def _reads(st: Mapping, row: Mapping) -> bool:
     return LC.takes_work(st, row) or _closed(st, row)
 
 
-SCAN = PS.Declared(SKT.ROW_PARTS | {"dead_ends", "handlers", "helpers", "findings", "cred_approvals", AC.ACCESS}, inputs=_stamp,
+SCAN = PS.Declared(SKT.ROW_PARTS | {"dead_ends", "handlers", "helpers", "findings", "cred_approvals", "engagement", AC.ACCESS}, inputs=_stamp,
                    aside={"attempts": "a facet a session's attempts exhausted or achieved, read at its hand-back, which moves the row",
                           RN.SECTION: "the run that closed a step (`facets.held`), whose answer no condition reads",
                           CVES: "a CVE fact, which moves the map host it is recorded on"})
@@ -116,12 +117,13 @@ SCAN = PS.Declared(SKT.ROW_PARTS | {"dead_ends", "handlers", "helpers", "finding
 class Subject:
     """What one facet is about: its key ('' for the row itself), the words a brief shows and, for a port, its map
     row. `under`: what stands in the key before `key`. `of`: the key as the ledger spells it, once `subjects` gave it the
-    form a step keeps."""
+    form a step keeps. `account`: the label names an account."""
     key: str
     label: str
     port: Mapping | None = None
     under: str = ""
     of: str = ""
+    account: bool = False
 
 
 # one exact version: a token that does not restart on its own first number after a hyphen (`3.5-3.10`, a range), then at
@@ -181,11 +183,13 @@ def _phase_reached(st: dict, mp: Mapping, si: str, row: Mapping, phase: str) -> 
 def subjects(st: dict, mp: Mapping, si: str, row: Mapping, d: CL.Declared, hosts: list[dict],
              tries: CT.Tries = CT.NONE) -> list[Subject]:
     """The subjects declaration `d` opens a facet for on row `si`, one each, in the form a step keeps: one the secret gate
-    refuses would hold back every step of its row. `tries` says who owes the try of a CVE."""
+    refuses would hold back every step of its row. A label that reads as a secret is withheld where the owner gates
+    secrets, an account's everywhere. `tries` says who owes the try of a CVE."""
     def kept(s: Subject) -> Subject:
         label = s.label[:M.FACET_SUBJECT_MAX]
-        secret = looks_like_secret(s.label) or looks_like_secret(label)
-        return Subject(FC.subject_key(s.key, s.label, s.under), f"{d.per} withheld" if secret else label, s.port, of=s.under + s.key)
+        if (looks_like_secret(s.label) or looks_like_secret(label)) and (s.account or owner_gates_secrets(st["engagement"]["owner"])):
+            label = AC.WITHHELD if s.account else f"{d.per} withheld"
+        return Subject(FC.subject_key(s.key, s.label, s.under), label, s.port, of=s.under + s.key)
     return [kept(s) for s in _subjects(st, mp, si, row, d, hosts, tries)]
 
 
@@ -253,7 +257,7 @@ def _credentials(st: dict, mp: Mapping, si: str, _row: Mapping, _d: CL.Declared,
     held = {ref: Subject(ref, ref) for ref in ((LS.account_of(st, c["cred"]) or c)["cred"] for c in valid)}
     for p in AC.administrative(st, mp, si):
         ref, who = p["cred"], AC.account_text(p)
-        held.setdefault(ref or f"login:{who.lower()}", Subject(ref, ref) if ref else Subject(who.lower(), who, under="login:"))
+        held.setdefault(ref or f"login:{who.lower()}", Subject(ref, ref) if ref else Subject(who.lower(), who, under="login:", account=True))
     return [*held.values()]
 
 
@@ -269,7 +273,7 @@ def _domain_accounts(st: dict, mp: Mapping, si: str, _row: Mapping, _d: CL.Decla
     for domain in _domains(st, mp, si, hosts):
         for p in AC.held_in(st, mp, domain):
             who = account_key(p["account"])
-            held.setdefault((domain, who), Subject(who, AC.account_text(p), under=f"{domain}/"))
+            held.setdefault((domain, who), Subject(who, AC.account_text(p), under=f"{domain}/", account=True))
     return [*held.values()]
 
 
@@ -311,7 +315,7 @@ PER: Mapping[M.FacetPer, Per] = {
     "port": Per("host", _ports, reopens="surface"),
     "product": Per("host", lambda st, mp, si, row, d, hosts, _: [Subject(k, v) for k, v in _products(hosts).items()],
                    reopens="surface"),
-    "identity": Per("host", lambda st, mp, si, *_: [Subject(k, v) for k, v in _gained(st, mp, si).items()]),
+    "identity": Per("host", lambda st, mp, si, *_: [Subject(k, v, account=True) for k, v in _gained(st, mp, si).items()]),
     "credential": Per("host", _credentials, reopens="valid_on"),
     "domain": Per("host", lambda st, mp, si, row, d, hosts, _: [Subject(x, x) for x in _domains(st, mp, si, hosts)],
                   reopens="surface"),

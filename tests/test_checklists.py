@@ -14,11 +14,11 @@ from fixtures.ledger_seed import (
     audited,
     deadend,
     finding_event,
-    gated_store,
     helper_session,
     host_lead,
     knobs,
     lead_rows,
+    looked,
     mk,
     on_a_line,
     provided,
@@ -865,24 +865,37 @@ def test_a_guest_session_on_a_member_opens_no_step_of_the_domain_and_reopens_no_
     assert _reopened(s) == [(ROW, "account", f"{DOM}/ada")]
 
 
-HELD_BACK = {               # a subject whose key reads as a secret, and one beside it whose key does not
+HEX = "9f86d081884c7d659a2feaa0c55ad015"
+COMMIT = f"1.22.0+{HEX}a3bf4f1b"                             # a version that holds the commit it was built from
+HELD_BACK = {               # a subject whose key reads as a secret, its label by owner, and one beside it whose key does not:
+                            # a client's map takes no version that reads as a secret
     "a machine's account beside its domain": (
         "domain-account", _maps(ports=["88/tcp:kerberos-sec", "389/tcp:ldap"], facts=["domain=corp.internal"]),
         [{"kind": "login.seen", "realm": "corp.internal", "service": "smb",
           "answers": {"opened": {OTHER: ["DESKTOP-AB1C2D3$", "bob"]}}}],
-        "corp.internal/sha256:", "corp.internal\\DESKTOP-AB1C2D3$", "corp.internal/bob"),
+        "corp.internal/sha256:", {"client": "corp.internal\\DESKTOP-AB1C2D3$", "lab": "corp.internal\\DESKTOP-AB1C2D3$"},
+        "corp.internal/bob"),
+    "an account named like a hash": (
+        "credential", _maps(ports=["22/tcp:ssh"]),
+        [{"kind": "login.seen", "realm": ROW, "service": "ssh", "answers": {"admin": {ROW: [HEX, "bob"]}}}],
+        "login:sha256:", {"client": "account withheld", "lab": "account withheld"}, "login:bob"),
     "a web session's file": (
         "credential", _maps(ports=["443/tcp:https:nginx:1.26.2"]),
         [{**_valid(ref), "username": who} for ref, who in (("loot/web01-Qx7Zp2Lm9Vt4Kd8s", "noah"), ("loot/ann.txt", "ann"))],
-        "sha256:", "credential withheld", "loot/ann.txt"),
+        "sha256:", {"client": "credential withheld", "lab": "loot/web01-Qx7Zp2Lm9Vt4Kd8s"}, "loot/ann.txt"),
+    "a product built from a commit": (
+        "product", _maps(ports=[f"3000/tcp:http:Gitea:{COMMIT}", "80/tcp:http:nginx:1.26.2"]), [_maps()],
+        "sha256:", {"lab": f"Gitea {COMMIT}"}, "nginx 1.26.2"),
 }
 
 
-@pytest.mark.parametrize(("per", "maps", "shown", "digest", "label", "beside"), HELD_BACK.values(), ids=HELD_BACK)
-def test_a_subject_that_reads_as_a_secret_holds_back_no_other_step_of_its_row_where_secrets_are_gated(
-        tmp_path, per, maps, shown, digest, label, beside):
-    """Its own step opens under a digest, once, and every other key keeps its form."""
-    s = gated_store(tmp_path, ROW, OTHER)
+@pytest.mark.parametrize(("case", "owner"), [(case, owner) for case, x in HELD_BACK.items() for owner in x[4]])
+def test_a_subject_that_reads_as_a_secret_holds_back_no_other_step_of_its_row_and_is_withheld_where_secrets_are_gated(
+        tmp_path, case, owner):
+    """Its own step opens under a digest, once, and every other key keeps its form. An account's name is withheld on every
+    engagement, any other label only where the owner gates secrets."""
+    per, maps, shown, digest, labels, beside = HELD_BACK[case]
+    s = seed(mk(tmp_path, owner, "supervised"), ROW, OTHER)
     s.apply(maps)
     s.apply_many(shown)
     c = Coord(s, corpus(tmp_path, {"host": [decl("about", per=per, phase="post-exploitation"), decl("port", per="port"),
@@ -891,10 +904,26 @@ def test_a_subject_that_reads_as_a_secret_holds_back_no_other_step_of_its_row_wh
     steps = _states(s, ROW)
     assert {"host/whole", f"host/about {beside}", *(f"host/port {p.partition(':')[0]}" for p in maps["ports"])} < steps.keys(), c.lines
     [(key, told)] = [(f["subject"]["key"], f["subject"]["label"]) for f in FC.of(row(s, ROW)) if "sha256:" in f["subject"]["key"]]
-    assert key.startswith(digest) and told == label
+    assert key.startswith(digest) and told == labels[owner]
     s.apply_many(shown)
     scan(c)
     assert _states(s, ROW) == steps and s.verify()
+
+
+def test_a_labs_product_whose_version_holds_a_commit_is_named_to_its_lookup_and_its_session_and_its_step_closes(tmp_path):
+    """Its closed host, reopened by the product, says which one it was."""
+    s = seed(mk(tmp_path), ROW, OTHER)
+    c = Coord(s, CONTENT)
+    s.apply(_maps(ports=["80/tcp:http:nginx:1.26.2"]))
+    scan(c)
+    _shuts(s, ROW)
+    s.apply(_maps(ports=[f"3000/tcp:http:Gitea:{COMMIT}"]))
+    scan(c)
+    assert on_a_line(SP.spawn_brief(*s.snapshot(), ROW, "handler"), f"Gitea {COMMIT}", "found on it after it closed")
+    [step] = [f for f in FC.open_research(s.state, ROW) if f["subject"]["label"].startswith("Gitea")]
+    assert f"  P1: Gitea {COMMIT}" in H.cve_brief(*s.snapshot(), ROW, HS.listed([step])).splitlines()
+    looked(s, ROW, [step["id"]])
+    assert FC.label_state(s.state, ROW, step["id"]) == FC.CLOSED
 
 
 def test_a_domain_whose_name_reads_as_a_secret_keeps_its_steps_and_the_record_that_closes_one(tmp_path):

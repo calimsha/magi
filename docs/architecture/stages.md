@@ -20,7 +20,7 @@ A worker session is given two texts. The *system prompt* holds the shared rules 
 
 What a row must settle is recorded as *facets* on it: questions that each end with an answer, a try or a ruling. Most facets are steps. A step comes from a checklist in the content, which says what to do, what it is about and what closes it ([`../engagement-files.md`](../engagement-files.md#the-checklists-a-row-is-held-to)).
 
-When the ledger or the content has changed, the coordinator compares the checklists with the rows. It opens a step once for each subject: once for each port, for instance, for each account gained or for each type of business object the map names. A subject whose key reads as a secret or is too long is kept under a digest, and words that read as one say only that they are withheld, so it holds back no other step of its row. A step whose condition no longer holds is withdrawn. Steps about a host belong to the host's own row, whichever of its rows found the port or gained the account ([`tracks.md`](tracks.md#a-hosts-rows)).
+When the ledger or the content has changed, the coordinator compares the checklists with the rows. It opens a step once for each subject: once for each port, for instance, for each account gained or for each type of business object the map names. A subject whose key reads as a secret or is too long is kept under a digest, so it holds back no other step of its row. Words that read as a secret say only that they are withheld where the target's owner gates secrets, and an account's name does so on every engagement. A step whose condition no longer holds is withdrawn. Steps about a host belong to the host's own row, whichever of its rows found the port or gained the account ([`tracks.md`](tracks.md#a-hosts-rows)).
 
 A step about a row as a whole opens with its phase. Recon opens at once, foothold at the first attempt, post-exploitation when a first account is gained, and any other phase at the first hand-back that states a verdict. A host row that was closed is reopened when a step would open about a port, product, domain or credential that is new to it, or about a new account of a domain it controls.
 
@@ -28,7 +28,7 @@ The accounts of a domain are those the harness saw get in somewhere under one of
 
 A step closes as its checklist says: by an answer with its evidence, by a record in the ledger, by an attempt, or by the result of a pipeline.
 
-*In the code:* `skills/checklists.py`, `coordinator/checklists.py` (`scan`, `PER`, `subjects`, `_reopening`), `state/access.py` (`held_in`), `state/facets.py` (`settled`, `states`, `subject_key`).
+*In the code:* `skills/checklists.py`, `coordinator/checklists.py` (`scan`, `PER`, `subjects`, `_reopening`), `state/access.py` (`held_in`), `state/facets.py` (`settled`, `states`, `subject_key`, `subject_words`).
 
 ## The first look
 

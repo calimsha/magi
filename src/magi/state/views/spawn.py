@@ -223,7 +223,7 @@ def _mapped_lines(h: dict | None, comp: dict | None, ports: frozenset[str] | Non
     return [*(_host_lines(h, ports) if h else []), *(_component_lines(comp) if comp else [])]
 
 
-# What reopened a row, by the reason of its grant (`models.RevisitReason`); `{key}` is the grant's `cred`
+# What reopened a row, by the reason of its grant (`models.RevisitReason`); `{key}` is the grant's `cred` in words
 _REVISIT_WHY: Mapping[str, str] = {"valid_on": "access {key} is confirmed here",
                                    "condition": "a condition of dead end {key} is met",
                                    "cve": "{key} was proved on another host",
@@ -231,14 +231,14 @@ _REVISIT_WHY: Mapping[str, str] = {"valid_on": "access {key} is confirmed here",
                                    "account": "an account of its domain, {key}, was won after it closed"}
 
 
-def _reopened_lines(live: list[dict]) -> list[str]:
+def _reopened_lines(row: dict, live: list[dict]) -> list[str]:
     """The live grants that reopened the row; those that only raised its attempt ceiling are `_ceiling_lines`'s."""
     revisits = [g for g in live if g.get("reason") not in CEILING_GRANTORS]
     if not revisits:
         return []
     return [("REOPENED (revisit) — this target was closed; it was reopened for another pass. "
              "Focus this pass on what reopened it:"),
-            *[f"  - {_REVISIT_WHY[g['reason']].format(key=g['cred'])} (+{g['budget']} attempts)" for g in revisits]]
+            *[f"  - {_REVISIT_WHY[g['reason']].format(key=FC.subject_words(row, g['cred']))} (+{g['budget']} attempts)" for g in revisits]]
 
 
 def _ceiling_lines(st: dict, row: dict, live: list[dict]) -> list[str]:
@@ -256,7 +256,7 @@ def _ceiling_lines(st: dict, row: dict, live: list[dict]) -> list[str]:
 
 def _reopen_lines(st: dict, row: dict) -> list[str]:
     live = live_grants(row)
-    return [*_reopened_lines(live), *_ceiling_lines(st, row, live)]
+    return [*_reopened_lines(row, live), *_ceiling_lines(st, row, live)]
 
 
 def _work_lines(st: dict, row: dict) -> list[str]:
