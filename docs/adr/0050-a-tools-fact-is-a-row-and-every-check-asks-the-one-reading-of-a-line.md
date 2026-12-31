@@ -25,8 +25,7 @@ commands of `ssh` or the statements of a database client, and is read for the ho
 the tool connects to, as with `nc`, and is what the line says to that host. One word relates two arguments of a tool:
 `pins` names the option that gives a URL's host and port another address to connect to, as curl's `--resolve` does. One word
 tells of the inside of a file: `described` names the keys of a YAML file, the block that only describes it first, as the
-`info` of a nuclei template. Two words tell of a path the tool makes and prints, as `mktemp` does: `made` is a template of
-it and `made-in` the directory it lies in. A variable that takes what the tool prints is then known by its place.
+`info` of a nuclei template.
 
 **A row tells what its tool does where it acts.** Four classes say it, outright or where the arguments meet a condition:
 a `destroyer` removes or overwrites a store or a tree whole, a `stopper` halts or restarts a machine or a service, a

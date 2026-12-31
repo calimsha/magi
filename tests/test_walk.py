@@ -202,31 +202,12 @@ ENVS = [{}, ARGS_LATER, {"H": ("10.0.0.1", "evilbox"), "T": ("box.in.test",), "1
     ("command builtin export H=evilbox", ("evilbox",)),
     ("H=$(cat hosts)", ()),                              # a file's content: checked on its own, traced to no value
     ("read H < hosts", ()),
-    ("H=$(mktemp -d)", ("/tmp/XXXXXXXXXX",)),            # a new path, known by its place
-    ("T=/srv/t; H=\"$(mktemp -qd \"$T/a.XXX\" 2>/dev/null)\"", ("/srv/t/a.XXX",)),
-    ("H=`/usr/bin/mktemp --suffix .sh a.XXX`", ("./a.XXX",)),
-    ("H=$(mktemp -dp /srv)", ("/srv/XXXXXXXXXX",)),
-    ("H=$(mktemp -d --tmpdir=/srv a.XXX)", ("/srv/a.XXX",)),
-    ("H=$(mktemp -d --tmpdir a.XXX)", ("/tmp/a.XXX",)),
-    ("H=$(mktemp -t a.XXX -p /srv)", ("/srv/a.XXX", "/tmp/a.XXX")),
-    ("export TMPDIR=/srv; H=$(mktemp)", ("/srv/XXXXXXXXXX",)),
-    ("export TMPDIR=$X; H=$(mktemp)", None),
-    ("if x; then TMPDIR=/srv; fi; H=$(mktemp)", None),
-    ("H=$(TMPDIR=$X mktemp)", None),
-    (". ./env.sh; H=$(mktemp)", None),
-    ("H=$(mktemp -d $X)", None),
-    ("T='-p /srv'; H=$(mktemp -d $T)", None),
-    ("H=$(mktemp --new /srv)", None),
-    ("H=$(ssh h mktemp -d)", None),
-    ("H=$(cd /srv && mktemp -d a.XXX)", None),
     ("read T H <<< 'a evilbox b'", ("evilbox b",)),
     ("H=c; for H in a b; do :; done; H=${H:-d}.x", ("c.x", "a.x", "b.x", "d.x")),
     ("H=a; true && H=b", ("a", "b")),
     ("H=a; (H=b)", ("a", "b")),
     ("H=a; echo x | H=b", ("a", "b")),
     ("H=a; { H=$(id); }", None),
-    ("H=a; if x; then y; H=b; else z; H=c; fi", ("a", "b", "c")),
-    ("if x; then y; H=b; fi", None),
     ("H=$(id)", None),
     ("H=a env", None),
     ("H=a; H+=b", None),
@@ -270,22 +251,6 @@ def test_a_loop_variable_holds_its_list_or_a_files_lines_inside_the_loop_and_the
     assert "1" not in traced.at(fed.index("nc $1")) and "1" not in traced.end()   # a function's are its own arguments
     shifted = walk.walk("shift; nc $1 80; set -- x; nc $1 80").env({"@": ("a", "b"), "1": ("a",)})
     assert [shifted.at(k).get("1") for k in (0, 8, 99)] == [("a",), ("a", "b"), None]
-
-
-@pytest.mark.parametrize(("text", "held"), [
-    ("H=a; for x in 1 2; do y; H=b; nc $H; done", ("b",)),
-    ("f() { local x=1; local H=b; nc $H; }", ("b",)),
-    ("if x; then y; H=b; z || H=c; nc $H; fi", ("b", "c")),
-    ("if x; then H=b; else nc $H; fi", None),
-    ("if x; then (H=b) else nc $H; fi", None),
-    ("H=a; if x; then H=b; elif nc $H; then y; fi", ("a", "b")),
-    ("case $x in a) H=b;; c) nc $H;; esac", None),
-    ("case $x in (a) H=b;; (c) nc $H;; esac", None),
-    ("case $x in a) H=b;& c) nc $H;; esac", None),
-    ("case $x in a) H=b; (y); nc $H;; esac", ("b",)),
-])
-def test_what_a_branch_sets_is_what_the_commands_after_it_there_see_and_only_possible_in_the_next(text, held):
-    assert walk.walk(text).env({}).at(text.index("nc $H")).get("H") == held
 
 
 @pytest.mark.parametrize("text", [text for text in LINES if text])

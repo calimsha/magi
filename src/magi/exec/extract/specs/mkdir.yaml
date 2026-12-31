@@ -1,7 +1,7 @@
 names: [mkdir, touch, chmod, chown, gzip, gunzip, zcat, bzip2, bunzip2, unxz, xzcat, zstd, unzip,
         date, diff, comm, join, cmp, file, strings, xxd, hexdump, md5sum, sha1sum, sha256sum, sha512sum, b2sum, cksum,
         basename, dirname, realpath, readlink, stat, du, df, sleep, seq, id, whoami, hostname, uname, pgrep, tree,
-        expr, sync, nproc, free, yq, pdftotext, iconv, js-beautify, anew, unfurl, ss, netstat,
+        expr, mktemp, sync, nproc, free, yq, pdftotext, iconv, js-beautify, anew, unfurl, ss, netstat,
         ifconfig, lsof, numfmt, bc, more, vmstat, uptime, tty, locale]
 examples:
   - line: "mkdir -p recon/web01"

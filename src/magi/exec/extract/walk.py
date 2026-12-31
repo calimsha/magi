@@ -21,7 +21,7 @@ from collections.abc import Callable, Collection, Iterator, Sequence
 from dataclasses import dataclass, replace
 from typing import Literal, NamedTuple, cast
 
-from magi.exec.extract.arguments import Arg, login, named_whole, temporary
+from magi.exec.extract.arguments import Arg, login, named_whole
 from magi.exec.extract.hosts import DEV_TCP, PLAIN_WORD
 from magi.exec.extract.resolve import RUNNERS, Invocation, classed, likely, program, resolve, slots, stdin_of
 from magi.exec.extract.resolve import row as tool_row
@@ -579,17 +579,12 @@ _NO_COMMAND = COMPOUND_HEADS | {"function"}              # the keywords the word
 _AND = "&&"
 
 
-# Whether a command may not run: never, by the compound it stands in, past which alone what the variables held stays
-# possible, or by itself (after `||`, in a pipe), which leaves that possible from there on.
-type _Unsure = Literal["", "inside", "itself"]
-
-
 class _Effect(NamedTuple):
     """One change a command makes to the variables: a method of `_Variables` and what it takes."""
     op: str
     names: tuple[str, ...] = ()              # the variables it changes
     words: tuple[str, ...] | None = None     # the words as written whose values they take
-    cond: _Unsure = ""
+    cond: bool = False                       # the command may not run: what the variables held stays possible
 
 
 class _Run(NamedTuple):
@@ -598,13 +593,13 @@ class _Run(NamedTuple):
     args: list[str]                          # the words after it as written
     argv: tuple[str, ...]                    # those words with their quotes removed
     command: Command
-    cond: _Unsure
+    cond: bool                               # it may not run
     loop: str                                # the loop whose condition it is: "while", "until" or ""
     end: int                                 # where the separator after it stands
     feed: list[str]                          # the words of the command that pipes into it; none when none does
 
 
-def _assigned(word: str, cond: _Unsure) -> _Effect:
+def _assigned(word: str, cond: bool) -> _Effect:
     """What assignment word `word` does: an element's value (`H[1]=a`) joins what its array held, and a `+=` untraces the
     variable."""
     m = ASSIGN.fullmatch(word) or _ELEMENT.fullmatch(word)
@@ -691,23 +686,20 @@ class _Effects:
     def _simple(self, c: Command | None, ws: list[str], sep: str, end: int) -> None:
         """Read simple command `c` (its words `ws`) and the separator `sep` after it, which stands at `end`."""
         if c is not None and ws:
-            self._command(c, ws, "itself" if sep in PIPES else self._unsure(), end)
+            self._command(c, ws, sep in PIPES or self._unsure(), end)
         if sep == _AND and self.open[-1:] != [_AND]:
             self._enter(_AND)
         elif sep not in (_AND, "(", *PIPES):
             self._unchain()
-        branch = sep == ";;" or sep == ")" and self.open[-1:] == ["case"]        # in a case, `)` ends a pattern
         if sep == "(":
             self._enter("(")
-        elif sep == ")" and not branch:
+        elif sep == ")" and self.open[-1:] != ["case"]:   # in a case, `)` ends a pattern
             self._leave()
-        if branch or self.pending is not None and [w.text for w in self.pending.words[:1]] in (["else"], ["elif"]):
-            self.effects += [_Effect("leave"), _Effect("enter")]                 # the next one may run without this one
         self.prev, self.prev_sep = ws, sep
 
-    def _unsure(self) -> _Unsure:
+    def _unsure(self) -> bool:
         """Whether a command read here may not run: after `||`, at the end of a pipe or in a compound."""
-        return "itself" if self.prev_sep == "||" or self.prev_sep in PIPES else "inside" if any(o != _AND for o in self.open) else ""
+        return self.prev_sep == "||" or self.prev_sep in PIPES or any(o != _AND for o in self.open)
 
     def _enter(self, opener: str) -> None:
         self.open.append(opener)
@@ -727,7 +719,7 @@ class _Effects:
             self.open.pop()
             self.effects.append(_Effect("leave"))
 
-    def _command(self, c: Command, ws: list[str], cond: _Unsure, end: int) -> None:
+    def _command(self, c: Command, ws: list[str], cond: bool, end: int) -> None:
         """The changes of command `c` (its words `ws`), which may not run when `cond`. The assignments before a builtin that
         keeps them (`KEEPS_PREFIX`) are untraced."""
         head = self._keywords(ws)
@@ -869,15 +861,15 @@ _SETTERS: dict[str, Callable[[_Effects, _Run], list[_Effect]]] = {
 
 
 class _Variables:
-    """The variables of a text as its commands change them (`change`); one no entry names is untraced. An open compound or
-    `&&` chain keeps what each variable it changes held before it (`trace.leave`)."""
+    """The variables of a text as its commands change them (`change`); one no entry names is untraced. An open loop keeps
+    what its variables held before it, an `&&` chain what each it changes did (`trace.leave`)."""
 
     def __init__(self, env: Env) -> None:
         self.env = dict(env)
         self.frames: list[tuple[str, list[tuple[str, tuple[str, ...] | None]]]] = []
 
     def change(self, e: _Effect) -> None:
-        if self.frames and (e.cond == "inside" or self.frames[-1][0] == "chain"):
+        if self.frames and self.frames[-1][0] == "chain":
             kept = self.frames[-1][1]
             kept += [(n, self.env.get(n)) for n in e.names if all(n != name for name, _ in kept)]
         getattr(self, e.op)(e)
@@ -908,7 +900,7 @@ class _Variables:
         whole is read as (`trace.element`); an element's own subscript is read past (`[1]=a`)."""
         assert e.words is not None
         bind(self.env, e.names[0], self._listed(tuple(_KEYED.sub("", w, count=1) if w.startswith("[") else w
-                                                      for w in e.words)), e.cond == "itself")
+                                                      for w in e.words)), e.cond)
 
     def append(self, e: _Effect) -> None:
         """`H+=(c)`, `H[1]=c`: the array holds those values beside what it held; what a variable not traced before
@@ -925,7 +917,7 @@ class _Variables:
 
     def assign(self, e: _Effect) -> None:
         assert e.words is not None
-        bind(self.env, e.names[0], word_values(e.words[0], self.env), e.cond == "itself")
+        bind(self.env, e.names[0], word_values(e.words[0], self.env), e.cond)
 
     def clear(self, _e: _Effect) -> None:
         self.env.clear()
@@ -943,11 +935,11 @@ class _Variables:
         parts = [v.split() for v in vals or ()]
         for k, name in enumerate(e.names):
             got = tuple(" ".join(p[k:]) if k == last else (p[k] if k < len(p) else "") for p in parts)
-            bind(self.env, name, None if vals is None else union(got), e.cond == "itself")
+            bind(self.env, name, None if vals is None else union(got), e.cond)
 
     def hold(self, e: _Effect) -> None:
         for name in e.names:                             # content checked on its own: traced to no value
-            bind(self.env, name, (), e.cond == "itself")
+            bind(self.env, name, (), e.cond)
 
     def feed(self, e: _Effect) -> None:
         for name in e.names:                             # `while read h`: the lines of a file, inside the loop
@@ -1602,7 +1594,7 @@ class Line:
                 return kept[1]
         if self._effects is None:
             self._effects = _Effects(self.itself).read(), _references(self.text)
-        trace = Trace(*self._effects, {**temporary(self._root.text), **base})
+        trace = Trace(*self._effects, base)
         self._traces = (*self._traces[-1:], (key, trace))
         return trace
 

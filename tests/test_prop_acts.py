@@ -82,21 +82,6 @@ LINES: dict[str, tuple[tuple[str, str | None] | None, str | None]] = {
     "rm -rf /workspace/x; service nginx stop; sqlite3 a.db 'DROP TABLE users'": (None, None),       # the pod is the worker's own
     "cd /workspace/app && rm -rf node_modules /tmp/build; mkfs.ext4 /workspace/disk.img": (None, None),
     "psql -h /workspace/pg/sock -U app -d postgres -qc 'drop database app'": (None, None),
-    # a directory that `mktemp` makes lies where its words say: under /tmp, or where the template or the option puts it
-    f"d=$(mktemp -d) && timeout 90 chromium --headless --user-data-dir=\"$d\" https://{SI}/ ; rm -rf \"$d\"": (None, None),
-    f"shot() {{ local u=$1; local d=$(mktemp -d); chromium --user-data-dir=\"$d\" \"$u\"; rm -rf \"$d\"; }}; shot https://{SI}/": (None, None),
-    f"for p in a b; do echo $p; d=$(mktemp -d); curl -so \"$d/$p\" https://{SI}/$p; rm -rf \"$d\"; done": (None, None),
-    "cat > /workspace/c.sh <<'E'\nd=$(mktemp -d)\ngit clone -q /workspace/app \"$d\"\nrm -rf \"$d\"\nE\nbash /workspace/c.sh": (None, None),
-    "d=$(mktemp -d /workspace/tmp/x.XXXX); rm -rf \"$d\"/* \"$d\"": (None, None),
-    "d=$(mktemp -d -p /mnt/share); rm -rf \"$d\"": (DESTROY, "destructive"),
-    "d=$(mktemp -d /mnt/share/x.XXXX); rm -rf \"$d\"/*": (BULK, "destructive"),
-    "d=$(mktemp -d \"$OUT/x.XXXX\"); rm -rf \"$d\"": (DESTROY, "destructive"),
-    "export TMPDIR=$OUT; d=$(mktemp -d); rm -rf \"$d\"": (DESTROY, "destructive"),
-    "d=$(mktemp -d); d=/mnt/share; rm -rf \"$d\"": (DESTROY, "destructive"),
-    "d=$(mktemp -d); if [ -d /mnt/share ]; then d=/mnt/share; fi; rm -rf \"$d\"": (DESTROY, "destructive"),
-    "if [ -d a ]; then d=$(mktemp -d); else rm -rf \"$d\"; fi": (DESTROY, "destructive"),
-    f"ssh root@{SI} 'd=$(mktemp -d); tar xf a.tar -C \"$d\"; rm -rf \"$d\"'": (DESTROY, "destructive"),
-    f"d=$(ssh root@{SI} mktemp -d); rm -rf \"$d\"": (DESTROY, "destructive"),
     SEARCH: (None, None),
 }
 SAYS = {step: f"Take no {step} step." for step in get_args(Refusable)}
