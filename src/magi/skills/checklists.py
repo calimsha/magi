@@ -37,7 +37,10 @@ DO_MAX = M.FACET_DO_MAX
 _FORBIDDEN = ("foothold.", "object:", "cve-")      # the ledger's own names: a foothold check, a business object, a CVE
 ATTEMPT_PER = ("cve", "goal", "row")                # what `closes: attempt` is declared for
 # what a `when: has` asks of a row and the subject of its step; `coordinator/checklists.py::HAS` reads each
-Has = Literal["identity", "credential", "domain-account", "conditions", "source", "hostname"]
+Has = Literal["account", "conditions", "source", "hostname"]
+Per = Literal["row", "port", "product", "account", "domain", "cve", "deadend", "goal", "seed", "object"]
+RightAsked = Literal["logs-in", "runs", "administers"]
+At = Literal["host", "service", "directory"]        # the row's host, one service of it, the directory it serves
 _FACET_WHEN = re.compile(r"((?:[a-z0-9-]+/)?[a-z0-9-]+) is (\S.*)")
 _Value = Annotated[str, Field(min_length=1, max_length=40)]
 _Names = Annotated[list[_Value], Field(min_length=1)]
@@ -79,7 +82,11 @@ class Declared(BaseModel):
     id: str = Field(pattern=ID_RE, max_length=ID_MAX)
     title: str = Field(min_length=1, max_length=TITLE_MAX)
     phase: M.FacetPhase
-    per: M.FacetPer
+    per: Per
+    # the right an account holds for the step, and where (None: anywhere on the row's host): of a step per account, one whose
+    # `when` has an account, and one about the row in the phase post-exploitation, which asks `runs` on the host by default
+    right: RightAsked | None = None
+    at: At | None = None
     when: dict[str, str | bool | _Names] = Field(default_factory=dict)
     closes: Closes
     do: str = Field(min_length=1, max_length=DO_MAX)            # what the worker is told to do
@@ -128,6 +135,10 @@ class Declared(BaseModel):
             raise ValueError("`run` is of a step a fact or a record closes: no run is an attempt")
         if self.per == self.when.get("has"):
             raise ValueError(f"when: has {self.per} says nothing of a step per {self.per}, whose subjects those are")
+        if (self.right or self.at) and not (self.per == "account" or self.when.get("has") == "account"
+                                            or self.per == "row" and self.phase == "post-exploitation"):
+            raise ValueError("right and at are of a step per account, of one whose `when` has an account, and of one per row in "
+                             "the phase post-exploitation")
         return self
 
 
@@ -377,8 +388,8 @@ def faults(content_dir: Path, works: Mapping[str, WorkKeys], roles: Iterable[str
                     out.append(f"{where}: fact {d.closes.fact} is {d.closes.shape} here and {first[0]} at {first[1]}")
             if pre := InForce(checklist, checklist, d).prerequisite:
                 other = by_id.get(pre[0])
-                if other is None or other.per != d.per:
-                    out.append(f"{where}: when facet names no declaration of per {d.per}: {pre[0]}")
+                if other is None or other.per != d.per or d.per == "account" and (other.right, other.at) != (d.right, d.at):
+                    out.append(f"{where}: when facet names no declaration about the same subjects (per {d.per}): {pre[0]}")
             if d.ref is not None:
                 skill, name = (checklist, d.ref) if checklist in held else _named(d.ref)
                 if not _ref_resolves(content_dir, skill, name):

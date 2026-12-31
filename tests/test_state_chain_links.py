@@ -120,7 +120,7 @@ def test_a_hop_that_gives_more_than_was_held_names_the_unmet_goals_of_its_target
     s.apply({"kind": "finding.review", "id": "F-001", "verdict": "reject"})
     _finding(s, "other", "other-flaw")
     assert named(finding="F-002", via="a second flaw") == {whole}
-    s.apply({"kind": "cred.set", "cred": "evidence/session.txt", "type": "token", "found_on": "h1", "valid_on": ["h1"]})
+    s.apply({"kind": "cred.set", "cred": "evidence/session.txt", "type": "token", "found_on": "h1"})
     said = call("record_chainlink", **{"from": "h1", "to": "the payment console", "via": "a session token in a backup",
                                        "credential": "evidence/session.txt", "status": "confirmed"})
     assert f"{whole}: " in said and "waiting" not in said           # rights a credential gave: no finding makes the hop

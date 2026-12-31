@@ -131,8 +131,7 @@ def _wakes_update(conn: sqlite3.Connection, d: PR.Delta) -> None:
     elif was is not None and bool(was[0]) != ev.rescout:
         conn.execute("UPDATE p_wakes_opened SET marked = ? WHERE scope_item = ?", (ev.rescout, ev.scope_item))
     if ev.kind == "cred.set":
-        conn.execute("INSERT INTO p_wakes_cred VALUES (?, ?) ON CONFLICT(cred) DO UPDATE SET working = "
-                     "working OR excluded.working", (ev.cred, bool(ev.valid_on)))
+        conn.execute("INSERT OR IGNORE INTO p_wakes_cred VALUES (?, 0)", (ev.cred,))
     elif ev.kind == "login.seen" and W.gives(e):
         conn.execute("UPDATE p_wakes_cred SET working = 1 WHERE cred = ?", (ev.cred,))
     if shown:

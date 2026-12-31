@@ -130,7 +130,7 @@ class Access:
 
     def new_relations(self, ev: M.LoginSeen) -> dict[M.LoginAnswer, dict[str, list[str]]]:
         """The answers of `ev` that show a greater right than the table holds for their way."""
-        entries = [(p[0], p[2], AC.right(answer)) for p, answer in AC.observed(ev, {})]
+        entries = [(p[0], p[2], AC.right(answer)) for p, answer in AC.observed(ev)]
         wanted = self.ask(lambda conn: {(row[0], row[1]) for row in conn.execute(
             "SELECT json_extract(e.value, '$[0]'), json_extract(e.value, '$[1]') FROM json_each(?) e "
             "LEFT JOIN p_access p ON p.account = json_extract(e.value, '$[0]') "
@@ -164,14 +164,21 @@ class Access:
         return self._rows("p_access", AC.COLUMNS, "last_seq DESC, host, service, account, realm, cred, place",
                           host=hosts, cred=cred, realm=realms)
 
+    def places(self, creds: Collection[str], findings: Collection[str]) -> set[tuple[str, str]]:
+        """The (host, realm) of each way of one of `creds`, or that a word gave on one of `findings`."""
+        return self.ask(lambda conn: {(host, realm) for sql, names in (
+            ("cred IN (SELECT value FROM json_each(?))", creds),
+            ("finding != '' AND finding IN (SELECT value FROM json_each(?))", findings)) if names
+            for host, realm in conn.execute(f"SELECT DISTINCT host, realm FROM p_access WHERE {sql}", (json.dumps(sorted(names)),))})
+
     def uses(self, hosts: Collection[str] | None = None, cred: Collection[str] | str | None = None, worker: str | None = None) -> list[dict[str, Any]]:
         """The uses (`access.USE`), oldest first, only those of `hosts`, `cred` and session `worker` when given."""
         return self._rows("p_access_uses", AC.USE, "seq, host, account", host=hosts, cred=cred, worker=worker)
 
 
-def _refused(ev: Any, pairs: list[tuple[tuple[str, ...], str]], seq: int, ts: str) -> list[tuple]:
+def _refused(ev: M.LoginSeen, pairs: list[tuple[tuple[str, ...], str]], seq: int, ts: str) -> list[tuple]:
     """The refused logins of record `ev` as the lockout count keeps them. A session's word tells again of one a tool saw."""
-    return [] if AC.basis_of(ev) == AC.WORD else [
+    return [] if ev.basis == AC.WORD else [
         (seq, realm, account, host, service, cred, ts, 1)
         for (account, realm, host, service, cred, _place), answer in pairs if answer == AC.REFUSED and account]
 
@@ -187,21 +194,21 @@ def _access_rows(conn: sqlite3.Connection) -> PR.Rows:
         st = held.setdefault(ev.cred, {"cred_approvals": [], "last_seq": 0})
         if not isinstance(ev, M.LoginSeen):
             FOLD[ev.kind](st, {}, ev, ts)
-        c = next(iter(st["cred_approvals"]), {})
-        if not isinstance(ev, M.CredSet):
-            for use in AC.uses_of(ev, c):
-                u: dict[str, Any] = dict(zip(AC.USE, (seq, *use, ts, 0), strict=True))
-                uses.append(u)
-                if "/" in u["host"]:
-                    spans.setdefault((u["worker"], u["cred"]), []).append(u)
+        if isinstance(ev, M.CredSet):
+            continue
+        for use in AC.uses_of(ev, next(iter(st["cred_approvals"]), {})):
+            u: dict[str, Any] = dict(zip(AC.USE, (seq, *use, ts, 0), strict=True))
+            uses.append(u)
+            if "/" in u["host"]:
+                spans.setdefault((u["worker"], u["cred"]), []).append(u)
         if isinstance(ev, M.CredUse):
             continue
-        pairs = AC.observed(ev, c)
+        pairs = AC.observed(ev)
         failures += _refused(ev, pairs, seq, ts)
         for pair, answer in pairs:
             row = AC.answer_row(pair, answer, ev, seq, ts)
             rows[pair] = row if (was := rows.get(pair)) is None else AC.joined(was, row)
-        if isinstance(ev, M.LoginSeen) and ev.job:
+        if ev.job:
             jobs.add((ev.job, ev.part))
             for u in spans.get((AC.reader(ev), ev.cred), ()):
                 if AC.settles(ev, u["host"]):
@@ -222,16 +229,17 @@ _JOIN = (f"INSERT INTO p_access VALUES ({', '.join('?' * len(AC.COLUMNS))}) "
 
 
 def _access_update(conn: sqlite3.Connection, d: PR.Delta) -> None:
-    ev, c = d.ev, d.after.get("cred_approvals", {}).get(d.ev.cred, {})
-    if not isinstance(ev, M.CredSet):
-        conn.executemany("INSERT INTO p_access_uses VALUES (?, ?, ?, ?, ?, ?, ?, 0)",
-                         [(d.seq, *use, d.ts) for use in AC.uses_of(ev, c)])
+    ev = d.ev
+    if isinstance(ev, M.CredSet):
+        return
+    conn.executemany("INSERT INTO p_access_uses VALUES (?, ?, ?, ?, ?, ?, ?, 0)",
+                     [(d.seq, *use, d.ts) for use in AC.uses_of(ev, d.after.get("cred_approvals", {}).get(ev.cred, {}))])
     if isinstance(ev, M.CredUse):
         return
-    pairs = AC.observed(ev, c)
+    pairs = AC.observed(ev)
     conn.executemany("INSERT INTO p_access_failures VALUES (?, ?, ?, ?, ?, ?, ?, ?)", _refused(ev, pairs, d.seq, d.ts))
     conn.executemany(_JOIN, [[*AC.answer_row(pair, answer, ev, d.seq, d.ts).values()] for pair, answer in pairs])
-    if isinstance(ev, M.LoginSeen) and ev.job:
+    if ev.job:
         conn.execute("INSERT INTO p_access_jobs VALUES (?, ?)", (ev.job, ev.part))
         used = (AC.reader(ev), ev.cred)
         spans = [s for s, in conn.execute("SELECT DISTINCT host FROM p_access_uses WHERE worker = ? AND cred = ? "
@@ -241,7 +249,7 @@ def _access_update(conn: sqlite3.Connection, d: PR.Delta) -> None:
 
 
 # a change to `access.observed`, `answer_row`, `joined` or `uses_of` changes the rows a ledger's events give, and bumps `version`
-PR.table(AC.ACCESS, reads=("cred_approvals",), kinds=AC.KINDS, version=7,
+PR.table(AC.ACCESS, reads=("cred_approvals",), kinds=AC.KINDS, version=8,
          ddl=(("CREATE TABLE IF NOT EXISTS p_access(account TEXT NOT NULL, realm TEXT NOT NULL, host TEXT NOT NULL, "
                "service TEXT NOT NULL, cred TEXT NOT NULL, place TEXT NOT NULL, answer TEXT NOT NULL, basis TEXT NOT NULL, "
                "count INTEGER NOT NULL, first_seq INTEGER NOT NULL, first_ts TEXT NOT NULL, last_seq INTEGER NOT NULL, "
@@ -251,6 +259,7 @@ PR.table(AC.ACCESS, reads=("cred_approvals",), kinds=AC.KINDS, version=7,
                "PRIMARY KEY(cred, host, service, account, realm, place)) WITHOUT ROWID"),
               "CREATE INDEX IF NOT EXISTS p_access_host ON p_access(host)",
               "CREATE INDEX IF NOT EXISTS p_access_realm ON p_access(realm)",
+              "CREATE INDEX IF NOT EXISTS p_access_finding ON p_access(finding) WHERE finding != ''",
               ("CREATE TABLE IF NOT EXISTS p_access_uses(seq INTEGER NOT NULL, worker TEXT NOT NULL, cred TEXT NOT NULL, "
                "account TEXT NOT NULL, realm TEXT NOT NULL, host TEXT NOT NULL, ts TEXT NOT NULL, settled INTEGER NOT NULL, "
                "PRIMARY KEY(seq, host, account)) WITHOUT ROWID"),
@@ -267,7 +276,7 @@ PR.table(AC.ACCESS, reads=("cred_approvals",), kinds=AC.KINDS, version=7,
          rows=_access_rows, update=_access_update, view=Access)
 
 
-worker_kind("login.seen", target=None, helpers=("scout", "screen"))
+worker_kind("login.seen", target=None, helpers=M.HELPER_ROLES)
 
 
 @admit_projected("login.seen", AC.ACCESS, DERIVED, HOST_NAMES)

@@ -50,6 +50,7 @@ from fixtures.ledger_seed import (
     ret,
     rows_of,
     seed,
+    session_says,
     spawn,
 )
 from fixtures.planner_session import _direct, _turn
@@ -94,8 +95,7 @@ NEXT = "try the admin panel"
 PLANNED = handback("mapped", next_objective=NEXT, next_stop_condition="tried")
 MARKER = "write a marker file on the target"
 DRAFT = f"/workspace/findings/{SI}-weak-config.md"
-ACHIEVED = {"kind": "attempt", "scope_item": SI, "facet": "code execution", "outcome": "achieved", "access": "a shell",
-            "account": {"name": "svc_mail"}}
+SHELL = session_says("runs", SI, accounts=["svc_mail"])
 BOOKING = {"kind": "helper.spawn", "role": "scout", "scope_item": SI, "asked": {"task": "map the API"}}
 PRODUCT = {"kind": "map.upsert_host", "host": SI, "ports": ["22/tcp:ssh:OpenSSH:8.2p1"]}
 BLOCKED = handback("the target blocks the sweep", blocked_on="a WAF block page")
@@ -119,7 +119,7 @@ ASKERS = {
     "stage": Asker("stage", PLANNED, None, _handler(NEXT)),
     "wake": Asker("stage", {"status": "parked", "gate": ("state-change", MARKER)},
                   lambda d: _operator(d, "approve", target=SI, step=MARKER), _handler()),
-    "settling": Asker("settling", handback("a shell", emit=[ACHIEVED], coverage_verdict="clean"), None,
+    "settling": Asker("settling", handback("a shell", emit=[SHELL], coverage_verdict="clean"), None,
                       _handler("Settle owed records")),
     "helper": Asker("helper", handback("booked", emit=[BOOKING], coverage_verdict="clean"), None,
                     lambda call: call["role"] == "scout" and bool(call["booking"])),
@@ -273,6 +273,7 @@ WAITS = [attempt_event(ROW, FORGE),
          {"kind": "deadend.add", "target": ROW, "objective": FORGE, "deadend_kind": "structural", "facet": FORGE,
           "failure_signature": "the signing key is not known", "unless": ["the signing key disclosed"], "severity": "high"}]
 KEY = {"kind": "cred.set", "cred": "evidence/app.pw", "type": "password", "found_on": SI, "username": "app"}
+LOGIN = session_says("opened", ROW, cred=KEY["cred"])
 DISCLOSED = {"kind": "map.upsert_host", "host": SI, "facts": ["signing-key=in the backup"]}
 MET = {"kind": "deadend.meet", "deadend": "DE-1", "condition": 1, "fact": "signing-key", "on": SI}
 
@@ -319,12 +320,12 @@ def test_o1_a_row_the_operator_held_or_set_aside_starts_nothing_until_he_release
     assert not _ran(d, KEY, DISCLOSED) and not _ran(d, MET)
     [dead] = EventStore(d).state["dead_ends"]
     assert dead["status"] == "met"
-    assert not _ran(d, {**KEY, "valid_on": [ROW]}, done=True)
+    assert not _ran(d, KEY, LOGIN, done=True)
     on_row(d, "reopen", ROW)
     assert _ran(d)
 
 
-@pytest.mark.parametrize("records", [(KEY, DISCLOSED, MET), ({**KEY, "valid_on": [ROW]},)], ids=["a met dead end", "a credential"])
+@pytest.mark.parametrize("records", [(KEY, DISCLOSED, MET), (KEY, LOGIN)], ids=["a met dead end", "a login"])
 @pytest.mark.parametrize("held", [False, True], ids=["finished", "finished and held"])
 def test_o1_no_record_reopens_a_finished_row_the_operator_set_aside(tmp_path, held, records):
     """O1: a finished row that a record of its host's other row would reopen stays closed once the operator

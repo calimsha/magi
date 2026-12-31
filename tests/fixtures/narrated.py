@@ -1,7 +1,7 @@
 """A ledger whose workers wrote down how they got in: hops, a finding's title, where a credential was found, a cleanup
 item, a gate's step and a listener's purpose all carry technique. `NARRATIVE` is that wording, which a planner's view
 of the ledger must not carry."""
-from fixtures.ledger_seed import cleaned, seed
+from fixtures.ledger_seed import came_of, cleaned, seed
 
 NARRATIVE = ("gadget", "deserialization", "upload", "svcweb", "RCE", "shell", "sudoers", "pass-the-hash", "dropper",
              "rev.ps1", "weaponised", "config.php", "cmd=id", "arbitrary file read", "Sudo wildcard", "dumped")
@@ -14,7 +14,8 @@ def narrated(s):
              "ports": ["22/tcp:ssh:OpenSSH:9.6", "80/tcp:http:nginx:1.24"], "facts": ["reach=direct|tcp connect 80"]})
     s.apply({"kind": "map.upsert_host", "host": "10.0.0.6", "ports": ["445/tcp:microsoft-ds"]})
     s.apply({"kind": "cred.set", "cred": "evidence/owen.pw", "type": "password", "username": "owen",
-             "found_on": "10.0.0.5 /opt/app/config.php (read through the gadget-chain shell)", "valid_on": ["10.0.0.5"]})
+             "found_on": "10.0.0.5 /opt/app/config.php (read through the gadget-chain shell)"})
+    s.apply(came_of("evidence/owen.pw", "10.0.0.5"))
     s.apply({"kind": "cred.set", "cred": "evidence/root.hash", "type": "hash", "username": "root",
              "found_on": "10.0.0.5 /etc/shadow (dumped through the sudo wildcard read)", "suspected_on": ["10.0.0.6"]})
     s.apply({"kind": "chainlink", "from": "https://web.local/upload.php?cmd=id", "to": "10.0.0.5 (shell as svcweb)",

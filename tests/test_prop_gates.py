@@ -31,6 +31,7 @@ from fixtures.frozen import frozen_cfg
 from fixtures.gate_rig import ADMIN_BURST, LOGIN_BURST, RUN_BUILD, GateRig
 from fixtures.ledger_seed import (
     as_worker,
+    came_of,
     cve_fact,
     looked,
     mk,
@@ -244,9 +245,8 @@ def _captured_key(rig: GateRig) -> None:
 
 
 def _identity_gained(rig: GateRig) -> None:
-    """The row gained an identity, so it owes its foothold checks."""
-    rig.store.apply({"kind": "attempt", "scope_item": SI, "facet": "shell", "outcome": "achieved",
-                     "account": {"name": "noah.b"}, "not_a_finding": "a foothold"})
+    """An account runs commands on the row's host, so the row owes its foothold checks."""
+    rig.store.apply(came_of("", SI, answer="admin", accounts=["noah.b"]))
 
 
 def _artifact_left(rig: GateRig) -> None:

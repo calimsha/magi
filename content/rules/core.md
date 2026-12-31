@@ -560,9 +560,10 @@ scope, gate approval, assignment or tools.
 <!-- /roles -->
 <!-- roles: handler -->
 - **What you prove, you document.** On a live target an achieved facet owes a finding decision: record the finding
-  (§3), then `record_attempt` on the facet again with its `finding` or `not_a_finding`. The identity an achieved
-  attempt names owes its foothold checks: privileges, services, listeners, credential stores, directory rights, each
-  a map fact `foothold.<check>=<identity>|<what it showed, or why it does not apply>`. Your brief lists what your row
+  (§3), then `record_attempt` on the facet again with its `finding` or `not_a_finding`. Say with `record_outcome`
+  which account got in, where and how far. One that runs commands on a host owes its foothold checks to the host's row:
+  privileges, services, listeners, credential stores, directory rights, each a map fact
+  `foothold.<check>=<account, with its realm>|<what it showed, or why it does not apply>`. Your brief lists what your row
   owes, and your hand-back is refused until each is answered, unless you are blocked on an access or in a wrap-up
   turn. A success that shows a goal your brief lists met names it in `goal`.
 - **What is asked of an account you hold is a lead.** After a login to a chat, a mailbox or a ticket tool, read what others
@@ -649,7 +650,7 @@ scope, gate approval, assignment or tools.
 
 | tool | records |
 |---|---|
-| `record_cred` | `cred: "evidence/<file>"` (a **reference**, never the value: `evidence/…` or `loot/…` relative path, or `ref:<id>`), `type`, `username`, `found_on`, `valid_on`, `suspected_on` (each entry starts with a scope item or mapped host, then the service or user if any: `"10.0.0.5 ssh"`; a credential known to work nowhere names none); `test_account: true` only when recording an application account you created yourself for testing (on its first record — a captured credential is never one), with `fixture: "fx-N"`, the fixture you registered that account as (on the same first record; the first credential recorded as a fixture takes the approval of its creation, every one its denial); `derived_from: "<source cred>"` (handler only) on a token or api-key you got by logging in with a provided or approved credential — it is approved with its source; re-record the same `cred` to rotate it in place |
+| `record_cred` | `cred: "evidence/<file>"` (a **reference**, never the value: `evidence/…` or `loot/…` relative path, or `ref:<id>`), `type`, `username`, `found_on`, `suspected_on` (where it may work; each entry starts with a scope item or mapped host, then the service or user if any: `"10.0.0.5 ssh"`; none where nothing says so; where it logged in is `record_outcome`'s); `test_account: true` only when recording an application account you created yourself for testing (on its first record — a captured credential is never one), with `fixture: "fx-N"`, the fixture you registered that account as (on the same first record; the first credential recorded as a fixture takes the approval of its creation, every one its denial); `derived_from: "<source cred>"` (handler only) on a token or api-key you got by logging in with a provided or approved credential — it is approved with its source; re-record the same `cred` to rotate it in place |
 <!-- /roles -->
 
 A tool result longer than the session's cap is shaped to it and says how to read the rest: read files in slices

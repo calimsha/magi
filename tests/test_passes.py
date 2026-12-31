@@ -18,7 +18,7 @@ from fixtures.coordinator import (
     shadow_coordinator,
 )
 from fixtures.engyaml import amend_engagement
-from fixtures.ledger_seed import gate_open, mk, seed
+from fixtures.ledger_seed import came_of, gate_open, mk, row, seed
 from fixtures.planner_session import _turn
 from fixtures.planner_thread import OTHER, _lab, _thread
 from fixtures.runtime import fake_hub  # noqa: F401  (autouse: an in-memory hub serves the tools)
@@ -303,13 +303,51 @@ def test_a_quiet_pass_runs_none_of_the_declared_steps(tmp_path, monkeypatch):
     assert asked == STEPS.keys() - {"quiet wake"} and read == []
 
 
+def test_the_pass_over_the_whole_ledger_says_which_steps_the_scans_of_the_changes_missed(tmp_path, monkeypatch):
+    """A step the narrowed scan should have opened is opened and told; one whose login no scan read yet is no miss."""
+    d = amend_engagement(lab(tmp_path), checklists=["internal-methodology"])
+    st = seed(EventStore(d), SI)
+    c = shadow_coordinator(d, FakePlanner())
+    said: list[str] = []
+    monkeypatch.setattr(c.telemetry, "log_once", said.append)
+    for ref in ("ref:c1", "ref:c2"):
+        st.apply({"kind": "cred.set", "cred": ref, "type": "password", "found_on": SI})
+
+    def settled() -> None:
+        head = None
+        while head != (head := c.store.head()):
+            c.steps.begin()
+            c.place_tick()
+            c.scan_checklists()
+
+    def steps(ref: str) -> list[str]:
+        return [f["id"] for f in FC.of(row(st, SI)) if (f.get("subject") or {}).get("key") == ref]
+    settled()
+    st.apply(came_of("ref:c1", SI))
+    c.steps.begin()
+    c.reconcile()
+    assert steps("ref:c1") and not [x for x in said if "checklist scan" in x]
+    settled()
+    st.apply(came_of("ref:c2", SI))
+    with monkeypatch.context() as m:
+        m.setattr(CHK, "dirty_rows", lambda *_a: set())
+        c.steps.begin()
+        c.scan_checklists()
+    assert steps("ref:c2") == []
+    c.steps.begin()
+    c.reconcile()
+    assert steps("ref:c2") and [x for x in said if "the checklist scan" in x and SI in x]
+    c.close()
+
+
 def test_a_planner_found_quiet_is_asked_again_only_once_the_ledger_moved(tmp_path, monkeypatch):
     d = lab(tmp_path)
     st = seed(EventStore(d), SI)
     c = shadow_coordinator(d, FakePlanner())
     _turn(ScriptedRt({"opus": "read"}), d, st)
-    st.apply({"kind": "cred.set", "cred": "ref:c1", "type": "password", "found_on": SI, "valid_on": [SI]},
+    st.apply({"kind": "cred.set", "cred": "ref:c1", "type": "password", "found_on": SI},
              actor="coordinator")
+    st.apply(came_of("ref:c1", SI))
     taken: list[int] = []
     real = W.fingerprint
     monkeypatch.setattr(W, "fingerprint", lambda *a: taken.append(1) or real(*a))

@@ -10,6 +10,7 @@ from fixtures.content import own_content
 from fixtures.coordinator import open_gates
 from fixtures.documents import FILLED, SLUG
 from fixtures.engyaml import engagement_model, new_engagement, with_provided
+from fixtures.ledger_seed import attempt_event
 from fixtures.pod import MemoryPod, host_exec
 from fixtures.profiles import profiles
 from fixtures.scope import scope_check
@@ -36,7 +37,8 @@ from magi.coordinator.policy import open_gate_policy
 from magi.engagement.loader import load_work
 from magi.mcp.registry import TOOLS
 from magi.mcp.tools_ledger import RECORDS
-from magi.state import EventStore
+from magi.state import EventStore, Refused
+from magi.state import access as AC
 from magi.state import rows as RW
 from magi.state.fold.registry import records
 from magi.state.models import MAP_ENTRIES_MAX
@@ -62,18 +64,72 @@ def test_a_record_tool_shows_the_event_fields_and_refuses_a_bad_shape_naming_the
     tools = tools_of(mcp)
     assert tools["record_finding"].input_schema["properties"]["severity"]["enum"] == ["critical", "high", "medium", "low", "info"]
     cred = tools["record_cred"].input_schema
-    assert cred["properties"]["valid_on"]["type"] == "array" and "valid_on" not in cred.get("required", ())
+    assert cred["properties"]["suspected_on"]["type"] == "array" and "suspected_on" not in cred.get("required", ())
     seq = ctx.store.state["last_seq"]
 
     bad = call("record_finding", title="t", severity="urgent", draft="findings/h1-t.md", artifact="evidence/t.txt")
     assert "severity" in refused_text(bad)
-    bad = call("record_cred", cred="evidence/c.txt", type="password", found_on="h1", valid_on="h1")
-    assert "valid_on" in refused_text(bad)
+    bad = call("record_cred", cred="evidence/c.txt", type="password", found_on="h1", suspected_on="h1")
+    assert "suspected_on" in refused_text(bad)
     bad = call("record_cred", cred="evidence/c.txt", status="approved")
     assert "status" in refused_text(bad)
     bad = call("record_attempt", facet="x", outcome="progress")
     assert "outcome" in refused_text(bad)
     assert ctx.store.state["last_seq"] == seq and ctx.budget.calls == 1 and ctx.turn.refusal_streak == 4
+
+
+def _logins(ctx) -> list[dict]:
+    return ctx.store.log.events(kinds=("login.seen",))
+
+
+@pytest.mark.security
+@pytest.mark.parametrize("role", ["handler", "scout", "generator", "screen", "cve"])
+def test_c6_a_session_says_what_came_of_its_logins_as_its_own_word_whatever_mark_it_asks_for(tmp_path, role):
+    """C6: every role that can use a credential says it, never as a tool's output or the harness's check, and it approves nothing."""
+    ctx = worker_ctx(tmp_path, role)
+    st, call = ctx.store, caller(mcp_over(ctx))
+    st.apply({"kind": "scope.add", "section": "in", "entry_kind": "host", "value": "h1", "source": "engagement.yaml"})
+    st.apply({"kind": "cred.set", "cred": "ref:shop", "type": "token", "username": "shop", "found_on": "h1"})
+    entry = {"cred": "ref:shop", "place": "service", "service": "443/tcp", "answers": {"opened": ["h1"]}}
+    kept = st.state["cred_approvals"], st.state["accounts"]
+    for forged in ({"basis": "stdout"}, {"job": "j1"}, {"answers": {"locked": ["h1"]}}):
+        refused_text(call("record_outcome", outcomes=[{**entry, **forged}]))
+    assert _logins(ctx) == []
+    tool_text(call("record_outcome", outcomes=[entry]))
+    [e] = _logins(ctx)
+    assert (e["basis"], e["place"], e["service"], e["answers"]) == ("word", "service", "443/tcp", {"opened": {"h1": ["shop"]}})
+    assert (st.state["cred_approvals"], st.state["accounts"]) == kept
+
+
+def test_one_call_says_what_came_of_many_logins_and_names_each_entry_it_did_not_record(tmp_path):
+    ctx = worker_ctx(tmp_path, "handler")
+    st, call = ctx.store, text_caller(mcp_over(ctx))
+    for h in ("h1", "h2"):
+        st.apply({"kind": "scope.add", "section": "in", "entry_kind": "host", "value": h, "source": "engagement.yaml"})
+    st.apply({"kind": "cred.set", "cred": "loot/spray.txt", "type": "password", "found_on": "h1"})
+    said = call("record_outcome", outcomes=[
+        {"cred": "loot/spray.txt", "accounts": ["CORP\\ann", "bob"], "place": "host", "service": "ssh", "answers": {"opened": ["h1"], "refused": ["h2"]}},
+        {"cred": "loot/other.txt", "place": "host", "answers": {"opened": ["h1"]}},
+        {"accounts": ["root"], "place": "host", "answers": {"admin": ["h2"]}},
+        {"cred": "loot/spray.txt", "accounts": ["two\\of\\them"], "place": "host", "answers": {"opened": ["h1"]}},
+        {"cred": "loot/spray.txt", "place": "host", "answers": {"unseen": ["elsewhere"]}}])
+    assert [line.partition(":")[0] for line in said.splitlines() if "refused: " in line] == ["entry 2", "entry 4", "entry 5"]
+    assert "record it first" in said and "no one account" in said and "not in scope" in said
+    with st.borrowed() as (snap, mp):
+        assert [(r.host, r.realm, r.account, r.strength) for r in AC.held(snap, mp)] == [
+            ("h1", "corp", "ann", AC.LOGS_IN), ("h1", "h1", "bob", AC.LOGS_IN), ("h2", "h2", "root", AC.ADMINISTERS)]
+
+
+def test_where_a_credential_logged_in_is_no_field_of_its_record_nor_of_an_attempts(tmp_path):
+    ctx = worker_ctx(tmp_path, "handler")
+    call, head = text_caller(mcp_over(ctx)), ctx.store.state["last_seq"]
+    assert "unknown argument(s) valid_on" in call("record_cred", cred="loot/a.txt", type="password", found_on="h1", valid_on=["h1"])
+    assert "unknown argument(s) access" in call("record_attempt", facet="shell", outcome="achieved", access="root")
+    for ev in ({"kind": "cred.set", "cred": "loot/a.txt", "type": "password", "found_on": "h1", "valid_on": ["h1"]},
+               attempt_event("h1", "shell", "achieved", access="root"), attempt_event("h1", "shell", "achieved", account={"name": "root"})):
+        with pytest.raises(Refused, match="record_outcome"):
+            ctx.store.apply(ev)
+    assert ctx.store.state["last_seq"] == head
 
 
 def test_a_record_tool_records_for_the_sessions_actor_and_takes_no_actor_or_kind(tmp_path):

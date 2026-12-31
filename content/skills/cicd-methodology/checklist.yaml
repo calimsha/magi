@@ -14,7 +14,8 @@
 - id: ci-reach
   title: What the account reaches on the platform
   phase: foothold
-  per: credential
+  per: account
+  at: service
   when:
     service: [jenkins, gitlab, teamcity, gitea, gogs, bamboo, drone, concourse, buildkite, argocd, argo cd, awx,
               ansible tower, airflow, nexus, artifactory, harbor]

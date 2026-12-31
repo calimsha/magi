@@ -42,6 +42,12 @@ class Scanned:
         return self._rows("host, port, proto, state, service, product, version, notes", "p_scanned_ports",
                           "host, known, seq, port, proto", host=hosts)
 
+    def showing(self, port: int, fact: str) -> list[sqlite3.Row]:
+        """(host,) of each host with `port` open or a fact whose name begins with `fact`."""
+        return self._ask(lambda conn: conn.execute(
+            "SELECT host FROM p_scanned_ports WHERE port = ? AND state = 'open' UNION SELECT host FROM p_scanned_facts "
+            "WHERE what LIKE ? || '%'", (port, fact)).fetchall())
+
     def newest(self) -> list[tuple[str, int]]:
         """(host, seq) of each host, the position of the newest record that left a fact or a port on it."""
         return self._ask(lambda conn: list(map(tuple, conn.execute(

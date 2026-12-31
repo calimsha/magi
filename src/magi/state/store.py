@@ -174,11 +174,17 @@ class _MapTables:
     def fact_values(self, what: str, hosts: Collection[str] | None) -> list[tuple[str, str]]:
         return self._ask(lambda conn, _: db.fact_values(conn, what, hosts))
 
-    def kept(self, name: str, of: Hashable, build: Callable[[], _T]) -> _T:
-        """What `build` makes of the map's hosts for `of`, kept under `name` until a host changes or it is asked for
-        another."""
-        return self._ask(lambda conn, head: self._cache.memo(
-            name, (*_memo_key(conn, self._ledger_id, (db.HOSTS,)), of), build, head=head, file=self._file))
+    def kept(self, name: str, of: Hashable, build: Callable[[], _T], reads: frozenset[str] = frozenset({db.HOSTS})) -> _T:
+        """What `build` makes for `of` of `reads`, snapshot sections and event kinds, kept under `name` until one of them moves
+        or it is asked for another."""
+        kinds = sorted(reads - db.SECTIONS.keys())
+
+        def asked(conn: sqlite3.Connection, head: tuple) -> _T:
+            seq, _gen, floor = db.changes_head(conn) if kinds else (0, "", 0)
+            at = dict.fromkeys(kinds, seq) if floor is None else CH.last(kinds, floor, db.changes_last(conn, (), CH.KIND)) if kinds else {}
+            key = *_memo_key(conn, self._ledger_id, reads - {*kinds}), *(at[k] for k in kinds), of
+            return self._cache.memo(name, key, build, head=head, file=self._file)
+        return self._ask(asked)
 
     def _placement(self, conn: sqlite3.Connection, head: tuple) -> PL.Placement:
         def build() -> PL.Placement:

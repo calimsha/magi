@@ -6,6 +6,7 @@ import hashlib
 from typing import cast
 
 import pytest
+from fixtures.ledger_seed import came_of
 from fixtures.pod import DirPod, local_pod
 from fixtures.scope import scope_check
 from fixtures.worker import caller, mcp_over, refused_text, scope_ctx, tool_text, worker_ctx
@@ -32,9 +33,8 @@ def _crack_gates(ctx):
 
 
 def _owed(ctx):
-    """Row h1 gained an identity, so it owes its foothold checks."""
-    ctx.store.apply({"kind": "attempt", "scope_item": "h1", "facet": "shell", "outcome": "achieved",
-                     "account": {"name": "noah.b"}, "not_a_finding": "a foothold"})
+    """An account runs commands on h1, so its row owes its foothold checks."""
+    ctx.store.apply(came_of("", "h1", answer="admin", accounts=["noah.b"]))
 
 
 def _settled(ctx):

@@ -137,6 +137,7 @@ _DECLARED: tuple[Tool, ...] = (
     _tool("record_map", "handler scout generator screen cve"),
     _tool("record_inventory", "handler scout generator screen cve"),
     _tool("record_cred", "handler screen", budget_free=True),
+    _tool("record_outcome", "handler scout generator screen cve", budget_free=True),       # the roles a use is recorded of
     _tool("record_finding", "handler scout", budget_free=True, settling=_PICKED),
     _tool("record_attempt", "handler"),
     _tool("record_answer", "handler scout"),

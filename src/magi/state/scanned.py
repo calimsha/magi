@@ -102,6 +102,11 @@ def hosts(mp: Mapping, rows: Collection[Mapping[str, Any]], methods: Collection[
             for k, h in zip(keys, rows, strict=True)]
 
 
+def showing(mp: Mapping, port: int, fact: str) -> set[str]:
+    """The hosts on which a scan saw `port` open or recorded a fact whose name begins with `fact`."""
+    return {host for host, in _asked(mp, lambda view: view.showing(port, fact))}
+
+
 def port_runs(mp: Mapping, hosts: Collection[str]) -> dict[str, dict[tuple[int, str], list[str]]]:
     """Map host -> (port, protocol) -> the runs that recorded it, oldest record first."""
     out: dict[str, dict[tuple[int, str], dict[str, None]]] = {}

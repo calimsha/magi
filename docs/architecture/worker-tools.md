@@ -126,7 +126,7 @@ The refusal opens no gate. Only the operator changes the depth.
 
 Guessing passwords is a last resort, so the guard first asks whether what the target already shows was read. It looks at two things.
 
-**Guessing online**, with a tool such as hydra or kerbrute and a list of passwords, is refused while the row has not settled two foothold checks: `credential-stores` and `services`. The refusal names the map fact that settles each. After that the noise guard still applies. Trying one known password for many users is no guessing and passes, except with a tool whose every run counts as guessing (`kerbrute passwordspray`).
+**Guessing online**, with a tool such as hydra or kerbrute and a list of passwords, is refused while the host's row has not settled two foothold checks: `credential-stores` and `services`. The refusal names the map fact that settles each. After that the noise guard still applies. Trying one known password for many users is no guessing and passes, except with a tool whose every run counts as guessing (`kerbrute passwordspray`).
 
 **Cracking a hash offline**, with hashcat or john, always needs the operator's decision, in every mode. He can give it in advance: `roe.crack_lists` holds the word lists his brief names, or that he set himself, and a crack whose guesses all come from one of them runs without a gate, under any rule files and for as long as it takes ([ADR-0072](../adr/0072-a-word-list-the-brief-names-is-the-approval-of-a-crack.md)). A list is known by its file name, with or without extension and compression, in whatever directory the pod keeps it. The pod's own copy is meant, so a file that a worker wrote with `write_file` does not count under that name; one that a worker's command made is not told from the pod's.
 
@@ -252,7 +252,7 @@ A second watch ends the turn of a worker session that runs in circles, which is 
 | Tools | Count against the limit | Are watched |
 |---|---|---|
 | `handback`, `verdict`, `write_deliverable`, `record_report`, `record_summary`, `skill_list` | no | no |
-| `record_finding`, `record_cred`, `record_lead`, `record_cleanup`, `record_fixture` | no | yes |
+| `record_finding`, `record_cred`, `record_outcome`, `record_lead`, `record_cleanup`, `record_fixture` | no | yes |
 | every other | yes | yes |
 
 The records in the second line are free so that a session at its limit can still write down what it found.

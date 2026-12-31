@@ -40,6 +40,7 @@ from fixtures.ledger_seed import (
     ret,
     row,
     seed,
+    session_says,
     spawn,
     stamp_of,
     turned,
@@ -553,8 +554,8 @@ def test_o4_the_operators_commands_clear_what_the_planner_put_in_place(standing)
 
 CHECKS = ("privileges", "services", "listeners", "credential-stores", "directory-rights")
 GAINED = [
-    {"kind": "attempt", "scope_item": SI, "facet": "code execution", "outcome": "achieved", "access": "a shell",
-     "account": {"name": "svc_mail"}},
+    {"kind": "attempt", "scope_item": SI, "facet": "code execution", "outcome": "achieved"},
+    session_says("runs", SI, accounts=["svc_mail"]),
     {"kind": "fixture.add", "what": "user t1", "where": SI, "removal": "delete it"},
 ]
 DEBTS = ("code execution", "svc_mail")

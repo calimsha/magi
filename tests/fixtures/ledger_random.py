@@ -3,7 +3,7 @@ as the writers apply them. The store refuses some, and those are part of the run
 reading or deriving one ledger equal.
 
 Each group of events draws from a `random.Random` of its own, so that adding or asking for a group (`facets`,
-`resumes`, `others`) moves no draw of the rest. The histories (`_histories`) go further: they run sessions and file
+`resumes`, `others`, `logins`) moves no draw of the rest. The histories (`_histories`) go further: they run sessions and file
 findings on rows of their own (`_apart`), so the other events are applied or refused as they are without them."""
 import hashlib
 import random
@@ -48,6 +48,8 @@ DECLARED = ("lab-methodology/tcp-all", "lab-methodology/udp-top", "web-recon/vho
 BEGUN = ("10.8.4.1", "10.8.4.2")                # the rows `_resumed` runs its sessions on
 RESUMES = 0.1                                   # the share a session of `_resumed` comes before
 OTHERS = 0.3                                    # the share a record of `_other` comes before
+LOGINS = 0.5                                    # the share a record of the logins and of what ties their names comes before
+SITED = {"dc.d0.test": ROWS[0], "web.d0.test": ROWS[1]}      # the rows' names, which the map learns at some time
 DOMAIN = "d0.test"                              # the directory domain the scope of a run holds, of the three it records
 BEGIN = sorted(BEGINS_STAGE)                    # the producers whose start begins a stage of its row's own
 GO_ON = sorted(set(get_args(Producer)) - BEGINS_STAGE)     # those whose start runs aside or goes on with its stage
@@ -101,9 +103,9 @@ def _cred(st: dict, rnd: random.Random, row: str) -> tuple[dict, str | None]:
         return {"kind": "cred.set", "cred": ACCOUNTS[n], "type": "password", "username": f"acct{n}",
                 "found_on": "provided", "suspected_on": [rnd.choice(ROWS)]}, None
     ev = {"kind": "cred.set", "cred": rnd.choice(CREDS), "type": "password", "username": f"u{rnd.randrange(6)}",
-          "found_on": row, "valid_on": [rnd.choice(ROWS)]}
+          "found_on": row, "suspected_on": [rnd.choice(ROWS)]}
     if pick < 0.45:
-        ev["suspected_on"] = [rnd.choice(ROWS)]
+        ev["suspected_on"].append(rnd.choice(ROWS))
     elif pick < 0.65 and (held := [c["cred"] for c in st["cred_approvals"] if c["cred"] != ev["cred"]]):
         ev["derived_from"] = rnd.choice(held)
     elif pick < 0.8:
@@ -113,7 +115,7 @@ def _cred(st: dict, rnd: random.Random, row: str) -> tuple[dict, str | None]:
         if active and pick < 0.74:
             h, n = rnd.choice(active), rnd.randrange(len(OWN))
             return {"kind": "cred.set", "cred": OWN[n], "type": "password", "username": f"t{n}",
-                    "found_on": h["scope_item"], "valid_on": [h["scope_item"]], "test_account": True}, h["worker_id"]
+                    "found_on": h["scope_item"], "suspected_on": [h["scope_item"]], "test_account": True}, h["worker_id"]
         if own and pick < 0.77:
             return {"kind": "account.set", "cred": rnd.choice(own), "status": "approved", "account": "approved"}, \
                 "operator"
@@ -563,6 +565,35 @@ def _other(s: EventStore, rnd: random.Random, i: int) -> Recorded:
     return rnd.choice(made)
 
 
+def _login(s: EventStore, rnd: random.Random, i: int) -> Recorded:
+    """What came of a login on one of ROWS, by its address or its name, or a record that changes what the logins say: a name of
+    a host, the directory's own, an approval, a review."""
+    st, pick = s.state, rnd.random()
+    creds = [c["cred"] for c in st["cred_approvals"]]
+    host, name = rnd.choice((*ROWS, *SITED)), rnd.choice((*SITED,))
+    if pick < 0.12:
+        return {"kind": "map.upsert_host", "host": SITED[name], "hostnames": [name], "run": "host-ports",
+                "ports": ["445/tcp:smb", *(("88/tcp:kerberos-sec", "389/tcp:ldap") if name.startswith("dc") else ())],
+                "facts": [f"domain={rnd.choice((DOMAIN, 'D0'))}|nxc"]}, "coordinator"
+    if pick < 0.17:
+        return {"kind": "directory.upsert", "domain": DOMAIN, "netbios": "D0", "hosts": [ROWS[0]]}, "coordinator"
+    if pick < 0.27 and creds:
+        return {"kind": "account.set", "cred": rnd.choice(creds), "status": rnd.choice(("approved", "denied"))}, "operator"
+    if pick < 0.32 and st["findings"]:
+        return {"kind": "finding.review", "id": rnd.choice(st["findings"])["id"], "verdict": rnd.choice(("accept", "reject"))}, "coordinator"
+    if pick < 0.37 and creds:
+        return {"kind": "cred.set", "cred": f"loot/session{rnd.randrange(3)}", "type": "token", "found_on": ROWS[1], "derived_from": rnd.choice(creds)}, None
+    service, place = rnd.choice((("smb", "host"), ("ssh", "host"), ("443/tcp", "service")))
+    cred, answer = rnd.choice((*creds, "")), rnd.choice(("admin", "runs", "opened", "opened", "refused") if place == "host" else ("admin", "opened", "refused"))
+    ev = {"kind": "login.seen", "service": service, "place": place, "cred": cred}
+    working = next((h["worker_id"] for h in st["handlers"] if h["status"] == "active" and h.get("worker_id")), None)
+    if pick < 0.6 and working is not None:
+        known = [f["id"] for f in st["findings"] if f.get("review") not in ("lead", "reject")]
+        return {**ev, "basis": "word", "answers": {answer: {host: [] if cred else [f"u{rnd.randrange(4)}"]}},
+                **({"finding": rnd.choice(known)} if known and rnd.random() < 0.5 else {})}, working
+    return {**ev, "realm": rnd.choice(("d0", DOMAIN, host, "")), "answers": {answer: {host: [f"u{rnd.randrange(4)}"]}}}, None
+
+
 def pooled_host(rnd: random.Random, addresses: Sequence[str], names: Sequence[str], rows: Sequence[str] = ()) -> dict:
     """A `map.upsert_host` whose addresses and names come from small pools, so that the hosts of a run share them: an
     address may be listed as a name, or named as another host's own."""
@@ -583,7 +614,7 @@ def pooled_host(rnd: random.Random, addresses: Sequence[str], names: Sequence[st
 
 
 def random_run(s: EventStore, seed: int, n: int, each: Callable[[dict, str | None, bool], object] | None = None, *,
-               facets: bool = False, resumes: bool = False, others: bool = False) -> dict[str, int]:
+               facets: bool = False, resumes: bool = False, others: bool = False, logins: bool = False) -> dict[str, int]:
     """Apply `n` random events drawn from `seed`; how many of each kind were applied, and under `refused` how many the
     store refused. `each(event, actor, applied)` runs after every event."""
     rnd = random.Random(seed)
@@ -618,6 +649,7 @@ def random_run(s: EventStore, seed: int, n: int, each: Callable[[dict, str | Non
     crossed = random.Random(f"resumes {seed}")
     helper_rnd = random.Random(f"helpers {seed}")
     other_rnd = random.Random(f"others {seed}")
+    login_rnd = random.Random(f"logins {seed}")
     for i in range(n):
         for ev, actor in _histories(s, more, i):
             record(ev, actor)
@@ -634,6 +666,8 @@ def random_run(s: EventStore, seed: int, n: int, each: Callable[[dict, str | Non
                 record(ev, actor)
         if others and other_rnd.random() < OTHERS:
             record(*_other(s, other_rnd, i))
+        if logins and login_rnd.random() < LOGINS:
+            record(*_login(s, login_rnd, i))
         record(*_event(s, rnd, i))
     con = sqlite3.connect(f"file:{s.path}?mode=ro", uri=True)
     try:

@@ -642,7 +642,27 @@ A **row** is one unit of work of the run: a host, one of its leads, a repository
 steps a skill keeps in `checklist.yaml`, and each step in force opens on the rows it applies to as a **facet**, a
 question the row must settle before it closes as covered. On a host the steps about its ports, products and accounts
 open on the host's own row, not on its leads. The steps about a domain's accounts open on the host that controls the
-domain, for each account the harness saw get in somewhere in it, also where no session recorded the account's domain.
+domain, wherever in it they got in.
+
+A step about accounts is written `per: account`. Two keys say which accounts it is for:
+
+- `right` is what the account can do: `logs-in` (the default), `runs` for one that runs commands, or `administers`.
+- `at` is where: `host`, `service` for one service of the host such as a web application or a database, or `directory` for
+  the directory the host serves. Left out, any place on the host will do.
+
+Each account that runs commands or administers gets a step of its own. Accounts that only log in share one step for each
+credential. The two keys go with `when: {has: account}` as well, which asks that some account holds that right, and with a
+step about the whole host in the phase `post-exploitation`, which otherwise opens once an account runs commands on it:
+
+```yaml
+- id: as-account
+  title: The inputs asked again as this account
+  phase: foothold
+  per: account
+  at: service
+  closes: {fact: as-account, shape: names}
+  do: Log in as this account and answer the places it reaches that it should not.
+```
 
 The kind of work names the checklists of its live targets, in `content/work/<kind>.yaml`:
 
@@ -651,7 +671,7 @@ The kind of work names the checklists of its live targets, in `content/work/<kin
 | pentest, external surface | every one but `lab-methodology` and `ot-ics-methodology` |
 | flag hunt | every one but `ot-ics-methodology` and `external-methodology`, and its own step for the captured flag |
 | bug bounty | `internal-methodology`, `cve-research`, `web-recon`, `web-business-logic`, `cicd-methodology`, `llm-testing-recon`, `web-methodology`, `external-methodology` |
-| red team | none but its own step: what each working credential opens |
+| red team | none but its own step: what each account that logs in opens |
 | code audit, OSINT | none |
 
 An engagement can name its own list, which replaces the kind of work's. An empty list leaves only the kind of work's own

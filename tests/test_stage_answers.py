@@ -450,7 +450,7 @@ def test_a_credential_is_a_gain_of_each_host_once(tmp_path):
     assert (refused(SI), refused(OTHER)) == (True, False)
     for si in (SI, OTHER):
         s.apply({"kind": "coverage.stage", "scope_item": si, "how": "keep"}, actor="planner")
-    s.apply({**cred, "valid_on": [OTHER]})
+    s.apply({**cred, "found_on": OTHER})
     assert (refused(SI), refused(OTHER)) == (False, True)
     s.close()
 
