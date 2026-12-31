@@ -1,0 +1,27 @@
+names: [docker-compose, podman-compose]
+options:
+  "--ansi": {kind: setting}
+  "--env-file": {kind: setting}
+  "--file": {kind: setting}
+  "--parallel": {kind: setting}
+  "--profile": {kind: setting}
+  "--project-directory": {kind: setting}
+  "--project-name": {kind: setting}
+  "-H": &daemon {kind: setting, host: {re: "\\A(?!(?:unix|npipe|fd):)(.+)"}}
+  "--host": *daemon
+  "-f": {kind: setting}
+  "-p": {kind: setting}
+# as `docker compose`'s
+classes:
+  - {class: stopper, when: {none: &shows ["--dry-run", "--help"], first: {re: "down|kill|pause|restart|stop"}}}
+  - {class: destroyer, when: {given: ["--volumes", "-v"], none: *shows, first: {re: down}}}
+examples:
+  - line: "ssh root@10.0.0.5 'docker-compose -f /srv/c.yml down -v; docker-compose -p shop stop'"
+    contacts: ["10.0.0.5"]
+    acts: {destroyer: [remote], stopper: [remote]}
+  - line: "docker-compose -H tcp://box:2375 restart web"
+    contacts: [box]
+    acts: {stopper: [target]}
+  - line: "ssh root@10.0.0.5 'docker-compose -f stop ps; docker-compose logs restart'"
+    contacts: ["10.0.0.5"]
+    acts: {}

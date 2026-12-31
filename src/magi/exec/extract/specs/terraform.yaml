@@ -1,0 +1,20 @@
+names: [terraform, tofu]
+syntax: words
+options:
+  "-chdir": {kind: setting, value: joined}
+  "-destroy": null
+classes:
+  # what it does, it does where the providers of its configuration say
+  - apart
+  - {class: destroyer, when: {none: &shows ["--help", "-h", "-help"], first: {re: destroy}}}
+  - {class: destroyer, when: {given: ["-destroy"], none: *shows, first: {re: apply}}}
+examples:
+  - line: "terraform -chdir=infra destroy -auto-approve"
+    contacts: []
+    acts: {destroyer: [remote]}
+  - line: "tofu apply -destroy"
+    contacts: []
+    acts: {destroyer: [remote]}
+  - line: "terraform plan -destroy; terraform state show destroy; terraform destroy -help; terraform output destroy"
+    contacts: []
+    acts: {}

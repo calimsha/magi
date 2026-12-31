@@ -16,3 +16,6 @@ examples:
     files: {}
     runs: [restart-computer]
     acts: {stopper: [target]}
+  - line: "nxc winrm 10.0.0.5 -u a -p b -X 'Stop-Computer -Force'"
+    contacts: ["10.0.0.5"]
+    acts: {stopper: [target]}

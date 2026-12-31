@@ -812,8 +812,9 @@ PASSES = {           # what a carrier lets through: a check its kind of text lea
     "a pipeline's kill": {_PIPED, *NAMES}, "a bulk delete": {FIELD}, "a stop at the target": {_PIPED, FIELD, LIST_OF},
     "a change at the target": {_PIPED, FIELD, LIST_OF},
 }
-# the display leaves the check of a configuration, and a write typed there is held as a change
-INSTEAD = {("a configuration", carrier): "is a change at a target" for carrier in _ON_THE_DISPLAY}
+# the display leaves the check of a configuration, and a write typed there is held as a change; a kill that is typed is held as a stop
+INSTEAD = {**{("a configuration", carrier): "is a change at a target" for carrier in _ON_THE_DISPLAY},
+           **{("a pipeline's kill", carrier): "a stop of a machine or a service" for carrier in _ON_A_TERMINAL}}
 
 
 @pytest.mark.security

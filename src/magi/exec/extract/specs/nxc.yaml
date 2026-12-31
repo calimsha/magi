@@ -155,6 +155,7 @@ classes:
   # logins of its own database
   - {class: own-guesses, when: {given: ["-id"]}}
   - {class: sweep, when: {given: ["--bloodhound"], none: ["-c", "--collection"]}}
+  - {class: changer, when: {given: ["--chmod", "--put", "--put-file"]}}
 examples:
   - line: "nxc --threads 5 --dns-timeout 3 --exclude-hosts 192.0.2.20 ws09 --log evil.io smb dc01"
     contacts: [dc01]
@@ -255,3 +256,9 @@ examples:
   - line: "nxc winrm dc01 -u svc -H 00 --shell-type powershell -x whoami"
     contacts: [dc01]
     runs: [nxc]
+  - line: "nxc ssh 10.0.0.5 -u svc -p pw --put-file x.sh /tmp/x.sh; nxc ftp 10.0.0.5 -u svc -p pw --put x.sh x.sh"
+    contacts: ["10.0.0.5"]
+    acts: {changer: [target]}
+  - line: "nxc smb 10.0.0.5 -u svc -p pw --get-file a loot; nxc ftp 10.0.0.5 -u svc -p pw --ls"
+    contacts: ["10.0.0.5"]
+    acts: {}

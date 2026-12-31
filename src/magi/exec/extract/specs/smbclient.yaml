@@ -24,8 +24,8 @@ options:
   "--workgroup": {kind: setting, part: realm}
   "-b": *setting
   "--send-buffer": *setting
-  "-c": *setting
-  "--command": *setting
+  "-c": &commands {kind: setting, where: target, language: smbclient}
+  "--command": *commands
   "--client-protection": *setting
   "-d": *setting
   "--debuglevel": *setting

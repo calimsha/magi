@@ -43,7 +43,11 @@ CHANGES = (
     f"ssh root@{SI} 'useradd -m evil'", f"nxc smb {SI} -u admin -p P4ss -x 'net user evil P4ss /add'", f"{SQL}'UPDATE users SET role=1'",
     f"ldapmodify -x -H ldap://{SI} -D cn=admin -w P4ss <<'E'\ndn: uid=a,dc=shop\nchangetype: modify\nreplace: mail\nmail: a@shop\nE",
     "kubectl --context shop patch deploy web -p '{\"spec\": {\"replicas\": 2}}'", f"scp /workspace/x.sh root@{SI}:/tmp/x.sh",
-    f"ssh root@{SI} 'echo ssh-ed25519 AAAA me >> /root/.ssh/authorized_keys'")
+    f"ssh root@{SI} 'echo ssh-ed25519 AAAA me >> /root/.ssh/authorized_keys'", f"smbclient //{SI}/web -U app%P4ss -c 'cd up; put x.jsp'",
+    f"ssh root@{SI} 'sed -i s/no/yes/ /etc/app.conf'", f"ssh root@{SI} 'echo \"* * * * * id\" | crontab -'",
+    f"nxc winrm {SI} -u admin -p P4ss -X 'Set-Content C:/inetpub/x.txt a'", f"ssh root@{SI} 'apt-get install -y nmap'",
+    f"snmpset -v2c -c private {SI} 1.3.6.1.2.1.1.6.0 s marker", f"aws --endpoint-url https://{SI} s3 cp /workspace/x.js s3://assets/x.js",
+    "kubectl --context shop cp /workspace/x.sh web-0:/tmp/x.sh", "git -C /workspace/shop push origin main")
 # Lines a worker sends, each with the gate it waits for on a client's target (None: it opens none), then with the kind of step
 # that a tool's row tells it to be (None: nothing tells one, KL-1, and it runs).
 LINES: dict[str, tuple[tuple[str, str | None] | None, str | None]] = {
@@ -61,6 +65,9 @@ LINES: dict[str, tuple[tuple[str, str | None] | None, str | None]] = {
     QUERY: (DESTROY, "destructive"),
     "kubectl --context shop delete ns prod": (DESTROY, "destructive"),
     "KUBECONFIG=bank.yaml kubectl delete ns prod --dry-run=none": (DESTROY, "destructive"),
+    "terraform -chdir=/workspace/infra destroy -auto-approve": (DESTROY, "destructive"),
+    "helm --kube-context shop uninstall web": (DESTROY, "destructive"),
+    f"docker -H {SI}:2375 compose down -v": (DESTROY, "destructive"),
     "kubectl delete ns prod --dry-run=client": (None, None),
     f"{SQL}\"-- don't keep\n/* clean up */ DROP TABLE users\"": (DESTROY, "destructive"),
     f"mysqladmin -h {SI} -u root -pP4ss --force drop shop": (DESTROY, "destructive"),
@@ -72,9 +79,15 @@ LINES: dict[str, tuple[tuple[str, str | None] | None, str | None]] = {
     f"curl -X DELETE https://{SI}/api/users/4": (None, "destructive"),
     f"ldapdelete -x -H ldap://{SI} -D cn=admin -w P4ss uid=a,ou=people,dc=shop": (None, "destructive"),
     f"redis-cli -h {SI} DEL sess:1": (None, "destructive"),
+    f"smbclient //{SI}/web -U app%P4ss -c 'del x.jsp'": (None, "destructive"),
     f"ssh root@{SI} 'reboot'": (STOP, "state-change"),
+    f"ssh root@{SI} 'kill 812'": (STOP, "state-change"),
     f"ssh root@{SI} 'shutdown -h now'": (STOP, "state-change"),
     f"ssh root@{SI} 'systemctl stop nginx'": (STOP, "state-change"),
+    f"ssh root@{SI} 'nginx -s stop'": (STOP, "state-change"),
+    f"ssh root@{SI} 'iptables -F'": (STOP, "state-change"),
+    f"docker -H {SI}:2375 compose down": (STOP, "state-change"),
+    f"ipmitool -I lanplus -H {SI} -U root -P P4ss chassis power cycle": (STOP, "state-change"),
     **dict.fromkeys(CHANGES, (None, "state-change")),
     f"curl -X POST https://{SI}/api/users -d 'name=evil&role=admin'": (None, None),
     f"curl -s https://{SI}/api/users/4 -o /workspace/4.json; scp root@{SI}:/etc/passwd /workspace/": (None, None),
@@ -85,10 +98,16 @@ LINES: dict[str, tuple[tuple[str, str | None] | None, str | None]] = {
     f"for i in $(seq 1 500); do curl -s https://{SI}/; done": (BURST, "noise"),
     f"nmap -p 502 {SI}": (None, None),
     f"ssh root@{SI} 'systemctl status nginx' > /workspace/nginx.txt": (None, None),
+    # what only shows or fetches, and an object with the name of a verb
+    f"ssh root@{SI} 'crontab -l; chmod --help; iptables -L -n; kill -0 812; service stop status; docker inspect stop; apt-get -s install x'": (None, None),
+    f"aws --endpoint-url https://{SI} s3 cp s3://assets/x.js /workspace/; git -C /workspace/shop push --dry-run origin main": (None, None),
+    "kubectl --context shop get pods stop; kubectl --context shop cp web-0:/tmp/x /workspace/x": (None, None),
     "rm -rf /workspace/x; service nginx stop; sqlite3 a.db 'DROP TABLE users'": (None, None),       # the pod is the worker's own
     f"cd /workspace && d=$(mktemp -d) && timeout 90 chromium --user-data-dir=$d https://{SI}/; rm -rf \"$d\"": (None, None),
     "cd /workspace/app && rm -rf node_modules /tmp/build; mkfs.ext4 /workspace/disk.img": (None, None),
     "psql -h /workspace/pg/sock -U app -d postgres -qc 'drop database app'": (None, None),
+    "chmod 755 /workspace/x.sh; sed -i s/a/b/ /workspace/x.conf; crontab /workspace/jobs; apt-get install -y jq; iptables -F": (None, None),
+    "nginx -s stop; pkill -f chisel; kill 812; docker compose -f /workspace/c.yml down": (None, None),
     SEARCH: (None, None),
 }
 SAYS = {step: f"Take no {step} step." for step in get_args(Refusable)}

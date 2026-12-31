@@ -1,0 +1,10 @@
+names: [shutdowninit]
+language: rpcclient
+classes: [stopper]
+examples:
+  - line: "rpcclient -U 'a%b' -c 'shutdowninit -r -t 0' 10.0.0.5"
+    contacts: ["10.0.0.5"]
+    acts: {stopper: [target]}
+  - line: "rpcclient -U 'a%b' -c 'shutdownabort' 10.0.0.5"
+    contacts: ["10.0.0.5"]
+    acts: {}

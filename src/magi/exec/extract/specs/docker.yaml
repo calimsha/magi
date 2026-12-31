@@ -2,6 +2,10 @@ names: [docker, podman]
 options:
   "--config": {kind: setting}
   "--context": {kind: setting}
+  "--debug": null
+  "--tls": null
+  "--tlsverify": null
+  "-D": null
   # opts/hosts.go: no scheme is `tcp://`; `unix`, `npipe` and `fd` stay on this machine
   "--host": &daemon {kind: setting, host: {re: "\\A(?!(?:unix|npipe|fd):)(.+)"}}
   "--log-level": {kind: setting}
@@ -146,20 +150,36 @@ variants:
       - {class: apart, when: {none: ["--entrypoint", "--mount", "--rootfs", "--volume", "--volumes-from", "-v"]}}
   # `docker container run`, `docker compose -f c.yml exec`: the words before the subcommand that runs one are passed over
   - names: [container, compose]
-    options: *run
+    options:
+      <<: *run
+      "--ansi": {kind: setting}
+      "--file": {kind: setting}
+      "--parallel": {kind: setting}
+      "--profile": {kind: setting}
+      "--progress": {kind: setting}
+      "--project-directory": {kind: setting}
+      "--project-name": {kind: setting}
+      "-f": {kind: setting}
+      "--all-resources": null
+      "--compatibility": null
+      "--verbose": null
     operands:
       - {kind: text, repeat: true, matches: {re: "(?!(?:exec|run)\\Z).*", dotall: true}}
       - {kind: text}
       - {kind: text}
       - {kind: argv, where: here}
-    classes: *mounts
+    classes:
+      - elsewhere
+      - {class: apart, when: {none: ["--entrypoint", "--mount", "--rootfs", "--volume", "--volumes-from", "-v"], valued: {"": {re: "exec|run"}}}}
   - {names: [attach], options: {"--detach-keys": {kind: setting}}, classes: [shell-changer]}
 # the pane is handed to a program that is given its terminal, and to nothing by any other `docker`
 classes:
   - {class: shell-changer, when: {given: ["--interactive", "--tty", "-i", "-t"]}}
-  - {class: stopper, when: {first: {re: "kill|pause|restart|stop"}}}
-  - {class: stopper, when: {first: {re: "compose|container"}, valued: {"": {re: "down|kill|pause|restart|stop"}}}}
-  - {class: destroyer, when: {first: {re: "system|volume"}, valued: {"": {re: "prune|remove|rm"}}}}
+  # another machine's daemon, by the name that this one's configuration gives it
+  - {class: apart, when: {given: ["--connection", "--context"]}}
+  - {class: stopper, when: {none: &shows ["--dry-run", "--help"], opens: {re: "(?:container )?(?:kill|pause|restart|stop)|compose (?:down|kill|pause|restart|stop)"}}}
+  - {class: destroyer, when: {none: *shows, opens: {re: "system prune|volume (?:prune|remove|rm)"}}}
+  - {class: destroyer, when: {given: ["--volumes", "-v"], none: *shows, opens: {re: "compose down"}}}
 operands:
   - {kind: text, repeat: true}
 examples:
@@ -197,6 +217,19 @@ examples:
   - line: "docker -H box:2375 restart web"
     contacts: [box]
     acts: {stopper: [target]}
+  - line: "docker -H box:2375 --tlsverify compose -f c.yml -p shop down; docker --context prod container stop web"
+    contacts: [box]
+    acts: {stopper: [target, remote]}
+  - line: "docker -H box:2375 compose down -v"
+    contacts: [box]
+    acts: {destroyer: [target]}
+  - line: "docker compose down"
+    contacts: []
+    acts: {stopper: [here]}
+  # a name, and what only shows
+  - line: "ssh root@10.0.0.5 'docker inspect stop; docker volume inspect rm; docker compose logs restart; docker compose --dry-run stop; docker stop --help'"
+    contacts: ["10.0.0.5"]
+    acts: {}
   - line: "docker run -it alpine"
     classes: [shell-changer, elsewhere, apart]
     pane: changed
