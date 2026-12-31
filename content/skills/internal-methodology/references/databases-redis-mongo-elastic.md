@@ -67,7 +67,7 @@ CVE-2015-1427 (Groovy sandbox bypass) and CVE-2014-3120 (MVEL) via a `_search`
 
 **Signal:** an OpenSearch cluster or an Amazon OpenSearch Service domain with the security plugin, and a login whose role sees only some documents of an index: per tenant, department or owner. `GET /_plugins/_security/authinfo` names the login's roles; the role's `dls` query is the administrator's to show.
 
-**Test** (reads only). Take a marker: a value of a `keyword` field that stands in one document this role must not see, given by the owner or written by a second test account. Without one a count proves nothing. The same login sends all four:
+**Test** (reads only). Take a marker: a value of a `keyword` field that stands in one document this role must not see, given by the owner. Written by a second test account it is a `state-change` of its own: gate and `record_cleanup` first, deleted afterwards. Without one a count proves nothing. The same login sends all four:
 
 ```bash
 S='https://<HOST>:9200/<INDEX>/_search?size=0&track_total_hits=true&filter_path=hits.total,aggregations,error.reason'

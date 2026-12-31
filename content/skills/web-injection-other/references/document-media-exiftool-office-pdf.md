@@ -27,7 +27,7 @@ Evidence: canary interactions with UA; the converted output with the known file'
 
 **Signal:** `LibreOffice` in the output's Producer, or `soffice`/`unoconv` behind a convert, preview or thumbnail feature that takes `.ods`; linked images and sections came back empty.
 
-**Test:** one sheet, one mapped cell, so that only the first line of the source is ever read. Save as `ods.py`:
+**Test:** one sheet, one mapped cell, so that only the first line of the source reaches the output. The converter may read all of it: name a tiny harmless file, or a tiny answer of the canary. Save as `ods.py`:
 
 ```python
 import sys, zipfile

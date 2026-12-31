@@ -78,7 +78,7 @@ curl -sS --path-as-is "$R/..\\..\\..\\..\\..\\..\\etc\\hostname"  # only then: a
 - `403` or `404` from the application to every form: a fixed handler refuses any name with `/` or `\` in it.
 - A Windows host, where `\` is the ordinary separator: the encodings above.
 
-**With the logs at hand** (a foothold, an owner who shares them): the service may have been read before you. A `200` on such a line is very probably a file read, and the line names it. Tell the operator at once, since every password of that configuration then counts as known.
+**With the logs at hand** (a foothold, an owner who shares them): the service may have been read before you. Leave out your own requests. A `200` on such a line is very probably a file read, and the line names the file. Tell the operator at once, with the names: where one is a configuration, its passwords are to be changed as a precaution, and where the logs have gaps the client decides on it.
 
 ```bash
 zgrep -HE '"[A-Z]+ [^ ?"]*/(y|WebServerResources)/[^ ?"]*(\\|%(25)?(5[Cc]|2[Ff]))' /var/log/nginx/*access* /var/log/apache2/*access* /var/log/sogo/sogo.log*
