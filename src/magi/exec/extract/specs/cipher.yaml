@@ -1,0 +1,11 @@
+names: [cipher]
+# `/w` overwrites the free space of a volume, and with it what was deleted there
+classes:
+  - {class: destroyer, when: {valued: {"": {re: "/w(?::.*)?", ignorecase: true}}}}
+examples:
+  - line: "nxc smb 10.0.0.5 -u a -p b -x 'cipher /w:C:/'"
+    contacts: ["10.0.0.5"]
+    acts: {destroyer: [target]}
+  - line: "nxc smb 10.0.0.5 -u a -p b -x 'cipher C:/data & cipher /c C:/data/a.txt'"
+    contacts: ["10.0.0.5"]
+    acts: {}

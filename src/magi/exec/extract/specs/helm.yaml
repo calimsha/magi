@@ -1,0 +1,34 @@
+names: [helm]
+options:
+  "--burst-limit": {kind: setting}
+  "--kube-apiserver": {kind: setting, host: {re: "\\A(.+)"}}
+  "--kube-as-group": {kind: setting}
+  "--kube-as-user": {kind: setting}
+  "--kube-ca-file": {kind: setting}
+  "--kube-context": {kind: setting}
+  "--kube-tls-server-name": {kind: setting}
+  "--kube-token": {kind: setting}
+  "--kubeconfig": {kind: setting}
+  "--namespace": {kind: setting}
+  "--qps": {kind: setting}
+  "--registry-config": {kind: setting}
+  "--repository-cache": {kind: setting}
+  "--repository-config": {kind: setting}
+  "-n": {kind: setting}
+  # given alone it previews
+  "--dry-run": {kind: setting, value: joined, matches: {re: "(?:client|server|true)?"}}
+classes:
+  # what it does, it does in the cluster
+  - apart
+  # with a release goes all that it holds
+  - {class: destroyer, when: {none: ["--dry-run", "--help", "-h"], first: {re: "del(?:ete)?|un(?:install)?"}}}
+examples:
+  - line: "helm --kube-context shop -n prod uninstall web"
+    contacts: []
+    acts: {destroyer: [remote]}
+  - line: "helm --kube-apiserver https://api01:6443 delete web"
+    contacts: [api01]
+    acts: {destroyer: [remote]}
+  - line: "helm uninstall web --dry-run; helm status uninstall; helm list -A; helm plugin uninstall diff; helm uninstall --help"
+    contacts: []
+    acts: {}

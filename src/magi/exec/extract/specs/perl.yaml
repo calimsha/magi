@@ -5,6 +5,13 @@ options:
   "-I": {kind: setting}
   "-M": {kind: setting}
   "-m": {kind: setting}
+  # a value in the option's own word, whose letters are no options
+  "-C": {kind: setting, value: joined}
+  "-D": {kind: setting, value: joined}
+  "-F": {kind: setting, value: joined}
+  "-V": {kind: setting, value: joined}
+  "-d": {kind: setting, value: joined}
+  "-x": {kind: setting, value: joined}
   "-0": null
   "-W": null
   "-a": null
@@ -18,6 +25,8 @@ operands:
   - {kind: file, role: run-program}
   - {kind: text, repeat: true}
 stdin: program
+classes:
+  - {class: changer, when: {given: ["-i"]}}
 examples:
   - line: "perl x.pl 10.10.11.5"
     contacts: ["10.10.11.5"]
@@ -40,3 +49,9 @@ examples:
     contacts: ["192.0.2.10"]
     files: {}
     runs: [perl]
+  - line: "ssh root@10.0.0.5 \"perl -pi.bak -e 's/no/yes/' /etc/app.conf\""
+    contacts: ["10.0.0.5"]
+    acts: {changer: [remote]}
+  - line: "ssh root@10.0.0.5 \"perl -F/pipe/ -lane 'print' /etc/app.conf; perl -V:privlib; perl -Mstrict -e 1\""
+    contacts: ["10.0.0.5"]
+    acts: {}

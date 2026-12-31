@@ -1,0 +1,7 @@
+names: [del, posix_rmdir, posix_unlink, rd, rm, rmdir, wdel]
+language: smbclient
+classes: [deleter]
+examples:
+  - line: "smbclient //10.0.0.5/c$ -U 'a%b' -c 'del x.exe'"
+    contacts: ["10.0.0.5"]
+    acts: {deleter: [target]}

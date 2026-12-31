@@ -1,0 +1,26 @@
+# the options of the net-snmp clients; `-c` is the community
+"-c": {kind: credential}
+"-v": {kind: setting}
+"-O": {kind: setting}
+"-t": {kind: setting}
+"-r": {kind: setting}
+"-m": {kind: setting}
+"-M": {kind: setting}
+"-u": {kind: credential, part: user}
+"-A": {kind: credential}
+"-X": {kind: credential}
+"-a": {kind: setting}
+"-x": {kind: setting}
+"-l": {kind: setting}
+"-n": {kind: setting}
+"-e": {kind: setting}
+"-E": {kind: setting}
+"-Z": {kind: setting}
+"-I": {kind: setting}
+"-P": {kind: setting}
+"-L": {kind: setting}
+"-Y": {kind: setting}
+"-T": {kind: setting}
+"-C": {kind: setting}
+"-D": {kind: setting}
+"-3": {kind: setting}
