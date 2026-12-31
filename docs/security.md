@@ -559,6 +559,7 @@ Other loud or changing steps, such as a password reset, wait because the rules t
 `test_prop_acts.py::test_g1_no_approval_of_another_step_and_no_standing_word_opens_a_reboot_or_a_flood`,
 `test_prop_acts.py::test_g1_one_run_meets_one_destructive_question`,
 `test_prop_acts.py::test_g1_he_reads_the_command_its_machine_and_what_carries_it_with_no_password`,
+`test_prop_acts.py::test_g1_the_card_spells_the_line_that_the_step_stands_in`,
 `test_prop_acts.py::test_g1_a_typed_line_waits_whichever_program_holds_the_pane_and_names_the_machine_only_while_it_is_known`,
 `test_prop_acts.py::test_g1_a_session_that_opens_no_such_gate_is_told_to_hand_the_step_back`,
 `test_noiseguard.py::test_g1_a_burst_begins_at_100_requests_and_at_10_where_each_carries_a_password`,

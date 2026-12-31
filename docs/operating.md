@@ -1026,7 +1026,7 @@ mode, but for the exception named:
 | Gate | When it opens | The answers |
 |---|---|---|
 | bulk delete | a worker's command deletes what it does not name one by one, by a pattern, a date or a list, all rows of a table, a store's whole tree, or what a copy finds only at its destination; among its own files in the pod nobody is asked | an approval lets that command run once; a denial keeps it refused on that target |
-| destroy, stop, flood | on a client's or a program's target a worker's command destroys a store or a tree whole, stops or restarts a machine or a service, or is run for the load it makes; the card shows the command, the machine it runs on and what carries it there | as for a bulk delete |
+| destroy, stop, flood | on a client's or a program's target a worker's command destroys a store or a tree whole, stops or restarts a machine or a service, or is run for the load it makes; the card shows the command, the machine it runs on, what carries it there and the line it stands in | as for a bulk delete |
 | stall | the last three stages of a row's own work brought no new evidence | `go on`, best with a note that names a new direction, or `set aside` |
 | attempt ceiling | a target has used all its tries. A `ctf` run with a cost ceiling set, and not reached, grants them by itself | an approval grants as many again |
 | crack | a worker wants to crack a hash offline with anything but [a word list your brief names](engagement-files.md#cracking-without-a-question); the card says what it tried first | an approval covers that hash or hash file for that target alone; a denial stands until you change it with `--opening` |

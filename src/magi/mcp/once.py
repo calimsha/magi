@@ -128,25 +128,22 @@ def _spelled(text: CallText) -> str:
 
 
 def placed(text: CallText, kinds: Collection[Class]) -> list[Placed]:
-    """What `text` does at a target, of the classes `kinds`, with what the here-docs do that it runs. The line around a command
-    is shown where a here-doc of it holds the command or a variable of the command is untraced, and told by a digest else."""
+    """What `text` does at a target, of the classes `kinds`, with what the here-docs do that it runs. Each names the line it stands
+    in, unless it spells all of it already."""
     did = [(held, a) for held in _texts(text) for a in held.acts if a.kind in kinds]
     if not did:
         return []
-    whole, start, traced = " ".join(text.whole.text.split()).rstrip("; "), text.start, functools.cache(_holds)
+    start, traced, line = text.start, functools.cache(_holds), _spelled(text) if text.by is None else ""
     known = [f"run from {start}" if isinstance(start, str) and start not in ("", WORKSPACE) else "", *brought(text)]
     out: list[Placed] = []
     for held, a in did:
-        by, said, holds = " ".join(a.by.split()), " ".join(a.said.split()), traced(held)
-        carrier, line = written(by, holds, refs=said), ""
-        if text.by is None and whole not in (by, said):
-            shown = held is not text or not all(map(holds, _refers(f"{by} {said}")))
-            line = f"in the line {_spelled(text) if shown else f'[{digest(redact_command(whole))}]'}"
+        by, said = " ".join(a.by.split()), " ".join(a.said.split())
+        carrier = written(by, traced(held), refs=said)
         machine = say(", ".join(a.to)) if a.to else ("a machine that the command does not name" if a.where else
                                                      "a machine that nothing tells, the pod or another")
-        via = (f"through {carrier}" if by else carrier, line, *known)
-        out.append(Placed(a, say(said, masked), machine, ", ".join(filter(None, via))))
-    return out
+        out.append(Placed(a, say(said, masked), machine, ", ".join(filter(None, (f"through {carrier}" if by else carrier, *known)))))
+    return [p if not line or line == f"`{p.what}`" or line in p.via else
+            p._replace(via=", ".join(filter(None, (p.via, f"in the line {line}")))) for p in out]
 
 
 class Words(NamedTuple):

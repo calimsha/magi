@@ -294,6 +294,18 @@ def test_g1_he_reads_the_command_its_machine_and_what_carries_it_with_no_passwor
 
 
 @pytest.mark.security
+def test_g1_the_card_spells_the_line_that_the_step_stands_in(make):
+    """G1: a loop, a second run and what is set in front are before him when he answers."""
+    rig, stop = make(), f"ssh root@{SI} 'systemctl stop nginx'"
+    call = rig.tools()
+    for line in (f"for i in 1 2; do {stop}; done", f"{stop}; sleep 9; {stop}", "KUBECONFIG=bank.yaml kubectl delete ns prod"):
+        assert not rig.runs(call, line)
+        [g] = rig.gates()
+        assert f"`{line}`" in {c["label"]: c["value"] for c in GA.shown(g)}["Where"]
+        _closed(rig)
+
+
+@pytest.mark.security
 def test_g1_a_typed_line_waits_whichever_program_holds_the_pane_and_names_the_machine_only_while_it_is_known(make):
     """G1: nothing proves that the pod's shell reads what is typed, so what destroys or stops waits there, also behind a program that
     no tool's row names. What the pod's own shell is to do passes through exec."""
