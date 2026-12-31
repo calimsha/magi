@@ -28,7 +28,7 @@ A step about an account names the right it is for: that the account logs in, run
 
 A login that no recorded credential did opens no step until the credential is recorded, unless a tool showed an administrator. A tool's refusal of a login that worked before withdraws nothing, since it only puts the right in doubt. A session's word that the login is refused ends the right, and so do a denied credential and a rejected finding. The steps it opened are then withdrawn like any other whose condition went.
 
-After a login the coordinator reads the rows of the host it names, under every name, and those that serve the directory of its realm. The pass over the whole ledger, every five minutes, reads all rows, a few at a time, and logs what it had to add.
+After a login the coordinator reads the rows of the host it names, under every name, and those that serve the directory of its realm. The pass over the whole ledger, every four minutes, reads all rows, a few at a time, and logs what it had to add. So no row, a new one included, goes unread for more than five minutes.
 
 A step closes as its checklist says: by an answer with its evidence, by a record in the ledger, by an attempt, or by the result of a pipeline.
 

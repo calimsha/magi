@@ -436,6 +436,19 @@ def test_a_step_the_scans_of_the_changes_missed_comes_from_the_slices_of_the_nex
     assert [t.tick() for _ in range(5)][-1] == [] and t.st.verify()
 
 
+def test_a_row_added_just_after_a_whole_pass_took_its_rows_is_read_by_the_next_within_five_minutes(sliced):
+    t, late = sliced, "10.0.0.41"
+    t.tick()
+    t.begins()
+    seed(t.st, late)
+    t.opens_web(late, missed=True)
+    added = t.at
+    while late not in t.stepped():
+        assert t.at - added <= LP.RECONCILE_S
+        t.tick()
+    assert t.named() == [late]
+
+
 def test_a_run_ends_on_no_whole_pass_in_slices_and_a_coordinator_started_again_reads_every_row_first(sliced):
     t = sliced
     while t.tick():
