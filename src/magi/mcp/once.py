@@ -3,8 +3,8 @@ guard put it to him: how a gate names a command and what brings it to its shell,
 questions of a text (`Question`).
 - The step of a gate names each statement, its place and what decides that place, with a digest of each text it does not
   show in full, so that an approval covers one command at one place.
-- An approval is read as a text is checked and used once the call's last check has passed. The call's other checks of the
-  same text pass on it too (`WorkerContext.granted`)."""
+- An approval is read as a text is checked and used once the call's last check has passed. The other checks of the same line
+  pass on it too (`WorkerContext.granted`), and no other line of the call does (`WorkerContext.held_uses`)."""
 from __future__ import annotations
 
 import functools
@@ -197,19 +197,19 @@ class Ruling:
 
 
 def read(ctx, questions: Iterable[Question]) -> tuple[Question, ...]:
-    """Those of `questions` that the running call has passed on no approval yet, each with what the ledger says of it."""
+    """Those of `questions` that the running line has passed on no approval yet, each with what the ledger says of it."""
     asked = tuple(q for q in questions if q.step not in ctx.granted)
     return _at_head(ctx, asked) if any(opens(ctx.role, q.kind) for q in asked) else asked
 
 
 def _at_head(ctx, asked: Sequence[Question]) -> tuple[Question, ...]:
-    """`asked` as one head of the ledger decides them."""
+    """`asked` as one head of the ledger decides them, without the approvals that the call's other lines hold."""
     row = ctx.scope_item or ctx.worker_id
 
     def at(h: GT.History) -> tuple[Question, ...]:
         barred = h.barred(row)
         return tuple(replace(q, denied=tuple(s for s in q.facts["statements"] if s in barred),
-                             left=h.single_use(row, q.step, q.ask)) for q in asked)
+                             left=max(0, h.single_use(row, q.step, q.ask) - ctx.held_uses(q.step))) for q in asked)
     return GT.recorded(ctx.store, at)
 
 
@@ -249,9 +249,9 @@ def record(ctx, ruling: Ruling) -> str:
         return record(ctx, decided(ctx, _at_head(ctx, asked)))
     except StatementDenied as e:            # the operator denied it since the history was read: the use or the opening
         return _denied(next((q for q in asked if not set(e.statements).isdisjoint(q.facts["statements"])), asked[0]), e.statements)
-    except ApprovalLeft:                    # approved since the read found none left: the opening would take it back
-        return (f"refused: an approval of {_named('this', asked)} was recorded as this call asked for one — send the "
-                "same command again, the same way and to the same place: it passes once.")
+    except ApprovalLeft:                    # another line of the call holds it, or it came since the read found none left
+        return (f"refused: an approval of {_named('this', asked)} is left, and it covers one run — send the command once, the "
+                "same way and to the same place.")
     except Refused as e:
         return (f"refused: {_named('a', asked)} waits for the operator's decision, and the ledger refused its gate "
                 f"({e}) — hand back {asked[0].words.back}. Do not reshape it to get past this check.")

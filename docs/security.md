@@ -650,6 +650,7 @@ Limits:
 `test_checks.py::test_g3_a_no_sends_nothing_and_is_not_asked_again_until_he_turns_it_round`,
 `test_prop_gates.py::test_an_approved_bulk_delete_runs_once_and_the_next_one_asks_again`,
 `test_prop_acts.py::test_g3_an_approval_lets_the_same_command_run_once_and_no_other`,
+`test_prop_acts.py::test_g3_two_like_lines_typed_in_one_call_need_an_approval_each`,
 `test_prop_acts.py::test_g3_a_denial_binds_the_step_however_the_line_around_it_is_written`,
 `test_prop_acts.py::test_g3_only_the_run_uses_an_approval_and_a_script_is_asked_about_as_it_runs`,
 `test_prop_gates.py::test_what_is_recorded_between_the_read_of_an_approval_and_its_use_decides_the_use`,

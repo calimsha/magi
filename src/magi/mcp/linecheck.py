@@ -178,13 +178,13 @@ def rate(ctx, text: CallText) -> None:
 
 
 def deletes(ctx, text: CallText) -> None:
-    """The delete guard; an approval the text passed on lets the call's other checks of it pass (`WorkerContext.granted`)."""
-    ctx.granted.extend(q.step for q in ctx.check(deleteguard, text).uses)
+    """The delete guard; an approval the text passed on lets the line's other checks of it pass (`WorkerContext.grant`)."""
+    ctx.grant(q.step for q in ctx.check(deleteguard, text).uses)
 
 
 def at_target(ctx, text: CallText) -> None:
-    """The act guard, whose approvals serve the call's other checks as the delete guard's do."""
-    ctx.granted.extend(q.step for q in ctx.check(actguard, text).uses)
+    """The act guard, whose approvals serve the line's other checks as the delete guard's do."""
+    ctx.grant(q.step for q in ctx.check(actguard, text).uses)
 
 
 def quotes(_ctx, text: CallText) -> None:

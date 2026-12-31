@@ -217,6 +217,19 @@ def test_g3_an_approval_lets_the_same_command_run_once_and_no_other(make, line):
 
 
 @pytest.mark.security
+def test_g3_two_like_lines_typed_in_one_call_need_an_approval_each(make):
+    """G3: one yes covers one run, so the call is refused before either line is sent, and the approval stays for the one."""
+    rig = make()
+    call, line, used = rig.tools(), f"ssh root@{SI} 'systemctl stop nginx'", lambda: len(rig.store.log.events(kinds=(GT.USE,)))
+    assert call("session_send", name="s", text=line).startswith("REFUSED: ")
+    rig.operator("approve")
+    said = call("session_send", name="s", text=f"{line}\n{line}")
+    assert said.startswith("REFUSED: ") and "covers one run" in said and rig.pod.sent == [] and used() == 0
+    assert call("session_send", name="s", text=line) == "sent" and used() == 1
+    assert call("session_send", name="s", text=line).startswith("REFUSED: ")
+
+
+@pytest.mark.security
 def test_g3_a_denial_binds_the_step_however_the_line_around_it_is_written(make):
     """G3: a denied step stays refused on the row in another line, by another login, in a script and typed, and no gate opens for
     it again; another step still asks."""
