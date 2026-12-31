@@ -33,7 +33,6 @@ options:
   "-principalsallowedtoretrievemanagedpassword": *other
   "-principalsamaccountname": *other
   "-trustee": *other
-  "-user": *other
   # what it sets
   "-accessrights": *other
   "-accountexpirationdate": *other
@@ -88,11 +87,11 @@ examples:
   - line: "nxc winrm 10.0.0.5 -u a -p b -X 'Set-ADUser -Manager ann -Description y bob; Add-DomainObjectAcl -TargetIdentity svc -PrincipalIdentity eve -Rights All; Add-MailboxPermission box -User eve -AccessRights FullAccess'"
     contacts: ["10.0.0.5"]
     acts: {changer: [target]}
-    subjects: [bob, svc, box]
+    subjects: [bob, svc, box, eve]
   - line: "Set-ADAccountPassword bob -OldPassword evil.io -NewPassword evil.io -Server dc01; New-LocalUser adm -Password evil.io -ComputerName ws01; New-ADUser -Name zoe -AccountPassword evil.io -Enabled $true -WhatIf"
     contacts: [dc01, ws01]
     mentions: [evil.io]
     acts: {changer: [target]}
     subjects: [bob, adm]
-  - line: "New-IAMUser -UserName ci; New-DbaLogin -Login app"
-    subjects: [ci, app]
+  - line: "New-IAMUser -UserName ci; New-DbaLogin -Login app; New-DbaDbUser -SqlInstance localhost -Database app -User svc_backup -Force"
+    subjects: [ci, app, localhost, svc_backup]
