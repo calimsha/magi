@@ -61,8 +61,9 @@ segment of it (`1/../../` as the id turns "invalid id" into a `500`: the path le
 your own browser rendering the file; your file handed back to you as a download, read by nothing.
 
 **Siblings:** a custom domain a tenant may add joins the allowlist once it is verified, sometimes minutes later: point
-that domain's record at `127.0.0.1` afterwards and fetch by its name. What to reach from there:
-`references/schemes-escalation.md`.
+that domain's record at `127.0.0.1` afterwards and fetch by its name. Only with a new domain of the operator's own, in a
+test tenant: adding it is a `state-change`, undone by taking it out of the tenant, and never with a domain that serves
+anybody. What to reach from there: `references/schemes-escalation.md`.
 
 ## DNS rebinding — defeating validate-then-fetch
 

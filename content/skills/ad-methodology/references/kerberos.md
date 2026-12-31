@@ -74,8 +74,8 @@ KDC does not know. Where the name does not resolve in the pod, add `--resolve <F
 KDC in a `krb5.conf` (`KRB5_CONFIG` names one of yours) unless the ccache already holds the service ticket.
 
 **Proof:** `200` with a page that names the principal, where the control got `401`. A `403` after the exchange, or a
-`401` whose `WWW-Authenticate: Negotiate` carries a token, is a login too: that user has no right to this page, so try
-another.
+`401` whose `WWW-Authenticate: Negotiate` carries a token, may be a login without a right to this page: try another page,
+and take none of them for a login until one names the principal.
 
 **Not it:** the `401` again. `curl -v` says why:
 

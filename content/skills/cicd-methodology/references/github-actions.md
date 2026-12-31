@@ -136,15 +136,17 @@ gh api 'repos/<org>/<repo>/actions/runs?per_page=100' --jq '.workflow_runs[] | [
 
 A run whose `path` the default branch does not have, on a branch that is gone, may be somebody's use of this route: the
 log stays when the pull request is closed and the branch deleted. Write such a log to a file under `loot/` without
-printing it, and record a finding at once if it holds encoded values.
+printing it, and record a finding at once if it holds a secret's value, encoded or not: an encoded identifier, a checksum
+or a secret's name is none.
 **Proof:** the two lists side by side: a publish token, a signing key or an App's private key that any branch reads, and
 an account outside the release that can push. Showing it live takes a branch and a run in the client's repository: a
 `state-change` gate, a secret made for the test, and the run and the branch removed afterwards.
 **What it reaches:** what a leaked signing key signs verifies as the client's until the verifiers drop that key, whoever
 has lost their access since. A deploy branch that a bot may push to directly meets a cloud trust policy pinned to exactly
 that branch (`references/cloud-oidc-trust.md`, Step 4). An App's private key: `references/scm-self-hosted-protection.md`.
-**Not it:** a fork's pull request, which gets no secret; an environment with required reviewers or a policy of protected
-branches; `***` in a log; a `Verified` commit, which shows who signed and not who allowed it; a green cloud-login job
+**Not it:** a fork's pull request, which gets no secret; an environment that holds its secrets back from this account:
+its reviewers are others, administrators cannot pass its rules, and the branches it admits are protected ("protected
+branches only" admits every branch where none is protected); `***` in a log; a `Verified` commit, which shows who signed and not who allowed it; a green cloud-login job
 taken for a login: read the step's own output.
 
 ### A new self-hosted runner is sent the secrets of the jobs that ask for its label
@@ -164,8 +166,9 @@ gh api repos/<org>/<repo>/actions/runs/<run-id>/jobs --jq '.jobs[] | [.name, .ru
 gh api --method GET orgs/<org>/audit-log -f phrase='action:org.register_self_hosted_runner'   # Enterprise Cloud; also repo.register_self_hosted_runner
 ```
 
-**Proof:** a job that ran on a runner nobody at the client owns; or, before any incident, a group that every repository
-and workflow may use, with the accounts that can add a runner to it. Do not register one at a client: it would take real
+**Proof:** a job that ran on a runner nobody at the client owns; or an account that is not trusted with those secrets and
+can add a runner to the group whose jobs carry them. A group that every repository and workflow may use is GitHub's
+default: a note on hardening by itself. Do not register one at a client: it would take real
 jobs with real secrets. [gh-hijack-runner](https://github.com/synacktiv/gh-hijack-runner) shows it in an organisation of
 your own.
 **Not it:** short-lived runners that an autoscaler registers all day; a name or a hostname taken as proof of the owner,

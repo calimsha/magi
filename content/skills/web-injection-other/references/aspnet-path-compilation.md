@@ -12,7 +12,7 @@ quotes, and IIS and ASP.NET agree on which file a path means.
 `<httpRuntime targetFramework>` absent or below 4.6.2 (the `targetFramework` of `<compilation>` does not count), and a
 page whose `<%@ Page %>` names `Language="VB"` or no language, which means VB.
 
-## Step 1 — Three dots as a parent folder (read-only)
+## Step 1 — Three dots as a parent folder
 
 ASP.NET compares a path with its normalised form only up to 259 characters. Past that a hand-written check looks for
 `\..\` alone, while the old path handling reads `...` as `..`. IIS sees an ordinary folder name in it.
@@ -29,8 +29,9 @@ curl -sS -o /dev/null -w "$w" "$H/$P/.../$PAGE"     # the alias
 
 The file's path, web root included, has to pass 259 characters before the first `...`, and the URL's path to stay within
 `maxUrlLength`, 260 by default. Under `C:\inetpub\wwwroot` 241 characters do it and leave 13 for the page's name; a
-longer root needs fewer. A new spelling can be compiled anew and leaves files in the server's `Temporary ASP.NET Files`:
-send these few, never a wordlist.
+longer root needs fewer. A new spelling can be compiled anew and leaves files in the server's `Temporary ASP.NET Files`,
+which are not yours to remove: a `state-change` gate that says so comes before the last request, `removable: false` on its
+record. Send these few, never a wordlist.
 
 **Proof:** the alias returns the page and both controls fail. That is already a finding where a `<location>` rule guards
 a folder: `/<P>/.../admin/Default.aspx` answers although `/admin/Default.aspx` is refused (`web-authz`).

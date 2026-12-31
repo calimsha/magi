@@ -71,7 +71,8 @@ yet the backend's: compare it with the control.
 **Proof:** an operation that returns the API's data with no key, where its description or a sibling operation asks for
 one. Rate it by the data.
 **Not it:** the status address answering; an API published open on purpose; a `401` in the application's own format,
-which shows that no key is asked for but that the backend still authenticates the caller; the page of a CDN or a WAF in
+which the backend or a policy of the gateway may have written: it shows neither that a key is asked for nor that none is;
+the page of a CDN or a WAF in
 front.
 **Next:** an API open with no key, or the APIs that a key found in a script opens (`cred-use` first) →
 `skill_ref('web-api', 'authorization')`.

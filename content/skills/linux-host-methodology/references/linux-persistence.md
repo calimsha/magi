@@ -243,17 +243,20 @@ grep -rls 'ld\.so\.preload' /etc /usr/local /opt                   # what writes
 The commands above load the library too and can be made to lie. Where `busybox` is there and static
 (`file "$(command -v busybox)"`), read the file and the maps through it as well.
 
-**Proof:** a library that no package owns, named in the preload file or mapped in `sshd`. Its modification time equal to
-that of an unrelated program to the last digit, with a later change time, shows that the age was set by hand; a change
-time later than the modification time alone is what every installed package shows.
+**Proof:** a library that no package owns, named in the preload file or mapped in `sshd`, is a suspicion: one built on the
+host looks the same. What adds to it: its modification time equal to that of an unrelated program to the last digit, with
+a later change time, so that the age was set by hand (a change time later than the modification time alone is what every
+installed package shows); something that writes the entry back; the text of a password hook or of a capture file in it
+(`strings`); and the client, who does not know it.
 
 **Not it:** an entry the client's own agent or allocator put there (its package owns the library, or the client says so);
 `LD_PRELOAD` in one service's unit or in sudo's `env_keep`; a PAM module of a package; a library that `dpkg -S` misses
 under `/usr/lib` and finds under `/lib`, the same directory by another name.
 
-**What follows:** type no password on that host and use none there: each one entered is taken. Remove nothing, since the
-entry comes back and the files are evidence. Tell the operator at once with `gate_request(kind="operator")`, naming the
-host and the library, and rate it as credential theft from everyone who logs in, not as a hardening gap. The time line
+**What follows:** type no password on that host and use none there: each one entered may be taken. Remove nothing, since
+the entry comes back and the files are evidence. Tell the operator at once with `gate_request(kind="operator")`, naming
+the host and the library. Rate it as a suspected compromise, and as credential theft from everyone who logs in once the
+hook or its capture is shown. The time line
 of it: `skill_ref('forensics-methodology', 'disk-timeline')`. The same tool started from memory: `references/linux-evasion.md`,
 `memfd_create`.
 
