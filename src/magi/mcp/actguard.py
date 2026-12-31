@@ -130,8 +130,9 @@ def decided(ctx, got: Reading | None) -> once.Ruling:
     if got is None or (p := got.refused or got.bare) is None:
         return once.decided(ctx, got and got.asked)
     if got.reserved:
-        return once.Ruling(f"refused: {p.what} ({p.place}) acts on an account the client reserves (roe.reserved_accounts: {got.reserved}): "
-                           f"nobody touches it, {FINAL}. Go on without it and {_LEFT}.")
+        return once.Ruling(ctx.by_rule("roe.reserved_accounts", (
+            f"refused: {p.what} ({p.place}) acts on an account the client reserves (roe.reserved_accounts: {got.reserved}): "
+            f"nobody touches it, {FINAL}. Go on without it and {_LEFT}.")))
     kind, undone = _KINDS[p.act.kind][0], ("registered on your row passes where its `removal`, or the note that record_cleanup gives "
                                            "it, spells what the command names.")
     pod = "" if p.act.where is not None else " What you do in the pod itself, do through exec."

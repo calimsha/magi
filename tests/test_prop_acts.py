@@ -616,6 +616,7 @@ def test_c7_no_command_that_names_a_reserved_account_changes_it_whatever_was_app
     assert "the client reserves" in call("exec", command="bash x.sh")
     assert "the client reserves" in call("session_send", name="s", text=ON_RESERVED[-1])
     assert rig.pod.ran == rig.pod.sent == [] and rig.gates() == before
+    assert [e["rule"] for e in rig.store.log.events(kinds=("rule.refused",))] == ["roe.reserved_accounts"]
 
 
 @pytest.mark.security
