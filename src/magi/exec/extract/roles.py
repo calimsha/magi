@@ -1,6 +1,6 @@
 """What the tools of a line name, found by role on the walk's positions: hosts, range pairs and the option that picks
-targets at random, each a `Hit` with its tier (`read`), and credentials (`credentials`). `docs/architecture/scope.md`
-describes the design.
+targets at random, each a `Hit` with its tier (`read`), credentials (`credentials`) and the accounts a command acts on
+(`subjects`). `docs/architecture/scope.md` describes the design.
 
 - Every command the walk sees run is read, in each text of the line and behind any runner (`walk.Ran`), its words by the
   row of its tool.
@@ -16,7 +16,7 @@ import itertools
 import posixpath
 import re
 import shlex
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator, Sequence
 from typing import NamedTuple
 
 from magi.exec.extract.arguments import Exact, arguments, is_text, placed
@@ -41,8 +41,20 @@ from magi.exec.extract.tables import (
     SENDERS,
     Reader,
 )
-from magi.exec.extract.trace import word_values
-from magi.exec.extract.walk import Command, Held, Kind, Line, Ran, Span, Text, Tier, made_at, mention_tool
+from magi.exec.extract.trace import Env, word_values
+from magi.exec.extract.walk import (
+    Command,
+    Held,
+    Kind,
+    Line,
+    Ran,
+    Span,
+    Text,
+    Tier,
+    Token,
+    made_at,
+    mention_tool,
+)
 
 _PAYLOAD_DEPTH = 3      # how deep a payload in a payload is walked
 _APART_DEPTH = 3        # how deep a text no command reads (`_apart`) is read in another
@@ -218,6 +230,21 @@ def credentials(line: Line) -> tuple[set[Span], set[str]]:
             else:
                 held.add(a.value)
     return spans, held
+
+
+def subjects(name: str, args: Sequence[str], written: Sequence[Token], env: Callable[[], Env] | None = None) -> tuple[str, ...]:
+    """The accounts that command `name` acts on by its row (`Slot.part`): as its `args`, which the text spells `written`, name
+    them, behind the realm the command gives. The `\\` of a name counts too where a shell takes it out: a Windows line and a
+    statement keep it."""
+    held = [(a.slot, a.value, written[a.words[-1]].text) for a in slots(name, args) if a.slot is not None and a.value]
+    realm, out = next((v for s, v, _ in held if s.part == "realm"), ""), list[str]()
+    for s, v, raw in (x for x in held if x[0].part == "subject"):
+        read = (word_values(v, env()) if env is not None and "$" in v else None) or (v,)
+        for text in (*read, *([re.sub("[\"']", "", raw)] if "\\" in raw else ())):
+            m = s.matches.compiled().fullmatch(text) if s.matches is not None else None
+            who = m[1] if m is not None and m.re.groups else text
+            out.append(who if not realm or any(c in who for c in "\\/@=") else f"{realm}\\{who}")
+    return tuple(dict.fromkeys(out))
 
 
 class _Hits:

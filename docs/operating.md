@@ -1060,10 +1060,11 @@ host for the rest of the engagement. Where [a limit on logins](engagement-files.
 or a client's lockout policy holds, the gate also asks before logins past it and before those that MAGI cannot count; that
 approval covers the accounts it names, until the time it gives.
 
-Before a session changes something on a target, or deletes one thing that it did not make, it asks at a `state-change` or a
-`destructive` gate and says what the step is. A command that shows such a step is refused until you allowed one. Your approval
-then covers the steps of that kind until the session's present stage ends, a `destructive` one any change too. MAGI does not
-compare a command with what was asked, and it sees no change that a `POST` makes.
+Before a session changes something on a client's or a program's target, or deletes one thing there that it did not make, it asks
+at a `state-change` or a `destructive` gate and says what the step is. A command that shows such a step is refused until you
+allowed one. Your approval then covers the steps of that kind until the session's present stage ends, a `destructive` one any
+change too. MAGI does not compare a command with what was asked, and it sees no change that a `POST` makes. On a lab and on your
+own target such a command runs, and only a bulk delete is refused until you answer.
 
 A step of a kind that [`roe.refused`](engagement-files.md#steps-refused-for-good) names opens no gate: it is refused.
 

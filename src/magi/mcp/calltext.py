@@ -13,7 +13,6 @@ from magi.exec.extract import KNOWN_TLDS, Env
 from magi.exec.extract.acts import Act, acts, names
 from magi.exec.extract.assembly import Found, found
 from magi.exec.extract.files import config_writes, written_paths
-from magi.exec.extract.resolve import row
 from magi.exec.extract.tables import Reader
 from magi.exec.extract.trace import word_values
 from magi.exec.extract.walk import Line, walk
@@ -165,9 +164,7 @@ class CallText:
         away, (opened, taken) = self.shell.elsewhere(), self.shell.handed
         line = walk(*opened) if away and opened is not None and taken is None else None
         to = names(found(line, Reader.EXEC, line.before, KNOWN_TLDS).contacts) if line is not None else ()
-        # where nothing says that a shell reads the line, a `>` after a word that no row names may be a comparison
-        return tuple(a if a.where != "here" else a._replace(where="remote" if away else None, to=to) for a in self._did
-                     if away or a.where != "here" or row(a.tool) is not None)
+        return tuple(a if a.where != "here" else a._replace(where="remote" if away else None, to=to) for a in self._did)
 
     @cached_property
     def razed(self) -> list[once.Placed]:

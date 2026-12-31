@@ -351,11 +351,10 @@ class WorkerContext:
     auto_gates: frozenset[str] = frozenset()
     # whether a recorded lockout policy limits the logins of the target's accounts (client, program) or is only shown (lab, own)
     lockout_stops: bool = False
-    # the asks of `gate_table` that a command which destroys, stops or floods at a target waits for (`OwnerProfile.asks`)
+    # which commands at a target wait, as the target's owner has it (`OwnerProfile.asks`)
     asks: frozenset[str] = frozenset()
-    # the kinds of step that a command at a target needs an approval for (`actguard`), each with the policy on its gate; one
-    # that the policy approves by itself needs none
-    needs: Mapping[str, GatePolicy] = field(default_factory=dict)
+    # the policy on the gate of a change and on that of a deletion, by its kind (`actguard`)
+    on_change: Mapping[str, GatePolicy] = field(default_factory=dict)
     # whether the work has live targets besides local instances (`WorkProfile.contact`), to which a tunnel may lead
     remote_targets: bool = True
     cred_used: set[tuple[str, str]] = field(default_factory=set)   # (credential, destination) this session recorded a use of
@@ -1052,8 +1051,7 @@ def _decided_by(eng: Engagement, work: WorkProfile, owner: OwnerProfile, cfg: Ma
             "no_access": gate_policy_in_force(eng, owner, work.contact, "access") == "deny",
             "auto_gates": frozenset(k for k in ("cred-use",)
                                     if gate_policy_in_force(eng, owner, work.contact, k) == "auto_log"),
-            "needs": {k: policy for k in ("state-change", "destructive")
-                      if (policy := gate_policy_in_force(eng, owner, work.contact, k)) != "auto_log"},
+            "on_change": {k: gate_policy_in_force(eng, owner, work.contact, k) for k in ("state-change", "destructive")},
             "remote_targets": work.contact == "remote"}
 
 

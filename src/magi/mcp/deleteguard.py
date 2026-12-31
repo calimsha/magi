@@ -51,6 +51,7 @@ from magi.exec.extract.shell import (
     may_spell,
     substitutions,
 )
+from magi.exec.extract.specs import Class
 from magi.exec.extract.tables import ARGUMENT_RUNNERS, FILE_DB_CLIENTS, KEYWORDS, SENDERS
 from magi.exec.extract.trace import POSITIONALS, binds, bound, word_values
 from magi.exec.extract.walk import DEPTH, Command, walk
@@ -67,7 +68,7 @@ if TYPE_CHECKING:
 
 # The shapes of a bulk delete, each as a gate names it. `listing`: the names come from a list the text does not spell.
 SHAPES = {"pattern": "by pattern", "date": "by date", "listing": "over a listing", "rows": "of every row",
-          "unnamed": "by a filter that names no row", "whole": "of a whole store or tree"}
+          "unnamed": "by a filter that names no row", "whole": "of a whole store or tree", "named": "by its name"}
 # Where a bulk delete acts, mildest first: one that acts at several places has the worst. SCRATCH alone is not held.
 SCRATCH, POD, UNKNOWN, TARGET = "scratch", "pod", "unknown", "target"
 _ORDER = (SCRATCH, POD, UNKNOWN, TARGET)
@@ -861,6 +862,8 @@ def bulk_deletes(line: Product, mode: str = "shell", *, at: str = "", remote: bo
 _WORDS = once.Words("bulk delete", f"what it would delete and why; {PLAIN}",
                     f"Remove what you created one object at a time, by name; {PLAIN}",
                     "remove what you created one object at a time, by name, and name what is left in your hand-back")
+# What else of a text the gate of its bulk deletes names, by what the owner calls it (`OwnerProfile.asks`), with its shape.
+_BESIDE: tuple[tuple[Class, str, str], ...] = (("destroyer", GT.DESTROY, "whole"), ("deleter", "delete", "named"))
 
 
 def outside(text: CallText, *, whole: bool = False) -> list[Bulk]:
@@ -887,20 +890,27 @@ def razed(text: CallText) -> list[once.Placed]:
             for b in outside(text, whole=True) if b.where == POD]
 
 
+def _bare(statement: str) -> str:
+    """The words of `statement`, each between blanks and without its quotes, by which a statement is found in a loop."""
+    return f" {' '.join(statement.translate(str.maketrans(';', ' ', '\"\'')).split())} "
+
+
 def read(ctx, text: CallText) -> tuple[once.Question, ...] | None:
-    """The question about the bulk deletes of `text`, None when it holds none outside the pod's scratch files. Where the
-    target's owner asks about what destroys (`actguard`), it names what else of the text does: one run meets one
-    destructive question."""
+    """The question about the bulk deletes of `text`, None when it holds none outside the pod's scratch files. It names what else of
+    the text destroys or deletes where the target's owner asks about that (`actguard`): one run meets one destructive question."""
     if not (held := text.bulk):
         return None
     asked = [(b.what, ", ".join(filter(None, (SHAPES[b.shape], _WHERE[b.where], b.via))), b.via) for b in held]
-    shapes, told = {b.shape for b in held}, Counter((b.what, b.where) for b in held)
-    for p in once.placed(text, ("destroyer",)) if GT.DESTROY in ctx.asks else ():
-        it = p.what, {"here": POD, None: UNKNOWN}.get(p.act.where, TARGET)
-        told[it] -= 1
-        if told[it] < 0:                      # else it is a bulk delete named above: the same statement at the same place
-            shapes.add("whole")
-            asked.append((p.what, f"{SHAPES['whole']}, {p.place}", p.place))
+    shapes, left = {b.shape for b in held}, [(_bare(b.what), b.where) for b in held]
+    beside: dict[Class, str] = {c: shape for c, key, shape in _BESIDE if key in ctx.asks}
+    # the longest first, as the words of a shorter one may stand in a bulk delete that it is not
+    for p in sorted(once.placed(text, beside), key=lambda p: -len(p.what)) if beside else ():
+        said, at = _bare(p.what), {"here": POD, None: UNKNOWN}.get(p.act.where, TARGET)
+        if (told := next((x for x in left if x[1] == at and said in x[0]), None)) is not None:
+            left.remove(told)                 # it is a bulk delete named above, or what one runs for each item
+            continue
+        shapes.add(beside[p.act.kind])
+        asked.append((p.what, f"{SHAPES[beside[p.act.kind]]}, {p.place}", p.place))
     return once.read(ctx, [once.question(
         GT.BULK_DELETE, _WORDS, [(what, place) for what, place, _via in asked], shapes=sorted(shapes),
         statements=list(dict.fromkeys(what for what, _place, _via in asked)), via=[via for _what, _place, via in asked])])

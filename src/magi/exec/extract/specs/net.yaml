@@ -1,6 +1,6 @@
 names: [net]
 # Samba's `net`, whose server is an option's, and Windows' own, whose paths name one
-options:
+options: &options
   "-S": {kind: host, forms: [bare]}
   "--server": {kind: host, forms: [bare]}
   "-I": {kind: host, forms: [bare]}
@@ -8,19 +8,41 @@ options:
   "--destination": {kind: host, forms: [bare]}
   "-U": {kind: credential, part: user}
   "--user": {kind: credential, part: user}
+  "-W": {kind: setting, part: realm}
+  "--workgroup": {kind: setting, part: realm}
 operands:
-  - {kind: host, forms: [unc], repeat: true}
+  - &rest {kind: host, forms: [unc], repeat: true}
 stdin: sent
+# the account stands after the verb, or after the group that it goes into
+variants:
+  - names: [USER, User, user]
+    options: *options
+    operands: [{kind: host, forms: [unc], matches: {re: "/[^/].*|add|delete|rename"}}, &account {kind: host, forms: [unc], part: subject}, *rest]
+    stdin: sent
+  - names: [GROUP, Group, group, LOCALGROUP, Localgroup, localgroup]
+    options: *options
+    operands: [{kind: host, forms: [unc], matches: {re: "/[^/].*"}}, &word {kind: host, forms: [unc]}, *account, *rest]
+    stdin: sent
+  - names: [ads, rap, rpc, sam]
+    options: *options
+    operands: [{kind: host, forms: [unc], matches: {re: "group|set|user"}}, {kind: host, forms: [unc], matches: {re: "addmem|delmem"}}, *word, *account, *rest]
+    stdin: sent
 classes:
   - {class: stopper, when: {first: {re: stop, ignorecase: true}}}
   - {class: stopper, when: {first: &samba {re: "ads|rap|rpc|sam"}, valued: {"": {re: "shutdown|stop"}}}}
   # Windows' switches; `net start` alone lists the services, and a drive of `net use` is the session's own
   - {class: deleter, when: {first: {re: "(?!use$).*", ignorecase: true}, valued: {"": {re: "/del(?:ete)?", ignorecase: true}}}}
   - {class: changer, when: {valued: {"": {re: "/(?:active(?::.*)?|add|grant:.*)", ignorecase: true}}}}
+  # `net user NAME PASSWORD`
+  - {class: changer, when: {opens: {re: "user [^/ ]+ [^/ ]+", ignorecase: true}}}
   - {class: changer, when: {first: {re: start, ignorecase: true}, valued: {"": {re: "(?!start$).+", ignorecase: true}}}}
   - {class: deleter, when: {first: *samba, valued: {"": {re: "delete|delmem"}}}}
   - {class: changer, when: {first: *samba, valued: {"": {re: "add(?:mem)?|join|leave|password|rename|set.*|start"}}}}
 examples:
+  - line: "net -U evil.io/svc%pw --user evil.io -S 192.0.2.10 user; net user -U evil.io/svc%pw --user evil.io -S 192.0.2.10; net group -U evil.io/svc%pw --user evil.io -S 192.0.2.10"
+    contacts: ["192.0.2.10"]
+    mentions: [evil.io]
+    acts: {}
   - line: "net rpc group members admins -U evil.io/svc%pw --user evil.io -S 192.0.2.10"
     contacts: ["192.0.2.10"]
     mentions: [evil.io]
@@ -35,12 +57,18 @@ examples:
   - line: "nxc smb 10.0.0.5 -u admin -H 00 -x 'net user evil P4ss /add & net user old /delete'"
     contacts: ["10.0.0.5"]
     acts: {changer: [target], deleter: [target]}
+    subjects: [evil, old]
+  - line: "nxc smb 10.0.0.5 -u admin -H 00 -x 'net user bob N3w & net localgroup administrators corp\\bob /add & net user /active:no eve & net user bob /domain'"
+    contacts: ["10.0.0.5"]
+    acts: {changer: [target]}
+    subjects: [bob, corpbob, "corp\\bob", eve]
   - line: "nxc smb 10.0.0.5 -u admin -H 00 -x 'net start & net stop spooler'"
     contacts: ["10.0.0.5"]
     acts: {stopper: [target]}
   - line: "nxc smb 10.0.0.5 -u admin -H 00 -x 'net use Z: /delete'"
     contacts: ["10.0.0.5"]
     acts: {}
-  - line: "net rpc user add evil -S dc01 -U 'u%pw'"
+  - line: "net rpc user add evil -S dc01 -U 'u%pw'; net rpc password bob N3w -W CORP -S dc01 -U 'u%pw'; net rpc group addmem 'Domain Admins' eve -S dc01 -U 'u%pw'"
     contacts: [dc01]
     acts: {changer: [target]}
+    subjects: [evil, "CORP\\bob", eve]

@@ -1,0 +1,24 @@
+names: [gpasswd]
+options:
+  "-A": {kind: setting}
+  "--administrators": {kind: setting}
+  "-M": {kind: setting}
+  "--members": {kind: setting}
+  "-Q": {kind: setting}
+  "--root": {kind: setting}
+  "-a": {kind: text, part: subject}
+  "--add": {kind: text, part: subject}
+  "-d": {kind: text, part: subject}
+  "--delete": {kind: text, part: subject}
+operands:
+  - {kind: text}
+classes:
+  - {class: changer, when: {none: ["--help"]}}
+examples:
+  - line: "ssh root@10.0.0.5 'gpasswd -a bob sudo; gpasswd --delete eve sudo'"
+    contacts: ["10.0.0.5"]
+    acts: {changer: [remote]}
+    subjects: [bob, eve]
+  - line: "gpasswd -a evil.io --add evil.io -d evil.io --delete evil.io sudo"
+    contacts: []
+    mentions: [evil.io]

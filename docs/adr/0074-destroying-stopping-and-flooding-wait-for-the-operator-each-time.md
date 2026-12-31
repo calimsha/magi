@@ -12,8 +12,8 @@ a line tells what each command does at a target, by the row of its tool (ADR-005
 
 **On a client's and a program's target a command that destroys a store or a tree whole, stops a machine or a service, or floods
 waits for the operator, in every mode.** Each opens a gate of the kind of step it is: `destructive`, `state-change` and `noise`.
-A stop is a change and no destruction. Which of the three are asked is a key of the target owner's file, and a lab's and the
-operator's own name none.
+A stop is a change and no destruction. Which acts wait, a change and a deletion among them, is a key of the target owner's file. A
+lab's and the operator's own name none, so nothing there waits but a bulk delete.
 
 **In the pod a step that destroys waits at a path the text tells to lie outside `/workspace` and `/tmp`**, by the delete guard's rule for a
 path; one that a variable hides passes. A stop or a flood there is the worker's own. A line typed into a session counts as at the target,
@@ -22,15 +22,17 @@ but for a deletion or a change that the pod's own shell is given at its prompt.
 **His approval lets that command run once.** The gate shows the command, the machine it runs on, what carries it there and the
 line it stands in. No other word stands for it: no approval of a change, no fixture, no `roe.auto_approve`. A bulk delete's gate
 lives in the same way, and the row of each such ask in the table of gates says so: it is asked again once its approval was used,
-its approval is used by the run alone, and his denial bars its statements on the row.
+its approval is used by the run alone, and his denial bars its statements on the row. The gate of a text that holds a bulk delete
+names what else the text destroys or deletes, so that one run meets one such question.
 
-**A change, and the deletion of one object, needs an approval of its kind that the row asked in its stage, on every owner's
-target.** Without one the command is refused, and the refusal names the request to make: only the worker can say what the change
-is for, so no gate opens by itself. A fixture of the row whose change is approved serves as well, and the undoing of what the row
-registered needs nothing. One approval serves all such commands of the stage, since a change is seldom one command; that each is
-the step he approved is the worker's to keep. Where the policy approves the kind by itself the command runs. What destroys or
-stops is held in this way where the owner's file does not have it asked each time. Work whose only live targets are local
-instances, a code audit for one, changes these unasked: the run set them up.
+**On the same targets a change, and the deletion of one object, needs an approval of its kind that the row asked in its stage.**
+Without one the command is refused, and the refusal names the request to make: only the worker can say what the change is for, so
+no gate opens by itself. A fixture of the row whose change is approved serves as well, and the undoing of what the row registered
+needs nothing. One approval serves all such commands of the stage, since a change is seldom one command; that each is the step he
+approved is the worker's to keep. Where the policy approves the kind by itself the command runs.
+
+**In work whose only live targets are local instances**, a code audit for one, what a command does without reaching another machine
+is done to what the run set up, and is no act at a target. A bulk delete waits there too.
 
 **A kind of step the engagement refuses is refused wherever a row tells it**, whoever owns the target and whatever the mode: a
 deletion and what destroys as `destructive`, a change and a stop as `state-change`, a flood as `noise`. A command that only
@@ -63,3 +65,5 @@ runs, a tool or an option without a row. There the rule in the prompt holds alon
 - The delete guard widened to the three: it asks how many objects a delete takes, and its reading of paths and patterns says
   nothing of a reboot.
 - The life of a bulk delete's gate copied for each ask: four places would say when an approval is spent.
+- A change held on every owner's target: an unattended run on a training machine would stop at an exploit's first upload.
+- A deletion that stands beside a bulk delete asked about apart: the operator would answer twice for one line.

@@ -41,7 +41,7 @@ LINES = {
     "exec/extract/session.py": 82,
     "exec/extract/shell.py": 981,
     "exec/extract/signals.py": 124,
-    "exec/extract/specs/__init__.py": 253,
+    "exec/extract/specs/__init__.py": 284,
     "exec/extract/tables.py": 244,
     "exec/extract/trace.py": 152,
     "exec/extract/walk.py": 1950,

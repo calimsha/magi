@@ -1,7 +1,17 @@
 names: [delgroup, deluser, groupdel, userdel]
+options:
+  "-P": {kind: setting}
+  "--prefix": {kind: setting}
+  "-R": {kind: setting}
+  "--root": {kind: setting}
+  "--backup-to": {kind: setting}
+  "--conf": {kind: setting}
+operands:
+  - {kind: text, part: subject}
 classes:
   - {class: deleter, when: {none: ["--help"]}}
 examples:
-  - line: "ssh root@10.0.0.5 'userdel -r evil'"
+  - line: "ssh root@10.0.0.5 'userdel -r evil; deluser --backup-to /tmp eve sudo'"
     contacts: ["10.0.0.5"]
     acts: {deleter: [remote]}
+    subjects: [evil, eve]

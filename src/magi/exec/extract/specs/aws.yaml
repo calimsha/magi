@@ -26,6 +26,7 @@ options:
   "--query": {kind: text}
   "--policy-document": {kind: text}
   "--assume-role-policy-document": {kind: text}
+  "--user-name": {kind: text, part: subject}
   "--description": {kind: sent}
   "--message": {kind: sent}
   "--message-body": {kind: sent}
@@ -125,9 +126,10 @@ examples:
   - line: "aws --no-cli-pager ec2 terminate-instances --instance-ids i-1"
     contacts: [amazonaws.com]
     acts: {destroyer: [target]}
-  - line: "aws ec2 stop-instances --instance-ids i-1; aws ec2 describe-instances; aws iam create-user --user-name u; aws iam delete-user --user-name u"
+  - line: "aws ec2 stop-instances --instance-ids i-1; aws ec2 describe-instances; aws iam create-user --user-name u; aws iam delete-login-profile --user-name bob"
     contacts: [amazonaws.com]
     acts: {stopper: [target], changer: [target], deleter: [target]}
+    subjects: [u, bob]
   # no operation: the value of an option, and a name
   - line: "aws s3api get-object --bucket b --key stop-instances out; aws ec2 wait instance-stopped --instance-ids terminate-instances; aws configure get stop-x"
     contacts: [amazonaws.com]
@@ -135,7 +137,7 @@ examples:
   - line: "aws eks update-kubeconfig --name shop; aws sagemaker create-presigned-domain-url --domain-id d; aws sso-oidc create-token --client-id c; aws s3api create-session --bucket b"
     contacts: [amazonaws.com]
     acts: {}
-  - line: "aws iam update-assume-role-policy --query evil.io --policy-document evil.io --assume-role-policy-document evil.io --description evil.io --message evil.io --message-body evil.io --payload evil.io"
+  - line: "aws iam update-assume-role-policy --query evil.io --policy-document evil.io --assume-role-policy-document evil.io --description evil.io --message evil.io --message-body evil.io --payload evil.io --user-name evil.io"
     contacts: [amazonaws.com]
     mentions: [evil.io]
   - line: "aws ecs execute-command --cluster c --task t --interactive --command 'nc evilbox 80'"

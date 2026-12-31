@@ -1,0 +1,10 @@
+names: [deletedomuser]
+language: rpcclient
+operands:
+  - {kind: text, part: subject}
+classes: [deleter]
+examples:
+  - line: "rpcclient -U 'a%b' 10.0.0.5 <<< 'deletedomuser bob'"
+    contacts: ["10.0.0.5"]
+    acts: {deleter: [remote]}
+    subjects: [bob]

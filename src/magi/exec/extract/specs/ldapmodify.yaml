@@ -5,14 +5,16 @@ options:
   "-D": {kind: credential, part: user}
   "-w": {kind: credential}
   "-y": {kind: credential}
+# the entries, by their names; those of a file stand in it
 operands:
-  - {kind: text, repeat: true}
+  - {kind: text, part: subject, repeat: true}
 classes:
   - {class: changer, when: {none: ["-n"]}}
 examples:
   - line: "ldapmodrdn -x -H 'ldap://dc01 ldap://dc02' cn=a,dc=corp cn=b"
     contacts: [dc01, dc02]
     acts: {changer: [target]}
+    subjects: ["cn=a,dc=corp", cn=b]
   - line: "ldapmodify -Y EXTERNAL -H ldapi:/// -f x.ldif"
     contacts: []
   - line: "ldapmodify -x -H ldap://10.0.0.5 -D evil.io -w evil.io -y evil.io"

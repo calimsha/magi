@@ -1,4 +1,20 @@
-names: [addgroup, adduser, chpasswd, gpasswd, groupadd, groupmod, newusers, useradd, usermod]
+names: [addgroup, adduser, chpasswd, groupadd, groupmod, newusers, useradd]
+# adduser(8): the options that take a value; `adduser NAME GROUP` puts an account into a group
+options:
+  "--comment": {kind: setting}
+  "--conf": {kind: setting}
+  "--firstgid": {kind: setting}
+  "--firstuid": {kind: setting}
+  "--gecos": {kind: setting}
+  "--gid": {kind: setting}
+  "--home": {kind: setting}
+  "--ingroup": {kind: setting}
+  "--lastgid": {kind: setting}
+  "--lastuid": {kind: setting}
+  "--shell": {kind: setting}
+  "--uid": {kind: setting}
+operands:
+  - {kind: text, part: subject}
 classes:
   - {class: changer, when: {none: ["-D", "--defaults", "--help"]}}
 examples:
@@ -8,3 +24,7 @@ examples:
   - line: "ssh root@10.0.0.5 \"echo 'evil:P4ss' | sudo chpasswd\""
     contacts: ["10.0.0.5"]
     acts: {changer: [remote]}
+  - line: "ssh root@10.0.0.5 'adduser --home /srv/evil evil sudo'"
+    contacts: ["10.0.0.5"]
+    acts: {changer: [remote]}
+    subjects: [evil]

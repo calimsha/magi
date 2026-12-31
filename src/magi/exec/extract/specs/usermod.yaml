@@ -1,0 +1,45 @@
+names: [usermod]
+options:
+  "-G": {kind: setting}
+  "--groups": {kind: setting}
+  "-P": {kind: setting}
+  "--prefix": {kind: setting}
+  "-R": {kind: setting}
+  "--root": {kind: setting}
+  "-V": {kind: setting}
+  "--del-subuids": {kind: setting}
+  "-W": {kind: setting}
+  "--del-subgids": {kind: setting}
+  "-Z": {kind: setting}
+  "--selinux-user": {kind: setting}
+  "-c": {kind: setting}
+  "--comment": {kind: setting}
+  "-d": {kind: setting}
+  "--home": {kind: setting}
+  "-e": {kind: setting}
+  "--expiredate": {kind: setting}
+  "-f": {kind: setting}
+  "--inactive": {kind: setting}
+  "-g": {kind: setting}
+  "--gid": {kind: setting}
+  "-l": {kind: setting}
+  "--login": {kind: setting}
+  "-p": {kind: setting}
+  "--password": {kind: setting}
+  "-s": {kind: setting}
+  "--shell": {kind: setting}
+  "-u": {kind: setting}
+  "--uid": {kind: setting}
+  "-v": {kind: setting}
+  "--add-subuids": {kind: setting}
+  "-w": {kind: setting}
+  "--add-subgids": {kind: setting}
+operands:
+  - {kind: text, part: subject}
+classes:
+  - {class: changer, when: {none: ["--help"]}}
+examples:
+  - line: "ssh root@10.0.0.5 'usermod -aG sudo bob; usermod --lock eve'"
+    contacts: ["10.0.0.5"]
+    acts: {changer: [remote]}
+    subjects: [bob, eve]

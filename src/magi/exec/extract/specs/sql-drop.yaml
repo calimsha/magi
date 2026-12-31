@@ -1,5 +1,13 @@
 names: [drop]
 language: sql
+variants:
+  # as `sql-create.yaml` reads the name of a login
+  - names: [LOGIN, Login, login, ROLE, Role, role, USER, User, user]
+    operands:
+      - {kind: text, matches: {re: "if", ignorecase: true}}
+      - {kind: text, matches: {re: "exists", ignorecase: true}}
+      - {kind: text, part: subject, matches: {re: "\\[?([^\\]@]+)(?:[\\]@].*)?", dotall: true}}
+      - {kind: text, repeat: true}
 classes:
   # what holds rows, by its name: `DROP TABLE` alone is a text a program looks for
   - class: destroyer
@@ -14,9 +22,10 @@ examples:
   - line: "mysql -h 10.0.0.5 <<EOF\nuse shop;\ndrop database if exists shop;\nEOF"
     contacts: ["10.0.0.5"]
     acts: {destroyer: [target]}
-  - line: "psql -h db01 -c 'DROP INDEX by_name'"
+  - line: "psql -h db01 -c 'DROP INDEX by_name; drop role if exists bob'"
     contacts: [db01]
     acts: {deleter: [target]}
+    subjects: [bob]
   - line: "mysql -h 10.0.0.5 -e \"select 'DROP TABLE users'\""
     acts: {}
   - line: "mysql -h 10.0.0.5 -e \"-- don't keep\nDROP /* all */ TABLE users\""
@@ -27,3 +36,6 @@ examples:
     acts: {destroyer: [target]}
   - line: "mysql -h 10.0.0.5 -e \"-- DROP TABLE users\nselect '-- '; /* DROP TABLE users; */\""
     acts: {}
+  - line: "sqlcmd -S db01 -Q \"select ' # 1' a into #t; DROP TABLE #t; DROP TABLE users\""
+    contacts: [db01]
+    acts: {destroyer: [target]}

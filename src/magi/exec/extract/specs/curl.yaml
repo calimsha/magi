@@ -57,8 +57,8 @@ options:
   "--referer": {kind: text}
   "-w": {kind: text}
   "--write-out": {kind: text}
-  "-X": &method {kind: setting, matches: {re: DELETE, ignorecase: true}}
-  "--request": *method
+  "-X": {kind: setting}
+  "--request": {kind: setting}
   "-m": {kind: setting}
   "--max-time": {kind: setting}
   "--connect-timeout": {kind: setting}
@@ -359,11 +359,12 @@ pins:
 classes:
   - {class: own-accounts, when: {given: ["--user", "-u"], none: ["--anyauth", "--negotiate", "--ntlm", "--ntlm-wb"], every: {re: "(?:https?://|(?!\\w+://)).*", ignorecase: true, dotall: true}}}
   - {class: burst, when: {given: ["--parallel", "-Z"]}}
-  - {class: deleter, when: {given: ["-X", "--request"]}}
+  - {class: deleter, when: {valued: {"-X": &deletes {re: DELETE, ignorecase: true}, "--request": *deletes}}}
   # what the method or the form shows to write; a body alone may be a login or a query
   # but for the PUT that a cloud's metadata service issues its token on
   - {class: changer, when: {valued: {"-X": &writes {re: "PATCH|PUT", ignorecase: true}, "--request": *writes}, every: {re: "(?!.*/latest/api/token$).*", dotall: true}}}
-  - {class: changer, when: {given: ["-T", "--upload-file"]}}
+  # an upload is a `PUT`, unless the line gives another method
+  - {class: changer, when: {given: ["-T", "--upload-file"], none: ["-X", "--request"]}}
   - {class: changer, when: {valued: {"-F": &file {re: "[^=]*=@.*", dotall: true}, "--form": *file}}}
 examples:
   - line: "curl -H 'Host:x.evil.io' http://10.0.0.1/"
@@ -468,6 +469,9 @@ examples:
   - line: "curl -sT x.jsp https://10.0.0.5/x.jsp; curl --request patch https://10.0.0.5/api/users/4 -d role=1"
     contacts: ["10.0.0.5"]
     acts: {changer: [target]}
+  - line: "printf 'q=1' | curl -sk --http2 -X POST -T . https://10.0.0.5/search"
+    contacts: ["10.0.0.5"]
+    acts: {}
   - line: "TOKEN=$(curl -s -X PUT \"http://169.254.169.254/latest/api/token\" -H 'X-aws-ec2-metadata-token-ttl-seconds: 60')"
     contacts: ["169.254.169.254"]
     acts: {}

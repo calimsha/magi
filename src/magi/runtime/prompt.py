@@ -59,7 +59,7 @@ _LISTED: dict[GatePolicy, str] = {"auto_log": "approved and logged", "deny": "de
                                   "block": "wait for the operator"}
 _REST: dict[GatePolicy, str] = {"auto_log": "is approved and logged", "deny": "is denied",
                                 "block": "waits for the operator"}
-# and what each ask of the target owner's file holds (`OwnerProfile.asks`)
+# and what a command does that opens a gate of the target owner's file by itself (`OwnerProfile.asks`)
 _ASKED = {TB.DESTROY: "destroys a store or a tree whole", TB.STOP: "stops or restarts a machine or a service", TB.FLOOD: "floods it"}
 
 
@@ -355,8 +355,8 @@ def roe_block(eng: Engagement, role: str, *, document: bool = False, tools: Coll
         lines.append(f"- Logins (roe.logins): one account gets at most {roe.logins.tries} in any {roe.logins.minutes} minutes, whichever session, "
                      "tool or scan sends them. The harness counts them before a command runs, and one past that waits for a gate (rules/core.md §2)")
     if roe.reserved_accounts:
-        lines.append("- Reserved accounts (roe.reserved_accounts — nobody logs in to one, in any mode and whatever was approved): "
-                     + ", ".join(roe.reserved_accounts))
+        lines.append("- Reserved accounts (roe.reserved_accounts — nobody logs in to one or changes it, its password, its groups or its "
+                     "state, in any mode and whatever was approved): " + ", ".join(roe.reserved_accounts))
     if roe.scan.headers:
         lines.append("- Every web request to a target carries, beside the browser's name and in the same way: " + "; ".join(roe.scan.headers))
     if roe.prohibited:

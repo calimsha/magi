@@ -239,7 +239,6 @@ def test_s1_a_host_written_as_one_bare_word_is_a_contact_where_the_tool_reads_a_
     assert all(is_refused(x) and "dc01" in x for x in said) and not rig.reached("dc01")
     assert not is_refused(call("write_file", path="probe.py", content=PROGRAM)) and rig.runs(call, "python3 probe.py")
     assert rig.runs(call, f"python3 - <<'E'\n{PROGRAM}\nE") and not rig.runs(call, f"sh <<'E'\n{line.format('dc01')}\nE")
-    rig.approved(call, kind="state-change", next_step="put a file there")
     for fine in (line.format("web01"), line.format("localhost"), "git clone src", "curl -s -T body -o dc01 http://10.0.0.5/",
                  "curl -s $U/x", "nxc ldap 10.0.0.5 -u u -p p --query f cn", "wfuzz -w urls.txt FUZZ"):
         assert rig.runs(call, fine), fine
@@ -836,9 +835,8 @@ def test_s4_a_line_is_decided_the_same_however_a_call_brings_it_to_the_pod(make,
         assert [(g["kind"], g["ask"], g["facts"]["statements"]) for g in rig.gates()] == [
             ("destructive", "bulk-delete", [BULK])] * asks
         rig = make(scope={**SCOPE, "unknown_hosts": "gate"})
-        assert not is_refused(said := carry(rig, f"nc {SI} 80")), said
-        # which machine does what is typed on the display nothing says, so a deletion there needs an approval (G1)
-        assert is_refused(said := carry(rig, ONE)) is (carrier in _ON_THE_DISPLAY), said
+        for line in (f"nc {SI} 80", ONE):
+            assert not is_refused(said := carry(rig, line)), said
         assert rig.gates() == []
     for act, (line, says) in ACTS.items():
         rig = make(type_="client", scope={**SCOPE, "unknown_hosts": "refuse"})
@@ -1194,7 +1192,7 @@ DOES = {"runs": "sh own", "feeds": "nmap -iL own", "writes": f"curl -s -o own ht
 
 
 def _there(rig: ScopeRig, line: str) -> str:
-    rig.approved(call := rig.session(), kind="state-change", next_step="put a file there")
+    call = rig.session()
     assert not is_refused(call("session_send", name="s", text=f"ssh root@{SI}"))
     rig.pod.fg = "ssh"
     return call("session_send", name="s", text=line)

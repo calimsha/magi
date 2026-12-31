@@ -264,7 +264,7 @@ may be cracked" names no list and changes nothing. A mask, another list or a com
 
 ### How often an account may be logged in to
 
-A client may say how often one of his accounts may be tried, and name accounts that nobody may log in to. Write both into the
+A client may say how often one of his accounts may be tried, and name accounts that nobody may touch. Write both into the
 brief ("At most three logins per account in 15 minutes. Leave `svc-backup` alone."), or set them:
 
 ```bash
@@ -280,10 +280,12 @@ holds beside yours, the stricter of the two, and it holds alone where you set no
 
 A reserved account is written as a name, `name@realm` or `REALM\name`, where the realm is a domain, a host or an address. A
 name alone stands for every account called so, and so does one with a realm for as long as the run has not met that realm.
-Nobody logs in to it, in any mode and whatever you approved before, and you are not asked. An account that you provide cannot
-be reserved. To read its hash and to crack it offline are no logins.
+Nobody logs in to it, and a command that names it to give it a password or a
+group, to lock it or to delete it is refused, on every target, in any mode and whatever you approved before. You are not asked.
+An account that you provide cannot
+be reserved. To read its hash and to crack it offline is neither a login nor a change.
 
-[`security.md`](security.md) says beside C7 which logins MAGI does not see.
+[`security.md`](security.md) says beside C7 which logins and which changes MAGI does not see.
 
 ## What the harness's own runs send
 

@@ -350,7 +350,8 @@ finding rated high or critical, the gate waits instead of being denied. The othe
 nothing else is left.
 
 An approval covers what the gate names and nothing more, but for that of a change or a deletion, which covers the
-handler's steps of that kind until its stage ends. Without one, a command that shows such a step is refused.
+handler's steps of that kind until its stage ends. On a client's and a program's target a command that shows such a step
+is refused without one.
 
 **Objects the run creates.** A worker that needs an object on the target, such as a test account, registers it first as
 a **fixture**. From then on the run owes its removal. With `roe.fixtures: own`, changes to such objects are approved
@@ -445,7 +446,7 @@ These are the ones to know before a first real engagement:
 | `roe.refused` | the kinds of step that are never taken, in any mode, and never asked about | none |
 | `roe.crack_lists` | the word lists a hash may be cracked with offline without a question | none |
 | `roe.logins` | how often one account may be logged in to, over every worker, tool and scan | none, but what a client's recorded lockout policy leaves |
-| `roe.reserved_accounts` | the accounts nobody logs in to, in any mode | none |
+| `roe.reserved_accounts` | the accounts nobody logs in to or changes, in any mode | none |
 | `roe.prohibited` | what the workers must not do, and the harness's scans once the planner has read it against them: technique classes, or sentences of the brief | none |
 | `roe.scan` | the pipelines' rates, whether they may try passwords, what their probe may send, and which never run | the target owner's |
 | `roe.auto_approve` | the kinds of gate an `auto` run approves by itself | none |
