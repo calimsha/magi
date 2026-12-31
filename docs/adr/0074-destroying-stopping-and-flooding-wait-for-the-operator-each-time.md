@@ -21,7 +21,7 @@ flood there is the worker's own. A line typed into a session counts as at the ta
 **His approval lets that command run once.** The gate shows the command, the machine it runs on, what carries it there and the
 line it stands in. No other word stands for it: no approval of a change, no fixture, no `roe.auto_approve`. A bulk delete's gate
 lives in the same way, and the row of each such ask in the table of gates says so: it is asked again once its approval was used,
-its approval is used by the run alone, and a denial bars its statements on the row.
+its approval is used by the run alone, and his denial bars its statements on the row.
 
 **A kind of step the engagement refuses is refused wherever a row tells it**, whoever owns the target and whatever the mode: a
 deletion and what destroys as `destructive`, a change and a stop as `state-change`, a flood as `noise`. A command that only

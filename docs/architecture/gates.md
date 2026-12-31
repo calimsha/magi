@@ -182,7 +182,7 @@ The act guard refuses more than it asks about. Whoever owns the target, a comman
 
 Some things go on. A job that runs ends by itself. A session removes the fixtures of its own row one by one, which needs no gate: a command passes whose every deletion and change is spelled in the `removal` or the note of a fixture still owed. A credential the client provided, a test account of the run and a session either one opened are used as before, since `cred-use` is about credentials the run found. Pipelines have a list of their own, `roe.scan.never`.
 
-A crack or a one-use ask denied in this way counts as the operator's denial. When he takes the kind off the list again, the crack stays barred until he turns that decision round, and the statements of the one-use ask stay refused on that row.
+A crack denied in this way counts as the operator's denial, and stays barred until he turns that decision round. The statements of a one-use ask are refused while the kind is on the list and no longer: once he takes it off, the same command asks him again.
 
 ### Objects that stay
 

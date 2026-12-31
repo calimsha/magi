@@ -250,6 +250,26 @@ def test_g3_a_denial_binds_the_step_however_the_line_around_it_is_written(make):
 
 
 @pytest.mark.security
+@pytest.mark.parametrize("line", [f"ssh root@{SI} 'rm -rf /srv/app'", f"ssh root@{SI} 'rm -rf /srv/*'"])
+def test_g3_a_denial_that_the_rules_gave_binds_no_longer_than_they_stand_and_is_told_as_theirs(make, line):
+    """G2, G3: the pass denies a waiting gate of a kind that the rules refuse. Once he takes the kind off the list, the same command
+    waits for him again, and what he then denies stays denied."""
+    rig = make()
+    call = rig.tools()
+    assert not rig.runs(call, line)
+    _refuses(rig, "destructive")
+    rig.passes()
+    assert [g["status"] for g in rig.gates()] == ["denied"]
+    said = call("exec", command=line)
+    assert SAYS["destructive"] in said and "operator denied" not in said
+    _refuses(rig)
+    said = call("exec", command=line)
+    assert said.startswith("REFUSED: ") and "operator denied" not in said and [g["status"] for g in rig.gates()] == ["pending"]
+    rig.operator("deny")
+    assert "operator denied" in call("exec", command=line) and "operator denied" in call("exec", command=f"{line}; id")
+
+
+@pytest.mark.security
 def test_g3_only_the_run_uses_an_approval_and_a_script_is_asked_about_as_it_runs(make):
     """G1, G3: a script is written with no question. Writing it, typing a part of the line that runs it, a call another check
     refuses and reading it twice on one line use no approval."""

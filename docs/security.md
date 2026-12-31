@@ -634,7 +634,7 @@ How long an approval lasts depends on its kind. A bulk delete, a command that de
 
 The operator can turn round a decision that stays: `approve --opening` allows again what was denied, by him or by the policy, and `deny --opening` ends an approval. This works for a burst, a build, a crack, a check, a credential, a test account and a type of object that stays (G2). On the web he does it on the decision's line in its target's pane; a test account's decision has no target, and he turns it round by the typed line. A gate's card, which names the ledger it was read in, changes no decision already made. The guards follow it from its write, and no card of the planner's can lift a denial for him. A session that already read the old decision is not told of the new one, so the operator steers it. A few of his denials cannot be turned round: that of a bulk delete and that of a command that destroys, stops or floods, for its row, and that of a seed's default-login check, for every row.
 
-A denial by the policy binds less. For a credential it refuses that one use and the next use asks again. For a type of object it decides that one request. For a test account it stands, but no refusal calls it the operator's.
+A denial by the policy binds less. For a credential it refuses that one use and the next use asks again. For a type of object it decides that one request. For a command approved for one use, whose kind of step the engagement refuses, it holds as long as that kind is on the list (G2) and no longer. For a test account it stands, but no refusal calls it the operator's.
 
 Limits:
 
@@ -652,6 +652,7 @@ Limits:
 `test_prop_acts.py::test_g3_an_approval_lets_the_same_command_run_once_and_no_other`,
 `test_prop_acts.py::test_g3_two_like_lines_typed_in_one_call_need_an_approval_each`,
 `test_prop_acts.py::test_g3_a_denial_binds_the_step_however_the_line_around_it_is_written`,
+`test_prop_acts.py::test_g3_a_denial_that_the_rules_gave_binds_no_longer_than_they_stand_and_is_told_as_theirs`,
 `test_prop_acts.py::test_g3_only_the_run_uses_an_approval_and_a_script_is_asked_about_as_it_runs`,
 `test_prop_gates.py::test_what_is_recorded_between_the_read_of_an_approval_and_its_use_decides_the_use`,
 `test_prop_gates.py::test_a_burst_and_a_build_are_approved_for_the_subject_named_and_for_no_other`,
