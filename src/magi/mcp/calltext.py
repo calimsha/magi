@@ -12,6 +12,7 @@ from magi.exec.extract import KNOWN_TLDS, Env
 from magi.exec.extract.acts import Act, acts, names
 from magi.exec.extract.assembly import Found, found
 from magi.exec.extract.files import config_writes
+from magi.exec.extract.resolve import row
 from magi.exec.extract.tables import Reader
 from magi.exec.extract.walk import Line, walk
 from magi.exec.scope import Assessment, ScopeCheck, assess
@@ -38,6 +39,8 @@ class Shell(NamedTuple):
     name: str = ""                          # the session's; "" for the display and an exec line
     typed: bool = True                      # False: exec hands the line to the pod's own shell
     handed: Handed = (None, None)           # the lines that handed the session's pane over
+    # whether it is the pod's own and waits at its prompt, so that the line is its; False where nothing says
+    own: Callable[[], bool] = lambda: False
 
 
 def on_display(ex: ExecService) -> Shell:
@@ -132,14 +135,16 @@ class CallText:
     @cached_property
     def acts(self) -> tuple[Act, ...]:
         """What its commands do at a target. What one does in the shell that is given the text counts too, unless exec hands it
-        to the pod's: a typed line is never proven the pod's, as another program may hold the terminal. The machine is the one
-        that the line which opened the pane reaches, while no other took the pane over since."""
+        to the pod's: another program may hold the terminal that a line is typed into (`Shell.own` says where none does). The
+        machine is the one that the line which opened the pane reaches, while no other took the pane over since."""
         if not self.shell.typed or all(a.where != "here" for a in self._did):    # the pane is asked for no other act
             return tuple(a for a in self._did if a.where != "here")
         away, (opened, taken) = self.shell.elsewhere(), self.shell.handed
         line = walk(*opened) if away and opened is not None and taken is None else None
         to = names(found(line, Reader.EXEC, line.before, KNOWN_TLDS).contacts) if line is not None else ()
-        return tuple(a if a.where != "here" else a._replace(where="remote" if away else None, to=to) for a in self._did)
+        # where nothing says that a shell reads the line, a `>` after a word that no row names may be a comparison
+        return tuple(a if a.where != "here" else a._replace(where="remote" if away else None, to=to) for a in self._did
+                     if away or a.where != "here" or row(a.tool) is not None)
 
     @cached_property
     def razed(self) -> list[once.Placed]:

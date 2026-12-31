@@ -770,7 +770,11 @@ def check_in_terminal(ctx, kind: Kind, line: Line, shell: Shell, *, earlier: str
     """The `NOTE:`s of a typed line of `kind` in its terminal, once it passed `Kind.then`. `earlier`, `pane_start`:
     `_Typed.before` (each line ended by its newline) and `_Typed.known`."""
     typed = _Typed(line, [line], walk(earlier) if earlier else None, pane_start)
-    return passes(ctx, _Sent(kind, line, ctx.scope, shell if pane_start else shell._replace(start=""), typed=typed), kind.then)
+    if not pane_start:
+        shell = shell._replace(start="")
+    if earlier or not pane_start:                # a line of the call before it may have handed the terminal over
+        shell = shell._replace(own=lambda: False)
+    return passes(ctx, _Sent(kind, line, ctx.scope, shell, typed=typed), kind.then)
 
 
 def _session_cwd(name: str) -> str:
@@ -792,9 +796,10 @@ def _pane_start(ex, name: str) -> Callable[[], str]:
 
 def session_shell(ex, name: str, client: str, handed: Handed = (None, None)) -> Shell:
     """Session `name` as the shell of a line. It is on another machine while `client`, with which an earlier line opened a
-    shell there, is in front; the pod is asked once."""
+    shell there, is in front. The pod is asked each of the two once."""
     return Shell(ex, _session_cwd(name), _pane_start(ex, name),
-                 functools.cache(lambda: bool(client) and _remote_pane(ex, name, client)), name, handed=handed)
+                 functools.cache(lambda: bool(client) and _remote_pane(ex, name, client)), name, handed=handed,
+                 own=functools.cache(lambda: _at_prompt(ex, name)))
 
 
 def _pane_commands(line: str) -> list[str]:
@@ -876,6 +881,14 @@ def _remote_pane(ex, name: str, client: str) -> bool:
     ran, of = row(command), row(client)
     return command == client[:15] or ran is not None and of is not None and any(    # a process name: 15 characters
         ran is row(SCRIPT_RUNNERS.get(_name_ext(n)[1], "")) for n in of.names)
+
+
+def _at_prompt(ex, name: str) -> bool:
+    """Whether the pod's own shell waits at its prompt in session `name`'s pane. False when the pane cannot be read."""
+    try:
+        return language(ex.session_shell(name)) == "shell"
+    except ExecError:
+        return False
 
 
 # ---------------------------------------------------------------------------- which checks each kind of text passes

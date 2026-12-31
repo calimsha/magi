@@ -49,6 +49,9 @@ _STEP = two(("approve", "Allow", ("the worker is told it may take this step once
                                    "card covers for good, or until you decide otherwise, stays allowed")),
              ("deny", "Deny", ("the worker is told not to take this step and goes on without it; what the card covers for good, "
                                "or until you decide otherwise, stays refused")))
+# What a yes to a change or to a deletion does beside its step: the act guard goes by it (`fixtures.approved`).
+_SHOWN = "Until its present stage ends, any other {} that its commands show passes too, but for what waits for you each time"
+_OFTEN = "as often as the stage needs it"
 _ONCE = two(("approve", "Allow once", "the command passes once, as it was sent and at the same place; any other asks again"),
             ("deny", "Deny", ("what the card names as the command stays refused on this row for good; the same step written "
                               "another way asks again")))
@@ -80,6 +83,7 @@ class Row:
     host: bool = False                        # it is about one destination
     subjects: Literal["", "step", "build"] = ""     # a worker's own step names what it touches; `build`: a build too
     lapses: bool = False                      # a worker's approval covers one step and lapses with the stage that asked
+    uses: str = "one use"                     # how often such an approval serves its step, as a session is told it
     scout: bool = False                       # a scout opens it, by a tool of its own
     unhandled: str = ""                       # whose it is where no handler opens it, and what a handler does instead
     # how the step of an ask starts, as no other gate's does, whose approval lets the command that asked run once and whose
@@ -101,12 +105,15 @@ _ROWS = (
                               "again on this host")),
         ("deny", "Deny", ("the worker is told not to and goes on without it; what the card covers for good stays refused "
                           "on this host until you approve it")))),
-    Row("state-change", decides="roe", no_contact="deny", subjects="build", lapses=True),
-    Row("state-change-own", unowned="roe.fixtures decides it, and under off its state-change entry", lapses=True, answers=two(
-        ("approve", "Allow", ("the worker is told it may make this change once, before its present stage "
-                              "ends; a test account that is this object may be used too")),
-        ("deny", "Deny", ("the worker is told not to make this change; a test account that is this object is "
-                          "refused too")))),
+    Row("state-change", decides="roe", no_contact="deny", subjects="build", lapses=True, uses=_OFTEN, answers=(
+        option_row("approve", "Allow", (f"the worker is told it may take this step. {_SHOWN.format('change')}; what the card "
+                                        "covers for good, or until you decide otherwise, stays allowed"), "approved"), _STEP[1])),
+    Row("state-change-own", unowned="roe.fixtures decides it, and under off its state-change entry", lapses=True, uses=_OFTEN,
+        answers=two(
+            ("approve", "Allow", (f"the worker is told it may make this change. {_SHOWN.format('change')}; a test account that "
+                                  "is this object may be used too")),
+            ("deny", "Deny", ("the worker is told not to make this change; a test account that is this object is "
+                              "refused too")))),
     Row("out-of-scope", answers=two(
         ("approve", "Allow", ("the worker is told you approved it; the scope check still refuses the "
                               "destination until the scope allows it")),
@@ -127,9 +134,9 @@ _ROWS = (
         option_row("leave", "leave", "it is not placed", "denied"))),
     Row("active-interaction", no_contact="block", subjects="step", lapses=True),
     Row("disclosure", subjects="step", lapses=True),
-    Row("destructive", no_contact="deny", subjects="build", lapses=True, answers=two(
-        ("approve", "Allow", ("the worker is told it may do this once; what the card covers for good, or until "
-                              "you decide otherwise, stays allowed")),
+    Row("destructive", no_contact="deny", subjects="build", lapses=True, uses=_OFTEN, answers=two(
+        ("approve", "Allow", (f"the worker is told it may do this. {_SHOWN.format('deletion of one object, and any change,')}; "
+                              "what the card covers for good, or until you decide otherwise, stays allowed")),
         ("deny", "Deny", ("the worker is told not to and goes on without it; what the card covers for good, or until "
                           "you decide otherwise, stays refused")))),
     # a worker's own step, or the run's, asked at intervals (`rules.CHECKPOINT_EVERY`), which alone offers options

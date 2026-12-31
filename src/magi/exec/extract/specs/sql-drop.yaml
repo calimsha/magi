@@ -6,7 +6,7 @@ classes:
     when:
       first: &store {re: "database|keyspace|schema|table|tablespace", ignorecase: true}
       valued: {"": {re: "(?!(?:database|exists|if|keyspace|schema|table|tablespace)$).+", ignorecase: true}}
-  - {class: deleter, when: {first: {re: "(?!(?:database|keyspace|schema|table|tablespace)$).+", ignorecase: true}}}
+  - {class: deleter, when: {first: {re: "(?!(?:an?|database|it|keyspace|me|my|our|schema|table|tablespace|that|the|this|your)$).+", ignorecase: true}}}
 examples:
   - line: "mysql -h 10.0.0.5 -u app shop -e 'DROP TABLE users'"
     contacts: ["10.0.0.5"]

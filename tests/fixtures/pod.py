@@ -337,6 +337,9 @@ class Panes:
     def session_command(self, name: str) -> str:
         return self.fg
 
+    def session_shell(self, name: str) -> str:
+        return self.fg if self.fg == "zsh" else ""
+
     def session_path(self, name: str) -> str:
         if self.path is None:
             raise S.ExecError(f"session_path failed: can't find pane: {name}")

@@ -92,7 +92,7 @@ A handler's call that opens a gate, or finds it already open, waits for the deci
 - `denied:`, with the reason. A gate that is no longer needed answers with that instead.
 - `parked:`, when a person has to decide or no answer came in time. The handler goes on with other work. How the decision reaches it later is told in [`gates.md`](gates.md#telling-the-session).
 
-So wait `gate_request`, `tool_request`, `record_fixture` and `record_cleanup` where they need a decision, and the credential, login and noise guards. The delete guard, the act guard, and the scope check where the policy for unknown hosts is `gate`, open their gate and refuse at once.
+So wait `gate_request`, `tool_request`, `record_fixture` and `record_cleanup` where they need a decision, and the credential, login and noise guards. The delete guard, the act guard, and the scope check where the policy for unknown hosts is `gate`, open their gate and refuse at once. For a change, or the deletion of one object, the act guard opens none and names the request to make.
 
 A scout opens a gate only for a pipeline or, on a host the operator picked, for a request or a published check. It does not wait. A request or a check is answered as parked, and `pipeline_start` is refused with the word to hand the step back. Any other session opens none. Where it would need one it is refused and told to say so in its hand-back.
 
@@ -162,9 +162,19 @@ The refusal opens a `destructive`, a `state-change` or a `noise` gate that shows
 
 No approval of another step covers it: neither one of a change the worker asked for, nor a fixture, nor `roe.auto_approve`. An approval serves one run, so two like lines typed in one call need one each. For the rest its gate lives as the delete guard's does. When that guard holds the text too, its gate names every other step in it that destroys, so that one run meets one `destructive` question.
 
-The owner's file lists the acts that wait. A lab's and the operator's own list none, and there the guard refuses only what the engagement rules out whole ([`gates.md`](gates.md#refused-steps)).
+**A change, or the deletion of one object**, that a row tells at a target needs an approval, whoever owns the target. Such are a `PUT`, an upload, `useradd` over ssh, an `UPDATE` that a database client sends, `kubectl patch`, and a file copied or redirected to the target. The approval is one that the session's row asked in its stage in course: of a `state-change` gate, of a change on a fixture that is still owed, or of a `destructive` gate. A deletion needs the last, which covers a change as well, since the reset of a password is asked as one. The guard reads the kind of the gate and its stage and never its wording. One approval therefore serves every change that the row's commands show until the stage ends, and a worker that asked first is not asked again. The next stage asks for itself ([`gates.md`](gates.md#how-long-a-decision-stands)).
 
-*In the code:* `mcp/actguard.py`, `mcp/deleteguard.py` (`razed`), `mcp/once.py` (`placed`, `masked`), `mcp/worker.py` (`WorkerContext.checking`, `WorkerContext.held_uses`), `exec/extract/acts.py` (`Act`), `exec/extract/roles.py` (`credentials`), `engagement/profile.py` (`OwnerProfile.asks`), `content/owners/`.
+Two cases need no approval. The undoing of an item of the row passes in any stage, where the item's `removal` or note spells what the command names. That holds for a fixture still owed, for a state to be set back, and for an artifact whose removal the operator approved. And a kind that the gate policy approves by itself, as `ctf` does, passes with no gate.
+
+Any other change is refused, and the refusal names what covers it and the request that asks. Where the policy denies the kind it says that too. The guard opens no gate, because only the worker can say what the change is. A session of another role is told to hand the step back, even where the row has an approval.
+
+A change or a deletion of one object that is typed into a session is judged more finely, since a worker writes files in the pod from its sessions too. The line is the pod's where it is the first of its call and the shell that the pane was opened with waits for it at its prompt. The guard asks the pod for that as it checks the line. The shell then has the terminal and edits the line itself, which is not so while a program it started runs, nor in a loop of its own that reads what is typed. Typed into anything else the line counts as at the target; only a `>` after a word that no row names tells nothing there, since it may be a comparison.
+
+A change at a loopback address counts as at the target, since a tunnel may lead from there to one. A code audit and OSINT have no live target but local instances, on a loopback address or on `10.77.0.0/16`. There a change or a deletion that reaches no other machine is the run's own, so a session fills and tests the instance it started without asking. One that is made over ssh or by a client's own configuration, as `kubectl` works, is still held.
+
+The owner's file lists the acts that wait each time. A lab's and the operator's own list none. There a command that destroys or stops is held as a deletion or a change is, and a flood passes, unless the engagement rules out its kind ([`gates.md`](gates.md#refused-steps)).
+
+*In the code:* `mcp/actguard.py`, `mcp/deleteguard.py` (`razed`), `mcp/once.py` (`placed`, `masked`), `mcp/worker.py` (`WorkerContext.checking`, `WorkerContext.held_uses`, `WorkerContext.needs`, `WorkerContext.remote_targets`), `mcp/calltext.py` (`Shell.own`), `exec/service.py` (`ExecService.session_shell`), `exec/extract/acts.py` (`Act`), `exec/extract/roles.py` (`credentials`), `state/fixtures.py` (`approved`, `removes`), `state/gates.py` (`History.approvals`), `engagement/profile.py` (`OwnerProfile.asks`), `content/owners/`.
 
 ## The pipeline-run kill guard
 
@@ -253,7 +263,7 @@ A **fixture** is an object that a handler is about to create on its target, such
 
 A registered change concerns every row of the target it stands on. That is the target of the handler's own row, unless the record names another one in `host`. A name that no row of the engagement answers to is refused, since nobody would be told: a change on a host that is no target says so in `where`. The ledger keeps the target by its row's own name. Until the change is undone, the brief of each other row of that target lists it, waived items included, and a session at work there is told of it once ([`tracks.md`](tracks.md#shared-intel)).
 
-**A removal** needs no gate for a fixture, nor for a loose end that is no object, such as a changed setting that is set back. Any other object on the target may not be the run's own, so recording its removal opens a `destructive` gate for the item, and the call waits. Denied, the item stays owed. The harness does not compare a delete command with the fixtures. What it holds is the record of the removal, and the ledger keeps the same rule for every worker ([`ledger.md`](ledger.md#cleanup-items-and-fixtures)).
+**A removal** needs no gate for a fixture, nor for a loose end that is no object, such as a changed setting that is set back. Any other object on the target may not be the run's own, so recording its removal opens a `destructive` gate for the item, and the call waits. Denied, the item stays owed. A command that removes something is compared with the row's items by the [act guard](#the-act-guard), as far as the command shows it. The ledger holds the record of the removal, by the same rule for every worker ([`ledger.md`](ledger.md#cleanup-items-and-fixtures)).
 
 *In the code:* `mcp/tools_ledger.py` (`_fixture_tool`, `_fixture_request`, `_hold_capability`, `_hold_removal`), `state/fixtures.py` (`names`), `state/capability.py`, `state/intel.py` (`changes`).
 

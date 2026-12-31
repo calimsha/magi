@@ -495,7 +495,7 @@ class ReplayPod(ExecService):
         return fg
 
     def session_shell(self, name: str) -> str:
-        """The pane's own shell while that is in front. Only an OLD code root's delete guard asks it."""
+        """The pane's own shell while that is in front."""
         fg = self._pane(name, "session_shell").fg
         return fg if fg == SHELL else ""
 

@@ -79,7 +79,7 @@ from magi.state.fold.control import recorded_settings
 from magi.state.fold.gates import opens
 from magi.state.listeners import pools_from, restricted_to
 from magi.state.listeners import taken as taken_ports
-from magi.state.modes import MODES, Contact, UnknownHostsPolicy, undeclared, withdrawn
+from magi.state.modes import MODES, Contact, GatePolicy, UnknownHostsPolicy, undeclared, withdrawn
 from magi.state.runs import JOB_DIR
 
 from . import (
@@ -350,6 +350,11 @@ class WorkerContext:
     lockout_stops: bool = False
     # the asks of `gate_table` that a command which destroys, stops or floods at a target waits for (`OwnerProfile.asks`)
     asks: frozenset[str] = frozenset()
+    # the kinds of step that a command at a target needs an approval for (`actguard`), each with the policy on its gate; one
+    # that the policy approves by itself needs none
+    needs: Mapping[str, GatePolicy] = field(default_factory=dict)
+    # whether the work has live targets besides local instances (`WorkProfile.contact`), to which a tunnel may lead
+    remote_targets: bool = True
     cred_used: set[tuple[str, str]] = field(default_factory=set)   # (credential, destination) this session recorded a use of
     turn: TurnGuard = field(default_factory=TurnGuard)
     tally: CallTally = field(default_factory=CallTally)
@@ -1013,7 +1018,10 @@ def _decided_by(eng: Engagement, work: WorkProfile, owner: OwnerProfile, cfg: Ma
             "lockout_stops": owner.lockout_stop, "asks": frozenset(owner.asks),
             "no_access": gate_policy_in_force(eng, owner, work.contact, "access") == "deny",
             "auto_gates": frozenset(k for k in ("cred-use",)
-                                    if gate_policy_in_force(eng, owner, work.contact, k) == "auto_log")}
+                                    if gate_policy_in_force(eng, owner, work.contact, k) == "auto_log"),
+            "needs": {k: policy for k in ("state-change", "destructive")
+                      if (policy := gate_policy_in_force(eng, owner, work.contact, k)) != "auto_log"},
+            "remote_targets": work.contact == "remote"}
 
 
 def _changed(old: Engagement, new: Engagement) -> list[str]:

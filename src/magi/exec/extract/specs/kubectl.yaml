@@ -50,7 +50,9 @@ classes:
   - {class: stopper, when: {none: *shows, first: {re: rollout}, valued: {"": {re: restart}}}}
   - {class: stopper, when: {none: *shows, first: {re: scale}, valued: {"--replicas": {re: "0"}}}}
   - {class: deleter, when: {none: *shows, first: {re: delete}}}
-  - {class: changer, when: {none: *shows, first: {re: "annotate|apply|autoscale|cordon|create|edit|expose|label|patch|replace|run|scale|set|taint|uncordon"}}}
+  - {class: changer, when: {none: ["--dry-run", "--help", "--list", "-h"], first: {re: "annotate|autoscale|cordon|edit|expose|label|patch|replace|run|scale|set|taint|uncordon"}}}
+  # a token is issued, and `view-last-applied` shows
+  - {class: changer, when: {none: *shows, first: {re: "apply|create"}, every: {re: "(?!(?:token|view-last-applied)$).*", dotall: true}}}
 operands:
   - {kind: text, repeat: true}
 examples:
@@ -72,6 +74,12 @@ examples:
   - line: "kubectl delete ns shop --dry-run=none"
     acts: {destroyer: [remote]}
   - line: "kubectl delete ns shop --dry-run; kubectl delete ns shop --dry-run=client; kubectl --dry-run=server drain n1; kubectl run box --image alpine --dry-run=true"
+    acts: {}
+  - line: "kubectl patch deploy web -p '{}'"
+    acts: {changer: [remote]}
+  - line: "kubectl create -f pod.yaml"
+    acts: {changer: [remote]}
+  - line: "kubectl -n shop create token app; kubectl apply view-last-applied deploy/web; kubectl label pod web-0 --list"
     acts: {}
   - line: "kubectl run -it box --image=alpine"
     classes: [shell-changer, elsewhere, apart, changer]

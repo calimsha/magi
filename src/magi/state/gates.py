@@ -539,7 +539,7 @@ def terms(g: Mapping[str, Any]) -> tuple[str, str]:
     decision stands) has the table."""
     from . import gate_ask as GA  # gate_ask imports this module
     if lapses_with_stage(g):
-        return "one use", "it lapses when the stage that asked it ends"
+        return TB.of(g).uses, "it lapses when the stage that asked it ends"
     if named := next((s.terms for s in GA.SUBJECTS.values() if s.terms and s.of(g)), None):
         return named
     if g.get("ask") in TB.ONCE:
@@ -738,6 +738,13 @@ class History:
     def decided_under(self, handler: str) -> dict[int, int]:
         """The position of each opening of `handler`'s gates by the position of its last decision."""
         return {seq: n for n, (seq, _, _) in self._last(handler)}
+
+    def approvals(self, handler: str, stage: int) -> list[dict]:
+        """The gates of `handler` asked in the stage of marker `stage` whose last decision is an approval, closed ones
+        included, but for those of an ask. Of a step asked twice the later opening decides."""
+        last = {(g := json.loads(gate))["next_step"]: (at, left, g) for at, (_, left, gate) in self._last(handler)}
+        return [g for at, left, g in last.values() if left == "approved" and not g.get("ask")
+                and (g["stage"] == stage if lapses_with_stage(g) else at > stage)]
 
     def _last(self, handler: str | None) -> list[tuple[int, tuple[int, str, str]]]:
         """Each decided opening by position, with its last decision's position and status and the gate as that left it.

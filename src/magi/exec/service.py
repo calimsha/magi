@@ -1540,6 +1540,18 @@ class ExecService:
             raise ExecError(f"session_command failed: {(err.strip() or 'no such pane')[-300:]}")
         return out.strip()
 
+    def session_shell(self, name: str) -> str:
+        """The shell that a session's pane was opened with, while it waits at its prompt: it has the terminal and edits the
+        line itself. "" while a program it started has the terminal, or a loop of its own reads what is typed. ExecError when
+        the pane cannot be read."""
+        code, out, err = self.sh(f"set -- $(tmux display-message -p -t {self.session_target(name)} '#{{pane_pid}} #{{pane_tty}}')"
+                                 ' && [ $# = 2 ] && cat "/proc/$1/stat" && stty -a -F "$2"')
+        # proc_pid_stat(5): its name, its process group and the group that has its terminal
+        held = re.match(r"\d+ \((.*)\) \S -?\d+ (\d+) -?\d+ -?\d+ (-?\d+) ", out)
+        if code != 0 or held is None:
+            raise ExecError(f"session_shell failed: {(err.strip() or 'no such pane')[-300:]}")
+        return held[1] if held[2] == held[3] and "-icanon" in out.split() else ""
+
     @classmethod
     def pane_path_script(cls, name: str) -> str:
         """The pod script that prints the directory of session `name`'s pane (`pane_current_path`)."""

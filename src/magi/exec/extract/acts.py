@@ -66,8 +66,8 @@ def statements(line: Line, language: str | None) -> Iterator[tuple[Class, str, C
 
 
 def _kept(path: str) -> bool:
-    """Whether a write to `path` leaves something there."""
-    return path not in ("", "-", *QUIET_DEVICES) and DEV_TCP.match(path) is None
+    """Whether a write to `path` leaves something there; `nul` and `$null` are Windows' null devices."""
+    return path.lower() not in ("", "-", "$null", "nul", *QUIET_DEVICES) and DEV_TCP.match(path) is None
 
 
 def _prose(c: Command) -> bool:

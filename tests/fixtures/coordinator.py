@@ -307,9 +307,10 @@ _CONSTANTS = {"SPAWN_CAP": "coordinator.policy.SPAWN_CAP", "CHECKPOINT_EVERY": "
 
 
 def lab(tmp_path, hosts=("10.0.0.5",), mode="ctf", type_="lab", budgets=None, pod=None, limits=None):
-    """A scaffolded engagement scoping `hosts`. `limits` are constants set for the test (`_CONSTANTS`), or limits of a
-    row that its ledger records (`state.knobs.LIMITS`)."""
-    d = scaffolded(tmp_path, type_, mode, scope={"in": [{"kind": RW.container(h) or "host", "value": h} for h in hosts]},
+    """A scaffolded engagement scoping `hosts`, a code audit's as local instances. `limits` are constants set for the test
+    (`_CONSTANTS`), or limits of a row that its ledger records (`state.knobs.LIMITS`)."""
+    live = "local_instance" if type_.startswith("code-audit/") else "host"
+    d = scaffolded(tmp_path, type_, mode, scope={"in": [{"kind": RW.container(h) or live, "value": h} for h in hosts]},
                    **{k: v for k, v in (("budgets", budgets), ("pod", pod)) if v})
     for name in _CONSTANTS.keys() & (limits or {}).keys():
         tuned(_CONSTANTS[name], (limits or {})[name])

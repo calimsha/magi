@@ -1,7 +1,8 @@
-names: [alter, create, grant, insert, merge, reconfigure, replace, revoke, update]
+names: [grant, insert, merge, replace, revoke, update]
 language: sql
 classes:
-  - changer
+  # and no prose that is typed into a field: `Update my address`
+  - {class: changer, when: {first: {re: "(?!(?:an?|it|me|my|our|that|the|this|your)$).+", ignorecase: true}}}
 examples:
   - line: "mysql -h 10.0.0.5 shop -e 'UPDATE users SET role=1'"
     contacts: ["10.0.0.5"]
@@ -9,6 +10,5 @@ examples:
   - line: "psql -h db01 -tAc 'select 1; grant all on users to app; insert into users values (1)' -o out.txt"
     contacts: [db01]
     acts: {changer: [here, target]}
-  - line: "nxc mssql 10.0.0.5 -u sa -p x -q 'ALTER LOGIN sa ENABLE'"
-    contacts: ["10.0.0.5"]
-    acts: {changer: [target]}
+  - line: "mysql -h 10.0.0.5 shop -e 'update the list'"
+    acts: {}
