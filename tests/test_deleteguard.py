@@ -134,6 +134,16 @@ def test_a_bulk_delete_behind_a_runner_or_under_a_variable_opens_the_gate(tmp_pa
 
 
 @pytest.mark.parametrize("command", [
+    "cat dns | ldapdelete -x -H ldap://10.0.0.1 -D cn=a -w b", "cat all.yaml | kubectl --server https://10.0.0.1 delete -f -",
+    "cat keys | redis-cli -h 10.0.0.1 -x del"])
+def test_a_delete_of_what_a_pipe_brings_opens_the_gate(tmp_path, command):
+    ctx, pod, call = _session(tmp_path)
+    assert OPEN in refused_text(call("exec", command=command))
+    [g] = _gates(ctx)
+    assert (g["kind"], g["facts"]["shapes"]) == ("destructive", ["listing"]) and pod.ran == []
+
+
+@pytest.mark.parametrize("command", [
     "docker run --rm --entrypoint rm img -rf /workspace/x/*", "podman run --entrypoint /bin/rm -v /srv:/m img -rf /workspace/x/*",
     "docker container run --rm img rm -rf /workspace/x/*", "docker container exec c rm -rf /workspace/x/*",
     "podman container exec -it c sh -c 'rm -rf /workspace/x/*'", "docker compose exec app rm -rf /workspace/x/*",
@@ -526,8 +536,6 @@ def test_a_bulk_delete_in_a_script_a_quoted_here_doc_writes_and_the_line_runs_op
         "blob delete -c c -n one", "remove -c c -n one", "file delete -s s -p one", "directory delete -s s -n empty",
         "blob delete-batch -s c --dryrun", "blob sync -c c -s x --delete-destination false", "container delete --help",
         "container list --query '[].name'")),
-    # what answers a tool's question names nothing it deletes
-    "printf 'y\\n' | certipy account delete -u a@corp.lab -p $PW -dc-ip 10.0.0.1 -user ws9", "yes | net user bob /delete",
     "echo 'rsync -a --delete x/ user@10.0.0.1:/srv/www/; aws s3 rb --force s3://b; gsutil rsync -d x gs://b'",
     "python3 -c 'q = \"DELETE FROM users WHERE id=\" + str(7); r = f\"DELETE FROM users WHERE id IN ({7})\"'",
     "python3 -c 'q = \"DELETE FROM users WHERE \" \"id = %s\"; r = f\"DELETE FROM users WHERE {q}\"'",

@@ -182,7 +182,7 @@ class _Run:
         Without a path a run on the pod gives UNKNOWN."""
         dirs = {"" if not d or _ITEM in d else d for cwd in cwds for d in self.fill(cwd)}
         filled = [p for path in paths for p in self.fill(path)]
-        if any(_AFAR[kind or "path"].match(p or "") for p in filled):
+        if any(_AFAR[kind].match(p or "") for p in filled):
             return TARGET
         return max((_place(p, d) for p in filled for d in dirs), key=_ORDER.index,
                    default=UNKNOWN) if self.where == POD else self.where
@@ -219,12 +219,11 @@ def _globs(word: str) -> bool:
 
 # --- shell text ----------------------------------------------------------------------------------------------------
 def objects(words: list[str]) -> tuple[str, list[str], list[str]]:
-    """(the kind of `_AFAR` of what the command `words` deletes or lists by its row, "" for an object of another kind, as an
-    account, which no pipe brings; the words that name it; the others that may name one, as a request's body does: none of
-    `_ASIDE`), the words as written."""
+    """(the kind of `_AFAR` of what the command `words` deletes or lists by its row, the words that name it, the others that may
+    name one, as a request's body does: none of `_ASIDE`), the words as written."""
     name, args = command_name(words[0]), list(map(unquote, words[1:]))
     held = tool.slots() if (tool := row(name)) is not None else []
-    kind = next((k for k in _AFAR if any(k in (s.kind, s.role) for s in held)), "")
+    kind = next((k for k in _AFAR if any(k in (s.kind, s.role) for s in held)), "path")
     read = [(a, s) for a in slots(name, args) if (s := a.slot) is not None]
     named = [a.words[-1] for a, s in read if kind in (s.kind, s.role)]
     aside = {n for a, s in read if not _ASIDE.isdisjoint((s.kind, s.role)) or s.kind == "sent" and _HEADER.match(a.value or "")
