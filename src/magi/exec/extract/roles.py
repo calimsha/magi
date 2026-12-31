@@ -1,5 +1,6 @@
-"""What the tools of a line name, found by role on the walk's positions (`read`): hosts, range pairs and the option that
-picks targets at random, each a `Hit` with its tier. `docs/architecture/scope.md` describes the design.
+"""What the tools of a line name, found by role on the walk's positions: hosts, range pairs and the option that picks
+targets at random, each a `Hit` with its tier (`read`), and credentials (`credentials`). `docs/architecture/scope.md`
+describes the design.
 
 - Every command the walk sees run is read, in each text of the line and behind any runner (`walk.Ran`), its words by the
   row of its tool.
@@ -23,9 +24,11 @@ from magi.exec.extract.hosts import IPV4, SLOTTED, STRING_LIT, slot_hosts
 from magi.exec.extract.resolve import classed, language, reached, resolve, slots, stdin_of
 from magi.exec.extract.shell import (
     EXPANSION,
+    VAR_REF,
     command_name,
     expansion_end,
     opened_at,
+    unquote,
     word_parts,
 )
 from magi.exec.extract.specs import by_name
@@ -38,7 +41,8 @@ from magi.exec.extract.tables import (
     SENDERS,
     Reader,
 )
-from magi.exec.extract.walk import Command, Held, Kind, Line, Ran, Span, Text, Tier, mention_tool
+from magi.exec.extract.trace import word_values
+from magi.exec.extract.walk import Command, Held, Kind, Line, Ran, Span, Text, Tier, made_at, mention_tool
 
 _PAYLOAD_DEPTH = 3      # how deep a payload in a payload is walked
 _APART_DEPTH = 3        # how deep a text no command reads (`_apart`) is read in another
@@ -192,6 +196,28 @@ def _body(m: re.Match[str], backslash: str) -> str:
     not told which language's escapes they are (`"ping ok\\n"`, PowerShell's `"C:\\Tools\\nc.exe"`)."""
     q = 3 if m.group()[:3] in ('"""', "'''") else 1
     return _ESCAPED.sub(lambda e: e.group(1) or backslash, m.group()[q:-q])
+
+
+def credentials(line: Line) -> tuple[set[Span], set[str]]:
+    """Where `line` spells a value that a tool's row marks as a credential, a user's name apart, and the values that it does
+    not spell as they read: one in a text that its holder writes otherwise, and what a variable in one holds."""
+    spans, held = set[Span](), set[str]()
+    for i in line.invocations():
+        words = i.command.words[len(i.command.words) - len(i.words) + i.invocation.word + 1:]
+        for a in slots(i.invocation.name, i.args):
+            if a.slot is None or a.slot.kind != "credential" or a.slot.part == "user" or not a.value:
+                continue
+            held.update((word_values(a.value, i.env()) or ()) if "$" in a.value else ())
+            if VAR_REF.fullmatch(a.value) is not None:
+                continue
+            word = words[a.words[-1]]
+            at = made_at(word, len(unquote(word.text)) - len(a.value))
+            *_, (top, span) = line.places(i.text, word.span if at is None else (at, at + len(a.value)))
+            if top == 0:
+                spans.add(span)
+            else:
+                held.add(a.value)
+    return spans, held
 
 
 class _Hits:

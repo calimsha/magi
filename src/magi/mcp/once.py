@@ -9,14 +9,16 @@ from __future__ import annotations
 
 import functools
 import hashlib
+import re
 from collections.abc import Callable, Collection, Iterable, Iterator, Sequence
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, NamedTuple
 
 from magi.exec.extract.acts import Act
+from magi.exec.extract.roles import credentials
 from magi.exec.extract.shell import VAR_REF
 from magi.exec.extract.specs import Class
-from magi.exec.extract.walk import split_text
+from magi.exec.extract.walk import split_text, walk
 from magi.redaction import redact_command, redact_secret_text
 from magi.state import Refused
 from magi.state import gate_ask as GA
@@ -38,9 +40,19 @@ def digest(text: str) -> str:
     return hashlib.sha256(text.encode()).hexdigest()[:8]
 
 
+def masked(text: str) -> str:
+    """Command text `text` with no password in it: none that `redact_command` knows and none that a tool's row marks."""
+    spans, held = credentials(walk(text))
+    for start, end in sorted(spans, reverse=True):
+        text = f"{text[:start]}***{text[end:]}"
+    for value in sorted(filter(None, held), key=len, reverse=True):
+        text = re.sub(rf"(?<!\w)(-[\w-]*=?)?{re.escape(value)}(?!\w)", lambda m: f"{m[1] or ''}***", text)
+    return redact_command(text)
+
+
 def say(statement: str, mask: Callable[[str], str] = redact_secret_text) -> str:
     """A statement as a gate names it: on one line, secrets redacted, and a digest of the whole where it is cut."""
-    s = mask(" ".join(statement.split()))
+    s = " ".join(mask(statement).split())
     return s if len(s) <= _WHAT_MAX else f"{s[:_WHAT_MAX]}… [{digest(s)}]"
 
 
@@ -53,13 +65,13 @@ def _told(text: str, name: str, values: Sequence[str]) -> str:
     """What variable `name` holds as a gate says it of command text `text`: masked where a password stands in its place."""
     said = "|".join(values)
     put = VAR_REF.sub(lambda m: said if (m.group("b") or m.group("n")) == name else m.group(), text)
-    return said if redact_command(put).count(said) == put.count(said) else "***"
+    return said if masked(put).count(said) == put.count(said) else "***"
 
 
 def written(text: str, holds: Callable[[str], Sequence[str] | None] | None = None, fed: Iterable[str] = (), refs: str = "") -> str:
     """Command text as a gate names it: secrets redacted, cut with a digest of the whole, then what each variable that it and
     `refs` refer to `holds` and a digest of each text `fed` to it, so that a change of any asks a new gate."""
-    whole, parts, last = redact_command(" ".join(text.split())), [], 0
+    whole, parts, last = " ".join(masked(text).split()), [], 0
     for start, end in (t.span for t in split_text(whole).tokens if t.kind == "word"):
         if end - start > _WORD_MAX:
             parts += [whole[last:start + _WORD_MAX], "…"]
@@ -67,7 +79,7 @@ def written(text: str, holds: Callable[[str], Sequence[str] | None] | None = Non
     short = "".join([*parts, whole[last:]])
     if len(short) > _VIA_MAX:
         short = f"{short[:_VIA_MAX]}…"
-    said, both = [f"`{short}`" if short == whole else f"`{short}` [{digest(whole)}]"] if whole else [], f"{text} {refs}"
+    said, both = [f"`{short}`" if short == whole else f"`{short}` [{digest(whole)}]"] if whole else [], f"{text}\n{refs}"
     if values := [f"{n}={_told(both, n, v)}" for n in _refers(both) if holds is not None and (v := holds(n))]:
         said.append(say(f"with {', '.join(values)}"))
     return " ".join([*said, *(f"<<[{digest(body)}]" for body in fed)])
@@ -133,7 +145,7 @@ def placed(text: CallText, kinds: Collection[Class]) -> list[Placed]:
         machine = say(", ".join(a.to)) if a.to else ("a machine that the command does not name" if a.where else
                                                      "a machine that nothing tells, the pod or another")
         via = (f"through {carrier}" if by else carrier, line, *known)
-        out.append(Placed(a, say(said, redact_command), machine, ", ".join(filter(None, via))))
+        out.append(Placed(a, say(said, masked), machine, ", ".join(filter(None, via))))
     return out
 
 

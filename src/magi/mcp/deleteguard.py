@@ -45,7 +45,7 @@ from magi.exec.extract.walk import Line as Product
 from magi.state import gates as GT
 
 from . import once
-from .once import brought, say, written
+from .once import brought, masked, say, written
 from .pocguard import WORKSPACE
 from .rounds import blocks
 
@@ -334,7 +334,7 @@ class _Shell:
         loop."""
         piped = [" ".join(argv) for argv, _raw, _lead in self.argvs[self.heads[k]:k]]
         line = " | ".join([*piped, " ".join(self.argvs[k][0] if words is None else words)])
-        return say(f"{around[-1].header}; do {line}; done" if around else line)
+        return say(f"{around[-1].header}; do {line}; done" if around else line, masked)
 
     def _piped(self, k: int) -> list[str]:
         """The text the command before `k` pipes into it, where the line spells it."""
@@ -600,7 +600,7 @@ def _shell(text: str, run: _Run, env: Env | None = None) -> Iterator[Bulk]:
         if run.scripts is not None:
             run.scripts.append(("", run.through(False)))
         where = run.place((), ())
-        yield Bulk("listing", say(text), where, run.via(where, run.at))
+        yield Bulk("listing", say(text, masked), where, run.via(where, run.at))
         return
     yield from _Shell(text, run, env).found()
 

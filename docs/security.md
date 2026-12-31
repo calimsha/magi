@@ -781,6 +781,7 @@ The gateway's record is no event: it is not in the ledger, and its web lines hol
 | Account and object names of a domain in a brief | | a name that reads as a secret is withheld |
 | Account names on the web's Access, Credentials and Chain pages and in the `access` lens | | a name that reads as a secret is withheld |
 | The journal of its calls that the next session reads | | arguments and results redacted, a written file as its length |
+| The gate of a command that waits for one run (G1), and the refusal that asked for it | | the command redacted, with every password that a tool's row marks, spelled or held by a variable |
 | The line over each command of a batch, the last error lines of a failed turn | | redacted |
 | `coordinator.log` | a worker's texts, results, errors and commands redacted | provided values scrubbed |
 | The index of the pod's jobs in the ledger's file | credentials on command lines redacted | |
@@ -798,13 +799,14 @@ Limits:
 `redaction.py::redact_values`, `redaction.py::_account_spans`, `state/access.py::account_label`,
 `coordinator/telemetry.py::Telemetry.write_event`,
 `engagement/intake.py::current_brief`, `engagement/threads.py::_redacted`, `commands/cards.py::unstorable`,
-`web/audit.py::redact_form`, `commands/console.py::redact`.
+`web/audit.py::redact_form`, `commands/console.py::redact`, `mcp/once.py::masked`.
 
 *Tests:*
 `test_prop_secrets.py::test_c3_a_secret_is_on_every_surface_a_session_works_from_and_in_nothing_a_type_that_gates_them_keeps`,
 `test_engagement_secrets.py::test_c3_a_prompt_carries_the_brief_as_written_but_a_provided_credential_as_its_reference`,
 `test_brief_intake.py::test_a_brief_nobody_read_goes_to_every_session_until_one_reads_it`,
 `test_prop_secrets.py::test_c3_the_journal_of_a_call_that_ran_masks_what_either_redaction_reads_in_its_arguments`,
+`test_prop_acts.py::test_c3_no_password_that_a_tools_row_marks_stands_in_the_gate_or_in_the_refusal`,
 `test_web_api_console_cards.py::test_c3_a_gate_on_a_target_whose_name_reads_as_a_secret_is_shown_whole_in_the_thread_and_decided_there`,
 `test_web_api_console_cards.py::test_c3_a_secret_beside_such_a_targets_name_is_in_nothing_the_thread_keeps_of_the_gate_and_in_no_card`,
 `test_redaction.py::test_c3_a_password_before_a_host_is_masked_to_the_last_at_sign_whatever_it_holds`,

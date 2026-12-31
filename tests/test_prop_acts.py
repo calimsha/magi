@@ -317,6 +317,20 @@ def test_g1_a_typed_line_waits_whichever_program_holds_the_pane_and_names_the_ma
 
 
 @pytest.mark.security
+@pytest.mark.parametrize("line", [
+    f"redis-cli -h {SI} -a Zx9quokka flushall", f"P=Zx9quokka; redis-cli -h {SI} -a $P flushall",
+    f"sqlcmd -S {SI} -U sa -PZx9quokka -Q 'DROP TABLE users'", f"ssh root@{SI} \"redis-cli -a \\\"Zx9quokka\\\" flushall\"",
+    f"cat keys | xargs -n1 redis-cli -h {SI} -a Zx9quokka del"])
+def test_c3_no_password_that_a_tools_row_marks_stands_in_the_gate_or_in_the_refusal(make, line):
+    """C3: in the tool's own word, through a variable, in a command that another carries and in a bulk delete. The user stays."""
+    rig = make()
+    said = rig.tools()("exec", command=line)
+    [g] = rig.gates()
+    assert said.startswith("REFUSED: ") and "Zx9quokka" not in said + json.dumps(g) and "***" in g["next_step"]
+    assert "sa" not in line.split() or " -U sa " in g["next_step"] or " -u sa " in g["next_step"]
+
+
+@pytest.mark.security
 @pytest.mark.parametrize("role", ["scout", "generator"])
 def test_g1_a_session_that_opens_no_such_gate_is_told_to_hand_the_step_back(make, role):
     rig = make()

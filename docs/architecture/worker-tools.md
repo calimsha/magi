@@ -158,13 +158,13 @@ On a client's and a program's target three kinds of act are for the operator to 
 
 What acts where the text names no machine counts as at the target, and so does every line typed into a session. The terminal may be held by another program than the pod's own shell, one that no tool's row names among them, so a worker does through `exec` what it means for the pod.
 
-The refusal opens a `destructive`, a `state-change` or a `noise` gate that shows the command, the machine it runs on and what carries it there. For a line typed into a session the machine is the one that the line which opened the pane reaches, until another program takes the pane over; from then on the gate says that no machine is named.
+The refusal opens a `destructive`, a `state-change` or a `noise` gate that shows the command, the machine it runs on and what carries it there. For a line typed into a session the machine is the one that the line which opened the pane reaches, until another program takes the pane over; from then on the gate says that no machine is named. No password stands in it, nor in the delete guard's gate: besides those that the words around them give away, every value that a tool's row marks as a credential is masked, in its own word or in what a variable holds.
 
 No approval of another step covers it: neither one of a change the worker asked for, nor a fixture, nor `roe.auto_approve`. For the rest its gate lives as the delete guard's does. When that guard holds the text too, its gate names every other step in it that destroys, so that one run meets one `destructive` question.
 
 The owner's file lists the acts that wait. A lab's and the operator's own list none, and there the guard refuses only what the engagement rules out whole ([`gates.md`](gates.md#refused-steps)).
 
-*In the code:* `mcp/actguard.py`, `mcp/once.py`, `exec/extract/acts.py` (`Act`), `engagement/profile.py` (`OwnerProfile.asks`), `content/owners/`.
+*In the code:* `mcp/actguard.py`, `mcp/once.py` (`masked`), `exec/extract/acts.py` (`Act`), `exec/extract/roles.py` (`credentials`), `engagement/profile.py` (`OwnerProfile.asks`), `content/owners/`.
 
 ## The pipeline-run kill guard
 
