@@ -6,8 +6,12 @@ import json
 import shutil
 import subprocess
 from dataclasses import replace
+from itertools import pairwise
 
 import pytest
+from fixtures import planner_session as PS
+from fixtures.assistant import ScriptedRt
+from fixtures.coordinator import SI, open_gate
 from fixtures.frozen import REPO, frozen_cfg
 from fixtures.pi_driver import PiRig, pi_log
 from fixtures.pod import DirPod, MemoryPod
@@ -30,6 +34,7 @@ from magi.runtime import context_budget
 from magi.runtime.context_budget import EVICT_ENV, environment
 
 needs_node = pytest.mark.skipif(not shutil.which("node"), reason="needs node, which runs evict.ts")
+seeded = PS.seeded  # the shared fixture of fixtures.planner_session, named here for pytest
 
 # Applies the extension's `eviction` under the policy on stdin to each request; null: it goes out as it is.
 _APPLY = """
@@ -483,6 +488,61 @@ def test_a_worker_session_is_opened_with_the_policy_its_roles_keys_set(tmp_path)
     (spec,) = driver.opened
     policy = json.loads(spec.env["MAGI_EVICT"])
     assert (spec.role, policy["keep"], policy["every"]) == ("reviewer", 4, 6)
+
+
+def _planners(seeded: tuple, turns: int = 1, **keys: int) -> list[dict | None]:
+    """The policy that each of `turns` turns of the planner opened its session with, `keys` set on its role in the
+    file. The turns share one session and one budget of tool calls each, which must be 24 while the file sets none."""
+    d, st = seeded
+
+    def read(ctx, _text, _emit) -> str:
+        assert ctx.budget.cap == 24
+        return "Read."
+    rt = ScriptedRt({"opus": read})
+    rt.cfg["roles"]["planner"].update(keys)
+    before = len(PS._turns(st))
+    for n in range(turns):
+        open_gate(st, SI, "state-change", f"write marker {before + n}")
+        PS._turn(rt, d, st)
+    assert [t["answered"] for t in PS._turns(st)[before:]] == [True] * turns
+    assert [sid is not None for _, sid in rt.calls[1:]] == [True] * (turns - 1)
+    return [json.loads(raw) if (raw := spec.env.get(EVICT_ENV)) else None for spec in rt._backend.opened]
+
+
+def test_a_planners_session_is_opened_with_the_policy_by_default_and_with_none_where_the_file_sets_a_zero(seeded):
+    (own,), (typed,) = _planners(seeded), _planners(seeded, context_keep_results=4)
+    assert own and typed and [(p["keep"], p["every"]) for p in (own, typed)] == [(10, 20), (4, 20)]
+    assert _planners(seeded, context_keep_results=0) == _planners(seeded, context_evict_every=0) == [None]
+
+
+@needs_node
+def test_a_planners_conversation_resumed_over_three_turns_moves_its_boundary_at_the_twentieth_call_alone(seeded):
+    """The calls of all its turns count. A look-up behind the boundary is the same line on every later request, while
+    a prompt, a directive's result and a result that carries the operator's words, skill material included, stay."""
+    first, second, third = _planners(seeded, turns=3)
+    assert first and first == second == third
+    steer = f"{STEER}look at the mail host first\n{skill_attachment(_CALL, _BODY)}\n{STEER_END}\n" + "row " * 300
+    said = {1: ("ledger_view", steer), 2: ("queue", "rows ranked " * 60)}
+    calls = [_call(n, *said.get(n, ("ledger_view", f"view {n} " * 100))) for n in range(1, 40)]
+
+    def conversation(done: int) -> list[dict]:
+        """`done` tool calls: eight in each of the first two turns, every other in the third."""
+        out: list[dict] = []
+        for turn, (a, b) in enumerate(((0, 8), (8, 16), (16, 39)), 1):
+            if turn == 1 or done > a:
+                out += [_user(f"WOKEN BY handback: turn {turn}"), *(m for call in calls[a:min(b, done)] for m in call)]
+            if done >= b:
+                out.append({"role": "assistant", "stopReason": "stop", "timestamp": 1,
+                            "content": [{"type": "text", "text": f"turn {turn} is read"}]})
+        return out
+    requests = [conversation(done) for done in range(38)]
+    sent = _sent(json.dumps(first), requests)
+    gone = [[i for i, (out, was) in enumerate(zip(_results(s), _results(r), strict=True), 1) if out != was]
+            for s, r in zip(sent, requests, strict=True)]
+    # the 18th tool call is the 20th completed one with the two answers: 17 results precede it, less the last 10
+    assert gone == [[]] * 18 + [[3, 4, 5, 6, 7]] * 20
+    assert "call ledger_view again" in _text(_results(sent[18])[2])
+    assert all(now[:len(before)] == before for before, now in pairwise(sent[18:]))
 
 
 def test_the_policy_reaches_pi_in_its_environment_named_on_the_command_line_and_valued_off_it(tmp_path):

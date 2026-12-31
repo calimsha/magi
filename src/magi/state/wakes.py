@@ -12,7 +12,9 @@ The causes of a wake, none of them by a record of the planner's own:
 - `gate`: any other gate that is left to the operator, once a gate pass has judged it.
 
 A wake of a cause in `QUIET` opens no turn while nothing the plan rests on has changed since the planner's last turn
-(`quiet`). It stays owed and leaves no record. Every other wake opens one, and so do the operator's messages (`SAID`).
+(`quiet`). It stays owed and leaves no record. One of a cause in `WAITS` opens none before `PAUSE_S` passed since that
+turn's end, while a worker is in flight, so that one turn reads what comes close together. Every other wake opens one
+at once, and so do the operator's messages (`SAID`).
 
 The projection WAKES (`fold/logged.py`) keeps what the log says of the wakes, and `logged` is its reference: the same
 read from the events. docs/architecture/sessions.md (The planner's session) tells what a turn is."""
@@ -63,6 +65,10 @@ GAVE = "got in"             # the field of a login's line that lists the hosts o
 MORE = "({n} later record(s) follow with your next turn)"
 QUIET: frozenset[WakeCause] = frozenset({"gate", "access"})
 LOUD: frozenset[WakeCause] = frozenset(get_args(WakeCause)) - QUIET
+PAUSE_S = 10.0              # seconds after a turn's end
+# the causes that can wait `PAUSE_S`: a hand-back does unless its row begins nothing before the planner read it
+WAITS: frozenset[WakeCause] = frozenset({"gate", "access", "handback"})
+AT_ONCE: frozenset[WakeCause] = frozenset(get_args(WakeCause)) - WAITS
 WOKE = "woke"               # the key under which `waking` gives each event its cause
 _ROW_QUEUED = frozenset({"seq", "ts", "kind", "actor", "scope_item", "note"})    # what a row's making sets at most
 

@@ -149,11 +149,6 @@ def _defaults(cfg: dict) -> dict[KeyPath, Any]:
     return {**CD.table(), **chains, ("coordinator", "planner_session"): schema.planner_session(rest)}
 
 
-def _default(defaults: Mapping[KeyPath, Any], path: KeyPath) -> Any:
-    return next((v for pat, v in defaults.items()
-                 if len(pat) == len(path) and all(p in ("*", x) for p, x in zip(pat, path, strict=True))), None)
-
-
 def _note(node: Any, key: str) -> str:
     """The comment at the end of `key`'s line in a ruamel mapping, "" for none. One on a line of its own is the next
     key's."""
@@ -190,7 +185,7 @@ def _field(path: KeyPath, name: str, info: FieldInfo, data: Mapping[str, Any], y
         value = "off"
     found = [replace(x, hint=f"{x.hint}; its last full model test failed") if "binding" in c.of and ctx.conform.get(x.value) == Health.FAILED
              else x for x in candidates(c, ctx.cfg, data)]
-    default = _default(ctx.defaults, path)
+    default = CD.matched(ctx.defaults, path)
     f = Field(path, name, c, found, value, [] if default is None and c.kind == "list" else default, _note(ynode, path[-1]))
     held = [str(b) for b in (value if isinstance(value, list) else [value]) if "binding" in c.of and ctx.conform.get(str(b)) == Health.FAILED]
     if held:

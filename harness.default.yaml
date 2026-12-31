@@ -57,7 +57,9 @@ bindings: {}
 # under `roles: {}`, which name the example bindings: replace `roles: {}` with `roles:` and uncomment the lines under
 # it.
 roles: {}
-  # planner: {binding: claude, fallback: [gpt, mistral]}   # a turn makes 24 tool calls at most
+  # # a planner's turn makes 24 tool calls at most; its old tool results leave what it sends its model by the numbers
+  # # the handler has below, unless `context_keep_results: 0` keeps them
+  # planner: {binding: claude, fallback: [gpt, mistral]}
   # # the handler carries most of a run's tokens; its old tool results leave what it sends its model (keep the last
   # # 10, move the boundary every 20 calls), and at its call cap progress in the last 20 calls grants 50 more
   # handler: {binding: mistral, fallback: [gpt, claude], max_tool_calls: 250, extend_calls: 50,

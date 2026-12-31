@@ -203,13 +203,16 @@ def resends_thinking(cfg: dict, binding: str | None) -> bool:
 
 def environment(cfg: dict, role: str, binding: str | None, row: str | None = None) -> dict[str, str]:
     """The environment that carries the eviction policy to `docker/runner-pi/evict.ts`, whose `Policy` tells the keys.
-    Empty when the eviction is off or the session has no tool whose result can be read again."""
+    Empty when the eviction is off or the session has no tool whose result can be read again. Skill material is
+    shortened only for a session served the tool that opens it again."""
     numbers = eviction(cfg, role)
     reread = {name: TOOLS[name].reread for name in sorted(served(role, row)) if TOOLS[name].reread}
     if numbers is None or not reread:
         return {}
     policy = {"keep": numbers[0], "every": numbers[1], "reread": reread, "hold": list(R.HELD), "head": R.JOB_HEAD,
-              "lines": R.EVICTED, "skill": R.SKILL}
+              "lines": R.EVICTED}
+    if "skill_load" in reread:
+        policy["skill"] = R.SKILL
     if resends_thinking(cfg, binding):
         policy["thinking"] = True
     return {EVICT_ENV: json.dumps(policy, separators=(",", ":"))}

@@ -329,7 +329,7 @@ def binding_cfg(cfg: Mapping[str, Any], binding: str, requests: int | None = Non
 
 def turn_limit(cfg: Mapping[str, Any]) -> int:
     """The tool calls a planner turn may make under `cfg`."""
-    return int(D.limit(cfg, "planner", "max_tool_calls") or D.PLANNER_TURN_CALLS)
+    return int(D.limit(cfg, "planner", "max_tool_calls"))
 
 
 class CallCap(BaseException):

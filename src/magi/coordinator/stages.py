@@ -1487,6 +1487,15 @@ def awaiting(c: Coordinator) -> list[str]:
                 and OW.awaited(read, si, c.work.order) is not None and (si not in read.gated or goes_past(c, si, st))]
 
 
+def read_first(c: Coordinator, rows: Collection[str]) -> bool:
+    """Whether one of `rows` that takes work begins nothing before the planner read what left it. A row with no place
+    free for it now counts too: it gets one while the planner reads."""
+    with c.store.borrowed() as (st, mp):
+        read = read_of(c, st, mp)
+        return any((r := read.rows.get(si)) is not None and LC.takes_work(st, r)
+                   and OW.awaited(read, si, c.work.order) is not None for si in rows)
+
+
 def running_starts(c: Coordinator) -> dict[str, dict[str, str]]:
     """Each row a handler session of this run works, with what its newest spawn says of the start, for the heartbeat."""
     out: dict[str, dict[str, str]] = {}
