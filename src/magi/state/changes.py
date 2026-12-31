@@ -50,6 +50,7 @@ class Changes:
     # each projection moved, and each event kind recorded -> the seq of the last
     projections: Mapping[str, int] = field(default_factory=dict)
     kinds: Mapping[str, int] = field(default_factory=dict)
+    after: int = field(default=0, compare=False)            # the position the span starts after, once it holds an event
 
     def touches(self, names: Collection[str]) -> bool:
         """Whether the span may have moved one of the parts `names`: a section, a projection or an event kind."""
@@ -69,7 +70,7 @@ class Changes:
         for name in self.parts.keys() & later.parts.keys():
             was, now = self.parts[name], later.parts[name]
             parts[name] = None if was is None or now is None else {**was, **now}
-        return Changes(later.at, False, parts, {**self.projections, **later.projections}, {**self.kinds, **later.kinds})
+        return Changes(later.at, False, parts, {**self.projections, **later.projections}, {**self.kinds, **later.kinds}, self.after)
 
 
 def names() -> frozenset[str]:
@@ -104,8 +105,8 @@ def last(asked: Collection[str], floor: int, rows: Iterable[tuple[str, str, int]
     return {name: at.get(name, floor) for name in asked}
 
 
-def answered(at: Cursor, rows: Iterable[tuple[str, str, int]]) -> Changes:
-    """The answer at head `at` from the feed's `rows` (part, key, seq) of a span."""
+def answered(at: Cursor, after: int, rows: Iterable[tuple[str, str, int]]) -> Changes:
+    """The answer at head `at` from the feed's `rows` (part, key, seq) of the span after position `after`."""
     parts: dict[str, dict[Any, int] | None] = {}
     projections: dict[str, int] = {}
     kinds: dict[str, int] = {}
@@ -118,4 +119,4 @@ def answered(at: Cursor, rows: Iterable[tuple[str, str, int]]) -> Changes:
             parts[part] = None
         elif (keys := parts.setdefault(part, {})) is not None:
             keys[_key(key)] = seq
-    return Changes(at, False, parts, projections, kinds)
+    return Changes(at, False, parts, projections, kinds, after)

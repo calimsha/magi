@@ -95,7 +95,7 @@ It also journals how many test accounts each live host has, for the first 32 hos
 
 ## While it ticks
 
-A pass does its work in a fixed order. It ends pod work that was given up; reloads the settings; plans the stages the planner wrote; applies the operator's commands and the gate policy; reopens rows that something new concerns; starts the reviews that are owed; opens and closes the steps of the checklists and closes the rows whose work is done; opens the rows that are missing; starts the harness's pipelines and the helpers; wakes the planner; sees whether the run is over; and at last fills the free handler slots from the ranking ([`tracks.md`](tracks.md#which-row-goes-next)). It does not wait for any session to end. Reviews, helpers, scouts and handlers run side by side, and a later pass records what each came to.
+A pass does its work in a fixed order. It ends pod work that was given up; reloads the settings; plans the stages the planner wrote; applies the operator's commands and the gate policy; meets the conditions that the ledger now shows and reopens rows that something new concerns; starts the reviews that are owed; opens and closes the steps of the checklists and closes the rows whose work is done; opens the rows that are missing; starts the harness's pipelines and the helpers; wakes the planner; sees whether the run is over; and at last fills the free handler slots from the ranking ([`tracks.md`](tracks.md#which-row-goes-next)). It does not wait for any session to end. Reviews, helpers, scouts and handlers run side by side, and a later pass records what each came to.
 
 A beat runs every three seconds between and beside the passes. It reloads `harness.yaml`, writes the heartbeat, reads the operator's commands and cuts what they tell it to cut, so that a cancel does not wait for a long pass.
 
@@ -128,7 +128,7 @@ When the planner's session is on, a pass also starts its next turn if the operat
 
 When the loop ends, the coordinator lets handlers, scouts and reviews finish for 300 seconds and then cancels what still runs. A session has limits of its own ([`sessions.md`](sessions.md#limiters)). Apart from those, the coordinator cuts one during the run for these reasons: `stop --now`; the operator cancelled, held, set aside or closed its row; its total time is over; the rules of engagement closed the window and their grace is over; or the operator's finish or the end of the run has used up its waiting time.
 
-*In the code:* `coordinator/loop.py` (`Coordinator.tick`, `pulse`, `_prepare`, `_gate_phase`, `drain`, `wake_planner`), `coordinator/passes.py`, `coordinator/admission.py` (`refusal`), `state/holds.py` (`REFUSES`), `coordinator/policy.py` (`coordinator_gate_pending`), `coordinator/driver.py` (`_past`), `coordinator/reconcile.py` (`cuts`).
+*In the code:* `coordinator/loop.py` (`Coordinator.tick`, `pulse`, `_prepare`, `_gate_phase`, `react`, `drain`, `wake_planner`), `coordinator/passes.py`, `coordinator/admission.py` (`refusal`), `state/holds.py` (`REFUSES`), `coordinator/policy.py` (`coordinator_gate_pending`), `coordinator/driver.py` (`_past`), `coordinator/reconcile.py` (`cuts`).
 
 ## How a run ends
 
@@ -167,7 +167,7 @@ Where hosts become targets only when they are promoted from the inventory, the m
 
 ## Consolidation
 
-Consolidation looks at a repository as a whole after its audit surfaces were worked apart. It is one handler stage on the repository's row. The handler joins accepted findings into attack chains, checks which conditions of the conditional dead ends the ledger's records have met, and confirms or refutes the dead ends that are still claims.
+Consolidation looks at a repository as a whole after its audit surfaces were worked apart. It is one handler stage on the repository's row. The handler joins accepted findings into attack chains, looks in the ledger's records for what meets a judgement that a dead end waits for, and confirms or refutes the dead ends that are still claims.
 
 The row owes the stage when all its surfaces are done, or the row itself is where it has none, and there is something to combine: two accepted findings, or a dead end that is still a claim or has a condition. It is started when the run settles, once no handler runs and no review or revision is left. The row then keeps a mark of the evidence the stage covered, so it is owed again only for something new.
 

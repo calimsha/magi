@@ -5,7 +5,7 @@ closed until the operator removes the rule of one, which opens the group. The gr
 records in the log."""
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Collection, Iterable, Mapping
 from typing import TYPE_CHECKING, Any, Final, NamedTuple
 
 from magi.addresses import covers, entry_term, pattern_term
@@ -15,6 +15,9 @@ from . import scanned as SC
 from .tracks import hostkey
 
 if TYPE_CHECKING:
+    from magi.addresses import Term
+
+    from .changes import Changes
     from .log import Log
     from .store import EventStore
 
@@ -56,12 +59,24 @@ def shut(groups: Iterable[Group]) -> frozenset[str]:
     return frozenset(h for g in groups for h in g.hosts)
 
 
+def _entry(kind: str, value: str) -> Term | None:
+    """What an entry of the scope covers, a url its host."""
+    return entry_term("host", hostkey(value)) if kind == "url" else entry_term(kind, value)
+
+
+def _any(terms: Collection[Term | None]) -> Callable[[str], bool]:
+    return lambda host: any(covers(t, host) for t in terms)
+
+
 def covered(st: Mapping[str, Any], section: str, action: str) -> Callable[[str], bool]:
     """Whether an entry of scope `section` or an `action` rule of state `st` covers a host or an address."""
-    terms = [entry_term("host", hostkey(x["value"])) if x["kind"] == "url" else entry_term(x["kind"], x["value"])
-             for x in st.get("scope") or () if x["section"] == section]
-    terms += [pattern_term(r["host"]) for r in st.get("scope_rules") or () if r["action"] == action]
-    return lambda host: any(covers(t, host) for t in terms)
+    return _any([*(_entry(x["kind"], x["value"]) for x in st.get("scope") or () if x["section"] == section),
+                 *(pattern_term(r["host"]) for r in st.get("scope_rules") or () if r["action"] == action)])
+
+
+def moved(ch: Changes) -> Callable[[str], bool]:
+    """Whether an entry or a rule that change set `ch` made or took back covers a host or an address."""
+    return _any([*(_entry(*key.split(":", 1)) for key in ch.parts.get("scope") or ()), *map(pattern_term, ch.parts.get("scope_rules") or ())])
 
 
 def excluded(st: Mapping[str, Any]) -> Callable[[str], bool]:

@@ -123,7 +123,7 @@ def test_a_part_a_history_or_an_input_left_out_is_found(ledgers):
     assert parts == {"last_seq"} and {POD, AGENT} <= others
 
 
-@pytest.mark.parametrize("name", ["accounts", "attempts", "cleanup", "coverage", "cred_approvals",
+@pytest.mark.parametrize("name", ["accounts", "attempts", "cleanup", "coverage", "cred_approvals", "dead_ends",
                                   "finish", "goals", "goals_met", "run.end", "scope", "session_reads",
                                   "steers", "target_memory"])
 def test_every_part_of_the_run_view_is_one_it_reads(ledgers, name):

@@ -94,6 +94,7 @@ SPECS = [
     named(SP.lens("planner-chain"), {**ONCE, **LOG}), named(SP.checkpoint_lens, {**ONCE, **LOG}),
     Spec(SP.rights_of_a_row, FLAT, LOG, named=True), Spec(SP.uses_of_a_session, FLAT, LOG, named=True), named(SP.rights_of_every_row, LOG),
     Spec(SP.checklist_scan_after_a_login), named(SP.ranking_after_logins, LOG), named(SP.planner_lens_after_logins, LOG),
+    Spec(SP.waits_after_a_login, FLAT, LOG), Spec(SP.waits_after_a_map_write, FLAT, LOG), Spec(SP.waits_whole, ceilings=LOG),
     # no LOG ceiling: these two read where scope.in named each host from the log, one event a host
     named(SP.recon, ONCE), named(SP.inventory_document, ONCE),
 ]

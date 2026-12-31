@@ -301,7 +301,7 @@ def test_a_coverage_review_and_an_uncarried_verdict_are_lines_of_the_timeline():
               {**ev, "seq": 3, "kind": "handler.return", "uncarried_verdict": "covered", "summary": "done"},
               {**ev, "seq": 4, "kind": "handler.return", "uncarried_verdict": "covered", "refused_on": "glm"},
               {**ev, "seq": 5, "kind": "handler.return", "coverage_verdict": "covered", "summary": "done"}]
-    texts = [x["text"] for x in WC.lines_of(events, {"findings": []})]
+    texts = [x["text"] for x in WC.lines_of(events, {"findings": [], "dead_ends": []})]
     carried = (("accept",), ("reject", "the web port was never probed"), ("covered", "not carried", "done"),
                ("covered", "not carried", "refused"), ("covered", "done"))
     assert len(texts) == len(carried), texts

@@ -263,7 +263,7 @@ def test_a_conditional_dead_end_of_any_row_of_the_host_keeps_the_step_dormant_an
     assert h.steps() == {CVE_A: FC.DORMANT, CVE_B: FC.OPEN} and h.staged() == {HOST: [CVE_B]}
     assert "DORMANT" in _line(h, HOST, h.step(CVE_A)) and "DE-1 unless" in _line(h, HOST, h.step(CVE_A))
     h.s.apply({"kind": "map.upsert_host", "host": HOST, "facts": ["account=svc"]}, actor="coordinator")
-    h.s.apply({"kind": "deadend.meet", "deadend": "DE-1", "condition": 1, "fact": "account", "on": HOST})
+    h.s.apply({"kind": "deadend.meet", "deadend": "DE-1", "condition": 1, "fact": "account", "on": HOST}, actor="operator")
     h.scan()
     assert h.steps() == {CVE_A: FC.OPEN, CVE_B: FC.OPEN} and h.staged() == {HOST: [CVE_A, CVE_B]} and h.s.verify()
 
@@ -283,7 +283,7 @@ def test_a_cve_a_conditional_dead_end_names_takes_no_try_on_any_row_of_its_host_
     for of, label in ((HOST, "the login form"), (h.lead, "the login form"), (FAR, CVE_A)):
         h.tries(of, label, "failed")
     h.s.apply({"kind": "map.upsert_host", "host": HOST, "facts": ["account=svc"]}, actor="coordinator")
-    h.s.apply({"kind": "deadend.meet", "deadend": "DE-1", "condition": 1, "fact": "account", "on": HOST})
+    h.s.apply({"kind": "deadend.meet", "deadend": "DE-1", "condition": 1, "fact": "account", "on": HOST}, actor="operator")
     h.records(h.lead, tries[-1])
     assert h.steps() == {CVE_A: FC.CLOSED} and h.s.verify()
 

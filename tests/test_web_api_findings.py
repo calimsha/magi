@@ -292,6 +292,14 @@ def test_a_dead_ends_pane_offers_what_applies_to_it_and_a_form_its_own_condition
     r = command(c, "met", deadend="DE-3", condition="1", cred="evidence/app.key")
     assert r.status_code == 200, r.text
     assert c.get(f"{ENG}/frags/dead_end", params={"id": "DE-3"}).json()["dead_end"]["met_by"] == "credential evidence/app.key"
+    with EventStore(d) as st:
+        st.apply({**add, "objective": "log in to the console", "unless": ["it answers"], "facet": "the console", "severity": "high",
+                  "awaits": [{"kind": "port", "host": "10.0.0.6", "port": 8443}]}, actor="operator")
+        st.apply({"kind": "map.upsert_host", "host": "10.0.0.6", "ports": ["8443/tcp:https"]})
+        st.apply({"kind": "deadend.meet", "deadend": "DE-4", "condition": 1, "wait": "port", "host": "10.0.0.6"}, actor="coordinator")
+    assert c.get(f"{ENG}/frags/dead_end", params={"id": "DE-4"}).json()["dead_end"]["met_by"] == "port 8443/tcp open on 10.0.0.6"
+    for lines in (c.get(f"{ENG}/tabs/console").json()["lines"], c.get(f"{ENG}/targets/10.0.0.5").json()["card"]["lines"]):
+        assert [x["target"] for x in lines if "DE-4 is open again by itself" in x["text"] and "10.0.0.6" in x["text"]] == ["10.0.0.5"]
 
 
 def test_a_lead_and_a_dead_end_go_by_the_name_their_recorder_gave_with_the_sentence_whole_in_the_pane(tmp_path):

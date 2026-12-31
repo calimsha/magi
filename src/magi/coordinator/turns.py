@@ -460,7 +460,7 @@ def _woke(cause: Wake | Said, read: _Read) -> list[FR.Part]:
     span = f"THE LEDGER SINCE YOU LAST READ (#{read.at.read_to} to #{read.through})"
     rows = ([(f"THE ROWS THESE RECORDS TOUCHED (what each gained since #{read.at.read_to})", read.reading)]
             if read.reading else [])
-    waits = ([("DEAD ENDS THAT WAIT FOR A CONDITION (`meets` records that one is met, by a credential too)", read.conditions)]
+    waits = ([("DEAD ENDS THAT WAIT FOR A CONDITION (`meets` records that a judgement is met, by a credential too)", read.conditions)]
              if read.conditions else [])
     return [(span if isinstance(cause, Said) else f"WOKEN BY {cause.cause}: {span}", read.digest), *rows, *waits, *asked]
 

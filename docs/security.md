@@ -907,7 +907,8 @@ Limits:
 `test_prop_accounts.py::test_c5_the_operators_word_on_accounts_nobody_can_delete_carries_to_the_first_and_the_policys_to_the_next`,
 `test_prop_accounts.py::test_c5_the_operators_last_word_on_a_fixture_is_its_accounts_whatever_the_policy_approves`,
 `test_prop_accounts.py::test_c5_the_operators_approval_by_opening_puts_a_denied_test_account_in_use`,
-`test_prop_accounts.py::test_c5_through_a_run_a_hosts_row_and_its_leads_rows_are_separate_holders_of_the_hosts_accounts`.
+`test_prop_accounts.py::test_c5_through_a_run_a_hosts_row_and_its_leads_rows_are_separate_holders_of_the_hosts_accounts`,
+`test_dead_end_unless.py::test_c5_a_right_by_a_denied_credential_meets_no_condition_until_his_approval_comes_back`.
 
 ### C6. A login seen in a tool's output or database is an observation
 
@@ -1074,7 +1075,7 @@ A pipeline spends no model call, so its bound is time: it is killed after `coord
 Limits:
 
 - **KL-39.** What settles a row's work, a revision, a consolidation or a clean-up, passes the row's own ceilings. Close-out's reviews and reporter run past the spend ceiling, within their two rounds. The checks of `conform` and the probes of a failed binding are not counted. What a search service charges is in no budget of the harness: a run sends 200 queries at most, and one that failed is made once more.
-- **KL-40.** Only the run's budgets bound some of its work: `budgets.max_cost_usd`, which is off until the operator sets it, and `--max-spawns`. No ceiling counts the failed tries of a host over all its rows, so a host with many leads can spend a row's allowance on each, and a lead that names no site is never refused as already known. A stage that records only a new dead end counts as progress, so no stall holds its row. A closed host reopens when a new port or product shows on it, or when a login with a recorded credential, a session's word or a line that claims administrative access shows a new account on it or in a domain it controls, and the target says what shows. The harness's own pipelines are no handler starts: `--max-spawns` does not count them, and a run allowed none still makes them.
+- **KL-40.** Only the run's budgets bound some of its work: `budgets.max_cost_usd`, which is off until the operator sets it, and `--max-spawns`. No ceiling counts the failed tries of a host over all its rows, so a host with many leads can spend a row's allowance on each, and a lead that names no site is never refused as already known. A stage that records only a new dead end counts as progress, so no stall holds its row. A closed host reopens when a new port or product shows on it, or when a login with a recorded credential, a session's word or a line that claims administrative access shows a new account on it or in a domain it controls, and the target says what shows. A row closed on a dead end reopens once for that dead end when what one of its conditions waits for shows, and of a right or a port the target says that too. A port that opens and closes reopens its row each time a session records a new dead end on it. The harness's own pipelines are no handler starts: `--max-spawns` does not count them, and a run allowed none still makes them.
 
 *In the code:* `state/holds.py::overspent`, `coordinator/stages.py::start`, `coordinator/stages.py::brake`,
 `state/fold/handlers.py::_spawn_admit`, `state/tracks.py::admits`, `state/inventory.py::over_budget`,
@@ -1162,13 +1163,14 @@ The tools ask a worker for no author and no kind of event; the hub adds both. A 
 
 A *control* record is the run's own decision on who runs, what is held and what is closed. The coordinator writes it. What the operator orders is recorded as a request, and applied by the coordinator, or by the command itself under the same lock when no run is live. A worker's record brings one about in two cases: when a session's read tells it a decision, and when a call uses up an approval, the gate closes in the same write.
 
-A handler's records are about its own row. All exceptions but the last follow from what rows share. The handler of a lead's row may record about the host the lead is on, that of an audit surface about its repository, and one on a virtual host may record facts, shares and dead ends about the row that owns the address. A lead belongs to the host, whoever records it. A change that a handler registers may stand on another target, which the record names; the item stays its own row's. Last, a handler says what came of a login on another host in scope, which can open, reopen or withdraw steps of that host's row and make it owe the checks of an account that runs commands there.
+A handler's records are about its own row. All exceptions but the last follow from what rows share. The handler of a lead's row may record about the host the lead is on, that of an audit surface about its repository, and one on a virtual host may record facts, shares and dead ends about the row that owns the address. A lead belongs to the host, whoever records it. A change that a handler registers may stand on another target, which the record names; the item stays its own row's. Last, a handler says what came of a login on another host in scope, which can open, reopen or withdraw steps of that host's row and make it owe the checks of an account that runs commands there. A right or an open port that any session records meets the conditions that wait for it, and the closed row of each such dead end reopens once. The coordinator writes that meeting, and no session or planner can. By hand, a session meets a condition of its own host alone.
 
 A helper records only the kinds its role is given, and may put other hosts on the map. A scout, for example, answers the recon steps of its row, and records findings only on the row of a lead the operator picked. The reporter records report text: an entry on an accepted finding, or the summary. No worker removes a host name from the map.
 
 *In the code:* `state/kinds.py::TABLE`, `state/fold/registry.py::check_actor`, `mcp/worker.py::WorkerContext.stamp`,
 `mcp/tools_ledger.py::Record`, `state/fold/registry.py::_on_shared_address`, `state/fold/findings.py::_finding_add_admit`,
-`state/fold/findings.py::own_draft`, `state/fold/findings.py::settling`, `state/fold/artifacts.py::_own_host`.
+`state/fold/findings.py::own_draft`, `state/fold/findings.py::settling`, `state/fold/artifacts.py::_own_host`,
+`state/fold/dead_ends.py::_meet_admit`, `state/waits.py::stands`.
 
 *Tests:*
 `test_paths_tools.py::test_every_worker_tool_answers_and_records_its_sessions_stamped_records_the_table_admits`,
@@ -1178,6 +1180,7 @@ A helper records only the kinds its role is given, and may put other hosts on th
 `test_prop_records.py::test_i2_a_lead_any_session_of_a_host_records_is_the_hosts_and_one_site_is_recorded_once`,
 `test_prop_records.py::test_i2_a_session_that_is_no_handler_records_the_kinds_of_its_role_alone`,
 `test_endpoints.py::test_i2_a_session_records_what_a_run_of_its_own_host_was_served_and_no_other_reading`,
+`test_dead_end_unless.py::test_i2_the_pass_alone_meets_a_condition_by_what_it_waits_for_and_only_where_the_ledger_shows_it`,
 `test_lead_settle.py::test_i2_a_lead_is_picked_by_the_operator_alone`,
 `test_lead_settle.py::test_i2_a_scout_concludes_about_the_host_he_picked_for_it_and_no_other`,
 `test_lead_settle.py::test_i2_only_the_scout_of_a_picked_lead_is_served_a_finding_and_a_dead_end`.
@@ -1233,7 +1236,7 @@ The formats are told in [`worker-tools.md`](architecture/worker-tools.md#parsers
 
 Limits:
 
-- **KL-43.** A file server chooses the names and remarks of its shares, and nxc prints them raw. A remark with line breaks can put hosts, facts and shares of any address into the run's record, and logins that never happened; output of a remote command that nxc runs can imitate a login line too. Such a forged login can name any account on any host in scope. One that claims administrative access can start the work that follows from it, and so can one that claims to run commands, where its command named a recorded credential. One that claims less opens steps only for that credential, and one that reads as a refusal ends nothing. One odd line can also leave that log unread for the whole range, which the journal says.
+- **KL-43.** A file server chooses the names and remarks of its shares, and nxc prints them raw. A remark with line breaks can put hosts, facts and shares of any address into the run's record, and logins that never happened; output of a remote command that nxc runs can imitate a login line too. Such a forged login can name any account on any host in scope. One that claims administrative access can start the work that follows from it, and so can one that claims to run commands, where its command named a recorded credential. One that claims less opens steps only for that credential, and one that reads as a refusal ends nothing. A forged login meets a condition that waits for the right it claims, within the same limits, and the closed row of that dead end reopens once. One odd line can also leave that log unread for the whole range, which the journal says.
 
 *In the code:* `mcp/results.py::unmarked`, `mcp/results.py::planner_block`, `mcp/results.py::feedback_block`,
 `coordinator/memory.py::render_steers`, `mcp/worker.py::_wrap`, `ingest/web.py::value_text`,
@@ -1252,6 +1255,7 @@ Limits:
 `test_planner_message_on_the_way.py::test_i5_a_targets_text_that_quotes_the_operators_marker_opens_no_block_of_his_in_a_result_or_a_prompt`,
 `test_prop_records.py::test_i5_a_hostile_file_records_the_identifiers_its_format_names_or_nothing`,
 `test_checklists.py::test_i5_a_line_with_no_recorded_credential_opens_no_step_below_an_administrators`,
+`test_dead_end_unless.py::test_i5_a_forged_login_meets_a_condition_by_what_it_claims_and_reopens_its_row_once`,
 `test_app_filters.py::test_i5_no_text_of_a_script_splits_its_hosts_fact_or_forges_another`,
 `test_endpoints.py::test_i5_a_hostile_description_writes_whole_lines_and_no_control_character`,
 `test_endpoints.py::test_i5_a_word_of_a_document_is_taken_of_a_scalar_alone`,

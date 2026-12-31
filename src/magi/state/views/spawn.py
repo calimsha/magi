@@ -820,8 +820,8 @@ SECTIONS: tuple[Section, ...] = (
             ("dead ends the operator lifted (a harness, network or premise failure, not the target) — that route is "
              "open:"), "dead_ends"),
     Section("conditional", STAGE, lambda r: _conditional_rows(r.st, r.si, r.keeps_dead_end),
-            ("dead ends closed unless a condition is met — not settled: each waits until a record meets one of its "
-             "conditions (rules/core.md §9):"), "dead_ends"),
+            ("dead ends closed unless a condition is met — not settled: a right, a port and a scope the harness meets itself, a "
+             "judgement waits for whoever sees a record meet it (rules/core.md §9):"), "dead_ends"),
     Section("met", NAMED, lambda r: _met_rows(r.st, r.si),
             "dead ends a record reopened, a condition of theirs now met — that route is open:", "dead_ends"),
     Section("cleanup", ALWAYS, lambda r: _cleanup_rows(r.st, r.si),

@@ -66,9 +66,9 @@
     "transient": "It did not work when it was tried"
   },
   "wait": {
-    "right": "An access the run can use",
-    "port": "An open port",
-    "scope": "A host in scope",
+    "right": "Reopens by itself with an access",
+    "port": "Reopens by itself once the port is open",
+    "scope": "Reopens by itself once the host is in scope",
     "judgement": "Somebody has to judge",
     "client": "The client has to judge",
     "depth": "A deeper test has to judge",

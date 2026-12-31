@@ -283,7 +283,7 @@ def test_only_a_lead_that_still_owes_an_answer_is_listed_and_not_tested_says_why
                                (asked, "a lead, tried and no flaw shown", "sqli on /login: waf 403")):
             assert [f"{said} — " in x and why in x for x in gaps.splitlines() if f"[{fid}; on {OTHER}" in x] == [True], fid
         s.apply({"kind": "map.upsert_host", "host": OTHER, "facts": ["signing-key=in the backup"]})
-        s.apply({"kind": "deadend.meet", "deadend": "DE-2", "condition": 1, "fact": "signing-key", "on": OTHER})
+        s.apply({"kind": "deadend.meet", "deadend": "DE-2", "condition": 1, "fact": "signing-key", "on": OTHER}, actor="operator")
         assert _leads(c, s) == ([open_, doubted, parked, abroad], 4) and s.verify()
 
 

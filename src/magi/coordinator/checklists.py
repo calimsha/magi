@@ -77,8 +77,7 @@ if TYPE_CHECKING:
 
 class ChecklistState:
     """What the scan keeps between passes: the declarations and their stamp, by row the lines about its internal names
-    and about the scans `roe.scan.never` keeps out, which of these lines this run journaled, and the position up to which its
-    events are acted on."""
+    and about the scans `roe.scan.never` keeps out, and which of these lines this run journaled."""
 
     def __init__(self) -> None:
         self.stamp: tuple | None = None
@@ -86,7 +85,6 @@ class ChecklistState:
         self.inside: dict[str, tuple[str, str]] = {}
         self.never: dict[str, tuple[str, str]] = {}
         self.told: dict[tuple[str, str], tuple[str, str]] = {}
-        self.acted: int | None = None
 
 
 def _stamp(c: Coordinator) -> tuple:
@@ -597,11 +595,11 @@ def wanted(st: dict, mp: Mapping, held_to: Callable[[str], list[CL.InForce]], ro
     return Plan(out, left, reopens)
 
 
-def dirty_rows(st: dict, mp: Mapping, ch: Changes, logins: Iterable[Mapping] | None) -> set[str] | None:
+def dirty_rows(st: dict, mp: Mapping, ch: Changes, log: Callable[[int, Collection[str]], Iterable[Mapping]]) -> set[str] | None:
     """The rows whose steps change set `ch` can have changed, each with its host's row, which reads what its child rows
-    tried. `logins`: the login records of its span, None where they are not known. None for every row."""
-    rows = SKT.dirty_rows(st, mp, ch, _reads)
-    if rows is None or logins is None or any(ch.parts.get(part, ()) is None for part in ("handlers", "findings", "dead_ends", "cred_approvals", "accounts")):
+    tried. `log`: `Read.log` of the head it ends at. None for every row."""
+    rows, places = SKT.dirty_rows(st, mp, ch, _reads), AC.moved(st, mp, ch, log)
+    if rows is None or places is None or any(ch.parts.get(part, ()) is None for part in ("handlers", "dead_ends")):
         return None
     rows |= set(ch.parts.get("handlers") or ())
     code = [f for key in ch.parts.get("findings") or () if (f := RW.find(st["findings"], "id", key))]
@@ -609,11 +607,6 @@ def dirty_rows(st: dict, mp: Mapping, ch: Changes, logins: Iterable[Mapping] | N
     repos = {TR.host_of(x.get("scope_item") or "") for x in code}
     rows |= {x["value"] for x in st.get("scope") or () if x["section"] == "in" and x.get("code") in repos}
     ends = {d["target"] for key in ch.parts.get("dead_ends") or () if (d := RW.find(st["dead_ends"], "id", key))}
-    # where a right may have come or gone: a login, a credential's approval or source, a finding a session's word rests on
-    creds = {key for kind, part in (("account.set", "accounts"), ("cred.set", "cred_approvals")) if kind in ch.kinds
-             for key in ch.parts.get(part) or ()}
-    places = AC.places(st, mp, creds, ch.parts.get("findings") or ()) | {
-        (host, e.get("realm") or "") for e in logins for hosts in e["answers"].values() for host in hosts}
     if ends or places:
         names = RW.Names(st, mp, vhosts=RW.vhosts(st))
         rows.update(ends, *map(names.owners_of, ends | {host for host, _ in places}))
@@ -635,7 +628,7 @@ def scan(c: Coordinator) -> None:
             state.stamp = stamp
         st, mp = lent.st, lent.mp
         tries = CT.tries(st, mp, lent.store.projected(CVES))
-        rows = dirty_rows(st, mp, moved, None if moved.whole or state.acted is None else lent.log(state.acted, ("login.seen",)))
+        rows = dirty_rows(st, mp, moved, lent.log)
         if rows is not None and not (rows := rows | tries.moved):
             return Plan({}, {}, []), lent.at
         return wanted(st, mp, _held_to(c, st), rows, tries), lent.at
@@ -668,8 +661,6 @@ def scan(c: Coordinator) -> None:
             except Refused as e:
                 c.telemetry.log_once(f"  checklist scan: {si}: {e}")
                 ok = False
-        if ok:
-            state.acted = at[1]
         return ok
 
     try:

@@ -160,9 +160,9 @@ class Access:
     def rows(self, hosts: Collection[str] | None = None, cred: Collection[str] | str | None = None,
              realms: Collection[str] | None = None) -> list[dict[str, Any]]:
         """The rows of `access.COLUMNS`, newest answer first, only those of `hosts`, of `cred` (one credential or several) and
-        of `realms` when given. Each is asked by an index."""
+        of `realms` when given. Each is asked by an index, `realms` on `hosts` by the hosts' (`+`)."""
         return self._rows("p_access", AC.COLUMNS, "last_seq DESC, host, service, account, realm, cred, place",
-                          host=hosts, cred=cred, realm=realms)
+                          host=hosts, cred=cred, **{"realm" if hosts is None else "+realm": realms})
 
     def places(self, creds: Collection[str], findings: Collection[str]) -> set[tuple[str, str]]:
         """The (host, realm) of each way of one of `creds`, or that a word gave on one of `findings`."""

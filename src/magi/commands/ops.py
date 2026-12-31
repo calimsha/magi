@@ -663,7 +663,8 @@ def _met(ctx: Ctx, a: MetArgs) -> str:
     return f"{a.deadend} met by {DE.met_by(d)} — it is an open route again" + _met_row(ctx.state, a.deadend, d["target"])
 
 
-register(Command("met", "Open a dead end again because something recorded meets a condition it waited for.", MetArgs, _met,
+register(Command("met", ("Open a dead end again because something recorded meets a condition it waited for. MAGI sees a right, an "
+                         "open port and a host in scope itself."), MetArgs, _met,
                  targets=lambda ctx: Targets({d["id"]: "" if DE.conditional(d) else "it waits for no condition"
                                               for d in ctx.state["dead_ends"]},
                                              "no dead end closed unless a condition is met", arg="deadend"),

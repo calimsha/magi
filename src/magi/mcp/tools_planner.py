@@ -354,11 +354,13 @@ class PlannerTools(Bodies):
               cred: Annotated[str | None, Field(description="or the recorded credential that meets it, by its reference")] = None,
               ) -> str:
         """A record meets a condition of a conditional dead end of any host: name the one record, `finding`, `fact` with
-        the host or component it is `on`, or `cred`, and why it meets the condition. The dead end becomes an open route,
-        its facet takes attempts again and its row, closed with a verdict, reopens for a revisit, which allocation ranks
-        above a cold row; a row the operator set aside or holds, or a repository with surfaces, stays as it is. Refused:
-        a dead end with no condition (give it one with `condition`), one already met, refuted or lifted, a condition
-        number it does not have, a record the ledger does not hold, a credential that is denied or did not log in."""
+        the host or component it is `on`, or `cred`, and why it meets the condition. The harness meets a right, an open
+        port and a host in scope itself: this is for a judgement, or for a wait that says the wrong thing. The dead end
+        becomes an open route, its facet takes attempts again and its row, closed with a verdict, reopens for a revisit,
+        which allocation ranks above a cold row; a row the operator set aside or holds, or a repository with surfaces,
+        stays as it is. Refused: a dead end with no condition (give it one with `condition`), one already met, refuted or
+        lifted, a condition number it does not have, a record the ledger does not hold, a credential that is denied or did
+        not log in."""
         return self._directed("meets", deadend=deadend, condition=condition, finding=finding, fact=fact, on=on,
                               cred=cred, reason=reason)
 
