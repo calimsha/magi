@@ -18,7 +18,8 @@ to delete; `harness.yaml` is read the same way.
 
 A pod is created on the host by **Pod up** on the web, `magi pod up`, or `magi new --up`. Its network, image, VPN and
 desktop are fixed at that moment, except that a gateway takes up another VPN file by itself. To change one of them later,
-remove the pod with `magi pod remove` and create it again; the removal deletes the pod's private workspace.
+remove the pod with `magi pod remove` and create it again; the removal deletes the pod's private workspace. The pod's memory
+limit can be changed on a pod that stands.
 
 `pod.network`, or `--network` on `magi new`, picks the pod's network:
 
@@ -121,6 +122,16 @@ and create it again with `pod.desktop` set.
 **Image.** `MAGI_EXEGOL_IMAGE` in `.env` names the Exegol image of new pods: `free` when unset. Run `./start.sh --build`
 after a change, which also restarts the host agent that creates pods for the web. `pod.image` sets the image of one
 engagement.
+
+**Memory.** Nothing limits what a pod takes of the host's memory unless `pod.memory` is set. It takes a size as Docker writes
+one, such as `16g` or `512m`, which is also the least. All processes of the pod take that much together at most, and none of it
+goes to the host's swap. Past it the kernel ends the process that holds most, in practice the command that grew, and the pod,
+the run and the host go on. The result of such a command shows exit 137, which any killed process gives. The gateway and the
+[second container](operating.md#the-checks-at-a-run-start) are not under the limit.
+
+A change, and a reset that lifts the limit, is taken up at the next **Pod up**, which a running pod takes too and a live run
+goes on through. The web's Pod card and `magi pod status` show the limit in force and the one that waits. A limit below what
+the pod holds at that moment ends processes at once.
 
 **Ports and the wrapper's other options.** These too are read when the pod is created; behind a gateway, `pod.ports` is
 read at each `magi pod up`. A value that would open the host to the pod is refused:

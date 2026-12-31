@@ -78,6 +78,10 @@ _DOMAIN_RE = re.compile(r"^(\*\.)?([a-z0-9-]+\.)+[a-z0-9-]+$", re.IGNORECASE)
 ASN = re.compile(r"AS\d{1,10}", re.IGNORECASE)
 # a repository: a git URL (http(s), ssh or git, or `git@host:org/name`) or a bare `host.tld/org/name`
 REPO_URL = re.compile(r"^(?:(?:https?|ssh|git)://[^\s/]+/\S+|git@[^\s:/]+:\S+)$")
+# a size of memory as Docker takes one: a number, of bytes or of the unit after it
+_MEMORY = re.compile(r"([0-9]{1,15}(?:\.[0-9]{1,15})?) ?(?:([kmgt])(?:i?b)?|b)?", re.IGNORECASE)
+MEMORY_MIN = 512 << 20      # bytes a pod starts in, its desktop included
+NO_LIMIT = 1 << 61          # bytes of a limit no machine reaches: what Docker holds a pod to once its limit was lifted
 REPO_PATH = re.compile(r"^[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/[^/\s]+/\S+$")
 # a source tree already in the pod, audited in place and never cloned
 REPO_POD = re.compile(r"^/workspace/\S+$")
@@ -841,9 +845,20 @@ class Pod(StrictModel):
         description="extra `exegol exec` arguments at creation (allowlisted flags only)")
     # the workers' screen tools drive this display too, so the operator can watch and take over
     desktop: bool = Field(default=False, description="a noVNC desktop in the pod")
+    memory: str | None = Field(
+        default=None, json_schema_extra={"label": "Memory limit", "unset": "no limit"},
+        description="the most memory all processes of the pod take together, as in 16g or 512m: past it the kernel ends the one that "
+                    "holds most, and the pod goes on (applies at the next Pod up, to a pod that runs too)")
     extra_allow: list[str] = Field(
         default_factory=list, json_schema_extra={"label": "Tooling hosts allowed", "group": "scope"},
         description="hosts or CIDRs of tooling the scope check accepts beyond scope.in")
+
+    @field_validator("memory", mode="before")
+    @classmethod
+    def _size(cls, v: Any) -> str | None:
+        if v is not None and memory_bytes(str(v)) is None:
+            raise ValueError(f"{v!r}: expected a size from 512m on, as Docker takes it: a number and its unit, as in 16g or 512m")
+        return None if v is None else str(v).strip()
 
     @field_validator("gateway_unopened")
     @classmethod
@@ -859,6 +874,13 @@ class Pod(StrictModel):
             raise ValueError("gateway needs a network of the pod's own: network host shares the host's, which no gateway stands in "
                              "front of; set network to docker or nat, or gateway to off")
         return self
+
+
+def memory_bytes(size: str) -> int | None:
+    """The bytes `size` names, None where it is no size Docker takes or one no pod starts in."""
+    m = _MEMORY.fullmatch(size.strip())
+    n = int(float(m[1]) * 1024 ** (" kmgt".index((m[2] or " ").lower()))) if m else 0
+    return n if MEMORY_MIN <= n < NO_LIMIT else None
 
 
 def pod_container(slug: str) -> str:

@@ -129,8 +129,8 @@ class AgentPods:
         return agent_down(self.agent)
 
     def up(self, *, no_wait: bool) -> str:
-        st = str(self.status().get("status") or "")
-        if st not in AGENT_UP and not self._beside():
+        pod = self.status()                         # the host alone changes a memory limit
+        if str(pod.get("status") or "") not in AGENT_UP and not pod.get("memory_due") and not self._beside():
             return self._direct("start")            # an existing, stopped container
         return self._agent("up")
 

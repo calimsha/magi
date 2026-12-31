@@ -153,6 +153,13 @@ async function run(slug: 'pod-up' | 'pod-down' | 'pod-remove') {
               <span v-if="wayOutHint" class="block text-xs text-muted-foreground">{{ wayOutHint }}</span>
             </dd>
           </template>
+          <template v-if="f.pod.memory || f.pod.memory_due">
+            <dt class="text-muted-foreground">Memory</dt>
+            <dd class="break-words">
+              {{ f.pod.memory ? `${f.pod.memory} at most` : 'no limit' }}
+              <span v-if="f.pod.memory_due" class="block text-xs text-muted-foreground">From the next Pod up on: {{ f.pod.memory_due }}</span>
+            </dd>
+          </template>
           <template v-if="f.pod.error">
             <dt class="text-muted-foreground">Error</dt>
             <dd class="text-xs break-words text-bad">{{ f.pod.error }}</dd>

@@ -261,7 +261,7 @@ from the checkout, so a pull changes them under a run that still has the older p
 | `./start.sh --build`, `./start.sh`, `./start.sh --down` | refused, and the run is named. With `--force` the run dies with its container |
 | `uv run magi runtime update pi` | refused, also while a session is at work in the runner |
 | `uv run magi runtime conform` | **not** refused. It shares the runner with the run, and its results change which models the run picks: wait. `uv run magi conform start` makes the same test and is refused |
-| `uv run magi pod up` | harmless. For a pod that runs and lacks nothing it answers `the pod is running`, and it never touches another engagement's |
+| `uv run magi pod up` | harmless, but for a `pod.memory` lowered below what the pod holds, which ends processes of it. For a pod that runs and lacks nothing it answers `the pod is running`, and it never touches another engagement's |
 
 ### Before the update
 

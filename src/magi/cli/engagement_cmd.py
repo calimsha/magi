@@ -94,7 +94,8 @@ def _pod_engagement(dir: Path | None, eng_ref: str | None) -> Engagement:
 
 @pod_app.command("status")
 def pod_status(dir: Path | None = DirOpt, eng_ref: str | None = EngOpt) -> None:
-    """Show the engagement's container: network, address, where its traffic leaves, workspace, ports, its side container."""
+    """Show the engagement's container: network, address, where its traffic leaves, memory limit, workspace, ports, its side
+    container."""
     with pod_manager() as pm:
         info = pm.info_for(eng := _pod_engagement(dir, eng_ref), eng_dir(dir, eng_ref, ledger=False))
         if info:

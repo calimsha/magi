@@ -480,14 +480,17 @@ def reads(key: str, role: str, *, document: bool) -> bool:
 # the settings a pod's gateway follows, in the rules it is given (`exec.gateway.rules`)
 GATEWAY = frozenset({"pod.gateway", "pod.gateway_tls", "pod.gateway_unopened", "pod.vpn", "pod.vpn_auth"})
 
-Taken = Literal["pod", "gateway", "run", "waits"]
+# the settings of the pod that `magi pod up` gives a pod that stands
+UP = frozenset({"pod.memory"})
+
+Taken = Literal["pod", "up", "gateway", "run", "waits"]
 
 
 def taken(key: str, applied: bool, *, gateway: bool = False) -> Taken:
-    """What takes up the recorded value of setting `key`: the next pod, the gateway when one follows the settings
-    (`gateway`), or the run, which `applied` it or, for "waits", has yet to."""
+    """What takes up the recorded value of setting `key`: the next pod, the next `magi pod up`, the gateway when one follows
+    the settings (`gateway`), or the run, which `applied` it or, for "waits", has yet to."""
     if key.startswith("pod.") and not live_key(key):
-        return "gateway" if gateway and key in GATEWAY else "pod"
+        return "up" if key in UP else "gateway" if gateway and key in GATEWAY else "pod"
     return "run" if applied else "waits"
 
 

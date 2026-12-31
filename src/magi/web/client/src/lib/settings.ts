@@ -89,6 +89,8 @@ export interface PodStatus {
   shell?: string
   desktop_url?: string | null
   way_out?: string // where its traffic leaves, absent while no container answers
+  memory?: string | null // the most its processes take together, null without a limit
+  memory_due?: string | null // what the next Pod up makes of that
 }
 
 export interface PodJob {
