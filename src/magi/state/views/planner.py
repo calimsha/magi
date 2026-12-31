@@ -15,6 +15,7 @@ from collections import Counter
 from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
+from itertools import accumulate
 from typing import Any, Literal, get_args
 
 from magi.addresses import hostname
@@ -48,10 +49,10 @@ from ..models import PRECONDITIONS_MAX, SEVERITIES, UNRATED
 from ..queries import map_component, map_host
 from ..secret_gate import shown_cred
 from ..surfaces import gui_surface
-from ..text import on_lines, one_line, short_name
+from ..text import fitted, on_lines, one_line, short_name
 from ..tracks import hostkey
 from . import plan as PL
-from .common import bounded, live_grants, some
+from .common import live_grants, some
 from .directory import domain_summary, shares_summary
 from .status import Digest, budget_line, fmt_next
 
@@ -628,8 +629,10 @@ def surfaces(st: dict, si: str | None, landing: Mapping[str, Any] | None) -> str
 # ---------------------------------------------------------------- the reading (a turn's prompt)
 
 READING_ROWS = 12           # the rows one reading holds a part of; the rest are only counted
+READING_MAX = 8_000         # characters of one reading
 FACETS_SHOWN = 20           # the facets a row's block lists of each state, and the lead rows
-WAITING_SHOWN = 20          # the saved stages listed for the rows that have no part of their own
+CONDITIONS_MAX = 4_000      # characters of the dead ends that wait for a condition
+OPEN_MAX = 6_000            # characters of the open facets a fresh session reads
 
 
 def _facet_named(f: Mapping) -> str:
@@ -759,29 +762,34 @@ def reading(st: dict, mp: Mapping, history: GT.History, gained: Mapping[str, Seq
             saved: Mapping[str, W.Saved], planner: bool, now: datetime) -> str:
     """What the rows of `gained` gained since the planner's session last read: each has its events tagged
     `kinds.GAINED`, oldest first. `history` is the gate history at the snapshot's head. The `saved` stages of the rows
-    with no part of their own, those that wait on the same hosts, follow with a line each."""
+    with no part of their own, those that wait on the same hosts, follow with a line each. What passes READING_MAX is cut
+    at a line, and the rows not shown whole are counted."""
     if not gained:
         return ""
     names = shown_hosts(st, mp)
     rows = list(gained)[:READING_ROWS]
-    out = [line for si in rows
-           for line in _row_part(st, mp, history, si, gained[si], names, saved=saved, planner=planner, now=now)]
-    if len(gained) > READING_ROWS:
-        out.append(f"(+{len(gained) - READING_ROWS} more rows: spawn-brief <row> reads each)")
-    out += bounded("Stages that wait on these hosts:",
-                   [f"  {si}: {_saved_line(s, now)}" for si, s in saved.items() if si not in rows], WAITING_SHOWN)
-    return on_lines(out)
+    parts = [_row_part(st, mp, history, si, gained[si], names, saved=saved, planner=planner, now=now) for si in rows]
+    waits = [f"  {si}: {_saved_line(s, now)}" for si, s in saved.items() if si not in rows]
+    lines = [*(line for part in parts for line in part), *(["Stages that wait on these hosts:", *waits] if waits else [])]
+    ends = [*accumulate(map(len, parts)), *range(len(lines) - len(waits) + 1, len(lines) + 1)]     # each row's last line
+    later = len(gained) - len(rows)
+
+    def more(left: int) -> str:
+        shown = len(lines) + later - left
+        return (f"(+{later + sum(end > shown for end in ends)} rows left out whole or in part: "
+                'ledger_view(lens="spawn-brief", target=<row>) reads one)')
+    return "\n".join(fitted(lines, READING_MAX, more, later=later))
 
 
-def conditions(st: dict, most: int = PLANNER_ROWS) -> str:
-    """The dead ends that wait for a condition, the newest `most`, each with its row and its numbered conditions."""
-    waiting = [d for d in reversed(st["dead_ends"]) if DE.conditional(d)]
-    more = [f"  (+{len(waiting) - most} older: spawn-brief <row> lists a row's)"] if len(waiting) > most else []
-    return on_lines([*(f"  {d['target']}: {short_name(d['objective'], d.get('name'))!r}, {DE.waiting_words([d])}"
-                       for d in waiting[:most]), *more])
+def conditions(st: dict) -> str:
+    """The dead ends that wait for a condition, the newest first, each with its row and its numbered conditions."""
+    return "\n".join(fitted(
+        [f"  {d['target']}: {short_name(d['objective'], d.get('name'))!r}, {DE.waiting_words([d])}"
+         for d in reversed(st["dead_ends"]) if DE.conditional(d)], CONDITIONS_MAX,
+        lambda n: f'  (+{n} older: ledger_view(lens="spawn-brief", target=<row>) lists a row\'s)'))
 
 
-def open_facets(st: dict, mp: Mapping, *, planner: bool, most: int = 40) -> str:
+def open_facets(st: dict, mp: Mapping, *, planner: bool) -> str:
     """The open facets that block their row's close (`facets.blocks`), in the rank in force. Those about a product whose
     lookups failed show as the one it is ruled on (`facets.to_rule`), with how many rows hold it open."""
     held, rows = [], {}
@@ -799,4 +807,5 @@ def open_facets(st: dict, mp: Mapping, *, planner: bool, most: int = 40) -> str:
         if told["id"] not in lines:
             lines[told["id"]] = (f"  {rows[told['id']]}: {_facet_named(told)}"
                                  + ("" if at is None else f"; open on {on[key]} rows{_failed_words(st, at)}"))
-    return on_lines([*list(lines.values())[:most], *([f"  (+{len(lines) - most} more)"] if len(lines) > most else [])])
+    return "\n".join(fitted([*lines.values()], OPEN_MAX,
+                            lambda n: f'  (+{n} more: ledger_view(lens="spawn-brief", target=<row>) lists a row\'s)'))

@@ -8,24 +8,27 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from magi.engagement import threads as TH
 from magi.engagement.intake import current_brief
-from magi.engagement.layout import coordinator_status
+from magi.engagement.layout import THREADS_DIR, coordinator_status
 from magi.state import EventStore, Refused
 from magi.state import facets as FC
 from magi.state import findings as F
 from magi.state import gates as GT
 from magi.state import lifecycle as LC
-from magi.state.text import cut, on_lines
+from magi.state.text import cut, fitted
 from magi.state.views import viewed
 
 from . import thread as PT
 
 SNAPSHOT_MAX = 12_000          # characters of the live snapshot a fresh session reads
 SUMMARY_MAX = 16_000           # characters of the thread summary a fresh session is primed with
+SINCE_MAX = 4_000              # characters of what a resumed session reads of the thread since its last turn
 BRIEF_MAX = 4_000
 MENTIONS_MAX = 5               # the @-mentions a message resolves
 MENTION_MAX = 4_000            # characters of one resolved mention
@@ -56,15 +59,23 @@ def _finding_lines(st: dict[str, Any]) -> list[str]:
 
 
 def snapshot(eng_dir: Path, store: EventStore, ceiling: float) -> str:
-    """The engagement as it stands, in a few lines. The ledger's state and the spend are read at one head. `ceiling` is
-    the bound of the run's cost in USD, 0 for none."""
+    """The engagement as it stands, a line each: what the slots, the gates or the operator bound first, then the rows and the
+    findings. The ledger's state and the spend are read at one head. `ceiling` is the bound of the run's cost in USD, 0
+    for none."""
     with store.borrowed() as (st, _mp):
         findings = _finding_lines(st)
         run, console = store.runs.cost_usd(), store.runs.cost_usd(console=True)
     e, co = st["engagement"], coordinator_status(eng_dir)
     handlers = {h["scope_item"]: h for h in st.get("handlers") or []}
     out = [f"engagement {e.get('slug')} work={e.get('work')} owner={e.get('owner')} mode={e.get('mode')}; run: "
-           + (f"live ({co.get('status')})" if co["alive"] else f"not running ({co.get('status') or 'never run'})")]
+           + (f"live ({co.get('status')})" if co["alive"] else f"not running ({co.get('status') or 'never run'})"),
+           f"COST run {money(run)}" + (f" of the {money(ceiling)} ceiling" if ceiling else " (no ceiling)")
+           + f"; console {money(console)}"]
+    live = [f"- {k}: {json.dumps(v, default=str)}" for k, v in (co.get("worker_status") or {}).items()] if co["alive"] else []
+    out += ["LIVE WORKERS (tool calls/budget, refusal streak, seconds since the last magi call, turn age)",
+            *(live or ["- none"])]
+    gates = GT.of(st)
+    out += ["OPEN GATES", *([_gate_line(g) for g in gates] or ["- none"])]
     rows = []
     for r in st.get("coverage") or []:
         h = handlers.get(r["scope_item"]) or {}
@@ -72,15 +83,9 @@ def snapshot(eng_dir: Path, store: EventStore, ceiling: float) -> str:
                     + (f" handler={h.get('status')} on {h.get('binding') or '-'}" if h else "")
                     + (" held" if LC.row_held(st, r) else ""))
     out += ["COVERAGE", *(rows or ["- (no row)"])]
-    gates = GT.of(st)
-    out += ["OPEN GATES", *([_gate_line(g) for g in gates] or ["- none"])]
-    live = [f"- {k}: {json.dumps(v, default=str)}" for k, v in (co.get("worker_status") or {}).items()] if co["alive"] else []
-    out += ["LIVE WORKERS (tool calls/budget, refusal streak, seconds since the last magi call, turn age)",
-            *(live or ["- none"])]
-    out += findings
-    out.append(f"COST run {money(run)}" + (f" of the {money(ceiling)} ceiling" if ceiling else " (no ceiling)")
-               + f"; console {money(console)}")
-    return on_lines(out)[:SNAPSHOT_MAX]
+    return "\n".join(fitted([*out, *findings], SNAPSHOT_MAX, lambda n: (
+        f'(+{n} more lines: ledger_view(lens="planner-brief") reads the rows, ledger_view(lens="planner-chain", '
+        'section="findings") the findings and the leads)')))
 
 
 def mentionables(st: dict[str, Any]) -> list[dict[str, str]]:
@@ -141,15 +146,14 @@ def _kept(r: dict[str, Any]) -> int:
 
 
 def summary(records: list[dict[str, Any]]) -> str:
-    """The thread so far, one line per record, oldest first. Past SUMMARY_MAX the oldest are dropped."""
-    lines: list[str] = []
-    size = 0
-    for r in reversed(records):
-        line = _record_line(r, _kept(r))
-        if (size := size + len(line) + 1) > SUMMARY_MAX:
-            break
-        lines.append(line)
-    return "\n".join(reversed(lines))
+    """The thread so far, one line per record, oldest first. Past SUMMARY_MAX the oldest are counted."""
+    return _newest([_record_line(r, _kept(r)) for r in records], SUMMARY_MAX)
+
+
+def _newest(lines: Sequence[str], most: int) -> str:
+    """The newest of the thread's `lines` that fit `most` characters, oldest first, under the count of those before."""
+    return "\n".join(reversed(fitted(lines[::-1], most, lambda n: (
+        f'(+{n} earlier: read_engagement_file("{THREADS_DIR}/{TH.PLANNER}.jsonl") holds the thread)'))))
 
 
 def since_last(records: list[dict[str, Any]]) -> str:
@@ -165,7 +169,7 @@ def since_last(records: list[dict[str, Any]]) -> str:
         lines += [f"your proposal {p.get('line')}: {p.get('state')}"
                   + (f" ({cut(str(p['result']), 300)})" if p.get("result") else "")
                   for p in records[turn].get("proposals") or []]
-    return "\n".join(lines)
+    return _newest(lines, SINCE_MAX)
 
 
 def brief_part(eng_dir: Path) -> list[Part]:

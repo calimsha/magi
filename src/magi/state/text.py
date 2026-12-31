@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable, Sequence
 from typing import Any
 
 # Each character `str.splitlines` ends a line at, as `repr` spells it. `verbatim` doubles a backslash in the same pass,
@@ -45,6 +45,20 @@ def option_value(word: str) -> str:
 def on_lines(rows: Iterable[str]) -> str:
     """`rows` as the text of a lens, a brief or a digest, each held to its line."""
     return "\n".join(map(one_line, rows))
+
+
+def fitted(rows: Sequence[str], most: int, more: Callable[[int], str], *, later: int = 0) -> list[str]:
+    """The first of `rows` that fit `most` characters as lines, each whole. A last line inside that bound, `more` of how
+    many, counts those left out with the `later` rows the caller did not hand over."""
+    rows, size = [one_line(r) for r in rows], 0
+    if not later and sum(len(r) + 1 for r in rows) - 1 <= most:
+        return rows
+    total = len(rows) + later
+    for n, r in enumerate(rows, 1):
+        size += len(r) + 1
+        if size + len(more(total - n)) > most:
+            return [*rows[:n - 1], more(total - n + 1)]
+    return [*rows, more(later)]
 
 
 def cut(text: str, cap: int) -> str:

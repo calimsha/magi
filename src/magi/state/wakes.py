@@ -59,6 +59,7 @@ SAID: WakeCause = "said"    # the cause of a turn that the operator's messages o
 OPERATOR = "operator"       # the actor of the operator's own records
 DIGEST_MAX = 12_000         # characters
 VALUE_MAX = 300             # characters of one field's value in a line
+SUMMARY_SHOWN = 400         # … of a hand-back's, its summary the longest
 GOAL_ON = "goal open on"    # the field of a hop's line that lists `goals.open_targets`
 TARGETS_SHOWN = 20          # the targets it names, the rest counted
 GAVE = "got in"             # the field of a login's line that lists the hosts of each right it gave
@@ -81,8 +82,8 @@ class _Shown:
     cut: int = VALUE_MAX            # characters of one field's value in its line
 
 
-# What a turn reads. No line holds a hand-back's summary or notes, what a lead saw, a dead end's failure signature,
-# evidence or job output, and a credential is named by its reference.
+# What a turn reads. A hand-back's line holds the start of its summary. No line holds its notes, what a lead saw, a dead
+# end's failure signature, evidence or job output, and a credential is named by its reference.
 SHOWN: Mapping[str, _Shown] = MappingProxyType({
     "coverage.scouted": _Shown("map", "scope_item", ("proposed", "modules", "unmodelled"),
                                cut=LD.MODULES_SHOWN * 80),          # room for the first MODULES_SHOWN modules
@@ -90,8 +91,8 @@ SHOWN: Mapping[str, _Shown] = MappingProxyType({
     "coverage.close": _Shown("closed", "scope_item", ("verdict", "note")),        # only one on an inventory
     "target.memory": _Shown("map", "scope_item", ()),                # only a scout's landing
     "handler.return": _Shown("aside", "scope_item", (
-        "status", "ending", "coverage_verdict", "drafts", "next_objective", "next_stop_condition", "blocked_on",
-        "waiting_for")),
+        "status", "ending", "coverage_verdict", "drafts", "summary", "next_objective", "next_stop_condition", "blocked_on",
+        "waiting_for"), cut=SUMMARY_SHOWN),
     "coverage.review": _Shown("review", "scope_item", ("verdict",)),
     "lead.add": _Shown("lead", "id", ("scope_item", "by", "for_class", "site", "claim")),
     "finding.lead": _Shown("lead", "id", (

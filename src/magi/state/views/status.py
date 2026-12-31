@@ -1,4 +1,5 @@
-"""The ledger at a glance (`brief`), the allocation order (`fmt_next`) and both with the notes (`rehydrate`).
+"""The ledger at a glance (`brief`), the allocation order (`fmt_next`), both with the notes (`rehydrate`), and the lines of
+the planner's lens that every turn of its session reads (`run_now`).
 
 `brief` serves the operator and, with `planner=True`, the planner, whose lens carries no text a worker wrote (I5). It
 names a facet by its id, never by its name, and leaves out the reason of a ruling, a gate's step, a cleanup item's text,
@@ -35,7 +36,7 @@ from ..fold.gates import owed_cleanup
 from ..models import CLEANUP_OWED, RegisterBucket
 from ..queries import NoteLine, map_host
 from ..receipts import age_text
-from ..text import on_lines
+from ..text import fitted, on_lines
 from . import plan as PL
 from .common import (
     counted,
@@ -54,6 +55,9 @@ RUN_HANDLER = "coordinator"
 FACET_LINES = 6              # the facets of a state, the ranked facets and the active orders the brief names
 REASON_MAX = 80              # characters of a facet's reason the operator's brief shows
 STEER_LINES = 4              # steers not yet delivered the brief lists
+GATE_LINES = 5               # pending gates the brief lists
+NEXT_LINES = 5               # rows of the allocation order `run_now` lists
+RUN_NOW_MAX = 1_500          # characters of `run_now`
 
 
 def _eng_line(e: dict) -> str:
@@ -168,8 +172,8 @@ def await_line(x: dict, planner: bool) -> str:
 
 
 def _pending_gate_lines(pend: list[dict], planner: bool) -> list[str]:
-    return [*(await_line(x, planner) for x in pend[:4]),
-            *([f"  ... +{len(pend) - 4} more pending"] if len(pend) > 4 else [])]
+    return [*(await_line(x, planner) for x in pend[:GATE_LINES]),
+            *([f"  ... +{len(pend) - GATE_LINES} more pending"] if len(pend) > GATE_LINES else [])]
 
 
 def _gate_summary(st: dict, planner: bool) -> list[str]:
@@ -315,6 +319,10 @@ def brief(st: dict, *, planner: bool = False, inventory: Digest | None, mp: Mapp
     ])
 
 
+def _next_head(i: int, c: Mapping[str, Any]) -> str:
+    return "%d [%-14s] %-24s" % (i, c["why"], c["scope_item"])
+
+
 def fmt_next(st: dict, mp: Mapping, rights: Sequence[AC.Right], places: Sequence[FC.FacetPlace],
              stage: Callable[[Mapping[str, Any]], str] = SG.words, *, now: datetime | None = None) -> str:
     """The allocation order, each candidate with the stage saved for its next session as `stage` words it, and its age
@@ -325,8 +333,7 @@ def fmt_next(st: dict, mp: Mapping, rights: Sequence[AC.Right], places: Sequence
         cr = ", ".join(f"{x['cred']}({x.get('username') or '-'},{x.get('status')})" for x in c["creds"][:3]) or "-"
         h = map_host(mp, c["scope_item"])
         ports = ",".join(str(p["port"]) for p in (h or {}).get("ports", [])[:8]) or "?"
-        out.append("%d [%-14s] %-24s creds:%s ports:%s deadends:%d" %
-                   (i, c["why"], c["scope_item"], cr, ports, len(c["dead_ends"])))
+        out.append(f"{_next_head(i, c)} creds:{cr} ports:{ports} deadends:{len(c['dead_ends'])}")
         if (e := SG.entry(st, c["scope_item"])) is not None:
             age = f", {age_text(seconds_since(e['ts'], now))} ago" if now is not None else ""
             out.append(f"    next, {SG.WHOSE[e['by']]} (recorded after #{e['after_seq']}{age}): {stage(e)}")
@@ -335,6 +342,24 @@ def fmt_next(st: dict, mp: Mapping, rights: Sequence[AC.Right], places: Sequence
     if skipped:
         out.append("skip: " + "  ".join(map(skipped_words, skipped)))
     return on_lines(out)
+
+
+def run_now(st: dict, mp: Mapping, places: Sequence[FC.FacetPlace], began: Mapping[str, str], *, fresh: bool,
+            now: datetime) -> str:
+    """Where the run stands, in the lines of the planner's lens: the slots, the rows by state, the gates that wait, the first
+    rows of the allocation order and the rows a handler works, each with the age of its stage, which began at `began`.
+    `fresh`: a prompt that lists the gates and the handlers elsewhere takes neither from here."""
+    cands, _ = rank(st, AC.by_name(st, mp, AC.held(st, mp)), places=places)
+    active, cov = set(TR.active(st)), TR.with_rollup(st)
+    return "\n".join(fitted([
+        _control_line(st["control"], st["handlers"]),
+        _coverage_line(cov),
+        *(() if fresh else _gate_summary(st, True)),
+        f"NEXT {len(cands)} rows could start" + (", in this order:" if cands else ""),
+        *(f"  {_next_head(i, c)}".rstrip() for i, c in enumerate(cands[:NEXT_LINES], 1)),
+        *(() if fresh else (f"{_row_line(st, r, active)} stage {age_text(seconds_since(began.get(r['scope_item']), now))}"
+                            for r in cov if r["scope_item"] in active)),
+    ], RUN_NOW_MAX, lambda n: f'(+{n} more lines: ledger_view(lens="planner-brief") reads them)'))
 
 
 def rehydrate(st: dict, mp: Mapping, notes: Sequence[NoteLine] = (), *, inventory: Digest | None,
