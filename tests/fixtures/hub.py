@@ -1,8 +1,8 @@
 """An in-memory stand-in for `magi.mcp.hub.WorkerHub`, and a raw HTTP client for the real one on loopback.
 
 `FakeHub` opens no socket: `serve` reports started at once and returns when `stop` is called. The worker's MCP app is
-built as the real hub builds it. `served(url)` is the context behind a session's MCP URL from its `mount` to its
-`end`, which a scripted model's tool calls reach."""
+built as the real hub builds it, and `end` stops the session's context for good, as there. `served(url)` is the context
+behind a session's MCP URL from its `mount` to its `end`, which a scripted model's tool calls reach."""
 from __future__ import annotations
 
 import asyncio
@@ -49,6 +49,7 @@ class FakeHub:
         _SERVED[self._token] = self.ctx
 
     async def end(self) -> None:
+        self.ctx.stop()
         _SERVED.pop(self._token, None)
 
     async def serve(self) -> None:

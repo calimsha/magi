@@ -682,14 +682,16 @@ async def _locked(rt: Any, eng_dir: Path, store: EventStore, cause: Wake | Said,
 
         async def session(b: str, _reserved: bool) -> tuple[str, str] | Failed[tuple[str, str] | None]:
             came.asked.append(b)
-            ctx = planner_context(store, eng_dir, rt.skills, ex, budget=budget, in_run=live,
-                                  on_directive=lambda name, args: directed(ctx, name, args),
-                                  on_propose=_proposer(held, said, check),
-                                  message_poll=lambda: _arrived(held, said, budget, log))
-            if live:
-                ctx.on_refusal = lambda _text: refused(ctx)
+            calls = came.tool_calls                             # before the binding's sessions
 
             async def one(resume: str | None):
+                # a context serves one session: its hub stops it for good as the session ends
+                ctx = planner_context(store, eng_dir, rt.skills, ex, budget=budget, in_run=live,
+                                      on_directive=lambda name, args: directed(ctx, name, args),
+                                      on_propose=_proposer(held, said, check),
+                                      message_poll=lambda: _arrived(held, said, budget, log))
+                if live:
+                    ctx.on_refusal = lambda _text: refused(ctx)
                 said.attempt()
                 text = prompt(resumed=resume is not None)
                 try:
@@ -702,6 +704,9 @@ async def _locked(rt: Any, eng_dir: Path, store: EventStore, cause: Wake | Said,
                     if b not in came.opened:    # it failed before its backend opened: under the stop, it is stopped
                         halted()
                     raise
+                finally:
+                    came.tool_calls += ctx.tally.calls
+                    came.tool_refusals += sum(ctx.tally.refused.values())
             capacity.reserve(b)
             try:
                 try:
@@ -720,8 +725,6 @@ async def _locked(rt: Any, eng_dir: Path, store: EventStore, cause: Wake | Said,
                 return Failed(Ending.ERROR, None, why=str(e)[:200])
             finally:
                 capacity.release(b)
-                came.tool_calls += ctx.tally.calls
-                came.tool_refusals += sum(ctx.tally.refused.values())
             if (unanswered := non_answer(ROLE, b, r)) is not None:
                 status, why = unanswered
                 came.failed[b] = why[:200]
@@ -729,7 +732,7 @@ async def _locked(rt: Any, eng_dir: Path, store: EventStore, cause: Wake | Said,
                 came.refused_on += [b] if status is Ending.REFUSAL else []
                 return Failed(status, None, why=why[:200])
             # a message is answered by the words that follow it
-            if not (said.words() if said.text else r.text).strip() and (held.said or not ctx.tally.calls):
+            if not (said.words() if said.text else r.text).strip() and (held.said or came.tool_calls == calls):
                 came.failed[b] = "an empty answer"
                 return Failed(Ending.EMPTY_TURN, None)
             came.gauge, came.text = r.usage, said.text or r.text

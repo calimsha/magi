@@ -51,9 +51,10 @@ seeded = PS.seeded  # the shared fixture of fixtures.planner_session, named here
 
 def test_a_session_that_cannot_be_resumed_is_followed_by_a_fresh_one_on_its_binding_that_reads_the_frame(
         seeded):
-    """The fresh session reads the frame and the digest since the position read."""
+    """The fresh session reads the frame and the digest since the position read, and its tools answer."""
     d, st = seeded
-    rt = ScriptedRt()
+    seen: list[str] = []
+    rt = ScriptedRt({"opus": called(("ledger_view", {"lens": "brief"}), seen=seen)})
     _turn(rt, d, st)
     gate = _seq(st, {"kind": "gate.open", "scope_item": SI, "gate_kind": "state-change", "next_step": "write marker"})
     rt.lost.add("sess-1")
@@ -61,6 +62,8 @@ def test_a_session_that_cannot_be_resumed_is_followed_by_a_fresh_one_on_its_bind
     assert rt.calls == [("opus", None), ("opus", "sess-1"), ("opus", None)]
     assert _digest(rt.texts[-1]) == [(gate, "gate")] and "## SNAPSHOT" in rt.texts[-1]
     assert (_turns(st)[-1]["answered"], _turns(st)[-1]["session_id"]) == (True, "sess-2")
+    assert [got.startswith("ENG ") for got in seen] == [True, True]
+    assert (_turns(st)[-1]["tool_calls"], _turns(st)[-1]["tool_refusals"]) == (1, 0)
 
 
 def test_a_turn_that_reads_a_new_access_lists_the_dead_ends_that_wait_for_a_condition_on_every_row(seeded):
