@@ -20,6 +20,8 @@ after: [ext-passive]
 aside: true
 rate: dns_qps
 empty_ok: true
+# under roe.scan.verify_leaks the scan also asks the provider of each secret, which no list can name
+reaches: [api.github.com, github.com]
 steps:
   - run: env -u GITHUB_TOKEN trufflehog github --org {org} {verify} --json --no-update >> {out}/trufflehog.json 2>> {work}/trufflehog.log
     tolerate: true

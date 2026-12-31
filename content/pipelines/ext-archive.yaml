@@ -22,6 +22,7 @@ contacts: third-party
 input: searched
 rate: dns_qps
 table: answers.tsv
+reaches: [web.archive.org, index.commoncrawl.org, urlscan.io]
 steps:
   # a pod that holds no gau fails here, as any pipeline whose tool is missing
   - run: gau --version > /dev/null

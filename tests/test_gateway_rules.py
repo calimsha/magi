@@ -329,9 +329,21 @@ def test_a_host_a_lab_took_in_is_open_until_a_rule_rules_on_it(tmp_path):
     assert "10.9.0.7" not in r["whole"] and "10.9.0.7" in r["deny"]
 
 
+@pytest.mark.security
+def test_s6_the_third_parties_of_the_harnesss_scans_are_open_on_the_web_alone_and_none_an_exclusion_covers(tmp_path):
+    """S6: on every kind of work, whatever its scope, as the shipped pipelines name them."""
+    asked = {h for p in G.PL.load_pipelines().values() for h in p.reaches}
+    assert {"web.archive.org", "login.microsoftonline.com", "crt.sh"} <= asked
+    for n, entry in enumerate((("domain", "*.example.com"), ("url", "https://shop.example.com/"), ("host", "10.0.0.5"))):
+        (home := tmp_path / str(n)).mkdir()
+        r = kept_rules(gated(home, entry, out=[("host", "login.microsoftonline.com"), ("domain", "*.archive.org")], pod={"gateway": "enforce"}))
+        assert {h for h in asked if not _open(r, h)} == {"login.microsoftonline.com", "web.archive.org"}
+        assert {r["names"][h] for h in asked if _open(r, h)} == {"web"}
+
+
 def test_the_hosts_a_pipeline_reaches_are_web(tmp_path, monkeypatch):
     content = own_content(monkeypatch, tmp_path / "content", "pipelines")
-    file = content / "pipelines" / "ext-passive.yaml"
+    file = content / "pipelines" / "ext-web.yaml"
     file.write_text(file.read_text() + "\nreaches: [crt.example.net, '*.archive.example.net', www.example.com]\n")
     G.PL.reread()
     names = kept_rules(gated(tmp_path, ("domain", "example.com")))["names"]
@@ -408,7 +420,7 @@ def test_a_change_of_the_settings_files_reaches_the_rules(tmp_path, monkeypatch,
         assert "pypi.org" not in _file(d)["names"]
         assert edited(content / "owners/client.yaml", "egress_profile: client", "egress_profile: lab")["names"]["pypi.org"] == "web"
         assert "new.example.net" in edited(harness_yaml, '"*.oast.fun"', '"*.oast.fun", new.example.net')["names"]
-        assert "crt.example.net" in edited(content / "pipelines/ext-passive.yaml", "stage:", "reaches: [crt.example.net]\nstage:")["names"]
+        assert "crt.example.net" in edited(content / "pipelines/ext-web.yaml", "stage:", "reaches: [crt.example.net]\nstage:")["names"]
         amend_engagement(d, pod={"gateway": "record", "gateway_tls": "all"})
         assert edited(d / "engagement.yaml", "gateway_tls", "gateway_tls")["bump"] is True
     finally:

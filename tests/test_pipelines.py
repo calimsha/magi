@@ -73,6 +73,7 @@ from magi.exec.pipelines import (
     run_input,
     steps_for,
 )
+from magi.exec.programs import PROGRAMS
 from magi.exec.scope import ScopeCheck
 from magi.ingest import artifacts as AK
 from magi.ingest import ingest
@@ -193,6 +194,20 @@ def test_a_shipped_pipeline_says_whom_its_tools_contact():
         asks, hosts = bool(p.fetcher or re.search(outside, steps)), bool(re.search(target, re.sub(outside, "", steps)))
         assert p.asks_outside is asks, name
         assert asks or (p.contacts == "target") is hosts, name
+
+
+def test_a_shipped_pipeline_names_the_third_parties_it_asks_and_its_tools_ask_no_maker():
+    """A gateway that enforces cuts a run off a host `reaches` leaves out. Whom a tool asks by itself is not read here, but that a
+    scan of third parties in the pod names some; a tool with no settings of ours that asks for a newer version is told not to."""
+    host = re.compile(r"(?<![\w.*@-])[a-z0-9](?:[a-z0-9-]*\.)+(?:com|org|net|io)(?![\w.-])")
+    told = {path.split("/")[1] for path, text in browsers.home_files("Odd/1.0").items() if "disable-update-check" in text}
+    asks_maker = re.compile(rf"\b(?:{'|'.join({*DRF.TOOLS, 'alterx'} - told)}) -.*")
+    for name, p in load_pipelines().items():
+        steps = "\n".join(s.run for s in p.steps)
+        texts = (steps, *(path.read_text() for program, path in PROGRAMS.items() if program in p.uses))
+        assert {h for t in texts for h in host.findall(t)} <= {*p.reaches}, name
+        assert p.reaches or not (p.asks_outside and p.steps), name
+        assert all(" -duc" in line for line in asks_maker.findall(steps)), name
 
 
 def test_a_pipeline_follows_only_another_pipeline_of_its_directory(tmp_path):
