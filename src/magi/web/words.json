@@ -603,7 +603,8 @@
   },
   "gateway": {
     "record": "Record: what the scope would refuse goes through and is noted",
-    "enforce": "Enforce: nothing leaves the pod but what the scope opens"
+    "enforce": "Enforce: nothing leaves the pod but what the scope opens",
+    "off": "Off: none, on purpose; the network adds nothing to the check of a command's text"
   },
   "way-out": {
     "not filtered": "Each command's arguments are checked against the scope; the network adds nothing.",

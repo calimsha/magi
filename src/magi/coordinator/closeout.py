@@ -32,7 +32,7 @@ from magi.engagement.deliverables import (
     rewrite,
 )
 from magi.engagement.layout import ATTACHMENTS_DIR, DEBRIEF_FILE, RestStatus
-from magi.engagement.models import PROVIDED_EVIDENCE_DIR
+from magi.engagement.models import PROVIDED_EVIDENCE_DIR, has_gateway
 from magi.engagement.profile import Audience
 from magi.exec import gateway_report as GR
 from magi.exec.service import POD_FAILURES
@@ -1052,7 +1052,7 @@ def debrief_parked(c: Coordinator) -> None:
 def journal_gateway(c: Coordinator, since: int) -> None:
     """The journal's one line on what the pod's gateway listed since the run's start `since`. The record itself stays in
     the gateway's files."""
-    if c.eng.pod.gateway is None:
+    if not has_gateway(c.eng.pod.gateway):
         return
     listed, refused = GR.counted(c.eng_dir, since)
     c.journal("run", f"the gateway listed {listed} contacts it would refuse ({refused} refused): "

@@ -73,6 +73,7 @@ from magi.exec.pipelines import (
     run_input,
     steps_for,
 )
+from magi.exec.programs import PROGRAMS
 from magi.exec.scope import ScopeCheck
 from magi.ingest import artifacts as AK
 from magi.ingest import ingest
@@ -193,6 +194,20 @@ def test_a_shipped_pipeline_says_whom_its_tools_contact():
         asks, hosts = bool(p.fetcher or re.search(outside, steps)), bool(re.search(target, re.sub(outside, "", steps)))
         assert p.asks_outside is asks, name
         assert asks or (p.contacts == "target") is hosts, name
+
+
+def test_a_shipped_pipeline_names_the_third_parties_it_asks_and_its_tools_ask_no_maker():
+    """A gateway that enforces cuts a run off a host `reaches` leaves out. Whom a tool asks by itself is not read here, but that a
+    scan of third parties in the pod names some; a tool with no settings of ours that asks for a newer version is told not to."""
+    host = re.compile(r"(?<![\w.*@-])[a-z0-9](?:[a-z0-9-]*\.)+(?:com|org|net|io)(?![\w.-])")
+    told = {path.split("/")[1] for path, text in browsers.home_files("Odd/1.0").items() if "disable-update-check" in text}
+    asks_maker = re.compile(rf"\b(?:{'|'.join({*DRF.TOOLS, 'alterx'} - told)}) -.*")
+    for name, p in load_pipelines().items():
+        steps = "\n".join(s.run for s in p.steps)
+        texts = (steps, *(path.read_text() for program, path in PROGRAMS.items() if program in p.uses))
+        assert {h for t in texts for h in host.findall(t)} <= {*p.reaches}, name
+        assert p.reaches or not (p.asks_outside and p.steps), name
+        assert all(" -duc" in line for line in asks_maker.findall(steps)), name
 
 
 def test_a_pipeline_follows_only_another_pipeline_of_its_directory(tmp_path):
@@ -1075,7 +1090,7 @@ def test_a_plan_runs_at_the_scan_policys_rate_and_tags_and_lands_in_a_run_direct
     ports = render(tmp_path / "p", "ext-ports", "*.acme.test")
     assert "-rate 300" in ports.steps[0] and f"-exclude-file {ports.work}/exclude.txt" in ports.steps[0]
     dns = render(tmp_path / "d", "ext-passive", "*.acme.test")
-    assert f"-r {RESOLVERS} -rl 40" in dns.steps[2]
+    assert f"-r {RESOLVERS} -rl 40" in dns.steps[3]
     smb = render(tmp_path / "s", "int-smb", "10.0.0.0/24")
     assert "-t 30" in smb.steps[1] and "-t 30" in smb.steps[2]                                       # a tenth of 300 packets a second
 
@@ -2243,7 +2258,7 @@ def test_the_rate_limit_of_the_rules_of_engagement_caps_the_contacting_rates_and
     assert Policy(ScanPolicy(http_rps=0.5)).rate("http_rps") == 1
 
 
-THIRD_PARTIES = {"ext-archive": {"web.archive.org", "urlscan.io", "index.commoncrawl.org"}, "ext-tenant": {"login.microsoftonline.com"}}
+THIRD_PARTIES = {"ext-passive": ("crt.sh",), "ext-archive": {"web.archive.org", "urlscan.io", "index.commoncrawl.org"}, "ext-tenant": {"login.microsoftonline.com"}}
 DOMAIN = ("ext-passive", "ext-archive", "ext-tenant", "ext-archive-check", "ext-brute", "ext-ports", "ext-web", "ext-tls", "ext-detect", "int-ssh", "int-detect",
           "ext-mail", "ext-mail-probe")
 NETWORK = ("int-sweep", "int-ports", "int-smb", "int-ssh", "int-detect", "ext-ports", "ext-web", "ext-tls", "ext-detect")
@@ -2253,7 +2268,7 @@ NETWORK = ("int-sweep", "int-ports", "int-smb", "int-ssh", "int-detect", "ext-po
 @pytest.mark.parametrize("pipeline, seed", [*((n, "*.acme.test") for n in DOMAIN), *((n, "10.0.0.0/24") for n in NETWORK)])
 def test_a_rendered_command_names_no_destination_but_the_resolvers_and_the_seed(tmp_path, pipeline, seed):
     """A tool reads its targets from the files the harness writes: what the command line itself names is a resolver,
-    the seed (`-d`, `-wd`) or a third party its file names, a web archive or Microsoft's sign-in service."""
+    the seed (`-d`, `-wd`) or a third party its file names, as a web archive or Microsoft's sign-in service."""
     policy = Policy(ScanPolicy(brute_force="permutations"), tags=("exposure",))
     run = render(tmp_path, pipeline, seed, policy)
     ips, names = scope().destinations(run.command)

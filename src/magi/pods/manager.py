@@ -17,7 +17,7 @@ import docker
 from magi.config import defaults as D
 from magi.config import exegol as host_exegol
 from magi.engagement.loader import load_work
-from magi.engagement.models import Engagement, pod_container
+from magi.engagement.models import Engagement, has_gateway, pod_container
 from magi.exec.dockerapi import DOCKER_FAILURES, EnvClient, by_name
 from magi.exec.gateway import behind
 from magi.exec.side import stands
@@ -125,7 +125,7 @@ class PodManager:
         for c in p.caps:
             cmd += ["--cap", c]
         # behind a gateway the VPN and the ports are the gateway's, and the pod keeps what a tunnel of its own needs
-        if p.gateway is None:
+        if not has_gateway(p.gateway):
             for port in p.ports:
                 cmd += ["-p", port]
             cmd += vpn
@@ -179,7 +179,7 @@ class PodManager:
         """The engagement's pod, created when it is not there and started when it is stopped. With `pod.gateway` its
         gateway stands first, and the setup from My-Resources waits until the pod is behind it and settled."""
         name = self.container_for(eng)
-        gateway = Gateway(self.client, eng.slug, eng_dir) if eng.pod.gateway else None
+        gateway = Gateway(self.client, eng.slug, eng_dir) if has_gateway(eng.pod.gateway) else None
         said: list[str] = []
         try:
             c = by_name(self.client, name)
@@ -195,7 +195,12 @@ class PodManager:
             cmd = self.wrapper_command(eng, eng_dir, shared)  # it may refuse, so it comes before anything is made
             Side(self.client, eng.slug).remove()              # one that is left holds the tree of an earlier pod
             if gateway is not None:
-                said.append(gateway.stand(eng.pod))
+                try:
+                    said.append(gateway.stand(eng.pod))
+                except PodError as e:
+                    raise PodError(f"no pod was made, since its gateway does not stand: {e}. Mend that (`docker logs {gateway.name}` "
+                                   "tells more once its container was made) and run `magi pod up` again, or go without one: "
+                                   "`magi set pod.gateway off`") from None
             elif eng.pod.vpn:
                 self.normalize_ovpn(vpn_path(eng.pod.vpn, eng_dir))
             try:
@@ -270,7 +275,7 @@ class PodManager:
             c = by_name(self.client, name)
         except NotFound:
             raise PodError(f"no container {name} — `magi pod up` creates it") from None
-        if eng.pod.gateway or behind(c.attrs, eng.slug):
+        if has_gateway(eng.pod.gateway) or behind(c.attrs, eng.slug):
             if c.status != "running" or not settled(c.attrs, eng_dir):
                 self.create(eng, eng_dir, wait_ready=False)
         elif c.status != "running":

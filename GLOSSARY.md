@@ -798,10 +798,10 @@ The container beside an engagement's pod where a target's code runs: `magi-side-
 What was taken from a target and a program is made to open or run, under `/workspace/taken`. A command that names a path there runs apart, in the side container.
 
 **Gateway**:
-The container an engagement's pod sends its traffic through when `pod.gateway` is set. It follows the rules file and holds no ledger. Under `record` it lists what the rules do not open, under `enforce` it refuses it. With a VPN it refuses in both what goes to a private address by no tunnel.
+The container an engagement's pod sends its traffic through when `pod.gateway` is `record` or `enforce`. It follows the rules file and holds no ledger. Under `record` it lists what the rules do not open, under `enforce` it refuses it. With a VPN it refuses in both what goes to a private address by no tunnel. A client's or a program's new engagement on a remote target starts with `enforce`.
 
 **Rules file**:
-What the scope admits, written out for the gateway: `gateway/in/rules.json`. It speaks for the pod, so it holds what any session may reach. magi-core keeps it in step with the ledger and the settings.
+What the scope admits, written out for the gateway: `gateway/in/rules.json`. It speaks for the pod, so it holds what any session may reach, and the third parties the harness's own scans ask. magi-core keeps it in step with the ledger and the settings.
 
 **Web history**:
 What the pod asked of the web, as the gateway recorded it: a line for each request it read and each session it passed on closed.

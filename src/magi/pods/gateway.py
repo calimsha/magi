@@ -17,7 +17,7 @@ from docker.errors import NotFound
 import docker
 from magi.config.paths import repo_root
 from magi.engagement.layout import GATEWAY_DIR
-from magi.engagement.models import Engagement, Pod, pod_container
+from magi.engagement.models import Engagement, Pod, has_gateway, pod_container
 from magi.exec.dockerapi import NamedContainer, bridge, by_name
 from magi.exec.gateway import DOWN, behind, faults
 from magi.fileio import PRIVATE_DIR, poll_until, write_atomic
@@ -66,7 +66,7 @@ def way_out(eng: Engagement, attrs: Mapping[str, Any], d: Path) -> str:
     """Where the traffic of the pod of inspect `attrs` leaves, in the operator's words. `d`: the engagement's
     directory."""
     if not behind(attrs, eng.slug):
-        if eng.pod.gateway:
+        if has_gateway(eng.pod.gateway):
             return STRAY
         return ON_HOST if (attrs.get("HostConfig") or {}).get("NetworkMode") == "host" else OPEN
     if not settled(attrs, d):

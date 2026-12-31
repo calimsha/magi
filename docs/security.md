@@ -40,7 +40,7 @@ The operator is trusted, and whoever holds the web's token is the operator, with
 
 **Five limits matter most on a client's systems:**
 
-- MAGI puts no filter on a pod's network unless the engagement sets `pod.gateway`, and `record` refuses nothing but a private address that the engagement's VPN does not lead to. The scope check reads what a command names, and is no firewall (KL-1, KL-7).
+- A gateway that enforces filters a pod's network, and only an engagement created on a client's or a program's remote target is written with one. Any other has no filter unless `pod.gateway` is set, one on the host's network can have none (KL-10), and `record` refuses nothing but a private address that the engagement's VPN does not lead to. The scope check reads what a command names, and is no firewall (KL-1, KL-7).
 - An exclusion by name does not cover the machine's address. Exclude both (KL-12).
 - The rate limit counts command lines, not requests, and what already runs goes on when the window closes, until it is cut or ends (KL-18, KL-3).
 - What a session sees goes to its model's provider, secrets included, and stays in the transcripts (KL-32, KL-33).
@@ -64,10 +64,10 @@ A pipeline is a fixed series of tools that the harness runs as one job. A sessio
 
 Limits:
 
-- **KL-7.** MAGI puts no filter on a pod's network unless the engagement sets `pod.gateway`. With `record` the gateway lists what a program reaches outside the rules and lets it through; only `enforce` refuses it (S6). A kind of work that contacts nothing, such as OSINT, has no destination check at all; its stricter gates (G2) stand in for one.
+- **KL-7.** MAGI puts no filter on a pod's network unless `pod.gateway` sets one. A new engagement is written with `enforce` where its owner is a client or a program and its kind of work contacts a remote target, unless its pod is on the host's network. Any other starts without a gateway. One whose file does not name the setting has none either, and on a client's or a program's remote target each run start says so. With `record` the gateway lists what a program reaches outside the rules and lets it through; only `enforce` refuses it (S6). A kind of work that contacts nothing, such as OSINT, has no destination check at all; its stricter gates (G2) stand in for one.
 - **KL-8.** A name in scope is contacted wherever its DNS points when the tool runs, be it an address the scope does not declare or, in a lab, a neighbour's. Whoever answers for that name, or rewrites the pod's `/etc/hosts`, decides where a command that passed goes. Its address is compared only with the exclusions and the held targets.
 - **KL-9.** `localhost` and a single loopback, unspecified, multicast, broadcast or reserved address pass undeclared. A multicast or broadcast address reaches every host of the pod's link, those outside the scope among them. An address kept for examples in documentation passes too, so a network that uses such a range is reached until an entry, a rule or a record names its hosts.
-- **KL-10.** A `pod.network: host` pod shares the host's network. The host's addresses pass as the pod's own unless they are excluded, and magi-web's port on the loopback is within the pod's reach, where only its sign-in holds (B1). The host's abstract unix sockets are shared too, an X server's among them, whatever `--no-gui` says (KL-55). No gateway can stand before such a pod.
+- **KL-10.** A `pod.network: host` pod shares the host's network. The host's addresses pass as the pod's own unless they are excluded, and magi-web's port on the loopback is within the pod's reach, where only its sign-in holds (B1). The host's abstract unix sockets are shared too, an X server's among them, whatever `--no-gui` says (KL-55). No gateway can stand before such a pod, a client's or a program's included; the creation of theirs says so.
 - **KL-57.** Behind a CDN or a shared proxy in scope, a request whose `Host` header holds a real foreign name reaches another customer's site; only a gateway that enforces, which checks the name at a shared address, holds it (S6). In the same way a raw request to a proxy (`CONNECT host:443` through `nc`) names a host that the proxy contacts, and the check takes the name for a mention.
 
 *In the code:* `mcp/worker.py::WorkerContext.check_scope`, `mcp/worker.py::WorkerContext._enforce`,
@@ -403,9 +403,9 @@ Limits:
 
 ### S6. A pod behind its gateway reaches only what the rules open
 
-**With `pod.gateway: enforce`, a pod sends nothing to an address its engagement's rules do not open, reaches a shared address by the web alone and under an admitted name, and is refused a forbidden path on the web ports of its host whoever sends it. The rules open what the scope check admits for at least one session of the engagement, and nothing an exclusion covers. Where the engagement sets a VPN, the pod reaches a private address by a tunnel or not at all, under `record` too.**
+**With `pod.gateway: enforce`, a pod sends nothing to an address its engagement's rules do not open, reaches a shared address by the web alone and under an admitted name, and is refused a forbidden path on the web ports of its host whoever sends it. The rules open what the scope check admits for at least one session of the engagement, on the web's ports the third parties that the harness's own scans ask, and nothing an exclusion covers. Where the engagement sets a VPN, the pod reaches a private address by a tunnel or not at all, under `record` too.**
 
-The gateway is a container of its own and the pod's only way out. The rules are computed from the ledger by the scope check, so what is open there is what some session may reach, by address, and by name at the addresses the name is answered with. They are the pod's and not a session's: the text check alone keeps a session from a target the scope order holds back from it, and from the advisory hosts of a cve session (S1). Under the unknown-host policy `allow` everything is open but the exclusions and what stands on an address whose names are read. The gateway judges each new connection in a fixed order: with a VPN the way to a private address first, then an exclusion, then the web ports of an address whose names have to be read, then what is open whole. An address of a CDN or of a web application firewall serves other parties too, so it is never open whole for a name in scope that stands on it.
+The gateway is a container of its own and the pod's only way out. The rules are computed from the ledger by the scope check, so what is open there is what some session may reach, by address, and by name at the addresses the name is answered with. They are the pod's and not a session's: the text check alone keeps a session from a target the scope order holds back from it, and from the advisory hosts of a cve session (S1). The third parties of the harness's scans are those the pipelines' files name. They are open on every engagement, whichever scans it runs, so a program whose destination the text check does not see reaches them too (KL-1). Under the unknown-host policy `allow` everything is open but the exclusions and what stands on an address whose names are read. The gateway judges each new connection in a fixed order: with a VPN the way to a private address first, then an exclusion, then the web ports of an address whose names have to be read, then what is open whole. An address of a CDN or of a web application firewall serves other parties too, so it is never open whole for a name in scope that stands on it.
 
 **The rules have to be fresh.** magi-core writes them anew at every change and every 20 seconds. On a file older than a minute, or on none, the gateway lets no new connection out. At each start of the gateway's container the pod's packets pass unfiltered for 50 to 60 milliseconds, until the first rules are loaded, and leave with the pod's own inner address, to which no answer finds its way back. A run does not start while the gateway is closed or follows another mode than the engagement sets, unless the operator says so.
 
@@ -427,10 +427,12 @@ Limits:
 
 *In the code:* `exec/gateway.py::rules`, `exec/gateway.py::behind`, `exec/gateway.py::during`,
 `exec/scope.py::ScopeCheck.opened`, `exec/service.py::ExecService.require_behind`,
-`coordinator/preflight.py::_gateway`, `engagement/profile.py::paths_problem`, `pods/gateway.py::Gateway.stand`,
+`coordinator/preflight.py::_gateway`, `coordinator/preflight.py::_ungated`, `engagement/profile.py::gateway_unfit`,
+`engagement/profile.py::paths_problem`, `pods/gateway.py::Gateway.stand`,
 `docker/gateway/keeper.py`.
 
 *Tests:* `test_gateway_rules.py::test_the_rules_open_exactly_what_the_scope_check_admits_for_some_session`,
+`test_gateway_rules.py::test_s6_the_third_parties_of_the_harnesss_scans_are_open_on_the_web_alone_and_none_an_exclusion_covers`,
 `test_gateway_keeper.py::test_a_new_connection_meets_the_steps_in_their_order`,
 `test_gateway_keeper.py::test_a_read_address_that_is_not_open_gives_the_web_alone`,
 `test_gateway_keeper.py::test_enforce_asks_first_whether_the_rules_are_fresh`,
@@ -447,6 +449,9 @@ Limits:
 `test_gateway_enforce.py`,
 `test_gateway_marks.py::test_s6_a_run_whose_gateway_died_or_fell_silent_settles_nothing_and_says_so`,
 `test_gateway_rules.py::test_s6_a_forbidden_path_starts_no_run_without_a_gateway_that_refuses`,
+`test_gateway_rules.py::test_s6_an_engagement_is_created_behind_an_enforcing_gateway_where_its_owner_asks_and_one_can_stand`,
+`test_gateway_run.py::test_s6_a_run_start_says_once_that_no_gateway_stands_where_the_owner_asks_for_one_and_the_file_is_silent`,
+`test_brief_intake.py::test_a_path_the_brief_forbids_stands_beside_the_gateway_a_new_engagement_is_written_with`,
 `test_gateway_dns.py::test_s6_an_address_the_clients_server_alone_gave_is_in_the_sets_before_the_pod_has_it`,
 `test_gateway_dns.py::test_s6_an_address_the_kernel_did_not_take_is_not_answered_and_ends_the_gateway`.
 
