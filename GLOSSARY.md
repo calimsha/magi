@@ -433,11 +433,11 @@ Two things. What the ledger gained on a target, such as a port, a fact, a creden
 A record that something cannot be reached on a target (`DE-3`), which tells later sessions not to try it again. A *transient* one failed for a reason that may pass, a *structural* one cannot work. A structural one, and on a code audit any, is a *claim* until another session confirms it. The operator may *lift* one the harness or the network caused, and a finding that disproves one *refutes* it.
 
 **Condition**:
-What would undo a dead end, recorded with it or added later by the planner: a sentence and its *wait*. When a finding, a lead, a fact or a credential meets the condition, the dead end is *met*: the way is open again.
+What would undo a dead end, recorded with it or added later by the planner: a sentence and its *wait*. When the ledger shows what the condition waits for, or somebody names the finding, the lead, the fact or the credential that meets it, the dead end is *met*: the way is open again.
 _Avoid_: precondition (what a finding needs)
 
 **Wait**:
-What kind of thing a condition waits for: a *right* the run can use, an open *port* of the target, a host the *scope* does not hold, or a *judgement*, which may be the client's to give.
+What kind of thing a condition waits for: a *right* the run can use, an open *port* of the target, a host the *scope* does not hold, or a *judgement*, which may be the client's to give. The coordinator sees the first three by itself, and a judgement is somebody's to make.
 _Avoid_: account wait, decision wait (what a row waits for)
 
 **Dormant facet**:

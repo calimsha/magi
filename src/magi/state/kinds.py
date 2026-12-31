@@ -145,7 +145,7 @@ TABLE: tuple[Kind, ...] = (
     _k("draft.version", FACT, _C),
     _k("deliverable.review", FACT, _C),
     _k("surface.notes", FACT, _C),
-    _k("deadend.meet", FACT, _O, _P, _W),
+    _k("deadend.meet", FACT, _C, _O, _P, _W),     # the coordinator's: a right, a port or a scope a condition waits for
     _k("deadend.condition", FACT, _P),
     _k("deadend.lift", FACT, _O),
     _k("picture.set", FACT, _P),

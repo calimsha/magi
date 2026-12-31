@@ -1284,8 +1284,8 @@ CONSOLIDATION_OBJECTIVE = (
     "and state the control that would stop each hop. For each precondition, establish who can create it. Draft each "
     "chain worth reporting as a finding of its own whose draft cites the links it rests on. Re-test each claimed dead "
     "end listed below and confirm it (record_deadend with `confirms`) or refute it (the finding that disproves it, "
-    "naming it in `refutes`). For each dead end your brief lists as closed unless a condition, look among the "
-    "findings, the leads, the map facts and the credentials for a record that meets one, and record it with record_met.")
+    "naming it in `refutes`). For each dead end your brief lists as closed unless a judgement, look among the "
+    "findings, the leads, the map facts and the credentials for a record that meets it, and record it with record_met.")
 CONSOLIDATION_STOP = "every listed finding composed into a chain or set aside, every listed claim confirmed or refuted"
 CONSOLIDATION_REFS = ("authz-mechanism-mapping", "dynamic-verification")
 

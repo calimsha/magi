@@ -299,13 +299,13 @@ RECORDS: tuple[Record, ...] = (
         "`unless`; from a scout that works a picked host, more than one lead in `facets`, a lead of another host, "
         "`generalizes` or `confirms`. Where no lead names what it ends, `facets` is left out, and with `unless` `facet` names "
         "it in a few words.")),
-    Record("record_met", (M.DeadendMeet,), omit=frozenset({"reason"}), doc=(
-        "Record that a record meets a condition of a dead end your brief lists as closed unless it (rules/core.md "
-        "§9): `deadend`, the number of the `condition`, and the one record that meets it, `finding` (a finding's or a "
-        "lead's id), `fact` with the map host or component it is `on`, or `cred` (a recorded credential's reference). The "
-        "facet keeps the counts it had; a held row, or one set aside with no verdict, waits for the operator's reopen. "
-        "Refused, nothing recorded: a dead end of another host, one that is not closed unless a condition, or a "
-        "credential that is not recorded, is denied or did not log in.")),
+    Record("record_met", (M.DeadendMeet,), omit=frozenset({"reason", "wait", "host", "login"}), doc=(
+        "Record that a record meets a condition of a dead end your brief lists as closed unless it (rules/core.md §9: "
+        "which ones the harness meets itself): `deadend`, the number of the `condition`, and the one record that meets it, "
+        "`finding` (a finding's or a lead's id), `fact` with the map host or component it is `on`, or `cred` (a recorded "
+        "credential's reference). The facet keeps the counts it had; a held row, or one set aside with no verdict, waits "
+        "for the operator's reopen. Refused, nothing recorded: a dead end of another host, one that is not closed unless a "
+        "condition, or a credential that is not recorded, is denied or did not log in.")),
     Record("record_chainlink", (M.ChainLink,), omit=frozenset({"gains"}), doc=(
         "Record an attack-chain hop: from one asset to another via a technique, with the credential reference it "
         "used. `from` and `to` each a host, a credential reference or else a short privilege or capability state of a "

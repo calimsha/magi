@@ -1035,7 +1035,8 @@ class Wait(BaseModel):
     kind: WaitKind = Field(description=(
         "`right`: an access the run can use, an account, a key or a token that gets in (one that is only disclosed is a "
         "`judgement`); `port`: a port of the target that is open, never a listener of the pod; `scope`: a host the scope does "
-        "not hold; `judgement`: anything else, for somebody to judge"))
+        "not hold; `judgement`: anything else, for somebody to judge. The harness meets the first three itself, once a record of "
+        "any row shows one"))
     host: _FindingHost | None = Field(default=None, description=(
         "of a `right`, a `port` and a `scope`: one host, by its name or its address, never a range"))
     realm: _LoginRealm | None = Field(default=None, description=(
@@ -1139,6 +1140,12 @@ class DeadendMeet(_Ev):
     cred: str | None = Field(default=None, min_length=1, description=(
         "the recorded credential that meets it (an account, a token, a key), by its reference"))
     reason: str | None = Field(default=None, min_length=3, max_length=SAID_MAX)      # stays on the event: no row keeps it
+    # the pass's alone, which reads what the condition waits for (`state/waits.py`): its kind, the host as the ledger names it
+    # where that shows, and for a right the position of the record that gave it, unless a database keeps none
+    wait: WaitKind | None = None
+    host: str | None = Field(default=None, min_length=1)
+    login: int | None = Field(default=None, ge=1)
+
 
 class DeadendCondition(_Ev):
     """Adds one condition to a dead end, whose facet is then dormant until a record meets one. The first condition names
@@ -2947,7 +2954,7 @@ def parse_recorded(row: dict) -> Any:
 
 # The version this MAGI writes on each event: a new kind, field or value and a changed shape bump it, and an event above
 # it is refused on read
-EVENT_VERSION = 170
+EVENT_VERSION = 171
 # The oldest version this MAGI reads: a ledger with an event below it is refused at open, so no model or fold keeps a
 # shape that only an older one recorded (ADR-0006)
 EVENT_FLOOR = 156

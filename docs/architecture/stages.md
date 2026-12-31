@@ -269,11 +269,13 @@ A dead end can depend on a condition, given in `unless`: this is closed unless w
 
 A condition that the run meets already is refused when it is recorded, with what the run holds. The names the ledger gives a host or a realm are read as one, and a right counts on a session's word and in doubt as well. Where the ledger holds no entry for a condition, it reads as a judgement of nobody's, and no document puts it to the client.
 
-While the condition is not met, the facet the dead end names is *dormant*. When a worker on that host, the planner or the operator records that the condition is met, the route is open again, and a host's row that was closed before reopens for it, once, unless the operator had set it aside. The record names what met the condition: a finding, a lead, a map fact, or a credential by its reference. A credential that is denied, or a provided one that did not log in, meets none.
+While the condition is not met, the facet the dead end names is *dormant*. The coordinator meets a right, a port and a scope by itself. The pass after the record that shows one asks the conditions this record can concern, and writes the meeting with the host and, for a right, the login that shows it. The record need not be a login or a port: a name that the map or the directory ties only now, a credential approved again or an exclusion taken back can show it too. A judgement is met by a worker on that host, the planner or the operator, who name what meets it: a finding, a lead, a map fact, or a credential by its reference. A credential that is denied, or a provided one that did not log in, meets none. They may meet the other kinds in the same way, because an entry can say the wrong thing.
+
+Once a condition is met the route is open again, and a host's row that was closed before reopens for it, once, unless the operator had set it aside. The dead end stays met when what met it goes again: a session that finds the port closed or the account locked out records a new one.
 
 A finding that proves the route after all refutes the dead end. Later briefs name it as refuted, so that the route reads as open.
 
-*In the code:* `state/dead_ends.py` (`is_claim`, `conditional`, `conditions`, `holding`), `state/waits.py` (`met`, `refusal`), `state/fold/dead_ends.py`, `state/fold/handlers.py` (`_lapse_claims`), `state/reactions.py`, `state/views/spawn.py`, [ADR-0076](../adr/0076-a-condition-of-a-dead-end-says-what-it-waits-for.md).
+*In the code:* `state/dead_ends.py` (`is_claim`, `conditional`, `conditions`, `holding`), `state/waits.py` (`met`, `due`, `refusal`), `coordinator/loop.py` (`MEETINGS`), `state/fold/dead_ends.py`, `state/fold/handlers.py` (`_lapse_claims`), `state/reactions.py`, `state/views/spawn.py`, [ADR-0076](../adr/0076-a-condition-of-a-dead-end-says-what-it-waits-for.md).
 
 ## The notes file
 

@@ -28,8 +28,13 @@ both keep the steps of a checklist open.
 again. One that says nothing is nobody's, and only a judgement marked as the client's is put to him. A condition for which the
 ledger holds no entry is such a judgement of nobody's.
 
-**A record meets a condition of any kind the same way.** A session on the host, the planner or the operator names it. An entry
-can be wrong, and a route that somebody sees to be open must not stay closed over it.
+**The coordinator meets what an entry can be read for.** Each pass asks the conditions that something moved since the pass before
+can have met, and records what shows it: the host as the ledger names it there and, for a right, the record of the login. The
+closed row of that dead end reopens in the same pass, once. A name tied later, a credential approved again and an exclusion
+taken back meet a condition as a new login does. The account stays out of the meeting, since the login's record names it.
+
+**A record named by hand meets a condition of any kind.** A session on the host, the planner or the operator names it. A
+judgement is met no other way. An entry can be wrong, and a route that somebody sees to be open must not stay closed over it.
 
 ## Considered options
 
@@ -45,3 +50,10 @@ can be wrong, and a route that somebody sees to be open must not stay closed ove
 - The check made where the ledger admits the record: a right rests on approvals and the scope on the operator's rules, and the
   admission of knowledge reads neither. The two writers ask before they write.
 - Conditions with no entry read as the client's: an engagement would ask him whether a key was disclosed.
+- Every condition left to whoever notices the record that meets it: an account that one host gives away is seen by sessions that do
+  not know which other host waits for it, and that host's row stays closed.
+- A right, a port and a scope met by the coordinator alone: an entry that names the wrong host would keep its route closed for good.
+- Every condition asked at every pass: each would read the logins of the run anew. What moved says which conditions it can
+  concern, by the reading that the scan of the checklists starts from.
+- A dead end closed again once what met it goes: a session has to look before the ledger can say that the route is shut, and what
+  it finds is a dead end of its own.

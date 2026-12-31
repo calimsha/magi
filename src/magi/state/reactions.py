@@ -43,9 +43,13 @@ class Refusal(NamedTuple):
 
 
 def due(st: dict[str, Any], mp: Mapping, cves: Cves) -> list[dict[str, Any]]:
-    """The reopens and the returns of login turns that are due in snapshot `st` and its map, one event each."""
-    return [*_reopens(st), *({"kind": "coverage.revisit", "scope_item": si, "key": cve, "reason": "cve"}
-                             for si, cve in CT.reopens(st, mp, cves)), *_turns(st)]
+    """The reopens and the returns of login turns that are due in snapshot `st` and its map, one event each. The first reopen of a
+    row is the only one, since the row is open then."""
+    again: dict[str, dict[str, Any]] = {}
+    for ev in (*_reopens(st), *({"kind": "coverage.revisit", "scope_item": si, "key": cve, "reason": "cve"}
+                                for si, cve in CT.reopens(st, mp, cves))):
+        again.setdefault(ev["scope_item"], ev)
+    return [*again.values(), *_turns(st)]
 
 
 # the last coverage section read, the lent list itself, and its closed rows

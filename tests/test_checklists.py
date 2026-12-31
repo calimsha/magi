@@ -776,7 +776,7 @@ def test_a_conditional_dead_end_asks_for_the_ways_to_it_on_its_row_until_a_recor
     scan(c)
     assert _states(s, ROW) == dict.fromkeys(("host/untested-regions DE-1", "host/condition-ways DE-1"), FC.OPEN)
     s.apply({"kind": "map.upsert_host", "host": ROW, "facts": ["signing-key=in the backup"]})
-    s.apply({"kind": "deadend.meet", "deadend": "DE-1", "condition": 1, "fact": "signing-key", "on": ROW})
+    s.apply({"kind": "deadend.meet", "deadend": "DE-1", "condition": 1, "fact": "signing-key", "on": ROW}, actor="operator")
     scan(c)
     assert set(_states(s, ROW).values()) == {FC.WITHDRAWN} and s.verify()
 

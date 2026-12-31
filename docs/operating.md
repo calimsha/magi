@@ -611,7 +611,11 @@ engagements to choose from.
 A session that gives up on a route may say what would reopen it, such as a signing key it could not get. Such a dead end
 is listed as closed *unless* that comes. Beside each condition stands what it waits for: an access the run can use, an
 open port, a host in scope, or somebody's judgement. The report asks the client only what the session marked as his to
-judge. The session or the planner that sees the condition met records it. So can you:
+judge.
+
+An access, a port and a host in scope MAGI sees by itself. The route opens again right after the record that shows it, such
+as a login that worked on another host, and the dead end's page names that record. A judgement is recorded by the session
+or the planner that sees it met. You can record any condition as met yourself:
 
 ```bash
 magi met DE-4 1 --finding F-012                              # condition 1 of DE-4 is met by this finding

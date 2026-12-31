@@ -43,7 +43,7 @@ from magi.state import wakes as W
 
 LINE = {"kind": "journal", "category": "run", "text": "a line"}
 STEPS = {"placement": T.PLACEMENT, "ranking": ST.RANKING, "skill scan": SKT.SCAN, "checklist scan": CHK.SCAN,
-         "stalls": LP.STALLS, "quiet wake": LP.QUIET, "reactions": LP.REACTIONS,
+         "stalls": LP.STALLS, "quiet wake": LP.QUIET, "meetings": LP.MEETINGS, "reactions": LP.REACTIONS,
          "lead rows": SD.LEAD_ROWS, "closed aside": SD.CLOSED_ASIDE,
          "accounts given": AC.GIVEN, "accounts asked": AC.ASKED}
 
@@ -267,15 +267,18 @@ def test_what_a_held_row_gained_is_opened_on_it_at_the_pass_after_its_answer(tmp
 def _reads(c, monkeypatch) -> tuple[set[str], list[str]]:
     """The declared steps `c` asks to run and those that read, by name, from now on."""
     names, asked, read = {step: name for name, step in STEPS.items()}, set[str](), list[str]()
-    real = c.steps.run
+    real, still = c.steps.run, c.steps.still
+
+    def asks(*steps):
+        asked.update(names[step] for step in steps)
+        return still(*steps)
 
     def run(step, reads, act=lambda _value: True):
-        asked.add(names[step])
-
         def seen(lent, moved):
             read.append(names[step])
             return reads(lent, moved)
         return real(step, seen, act)
+    monkeypatch.setattr(c.steps, "still", asks)
     monkeypatch.setattr(c.steps, "run", run)
     return asked, read
 

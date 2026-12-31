@@ -168,7 +168,8 @@ def test_on_five_hundred_rows_each_part_of_a_fresh_and_of_a_resumed_prompt_keeps
 
 
 def test_a_turn_that_reads_a_new_access_lists_the_dead_ends_that_wait_for_a_condition_on_every_row(seeded):
-    """Not one that is open again, and in no turn that reads no access."""
+    """Those that wait for a judgement whole, those the pass meets by itself counted, with the three oldest. Not one that is open
+    again, and in no turn that reads no access."""
     d, st = seeded
     st.apply({"kind": "map.upsert_host", "host": OTHER, "ports": ["443/tcp:https"]})
     waits = {"facet": "read the export", "severity": "high"}
@@ -176,6 +177,10 @@ def test_a_turn_that_reads_a_new_access_lists_the_dead_ends_that_wait_for_a_cond
                      awaits=[{"kind": "right", "host": OTHER, "right": "administers"}], **waits))
     st.apply(deadend(SI, objective="forge the token", unless=["the signing key"], **waits))
     st.apply({"kind": "deadend.lift", "id": "DE-2", "lifted_by": "the key is in the pod"}, actor="operator")
+    st.apply(deadend(SI, objective="read the backups", unless=["the backup key", "a console"],
+                     awaits=[{"kind": "judgement", "of": "client"}, {"kind": "port", "host": OTHER, "port": 8443}], **waits))
+    for port in (9001, 9002, 9003):
+        st.apply(deadend(SI, objective=f"reach {port}", unless=["it opens"], awaits=[{"kind": "port", "host": OTHER, "port": port}], **waits))
     rt = ScriptedRt()
     _turn(rt, d, st)
     st.apply({"kind": "cred.set", "cred": "ref:deploy", "type": "token", "found_on": OTHER})
@@ -184,7 +189,8 @@ def test_a_turn_that_reads_a_new_access_lists_the_dead_ends_that_wait_for_a_cond
     _turn(rt, d, st)
     before, after = (text.partition("DEAD ENDS THAT WAIT FOR A CONDITION")[2].partition("\n## ")[0] for text in rt.texts)
     assert before == "" and "DE-2" not in after
-    assert on_a_line(after, SI, "nightly export", "DE-1", f"(1) a role that lists the buckets [right: any account administers {OTHER}]")
+    assert on_a_line(after, SI, "the backups", "DE-3", f"(1) the backup key [judgement: the client's]; (2) a console [port: 8443/tcp open on {OTHER}]")
+    assert on_a_line(after, "4 that the harness meets itself", f"DE-1 on {SI} (right: any account administers {OTHER})", "DE-5") and "DE-6" not in after
 
 
 def test_a_condition_the_planner_adds_says_what_it_waits_for_and_none_waits_for_what_the_run_holds(seeded):

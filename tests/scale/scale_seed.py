@@ -15,7 +15,7 @@ from magi.state import EventStore
 # what scale 1 holds; a scale multiplies each count. Findings carry 0..MAX_INSTANCES instances (a finding's instances are
 # recorded as `finding.add` of the same root cause on the same host).
 UNIT = {"hosts": 1500, "inventory": 750, "rows": 200, "findings": 100, "gates": 200, "creds": 200, "journal": 500,
-        "closed": 40, "dead_ends": 20}
+        "closed": 40, "dead_ends": 20, "waits": 40}
 MAX_INSTANCES = 30
 SLUG = "box1"
 ENGAGEMENT = "labs/box1"
@@ -29,6 +29,14 @@ def host(i: int) -> str:
 
 def counts(scale: int) -> dict[str, int]:
     return {k: v * scale for k, v in UNIT.items()}
+
+
+def waits(k: int, i: int) -> dict:
+    """What the k-th waiting condition, of a dead end of the i-th host, waits for: by turns a right on it, a port of it, a host
+    in scope and a right of a realm; every other host by its name. Nothing of the seed meets one."""
+    on = host(i) if k // 4 % 2 else f"h{i}.corp.example.com"
+    return ({"kind": "right", "host": on, "right": "administers"}, {"kind": "port", "host": on, "port": 8443},
+            {"kind": "scope", "host": f"172.16.{k // 250}.{k % 250 + 1}"}, {"kind": "right", "realm": f"d{k}.test"})[k % 4]
 
 
 def build(root: Path, scale: int) -> Path:
@@ -75,7 +83,8 @@ def build(root: Path, scale: int) -> Path:
                 s.apply({"kind": "gate.close", "scope_item": si, "next_step": f"step {i}"})
         # the closed rows: odd (their gate is settled) rows of the upper half that no path of the gate takes (`scale_paths`
         # works the first rows, `hosts[101]` and the last ten)
-        closed = [H[i] for i in range(rows // 2 + 3, rows - 10) if i % 2][:n["closed"]]
+        shut = [i for i in range(rows // 2 + 3, rows - 10) if i % 2][:n["closed"]]
+        closed = [H[i] for i in shut]
         # every other credential logs in on a closed row, recorded before the row closes, so nothing reopens it; so is
         # each met dead end (a conditional one of a closed row, its condition met by a map fact before the close)
         batches([{"kind": "cred.set", "cred": f"evidence/creds/u{i}.password", "type": "password", "username": f"user{i}",
@@ -87,6 +96,11 @@ def build(root: Path, scale: int) -> Path:
                      "facet": f"f{k}", "severity": "medium"})
             s.apply({"kind": "deadend.meet", "deadend": f"DE-{k + 1}", "condition": 1, "fact": "role",
                      "on": closed[k]}, actor="planner")
+        for k in range(n["waits"]):
+            i = shut[k % len(shut)]
+            s.apply({"kind": "deadend.add", "objective": f"wait {k}", "failure_signature": "refused", "target": H[i],
+                     "deadend_kind": "structural", "unless": ["the way is open"], "awaits": [waits(k, i)], "facet": f"w{k}",
+                     "severity": "medium"})
         batches([{"kind": "coverage.close", "scope_item": h, "state": "covered", "verdict": "clean", "note": "x"}
                  for h in closed])
         batches([{"kind": "journal", "category": "run", "scope_item": H[i % rows], "text": f"journal line {i}"}

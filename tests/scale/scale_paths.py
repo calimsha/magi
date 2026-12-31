@@ -618,19 +618,57 @@ def ranking_after_logins(env):
     return _rights(env, lambda AC, st, mp: rank(st, AC.by_name(st, mp, AC.held(st, mp))))
 
 
-def checklist_scan_after_a_login(env):
-    """The checklist scan after a host's own account logged in where every host was sprayed: it reads that host's rights."""
-    from fixtures.checklists import Coord, scan
+def _sprayed(env, *answers: str):
+    """A coordinator's sliver on the ledger whose every host `SS.LOGINS` accounts of its own were tried on, `answers` by
+    turns."""
+    from fixtures.checklists import Coord
     from fixtures.content import CONTENT
     s, hosts = env.store, env.hosts
     s.apply_many([{"kind": "login.seen", "job": f"spray{k}", "part": at, "service": "ssh", "answers": {
-        ("admin", "opened", "runs", "refused")[k % 4]: {h: [f"user{k}"] for h in hosts[at:at + 1000]}}}
+        answers[k % len(answers)]: {h: [f"user{k}"] for h in hosts[at:at + 1000]}}}
         for k in range(SS.LOGINS) for at in range(0, len(hosts), 1000)])
-    c = Coord(s, CONTENT, work="pentest")
+    return Coord(s, CONTENT, work="pentest")
+
+
+def checklist_scan_after_a_login(env):
+    """The checklist scan after a host's own account logged in where every host was sprayed: it reads that host's rights."""
+    from fixtures.checklists import scan
+    s, hosts, c = env.store, env.hosts, _sprayed(env, "admin", "opened", "runs", "refused")
     for _ in range(3):
         scan(c)
     return Path_(lambda _i: scan(c), before=lambda i: s.apply(
         {"kind": "login.seen", "job": f"one{i}", "service": "ssh", "answers": {"admin": {hosts[3 + i]: [f"late{i}"]}}}))
+
+
+def _meetings(env, before: Callable[[str, int], dict] | None = None) -> Path_:
+    """The step of the pass that meets the waiting conditions (`loop.MEETINGS`), where every host was sprayed and nothing
+    meets one: after the record `before(host of a waiting right, i)`, else over the whole ledger."""
+    from magi.coordinator.loop import MEETINGS
+    from magi.state import dead_ends as DE
+    from magi.state import waits as WT
+    c = _sprayed(env, "opened", "refused")
+    on = next(w["host"] for d in env.store.state["dead_ends"] for *_, w in DE.conditions(d) if w["kind"] == "right" and "host" in w)
+
+    def step(_i):
+        c.steps.begin()
+        assert c.steps.run(MEETINGS, lambda lent, moved: WT.due(lent.st, lent.mp, moved, lent.log)) == []
+    step(0)
+    return Path_(step, (lambda _i: c.steps.whole()) if before is None else lambda i: env.store.apply(before(on, i), actor="coordinator"))
+
+
+def waits_after_a_login(env):
+    """One account logged in on a host that conditions name: its rights are read, and no other condition is asked."""
+    return _meetings(env, lambda on, i: {"kind": "login.seen", "job": f"one{i}", "service": "ssh", "answers": {"opened": {on: [f"late{i}"]}}})
+
+
+def waits_after_a_map_write(env):
+    """One host that no condition names was mapped."""
+    return _meetings(env, lambda _on, i: {"kind": "map.upsert_host", "host": env.hosts[5 + i], "ports": [f"{9200 + i}/tcp:http"]})
+
+
+def waits_whole(env):
+    """Every condition, as every `loop.RECONCILE_S` and at the first pass of a process."""
+    return _meetings(env)
 
 
 def planner_lens_after_logins(env):
