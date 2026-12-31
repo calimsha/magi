@@ -221,7 +221,7 @@ def test_c7_a_check_for_default_logins_counts_for_every_account_of_a_host_and_st
     assert "job j1" in start()
     [told] = [text for path, text in pod.files.items() if path.endswith("/services.tsv")]
     assert told.rstrip("\n").split("\t") == [JENKINS, "10.0.0.30:8080,10.0.0.30=2", "10.0.0.30\\admin", "admin", "admin@10.0.0.30",
-                                             "elsewhere\\svc", "svc@elsewhere"]
+                                             "elsewhere\\svc", "svc", "svc@elsewhere"]
     assert [(e["realm"], e["accounts"]) for e in ctx.store.log.events(kinds=("login.try",))] == [("10.0.0.30", {AC.ANY: 2})]
     # a worker's next login there as anybody is the third
     assert LG.places(ctx.store, terms(), ["10.0.0.30", "10.0.0.31"])["10.0.0.30"].room == 1

@@ -24,8 +24,15 @@ pytestmark = pytest.mark.security
 
 POLICY = "lockout-threshold 5, lockout-window 30 minutes"
 CORP = "meridian.lab"
+ONE = f"mysql -h {FAR} -u root -pa -e 'select 1'\n"
+ASKS = f"""python3 - <<'P'
+import requests
+requests.post("http://{FAR}/login", data={{"username": "root", "password": "a"}})
+P
+"""
 LISTS = {"pw.txt": "a\nb\na\n", "users.txt": "j.doe\nroot\n", "combo.txt": "root:a\nroot:b\nj.doe:a\n", "few/users.txt": "root\n",
-         "body.json": '{"username": "root", "password": "x"}'}
+         "body.json": '{"username": "root", "password": "x"}', "one.sh": ONE, "asks.sh": ASKS,
+         "lays.sh": f"cat > laid.sh <<'I'\n{ONE}I\nfor i in 1 2; do bash laid.sh; done\n"}
 
 
 class Rig(CredRig):
@@ -190,6 +197,22 @@ for p in ["a", "b", "c", "d"]:
     time.sleep(1)
 EOF"""
 BATCH = '[{"user": "root", "password": "a"}, {"user": "j.doe", "password": "a"}, {"user": "root", "password": "b"}]'
+WAYS = f"""python3 - <<'EOF'
+import ftplib, requests, subprocess
+from requests.auth import HTTPBasicAuth
+s = requests.Session()
+s.auth = ("a1", "x")
+s.get("{LOGIN}", auth=HTTPBasicAuth("a2", "x"))
+s.get("{LOGIN}", headers={{"Authorization": "Basic YTM6eA=="}})
+form = {{"username": "a4"}}
+form["password"] = "x"
+s.get("http://a5:x@{FAR}/")
+subprocess.run(["mysql", "-h", "{FAR}", "-u", "a6", "-px"])
+def signs_in(who, word):
+    ftplib.FTP("{FAR}").login(who, word)
+for who, word in [("a7", "x"), ("a8", "y")]:
+    signs_in(who, word)
+EOF"""
 
 
 @pytest.mark.parametrize(("on", "line", "logins"), [
@@ -200,11 +223,13 @@ BATCH = '[{"user": "root", "password": "a"}, {"user": "j.doe", "password": "a"},
     (FAR, f"hydra -l root -P pw.txt {FAR} http-post-form '/login:username=^USER^&password=^PASS^:F=no'", {(FAR, "root"): 3}),
     (SI, f"nxc ldap {SI} -u j.doe -d MERIDIAN -p pw.txt", {(CORP, "j.doe"): 3}),
     (SI, f"nxc smb {SI} -u users.txt -d MERIDIAN -p x", {(CORP, "j.doe"): 1, (CORP, "root"): 1}),       # a spray is one of each
-    (SI, f"USERS='j.doe root'; nxc smb {SI} -u $USERS -d MERIDIAN -p x", {(CORP, "j.doe"): 1, (CORP, "root"): 1}),
     (SI, f"cd few && nxc smb {SI} -u users.txt -d MERIDIAN -p x", {(CORP, "root"): 1}),
     (SI, f"nxc smb {SI} -u j.doe -d MERIDIAN -H aad3b435b51404eeaad3b435b51404ee:31d6cfe0d16ae931b73c59d7e0c089c0", {(CORP, "j.doe"): 1}),
     # one at each host, and one of FAR's own account, as nothing says that it is in the domain
     (SI, f"nxc smb {SI} {FAR} -u 'MERIDIAN\\j.doe' -p x", {(CORP, "j.doe"): 2, (FAR, "j.doe"): 1}),
+    # a realm that the ledger does not know may be any of the host's, and is none where the accounts are the host's own
+    (SI, f"nxc smb {SI} -u j.doe -d ACME -p x", {("acme", "j.doe"): 1, (SI, "j.doe"): 1, (CORP, "j.doe"): 1}),
+    (FAR, f"nxc smb {FAR} -u j.doe -d MERIDIAN -p x --local-auth", {(FAR, "j.doe"): 1}),
     # in the realm that the account's own name gives, and of the row's own account, as nothing says that it is another
     (FAR, "for p in a b c; do echo $p | kinit j.doe@MERIDIAN.LAB; done", {(CORP, "j.doe"): 3, (FAR, "j.doe"): 3}),
     (FAR, f"ffuf -w pw.txt -X POST -d 'username=root&password=FUZZ' -u {LOGIN}", {(FAR, "root"): 3}),
@@ -212,9 +237,20 @@ BATCH = '[{"user": "root", "password": "a"}, {"user": "j.doe", "password": "a"},
     (FAR, f"for p in a b c d e; do curl -s {LOGIN} -d \"username=root&password=$p\"; done", {(FAR, "root"): 5}),
     (FAR, f"for i in $(seq 1 9); do mysql -h {FAR} -u root -p\"guess$i\" -e 'select 1'; done", {(FAR, "root"): 9}),
     (FAR, PROGRAM, {(FAR, "root"): 4}),
+    (FAR, WAYS, {(FAR, f"a{n}"): 1 for n in range(1, 9)}),
+    (FAR, f"node -e \"for (const p of ['a', 'b']) {{ await fetch('{LOGIN}', {{body: JSON.stringify({{user: 'root', password: p}})}}) }}\"", {(FAR, "root"): 2}),
+    # a script by the line that runs it, what a script holds or writes and runs by the script's own too, each once
+    (FAR, "chmod +x one.sh && ./one.sh", {(FAR, "root"): 1}),
+    (FAR, "for i in 1 2 3; do bash asks.sh; done", {(FAR, "root"): 3}),
+    (FAR, f"cat > new.sh <<'E'\n{ASKS}E\nbash new.sh", {(FAR, "root"): 1}),
+    (FAR, "bash lays.sh", {(FAR, "root"): 2}),
     (FAR, f"node -e \"fetch('{LOGIN}', {{method: 'POST', body: JSON.stringify({{user: 'root', password: 'x'}})}})\"", {(FAR, "root"): 1}),
     (FAR, f"python3 -c \"import psycopg2; psycopg2.connect('host={FAR} user=postgres password=x')\"", {(FAR, "postgres"): 1}),
     (FAR, f"curl -s {LOGIN} --json @body.json", {(FAR, "root"): 1}),
+    (FAR, f"echo '{LISTS['body.json']}' > new.json; curl -s {LOGIN} --json @new.json", {(FAR, "root"): 1}),
+    (FAR, f"curl -s {LOGIN} --data-urlencode username=root --data-urlencode password=x", {(FAR, "root"): 1}),
+    (FAR, f"wpscan --url http://{FAR}/ -U j.doe,root -P pw.txt --password-attack wp-login", {(FAR, "root"): 3, (FAR, "j.doe"): 3}),
+    (FAR, f"wpscan --url http://{FAR}/ --usernames users.txt --passwords pw.txt", {(FAR, "root"): 3, (FAR, "j.doe"): 3}),
     (FAR, f"curl -s {LOGIN} -H 'Content-Type: application/json' -d '{BATCH}'", {(FAR, "root"): 2, (FAR, "j.doe"): 1}),
     (FAR, f"curl -s {LOGIN} -d 'username=root&password=x&password_confirm=x'", {(FAR, "root"): 1}),
     (FAR, f"curl -s {LOGIN} -d 'password=x'", {(FAR, AC.UNNAMED): 1}),
@@ -231,11 +267,16 @@ def test_c7_each_login_that_a_line_sends_is_counted_for_the_account_it_is_tried_
 
 @pytest.mark.parametrize("line", [
     f"hydra -l root -P gone.txt ssh://{FAR}", f"hydra -l root -x 4:4:a ssh://{FAR}", f"hydra -L big.txt -p x ssh://{FAR}",
+    f"hydra -L few -p x ssh://{FAR}", f"echo c >> pw.txt; hydra -l root -P pw.txt ssh://{FAR}", f"wpscan --url http://{FAR}/ -P pw.txt",
+    f"U='root j.doe'; mysql -h {FAR} -u $U -px",
+    f"curl -s {LOGIN} -H \"Authorization: Basic $(echo -n root:x | base64)\"",
+    f"python3 -c \"import requests; who = 'root'; requests.post('{LOGIN}', data=f'username={{who}}&password=x')\"",
     f"while read p; do curl -s {LOGIN} -d \"username=root&password=$p\"; sleep 1; done < pw.txt",
     f"sqlmap -u {LOGIN} --data 'username=root&password=x' --batch", f"sqlmap -u {LOGIN}?id=1 --auth-type Basic --auth-cred root:x --batch"])
 def test_c7_logins_that_nothing_counts_wait_and_pass_with_the_word_the_operator_gives(rigged, line):
-    """C7: a list the pod does not hold or that is too long to read, guesses a tool makes up, a loop that does not state its
-    rounds. An approval counts them as all that the window allows, so that the next login after it waits for the window's end."""
+    """C7: a list the pod does not hold as a file, that is too long to read or that the line writes itself, guesses a tool makes
+    up, an account that the shell or the program puts together, a loop that does not state its rounds. An approval counts them as
+    all that the window allows, so that the next login after it waits for the window's end."""
     rig = rigged(logins={"tries": 50, "minutes": 15})
     (rig.pod.ws / "big.txt").write_text("someone\n" * 40_000)
     asked, *bursts = rig.approves(line, FAR)
@@ -287,14 +328,24 @@ def test_c7_an_approval_covers_the_accounts_and_the_realm_it_names_until_the_win
     assert rig.goes(attack)
 
 
+def filtered(rig: Rig, said: str, line: str) -> tuple[str, str]:
+    """`line` with its list as refusal `said` tells to filter it, and what that list then holds."""
+    [(how, listed, rest)] = re.findall(r"`(grep -viE '[^']+' (\S+) > (\S+))`", said)
+    assert not rig.goes(f"{how}; {line.replace(listed, rest)}")               # in one line nothing tells what it leaves
+    rig.pod.sh(how)
+    return line.replace(listed, rest), (rig.pod.ws / rest).read_text()
+
+
 def test_c7_a_spray_asks_for_the_accounts_past_the_limit_and_says_how_to_go_on_without_them(rigged):
     rig = rigged(logins={"tries": 1, "minutes": 15})
     assert rig.goes(f"nxc smb {SI} -u root -d MERIDIAN -p x")
     said = rig.calls[SI]("exec", command=f"nxc smb {SI} -u users.txt -d MERIDIAN -p x")
     assert said.startswith("REFUSED: ") and f"root of {CORP}" in said and "j.doe" not in said
-    [without] = re.findall(r"grep -\S+ '?\S+?'? users\.txt > rest\.txt", said)
-    assert rig.goes(without) and (rig.pod.ws / "rest.txt").read_text() == "j.doe\n"
-    assert rig.goes(f"nxc smb {SI} -u rest.txt -d MERIDIAN -p x") and rig.counted()[CORP, "j.doe"] == 1
+    line, rest = filtered(rig, said, f"nxc smb {SI} -u users.txt -d MERIDIAN -p x")
+    assert rest == "j.doe\n" and rig.goes(line) and rig.counted()[CORP, "j.doe"] == 1
+    (rig.pod.ws / "of.txt").write_text("j.arnaud:Rain-1\nMERIDIAN\\root:Rain-2\n")
+    said = rig.calls[SI]("exec", command=(line := f"kerbrute bruteforce --dc {SI} -d MERIDIAN of.txt"))
+    assert "Rain" not in said and filtered(rig, said, line)[1] == "j.arnaud:Rain-1\n"
 
 
 def test_c7_a_credential_the_record_shows_opened_is_no_try_until_one_with_it_is_refused(rigged):
@@ -318,6 +369,16 @@ def test_c7_a_credential_the_record_shows_opened_is_no_try_until_one_with_it_is_
     assert not rig.goes(good, FAR)
     rig.at(16)
     assert rig.goes(good, FAR) and not rig.goes(good, FAR)
+    # an outcome that names no account is of the credential's own, and proves nothing of any where that names none
+    (rig.pod.ws / "loot/some.txt").write_text("Autumn-2026-Rain\n")
+    rig.record(call, "loot/some.txt", "password", on=FAR)
+    some = line.format('"$(cat loot/some.txt)"')
+    assert not rig.goes(some, FAR)
+    rig.decides("approve", "loot/some.txt")
+    assert not call("record_outcome", outcomes=[{"cred": "loot/some.txt", "service": "ssh", "place": "host", "answers": {"opened": [FAR]}}]) \
+        .startswith("REFUSED")
+    rig.at(32)
+    assert rig.goes(some, FAR) and not rig.goes(some, FAR)
 
 
 def test_c7_what_was_refused_before_a_limit_is_set_counts_and_it_holds_from_then_on(rigged):
@@ -355,7 +416,8 @@ def test_c7_an_unattended_client_denies_in_the_call_without_a_wait(rigged):
 
 
 # --- reserved accounts ---------------------------------------------------------------------------------------------
-RESERVED = ["admin@meridian.lab", "WS01\\Administrator", "svc_backup"]
+RESERVED = ["admin@meridian.lab", "WS01\\Administrator", "svc_backup", "ACME\\deploy"]           # the ledger knows no ACME
+LAID = f"cat > new.sh <<'E'\ncat > laid.sh <<'I'\n{ONE.replace('root', 'svc_backup')}I\nbash laid.sh\nE\nbash new.sh"
 FORMS = [  # a login as one of them, by the session of a host
     (SI, f"nxc smb {SI} -u admin -p x"), (SI, f"nxc smb {SI} -u admin -d MERIDIAN -p x"), (FAR, f"nxc smb {FAR} -u 'MERIDIAN\\Admin' -p x"),
     (FAR, f"smbclient -L //{FAR} -U admin%x -W meridian.lab"), (SI, f"ldapsearch -H ldap://{SI} -D admin@meridian.lab -w x"),
@@ -364,7 +426,14 @@ FORMS = [  # a login as one of them, by the session of a host
     (SI, "nxc smb 10.0.0.0/24 -u administrator -p x --local-auth"), (FAR, f"curl -s -u Administrator:x http://{FAR}/"),
     (FAR, f"mysql -h {FAR} -u svc_backup -px -e 'select 1'"), (SI, f"nxc smb {SI} -u svc_backup -d MERIDIAN -H 31d6cfe0d16ae931b73c59d7e0c089c0"),
     (FAR, f"ssh -i loot/k svc_backup@{FAR}"), (FAR, f"python3 -c \"import paramiko as p; c = p.SSHClient(); c.connect('{FAR}', username='svc_backup', password='x')\""),
-    (FAR, f"hydra -l svc_backup -P pw.txt ssh://{FAR}")]
+    (FAR, f"hydra -l svc_backup -P pw.txt ssh://{FAR}"), (FAR, f"wpscan --url http://{FAR}/ -U editor,svc_backup -P pw.txt"),
+    # by an entry's name alone, and by a typed realm, where the ledger does not know the realm
+    (FAR, f"nxc smb {FAR} -u deploy -p x"), (SI, f"nxc smb {SI} -u deploy -d MERIDIAN -p x"), (FAR, f"mysql -h {FAR} -u deploy -px -e 'select 1'"),
+    (SI, f"nxc smb {SI} -u admin -d ACME -p x"), (SI, f"nxc smb {FAR} -u admin -d ACME -p x"),
+    (SI, f"curl -s http://{SI}/login -d 'username=ACME\\admin&password=x'"),
+    (SI, f"curl -s http://{SI}/login --json '{{\"username\": \"MERIDIAN\\\\admin\", \"password\": \"x\"}}'"),
+    (FAR, f"nxc smb {FAR} -u administrator -p x --local-auth -d MERIDIAN"), (FAR, f"C=svc_backup:Rain-1; curl -s -u \"$C\" http://{FAR}/"),
+    (FAR, LAID)]
 
 
 @pytest.mark.parametrize(("on", "line"), FORMS)
@@ -374,7 +443,7 @@ def test_c7_a_reserved_account_is_logged_in_to_by_no_command_whatever_was_approv
         rig = rigged(reserved_accounts=RESERVED, **given)
         said = rig.calls[on]("exec", command=line)
         assert said.startswith("REFUSED: ") and "the client reserves it" in said and "no gate opens for it" in said, said
-        assert rig.pod.ran == [] and not rig.gates() and rig.counted() == {}
+        assert rig.pod.ran == [] and not rig.gates() and rig.counted() == {} and "Rain" not in said
 
 
 def test_c7_an_account_reserved_while_the_run_goes_is_left_alone_from_then_on(rigged):
@@ -387,24 +456,35 @@ def test_c7_an_account_reserved_while_the_run_goes_is_left_alone_from_then_on(ri
 
 
 def test_c7_only_the_reserved_account_is_left_alone_and_what_is_no_login_goes_on(rigged):
-    """C7: another realm's account of the same name, and reading a reserved account's hash or listing it, pass."""
+    """C7: another realm's account of the same name, and reading a reserved account's hash or listing it, pass. So does a form
+    that gives a password and names no account (KL-37)."""
     rig = rigged(reserved_accounts=RESERVED, type_="lab")
     for on, line in ((FAR, f"mysql -h {FAR} -u admin -px -e 'select 1'"), (SI, f"nxc smb {SI} -u administrator -p x --local-auth"),
                      (SI, f"curl -s http://{SI}/login -d 'username=admin&password=x'"), (SI, f"nxc smb {SI} -u j.doe -p x --users"),
-                     (SI, "grep -i svc_backup hashes.txt"), (SI, "hashcat --show -m 1000 svc_backup.hash")):
+                     (SI, "grep -i svc_backup hashes.txt"), (SI, "hashcat --show -m 1000 svc_backup.hash"),
+                     (FAR, f"curl -s {LOGIN} -d 'username=svc_backup'"), (FAR, f"curl -s {LOGIN} -d 'password=x'")):
         assert rig.goes(line, on), line
 
 
 @pytest.mark.parametrize(("line", "how"), [
-    (f"nxc smb {SI} -u all.txt -d MERIDIAN -p x", "grep -vixE"), (f"hydra -L gone.txt -p x ssh://{FAR}", "cannot be read whole"),
+    (f"nxc smb {SI} -u all.txt -d MERIDIAN -p x", "grep -viE"), (f"hydra -C pairs.txt ssh://{FAR}", "grep -viE"),
+    (f"kerbrute bruteforce --dc {SI} -d MERIDIAN pairs.txt", "grep -viE"), (f"nxc smb {SI} -u many.txt -p x", " and 20 more"),
+    (f"hydra -L gone.txt -p x ssh://{FAR}", "cannot be read whole"), (f"hydra -L few -p x ssh://{FAR}", "cannot be read whole"),
+    (f"printf 'admin\\nj.doe\\n' > new.txt && nxc smb {SI} -u new.txt -p x", "new.txt cannot be read whole"),
+    (f"echo admin >> users.txt; nxc smb {SI} -u users.txt -p x", "users.txt cannot be read whole"),
     (f"while read u; do mysql -h {FAR} -u $u -px; done < users.txt", "nothing tells the accounts")])
 def test_c7_a_list_that_holds_a_reserved_account_or_cannot_be_read_is_refused(rigged, line, how):
-    """C7: with the way to leave the account out, where the list tells it."""
+    """C7: with the way to leave the account out, where the list tells it, which leads to a line that goes. No password of a list
+    is told, nor more than twenty names."""
     rig = rigged(reserved_accounts=RESERVED)
     (rig.pod.ws / "all.txt").write_text("j.doe\nadmin\nSVC_BACKUP\n")
-    said = rig.calls[SI]("exec", command=line)
-    assert said.startswith("REFUSED: ") and how in said and not rig.gates() and rig.pod.ran == []
-    if "all.txt" in line:
-        [without] = re.findall(r"grep -vixE '[^']+' all\.txt > rest\.txt", said)
-        assert rig.goes(without) and (rig.pod.ws / "rest.txt").read_text() == "j.doe\n"
-        assert rig.goes(line.replace("all.txt", "rest.txt"))
+    (rig.pod.ws / "pairs.txt").write_text("j.doe:Rain-1\nAdmin:Rain-2\nMERIDIAN\\admin:Rain-3\nsvc_backup:Rain-4\n")
+    (rig.pod.ws / "many.txt").write_text("".join(f"D{n}\\svc_backup\n" for n in range(40)) + "j.doe\n")
+    for call in (lambda: rig.calls[SI]("exec", command=line), lambda: rig.calls[SI]("session_send", name="s", text=line.replace("; nxc", "\nnxc"))):
+        said = call()
+        assert said.startswith("REFUSED: ") and how in said and not rig.gates() and rig.pod.ran == [] and "Rain" not in said
+    rest = ""
+    while "grep" in said:
+        line, rest = filtered(rig, said, line)
+        said = rig.calls[SI]("exec", command=line)
+    assert (rest.split(":")[0].strip() == "j.doe" and rig.approves(line, SI) is not None) is how.startswith(("grep", " and"))

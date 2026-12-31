@@ -747,6 +747,7 @@ CARRIERS: dict[str, Callable[[ScopeRig, str], str]] = {      # the ways a call b
     "a script the pod holds": _held,
     "a script the session wrote": _written,
     "a script after a comment": lambda rig, line: _held(rig, line, "echo start # go\nsh kept.sh"),
+    "a file a script writes and runs": lambda rig, line: _held(rig, f"cat > laid.sh <<'I'\n{line}\nI\nsh laid.sh"),
     "a here-doc a shell reads": _ran("sh <<'EOF'\n{}\nEOF"),
     "a here-doc a pipe hands a shell": _ran("cat <<'EOF' | sh\n{}\nEOF"),
     "a substitution in a here-doc a file takes": _ran("cat > n.txt <<EOF\nseen: $({})\nEOF"),
@@ -797,7 +798,7 @@ ACTS: dict[str, tuple[str, str]] = {       # a check of the table: a line it ref
     "the display": (f"xdotool type 'nc {NEW} 80'; xdotool key Return", NEW),
 }
 _PIPED = "a here-doc a pipe hands a shell"
-_IN_A_FILE = ("a script the pod holds", "a script the session wrote", "a script after a comment")
+_IN_A_FILE = ("a script the pod holds", "a script the session wrote", "a script after a comment", "a file a script writes and runs")
 _ON_THE_DISPLAY = ("typed on the display", "typed on the display by a command")
 _ON_A_TERMINAL = ("typed across two sends", "read off its pane", *_ON_THE_DISPLAY)
 _IN_A_NOTE = ("a substitution in a here-doc a file takes", "a substitution in a here-doc a command reads",

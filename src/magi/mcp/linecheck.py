@@ -148,13 +148,13 @@ def passes(ctx, text: CallText, checks: Iterable[Check]) -> str:
     return "\n".join(notes)
 
 
-def _content(ctx, texts: Mapping[str, Iterable[str | None]], env: Env, shell: Shell, use: Use, *, by: Line | None = None,
-             path: str = "", within: tuple[Line, int] | None = None, docs: list[CallText] | None = None) -> str:
+def _content(ctx, texts: Mapping[str, Iterable[str | None]], env: Env, shell: Shell, use: Use, *, by: Line | None = None, path: str = "",
+             within: tuple[Line, int] | None = None, outer: CallText | None = None, docs: list[CallText] | None = None) -> str:
     """`passes` of each of `texts`, the content of a file or a here-doc, in each of its modes but None. `env`: the variables a
     script or a program starts with, traced before it; a tool's input has none. `docs`: `CallText.docs` of the text whose
     here-doc it is and which runs it."""
     read = functools.cache(lambda text, traced: walk(text, env if traced else None))
-    held = [CallText(_MODES[mode], read(text, mode != "all" and bool(env)), ctx.scope, shell, use, by=by, path=path, within=within)
+    held = [CallText(_MODES[mode], read(text, mode != "all" and bool(env)), ctx.scope, shell, use, by=by, path=path, within=within, outer=outer)
             for text, modes in texts.items() for mode in dict.fromkeys(filter(None, modes))]
     if docs is not None:
         docs += held
@@ -196,7 +196,7 @@ def quotes(_ctx, text: CallText) -> None:
 
 def here_docs(ctx, text: CallText) -> str:
     """Pass each here-doc of `text` that is a text of its own (`Line.rest`): as what the program that reads it runs, as the
-    file the text runs or reads, or as a file that is only written."""
+    file the text runs or reads, or as a file that is only written. Of a text whose logins another reading counts none is asked."""
     rest, docs = text.whole.rest()
     if not ctx.scope_checked or not docs:
         return ""
@@ -207,19 +207,22 @@ def here_docs(ctx, text: CallText) -> str:
     for doc in docs:
         env = rest.of(rest.text[:doc.at]).env(rest.before).end() if doc.expands else {}
         if doc.runs:
-            label, texts, runs_it = f"the here-doc {doc.runs} runs", {doc.body: [language(doc.runs) or "code"]}, True
+            label, texts, use = f"the here-doc {doc.runs} runs", {doc.body: [language(doc.runs) or "code"]}, HELD
         else:
             hows = [how for p in ran if posixpath.basename(p) == posixpath.basename(doc.path) for how in ran[p]]
-            label, runs_it = f"{doc.path} (written by this command)", bool(hows)
+            label, use = f"{doc.path} (written by this command)", LAID if not hows else MADE if files in text.kind.then else RUN
             texts = _run_texts(doc.path, doc.body, hows, ctx.scope.tlds) or {doc.body: [_content_check_mode(doc.path, doc.body)]}
             env = {**env, **ARGS_LATER}                  # a written script's positionals: checked where it runs
         if not any(map(any, texts.values())):
-            if not runs_it and (note := _fed_note(ctx, doc.path, doc.body)):
+            if not use.runs and (note := _fed_note(ctx, doc.path, doc.body)):
                 notes.append(note)
             continue
-        use = text.use if not text.use.runs else LAID if not runs_it else HELD if doc.runs else MADE
+        by, within = (rest, None) if use is RUN else (None, (rest, doc.at))
+        if loginguard in text.use.leaves:
+            use = text.use if not text.use.runs else use._replace(leaves={**use.leaves, **text.use.leaves})
         try:
-            note = _content(ctx, texts, env, text.shell, use, within=(rest, doc.at), docs=text.docs if doc.runs else None)
+            note = _content(ctx, texts, env, text.shell, use, by=by, path=doc.path if by is not None else "", within=within, outer=text,
+                            docs=text.docs if doc.runs else None)
         except ToolRefused as e:
             raise ToolRefused(f"{label}: {e}") from None
         if note:
@@ -648,7 +651,7 @@ def files(ctx, text: CallText) -> str:
         hows = ["binary" if how == "exec" and elf else how.partition(":")[0] if cut else how for how in named[path]]
         try:
             note = _content(ctx, _run_texts(path, body, hows, ctx.scope.tlds), read.envs.get(path, {}), starts,
-                            RUN if new or (path, "body") not in outcomes else OLD, by=by, path=path)
+                            RUN if new or (path, "body") not in outcomes else OLD, by=by, path=path, outer=text)
         except ToolRefused as e:
             raise ToolRefused(f"{path} (run or read by this command): {e}") from None
         if note and not new:                             # a here-doc's body: `here_docs` noted it
@@ -770,7 +773,8 @@ def check_in_terminal(ctx, kind: Kind, line: Line, shell: Shell, *, earlier: str
     """The `NOTE:`s of a typed line of `kind` in its terminal, once it passed `Kind.then`. `earlier`, `pane_start`:
     `_Typed.before` (each line ended by its newline) and `_Typed.known`."""
     typed = _Typed(line, [line], walk(earlier) if earlier else None, pane_start)
-    return passes(ctx, _Sent(kind, line, ctx.scope, shell if pane_start else shell._replace(start=""), typed=typed), kind.then)
+    before = CallText(kind, typed.before, ctx.scope, shell) if typed.before is not None else None
+    return passes(ctx, _Sent(kind, line, ctx.scope, shell if pane_start else shell._replace(start=""), typed=typed, outer=before), kind.then)
 
 
 def _session_cwd(name: str) -> str:

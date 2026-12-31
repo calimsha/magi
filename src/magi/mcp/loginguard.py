@@ -11,6 +11,7 @@ from __future__ import annotations
 import contextlib
 import functools
 import math
+import posixpath
 import re
 import shlex
 from collections import Counter
@@ -21,7 +22,7 @@ from itertools import batched
 from secrets import token_hex
 from typing import TYPE_CHECKING, Any, NamedTuple
 
-from magi.addresses import host_of, network
+from magi.addresses import host_of, hostname, network
 from magi.clock import parse_stamp, utc_stamp
 from magi.exec.service import POD_FAILURES
 from magi.redaction import looks_like_secret
@@ -33,13 +34,13 @@ from magi.state import refusal as RF
 from magi.state.accounts import named
 from magi.state.fold.gates import opens
 from magi.state.fold.registry import records
-from magi.state.rows import pod_path
+from magi.state.rows import hosts_naming, pod_path
 from magi.state.secret_gate import is_pod_ref
 
 from . import accountguard
 from .credguard import NOT_READ
 from .guard import Ask
-from .logins import Login, Word, form, who
+from .logins import Login, Word, bare, form, spelled, who
 from .rounds import combined
 
 if TYPE_CHECKING:
@@ -51,6 +52,7 @@ if TYPE_CHECKING:
 
 LIST_MAX = 262_144           # the bytes read of one list file; a longer one is not counted
 BATCH = 2_000                # the accounts of one `login.try`
+SHOWN = 20                   # the names that a refusal gives
 FINAL = "in every mode and whatever was approved: no gate opens for it"
 
 
@@ -85,25 +87,25 @@ class Sent(NamedTuple):
 
 
 class _Lists:
-    """The files of the pod that the logins of a call name, from directory `at`, read in one exec."""
+    """The files of the pod that the logins `found` in `text` name, read in one exec. What one holds is not told (None) where the
+    text writes it, but for a form that it sends, which is read off the text itself."""
 
-    def __init__(self, ctx, found: Iterable[Login], at: str) -> None:
-        words = [w for x in found for w in (*x.names, *x.secrets, *x.through, *x.hosts) if w.listed in ("file", "either")]
-        paths = [*dict.fromkeys((*(v for w in words for v in w.values or ()), *(p for x in found for p in x.bodies)))]
-        self.held: dict[str, str | None] = _read(ctx, paths, at)       # None: longer than `LIST_MAX`
+    def __init__(self, ctx, found: Iterable[Login], text: CallText | ToolLogin) -> None:
+        words = [w for x in found for w in (*x.names, *x.secrets, *x.through, *x.hosts) if w.listed]
+        lists, bodies = {v for w in words for v in w.values or ()}, {p for x in found for p in x.bodies}
+        self.held = _read(ctx, sorted(lists | bodies), text.ends)
+        self.held.update({p: None if p in lists else text.wrote[name] for p in lists | bodies if (name := posixpath.basename(p)) in text.wrote})
 
     def named(self, w: Word) -> list[str]:
         """The files that `w` names."""
-        return [v for v in w.values or () if w.listed == "file" or w.listed == "either" and v in self.held]
+        return [v for v in w.values or () if w.listed == "file" or w.listed and v in self.held]
 
     def lines(self, w: Word) -> list[str] | None:
         """What `w` comes to, one for each line of a list, its repeats too; None where that is not told."""
         if w.values is None:
             return None
-        if w.listed == "commas":
-            return [x.strip() for v in w.values for x in v.split(",") if x.strip()]
         if not (files := self.named(w)):
-            return [*w.values]
+            return [x.strip() for v in w.values for x in v.split(",") if x.strip()] if w.listed == "commas" else [*w.values]
         texts = [self.held.get(f) for f in files]
         return None if None in texts else [w.fills[0].replace(w.fills[1], x) if w.fills[1] else x
                                            for text in texts for x in map(str.strip, (text or "").splitlines()) if x]
@@ -114,18 +116,18 @@ class _Lists:
 
 
 def _read(ctx, paths: Sequence[str], at: str) -> dict[str, str | None]:
-    """The text of each of `paths` that is a regular file of the pod, None for one longer than `LIST_MAX`. A pipe is not read: that
-    would hold the call for good."""
+    """The text of each of `paths` that the pod holds from directory `at`, None for one longer than `LIST_MAX` and for what is no regular
+    file that can be read: to read a pipe would hold the call for good."""
     if not paths:
         return {}
     mark, lead = f"__MAGI_LIST_{token_hex(8)}__", f"cd -- {shlex.quote(at)} 2>/dev/null; " if at and not at.startswith("$") else ""
     script = (f'{lead}for f in "$@"; do case $f in "~/"*) f="$HOME/${{f#"~/"}}";; esac; printf %s {mark}; '
-              f'if [ -f "$f" ] && [ -r "$f" ]; then printf +; head -c {LIST_MAX + 1} -- "$f"; fi; done')
+              f'if [ -f "$f" ] && [ -r "$f" ]; then printf +; head -c {LIST_MAX + 1} -- "$f"; elif [ -e "$f" ]; then printf /; fi; done')
     try:
         _, out, _ = ctx.exec.sh(script, args=paths)
     except POD_FAILURES:
         return {}
-    return {p: part[1:] if len(part) <= LIST_MAX + 1 else None for p, part in zip(paths, out.split(mark)[1:], strict=False) if part[:1] == "+"}
+    return {p: part[1:] if part[0] == "+" and len(part) <= LIST_MAX + 1 else None for p, part in zip(paths, out.split(mark)[1:], strict=False) if part}
 
 
 def _product(*counts: int | None) -> int | None:
@@ -137,16 +139,18 @@ def _sent(login: Login, lists: _Lists) -> Sent:
     names, secrets, out = list(login.names), list(login.secrets), dict[str, int | None]()
     for path in login.bodies:
         if (fields := form([lists.held.get(path) or ""])) is not None:
-            names += [Word((name,), often=_product(login.often, n)) for name, n in fields[0].items()]
+            names += spelled(fields[0], login.often)
             secrets.append(Word(None))
     passwords = combined(sum, [*map(lists.count, secrets)]) if secrets else 1
     tries = _product(passwords, *map(lists.count, login.through))
     for w in names:
-        for name, n in {AC.ANY: None}.items() if (lines := lists.lines(w)) is None else (Counter(lines) if w.listed else dict.fromkeys(lines, 1)).items():
+        given = {AC.ANY: None} if (lines := lists.lines(w)) is None else Counter(map(bare, lines)) if w.listed else dict.fromkeys(map(bare, lines), 1)
+        for name, n in given.items():
             if who(name)[1]:
                 out[name] = combined(sum, (out.get(name, 0), _product(n, tries, w.often)))
-    hosts = [x for w in login.hosts if lists.named(w) for x in lists.lines(w) or ()]
-    listed = (str(net) if (net := network(x)) is not None and net.num_addresses > 1 else host_of(x) for x in hosts)
+    host = lambda x: str(net) if (net := network(x)) is not None and net.num_addresses > 1 else host_of(x)
+    hosts = [lists.lines(w) for w in login.hosts if lists.named(w)]
+    listed = [x for lines in hosts for x in ([NOT_READ] if lines is None else map(host, lines))]
     files = tuple(f for w in names for f in lists.named(w))
     one = secrets[0].values if len(secrets) == 1 and not lists.named(secrets[0]) else None
     return Sent(login, tuple(dict.fromkeys((*login.to, *filter(None, listed)))) or (NOT_READ,), out, files,
@@ -187,10 +191,17 @@ class Try(NamedTuple):
     account: str                          # its key, `access.ANY` for one that nothing tells
     shown: str
     n: int | None
+    names: tuple[str, ...]                # as the text or its lists give it
 
 
 def _shown(name: str) -> str:
     return name if looks_like_secret(name) is None else AC.WITHHELD
+
+
+def _some(texts: Iterable[str], between: str = ", ") -> str:
+    """`texts` as a refusal gives them, each once: `SHOWN` of them and how many more there are."""
+    each = [*dict.fromkeys(texts)]
+    return between.join(each[:SHOWN]) + (f" and {len(each) - SHOWN} more" if len(each) > SHOWN else "")
 
 
 class _Where:
@@ -201,24 +212,30 @@ class _Where:
         self.at = functools.cache(lambda si: AC.realms(st, mp, si, terms.said, policy=terms.policy))
         self.called = functools.cache(lambda name: AC.realm_named(st, mp, name, terms.said, policy=terms.policy))
         self.domains = {n for d in st.get("directory") or () for n in AC.domain_names(st, d["domain"])}
-        self.kept = {who.name.casefold() for e in terms.reserved if (who := named(e)) is not None}
+        # whether a realm names a domain or a host of the ledger; an entry of none holds by its name alone
+        self.known = functools.cache(lambda realm: realm in self.domains or bool(hosts_naming(mp, (realm,), lists=False)))
+        self.entries = {e if not x.realm or self.known(hostname(x.realm)) else x.name: e for e in terms.reserved if (x := named(e)) is not None}
+        self.kept = {x.name.casefold() for e in self.entries if (x := named(e)) is not None}
 
     def of(self, to: str, name: str, login: Login) -> list[tuple[AC.Realm, str]]:
         """The realms that a login at `to` as `name` may be of, each with the account's name there. Where neither the name nor its line
-        gives one, it may be of the host's own, of each domain the host is in or, for a host in none, of those of the session's row."""
+        gives one that the ledger knows, it may be of the host's own, of each domain the host is in or, for a host in none, of those of
+        the session's row."""
         if not (at := self.terms.row if to == NOT_READ else to):
             return []
         realm, account = ("", name) if name in (AC.ANY, AC.UNNAMED) else who(name, plain=login.local)
         hint, found = AC.host_key(realm or login.realm), self.at(at)
         own, domains = [r for r in found if r.own], [r for r in found if not r.own]
+        if hint == "." or hint and self.known(hint):
+            domains = []
+        elif not domains and not login.local and self.terms.row:
+            domains = [r for r in self.at(self.terms.row) if not r.own]
         if login.local:                   # an application's own account; its name may be a mail address, or one of a domain
-            return [(self.called(hint), account)] if hint in self.domains else [(r, name) for r in own]
+            return [(self.called(hint), account)] if hint in self.domains else [(r, name) for r in own] + [(r, account) for r in domains if hint]
         if hint and hint != ".":
             by = [r for r in found if hint in r.names or r.own and any(n.partition(".")[0] == hint for n in r.names)]
-            return [(r, account) for r in by or (self.called(hint), *own)]
-        if not domains and not hint and self.terms.row:
-            domains = [r for r in self.at(self.terms.row) if not r.own]
-        return [(r, account) for r in ([] if hint else domains) + own]
+            return [(r, account) for r in by or (self.called(hint), *own, *domains)]
+        return [(r, account) for r in domains + own]
 
     def tries(self, sent: Iterable[Sent]) -> list[Try]:
         """What `sent` comes to by realm and account where a limit holds, but for the logins with a credential that the record shows
@@ -230,28 +247,32 @@ class _Where:
                 key = account if account in (AC.ANY, AC.UNNAMED) else AC.subject_key(account)
                 if realm.limit is None or x.creds and key != AC.ANY and AC.proven(self.st, self.mp, realm, key, x.creds):
                     continue
-                was, many = out.get((realm.name, key)), _product(x.names[name], 1 if realm.own else hosts)
-                out[realm.name, key] = Try(realm, key, _shown(account), many if was is None else combined(sum, (was.n, many)))
+                was = out.get((realm.name, key), Try(realm, key, _shown(account), 0, ()))
+                out[realm.name, key] = was._replace(n=combined(sum, (was.n, _product(x.names[name], 1 if realm.own else hosts))),
+                                                    names=was.names if name in was.names else (*was.names, name))
         return [*out.values()]
 
     def reserved(self, x: Sent) -> dict[str, str]:
         """The accounts of `x` that the client reserves, each with the entry that says so."""
         out: dict[str, str] = {}
-        for name in x.names if self.kept else ():
+        for name in x.names if self.entries else ():
             realm, account = who(name, plain=x.login.local)
             if account.casefold() not in self.kept or name in (AC.ANY, AC.UNNAMED):
                 continue
             typed = f"{realm or x.login.realm}\\{account}" if (realm or x.login.realm) not in ("", ".") else account
             for names in [r.names for to in x.to for r, _ in self.of(to, name, x.login)] or [frozenset[str]()]:
-                if (entry := AC.reserved(self.st, self.mp, self.terms.reserved, typed, names)) is not None:
-                    out[name] = entry
+                if (entry := AC.reserved(self.st, self.mp, self.entries, typed, names)) is not None:
+                    out[name] = self.entries[entry]
         return out
 
 
 def _without(names: Iterable[str], lists: Sequence[str]) -> str:
-    """How a list goes on without `names`, "" where the login names no list."""
-    held = [n for n in names if _shown(n) == n]
-    return f" Leave out of {lists[0]}: grep -vixE {shlex.quote('|'.join(map(re.escape, held)))} {lists[0]} > rest.txt." if held and lists else ""
+    """How a list, or a list of pairs, goes on without the lines of the accounts `names`, "" where the login names no list."""
+    held = [re.sub(r"[][\\.^$*+?(){}|]", r"\\\g<0>", n) for n in dict.fromkeys(names) if _shown(n) == n and n not in (AC.ANY, AC.UNNAMED)][:SHOWN]
+    if not held or not lists:
+        return ""
+    lines, rest = shlex.quote(rf"^\s*({'|'.join(held)})\s*([:%]|$)"), shlex.quote(posixpath.basename(lists[0]) + ".rest")
+    return f" Leave it out of the list first, in an exec of its own: `grep -viE {lines} {shlex.quote(lists[0])} > {rest}`."
 
 
 def _barred(where: _Where, sent: Iterable[Sent]) -> list[str]:
@@ -259,12 +280,13 @@ def _barred(where: _Where, sent: Iterable[Sent]) -> list[str]:
     out: list[str] = []
     for x in sent if where.terms.reserved else ():
         if held := where.reserved(x):
-            out.append(f"{', '.join(map(_shown, held))}: the client reserves it (roe.reserved_accounts: {', '.join(dict.fromkeys(held.values()))}), so nobody "
+            out.append(f"{_some(map(_shown, held))}: the client reserves it (roe.reserved_accounts: {_some(held.values())}), so nobody "
                        f"logs in to it, {FINAL}.{_without(held, x.lists) or ' Go on without it and say in your hand-back what that leaves untested.'}")
         elif AC.ANY in x.names:
-            out.append(f"the client reserves accounts ({', '.join(where.terms.reserved)}), and "
-                       + (f"{x.unread} cannot be read whole" if x.unread else "nothing tells the accounts this logs in as")
-                       + f": name them on the command line, or in a list of at most {LIST_MAX >> 10} KiB that the pod holds.")
+            out.append(f"the client reserves accounts ({_some(where.terms.reserved)}), and "
+                       + (f"{x.unread} cannot be read whole before the command runs" if x.unread else "nothing tells the accounts this logs in as")
+                       + f": name them on the command line, or in a list of at most {LIST_MAX >> 10} KiB that the pod already holds, written in an "
+                         "exec of its own.")
     return [*dict.fromkeys(out)]
 
 
@@ -372,7 +394,7 @@ def read(ctx, text: CallText | ToolLogin) -> Reading | None:
     terms = Terms.of(ctx.roe, ctx.lockout_stops, ctx.scope_item or "")
     if not terms.bind or not (found := text.logins):
         return None
-    lists, now = _Lists(ctx, found, text.ends), clock()
+    lists, now = _Lists(ctx, found, text), clock()
     sent = _given(ctx, text, [_sent(x, lists) for x in found])
     with ctx.store.pinned():
         st, mp, stamp = ctx.store.state, ctx.store.map, utc_stamp(now)
@@ -389,7 +411,7 @@ def read(ctx, text: CallText | ToolLogin) -> Reading | None:
             locks = {x.realm: x for si in dict.fromkeys((terms.row, *(t for x in sent for t in x.to))) if si not in ("", NOT_READ)
                      for x in AC.lockouts(st, mp, si, now)}
             ask = Ask(_gate(ctx, open_, locks.values()), GA.lockout_pending(st, [r.key[:2] for r in open_], stamp))
-        return Reading((), risks, ask, _without([r.asked.shown for r in open_], [f for x in sent for f in x.lists]),
+        return Reading((), risks, ask, _without((n for r in open_ for n in r.asked.names), [f for x in sent for f in x.lists]),
                        _events(tries, {(r.asked.realm.name, r.asked.account) for r in risks}, stamp))
 
 
@@ -402,7 +424,7 @@ def decided(ctx, got: Reading | None) -> Ruling:
     if got.risks and (no := ctx.refused({"kind": "noise"})):
         return Ruling(no)
     why = [f"refused: {r.word.by} denied logins as {r.text} until {r.until}. Do not reshape the command to get past this."
-           for r in got.risks if r.word is not None and r.word.status == "denied"]
+           for r in got.risks if r.word is not None and r.word.status == "denied"][:SHOWN]
     if open_ := [r for r in got.risks if r.word is None]:
         why.append(_refusal(ctx, open_, got))
     return Ruling(" ".join(why), got.ask, () if why else got.counted)
@@ -410,12 +432,12 @@ def decided(ctx, got: Reading | None) -> Ruling:
 
 def _refusal(ctx, risks: Sequence[Risk], got: Reading) -> str:
     """The refusal that names the accounts, what an approval would cover and how the work goes on without one."""
-    covers = ", ".join(f"{r.text} until {r.until}" for r in risks)
+    covers = _some(f"{r.text} until {r.until}" for r in risks)
     ask = (f"A noise gate asks for this command; its approval covers {covers}, and nothing else." if got.ask is not None else
            f"A {ctx.role} session holds no noise gate: hand back this exact step and why.")
-    counts = " A command is counted when it spells its accounts and passwords, or names lists of them that the pod holds, and its loop states " \
-             "its rounds." if any(r.asked.n is None for r in risks) else ""
-    return (f"refused: {'; '.join(f'{r.text} has had {r.count}' for r in risks)}. {ask}{got.without}{counts} A login with a credential that the "
+    counts = " A command is counted when it spells its accounts and passwords, or names lists of them that the pod already holds, written in " \
+             "an exec of their own, and its loop states its rounds." if any(r.asked.n is None for r in risks) else ""
+    return (f"refused: {_some((f'{r.text} has had {r.count}' for r in risks), '; ')}. {ask}{got.without}{counts} A login with a credential that the "
             "record shows opened there is not counted: name its file (record_outcome says what a login showed).")
 
 
@@ -484,11 +506,11 @@ def reserve(store: EventStore, terms: Terms, sent: Sequence[Sent],
     with store.pinned():
         where = _Where(terms, store.state, store.map)
         if held := {name: entry for x in sent for name, entry in where.reserved(x).items()}:
-            return "reserved", f"the client reserves {', '.join(map(_shown, held))} (roe.reserved_accounts)"
+            return "reserved", f"the client reserves {_some(map(_shown, held))} (roe.reserved_accounts)"
         tries = where.tries(sent)
         past = _risks(store.projected(AC.ACCESS), tries, now)
     if past:
-        return "limit", "; ".join(f"{r.text} has had {r.count}, until {r.until}" for r in past)
+        return "limit", _some((f"{r.text} has had {r.count}, until {r.until}" for r in past), "; ")
     if events := _events(tries, (), utc_stamp(now)):
         try:
             write(events)

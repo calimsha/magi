@@ -815,11 +815,13 @@ def counted(access: Any, names: Collection[str], accounts: Collection[str], limi
 
 def proven(st: Mapping, mp: Mapping, realm: Realm, account: str, creds: Collection[str]) -> set[str]:
     """Those of `creds` that the record shows logged `account`, by its key, in to `realm`, with no word since that one was
-    refused there: such a login is no try."""
+    refused there: such a login is no try. An outcome that names no account is of the credential's own."""
     domains = {n for d in st.get("directory") or () for n in domain_names(st, d["domain"])}
+    own = {c["cred"]: account_of(c)[0] for cred in creds if (c := RW.find(st["cred_approvals"], "cred", cred)) is not None}
     of: dict[str, list[dict[str, Any]]] = {}
     for r in _asked(mp, lambda view: view.newest(creds, realm.names)) if creds else ():
-        if subject_key(r["account"]) in ("", account) and (r["realm"] in realm.names or realm.own and r["realm"] not in domains):
+        if (subject_key(r["account"] or own.get(r["cred"], "")) or UNNAMED) == account and (
+                r["realm"] in realm.names or realm.own and r["realm"] not in domains):
             of.setdefault(r["cred"], []).append(r)
     barred = _barred(st, mp, of)
     return {cred for cred, same in of.items() if cred not in barred and max(r["opened"] for r in same) > max(r["refused"] for r in same)

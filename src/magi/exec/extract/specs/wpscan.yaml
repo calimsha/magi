@@ -1,0 +1,39 @@
+names: [wpscan]
+options:
+  "--url": {kind: url, forms: [bare]}
+  # a path of the site, or an address
+  "--login-uri": {kind: url, matches: {re: "https?://.*"}}
+  "--usernames": {kind: credential, part: user, listed: commas}
+  "-U": {kind: credential, part: user, listed: commas}
+  "--passwords": {kind: setting, listed: file}
+  "-P": {kind: setting, listed: file}
+  "--password-attack": {kind: setting}
+  "--output": {kind: file, role: written}
+  "-o": {kind: file, role: written}
+  "--api-token": {kind: setting}
+  "--user-agent": {kind: text}
+operands:
+  - {kind: text, repeat: true}
+classes:
+  - own-accounts
+  - {class: online-guesser, when: {given: ["-P", "--passwords"]}}
+  # it tries the passwords on the accounts that it finds
+  - {class: own-guesses, when: {given: ["-P", "--passwords"], none: ["-U", "--usernames"]}}
+examples:
+  - line: "wpscan --url http://192.0.2.10/ -U evil.io --usernames evil.io -o evil.io --output evil.io --user-agent evil.io"
+    contacts: ["192.0.2.10"]
+    mentions: [evil.io]
+  - line: "wpscan --url https://web01/ -U admin,editor -P words.txt --password-attack xmlrpc-multicall"
+    contacts: [web01]
+    files: {}
+    runs: [wpscan]
+    classes: [own-accounts, online-guesser]
+  - line: "wpscan --url web01 --login-uri https://offscope.test/in -P words.txt"
+    contacts: [offscope.test, web01]
+    classes: [own-accounts, online-guesser, own-guesses]
+  - line: "wpscan --url http://web01/ --enumerate vp,u --plugins-detection mixed --api-token $TOKEN -o recon/wpscan.json -f json"
+    contacts: [web01]
+    files: {written: [recon/wpscan.json]}
+    classes: [own-accounts]
+  - line: "wpscan 3.8.28 is installed"
+    contacts: []

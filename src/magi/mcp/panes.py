@@ -348,9 +348,11 @@ def _check_typed(ctx, pane: _Pane, text: str, *, gui: bool,
             ctx.checking()
             notes.append(check_in_terminal(ctx, DISPLAY, line, shell, earlier=earlier, pane_start=start))
     else:
+        last: CallText | None = None
         for i, line in ((i, line) for i, (_, line) in enumerate(done) if line is not None and line.text):
             ctx.checking(i)
-            notes.append(passes(ctx, CallText(TYPED, line, ctx.scope, shell), TYPED.checks))
+            last = CallText(TYPED, line, ctx.scope, shell, outer=last)
+            notes.append(passes(ctx, last, TYPED.checks))
     if gui:
         held = cur
         if held in (None, _CTRL_A, _CTRL_C):              # the field is unknown: what this call types, on its own
