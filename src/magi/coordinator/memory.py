@@ -294,7 +294,8 @@ class TargetMemory:
         """Count the end `r` of the row's session on its progress; whether it counted, which the stuck rule asks. The
         stage of a `revision` says nothing of the row's coverage, so it adds no hand-back without progress."""
         # A refusal, a cause other than the work's or a wait for a test account is no stall of the work: it leaves the
-        # count of hand-backs as it was. A budget stop is the harness's and adds none.
+        # count of hand-backs as it was. A budget the hand-back calls spent adds none where a limit of the harness cut
+        # the session.
         hb = r.handback or {}
         if r.cause == "work" and r.status is not Ending.PARKED:
             self.kept.fresh_no_progress += 1
@@ -306,7 +307,7 @@ class TargetMemory:
         if counted:
             if r.gained:
                 self.kept.no_progress = 0
-            elif not (revision or hb.get("coverage_verdict") == "exhausted_budget"):
+            elif not (revision or (hb.get("coverage_verdict") == "exhausted_budget" and r.limiter is not None)):
                 self.kept.no_progress += 1
                 if r.status is Ending.HANDBACK:
                     self._stalled(handler_row)
