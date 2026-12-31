@@ -20,7 +20,7 @@ Read the one the decision tree (or your finding) points at, not all of them:
 | `references/recon.md` | **Always first.** Network/DNS/LDAP/RPC/SMB enum, null sessions |
 | `references/recon-bloodhound.md` | Any domain account: BloodHound/RustHound/CertiHound/SOAPHound collection, quick-win paths |
 | `references/recon-objects.md` | One object's rights, members or links: privileged groups, GPOs, MachineAccountQuota, deleted objects, RODC, password policy; a domain-joined Linux foothold |
-| `references/kerberos.md` | A bare user list, accounts with an SPN or without pre-authentication, `KRB_AP_ERR_SKEW`: AS-REP/Kerberoasting/timeroasting, user enum |
+| `references/kerberos.md` | A bare user list, accounts with an SPN or without pre-authentication, `KRB_AP_ERR_SKEW`: AS-REP/Kerberoasting/timeroasting, user enum; a ticket in hand and a website that asks `Negotiate` |
 | `references/kerberos-delegation.md` | A delegation flag on an account, or write on a computer object: unconstrained/constrained/RBCD, S4U2self, bronze bit |
 | `references/kerberos-relay-pac.md` | An SPN whose host has no DNS record, a Kerberos login you can coerce, a DC behind on patches: relay, reflection (Ghost SPN), forged PAC, sAMAccountName spoofing |
 | `references/credential-access.md` | A hash, ticket or captured NetNTLM in hand, read on LAPS or a managed account, a Server 2025 DC: PtH/OPtH/PtK, LAPS/gMSA/sMSA/dMSA/BadSuccessor |
@@ -30,7 +30,7 @@ Read the one the decision tree (or your finding) points at, not all of them:
 | `references/credential-access-acl-spray.md` | An edge from an account you hold (`GenericAll`, `WriteAccountRestrictions`), or a recovered password to try on others: ACL/ACE abuse, password spraying |
 | `references/relay-lateral-movement.md` | You need a machine to authenticate to you: coercion (PrinterBug/PetitPotam/DFSCoerce/ShadowCoerce/WSPCoerce), listener ports |
 | `references/relay-poisoning.md` | LLMNR/NBT-NS/mDNS, WPAD or DHCPv6 on your segment, hosts running WebClient: name poisoning, mitm6, WebDAV coercion |
-| `references/relay-ntlm.md` | A login you can forward; signing not required, or required on an unpatched target: NTLM relay (MSSQL, ADFS), LDAP actions, re-authentication |
+| `references/relay-ntlm.md` | A login you can forward, a mail client's (`AUTH NTLM`) among them; signing not required, or required on an unpatched target: NTLM relay (MSSQL, ADFS), LDAP actions, re-authentication |
 | `references/relay-host-to-host.md` | A credential valid on another host, a writable share, PXE, Exchange, Print Spooler: DCOM, share hash-farming, PrintNightmare |
 | `references/trusts.md` | A trust in recon, or an account in `Account Operators`: trust enum, inter-realm tickets, building a trust |
 | `references/trusts-sid.md` | A parent, sibling or trusting domain beyond the one you own: SID History, one-way trust accounts, SID-filtering bypass |

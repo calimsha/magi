@@ -83,7 +83,8 @@ so the sink is the explicit raw assertion.
 
 **Code execution** — `Assembly.Load`/`LoadFrom` with a caller-influenced path,
 `Activator.CreateInstance` on a caller-named type, `CSharpCodeProvider`/Roslyn compiling
-a supplied string, `Type.GetType(userInput)`.
+a supplied string, `Type.GetType(userInput)`. In a .NET Framework site, the request path itself, where
+`<httpRuntime targetFramework>` is absent or below 4.6.2: `skill_ref('web-injection-other', 'aspnet-path-compilation')`.
 → `web-injection-other`
 
 **Authorization** — `[Authorize]`/`[AllowAnonymous]` per controller and per action, and

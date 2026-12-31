@@ -18,6 +18,7 @@ Exec/job paths for alias-only tools and the operator-provisioned tag: `reference
 - **Delegation** — unconstrained, constrained (with/without protocol transition), resource-based constrained (RBCD, incl. SPN-less accounts); S4U2self/S4U2proxy extensions + S4U2self local-privilege-escalation.
 - **Protocol bugs** — bronze bit forwardable-flag bypass (CVE-2020-17049), UnPAC-the-hash via PKINIT+U2U, PAC-validation-bypass class (forged-PAC from MS14-068, sAMAccountName spoofing/missing-PAC DC impersonation from NoPac, dollar-ticket name confusion).
 - **Relay / coercion** — HTTP/multicast poisoning, DNS via mitm6, SMB, reflective relay. (Ticket forging for persistence → `references/persistence-tickets.md`.)
+- **Use** — a held ticket or ccache presented to a website (HTTP Negotiate/SPNEGO).
 
 ## Kerberos Ticket Mechanics
 
@@ -50,6 +51,49 @@ faketime '<MEASURED_DC_TIME>' GetUserSPNs.py -dc-host <DC_FQDN> -dc-ip <DC_IP> '
 Check `command -v faketime` first; where the pod lacks it, hand back the
 prerequisite rather than setting the pod's clock. Use FQDNs with Kerberos, so
 the DC a client talks to is the one whose clock was measured.
+
+## A Kerberos ticket to a website (`WWW-Authenticate: Negotiate`, ccache, curl)
+
+**Assumption:** a site behind Windows sign-on needs the user's password. A ticket is enough: a TGT in a ccache, or a
+service ticket for the site's `HTTP/<fqdn>` alone, without the KDC in reach.
+
+**Signal:** a `401` with `WWW-Authenticate: Negotiate`, and a `krb5cc_*` file, a `.ccache` or a keytab from a foothold.
+**Where:** IIS with Windows authentication, Apache `mod_auth_gssapi`, Java and Hadoop web interfaces, internal admin
+panels. A ticket recovered during the engagement is a credential: record it, and its use takes the `cred-use` gate.
+
+```bash
+export KRB5CCNAME=FILE:/workspace/evidence/<user>.ccache
+klist -e                                                   # principal, realm, expiry, encryption types
+curl -sS -o /dev/null -w '%{http_code}\n' http://<FQDN>/   # control, in a curl of its own: 401
+curl -sS -i --negotiate -u : http://<FQDN>/                # `-u :` hands over no name: the ticket has it
+klist                                                      # a line HTTP/<FQDN>@<REALM> is new: the KDC gave the ticket
+```
+
+Write the host as its SPN has it: curl asks for `HTTP/<host of the URL>`, so an address or an alias asks for a name the
+KDC does not know. Where the name does not resolve in the pod, add `--resolve <FQDN>:80:<IP>`. The pod needs the realm's
+KDC in a `krb5.conf` (`KRB5_CONFIG` names one of yours) unless the ccache already holds the service ticket.
+
+**Proof:** `200` with a page that names the principal, where the control got `401`. A `403` after the exchange, or a
+`401` whose `WWW-Authenticate: Negotiate` carries a token, is a login too: that user has no right to this page, so try
+another.
+
+**Not it:** the `401` again. `curl -v` says why:
+
+| `curl -v` says | Meaning |
+|---|---|
+| `No Kerberos credentials available` | `KRB5CCNAME` names no readable cache |
+| `Ticket expired` | the cache is read, its ticket is too old |
+| `Server HTTP/… not found in Kerberos database` | wrong name for the SPN |
+| `Cannot find KDC for realm`, `Cannot contact any KDC` | no KDC known, or none in reach |
+| a clock skew error | § Clock skew, above |
+| no GSS line, and the site offers `NTLM` alone | no Kerberos there |
+
+Several URLs in one curl share connections. A server that ties the login to the connection may answer a later request
+without credentials as the ticket's user, so each control runs in its own curl.
+
+**Siblings:** a keytab gives the ticket (`references/recon-objects.md`, keytab files); a delegation right gives one for
+`HTTP/<FQDN>` as another user (`references/kerberos-delegation.md`). Signed in → `skill_ref('web-authz', 'access-control')`
+for what this user reaches.
 
 ## Roasting Techniques
 

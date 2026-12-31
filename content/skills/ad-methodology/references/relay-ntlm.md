@@ -188,6 +188,48 @@ Extended protection for authentication
 is rejected and `Require` is stricter; the relay lands against `None`, or with
 a non-CBT client such as Firefox on macOS against `Allow`.
 
+## A mail client's NTLM login as the source (IMAP, POP3, SMTP)
+
+**Assumption:** a login that can be relayed comes from coercion or a poisoned name over SMB or HTTP. Mail protocols carry
+the same NTLM exchange in `AUTH NTLM`, often after STARTTLS, and a mail program or a service that polls a mailbox logs in
+on a timer, with no one to coerce.
+
+**Signal:** a client or a poller set to integrated sign-on, and a way to be its mail server: the server's DNS name (a
+record you may write in AD DNS, `references/relay-poisoning.md` § Multicast & DNS-based name poisoning), its host, or the
+path to it. TLS stops it where the client checks the certificate and you hold none it accepts.
+
+**Test**, from the least to the most:
+1. Read-only: does the real server offer NTLM, so that its clients may be set to it?
+   ```bash
+   nmap -Pn -p 25,110,143,587 --script imap-capabilities,pop3-capabilities,smtp-commands,imap-ntlm-info,pop3-ntlm-info,smtp-ntlm-info <MAIL_HOST>
+   ```
+   `AUTH=NTLM` in the list, or a domain and host name in the `ntlm-info` answer: yes. A `no` says nothing of a client
+   that would take NTLM from another server.
+2. With a test account of yours in a client of the same kind and settings: does it send its login to a listener that
+   offers `AUTH=NTLM`? Responder has mail listeners (operator setup, `references/relay-lateral-movement.md` § Listener
+   Ports; IMAP with NTLM only in recent versions). A captured NetNTLMv2 answer is the proof that the source works.
+3. The relay. `ntlmrelayx` has no receiver for a mail protocol. A small mail listener in front of it has to hand each
+   message on to its `<HTTP_RECEIVER>`: the client's first message as `Authorization: NTLM …`, the challenge back out of
+   `WWW-Authenticate`, then the client's last message. No tool of the image does this: ask the operator for it
+   (`gate_request(kind="operator")`), with the port the client dials (143, 993, 110, 995, 25 or 587) booked by its number.
+   Take the client of step 2 first. Hold the session and read one share as the proof; without `<SOCKS>` the default
+   action against SMB dumps the target's SAM:
+   ```bash
+   ntlmrelayx.py -t smb://$TARGET <HTTP_RECEIVER> <SOCKS>
+   ```
+
+A DNS record or a listener that real clients reach takes their mail away while it stands: a `state-change` gate that
+names the clients and the minutes, the record's removal registered first.
+
+**Proof:** a share of the target listed as the mail client's account, whose password you never had. The control: a host
+that requires signing refuses the same login (§ Re-authentication for what is left there).
+
+**Not it:** a client that logs in with OAuth, Kerberos or a plain password (the last is a captured password, its own
+finding); a client that stops at the certificate; a hash captured and not relayed.
+
+**Siblings:** SQL Server, LDAP and HTTP clients pointed at a server of yours. The accounts to look for are service
+accounts: scanners that mail, ticket systems that read a mailbox, monitoring.
+
 ## Relay & coercion to MSSQL (generic, outside SCCM)
 
 SQL Server is an NTLM relay target and coercion source, independent of any

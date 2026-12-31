@@ -25,6 +25,7 @@ Read the reference matching the sink you've found:
 | A contact, invite or share form that sends mail, a domain allow-list on addresses: header/envelope injection, `mail()` 5th-parameter, address parser differentials, SMTP smuggling (lab-only) | `references/email-smtp.md` |
 | A WAF, validator or character blocklist is all that stops a payload: Unicode normalisation, best-fit/WorstFit, code points truncated to a byte, charset (GBK/UTF-7/EBCDIC), double-decode, NUL, with inert probes | `references/unicode-parser-differentials.md` |
 | Live classic-ASP site (`.asp`, `ASPSESSIONID`): does request data choose the COM ProgID? harmless-construction proof (source audit: `skill_ref('code-audit-languages', 'classic-asp-vbscript')`) | `references/classic-asp-com.md` |
+| ASP.NET on IIS (`.aspx`, `X-AspNet-Version`), a log with `/.../` or `(X(A))` paths: does the URL path reach the page compiler? three-dot alias, marker proof | `references/aspnet-path-compilation.md` |
 | A create or update body that takes an extra field such as `role` (mass assignment, INPV-20); your text exported to CSV or Excel (formula injection) | `references/object-data-injection.md` |
 | SSTI (INPV-18) → `web-injection-ssti` · Prototype pollution (no official WSTG ID) → `web-injection-prototype-pollution` | *(own skills)* |
 | An upload, thumbnail or convert feature: engine fingerprint first, then ImageMagick, Ghostscript | `references/document-media-fingerprint-image.md` |
