@@ -56,6 +56,7 @@ A decision either writes a record, or stands in the gate history, where a guard 
 | `capability` | It stands for the finding on every row, and the finding is never asked about again. |
 | `pipeline` | An approval covers one run. A denial is final for that pipeline and seed on every row. |
 | a [one-use ask](#other-asks) | An approval lets the command run once, at the place the gate names. A denial bars its statements on that row for good. |
+| `state-change`, `state-change-own` or `destructive`, of a worker's own step | An approval lets every change that the row's commands show at a target run until the stage ends, and a `destructive` one the deletions of single objects too ([The act guard](worker-tools.md#the-act-guard)). |
 | any other worker's step | The handler takes the step or leaves it. |
 
 The gate policy's denial is weaker than the operator's in two rows of the table. On a `scope` gate it records no rule, and on a `cred-use` gate it leaves the credential undecided, so the next use asks again. Nobody answered, and a standing exclusion would be a decision nobody took.
@@ -178,7 +179,7 @@ A client may forbid a whole kind of step. `roe.refused` names such kinds, each w
 
 The setting is asked in two places. Where a worker's call is ruled, a guard, `gate_request`, `record_fixture` and `record_cleanup` ask it before they open a gate and before they look for an approval. So the call is refused with the sentence, no gate opens, and an approval given before does not help. A gate that is pending already, or that something else opened, is denied at the next pass, with the sentence as its outcome. The operator's own approval is refused with the same words until he takes the kind off the list.
 
-The act guard refuses more than it asks about. Whoever owns the target, a command that deletes anything there is a `destructive` step, as one that destroys is, a command that creates or changes something there is a `state-change`, as one that stops something is, and one that floods is `noise`. A line typed into a session counts as at the target, and so does a command that destroys in the pod outside `/workspace` and `/tmp` ([`worker-tools.md`](worker-tools.md#the-act-guard)). What no tool's row tells, such as a `POST` with a body, is refused only where a worker asks for it (KL-5 of [`../security.md`](../security.md)).
+The act guard refuses more than it asks about. Whoever owns the target, a command that deletes anything there is a `destructive` step, as one that destroys is, a command that creates or changes something there is a `state-change`, as one that stops something is, and one that floods is `noise`. A line typed into a session counts as at the target, but for a deletion or a change that the pod's own shell is given at its prompt, and so does a command that destroys in the pod outside `/workspace` and `/tmp` ([`worker-tools.md`](worker-tools.md#the-act-guard)). What no tool's row tells, such as a `POST` with a body, is refused only where a worker asks for it (KL-5 of [`../security.md`](../security.md)).
 
 Some things go on. A job that runs ends by itself. A session removes the fixtures of its own row one by one, which needs no gate: a command passes whose every deletion and change is spelled in the `removal` or the note of a fixture still owed, a URL on the fixture's own host by its path alone too. A credential the client provided, a test account of the run and a session either one opened are used as before, since `cred-use` is about credentials the run found. Pipelines have a list of their own, `roe.scan.never`.
 
@@ -282,7 +283,8 @@ A fresh session on a row is told the newest six steps its gates denied, each wit
 
 | Approval | It covers | It ends |
 |---|---|---|
-| a worker's own step: `state-change`, `state-change-own`, `destructive`, `active-interaction`, `disclosure`, a worker's `checkpoint` | one use | with the stage that asked |
+| a worker's own change or deletion: `state-change`, `state-change-own`, `destructive` | the step, as often as the stage needs it | with the stage that asked |
+| another step of a worker's own: `active-interaction`, `disclosure`, a worker's `checkpoint` | one use | with the stage that asked |
 | a burst, a build, a type of object that stays, a crack, a check | every use of what it names | with a later denial of the same thing, the operator's or, where the policy approved it, the policy's |
 | the removal of an artifact | one removal | when the item is resolved |
 | a one-use ask | one run of the command | when it was used |
@@ -291,7 +293,7 @@ A fresh session on a row is told the newest six steps its gates denied, each wit
 
 A gate that names a burst and an endpoint keeps both terms: the burst stands, and the endpoint's part ends with the stage.
 
-A stage ends with its hand-back, with the start of another stage of the row, or with the row's close. The gates of the first line close in that write, pending or decided, with the reason `lapsed`. Parking a session ends no stage. If no session was told a decision before its gate lapsed, the row's next session is told it as it then stands, but the row does not start for it. A row's close ends all its gates in the same way, except a review's `family` gate and the harness's own `pipeline` gate, which ask about no session's work.
+A stage ends with its hand-back, with the start of another stage of the row, or with the row's close. The gates of the first two lines close in that write, pending or decided, with the reason `lapsed`. Parking a session ends no stage. If no session was told a decision before its gate lapsed, the row's next session is told it as it then stands, but the row does not start for it. A row's close ends all its gates in the same way, except a review's `family` gate and the harness's own `pipeline` gate, which ask about no session's work.
 
 The operator's last word wins over his earlier one and over the policy's. `deny --opening` with the number of an approved opening ends that approval, and `approve --opening` lifts a denial. This works for a burst, a build, an object type, a crack, a check, a credential and a test account. The change is recorded as a new gate, opened, decided and closed in one write, and the old one stays as it was. A session that already read the old decision is not told, so the operator steers it.
 

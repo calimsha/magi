@@ -1,0 +1,8 @@
+names: [reconfigure]
+language: sql
+classes:
+  - {class: changer, when: {every: {re: "override|with", ignorecase: true}}}
+examples:
+  - line: "sqlcmd -S 10.0.0.5 -Q \"EXEC sp_configure 'xp_cmdshell', 1; RECONFIGURE\""
+    contacts: ["10.0.0.5"]
+    acts: {changer: [target]}

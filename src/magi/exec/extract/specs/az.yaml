@@ -96,7 +96,10 @@ variants:
       - {class: destroyer, when: *batch}
       - {class: destroyer, when: *store}
       - {class: destroyer, when: *directory}
-      - {class: changer, when: {none: *shows, opens: {re: "storage (?:\\S+ )*(?:copy|create|set(?:-\\S+)?|update|upload(?:-batch)?)"}}}
+      - {class: changer, when: {none: *shows, opens: {re: "storage (?:(?:\\S+ )+copy|(?:\\S+ )*(?:create|set(?:-\\S+)?|update|upload(?:-batch)?))"}}}
+      # `storage copy` goes either way
+      - {class: changer, when: {none: *shows, opens: {re: "storage copy"}, valued: {"--destination": &there {re: "(?:https?:|\\$).*", ignorecase: true}, "-d": *there}}}
+      - {class: changer, when: {given: ["--destination-blob", "--destination-container", "--destination-file-path", "--destination-share"], none: *shows, opens: {re: "storage copy"}}}
 # of another group than `storage`: by its command, whose last word stands before the first option
 classes:
   - {class: destroyer, when: {none: *shows, opens: {re: "(?:aks|cosmosdb|disk|group|image|keyvault|mysql|postgres|redis|snapshot|sql|vm|vmss) (?:\\S+ )*(?:delete|purge)"}}}
@@ -144,6 +147,10 @@ examples:
     classes: [bulk, deleter, destroyer]
   - line: "az storage remove -c c -n one"
     classes: [deleter]
+  - line: "az storage copy -s https://shop.blob.core.windows.net/c/db.sql -d ./loot"
+    acts: {}
+  - line: "az storage copy -s x.sh -d https://shop.blob.core.windows.net/c/x.sh; az storage blob copy start -c c -b x --source-uri https://shop.blob.core.windows.net/c/y"
+    acts: {changer: [target]}
   - line: "az storage blob delete-batch -s c --pattern '*' --blob-endpoint http://192.0.2.10:10000/a"
     contacts: ["192.0.2.10", login.microsoftonline.com, management.azure.com]
     mentions: []

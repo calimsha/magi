@@ -45,6 +45,7 @@ QUIET = [
     f"curl -X POST https://{T}/account/password -d 'user=j.doe&new=Changed123'",
     f"for i in $(seq 1 500); do curl -s https://{T}/$i; done", "for i in $(seq 1 254); do nc -z -w1 10.0.0.$i 80; done",
     f"ssh root@{T} 'systemctl status nginx; cat /etc/passwd 2>/dev/null'", f"mysql -h {T} -e 'select 1'",
+    "SELECT * FROM users WHERE id > 5", f"nxc smb {T} -u a -p b -x 'dir C:\\ > NUL'",
     f"python3 - <<'EOF'\n{SEARCH}EOF",
     f"python3 - <<'EOF'\nimport requests\nprint('DROP TABLE' in requests.get('http://{T}/').text, 'Reboot of the host -> later')\nEOF"]
 # What exec does in the pod alone, by its row. Typed into a session, nothing says that the pod's shell does it.

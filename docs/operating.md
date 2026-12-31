@@ -1038,6 +1038,11 @@ a brute-force tool. A full BloodHound collection asks at the same gate. An appro
 host for the rest of the engagement. On a client's or a program's target the gate also asks before logins that could lock an
 account; that approval covers the accounts it names, until the time it gives.
 
+Before a session changes something on a target, or deletes one thing that it did not make, it asks at a `state-change` or a
+`destructive` gate and says what the step is. A command that shows such a step is refused until you allowed one. Your approval
+then covers the steps of that kind until the session's present stage ends, a `destructive` one any change too. MAGI does not
+compare a command with what was asked, and it sees no change that a `POST` makes.
+
 A step of a kind that [`roe.refused`](engagement-files.md#steps-refused-for-good) names opens no gate: it is refused.
 
 ### When a target waits

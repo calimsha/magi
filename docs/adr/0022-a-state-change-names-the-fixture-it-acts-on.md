@@ -46,9 +46,10 @@ the object is still a state change of its own.
 
 Each object costs one record before it is made.
 
-The harness sees neither the creation nor the removal. A registration made too late reads like one made in time, the
-step of a gate is the handler's statement, and an object built with a finding that it does not name reads as built
-with the access the run was given. The rule holds what the ledger records, not what a command did.
+The harness sees a creation or a removal only where a tool's row tells it from the command (ADR-0074), and not of which object it
+is. A registration made too late reads like one made in time, the step of a gate is the handler's statement, and an object built
+with a finding that it does not name reads as built with the access the run was given. The rule holds what the ledger records, not
+what a command did.
 
 `docs/architecture/gates.md` tells how the policy rules on these kinds, `docs/architecture/ledger.md` how the items
 are kept.

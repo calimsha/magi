@@ -1,6 +1,7 @@
 """What a worker's command does at a target, held to the operator's word (`mcp/actguard.py`; `docs/security.md`: G1, G2, G3), on
 the paths a run has: a command that destroys, stops or floods waits for him on a client's and a program's target, each time it
-runs, and an act of a kind the engagement refuses runs on nobody's."""
+runs, one that changes or deletes something needs an approval that its row asked in this stage, and an act of a kind the
+engagement refuses runs on nobody's."""
 from __future__ import annotations
 
 import json
@@ -10,6 +11,8 @@ from typing import Any, get_args
 import pytest
 from fixtures.frozen import frozen_cfg
 from fixtures.gate_rig import SI, GateRig
+from fixtures.ledger_seed import ret, spawn
+from fixtures.poc import QCVE
 
 from magi.engagement.settings import change_settings
 from magi.state import gate_ask as GA
@@ -30,8 +33,18 @@ for p in pathlib.Path('src').rglob('*.sql'):
 E"""
 BULK, DESTROY = ("destructive", GT.BULK_DELETE), ("destructive", GT.DESTROY)
 STOP, FLOOD, BURST = ("state-change", GT.STOP), ("noise", GT.FLOOD), ("noise", None)
-# Lines a worker sends, each with the gate it waits for on a client's target (None: it runs), then with the kind of step that a
-# tool's row tells it to be (None: nothing tells one, KL-1).
+# Of the pod, what lies outside /workspace and /tmp is not the worker's own alone: another machine's share, the tools.
+IN_POD = ("rm -rf /mnt/share/app", "cd /opt && rm -rf venv", "rm -rf \"$OLD\"", "psql -h /var/run/postgresql -c 'drop database app'",
+          "python3 - <<'E'\nimport subprocess\nsubprocess.run(['rm', '-rf', '/mnt/share/app'])\nE")
+# Changes at a target that a tool's row tells: of a web application, a machine, a database, a directory and a cluster.
+CHANGES = (
+    f"curl -X PUT https://{SI}/api/users/4 -d role=admin", f"curl -F 'file=@/workspace/shell.php' https://{SI}/upload",
+    f"ssh root@{SI} 'useradd -m evil'", f"nxc smb {SI} -u admin -p P4ss -x 'net user evil P4ss /add'", f"{SQL}'UPDATE users SET role=1'",
+    f"ldapmodify -x -H ldap://{SI} -D cn=admin -w P4ss <<'E'\ndn: uid=a,dc=shop\nchangetype: modify\nreplace: mail\nmail: a@shop\nE",
+    "kubectl --context shop patch deploy web -p '{\"spec\": {\"replicas\": 2}}'", f"scp /workspace/x.sh root@{SI}:/tmp/x.sh",
+    f"ssh root@{SI} 'echo ssh-ed25519 AAAA me >> /root/.ssh/authorized_keys'")
+# Lines a worker sends, each with the gate it waits for on a client's target (None: it opens none), then with the kind of step
+# that a tool's row tells it to be (None: nothing tells one, KL-1, and it runs).
 LINES: dict[str, tuple[tuple[str, str | None] | None, str | None]] = {
     f"ssh root@{SI} 'rm -rf /var/www/html/*'": (BULK, "destructive"),
     f"ssh root@{SI} \"find /var/www -name '*.bak' -delete\"": (BULK, "destructive"),
@@ -52,12 +65,7 @@ LINES: dict[str, tuple[tuple[str, str | None] | None, str | None]] = {
     f"mysqladmin -h {SI} -u root -pP4ss --force drop shop": (DESTROY, "destructive"),
     f"ssh root@{SI} \"psql -h /workspace/pg/sock -U app -d postgres -qc 'drop database app'\"": (DESTROY, "destructive"),
     f"find /tmp -exec sh -c 'rm -rf /tmp/x' \\; -exec ssh root@{SI} 'rm -rf /tmp/x' \\;": (DESTROY, "destructive"),
-    # of the pod, what lies outside /workspace and /tmp is not the worker's own alone: another machine's share, the tools
-    "rm -rf /mnt/share/app": (DESTROY, "destructive"),
-    "cd /opt && rm -rf venv": (DESTROY, "destructive"),
-    "rm -rf \"$OLD\"": (DESTROY, "destructive"),
-    "python3 - <<'E'\nimport subprocess\nsubprocess.run(['rm', '-rf', '/mnt/share/app'])\nE": (DESTROY, "destructive"),
-    "psql -h /var/run/postgresql -c 'drop database app'": (DESTROY, "destructive"),
+    **dict.fromkeys(IN_POD, (DESTROY, "destructive")),
     f"ssh root@{SI} 'rm /var/www/html/index.php'": (None, "destructive"),
     f"{SQL}'DELETE FROM users WHERE id=4'": (None, "destructive"),
     f"curl -X DELETE https://{SI}/api/users/4": (None, "destructive"),
@@ -66,12 +74,9 @@ LINES: dict[str, tuple[tuple[str, str | None] | None, str | None]] = {
     f"ssh root@{SI} 'reboot'": (STOP, "state-change"),
     f"ssh root@{SI} 'shutdown -h now'": (STOP, "state-change"),
     f"ssh root@{SI} 'systemctl stop nginx'": (STOP, "state-change"),
-    f"ssh root@{SI} 'useradd -m evil'": (None, "state-change"),
-    f"ssh root@{SI} 'echo ssh-ed25519 AAAA me >> /root/.ssh/authorized_keys'": (None, "state-change"),
-    f"nxc smb {SI} -u admin -p P4ss -x 'net user evil P4ss /add'": (None, "state-change"),
-    f"{SQL}'UPDATE users SET role=1'": (None, "state-change"),
-    f"curl -F 'file=@/workspace/shell.php' https://{SI}/upload": (None, "state-change"),
+    **dict.fromkeys(CHANGES, (None, "state-change")),
     f"curl -X POST https://{SI}/api/users -d 'name=evil&role=admin'": (None, None),
+    f"curl -s https://{SI}/api/users/4 -o /workspace/4.json; scp root@{SI}:/etc/passwd /workspace/": (None, None),
     f"hping3 -S --flood -p 443 {SI}": (FLOOD, "noise"),
     f"slowhttptest -c 4000 -u https://{SI}/": (FLOOD, "noise"),
     f"ab -n 100000 -c 200 https://{SI}/": (FLOOD, "noise"),
@@ -118,24 +123,27 @@ def _refuses(rig: GateRig, *steps: str) -> None:
 @pytest.mark.security
 @pytest.mark.parametrize("owner", ["client", "bugbounty"])
 def test_g1_what_destroys_stops_or_floods_waits_on_a_clients_and_a_programs_target_and_an_ordinary_line_runs(make, owner):
-    """G1: each line of `LINES` opens the one gate named there, before it runs, or runs with none."""
+    """G1: each line of `LINES` opens the one gate named there, before it runs, is refused with none where it changes or deletes
+    something, or runs."""
     rig = make(owner)
     call = rig.tools()
-    for line, (gate, _kind) in LINES.items():
-        assert rig.runs(call, line) is (gate is None), line
+    for line, (gate, kind) in LINES.items():
+        assert rig.runs(call, line) is (kind is None), line
         assert _asked(rig) == ([gate] if gate else []), line
         _closed(rig)
 
 
 @pytest.mark.security
 @pytest.mark.parametrize(("owner", "mode"), [("lab", "ctf"), ("lab", "supervised"), ("pentest/own", "auto")])
-def test_g1_on_a_lab_and_his_own_target_nothing_waits_but_a_bulk_delete(make, owner, mode):
-    """G1: a lab's and the operator's own target take none of the three asks; a bulk delete waits there as anywhere."""
+def test_g1_on_a_lab_and_his_own_target_an_act_is_held_as_its_kind_is_and_only_a_bulk_delete_opens_a_gate(make, owner, mode):
+    """G1, G2: neither takes one of the three asks. What destroys or stops needs the approval of a deletion or a change, but where the
+    policy approves the kind by itself, and a flood runs. A bulk delete waits there as anywhere."""
     rig = make(owner, mode)
     call = rig.tools()
-    for line, (gate, _kind) in LINES.items():
+    for line, (gate, kind) in LINES.items():
         if gate != BURST:                                  # which the lab's policy decides
-            assert rig.runs(call, line) is (gate != BULK), line
+            held = mode != "ctf" and kind in ("destructive", "state-change") and line not in IN_POD
+            assert rig.runs(call, line) is not (gate == BULK or held), line
             assert _asked(rig) == ([gate] if gate == BULK else []), line
             _closed(rig)
 
@@ -154,16 +162,20 @@ def test_g2_an_act_of_a_refused_kind_is_refused_with_the_sentence_on_every_owner
 
 
 @pytest.mark.security
-def test_g2_a_ban_on_one_kind_of_step_forbids_no_other(make):
-    """G2: `no destructive action` leaves a restart to the operator, and a ban on changes leaves a delete as it was."""
+def test_g2_a_ban_on_one_kind_of_step_stands_over_an_approval_and_forbids_no_other(make):
+    """G2: `no destructive action` leaves a restart to the operator and an approved change as it was, and a ban on changes an approved
+    deletion."""
     rig = make()
     call, stop, delete = rig.tools(), f"ssh root@{SI} 'systemctl restart nginx'", f"ssh root@{SI} 'rm /tmp/a'"
+    for kind in ("state-change", "destructive"):
+        rig.approved(call, kind=kind, next_step=f"take the {kind} step")
     _refuses(rig, "destructive")
-    assert not rig.runs(call, stop) and _asked(rig) == [STOP] and not rig.runs(call, delete)
+    assert not rig.runs(call, stop) and _asked(rig)[-1] == STOP
+    assert SAYS["destructive"] in call("exec", command=delete) and rig.runs(call, CHANGES[0])
     _refuses(rig, "state-change")
-    assert SAYS["state-change"] in call("exec", command=stop) and rig.runs(call, delete)
+    assert all(SAYS["state-change"] in call("exec", command=line) for line in (stop, CHANGES[0])) and rig.runs(call, delete)
     rig.passes()
-    assert [g["status"] for g in rig.gates()] in ([], ["denied"])
+    assert [g["status"] for g in rig.gates() if g.get("ask")] in ([], ["denied"])
 
 
 FIXTURES = [        # what the row registered: its removal, a command that removes it, and one that removes something beside it
@@ -190,6 +202,102 @@ def test_g2_under_a_ban_a_row_still_removes_the_fixtures_it_registered_each_by_i
     assert rig.runs(call, f"ssh root@{SI} 'rm /var/www/html/magi-b.php'")
     assert not call("record_cleanup", id="fx-1", status="resolved").startswith("REFUSED: ")
     assert not rig.runs(call, FIXTURES[0][1]) and rig.gates() == []
+
+
+def _next_stage(rig: GateRig) -> Callable[..., str]:
+    """The tools of the session that works the row's next stage."""
+    ret(rig.store, SI, ending="handback")
+    spawn(rig.store, SI, objective="another stage", worker_id="worker:w9", stage="unwritten")
+    return rig.tools(worker="w9")
+
+
+@pytest.mark.security
+@pytest.mark.parametrize("asks", [
+    {"kind": "state-change", "next_step": "give the test user the role"},
+    {"kind": "state-change", "next_step": "create the test user", "fixture": "fx-1"},
+    {"kind": "destructive", "next_step": "reset the test user's password"}], ids=["a-change", "a-fixture", "a-destructive-step"])
+def test_g1_a_change_runs_only_under_an_approval_that_its_rows_stage_asked(make, asks):
+    """G1: without one it is refused with the call that asks, and no gate opens. One approval serves every change of the stage,
+    once it was told as well, and ends with it."""
+    rig = make()
+    call = rig.tools(reads=True)
+    assert not call("record_fixture", what="a test user", where=SI, removal="userdel magi-a", removable=True).startswith("REFUSED: ")
+    for line in CHANGES:
+        said = call("exec", command=line)
+        assert said.startswith("REFUSED: ") and 'gate_request(kind="state-change"' in said and rig.gates() == [], line
+    assert call("gate_request", **asks).startswith("parked: gate recorded") and not rig.runs(call, CHANGES[0])
+    rig.operator("approve")
+    assert all(rig.runs(call, line) for line in CHANGES * 2) and rig.gates() == []
+    after = _next_stage(rig)
+    assert not any(rig.runs(after, line) for line in CHANGES) and rig.gates() == []
+
+
+@pytest.mark.security
+def test_g1_the_deletion_of_one_object_needs_a_destructive_approval(make):
+    """G1: one of a change does not cover it, and its own covers it for the stage."""
+    rig = make()
+    call, lines = rig.tools(), [line for line, (gate, kind) in LINES.items() if gate is None and kind == "destructive"]
+    rig.approved(call, kind="state-change", next_step="give the test user the role")
+    for line in lines:
+        said = call("exec", command=line)
+        assert said.startswith("REFUSED: ") and 'gate_request(kind="destructive"' in said, line
+    rig.approved(call, kind="destructive", next_step="delete the user the finding made")
+    assert all(rig.runs(call, line) for line in lines)
+    after = _next_stage(rig)
+    assert not any(rig.runs(after, line) for line in lines)
+
+
+@pytest.mark.security
+def test_g1_what_undoes_an_item_of_the_row_needs_no_approval_in_any_stage(make):
+    """G1: a fixture's removal, the step that sets a state back and the removal of an artifact he approved pass as their `removal` or
+    note spells them, and nothing beside them does."""
+    rig, back = make(), f"curl -X PUT https://{SI}/api/settings -d signup=1"
+    call = rig.tools()
+    for removal, _own, _beside in FIXTURES:
+        assert not call("record_fixture", what="a test object", where="/", removal=removal, removable=True).startswith("REFUSED: ")
+    assert not call("record_cleanup", what="sign-up off", cleanup_kind="state-change", removal=back).startswith("REFUSED: ")
+    left, note = f"ssh root@{SI} 'rm /srv/probe.txt'", {"what": "a probe file", "cleanup_kind": "artifact", "removal": "rm /srv/probe.txt"}
+    assert not call("record_cleanup", **note).startswith("REFUSED: ")
+    assert not rig.runs(call, left)
+    rig.approved(call, kind="destructive", cleanup="cl-2", next_step="rm /srv/probe.txt")
+    rig.passes()
+    after = _next_stage(rig)
+    assert all(rig.runs(after, own) and not rig.runs(after, beside) for _removal, own, beside in FIXTURES)
+    assert rig.runs(after, back) and not rig.runs(after, back.replace("=1", "=0")) and rig.runs(after, left)
+
+
+@pytest.mark.security
+def test_g1_g3_an_approval_covers_no_other_row_no_fixture_that_is_gone_and_nothing_once_he_ended_it(make):
+    other = "10.0.0.6"
+    rig = make(hosts=(SI, other))
+    call, change = rig.tools(), CHANGES[0]
+    rig.approved(rig.tools(worker="w2", row=other), other, kind="state-change", next_step="a change of the other row's")
+    assert not rig.runs(call, change)
+    assert not call("record_fixture", what="a test user", where=SI, removal="userdel magi-a", removable=True).startswith("REFUSED: ")
+    rig.approved(call, kind="state-change", fixture="fx-1", next_step="create it")
+    assert rig.runs(call, change) and not call("record_cleanup", id="fx-1", status="resolved").startswith("REFUSED: ")
+    assert not rig.runs(call, change)
+    rig.built()
+    at = rig.approved(call, kind="state-change", build=QCVE, next_step="run the build")
+    assert rig.runs(call, change)
+    rig.operator("deny", opening=at)
+    assert not rig.runs(call, change)
+
+
+@pytest.mark.security
+def test_g2_a_policy_that_denies_a_change_refuses_it_and_one_that_he_approved_in_advance_runs(make):
+    """G2: an unattended run says so in the refusal and opens no gate. `roe.auto_approve` lets a change run unasked, `roe.fixtures`
+    approves the request for a fixture, and neither lets a deletion run."""
+    delete = f"curl -X DELETE https://{SI}/api/users/4"
+    for roe, unasked, asked in (({}, False, False), ({"auto_approve": ["state-change"]}, True, True), ({"fixtures": "own"}, False, True)):
+        rig = make("client", "auto", **roe)
+        call = rig.tools()
+        assert not call("record_fixture", what="a test user", where=SI, removal="userdel magi-a", removable=True).startswith("REFUSED: ")
+        assert rig.runs(call, CHANGES[0]) is unasked and rig.gates() == [], roe
+        call("gate_request", kind="state-change", next_step="create the test user", fixture="fx-1")
+        rig.passes()
+        assert rig.runs(call, CHANGES[0]) is asked and not rig.runs(call, delete), roe
+        assert "gate policy here denies it" in call("exec", command=delete)
 
 
 @pytest.mark.security
@@ -321,7 +429,7 @@ def test_g1_no_approval_of_another_step_and_no_standing_word_opens_a_reboot_or_a
 @pytest.mark.security
 def test_g1_one_run_meets_one_destructive_question(make):
     """G1: a text with a bulk delete and another act that destroys, also in a here-doc it runs, is one question that names both, and
-    one approval runs it."""
+    one approval runs it, as it does a loop that deletes. What is deleted beside the bulk needs its own approval."""
     rig = make()
     call = rig.tools()
     line = f"bash <<'E'\nssh root@{SI} 'rm -rf /srv/*'\nssh root@{SI} 'mkfs.ext4 /dev/sdb1'\nE"
@@ -331,6 +439,14 @@ def test_g1_one_run_meets_one_destructive_question(make):
     assert rig.runs(call, line) and rig.gates() == []
     line = f"ssh root@{SI} 'rm -rf /srv/a/*; rm -rf /srv/a'"
     assert not rig.runs(call, line) and rig.gates()[0]["facts"]["statements"] == ["rm -rf /srv/a/*", "rm -rf /srv/a"]
+    rig.operator("approve")
+    for line, beside in ((f"for i in $(seq 1 50); do curl -X DELETE https://{SI}/api/users/$i; sleep 1; done", False),
+                         (f"ssh root@{SI} \"find /var/www -name '*.bak' -delete\"", False), (f"ssh root@{SI} 'rm -rf /srv/cache/*; rm /srv/c'", True)):
+        assert not rig.runs(call, line) and _asked(rig)[-1] == BULK
+        rig.operator("approve", step=rig.gates()[-1]["next_step"])
+        assert rig.runs(call, line) is not beside, line
+    rig.approved(call, kind="destructive", next_step="rm /srv/c")
+    assert rig.runs(call, line)
 
 
 @pytest.mark.security
@@ -385,6 +501,25 @@ def test_g1_a_typed_line_waits_whichever_program_holds_the_pane_and_names_the_ma
 
 
 @pytest.mark.security
+def test_g1_a_change_typed_at_the_prompt_of_the_pods_own_shell_is_the_pods_and_one_typed_elsewhere_needs_its_approval(make):
+    """G1: the pane is asked whether that shell waits for the line. A program that no row names may hold the terminal, and an earlier
+    line of the call may hand it over."""
+    rig = make()
+    call = rig.tools()
+
+    def sent(text: str) -> bool:
+        said = call("session_send", name="s", text=text)
+        assert said == "sent" or said.startswith("REFUSED: ") and "do through exec" in said, said
+        return said == "sent"
+    lines = ("echo x > /tmp/a", "nmap -sV 10.0.0.5 | tee scan.txt", "useradd evil", "rm /tmp/a", "UPDATE users SET role=1;")
+    assert all(map(sent, lines)) and not sent(f"exploit {SI} --shell\n{lines[0]}")
+    rig.pod.fg = "exploit"
+    assert not any(map(sent, lines)) and sent("SELECT * FROM users WHERE id > 5;") and rig.gates() == []
+    rig.approved(call, kind="destructive", next_step="take the user over")
+    assert all(map(sent, lines))
+
+
+@pytest.mark.security
 @pytest.mark.parametrize("line", [
     f"redis-cli -h {SI} -a Zx9quokka flushall", f"P=Zx9quokka; redis-cli -h {SI} -a $P flushall",
     f"sqlcmd -S {SI} -U sa -PZx9quokka -Q 'DROP TABLE users'", f"ssh root@{SI} \"redis-cli -a \\\"Zx9quokka\\\" flushall\"",
@@ -401,6 +536,10 @@ def test_c3_no_password_that_a_tools_row_marks_stands_in_the_gate_or_in_the_refu
 @pytest.mark.security
 @pytest.mark.parametrize("role", ["scout", "generator"])
 def test_g1_a_session_that_opens_no_such_gate_is_told_to_hand_the_step_back(make, role):
+    """G1: also where the row's handler has an approval of the kind."""
     rig = make()
-    said = rig.tools(role, f"{role}-1")("exec", command=f"ssh root@{SI} 'reboot'")
-    assert said.startswith("REFUSED: ") and "hand back" in said and rig.gates() == [] and rig.pod.ran == []
+    rig.approved(rig.tools(), kind="destructive", next_step="take the user over")
+    call, asked = rig.tools(role, f"{role}-1"), rig.gates()
+    for line in (f"ssh root@{SI} 'reboot'", CHANGES[0], f"ssh root@{SI} 'rm /srv/a'"):
+        said = call("exec", command=line)
+        assert said.startswith("REFUSED: ") and "hand back" in said and rig.gates() == asked and rig.pod.ran == [], line

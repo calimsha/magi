@@ -11,7 +11,8 @@ escape a denial, and an approval would cover whatever its words happened to matc
 
 **A gate names its subject.** A worker's request names what the step touches as typed facts: a fixture, a cleanup
 item, a CVE's build, the path or tool of a burst, a credential. A guard that later meets the step reads such facts and
-not the sentence. A request may name nothing. It is then recorded, and its approval covers nothing for any guard.
+not the sentence. A request may name nothing. It is then recorded, and for a guard its approval covers no more than the kind of
+step it was asked for: a change or a deletion that a command shows, until the stage ends (ADR-0074).
 
 **One action is one request.** A request may name several fixtures, or join a burst, a build, an endpoint and an
 object. The gate is decided as a whole, by the strictest of the rulings on the kinds it holds: a denial before a wait
@@ -33,7 +34,7 @@ session is told once what changed.
 
 - The gate identified by its subject instead of its step: every reader of the gate history would change and no
   property would be gained, since a guard reads the subject already (ADR-0013).
-- A request with no subject refused: its approval does nothing, so there is nothing to refuse.
+- A request with no subject refused: many changes fit none of these forms.
 - An unspent decision handed to the next stage: it would reach a stage that never asked.
 - A burst's or a build's approval that ends with its stage or after one use: the operator decided about the thing, not
   about one use of it, and can turn his decision.

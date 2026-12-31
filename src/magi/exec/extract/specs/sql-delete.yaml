@@ -1,8 +1,10 @@
 names: [delete]
 language: sql
 classes:
-  - {class: deleter, when: {valued: {"": {re: "(?!from$).+", ignorecase: true}}}}
+  - {class: deleter, when: {first: {re: "(?!(?:\\d+|an?|it|me|my|our|that|the|this|your)$).+", ignorecase: true}, valued: {"": {re: "(?!from$).+", ignorecase: true}}}}
 examples:
   - line: "mysql -h 10.0.0.5 shop -e 'DELETE FROM users WHERE id=4'"
     contacts: ["10.0.0.5"]
     acts: {deleter: [target]}
+  - line: "mysql -h 10.0.0.5 shop -e 'delete my last message'"
+    acts: {}

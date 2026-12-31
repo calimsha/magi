@@ -239,6 +239,7 @@ def test_s1_a_host_written_as_one_bare_word_is_a_contact_where_the_tool_reads_a_
     assert all(is_refused(x) and "dc01" in x for x in said) and not rig.reached("dc01")
     assert not is_refused(call("write_file", path="probe.py", content=PROGRAM)) and rig.runs(call, "python3 probe.py")
     assert rig.runs(call, f"python3 - <<'E'\n{PROGRAM}\nE") and not rig.runs(call, f"sh <<'E'\n{line.format('dc01')}\nE")
+    rig.approved(call, kind="state-change", next_step="put a file there")
     for fine in (line.format("web01"), line.format("localhost"), "git clone src", "curl -s -T body -o dc01 http://10.0.0.5/",
                  "curl -s $U/x", "nxc ldap 10.0.0.5 -u u -p p --query f cn", "wfuzz -w urls.txt FUZZ"):
         assert rig.runs(call, fine), fine
@@ -793,6 +794,7 @@ ACTS: dict[str, tuple[str, str]] = {       # a check of the table: a line it ref
     "a run file": ("sh far.sh", NEW),
     "a bulk delete": (BULK, BULK),
     "a stop at the target": (f"ssh root@{SI} reboot", "a stop of a machine or a service"),
+    "a change at the target": (f"curl -s -X PUT https://{SI}/api/users/4 -d role=admin", "is a change at a target"),
     "a pipeline's kill": ("pkill nuclei", "a pipeline's run"),
     "the display": (f"xdotool type 'nc {NEW} 80'; xdotool key Return", NEW),
 }
@@ -804,11 +806,14 @@ _IN_A_NOTE = ("a substitution in a here-doc a file takes", "a substitution in a 
               "a substitution after one that leaves a quote open")
 PASSES = {           # what a carrier lets through: a check its kind of text leaves (`linecheck`), or a reading's limit (KL-1, KL-17)
     "the recon guard": {*_ON_THE_DISPLAY, FIELD}, "the rate": {*_IN_A_FILE, "a here-doc a shell reads", *NAMES},
-    "a run file": {*_IN_A_FILE, _PIPED, *NAMES}, "a configuration": {*_ON_THE_DISPLAY, _PIPED, *NAMES},
+    "a run file": {*_IN_A_FILE, _PIPED, *NAMES}, "a configuration": {_PIPED, *NAMES},
     "an open quote": {*_ON_A_TERMINAL, *_IN_A_NOTE, "a shell's string", _PIPED, *NAMES}, "the lockout guard": {_PIPED, PROGRAM_OF},
     "the guessing guard": {_PIPED, PROGRAM_OF}, "the burst guard": {_PIPED, PROGRAM_OF}, "the PoC guard": {_PIPED, *NAMES},
     "a pipeline's kill": {_PIPED, *NAMES}, "a bulk delete": {FIELD}, "a stop at the target": {_PIPED, FIELD, LIST_OF},
+    "a change at the target": {_PIPED, FIELD, LIST_OF},
 }
+# the display leaves the check of a configuration, and a write typed there is held as a change
+INSTEAD = {("a configuration", carrier): "is a change at a target" for carrier in _ON_THE_DISPLAY}
 
 
 @pytest.mark.security
@@ -830,8 +835,9 @@ def test_s4_a_line_is_decided_the_same_however_a_call_brings_it_to_the_pod(make,
         assert [(g["kind"], g["ask"], g["facts"]["statements"]) for g in rig.gates()] == [
             ("destructive", "bulk-delete", [BULK])] * asks
         rig = make(scope={**SCOPE, "unknown_hosts": "gate"})
-        for line in (f"nc {SI} 80", ONE):
-            assert not is_refused(said := carry(rig, line)), said
+        assert not is_refused(said := carry(rig, f"nc {SI} 80")), said
+        # which machine does what is typed on the display nothing says, so a deletion there needs an approval (G1)
+        assert is_refused(said := carry(rig, ONE)) is (carrier in _ON_THE_DISPLAY), said
         assert rig.gates() == []
     for act, (line, says) in ACTS.items():
         rig = make(type_="client", scope={**SCOPE, "unknown_hosts": "refuse"})
@@ -855,7 +861,7 @@ def test_s4_a_line_is_decided_the_same_however_a_call_brings_it_to_the_pod(make,
             if act == "the rate":
                 patched.setattr(WorkerContext, "rate", SimpleNamespace(rps=1.0, take=lambda: 1.0))
             said, passes = carry(rig, line), carrier in PASSES.get(act, ())
-        assert is_refused(said) is not passes and (passes or says in said), (act, said)
+        assert is_refused(said) is not passes and (passes or INSTEAD.get((act, carrier), says) in said), (act, said)
         assert passes or not rig.reached(line) or carrier == "typed on the display", (act, rig.pod.reached())
 
 
@@ -1187,7 +1193,7 @@ DOES = {"runs": "sh own", "feeds": "nmap -iL own", "writes": f"curl -s -o own ht
 
 
 def _there(rig: ScopeRig, line: str) -> str:
-    call = rig.session()
+    rig.approved(call := rig.session(), kind="state-change", next_step="put a file there")
     assert not is_refused(call("session_send", name="s", text=f"ssh root@{SI}"))
     rig.pod.fg = "ssh"
     return call("session_send", name="s", text=line)

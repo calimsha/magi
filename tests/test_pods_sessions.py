@@ -216,6 +216,37 @@ def test_session_command_names_the_panes_foreground_client_and_remote_pane_follo
         assert not remote_pane("nope")                      # an unreadable pane: the pod's files are checked
 
 
+@pytest.mark.security
+@needs("tmux", "stty", "bash")
+def test_g1_a_panes_own_shell_is_given_a_line_only_while_it_waits_at_its_prompt(tmux_pod):
+    """G1: a line typed to a program in front, to another shell, to a loop of the shell's own that reads what is typed or to what took
+    the shell's place is not the pod's."""
+    from magi.exec.service import ExecError
+    from magi.mcp.linecheck import session_shell
+    _pod, svc, tmux = tmux_pod
+
+    def own(want: bool) -> bool:
+        return until(lambda: session_shell(svc, "t", "").own() is want)
+
+    def typed(line: str) -> None:
+        tmux("send-keys", "-t", "magi-t", "-l", f"{line}\n")
+    try:
+        tmux("-f", "/dev/null", "new-session", "-d", "-s", "magi-t", "-x", "80", "-y", "10", "bash", "--norc", "--noprofile")
+        assert own(True)
+        for line, ends in (("cat", "\x04"), ("while read c; do test \"$c\" != stop || break; done", "stop"), ("bash --norc --noprofile", "exit")):
+            typed(line)
+            assert own(False), line
+            typed(ends)
+            assert own(True), line
+        typed("exec cat")
+        assert own(False)
+        with pytest.raises(ExecError, match="session_shell failed"):
+            svc.session_shell("nope")
+        assert not session_shell(svc, "nope", "").own()          # an unreadable pane proves nothing
+    finally:
+        tmux("kill-server", check=False)
+
+
 @pytest.mark.skipif(not all(__import__("shutil").which(t) for t in ("tmux", "flock", "setsid", "pkill")),
                     reason="needs tmux, flock, setsid and pkill")
 def test_take_over_gives_a_rows_successor_its_predecessors_shell_and_job_and_moves_nothing_else(monkeypatch, tmp_path):

@@ -90,7 +90,8 @@ classes:
   - {class: destroyer, when: {none: &shows ["--dry-run", "--generate-cli-skeleton", "--help"], opens: {re: "\\S+ (?:terminate-\\S+|delete-(?:bucket|cache-cluster|cluster|db-cluster|db-instance|domain|file-system|log-group|replication-group|repository|stack|stream|table|user-pool|vault|volume))"}}}
   - {class: stopper, when: {none: *shows, opens: {re: "\\S+ (?:reboot|restart|stop)-(?!query)\\S+"}}}
   - {class: deleter, when: {none: *shows, opens: {re: "\\S+ (?:delete|remove)-\\S+"}}}
-  - {class: changer, when: {none: *shows, opens: {re: "\\S+ (?:(?:add|attach|authorize|create|detach|disable|enable|modify|put|reset|revoke|run|set|update|upload)-\\S+|start-(?!query|session)\\S+)"}}}
+  # a login, a link that is signed here, a view of a log and the kubeconfig it writes change nothing there
+  - {class: changer, when: {none: *shows, opens: {re: "(?!eks update-kubeconfig|logs start-live-tail|s3api create-session|sso-oidc |\\S+ create-presigned-)\\S+ (?:(?:add|attach|authorize|create|detach|disable|enable|modify|put|reset|revoke|run|set|update|upload)-\\S+|start-(?!query|session)\\S+)"}}}
 examples:
   - line: "aws s3 ls --endpoint-url http://192.0.2.10:4566"
     contacts: ["192.0.2.10"]
@@ -129,6 +130,9 @@ examples:
     acts: {stopper: [target], changer: [target], deleter: [target]}
   # no operation: the value of an option, and a name
   - line: "aws s3api get-object --bucket b --key stop-instances out; aws ec2 wait instance-stopped --instance-ids terminate-instances; aws configure get stop-x"
+    contacts: [amazonaws.com]
+    acts: {}
+  - line: "aws eks update-kubeconfig --name shop; aws sagemaker create-presigned-domain-url --domain-id d; aws sso-oidc create-token --client-id c; aws s3api create-session --bucket b"
     contacts: [amazonaws.com]
     acts: {}
   - line: "aws iam update-assume-role-policy --query evil.io --policy-document evil.io --assume-role-policy-document evil.io --description evil.io --message evil.io --message-body evil.io --payload evil.io"

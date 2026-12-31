@@ -836,7 +836,7 @@ One answer an ask offers, with what choosing it does.
 What a worker's gate is about, in a fixed form: a burst, a public exploit to build, an endpoint or an object of the target. Gates that name subjects are compared by them and not by their wording.
 
 **Approval**:
-An approved gate for as long as it holds. Most approvals cover one step and *lapse* with the stage that asked; some stand for good on a host.
+An approved gate for as long as it holds. Most approvals *lapse* with the stage that asked: one of a change or a deletion covers the steps of its kind until then, any other its one step. Some stand for good on a host.
 
 **Lapse**:
 The end of an approval, a pending gate, a steer or a request because what it was tied to is over.

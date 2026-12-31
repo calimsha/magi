@@ -28,6 +28,9 @@ FREE: Final = "free"
 APPROVED: Final = "approved"
 DENIED: Final = "denied"
 UNDECIDED: Final = "undecided"
+# the gate kinds whose approval covers a step of each kind that a command shows (`approved`): who may destroy may change
+_COVERED_BY: Final[Mapping[str, tuple[M.GateKind, ...]]] = {
+    "state-change": ("state-change", CHANGE_GATE_KIND, GATE_KIND), GATE_KIND: (GATE_KIND,)}
 _SCHEME = re.compile(r"\bhttps?://", re.IGNORECASE)
 
 
@@ -72,12 +75,14 @@ def registered(st: Mapping[str, Any], si: str, fid: str) -> dict | None:
     return item if owed else None
 
 
-def removes(st: Mapping[str, Any], mp: Mapping[str, Any], si: str, named: Sequence[str]) -> bool:
+def removes(st: Mapping[str, Any], mp: Mapping[str, Any], si: str, named: Sequence[str], *, undo: bool = False) -> bool:
     """Whether fixtures registered on row `si` and still owed spell each of `named`, all that a command says of what it
-    removes, whole in their removal or their note; a URL on the host a fixture stands on by its path alone too."""
+    removes, whole in their removal or their note; a URL on the host a fixture stands on by its path alone too. `undo`: so
+    may any other item of the row still owed whose removal the ledger takes, as a setting put back."""
     told = [(_SCHEME.sub("", " ".join(f"{x.get('removal') or ''} {x.get('note') or ''}".split())),
              [same_target(st, mp, host) for host in [e["host"] for e in x.get("elsewhere") or ()] or [si]])
-            for x in st.get("cleanup") or () if registered(st, si, str(x.get("id"))) is not None]
+            for x in st.get("cleanup") or () if x.get("scope_item") == si and x.get("status") in M.CLEANUP_OWED
+            and (is_fixture(x) or undo and removal_refusal(x) is None)]
 
     def spells(text: str, form: str) -> bool:
         return re.search(rf"(?<![\w./-]){re.escape(form)}(?![\w/-]|\.\w)", text) is not None
@@ -88,6 +93,16 @@ def removes(st: Mapping[str, Any], mp: Mapping[str, Any], si: str, named: Sequen
         return any(spells(text, bare) or bool(path) and any(own(host) for own in stands) and spells(text, f"/{path}")
                    for text, stands in told)
     return bool(named) and all(map(spelled, named))
+
+
+def approved(st: Mapping[str, Any], history: GT.History, si: str, kind: str) -> bool:
+    """Whether an approval that row `si`'s stage in course asked covers a step of `kind` that a command shows. One for
+    fixtures does while one it names is owed, and none does once the operator ended what it names."""
+    def covers(g: Mapping[str, Any]) -> bool:
+        ids = GA.SUBJECTS[GA.FIXTURE].of(g)
+        return ((not ids or any(registered(st, si, x) is not None for x in ids))
+                and "denied" not in GA.turns(st, g, GA.rulings(history, g)).values())
+    return any(g["kind"] in _COVERED_BY[kind] and covers(g) for g in history.approvals(si, GT.stage_in_course(st, si)))
 
 
 def names(st: Mapping[str, Any]) -> list[tuple[str, str]]:

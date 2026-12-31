@@ -603,7 +603,7 @@ def _removal_request(ctx, state: dict, kind: str, item_id: str, how: str) -> dic
     if why is None:
         reason = ("its removal is approved" if standing == FX.APPROVED
                   else "a registered fixture is removed as registered" if FX.is_fixture(item)
-                  else "a loose end that is no artifact is undone by what made it")
+                  else "a loose end that is no artifact is undone as its removal or its note spells it")
         raise ToolRefused(f"{item_id} needs no gate: {reason} — remove exactly that, check it is gone and record it "
                           "resolved")
     if standing == FX.DENIED:
@@ -1361,7 +1361,7 @@ class LedgerTools(Bodies):
         open gate asks about, is left out, and the reply says so. They go on kind noise, state-change, destructive,
         active-interaction, disclosure or checkpoint, never beside cred or target. Beside `fixture` (state-change) or
         `cleanup` (destructive) they get a gate of their own: the reply gives the answer of each gate, and an approval of
-        one lets nothing of the other run. kind="scope" (reach
+        one is none of the other. kind="scope" (reach
         a destination outside the declared scope) and kind="new-host" (report a host you found: once approved it joins
         scope) need host=<IP, CIDR or hostname>: one gate per destination. In ctf a range and a neighbour of the target wait
         for the operator, and an address no record of the target names is refused: record first where the target gave it. A new-host hostname takes address=<IP>, the

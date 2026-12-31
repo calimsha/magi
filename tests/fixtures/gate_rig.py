@@ -71,6 +71,14 @@ class GateRig:
             self.c._lock.acquire()
             self.c.grant = self.store.grant()
 
+    def approved(self, call: Callable[..., str], row: str = SI, **asks: Any) -> int:
+        """A gate that `call`'s session of `row` asks and the operator approves: the position of its opening."""
+        assert (said := call("gate_request", **asks)).startswith("parked: gate recorded"), said
+        [step] = [g["next_step"] for g in self.gates() if g["status"] == "pending" and g["handler"] == row]
+        at = self.opening(step)
+        self.operator("approve", row, step=step)
+        return at
+
     def passes(self) -> bool:
         """One gate pass; whether the run goes on after it."""
         return asyncio.run(G.process_gates(self.c))

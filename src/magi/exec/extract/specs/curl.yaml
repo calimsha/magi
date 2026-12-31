@@ -360,7 +360,8 @@ classes:
   - {class: burst, when: {given: ["--parallel", "-Z"]}}
   - {class: deleter, when: {given: ["-X", "--request"]}}
   # what the method or the form shows to write; a body alone may be a login or a query
-  - {class: changer, when: {valued: {"-X": &writes {re: "PATCH|PUT", ignorecase: true}, "--request": *writes}}}
+  # but for the PUT that a cloud's metadata service issues its token on
+  - {class: changer, when: {valued: {"-X": &writes {re: "PATCH|PUT", ignorecase: true}, "--request": *writes}, every: {re: "(?!.*/latest/api/token$).*", dotall: true}}}
   - {class: changer, when: {given: ["-T", "--upload-file"]}}
   - {class: changer, when: {valued: {"-F": &file {re: "[^=]*=@.*", dotall: true}, "--form": *file}}}
 examples:
@@ -466,6 +467,9 @@ examples:
   - line: "curl -sT x.jsp https://10.0.0.5/x.jsp; curl --request patch https://10.0.0.5/api/users/4 -d role=1"
     contacts: ["10.0.0.5"]
     acts: {changer: [target]}
+  - line: "TOKEN=$(curl -s -X PUT \"http://169.254.169.254/latest/api/token\" -H 'X-aws-ec2-metadata-token-ttl-seconds: 60')"
+    contacts: ["169.254.169.254"]
+    acts: {}
   - line: "curl https://10.0.0.5/api/users -d 'name=evil&role=admin' -F a=b -o out.json"
     contacts: ["10.0.0.5"]
     acts: {changer: [here]}

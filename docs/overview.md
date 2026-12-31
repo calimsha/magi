@@ -349,7 +349,8 @@ An unattended run keeps one more kind of question for the operator. If a handler
 finding rated high or critical, the gate waits instead of being denied. The other rows go on, and the run pauses when
 nothing else is left.
 
-An approval covers what the gate names and nothing more.
+An approval covers what the gate names and nothing more, but for that of a change or a deletion, which covers the
+handler's steps of that kind until its stage ends. Without one, a command that shows such a step is refused.
 
 **Objects the run creates.** A worker that needs an object on the target, such as a test account, registers it first as
 a **fixture**. From then on the run owes its removal. With `roe.fixtures: own`, changes to such objects are approved
@@ -361,7 +362,7 @@ setting, is registered before a worker changes it too, and the target's other se
 [`architecture/worker-tools.md`](architecture/worker-tools.md#the-gates-answer),
 [ADR-0039](adr/0039-a-gated-step-on-a-high-or-critical-path-waits-for-the-operator.md); `state/models.py` (`GateKind`),
 `state/modes.py` (`gate_policy`), `coordinator/policy.py` (`open_gate_policy`), `coordinator/gate_kinds.py`,
-`state/fixtures.py`, `mcp/deleteguard.py`, `mcp/noiseguard.py`, `mcp/credguard.py`.
+`state/fixtures.py`, `mcp/actguard.py`, `mcp/deleteguard.py`, `mcp/noiseguard.py`, `mcp/credguard.py`.
 
 ## What keeps it safe
 

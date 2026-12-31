@@ -35,6 +35,8 @@ options:
   "--output": {kind: file, role: written}
   "-o": {kind: file, role: written}
   "-output": {kind: file, role: written}
+  # a flag, listed so that it is not read as `--format-options` cut short
+  "--form": {kind: setting, value: joined}
 operands:
   - {kind: text, matches: {re: "GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS|CONNECT|TRACE|PROPFIND|PROPPATCH|MKCOL|COPY|MOVE|LOCK|UNLOCK|REPORT|SEARCH|PURGE|DEBUG|TRACK", ignorecase: true}}
   # the default scheme goes before a word with none
@@ -66,6 +68,9 @@ examples:
   - line: "http -f http://10.0.0.1/ doc@/tmp/a.pdf X.Custom:1 a[b]:=1 '[0][c]=x' 'a\\:b=1' 'X-Gone;' q==@/tmp/q j:=@/tmp/j Host:x.evil.io next=http://y.evil.io/"
     contacts: ["10.0.0.1"]
     mentions: [x.evil.io, y.evil.io]
+    acts: {changer: [target]}
+  - line: "http --form POST https://10.0.0.5/upload file@x.jsp"
+    contacts: ["10.0.0.5"]
     acts: {changer: [target]}
   # an address is no item, should an option's value have stood in the URL's place
   - line: "http --new v 10.0.0.2:8080/a"
