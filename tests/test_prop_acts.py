@@ -49,6 +49,7 @@ LINES: dict[str, tuple[tuple[str, str | None] | None, str | None]] = {
     "KUBECONFIG=bank.yaml kubectl delete ns prod --dry-run=none": (DESTROY, "destructive"),
     "kubectl delete ns prod --dry-run=client": (None, None),
     f"{SQL}\"-- don't keep\n/* clean up */ DROP TABLE users\"": (DESTROY, "destructive"),
+    f"mysqladmin -h {SI} -u root -pP4ss --force drop shop": (DESTROY, "destructive"),
     f"ssh root@{SI} \"psql -h /workspace/pg/sock -U app -d postgres -qc 'drop database app'\"": (DESTROY, "destructive"),
     f"find /tmp -exec sh -c 'rm -rf /tmp/x' \\; -exec ssh root@{SI} 'rm -rf /tmp/x' \\;": (DESTROY, "destructive"),
     # of the pod, what lies outside /workspace and /tmp is not the worker's own alone: another machine's share, the tools
@@ -341,7 +342,7 @@ def test_g1_a_typed_line_waits_whichever_program_holds_the_pane_and_names_the_ma
 @pytest.mark.parametrize("line", [
     f"redis-cli -h {SI} -a Zx9quokka flushall", f"P=Zx9quokka; redis-cli -h {SI} -a $P flushall",
     f"sqlcmd -S {SI} -U sa -PZx9quokka -Q 'DROP TABLE users'", f"ssh root@{SI} \"redis-cli -a \\\"Zx9quokka\\\" flushall\"",
-    f"cat keys | xargs -n1 redis-cli -h {SI} -a Zx9quokka del"])
+    f"cat keys | xargs -n1 redis-cli -h {SI} -a Zx9quokka del", f"mysqladmin -h {SI} -u sa password Zx9quokka shutdown"])
 def test_c3_no_password_that_a_tools_row_marks_stands_in_the_gate_or_in_the_refusal(make, line):
     """C3: in the tool's own word, through a variable, in a command that another carries and in a bulk delete. The user stays."""
     rig = make()
