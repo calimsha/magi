@@ -851,6 +851,19 @@ def test_an_account_recorded_without_its_domain_opens_its_step_and_reopens_the_c
     assert len(_reopened(s)) == 1 and row(s, ROW)["state"] == "covered" and s.verify()
 
 
+def test_a_guest_session_on_a_member_opens_no_step_of_the_domain_and_reopens_no_controller(tmp_path):
+    s, c = _closed_controller(tmp_path)
+    before = _states(s, ROW)
+
+    def printed(said: str) -> None:
+        s.apply_many(ingest(f"SMB   {OTHER}   445   FILES   [+] {DOM}\\{said}\n", "nxc-logins"))
+        scan(c)
+    printed("guest: (Guest)")
+    assert _reopened(s) == [] and _states(s, ROW) == before
+    printed("ada:Winter2026! ")
+    assert _reopened(s) == [(ROW, "account", f"{DOM}/ada")]
+
+
 @pytest.mark.parametrize(("works_on", "reason"), (
     ([[OTHER, ROW]], "valid_on"), ([[OTHER], [ROW]], "account"), ([[ROW], [OTHER]], "valid_on"),
 ), ids=("one pass", "the member first", "the controller first"))

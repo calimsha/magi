@@ -8,7 +8,8 @@ what nxc writes is left out. A database that sqlite cannot read records nothing,
 `parse_nxc_anonymous` reads what the guest and the null session were given from a log that names the session in its
 first line (`ANONYMOUS`), since the databases of nxc 1.6 hold no share of a session without a login.
 
-`parse_nxc_logins` reads the answer to each login from any output of nxc, whose other lines say nothing."""
+`parse_nxc_logins` reads the answer to each login from any output of nxc, whose other lines say nothing. A session the
+server let in as a guest or anonymous is the host's own, whoever it named, and proves no account of a domain."""
 from __future__ import annotations
 
 import dataclasses
@@ -337,7 +338,9 @@ def _login(line: str) -> tuple[str, str, str, str, M.LoginAnswer] | None:
     if (named := _who(who[1], who[2], address, m[3])) is None:
         return None
     realm, account = named
-    answer = _passed(service, account, who[3]) if passed else _failed(service, who[3])
+    if passed and service == "smb" and _GUEST.search(who[3]):       # it says nothing of the secret
+        return service, address, address, account, "opened" if account.lower() == "guest" else "unseen"
+    answer = _passed(service, who[3]) if passed else _failed(service, who[3])
     return None if answer is None else (service, realm, address, account, answer)
 
 
@@ -352,12 +355,10 @@ def _who(domain: object, account: object, address: str, name: str) -> tuple[str,
     return address if realm in ("", hostname(name)) else realm, account
 
 
-def _passed(service: str, account: str, rest: str) -> M.LoginAnswer:
+def _passed(service: str, rest: str) -> M.LoginAnswer:
     """The answer of a login nxc says passed. `rest` is what it prints after the account, the secret first."""
     if service == "rdp":                      # the mark says a session opened, not a right
         return "opened" if rest.endswith(_PWNED) else "restricted"
-    if service == "smb" and _GUEST.search(rest):    # turned into the guest's, it tells nothing of the secret
-        return "opened" if account.lower() == "guest" else "unseen"
     if service in ("winrm", "ftp"):           # WinRM's mark follows every login
         return "opened"
     # over the other services nxc prints the mark after a test of the right

@@ -24,7 +24,7 @@ When the ledger or the content has changed, the coordinator compares the checkli
 
 A step about a row as a whole opens with its phase. Recon opens at once, foothold at the first attempt, post-exploitation when a first account is gained, and any other phase at the first hand-back that states a verdict. A host row that was closed is reopened when a step would open about a port, product, domain or credential that is new to it, or about a new account of a domain it controls.
 
-The accounts of a domain are those the harness saw get in somewhere under one of the domain's names, by a login a tool printed or by a credential confirmed on a host. A login counts whether or not a session recorded the domain beside the credential. A host's own account is none of them, whatever domain was recorded beside it. What was seen stays with the account it was seen of: a credential corrected later counts for its new account at its next login or confirmation.
+The accounts of a domain are those the harness saw get in somewhere under one of the domain's names, by a login a tool printed or by a credential confirmed on a host. A login counts whether or not a session recorded the domain beside the credential. A host's own account is none of them, whatever domain was recorded beside it, and neither is a session a server let in as a guest or anonymous, which is the host's own. What was seen stays with the account it was seen of: a credential corrected later counts for its new account at its next login or confirmation.
 
 A step closes as its checklist says: by an answer with its evidence, by a record in the ledger, by an attempt, or by the result of a pipeline.
 

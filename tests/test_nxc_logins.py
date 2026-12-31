@@ -126,9 +126,9 @@ def test_a_domain_that_is_the_hosts_own_name_or_none_is_the_host(said, realm):
     assert answer("SMB", said) == ("smb", realm, "Administrator", "admin")
 
 
-def test_a_guest_session_says_nothing_of_another_accounts_secret():
-    assert answer("SMB", f"[+] CORP.lab\\jdoe:{SECRET} (Guest)") == ("smb", "corp.lab", "jdoe", "unseen")
-    assert answer("SMB", "[+] CORP.lab\\guest: (Guest)") == ("smb", "corp.lab", "guest", "opened")
+def test_a_guest_session_is_the_hosts_own_and_says_nothing_of_another_accounts_secret():
+    assert answer("SMB", f"[+] CORP.lab\\jdoe:{SECRET} (Guest)") == ("smb", HOST, "jdoe", "unseen")
+    assert answer("SMB", "[+] CORP.lab\\guest: (Guest)") == ("smb", HOST, "guest", "opened")
 
 
 @pytest.mark.parametrize("text", [
