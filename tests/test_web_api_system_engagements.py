@@ -170,7 +170,7 @@ def test_the_new_command_reads_each_scope_line_leniently_reports_a_scope_its_wor
         tmp_path):
     c, root, _d = seeded_client(tmp_path, browser=True)
     assert c.post("/api/commands/new", json={"work": "pentest", "owner": "client", "slug": "acme", "scope": "host 10.20.0.5"}).json()["ok"] is True
-    assert "pod" not in doc_of(root / "clients" / "acme")
+    assert doc_of(root / "clients" / "acme")["pod"] == {"gateway": "enforce"}
     # case-insensitive kinds, aliases and bare values; a bare dotted name is that host
     r = c.post("/api/commands/new", json={
         "work": "flag-hunt", "owner": "lab", "slug": "lenient",

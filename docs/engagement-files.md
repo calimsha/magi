@@ -7,9 +7,10 @@ a run makes.
 
 Most of what follows is a setting of `engagement.yaml`. A setting is changed with `magi set <key> <value>`, on the
 Settings page of the web, or in the file itself. Commands that act on an engagement take `--eng <owner>/<slug>`, which
-the examples leave out. A new file holds only what `magi new` was given, under a comment that names every setting with
-what it takes and its default. A key MAGI does not read, a misspelt one or one of an earlier version, keeps the file from
-loading, and the refusal names the line to delete; `harness.yaml` is read the same way.
+the examples leave out. A new file holds what `magi new` was given and, on a client's or a program's target, the
+[gateway](#pods-vpn-and-tools), under a comment that names every setting with what it takes and its default. A key MAGI
+does not read, a misspelt one or one of an earlier version, keeps the file from loading, and the refusal names the line
+to delete; `harness.yaml` is read the same way.
 
 ![Where a setting comes from: engagement.yaml over the owner's and the work's files, over harness.yaml, over the built-in defaults](images/settings.svg)
 
@@ -35,14 +36,29 @@ counts as reaching its provider, so `aws` is checked as `amazonaws.com`.
 makes it with the pod, and the VPN and the published ports are then the gateway's. Start such a pod with `magi pod up` or
 in the web: started with `exegol start` it has no route, and its state reads `no route`.
 
-Under `record` the gateway notes what the scope would refuse and refuses nothing, but for a private address your VPN does
-not lead to (see **VPN** below). Under `enforce` it refuses it. Record a first run, read `magi gateway report`, and set
-`enforce` once every host the work needs is in the scope, in `pod.extra_allow` or in a list. A pod that has a gateway
-follows a change between the two within seconds, and sessions that start from then on hold to it; a pod made without one
-has to be removed and created again.
+| `pod.gateway` | What it does |
+|---|---|
+| `enforce` | refuses what the scope would refuse |
+| `record` | notes that and refuses nothing, but for a private address your VPN does not lead to (see **VPN** below) |
+| `off` | no gateway, on purpose |
+
+`magi new` and the create page write `enforce` where the owner is a client or a program and the kind of work contacts a
+remote target. No gateway can stand before a pod on `network: host`, and a code audit or OSINT contacts no remote target: such
+an engagement gets none, and the answer says why. A lab's and your own get none either. The key `gateway` of the owner's file
+under `content/owners/` holds that default. Change the setting before the first **Pod up** if you want another one.
+
+An engagement whose file does not name the setting has no gateway. On a client's or a program's remote target each run
+start then says so in one line, until you set one up or set `off`.
+
+To see what a run needs before anything is refused, set `record`, read `magi gateway report` after it, and set `enforce` once
+every host the work needs is in the scope, in `pod.extra_allow` or in a list. A pod that has a gateway follows a change
+between the two within seconds, and sessions that start from then on hold to it; a pod made without one has to be removed
+and created again, and so has one whose setting becomes `off`.
 
 A host refused under `enforce` fails for the command as a closed port does, and the command's result ends with `refused by
-the gateway, not by the target` and the host. `pod.extra_allow` admits one within two seconds. If magi-core is down for a
+the gateway, not by the target` and the host. `pod.extra_allow` admits one within two seconds. The outside sources of an
+external surface's scans are such hosts: `web.archive.org`, `index.commoncrawl.org` and `urlscan.io` for the archives,
+`login.microsoftonline.com` for the tenant, and most of those that subfinder asks for names. If magi-core is down for a
 minute, the gateway lets nothing new out until it is back.
 
 MAGI keeps the engagement's scope written out for the gateway, in `gateway/in/rules.json`, about two seconds behind any

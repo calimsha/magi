@@ -53,6 +53,7 @@ from .models import (
     Admission,
     Depth,
     Engagement,
+    GatewayMode,
     Installs,
     ScanPolicy,
     StrictModel,
@@ -256,6 +257,7 @@ class OwnerProfile(StrictModel):
     secret_gate: bool
     unknown_hosts: UnknownHosts = "refuse"   # the default of `scope.unknown_hosts`, but in a self-scoping mode
     egress_profile: str                      # of harness.yaml's `pods.egress_profiles` (`tooling_hosts`)
+    gateway: GatewayMode | None = None       # the `pod.gateway` a new engagement is written with, unless `gateway_unfit` says why not
     scan: ScanPolicy = Field(default_factory=ScanPolicy)         # the defaults of `roe.scan`, field by field (ADR-0032)
     provided_sharing: Sharing = "single-session"     # of a provided account whose entry names no `sharing`
     # the cleanup still owed when the goals are met: a cleanup stage removes it, or the debrief lists it
@@ -324,6 +326,13 @@ def tooling_hosts(eng: Engagement, owner: OwnerProfile, pods_cfg: Mapping[str, A
     named = pods_cfg.get("egress_extras") or {}
     return [*eng.scope.login_only, *eng.pod.extra_allow, *(pods_cfg.get("incidental_hosts") or []),
             *(h for name in egress.get("extras", []) for h in named.get(name, []))]
+
+
+def gateway_unfit(work: WorkProfile, network: str | None) -> str:
+    """Why the owner's `gateway` is not for an engagement of kind `work` whose `pod.network` is `network`, "" where it is."""
+    if work.contact != "remote":
+        return "this kind of work contacts no remote target from its pod"
+    return "pod.network is host, this machine's own network, which none can stand in front of" if network == "host" else ""
 
 
 def gate_policy_in_force(eng: Engagement, owner: OwnerProfile, contact: Contact, kind: GateKind) -> GatePolicy:

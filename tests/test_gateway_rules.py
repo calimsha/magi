@@ -6,6 +6,7 @@ import os
 import random
 import re
 import time
+from typing import get_args
 
 import pytest
 import yaml
@@ -28,8 +29,11 @@ from magi.engagement.models import ScopeEntry
 from magi.engagement.settings import change_settings
 from magi.exec import gateway as G
 from magi.exec.scope import ScopeCheck
+from magi.mcp.worker import make_exec
 from magi.state import EventStore
 from magi.state import scanned as SC
+from magi.state.fold.control import recorded_settings
+from magi.state.modes import Owner
 
 CDN, CLOUD, PLAIN = "status 200, cdn cloudflare", "status 200, cloud hetzner", "status 200, title Shop"
 
@@ -55,14 +59,64 @@ def gated(tmp_path, *entries, type_="client", out=(), pod=None, mode="supervised
 @pytest.mark.parametrize(("pod", "ok"), [({"gateway": "record"}, True), ({"gateway": "record", "network": "nat"}, True),
                                          ({"network": "host"}, True), ({"gateway": "record", "network": "host"}, False),
                                          ({"gateway": "enforce"}, True), ({"gateway": "enforce", "network": "host"}, False),
-                                         ({"gateway": "off"}, False), ({"gateway_tls": "none"}, False)])
+                                         ({"gateway": "off"}, True), ({"gateway": False, "network": "host"}, True),
+                                         ({"gateway": "none"}, False), ({"gateway_tls": "none"}, False)])
 def test_a_gateway_needs_a_network_of_the_pods_own(pod, ok):
     doc = {"slug": "x", "work": "pentest", "owner": "client", "pod": pod}
     if ok:
-        assert engagement_from(doc).pod.gateway == pod.get("gateway")
+        assert engagement_from(doc).pod.gateway == (pod.get("gateway") or ("off" if "gateway" in pod else None))     # a bare `off` is YAML's false
     else:
         with pytest.raises(EngagementError, match="pod"):
             engagement_from(doc)
+
+
+# what each kind of work is given to work on: a web application, an outside surface, an address, code, a name
+WORKED = {"bug-bounty": "url https://shop.example.com/", "external-surface": "domain *.example.com", "pentest": "host 10.0.0.5",
+          "code-audit": "repo github.com/org/app", "osint": "domain example.com"}
+
+
+@pytest.mark.security
+@pytest.mark.parametrize("surface", ["cli", "web"])
+@pytest.mark.parametrize("owner", get_args(Owner))
+def test_s6_an_engagement_is_created_behind_an_enforcing_gateway_where_its_owner_asks_and_one_can_stand(tmp_path, owner, surface):
+    """S6, KL-7, KL-10: a client's and a program's, on work that contacts a remote target. Where none is written for them the
+    answer says why in one line; a lab's and the operator's own hold no such setting and are told nothing."""
+    web = signed_in(tmp_path, client=BrowserClient)
+    asks = owner in ("client", "program")
+    for work, on in (*((w, None) for w in WORKED), ("pentest", "nat"), ("pentest", "host"), ("osint", "host")):
+        slug = f"{work}-{on or 'plain'}"
+        if surface == "web":
+            r = web.post("/api/commands/new", json={"work": work, "owner": owner, "slug": slug, "scope": WORKED[work], "mode": "supervised",
+                                                    **({"network": on} if on else {})})
+            assert r.status_code == 200, r.text
+            said = r.json()["message"]
+        else:
+            done = CliRunner().invoke(app, ["new", slug, "--work", work, "--owner", owner, "--scope", WORKED[work], "--mode", "supervised",
+                                            "--root", str(tmp_path), *(("--network", on) if on else ())])
+            assert done.exit_code == 0, done.output
+            said = done.output
+        d = tmp_path / load_owner(owner).directory / slug
+        stands = asks and work not in ("code-audit", "osint") and on != "host"
+        assert doc_of(d).get("pod", {}) == {**({"network": on} if on else {}), **({"gateway": "enforce"} if stands else {})}, slug
+        assert sum("no gateway stands" in x for x in said.splitlines()) == (asks and not stands), (slug, said)
+        with EventStore(d) as store:
+            assert recorded_settings(store).get("pod.gateway") == ("enforce" if stands else None)
+        if stands:            # a page the client forbids is taken at once
+            done = CliRunner().invoke(app, ["set", "roe.forbidden_paths", "shop.example.com/checkout/*", "--dir", str(d)])
+            assert done.exit_code == 0, done.output
+
+
+def test_a_gateway_set_off_stays_off_through_other_changes_and_nothing_asks_for_one(tmp_path, harness_yaml):
+    d = amend_engagement(scoped(tmp_path / "clients", [("host", "10.0.0.5")], type_="client"), pod={"gateway": "enforce"})
+    for words in (["pod.gateway", "off"], ["roe.rate_limit_rps", "5"], ["pod.network", "host"]):
+        done = CliRunner().invoke(app, ["set", *words, "--dir", str(d)])
+        assert done.exit_code == 0, done.output
+        assert load_engagement(d).pod.gateway == "off"
+    G.Keeper(tmp_path, lambda why: pytest.fail(why)).step(0.0)
+    assert not (d / "gateway").exists() and not G.follows(d, load_engagement(d).pod)
+    with EventStore(d) as store:
+        ex = make_exec(store, "exegol-e", gateway=load_engagement(d).pod.gateway)
+    assert (ex.gateway, ex.enforce) == (None, "")
 
 
 def test_a_forbidden_path_is_one_host_and_a_pattern_of_a_path():
