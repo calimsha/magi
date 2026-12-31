@@ -26,9 +26,9 @@ options:
   "-r": {kind: setting}
   "-s": {kind: setting}
   "-t": {kind: setting}
-  "--basic": {kind: setting}
+  "--basic": {kind: setting, part: user}
   "--conn-delay": {kind: setting}
-  "--digest": {kind: setting}
+  "--digest": {kind: setting, part: user}
   "--ee": {kind: setting}
   "--efield": {kind: setting}
   "--field": {kind: setting}
@@ -38,7 +38,7 @@ options:
   "--hl": {kind: setting}
   "--hs": {kind: setting}
   "--hw": {kind: setting}
-  "--ntlm": {kind: setting}
+  "--ntlm": {kind: setting, part: user}
   "--prefilter": {kind: setting}
   "--req-delay": {kind: setting}
   "--sc": {kind: setting}

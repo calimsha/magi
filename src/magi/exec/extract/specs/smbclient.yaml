@@ -20,8 +20,8 @@ options:
   "--name-resolve": *setting
   "-T": *setting
   "--tar": *setting
-  "-W": *setting
-  "--workgroup": *setting
+  "-W": {kind: setting, part: realm}
+  "--workgroup": {kind: setting, part: realm}
   "-b": *setting
   "--send-buffer": *setting
   "-c": *setting

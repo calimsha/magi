@@ -13,8 +13,8 @@ options:
   "--ntlm": {kind: credential, part: hash}
   "-o": {kind: file, role: written}
   "--outfile": {kind: file, role: written}
-  "-d": {kind: setting}
-  "--domain": {kind: setting}
+  "-d": {kind: setting, part: realm}
+  "--domain": {kind: setting, part: realm}
   "--pfx-file": {kind: setting}
   "--cert-pem": {kind: setting}
   "--key-pem": {kind: setting}

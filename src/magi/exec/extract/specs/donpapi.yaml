@@ -14,8 +14,8 @@ options:
   "--aesKey": {kind: credential}
   "-o": {kind: file, role: written}
   "--output-directory": {kind: file, role: written}
-  "-d": {kind: setting}
-  "--domain": {kind: setting}
+  "-d": {kind: setting, part: realm}
+  "--domain": {kind: setting, part: realm}
   "-c": {kind: setting}
   "--collectors": {kind: setting}
   "-r": {kind: setting}

@@ -18,14 +18,14 @@ options:
   "--neo4j-user": {kind: credential, part: user}
   "-np": {kind: credential}
   "--neo4j-password": {kind: credential}
-  "-bU": {kind: setting}
-  "--bf-users-file": {kind: setting}
-  "-bP": {kind: setting}
-  "--bf-passwords-file": {kind: setting}
-  "-bH": {kind: setting}
-  "--bf-hashes-file": {kind: setting}
-  "-d": {kind: setting}
-  "--domain": {kind: setting}
+  "-bU": {kind: setting, part: user, listed: file}
+  "--bf-users-file": {kind: setting, part: user, listed: file}
+  "-bP": {kind: setting, listed: file}
+  "--bf-passwords-file": {kind: setting, listed: file}
+  "-bH": {kind: setting, listed: file}
+  "--bf-hashes-file": {kind: setting, listed: file}
+  "-d": {kind: setting, part: realm}
+  "--domain": {kind: setting, part: realm}
   "-u": {kind: credential, part: user}
   "--auth-user": {kind: credential, part: user}
   "-p": {kind: credential}
@@ -38,6 +38,8 @@ operands:
   - {kind: text, repeat: true}
 classes:
   - online-guesser
+  # it takes the accounts from the directory
+  - {class: own-guesses, when: {first: {re: smart}}}
 examples:
   - line: "smartbrute brute -bu evil.io --bf-user evil.io -bp evil.io --bf-password evil.io -bh evil.io --bf-hash evil.io -nu evil.io --neo4j-user evil.io -np evil.io --neo4j-password evil.io kerberos -d corp.io --kdc-ip 192.0.2.10"
     contacts: ["192.0.2.10", corp.io]
@@ -46,9 +48,9 @@ examples:
   - line: "smartbrute smart -bP passwords.txt ntlm -d corp.io -u evil.io --auth-user evil.io -p evil.io --auth-password evil.io -H evil.io --auth-hashes evil.io --dc-ip dc01 kerberos --kdc-ip dc02"
     contacts: [corp.io, dc01, dc02]
     mentions: [evil.io]
-    classes: [online-guesser]
+    classes: [online-guesser, own-guesses]
   - line: "smartbrute smart -bP passwords.txt ntlm --dc-ip 192.0.2.10 --dc-host dc01 -nh neo01 --neo4j-host neo02"
     contacts: ["192.0.2.10", dc01, neo01, neo02]
-    classes: [online-guesser]
+    classes: [online-guesser, own-guesses]
   - line: "smartbrute 5.1.0 is installed"
     contacts: []

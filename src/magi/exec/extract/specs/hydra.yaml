@@ -4,17 +4,18 @@ options:
   "-o": {kind: file, role: written}
   "-output": {kind: file, role: written}
   "-M": {kind: file, role: list}
-  "-C": {kind: credential}
-  "-L": {kind: credential}
-  "-l": {kind: credential}
-  "-P": {kind: setting}
+  "-C": {kind: credential, part: pair, listed: file}
+  "-L": {kind: credential, part: user, listed: file}
+  "-l": {kind: credential, part: user}
+  "-P": {kind: setting, listed: file}
   "-T": {kind: setting}
   "-W": {kind: setting}
   "-b": {kind: setting}
   "-c": {kind: setting}
-  "-e": {kind: setting}
+  # `n` an empty password, `s` the account's name, `r` that name reversed
+  "-e": {kind: setting, part: each}
   "-m": {kind: sent}
-  "-p": {kind: text}
+  "-p": {kind: credential}
   "-s": {kind: setting}
   "-t": {kind: setting}
   "-w": {kind: setting}
@@ -27,6 +28,7 @@ variants:
 classes:
   - burst
   - {class: online-guesser, when: {given: ["-C", "-P", "-x"]}}
+  - {class: uncounted, when: {given: ["-x"]}}
 examples:
   - line: "hydra -l evil.io -L evil.io -C evil.io -p evil.io -m evil.io -o evil.io -output evil.io --output evil.io ssh://192.0.2.10"
     contacts: ["192.0.2.10"]

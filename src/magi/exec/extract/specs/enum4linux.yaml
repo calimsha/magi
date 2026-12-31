@@ -6,8 +6,8 @@ options:
   "-k": {kind: setting}
   "-p": {kind: text}
   "-s": {kind: setting}
-  "-u": {kind: credential}
-  "-w": {kind: setting}
+  "-u": {kind: credential, part: user}
+  "-w": {kind: setting, part: realm}
 operands:
   - {kind: host, forms: [bare]}
 examples:

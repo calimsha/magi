@@ -26,8 +26,8 @@ options:
   "-e": {kind: setting, repeat: true}
   "--extensions": {kind: setting, repeat: true}
   "--exclude-extensions": {kind: setting, repeat: true}
-  "-d": {kind: setting}
-  "--domain": {kind: setting}
+  "-d": {kind: setting, part: realm}
+  "--domain": {kind: setting, part: realm}
   "-m": {kind: setting}
   "--maxdepth": {kind: setting}
   "-t": {kind: setting}

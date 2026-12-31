@@ -13,8 +13,8 @@ options:
   "--password": {kind: credential}
   "--hashes": {kind: credential, part: hash}
   "-aesKey": {kind: credential}
-  "-d": {kind: setting}
-  "--domain": {kind: setting}
+  "-d": {kind: setting, part: realm}
+  "--domain": {kind: setting, part: realm}
   "-c": &method {kind: setting, matches: {re: "(?:dconly|group|trusts|acl|objectprops|container)(?:,(?:dconly|group|trusts|acl|objectprops|container))*", ignorecase: true}}
   "--collectionmethod": *method
   "-w": {kind: setting}

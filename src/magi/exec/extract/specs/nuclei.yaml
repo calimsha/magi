@@ -59,6 +59,8 @@ options:
 operands:
   - {kind: text, repeat: true}
 stdin: list
+classes:
+  - uncounted
 examples:
   - line: "nuclei -u http://198.51.100.7/ -H 'Origin: evil.io' -o evil.io -output evil.io --output evil.io"
     contacts: ["198.51.100.7"]

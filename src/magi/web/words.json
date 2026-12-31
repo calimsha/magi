@@ -297,6 +297,10 @@
     "documents": "for the reporter and the reviewer of a document",
     "reporter": "for the reporter"
   },
+  "brief-held": {
+    "code": "MAGI holds every command to it",
+    "words": "only the model that reads it keeps to it"
+  },
   "brief-lapsed": {
     "changed": "you changed it since",
     "back": "you took it back"
@@ -506,7 +510,7 @@
     "once": "Ended after the one pass you asked for"
   },
   "auto_approve": {
-    "noise": "Noisy steps: a burst of requests to one host, or a full collection of an Active Directory domain",
+    "noise": "Noisy steps: a burst of requests to one host, a login past the limit of its account, or a full collection of an Active Directory domain",
     "state-change": "State changes: a step that changes data on a target",
     "cred-use": "Credentials: a credential the run found is used, by any target on any host in scope",
     "capability": "Building with a finding: test objects are made with what an accepted finding allows",
@@ -516,7 +520,7 @@
     "promote": "Promotions: the hosts the planner asks for become targets, once you have approved Recon complete"
   },
   "step": {
-    "noise": "Noise: load, a burst of requests at one host, a full collection of an Active Directory domain, a login near a lockout",
+    "noise": "Noise: load, a burst of requests at one host, a full collection of an Active Directory domain, a login past the limit of its account",
     "state-change": "State changes: a step that changes data or settings on a target or stops a machine or a service of it, a test object of the run's own and the build of an exploit too",
     "destructive": "Destructive steps: deleting or overwriting what the run did not register as its own, a bulk delete of anything",
     "active-interaction": "Contact with the subject: its systems and people on an OSINT engagement; on a source audit, running the code",

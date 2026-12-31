@@ -175,10 +175,10 @@ the pod.
 
 Rules go into the brief as prose, and the planner turns them into settings when a run starts. Beside the settings of this
 section it fills `roe.scan.headers`, `roe.scan.user_agent`, `roe.forbidden_paths`, `roe.depth`, `scope.login_only`,
-`roe.sources.github_orgs`, `roe.crack_lists` and `deliverable.min_severity`, where a sentence says so. The run's log and journal name each with
-its sentence, and **Settings › Files** shows [where every sentence of the brief went](operating.md#the-brief). What you
-take back or change stays so, until another sentence of the brief says it. A value the engagement cannot take is asked
-before anything starts.
+`roe.sources.github_orgs`, `roe.crack_lists`, `roe.logins`, `roe.reserved_accounts` and `deliverable.min_severity`, where a
+sentence says so. The run's log and journal name each with its sentence, and **Settings › Files** shows
+[where every sentence of the brief went](operating.md#the-brief). What you take back or change stays so, until another
+sentence of the brief says it. A value the engagement cannot take is asked before anything starts.
 
 ### Rules in words
 
@@ -234,6 +234,28 @@ limit. The file name is enough: `rockyou`, `rockyou.txt` and `rockyou.txt.gz` ar
 may be cracked" names no list and changes nothing. A mask, another list or a combination still asks. Your denial of a hash and
 `roe.refused` with `crack` stand over the list, and the run does not wait for a crack once nothing else is left to do.
 
+### How often an account may be logged in to
+
+A client may say how often one of his accounts may be tried, and name accounts that nobody may log in to. Write both into the
+brief ("At most three logins per account in 15 minutes. Leave `svc-backup` alone."), or set them:
+
+```bash
+magi set roe.logins "{tries: 3, minutes: 15}"
+magi set roe.reserved_accounts "svc-backup, admin@corp.example"
+```
+
+MAGI then counts the logins of each account before they are sent, over all workers, tools and scans together. One that would
+go past the number, or that cannot be counted, opens a `noise` gate that names the accounts and until when your answer holds.
+The same password twice counts twice. A login with a credential that already worked there does not count. Give both numbers in
+the brief: a sentence without the minutes stays a rule in words. A lockout policy that the run reads in a client's network
+holds beside yours, the stricter of the two, and it holds alone where you set nothing. Without either no login is counted.
+
+A reserved account is written as a name, `name@realm` or `REALM\name`, where the realm is a domain, a host or an address. A
+name alone stands for every account called so. Nobody logs in to it, in any mode and whatever you approved before, and you are
+not asked. An account that you provide cannot be reserved. To read its hash and to crack it offline are no logins.
+
+[`security.md`](security.md) says beside C7 which logins MAGI does not see.
+
 ## What the harness's own runs send
 
 The harness scans a host and probes its web ports by itself, before a session works it.
@@ -279,8 +301,9 @@ of the products it saw, once per seed, the wide scope entry they were found unde
 logins of its own products alone. How often one account is tried at one service, whatever names the service answers
 under, is the target owner's `account_logins`: twice at most on a client's and a program's target, so that no account is
 locked, and a product whose logins try one more often is left out there, Tomcat's manager among them. A lab's and the
-operator's own have no bound (`unbounded`; a key left empty is a client's two). No setting of an engagement replaces it.
-`off` asks nothing and tries nothing.
+operator's own have no bound (`unbounded`; a key left empty is a client's two). An engagement can only make it stricter, by
+[a limit on logins](#how-often-an-account-may-be-logged-in-to), which holds for a host over all its services. What the check may
+send of one name then counts for every account of the host. `off` asks nothing and tries nothing.
 
 **Search engine and GitHub searches.** Two searches start by themselves on a domain and on the hosts the scope names,
 where targets come from [an inventory](#a-wide-scope-an-inventory-before-testing), each once you ask for it.

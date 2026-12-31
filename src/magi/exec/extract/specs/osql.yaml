@@ -10,6 +10,8 @@ options:
   "-o": {kind: file, role: written}
 operands:
   - {kind: text, repeat: true}
+classes:
+  - own-accounts
 examples:
   - line: "osql -S sql01 -Q 'SELECT 1'"
     contacts: [sql01]

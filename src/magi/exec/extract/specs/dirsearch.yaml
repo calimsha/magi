@@ -38,7 +38,7 @@ options:
   "--header": {kind: sent}
   "--user-agent": {kind: text}
   "--cookie": {kind: text}
-  "--auth": {kind: setting}
+  "--auth": {kind: setting, part: user}
   "-o": {kind: file, role: written}
   "--output-file": {kind: file, role: written}
   "--save-response": {kind: file, role: written}
@@ -48,6 +48,7 @@ operands:
   - {kind: text, repeat: true}
 stdin: list
 classes:
+  - uncounted
   # a hundred threads or more
   - {class: flooder, when: {valued: {"-t": &many {re: "0*[1-9]\\d{2,}"}, "--threads": *many}}}
 examples:

@@ -474,11 +474,11 @@ Once a run has read the brief, look at **Settings › Files**. **Where the brief
 each with the setting or the standing order it became, and says first how many sentences the planner alone reads. The
 run's journal says it too. Go through those: background may stay with the planner, but what a worker has to keep to must
 not. Give it a setting, or a standing order with `magi order`. A setting's name leads to that setting, and what you
-changed or took back since is marked so. A sentence that, as the planner read it, only names a target, an account, a
-goal or an endpoint shows which, and is counted apart. Look through these as well: no session is given such a sentence,
-so one that also asks for something, as "api.example.com: no scans in business hours" does, needs a setting or an order.
-The buttons above the list show either group. After you edit `brief.md` the marks are gone until the next start has read
-it.
+changed or took back since is marked so. Beside each stands whether MAGI holds every command to it, or only the model that
+reads it keeps to it. A sentence that, as the planner read it, only names a target, an account, a goal or an endpoint shows
+which, and is counted apart. Look through these as well: no session is given such a sentence, so one that also asks for
+something, as "api.example.com: no scans in business hours" does, needs a setting or an order. The buttons above the list
+show either group. After you edit `brief.md` the marks are gone until the next start has read it.
 
 Put a value that was left out in force yourself, such as `magi set roe.rate_limit_rps 5`. A rate, a window or a blackout
 that `engagement.yaml` already holds is never replaced.
@@ -646,7 +646,9 @@ start asks again.
 
 An account that did not log in is not used, even after an approval, until a later check logs it in or no check covers it
 any more. [Test accounts](engagement-files.md#test-accounts-and-login-only-hosts) tells of one given while the run goes.
-Each run start logs the accounts in once more, so many restarts can lock an account whose form counts attempts.
+Each run start logs the accounts in once more, so many restarts can lock an account whose form counts attempts. Under
+[a limit on logins](engagement-files.md#how-often-an-account-may-be-logged-in-to) an account that has none left is not logged
+in, and the journal says so.
 
 When the journal says a host has too few accounts, its rows wait for one another. Provide more, or set a wider
 [`sharing`](engagement-files.md#test-accounts-and-login-only-hosts) if the application allows it.
@@ -1035,8 +1037,9 @@ mode, but for the exception named:
 A `noise` gate asks about a command that sends many requests to one host without a pause of a second between them: loops
 of 100 or more in all, of 10 or more where each may try another password, one whose length the command does not show, or
 a brute-force tool. A full BloodHound collection asks at the same gate. An approval covers that kind of request on that
-host for the rest of the engagement. On a client's or a program's target the gate also asks before logins that could lock an
-account; that approval covers the accounts it names, until the time it gives.
+host for the rest of the engagement. Where [a limit on logins](engagement-files.md#how-often-an-account-may-be-logged-in-to)
+or a client's lockout policy holds, the gate also asks before logins past it and before those that MAGI cannot count; that
+approval covers the accounts it names, until the time it gives.
 
 A step of a kind that [`roe.refused`](engagement-files.md#steps-refused-for-good) names opens no gate: it is refused.
 

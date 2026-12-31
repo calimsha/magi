@@ -45,6 +45,7 @@ operands:
   - {kind: sent, repeat: true, matches: {re: "(?!\\d+(?:\\.\\d+)+:|\\[[\\da-fA-F]*:|(?:[\\w-]+(?:\\.[\\w-]+)+|\\$\\w+|\\$\\{\\w+\\}):\\d{2,5}(?:[/?#]|$))(?:\\\\.|[^\\\\:;=@/])+(?:(?::(?!//)|[=@]).*|;)", dotall: true}}
 stdin: sent
 classes:
+  - {class: own-accounts, when: {given: ["--auth", "-a"]}}
   - {class: deleter, when: {first: {re: DELETE, ignorecase: true}}}
   - {class: changer, when: {first: {re: "PATCH|PUT", ignorecase: true}}}
   # a file sent as a form's field

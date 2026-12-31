@@ -135,6 +135,7 @@ export interface BriefMark {
   id: string // the setting's key, the order's id, or the target, account, goal or endpoint it names, '' where it is that or none is left
   value: Json // what it says beside the sentence, null where that is the sentence itself
   readers: string // whom it holds for, a word of `brief-readers`
+  held: string | null // what keeps a run to it, a word of `brief-held`, null where it only tells
   rows: string[] // the targets of an order
   lapsed: string | null // what you did to it since, a word of `brief-lapsed`
 }

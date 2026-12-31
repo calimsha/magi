@@ -22,6 +22,8 @@ operands:
   - {kind: url, matches: {re: ".*(?:://|\\$).*", dotall: true}}
   - {kind: text, repeat: true}
 stdin: sent
+classes:
+  - own-accounts
 examples:
   - line: "mycli 1.27 found nothing"
     contacts: []

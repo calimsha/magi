@@ -34,6 +34,12 @@ value an option is given, such as `PUT` for curl's `-X`. The statements a client
 that names a `language` is found by the word a statement opens with, so `drop` stands in a row of SQL. Where a command
 runs is no fact of its row. The walk keeps it for each command, with the command that carried it there.
 
+**A row tells how its tool logs in** (ADR-0075). An option or an argument holds an account, a password, both, or the realm of
+the accounts beside it, and says whether it names a list of them. Four classes say what the words alone do not: a tool with
+`own-accounts` logs in with accounts that each host keeps itself, one with `in-pairs` tries the nth account with the nth
+password alone, one with `own-guesses` tries what its line does not name, and one that is `uncounted` sends what its line
+names more often than the line tells.
+
 **A guard asks for classes, slots and contacts.** It keeps no table of tools and cuts no text into commands. For the
 source of a program some guards have patterns of their own. The names of tools that the code still holds are listed in
 a test and may not grow unnoticed.

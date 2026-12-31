@@ -162,10 +162,10 @@ controller too, as the fact `password-policy=lockout-threshold 5, lockout-window
 with the numbers read (the null session's is recorded for you): your brief's
 `lockout` section, current through `row_read("lockout")`, and a `noise` gate then
 show each account's refused logins seen in that window. On a client's or a
-program's target the next login near the threshold stops before it runs and asks
-one `noise` gate naming only those accounts, their realm and the window; a lab
-only shows the line. The count holds only logins NetExec printed, timed when the
-harness read them: each account's `badPwdCount` says how many attempts it has left
+program's target the harness then counts each login before it is sent, and one that
+could reach the threshold waits for a `noise` gate that names those accounts,
+their realm and the window; a lab only shows the line. What others send is not
+counted: each account's `badPwdCount` says how many attempts it has left
 (`references/credential-access-acl-spray.md` § Recovered passwords across accounts).
 
 **Handoff beyond the AD corpus.** Authenticated remote-exec →

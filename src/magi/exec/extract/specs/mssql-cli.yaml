@@ -16,6 +16,8 @@ options:
 operands:
   - {kind: text, repeat: true}
 stdin: sent
+classes:
+  - own-accounts
 examples:
   - line: "mssql-cli -S sql01,1433 -U sa -i q.sql"
     contacts: [sql01]

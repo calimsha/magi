@@ -12,7 +12,9 @@ from collections import Counter
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import replace
+from datetime import UTC, datetime, timedelta
 from email.message import Message
+from functools import partial
 from pathlib import Path
 from typing import Any, cast
 from unittest.mock import Mock
@@ -27,7 +29,7 @@ from fixtures.worker import caller, mcp_over, refused_text, tool_text, worker_ct
 from pydantic import ValidationError
 from test_pipelines import acme_ledger, built
 
-from magi.engagement.models import Probe, ScanPolicy
+from magi.engagement.models import Probe, Roe, ScanPolicy
 from magi.engagement.profile import OwnerProfile, scan_in_force
 from magi.exec.pipelines import (
     PROBED_CHARS,
@@ -53,7 +55,10 @@ from magi.exec.pipelines import (
 )
 from magi.exec.programs import PROGRAMS
 from magi.exec.service import ExecError
+from magi.mcp import loginguard as LG
 from magi.mcp import tools_pipelines as TP
+from magi.mcp.refusal import RateWaits, ToolRefused
+from magi.state import access as AC
 from magi.state import gate_ask as GA
 from magi.state import gates as GT
 from magi.state import pipeline_runs as RN
@@ -193,6 +198,46 @@ def test_g3_an_approval_covers_the_numbers_of_logins_its_gate_showed_and_the_run
     counted(60, 44)
     assert asked() == (60, 44) and pod.jobs == []
     assert "job j1" in tool_text(start()) and most(pod.jobs[0][0]) == "44" and " 44 60 " in pod.jobs[0][0]
+
+
+@pytest.mark.security
+def test_c7_a_check_for_default_logins_counts_for_every_account_of_a_host_and_starts_where_one_has_room(tmp_path, monkeypatch):
+    """C7: its logins are counted before its job starts, for each account of the host, since only the pod's templates tell which
+    it tries. The program is told what the limit leaves a host and which names it may not try. With no room anywhere the start
+    waits for a window that ends soon, and spends no approval."""
+    pod, ctx, _ = session(tmp_path)
+    monkeypatch.setattr(ctx, "exec", pod)
+    p, terms = load_pipelines()["ext-default-login"], lambda: LG.Terms.of(ctx.roe, False)
+
+    def start() -> str:
+        return TP.start(TP.PipelineTools(ctx), p)
+
+    def approved() -> None:
+        with pytest.raises(ToolRefused, match="A gate is open"):
+            start()
+        ctx.store.apply({"kind": "gate.decide", "scope_item": ROW, "next_step": STEP, "status": "approved"}, actor="operator")
+    ctx.roe = Roe.model_validate({"logins": {"tries": 3, "minutes": 15}, "reserved_accounts": ["admin@10.0.0.30", "svc@elsewhere"]})
+    approved()
+    assert "job j1" in start()
+    [told] = [text for path, text in pod.files.items() if path.endswith("/services.tsv")]
+    assert told.rstrip("\n").split("\t") == [JENKINS, "10.0.0.30:8080,10.0.0.30=2", "10.0.0.30\\admin", "admin", "admin@10.0.0.30",
+                                             "elsewhere\\svc", "svc@elsewhere"]
+    assert [(e["realm"], e["accounts"]) for e in ctx.store.log.events(kinds=("login.try",))] == [("10.0.0.30", {AC.ANY: 2})]
+    # a worker's next login there as anybody is the third
+    assert LG.places(ctx.store, terms(), ["10.0.0.30", "10.0.0.31"])["10.0.0.30"].room == 1
+    assert LG.reserve(ctx.store, terms(), [LG.own(["10.0.0.30"], {"someone": 1})], partial(LG.count, ctx)) is None
+    ctx.store.apply({"kind": "pipeline.run", "scope_item": ROW, "pipeline": p.name, "seed": SEED, "status": "ended", "job": "j1", "exit": 1})
+    ships(ctx.store, ROW, "10.0.0.30", "http://10.0.0.30:9090")
+    approved()
+    with pytest.raises(RateWaits, match="until"):
+        start()
+    ctx.roe = Roe.model_validate({"logins": {"tries": 3, "minutes": 1440}})
+    with pytest.raises(ToolRefused) as far:                         # nothing waits a day for it
+        start()
+    assert not isinstance(far.value, RateWaits) and len(pod.jobs) == 1
+    ctx.roe = Roe.model_validate({"logins": {"tries": 3, "minutes": 15}})
+    monkeypatch.setattr(LG, "clock", lambda: datetime.now(UTC) + timedelta(minutes=16))
+    assert "job j2" in start()
 
 
 SITE, HELD = "https://app.acme.test", "https://10.0.0.60"                    # one service, by its name and by its address

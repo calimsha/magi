@@ -10,7 +10,7 @@ The same reading holds every ban, the brief's and those of `roe.prohibited`, aga
 words reaches: one that forbids a scan whole joins `roe.scan.never`, any other is the operator's to settle
 (`IntakeResult.unclear`). A brief merged before is read for its bans alone (`Texts`).
 
-Nine more settings are read each with its sentence (`IntakeSetting`) and tried through the settings' own check; one that
+Eleven more settings are read each with its sentence (`IntakeSetting`) and tried through the settings' own check; one that
 cannot stand is the operator's. Every setting is applied once for a sentence, so what he takes back or changes is not set
 again (`_Pairs`), and its change is recorded with what each sentence brought of it. So are three lists of the brief's
 sentences, `roe.about`, `roe.rating` and `roe.delivery`. Conduct and hints are standing orders, which
@@ -66,6 +66,7 @@ from .loader import (
 )
 from .models import (
     Engagement,
+    LoginLimit,
     PipelineName,
     ProvidedSecret,
     Roe,
@@ -79,7 +80,7 @@ from .models import (
     per_finding_only,
 )
 from .profile import OwnerProfile, WorkProfile, scan_in_force
-from .settings import SPECS, SettingError, changed, effective_of
+from .settings import SPECS, SettingError, changed, effective_of, parse_value
 
 REDACTED = "[secret: {ref}]"
 READ_MAX = 400_000      # characters of a brief the planner is handed, some 100,000 tokens: a model of 200,000 holds them beside the rest of its prompt
@@ -140,8 +141,8 @@ class IntakeBan(BaseModel):
 
 class IntakeSetting(BaseModel):
     key: Literal["roe.refused", "roe.scan.headers", "roe.scan.user_agent", "roe.forbidden_paths", "roe.depth", "scope.login_only",
-                 "roe.sources.github_orgs", "roe.crack_lists", "deliverable.min_severity"]
-    value: str                       # one value; of a list one item
+                 "roe.sources.github_orgs", "roe.crack_lists", "roe.logins", "roe.reserved_accounts", "deliverable.min_severity"]
+    value: str                       # one value as `magi set` takes it; of a list one item
     sentence: str                    # what the brief says of it, verbatim
     whole: bool = False              # of `roe.refused`: it forbids every step of the kind, beyond doubt
 
@@ -414,6 +415,25 @@ def _phrase(text: str, brief: str) -> re.Match[str] | None:
     return re.search(rf"(?<![\w-])(?<!\w\.){words}(?![\w-]|\.\w)", brief, re.IGNORECASE)
 
 
+_COUNTS = {"one": 1, "once": 1, "single": 1, "two": 2, "twice": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8,
+           "nine": 9, "ten": 10, "eleven": 11, "twelve": 12, "fifteen": 15, "twenty": 20, "thirty": 30, "sixty": 60}
+_NUMBER = re.compile(rf"\d{{1,5}}|\b(?:{'|'.join(_COUNTS)})\b", re.IGNORECASE)
+_SPAN = re.compile(r"(?:(\d{1,5})[\s-]*|\b([a-z]+)[\s-]+)(m(?:in(?:ute)?s?)?|h(?:(?:ou)?rs?)?|d(?:ays?)?)\b", re.IGNORECASE)
+_UNIT = {"m": 1, "h": 60, "d": 1440}
+# what stands before a number that logins have to stay under
+_UNDER = re.compile(r"\b(?:fewer|less|under|below|before|reach\w*|lock\w*)\W+(?:\w+\W+){0,3}$", re.IGNORECASE)
+
+
+def _limits(sentence: str) -> set[tuple[int, int]]:
+    """Each limit on logins that `sentence` may state: a number of them it writes, one fewer where they have to stay under it, in a
+    span of time it writes, as minutes."""
+    ones = dict.fromkeys(("a", "an", "any", "each", "every", "per", "the"), 1) | _COUNTS
+    spans = {n * _UNIT[m[3][0].lower()] for m in _SPAN.finditer(sentence) if (n := int(m[1]) if m[1] else ones.get(m[2].lower(), 0))}
+    rest = _SPAN.sub(" ", sentence)
+    counts = {(_COUNTS.get(m[0].lower()) or int(m[0])) - bool(_UNDER.search(rest[:m.start()])) for m in _NUMBER.finditer(rest)}
+    return {(n, minutes) for n in counts for minutes in spans}
+
+
 class Laid:
     """The `parts` of a brief in their order, and where among them the sentences stand that are recorded of it."""
 
@@ -521,7 +541,8 @@ class _Written:
 
     def writes(self, key: str, value: str, sentence: str) -> bool:
         """Whether the brief writes out `value` of setting `key`, read of `sentence`. A kind of step, a depth and a severity are
-        read of what a sentence means, and it alone holds them; a word list is approved by the sentence that names it."""
+        read of what a sentence means, and it alone holds them; a word list is approved by the sentence that names it, and a limit on
+        logins and a reserved account are its too."""
         match key:
             case "roe.scan.headers":
                 return all(self.phrase(x) for x in value.split(":", 1) if x.strip())
@@ -529,6 +550,13 @@ class _Written:
                 return self.phrase(value)
             case "roe.crack_lists":
                 return _phrase(value, sentence) is not None
+            case "roe.reserved_accounts":                 # the `admin` of `admin@corp.example` is none by itself
+                return re.search(rf"(?<![\w@\\-]){re.escape(value)}(?![\w@\\-]|\.\w)", sentence, re.IGNORECASE) is not None
+            case "roe.logins":
+                with contextlib.suppress(ValueError):
+                    limit = LoginLimit.model_validate(parse_value(key, value))
+                    return (limit.tries, limit.minutes) in _limits(sentence)
+                return False
             case "scope.login_only":
                 return self.name(value)
             case "roe.forbidden_paths":
@@ -821,12 +849,12 @@ def _merge_settings(d: Path, ed: EngagementEdit, read: Iterable[tuple[str, str, 
     def tried(key: str, value: str, sentence: str) -> tuple[dict, list[Any]]:
         """The document with the value, and what a list gained by it."""
         now, listed = effective_of(d, ed.doc, cfg, ed.pair, ed.secrets).get(key), SPECS[key].kind == "list"
-        given = {"step": value, "sentence": sentence} if key == "roe.refused" else value
+        given = {"step": value, "sentence": sentence} if key == "roe.refused" else value if listed else parse_value(key, value)
         if listed:
             given = [*now.value, *([given] if given not in now.value else [])]
-        elif now.origin == "engagement" and now.value != value:
+        elif now.origin == "engagement" and now.value != given:
             raise SettingError(f"engagement.yaml holds {now.value}, which stands")
-        elif (key, value) == ("roe.depth", "testing") and now.value != value:          # S3: a model's reading starts no testing
+        elif (key, value) == ("roe.depth", "testing") and now.value != given:          # S3: a model's reading starts no testing
             raise SettingError("only you turn the depth to testing: `magi set roe.depth testing`")
         doc = changed(ed.doc, {key: given}, cfg=cfg, eng_dir=d, pair=ed.pair)
         return doc, [x for x in value_at(doc, SPECS[key].path) if x not in now.value] if listed else []

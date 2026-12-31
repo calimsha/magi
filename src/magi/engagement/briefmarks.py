@@ -14,7 +14,7 @@ from magi.state.kinds import COORDINATOR
 
 from .intake import HELD, goals_of, laid_out, listed_endpoints, named, to_read
 from .models import Engagement
-from .settings import READERS, Readers
+from .settings import READERS, Held, Readers, held_by
 
 State = Literal["never", "changed", "read"]                 # whether the brief as it stands was read
 Lapsed = Literal["changed", "back"]                         # what the operator did to it since
@@ -51,8 +51,8 @@ def _count(lines: Sequence[Mapping[str, Any]]) -> str:
 
 
 def _mark(kind: Literal["setting", "order", "scope"], ident: str, value: Any, readers: Readers, lapsed: Lapsed | None,
-          rows: Sequence[str] = ()) -> dict[str, Any]:
-    return {"kind": kind, "id": ident, "value": value, "readers": readers, "rows": list(rows), "lapsed": lapsed}
+          rows: Sequence[str] = (), held: Held | None = None) -> dict[str, Any]:
+    return {"kind": kind, "id": ident, "value": value, "readers": readers, "rows": list(rows), "lapsed": lapsed, "held": held}
 
 
 def _settings(store: EventStore) -> list[tuple[str, Sequence[str], dict[str, Any]]]:
@@ -74,7 +74,7 @@ def _settings(store: EventStore) -> list[tuple[str, Sequence[str], dict[str, Any
             now = kept
         elif value != now:
             lapsed = "changed" if last[key]["origin"] == "engagement" else "back"
-        out.append((s, (), _mark("setting", key, None if lapsed == "back" else _beside(now, s), READERS.get(key, "every"), lapsed)))
+        out.append((s, (), _mark("setting", key, None if lapsed == "back" else _beside(now, s), READERS.get(key, "every"), lapsed, held=held_by(key))))
     return out
 
 
@@ -100,5 +100,5 @@ def _orders(store: EventStore) -> list[tuple[str, Sequence[str], dict[str, Any]]
     active = {o["id"] for o in SD.active(store.state)}
     ended = {e["id"] for e in store.log.tail(0, ("order.withdraw",)) if e["actor"] == COORDINATOR}
     return [(e["sentence"], e.get("under") or (), _mark("order", e["id"], _beside(e["text"], e["sentence"]), "rows" if e.get("rows") else "every",
-                                  None if e["id"] in active else "back", e.get("rows") or ()))
+                                  None if e["id"] in active else "back", e.get("rows") or (), "words"))
             for e in store.log.tail(0, ("order.add",)) if e.get("source") == SD.BRIEF and e["id"] not in ended]

@@ -6,8 +6,8 @@ options:
   "-oY": {kind: file, role: written}
   "-p": {kind: text}
   "-t": {kind: setting}
-  "-u": {kind: credential}
-  "-w": {kind: setting}
+  "-u": {kind: credential, part: user}
+  "-w": {kind: setting, part: realm}
   "-K": {kind: file, role: data}
   "-H": {kind: credential, part: hash}
   "-k": {kind: setting}

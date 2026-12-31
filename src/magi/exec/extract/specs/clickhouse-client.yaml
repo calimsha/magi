@@ -16,6 +16,8 @@ operands:
   - {kind: url, matches: {re: ".*(?:://|\\$).*", dotall: true}}
   - {kind: text, repeat: true}
 stdin: sent
+classes:
+  - own-accounts
 examples:
   - line: "clickhouse-client -h db01 -u evil.io --user evil.io"
     contacts: [db01]

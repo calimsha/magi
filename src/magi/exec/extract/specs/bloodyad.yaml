@@ -13,8 +13,8 @@ options:
   "--username": {kind: credential, part: user}
   "-p": {kind: credential}
   "--password": {kind: credential}
-  "-d": {kind: setting}
-  "--domain": {kind: setting}
+  "-d": {kind: setting, part: realm}
+  "--domain": {kind: setting, part: realm}
   "-f": {kind: setting}
   "--format": {kind: setting}
   "-t": {kind: setting}

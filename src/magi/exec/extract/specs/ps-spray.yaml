@@ -5,10 +5,10 @@ common: cmdlet
 options:
   "-exchhostname": {kind: host, forms: [bare]}
   "-password": {kind: credential}
-  "-userlist": {kind: setting}
-  "-passwordlist": {kind: setting}
+  "-userlist": {kind: setting, part: user, listed: file}
+  "-passwordlist": {kind: setting, listed: file}
   "-threads": {kind: setting}
-  "-domain": {kind: setting}
+  "-domain": {kind: setting, part: realm}
   "-outfile": {kind: file, role: written}
 classes:
   - online-guesser

@@ -11,7 +11,7 @@ options:
   "-X": {kind: setting}
   "-a": {kind: setting}
   "-c": {kind: setting}
-  "-d": {kind: setting}
+  "-d": {kind: setting, part: realm}
   "-g": {kind: setting}
   "-k": {kind: setting}
   "-o": {kind: setting}

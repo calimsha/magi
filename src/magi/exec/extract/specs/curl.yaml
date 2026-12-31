@@ -357,6 +357,7 @@ pins:
              "--next", "-K", "--config"]
   - {option: "--connect-to", host: 0, port: 1, to: 2, ports: *ports, when: *direct}
 classes:
+  - {class: own-accounts, when: {given: ["--user", "-u"], none: ["--anyauth", "--negotiate", "--ntlm", "--ntlm-wb"], every: {re: "(?:https?://|(?!\\w+://)).*", ignorecase: true, dotall: true}}}
   - {class: burst, when: {given: ["--parallel", "-Z"]}}
   - {class: deleter, when: {given: ["-X", "--request"]}}
   # what the method or the form shows to write; a body alone may be a login or a query

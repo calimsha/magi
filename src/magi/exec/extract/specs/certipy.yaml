@@ -10,8 +10,8 @@ options:
   "-dc-host": {kind: host, forms: [bare]}
   "-ns": {kind: host, forms: [bare]}
   "-neo4j-host": {kind: host, forms: [bare]}
-  "-u": {kind: setting}
-  "-username": {kind: setting}
+  "-u": {kind: setting, part: user}
+  "-username": {kind: setting, part: user}
   "-user": {kind: text}
   "-p": {kind: credential}
   "-password": {kind: credential}

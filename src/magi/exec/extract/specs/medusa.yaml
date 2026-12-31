@@ -3,22 +3,24 @@ options:
   "-O": {kind: file, role: written}
   "-H": {kind: file, role: list}
   "-C": {kind: credential}
-  "-u": {kind: credential}
+  "-u": {kind: credential, part: user}
   "-M": {kind: setting}
-  "-P": {kind: setting}
+  "-P": {kind: setting, listed: file}
   "-T": {kind: setting}
-  "-U": {kind: setting}
-  "-e": {kind: setting}
+  "-U": {kind: setting, part: user, listed: file}
+  "-e": {kind: setting, part: each}
   "-g": {kind: setting}
   "-h": {kind: host}
   "-m": {kind: sent}
   "-n": {kind: setting}
-  "-p": {kind: text}
+  "-p": {kind: credential}
   "-r": {kind: setting}
   "-t": {kind: setting}
 classes:
   - burst
   - {class: online-guesser, when: {given: ["-C", "-P"]}}
+  # a list of `host:account:password`
+  - {class: own-guesses, when: {given: ["-C"]}}
 examples:
   - line: "medusa -h 10.0.0.1 -u evil.io -C evil.io -p evil.io -m evil.io -O evil.io -M ssh"
     contacts: ["10.0.0.1"]

@@ -36,4 +36,5 @@ PINS: dict[str, dict[str, tuple[int, int]]] = {
     "evidence_of_row": {"sql": (14, 14), "json": (4, 4), "paged": (0, 0), "decoded": (6, 6)},
     "named_rights_of_a_row": {"sql": (19, 19), "json": (8, 8), "paged": (0, 0), "decoded": (4, 4)},
     "named_uses_of_a_session": {"sql": (13, 13), "json": (20, 20), "paged": (0, 0), "decoded": (10, 10)},
+    "named_login_counted_and_written": {"sql": (35, 35), "json": (10, 10), "paged": (0, 0), "decoded": (14, 14)},
 }

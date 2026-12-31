@@ -95,6 +95,9 @@ looks:
     "-P": {re: "n|E|[SAU][\\d,-]*"}
     "-T": {re: "[0-5]"}
     "--script": {re: "(?:(?:banner|ssl-cert|ssh2-enum-algos|rdp-ntlm-info|smb2-security-mode)(?:,(?!$)|$))+"}
+classes:
+  # scripts that try accounts and passwords, by their names or as a category holds them
+  - {class: own-guesses, when: {valued: {"--script": {re: ".*(?<!not )(?<![\\w-])(?:all|auth|brute|discovery|intrusive)(?![\\w-]).*|.*(?:-brute|default-accounts|empty-password|\\*).*"}}}}
 examples:
   - line: "nmap -oN evil.io -oX evil.io -oS evil.io -oG evil.io -oA evil.io -oM evil.io -oH evil.io --data-string a=evil.io 198.51.100.7"
     contacts: ["198.51.100.7"]

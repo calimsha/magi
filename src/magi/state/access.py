@@ -8,13 +8,17 @@ credential and place under the names the record used (`KEY`). The names are tied
 whether a way stands, since the map, the directory, an approval and a review may come later. A row holds what the ledger
 said of the credential at its records: a username corrected later makes new ones. What a record does not say is "": the
 service, or the host of a use whose command did not spell it. The realm is the account's domain, else the host, whose own
-account it then is. A use on a range is a try of the range, and of no host in it."""
+account it then is. A use on a range is a try of the range, and of no host in it.
+
+It is the one count of an account's tries too (`counted`): those reserved before they were sent (`login.try`) and the
+refused logins read since."""
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Callable, Collection, Iterable, Iterator, Mapping
 from datetime import datetime, timedelta
-from functools import cached_property
+from functools import cache, cached_property
 from operator import itemgetter
 from types import MappingProxyType
 from typing import Any, Final, NamedTuple, TypedDict
@@ -35,7 +39,7 @@ from .secret_gate import shown_cred
 from .text import cut
 
 ACCESS: Final = "access"
-KINDS: Final = ("cred.set", "cred.use", "login.seen")
+KINDS: Final = ("cred.set", "cred.use", "login.seen", "login.try")
 UNSEEN, OPENED, RUNS, ADMIN, REFUSED = "unseen", "opened", "runs", "admin", "refused"
 RIGHTS: Final = ("", OPENED, RUNS, ADMIN)       # what a login gave, the weakest first: a strength is a place in it
 LOGS_IN, RUNS_COMMANDS, ADMINISTERS = 1, 2, 3
@@ -583,7 +587,11 @@ SEEN_NOTE: Final = "timed when the harness read the answer, not when the login w
 _THRESHOLD = re.compile(r"(?:^|,) *lockout-threshold (none|off|\d{1,5}) *(?:,|$)")
 _WINDOW = re.compile(r"(?:^|,) *lockout-window (?:(\d{1,5}) days?)? ?(?:(\d{1,5}) hours?)? ?(?:(\d{1,5}) minutes?)? *(?:,|$)")
 
-_Realm = tuple[str, frozenset[str], list[dict]]         # a realm's key, its names, the map hosts that tell its policy
+class _Realm(NamedTuple):
+    name: str
+    names: frozenset[str]
+    hosts: list[dict]               # the map hosts that tell its policy
+    own: bool = False               # it holds a host's own accounts
 
 
 class Refused(NamedTuple):
@@ -636,7 +644,7 @@ def _policy(hosts: Iterable[Mapping]) -> tuple[int, int] | None:
 def _domain_realm(st: Mapping, mp: Mapping, domain: str) -> _Realm:
     """Domain `domain`'s realm. The hosts that served its directory tell its policy: a member tells that of its own accounts."""
     served = (RW.find(st.get("directory") or (), "domain", domain) or {}).get("hosts") or ()
-    return domain, frozenset(domain_names(st, domain)), RW.hosts_naming(mp, [hostname(h) for h in served])
+    return _Realm(domain, frozenset(domain_names(st, domain)), RW.hosts_naming(mp, [hostname(h) for h in served]))
 
 
 def _realms(st: Mapping, mp: Mapping, si: str) -> Iterator[_Realm]:
@@ -644,10 +652,10 @@ def _realms(st: Mapping, mp: Mapping, si: str) -> Iterator[_Realm]:
     then each domain it is in. A domain's name is no name of its own realm, so no login counts for both."""
     names, hosts = _names(st, mp, si), RW.hosts_of(mp, si)
     domains = [_domain_realm(st, mp, d) for d in D.domains_of(st, names, hosts)]
-    own = names.difference(*(called for _, called, _ in domains))
+    own = names.difference(*(d.names for d in domains))
     if own and (host := RW.own_host(st, si)) is not None:
         keys = (*(hostname(h["host"]) for h in hosts), host)
-        yield next((k for k in keys if k in own), min(own)), frozenset(own), hosts
+        yield _Realm(next((k for k in keys if k in own), min(own)), frozenset(own), hosts, own=True)
     yield from domains
 
 
@@ -657,22 +665,39 @@ def _every_realm(st: Mapping, mp: Mapping) -> Iterator[_Realm]:
     yield from domains
     if isinstance(mp, RW.MapView):
         refused: set[str] = mp.tables.access(lambda view: view.refused_realms())
-        for h in RW.hosts_naming(mp, refused.difference(*(called for _, called, _ in domains)), lists=False):
+        for h in RW.hosts_naming(mp, refused.difference(*(d.names for d in domains)), lists=False):
             yield from _realms(st, mp, h["host"])
+
+
+def _in_a_row(events: Iterable[tuple[str, int]], limit: M.TryLimit, now: datetime) -> tuple[int, str]:
+    """(how many tries the `events` of one account come to in the window of `limit` at `now`, when the last of them was),
+    each (when, how many logins were reserved, 0 for a refused one that was read) in ledger order. A refusal is the outcome
+    of a try before it, and a try itself only where none before it is open."""
+    span, n, unanswered, last = timedelta(minutes=limit.minutes), 0, 0, ""
+    for at, many in events:
+        if limit.quiet and last and _apart(last, at) > span:
+            n = unanswered = 0
+        n, unanswered = (n + many, unanswered + many) if many else (n + (not unanswered), max(0, unanswered - 1))
+        last = at
+    return (n, last) if last and _apart(last, utc_stamp(now)) <= span else (0, "")
 
 
 def _refused(mp: Mapping, names: Iterable[str], now: datetime, threshold: int, window: int) -> tuple[Refused, ...]:
     """The refused logins in a row of each account of the realm `names`, the newest within `window` minutes of
     `now`. At most `threshold` count, so none older than as many windows (a year at most) is read."""
-    span = timedelta(minutes=window)
-    since = utc_stamp(now - min(span * threshold, timedelta(days=365)))
-    seen: dict[str, Refused] = {}
-    for r in sorted((r for name in names for r in refusals(mp, name, since)), key=itemgetter("seq")):
-        was = seen.get(key := r["account"].casefold())
-        goes_on = was is not None and _apart(was.last, r["ts"]) <= span
-        seen[key] = Refused(r["account"], r["n"] + (was.n if was is not None and goes_on else 0), r["ts"])
-    return tuple(sorted((x for x in seen.values() if _apart(x.last, utc_stamp(now)) <= span),
-                        key=lambda r: (-r.n, r.account.casefold())))
+    limit = M.TryLimit(tries=threshold, minutes=window, quiet=True)
+    of: dict[str, list[dict[str, Any]]] = {}
+    for r in sorted((r for name in names for r in refusals(mp, name, _since(limit, now))), key=itemgetter("seq")):
+        of.setdefault(r["account"].casefold(), []).append(r)
+    seen = (Refused(same[-1]["account"], *_in_a_row(((r["ts"], 0) for r in same), limit, now)) for same in of.values())
+    return tuple(sorted((x for x in seen if x.n), key=lambda r: (-r.n, r.account.casefold())))
+
+
+def _since(limit: M.TryLimit, now: datetime) -> str:
+    """The time before which no try counts against `limit` at `now`: of those in a row, as many windows as it takes tries, a
+    year at most."""
+    span = timedelta(minutes=limit.minutes)
+    return utc_stamp(now - (min(span * max(limit.tries, 1), timedelta(days=365)) if limit.quiet else span))
 
 
 def _apart(a: str, b: str) -> timedelta:
@@ -685,11 +710,12 @@ def lockouts(st: Mapping, mp: Mapping, si: str | None, now: datetime) -> list[Lo
     """The recorded policy and refusals seen in its window at `now`, for the host's local and domain realms.
     With no `si`, read the run's realms. Observation times are not send times."""
     out: dict[str, Lockout] = {}
-    for realm, names, hosts in _realms(st, mp, si) if si is not None else _every_realm(st, mp):
-        if realm not in out:
-            told = _policy(hosts)
+    for r in _realms(st, mp, si) if si is not None else _every_realm(st, mp):
+        if r.name not in out:
+            told = _policy(r.hosts)
             threshold, window = told or (None, 0)
-            out[realm] = Lockout(realm, names, threshold, window, _refused(mp, names, now, threshold, window) if threshold and window else ())
+            out[r.name] = Lockout(r.name, r.names, threshold, window,
+                                  _refused(mp, r.names, now, threshold, window) if threshold and window else ())
     return [*out.values()]
 
 
@@ -712,6 +738,104 @@ def lockout_lines(locks: Iterable[Lockout], limit: int | None = None) -> list[st
     lines = [_lockout_line(x, r) for x, r in (*seen, *((x, None) for x in known if not x.refused))]
     more = len(lines) - limit if limit is not None else 0
     return [*lines[:limit], *([f"(+{more} more)"] if more > 0 else [])]
+
+
+# ---------------------------------------------------------------- the tries of an account, and the limit that holds
+
+ANY: Final = "any account"              # of a login that does not tell its account: its tries count for each of the realm
+UNNAMED: Final = "an unnamed account"   # … of one that names none
+
+
+class Realm(NamedTuple):
+    """A realm a login may be of, with the limit that holds for each account of it."""
+    name: str                       # a domain's DNS name, the key of the host whose own accounts it holds, or a range of those
+    names: frozenset[str]           # every name a record gives it (`called`)
+    limit: M.TryLimit | None
+    own: bool = False               # it holds a host's own accounts
+
+
+def called(st: Mapping, mp: Mapping, realm: str) -> frozenset[str]:
+    """Every name a record gives `realm`, a domain, a host or a range: none of another's."""
+    known = {d["domain"]: domain_names(st, d["domain"]) for d in st.get("directory") or ()}
+    if (domain := next((d for d, names in known.items() if realm in names), None)) is not None:
+        return frozenset(known[domain])
+    hosts = RW.hosts_naming(mp, (realm,), lists=False)
+    names = {realm, *(n for h in hosts for n in RW.called(h))} if hosts or network(realm) is not None else domain_names(st, realm)
+    return frozenset(names.difference(*known.values()))
+
+
+def stricter(*limits: M.TryLimit | None) -> M.TryLimit | None:
+    """What holds where each of `limits` does: the fewest tries, over the longest window."""
+    held_ = [x for x in limits if x is not None]
+    return M.TryLimit(tries=min(x.tries for x in held_), minutes=max(x.minutes for x in held_),
+                      quiet=any(x.quiet for x in held_)) if held_ else None
+
+
+def _limit(hosts: Iterable[Mapping]) -> M.TryLimit | None:
+    """What the lockout policy that map hosts `hosts` tell leaves: one try short of its threshold."""
+    threshold, window = _policy(hosts) or (0, 0)
+    return M.TryLimit(tries=threshold - 1, minutes=window, quiet=True) if threshold else None
+
+
+def realms(st: Mapping, mp: Mapping, to: str, said: M.TryLimit | None, *, policy: bool) -> list[Realm]:
+    """The realms a login at `to`, a host or a range, may be of, its own first, each with the stricter of what the engagement
+    says (`said`) and, with `policy`, its recorded lockout policy."""
+    found, at = [*_realms(st, mp, to)], host_key(to)
+    if not any(r.own or at in r.names for r in found):             # a range, or the host that a domain of the scope is too
+        found.insert(0, _Realm(at, frozenset({at}), RW.hosts_of(mp, to), own=True))
+    return [Realm(r.name, called(st, mp, r.name) | r.names, stricter(said, _limit(r.hosts) if policy else None), r.own) for r in found]
+
+
+def realm_named(st: Mapping, mp: Mapping, text: str, said: M.TryLimit | None, *, policy: bool) -> Realm:
+    """The realm that an account's own name gives as `text`, as `realms` gives those of a destination."""
+    domain = domain_of(st, hostname(text))
+    known = RW.find(st.get("directory") or (), "domain", domain) is not None
+    return Realm(domain, called(st, mp, domain), stricter(said, _limit(_domain_realm(st, mp, domain).hosts) if policy and known else None))
+
+
+def meet(names: Collection[str], others: Collection[str]) -> bool:
+    """Whether two realms, or places, each by its names, are one, or one is a range that holds an address of the other."""
+    if not frozenset(names).isdisjoint(others):
+        return True
+    ours, theirs = ([net for n in x if (net := network(n)) is not None] for x in (names, others))
+    return any(a.version == b.version and a.overlaps(b) for a in ours for b in theirs)
+
+
+def counted(access: Any, names: Collection[str], accounts: Collection[str], limit: M.TryLimit, now: datetime) -> dict[str, tuple[int, str]]:
+    """By each of `accounts`, by their keys, of the realm called `names`: (how many tries it took in the window of `limit` at `now`,
+    when the last was), asked of the projection by the accounts; for `ANY` those of the account with the most."""
+    of, same = dict[str, list[tuple[int, str, int]]](), cache(lambda realm: meet(names, (realm,)))
+    for seq, who, realm, at, n in access.tries(accounts, _since(limit, now)):
+        if same(realm):
+            of.setdefault(who, []).append((seq, at, n))
+    each = of.pop(ANY, [])                   # a login that did not tell its account counts for each
+    count = lambda rows: _in_a_row(((at, n) for _, at, n in sorted([*rows, *each])), limit, now)
+    return {a: max(map(count, ([], *of.values()))) if a == ANY else count(of.get(a, [])) for a in accounts}
+
+
+def proven(st: Mapping, mp: Mapping, realm: Realm, account: str, creds: Collection[str]) -> set[str]:
+    """Those of `creds` that the record shows logged `account`, by its key, in to `realm`, with no word since that one was
+    refused there: such a login is no try."""
+    domains = {n for d in st.get("directory") or () for n in domain_names(st, d["domain"])}
+    of: dict[str, list[dict[str, Any]]] = {}
+    for r in _asked(mp, lambda view: view.newest(creds, realm.names)) if creds else ():
+        if subject_key(r["account"]) in ("", account) and (r["realm"] in realm.names or realm.own and r["realm"] not in domains):
+            of.setdefault(r["cred"], []).append(r)
+    barred = _barred(st, mp, of)
+    return {cred for cred, same in of.items() if cred not in barred and max(r["opened"] for r in same) > max(r["refused"] for r in same)
+            and not _rejected(st, ({"finding": f} for r in same for f in json.loads(r["findings"])))}
+
+
+def reserved(st: Mapping, mp: Mapping, entries: Iterable[str], name: str, names: Collection[str]) -> str | None:
+    """The one of `entries`, the accounts the client reserves as he names them, that a login as `name` is of: by its name alone
+    where the entry gives no realm, else where the login gives the same or may be of it (`names`: the realms it may be of)."""
+    who = AC.named(name)
+    account, realm = (name, "") if who is None else (who.name, hostname(who.realm or ""))
+    for text in entries:
+        if (kept := AC.named(text)) is not None and kept.name.casefold() == account.casefold() and (
+                not kept.realm or meet(called(st, mp, hostname(kept.realm)), {realm, *called(st, mp, realm), *names} - {""})):
+            return text
+    return None
 
 
 def _user(c: Mapping) -> str | None:

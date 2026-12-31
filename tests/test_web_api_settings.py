@@ -234,7 +234,7 @@ def test_the_brief_is_read_sentence_by_sentence_with_where_each_went(tmp_path):
     assert shown == {"state": "read", "due": False, "lines": [
         {"level": 1, "text": "Rules", "marks": [], "alone": False, "names": False},
         {"level": 0, "text": rate, "alone": False, "names": False, "marks": [
-            {"kind": "setting", "id": "roe.rate_limit_rps", "value": 5, "readers": "every", "rows": [], "lapsed": None}]},
+            {"kind": "setting", "id": "roe.rate_limit_rps", "value": 5, "readers": "every", "rows": [], "lapsed": None, "held": "code"}]},
         {"level": 0, "text": shop, "marks": [], "alone": True, "names": False}]}
     assert last_seq(d) == at and c.post(f"{ENG}/settings/brief", json={}).status_code == 405             # it only reads
 

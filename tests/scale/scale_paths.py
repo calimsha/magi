@@ -607,6 +607,23 @@ def uses_of_a_session(env):
     return _rights(env, lambda AC, st, mp: AC.unanswered(st, mp, worker="w4"))
 
 
+def login_counted_and_written(env):
+    """One login of an account as the harness and each call count it, where every host took logins of others."""
+    from magi.clock import utc_stamp
+    from magi.mcp import loginguard as LG
+    from magi.state import models as M
+    s, evs = env.store, SS.logins(env.scale)
+    evs += [{"kind": "login.try", "realm": SS.routable(i), "accounts": {f"user{k}": 1 for k in range(SS.LOGINS)}, "at": utc_stamp()}
+            for i in range(SS.NAMED * env.scale)]
+    for i in range(0, len(evs), 500):
+        s.apply_many(evs[i:i + 500])
+    terms = LG.Terms(M.TryLimit(tries=1000, minutes=15), ("someone@d1.test",), True)
+
+    def call(_i):
+        assert LG.reserve(s, terms, [LG.own((SS.routable(7),), {"late": 1})], s.apply_many) is None
+    return Path_(call)
+
+
 def rights_of_every_row(env):
     """What the run holds and tried on every host: the table is read once and grouped once."""
     return _rights(env, lambda AC, st, mp: AC.held(st, mp) and AC.tried(st, mp))
@@ -759,6 +776,25 @@ def check_scope_long_pipe(env):
     host, n = env.hosts[5], 50 * env.scale
     return _check(env, "echo a" + " | cat" * n + f" | nc {host} 80\necho b > f0\n" + "".join(
         f"cat f{i} > f{i + 1}\n" for i in range(n)) + f"nc {host} 80 < f{n}")
+
+
+def logins_of_a_long_text(env):
+    """What a script, a Python program and another log in as, whose lines grow with the scale: requests beside logins, some in a
+    loop, and calls of a function that logs in."""
+    from magi.exec.extract.walk import walk
+    from magi.mcp.calltext import CallText, on_display
+    from magi.mcp.linecheck import PROGRAM, SCRIPT
+    at, n, ctx = "http://10.0.0.5", range(50 * env.scale), _context(env)
+    texts = [
+        (SCRIPT, "".join(f"curl -s {at}/{i}\nmysql -h 10.0.0.5 -u user{i} -px -e 'select 1'\n" for i in n)),
+        (PROGRAM, "import requests\ndef go(u):\n    requests.post(U, data={'user': u, 'password': 'x'})\n" + "".join(
+            f"go('user{i}')\nrequests.get('{at}/{i}')\n" for i in n) + "for p in ['a', 'b']:\n" + "".join(
+            f"    requests.post('{at}', data={{'user': 'u{i}', 'password': p}})\n" for i in n)),
+        (PROGRAM, "".join(f"fetch('{at}/{i}');\nfetch('{at}/login', {{body: JSON.stringify({{user: 'u{i}', password: 'x'}})}});\n" for i in n))]
+
+    def call(_i):
+        assert all(CallText(kind, walk(text), ctx.scope, on_display(ctx.exec)).logins for kind, text in texts)
+    return Path_(call)
 
 
 def guard_bulk_delete(env):

@@ -68,7 +68,7 @@ A text that a call would run is read once, and every check decides from that rea
 1. The rules of engagement: outside the testing window, or during a blackout, no command runs, also none that contacts nothing. Reading files, jobs, terminals and the screen goes on; `gate_census`, which reads the repository, does not.
 2. The recon guard, while the run may only look (`roe.depth` is `recon`).
 3. The account guard and the credential guard, when the command uses a recorded credential.
-4. The lockout guard, when the command logs in to a client's or a program's target.
+4. The login guard, when the command logs in where a limit on logins holds or while an account is reserved.
 5. The scope check.
 6. The brute-force guard.
 7. The noise guard.
@@ -80,7 +80,7 @@ The checks follow a text wherever it goes in. A line typed into a terminal sessi
 
 These guards stop a model that skips a rule by mistake. They do not stop one that hides a step inside a program, builds a name from pieces or encodes a command. The security properties and their limits are stated in [`../security.md`](../security.md).
 
-The recon, account, credential, lockout, brute-force, noise, delete and act guards are each a module with three functions. `read` takes what it decides by from the ledger and the pod, `decided` rules on that alone, and `record` writes what follows. `WorkerContext` runs them, and no guard decides for another. A guard whose act is of a kind the engagement refuses whole refuses it first, before it looks for an approval or asks for a gate ([`gates.md`](gates.md#refused-steps)).
+The recon, account, credential, login, brute-force, noise, delete and act guards are each a module with three functions. `read` takes what it decides by from the ledger and the pod, `decided` rules on that alone, and `record` writes what follows. `WorkerContext` runs them, and no guard decides for another. A guard whose act is of a kind the engagement refuses whole refuses it first, before it looks for an approval or asks for a gate ([`gates.md`](gates.md#refused-steps)).
 
 *In the code:* `mcp/guard.py`, `mcp/calltext.py`, `mcp/linecheck.py` (`EXEC` and the other kinds, `passes`), `mcp/worker.py` (`rule`, `refused`, `recorded`, `check_scope`, `check_roe`), `mcp/panes.py`.
 
@@ -88,11 +88,11 @@ The recon, account, credential, lockout, brute-force, noise, delete and act guar
 
 A handler's call that opens a gate, or finds it already open, waits for the decision, at most 10 seconds from the gate's opening. The gate policy often decides in that time. The call then returns one of three answers:
 
-- `approved:`, and the handler takes the step now. A command that the noise, credential or lockout guard had refused is checked again and, if it now passes, runs in the same call.
+- `approved:`, and the handler takes the step now. A command that the noise, credential or login guard had refused is checked again and, if it now passes, runs in the same call.
 - `denied:`, with the reason. A gate that is no longer needed answers with that instead.
 - `parked:`, when a person has to decide or no answer came in time. The handler goes on with other work. How the decision reaches it later is told in [`gates.md`](gates.md#telling-the-session).
 
-So wait `gate_request`, `tool_request`, `record_fixture` and `record_cleanup` where they need a decision, and the credential, lockout and noise guards. The delete guard, the act guard, and the scope check where the policy for unknown hosts is `gate`, open their gate and refuse at once.
+So wait `gate_request`, `tool_request`, `record_fixture` and `record_cleanup` where they need a decision, and the credential, login and noise guards. The delete guard, the act guard, and the scope check where the policy for unknown hosts is `gate`, open their gate and refuse at once.
 
 A scout opens a gate only for a pipeline or, on a host the operator picked, for a request or a published check. It does not wait. A request or a check is answered as parked, and `pipeline_start` is refused with the word to hand the step back. Any other session opens none. Where it would need one it is refused and told to say so in its hand-back.
 
@@ -100,7 +100,7 @@ A scout opens a gate only for a pipeline or, on a host the operator picked, for 
 
 ## The noise guard
 
-A burst of requests can lock accounts, raise alarms or bring a service down. The guard estimates how many requests a text sends. It refuses a request that is repeated 100 times or more against one host with no pause between them, and one that may try another password each time from 10 on, since a few wrong ones lock an account and no other guard counts the tries of a loop. The field's name tells a password, an option for one, or its place in a login such as `user:$p`; a one-time code is none. A login that a tool's own argument gives and that is the same each round (`-u bob:pw`) is no try, and its requests count as plain ones. It may change where it holds a variable that a loop or a function of the line sets, an argument of a function or a script, a substitution, or the item of a runner such as `xargs`. Loops in one another multiply, those that call a function which loops included, but not a shell's loop around a program that loops itself. Loops after one another on one host add up, unless a pause stands between them. A loop over a list that the text writes out has as many rounds as the list has items, be it in the loop's own head or in the one value the text gives the shell variable, the array or the program's name that stands there. A loop whose count cannot be read, such as `while true` or `seq 1 $N` where nothing on the line says what `$N` is, counts as unbounded, and so does a product or a sum with one. A pause of one second in the loop makes it pass, except where the requests run in parallel; on a shell's line that is a `sleep` the loop runs, never the word in what it sends. The host is the one that the repeated commands contact, or, in a program's source, the one the whole source contacts. Where that is several, the loop passes; a host that a request only names, in a header, a parameter or as the realm of a login, is none of them. Tools whose purpose is repetition, such as hydra, are always a burst.
+A burst of requests can lock accounts, raise alarms or bring a service down. The guard estimates how many requests a text sends. It refuses a request that is repeated 100 times or more against one host with no pause between them, and one that may try another password each time from 10 on, since a few wrong ones lock an account also where no limit on logins is known. The field's name tells a password, an option for one, or its place in a login such as `user:$p`; a one-time code is none. A login that a tool's own argument gives and that is the same each round (`-u bob:pw`) is no try, and its requests count as plain ones. It may change where it holds a variable that a loop or a function of the line sets, an argument of a function or a script, a substitution, or the item of a runner such as `xargs`. Loops in one another multiply, those that call a function which loops included, but not a shell's loop around a program that loops itself. Loops after one another on one host add up, unless a pause stands between them. A loop over a list that the text writes out has as many rounds as the list has items, be it in the loop's own head or in the one value the text gives the shell variable, the array or the program's name that stands there. A loop whose count cannot be read, such as `while true` or `seq 1 $N` where nothing on the line says what `$N` is, counts as unbounded, and so does a product or a sum with one. A pause of one second in the loop makes it pass, except where the requests run in parallel; on a shell's line that is a `sleep` the loop runs, never the word in what it sends. The host is the one that the repeated commands contact, or, in a program's source, the one the whole source contacts. Where that is several, the loop passes; a host that a request only names, in a header, a parameter or as the realm of a login, is none of them. Tools whose purpose is repetition, such as hydra, are always a burst.
 
 Scanners such as nmap, nuclei or ffuf are not held here. How much they send is in a word list or a range that the command does not show. The scope check holds them, and the rate limit where `roe.rate_limit_rps` sets one. A loop around one is a repeated request like any other, and one whose options make it a flood is the [act guard's](#the-act-guard).
 
@@ -211,15 +211,25 @@ The guard reads one value: the secret of a provided login with targets, on the h
 
 *In the code:* `mcp/credguard.py` (`read`, `decided`), `exec/scope.py` (`login_scope`), `mcp/accountguard.py` (`used`), `state/gate_ask.py` (`cred_gates`), `coordinator/gate_kinds.py` (`_decide_cred_use`), `state/models.py` (`CredUse`).
 
-## The lockout guard
+## The login guard
 
-Refused logins can lock a person out of an account. On a client's or a program's target, this guard reads the accounts that a command or `gui_rdp` logs in as, and the realms its destinations reach, against the lockout policy the run recorded. Each password the command is given counts as a try. When the refused logins seen and these tries could take an account to its threshold, the command is refused.
+Refused logins can lock a person out of an account, and a client may say how often one may be tried. This guard counts the logins of each account before they are sent, over every worker, tool, terminal and scan of the run, and lets none past the limit that holds.
 
-A handler's refusal opens one `noise` gate that names only those accounts, their realm and the end of the window, and waits for the answer. Any other session is told to hand back. A denial bars the accounts for that window. The guard reads the start of a list file from the pod, and a spray may go on without the accounts near their threshold.
+**The limit** is the one that the brief or the operator set in `roe.logins`, on every owner's target, and one try short of the lockout policy the run recorded of the realm, on a client's and a program's. Where both hold, an account gets the fewer tries over the longer window. Where neither does, nothing is counted, asked or refused.
 
-On a lab or the operator's own target the refused logins are only shown, and nothing is stopped. Without a recorded policy nothing is stopped either. What the count sees and misses is stated beside C7 in [`../security.md`](../security.md).
+**A login** belongs to an account of a realm: a domain, or the host whose own accounts are meant, as those of a web form are. So one account's tries over two services or two hosts of its domain add up. The guard reads the accounts, how many passwords each is given and how often the command's loops send them, from the words of a command, the source of a program and the body of a form. A list file is read from the pod. Each password of it counts, a repeated one too, while a spray counts one login for each account. A login that names no realm counts for the host's own account and for that of each domain the host is in. One with a recorded credential that has opened in that realm is no try, until it is refused there.
 
-*In the code:* `mcp/lockoutguard.py` (`logins`, `read`, `decided`), `state/access.py` (`lockouts`), `state/gate_ask.py` (`lockout_pending`), `content/owners/` (`lockout_stop`).
+A command that passes every check leaves its logins in the ledger and then runs. The write itself counts once more and refuses what would pass the limit, so of two sessions that take an account's last try at once, one sends it. What was counted stays, also where the command then fails. A refused login that is read later is the outcome of one counted before, and counts by itself only where there is none ([`ledger.md`](ledger.md#credentials-and-accounts)).
+
+**Past the limit**, a handler's refusal opens one `noise` gate that names the accounts, their realm and the end of the window, and waits for the answer. Any other session is told to hand back. The same happens to a login whose account or number the text does not tell. An approval lets every login of these accounts pass until that end, a denial bars them as long, and the refusal says how a list goes on without them.
+
+**A reserved account**, one of `roe.reserved_accounts`, is logged in to by no command: by none of the names its realm has, in every mode and whatever was approved. No gate opens. A list that holds one is refused with the filter that takes it out, and a list or a program whose accounts nothing tells is refused while any account is reserved.
+
+The harness's own logins pass the same count before they are sent: the login check of the provided accounts, the guest login of the file services' scan, and the check for default logins ([Pipelines](#pipelines)). It asks nobody. What a limit or a reservation forbids is left out, and the journal or the run's record says so.
+
+What the count does not see is stated beside C7 in [`../security.md`](../security.md).
+
+*In the code:* `mcp/loginguard.py` (`read`, `decided`, `record`, `reserve`, `places`), `mcp/logins.py` (`read`), `state/access.py` (`realms`, `counted`, `proven`, `reserved`), `state/fold/leases.py` (`_try_admit`), `state/gate_ask.py` (`lockout_pending`), `content/owners/` (`lockout_stop`), ADR-0075.
 
 ## Fixtures and removals
 
@@ -354,7 +364,7 @@ Who starts one depends on the pipeline:
 
 Each start is recorded as a run on the row, and so is its end once a worker or the harness has seen the job end. Where a third-party source needs a key, the key reaches neither the pod nor a worker, whoever starts the pipeline. What the call came to stands in the journal, and in the run's record too when the pipeline has no commands.
 
-A pipeline that tries default logins runs only as `roe.scan.default_credentials` allows, and where that says `gated`, once for each approval ([`gates.md`](gates.md#the-pipeline-gate)). How often it may try one account at one service is the target owner's `account_logins`: twice on a client's and a program's target, without a bound on a lab's and the operator's own.
+A pipeline that tries default logins runs only as `roe.scan.default_credentials` allows, and where that says `gated`, once for each approval ([`gates.md`](gates.md#the-pipeline-gate)). How often it may try one account at one service is the target owner's `account_logins`: twice on a client's and a program's target, without a bound on a lab's and the operator's own. Under a limit on logins ([above](#the-login-guard)) one account name gets no more tries at a host, over all its services, than the limit leaves the account with the most. A template past that or of a reserved account is left out, and the run counts what it may send of one name for every account of the host, since only the pod's templates tell the names. Where no host has a try left, the run waits for a window that ends within the hour, and is refused for a longer one.
 
 *In the code:* `mcp/tools_pipelines.py`, `exec/pipelines.py` (`Pipeline`, `run_input`), `exec/fetchers.py`, `coordinator/driver.py`.
 

@@ -34,6 +34,7 @@ operands:
   - {kind: text, repeat: true}
 stdin: list
 classes:
+  - uncounted
   # a hundred threads or more
   - {class: flooder, when: {valued: {"-t": &many {re: "0*[1-9]\\d{2,}"}, "--threads": *many}}}
 examples:

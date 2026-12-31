@@ -13,6 +13,8 @@ options:
 operands:
   - {kind: text, repeat: true}
 stdin: sent
+classes:
+  - own-accounts
 examples:
   - line: "sqlcmd -S 'sql01\\INST' -Q 'select 1'"
     contacts: [sql01]

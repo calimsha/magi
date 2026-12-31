@@ -12,12 +12,14 @@ asks for another page than those given and those that `SHARED` of the listed tem
 JSON line for each endpoint of the file `groups` (a line a group: `http` or `tcp`, the names its endpoints are called by, the
 file that lists them) called by the name of a product whose template nuclei listed in `known`, with those of its products
 whose login may be tried, by the templates listed in `may`, how many logins these send it and how many of one account name a
-service of it is sent (`dealt`). The file `services`
-says where each endpoint is, a line each with its services joined by commas.
+service of it is sent (`dealt`). The file `services` holds a line for each endpoint: where it is, as its services joined by commas
+and, after an `=`, the logins of one account name that a place of them takes at most where that is less; then each account name
+that no login may be of there.
 `tries <templates directory> <may> <groups> <services> <most> <each> <untried> <copies>` copies the templates to try to the directory
 `copies` and prints a line a scan: its protocol, the directory of its templates, `named` where they send a name of their own,
 else `plain`, the file of its endpoints and the file that holds a JSON line for each of them, with the products it is tried
-for. Both write to `untried` each template of a product of the groups that is left out, and why.
+for. Both write to `untried` each template of a product of the groups that is left out, and why, and beside it to `withheld.tsv`
+each login left out of an account no login may be of (`reserved`, the endpoint, the name).
 
 `check <templates directory> <id>` reads the one template of that id for the tool `run_check` and prints a JSON object
 (`checked`): its text, what it sends, what it judges by and why no check may send it. The harness judges a scout's request by
@@ -766,10 +768,15 @@ def lines_of(path):
 
 def dealt(held, left, groups, services, most, each, untried):
     """Each endpoint of `groups` in order: its protocol, the names it is called by and the templates of `held` to try there, by
-    path; last how many logins of one account name a service of it is sent. That is `most` or fewer (`inf`: no bound), whatever
-    endpoints the service is listed as, and an endpoint is sent `each` logins or fewer: a template that would send more is left out there. Writes to `untried` each template so left out, and those of `left` that go by a name of
-    the endpoints, with why."""
-    at = {endpoint: places.split(",") for endpoint, places in (line.split("\t") for line in lines_of(services))}
+    path; last how many logins of one account name a service of it is sent. That is `most` or fewer (`inf`: no bound), or what
+    `services` gives the place, whatever endpoints the service is listed as, and an endpoint is sent `each` logins or fewer: a
+    template that would send more, or a login of a name that none may be of there, is left out there. Writes to `untried` each
+    template so left out, and those of `left` that go by a name of the endpoints, with why."""
+    at, bound, nobody, withheld = {}, {}, {}, {}
+    for endpoint, places, *kept in (line.split("\t") for line in lines_of(services)):
+        given = [place.partition("=") for place in places.split(",")]
+        at[endpoint], nobody[endpoint] = [place for place, _, _ in given], set(kept)
+        bound.update((place, float(n or most)) for place, _, n in given)
     asked = sorted((endpoint, kind, names.split(",")) for kind, names, file in (line.split("\t") for line in lines_of(groups))
                    for endpoint in lines_of(file))
     met = {name for _, _, names in asked for name in names}
@@ -781,10 +788,15 @@ def dealt(held, left, groups, services, most, each, untried):
             if of != kind or called.isdisjoint(names):
                 continue
             more = Counter(name for login in tries for name in login)
-            n, name = max((sent[place][name] + k, name) for place in at[endpoint] for name, k in more.items())
+            if kept := sorted(more.keys() & nobody[endpoint]):
+                why.setdefault(path, "a login of %s at %s, which no login may be of" % (", ".join(kept), endpoint))
+                withheld.update(((endpoint, name), None) for name in kept)
+                continue
+            over, n, name = max((sent[place][name] + k - bound[place], sent[place][name] + k, name)
+                                for place in at[endpoint] for name, k in more.items())
             every = len(tries) + sum(len(held[one][2]) for one in trying)
-            if n > most or every > each:
-                why.setdefault(path, "%d logins of %s at %s" % ((n, name or "no account name", endpoint) if n > most else
+            if over > 0 or every > each:
+                why.setdefault(path, "%d logins of %s at %s" % ((n, name or "no account name", endpoint) if over > 0 else
                                                                 (every, "every account name", endpoint)))
                 continue
             trying.append(path)
@@ -793,6 +805,8 @@ def dealt(held, left, groups, services, most, each, untried):
         out.append((endpoint, kind, names, trying))
     with open(untried, "w", encoding="utf-8") as f:
         f.writelines("%s (%s)\n" % (os.path.basename(path), said) for path, said in sorted(why.items()))
+    with open(os.path.join(os.path.dirname(untried), "withheld.tsv"), "w", encoding="utf-8") as f:
+        f.writelines("reserved\t%s\t%s\n" % one for one in withheld)
     return [(*one, max((n for place in at[one[0]] for n in sent[place].values()), default=0)) for one in out]
 
 

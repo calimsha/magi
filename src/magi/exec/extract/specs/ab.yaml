@@ -27,6 +27,7 @@ options:
 operands:
   - {kind: url, forms: [bare], repeat: true}
 classes:
+  - uncounted
   - {class: flooder, when: {none: ["-V", "-h"]}}
 examples:
   - line: "ab -n 100000 -c 200 https://10.0.0.5/"

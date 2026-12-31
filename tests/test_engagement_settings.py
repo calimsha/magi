@@ -428,6 +428,8 @@ def test_every_roe_and_pod_setting_defaults_to_its_model_takes_a_text_value_and_
                              "success": "Sign out"}),
         "roe.egress_allow": ([], "203.0.113.7, 2001:db8::/48", ["203.0.113.7", "2001:db8::/48"]),
         "roe.fixtures": ("off", "own", "own"), "roe.crack_lists": ([], "/usr/share/wordlists/rockyou.txt, fasttrack", ["rockyou.txt", "fasttrack"]),
+        "roe.logins": (None, "{tries: 4, minutes: 15}", {"tries": 4, "minutes": 15}),
+        "roe.reserved_accounts": ([], "CORP\\admin, root", ["CORP\\admin", "root"]),
         "roe.sources.github_orgs": ([], "Acme, ac-me", ["acme", "ac-me"]),
         "pod.network": ("docker", "host", "host"), "pod.image": ("free", "kali:1", "kali:1"),
         "pod.vpn": (None, "vpn/x.ovpn", "vpn/x.ovpn"), "pod.vpn_auth": (None, "vpn/auth.txt", "vpn/auth.txt"),

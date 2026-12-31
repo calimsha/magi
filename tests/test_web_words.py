@@ -79,6 +79,7 @@ VOCABULARIES: dict[str, Iterable[str]] = {
     "setting-taken": get_args(Taken),
     "brief-state": get_args(briefmarks.State),
     "brief-readers": get_args(briefmarks.Readers),
+    "brief-held": get_args(briefmarks.Held),
     "brief-lapsed": get_args(briefmarks.Lapsed),
     "chain-node": chain_graph.KINDS,
     "chain-nodes": chain_graph.KINDS,

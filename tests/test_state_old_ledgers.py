@@ -3,6 +3,7 @@ floor is refused at open, read-only or not, saying what it holds and where this 
 it was. Replay folds what was recorded without the apply-time checks, so a rule added at apply time never fails a
 ledger recorded before it."""
 import re
+from datetime import UTC, datetime
 
 import pytest
 from fixtures.changes import observed
@@ -18,10 +19,13 @@ from fixtures.ledger_seed import (
 )
 from fixtures.raw_ledger import below_the_floor, of_the_floor, recorded
 
+from magi.clock import utc_stamp
 from magi.state import EventStore, db
+from magi.state import access as AC
 from magi.state import chain_links as CL
 from magi.state import fixtures as FX
 from magi.state import intel as IT
+from magi.state import models as M
 from magi.state import rows as RW
 from magi.state import runs as RN
 from magi.state import standing as SD
@@ -85,8 +89,11 @@ def test_a_ledger_as_the_floor_made_it_opens_in_both_modes_with_every_section_an
              "waiting_on": {"port": ["445"]}})
     status = {"where": "2 of 5 accounts of the shop are ours", "next": "The order export, as a plain customer"}
     s.apply({"kind": "picture.set", "text": "the shop first", "status": status, "started_at": s.state["last_seq"]}, actor="planner")
+    s.apply({"kind": "login.seen", "service": "ssh", "answers": {"refused": {si: ["root"]}}})
+    s.apply({"kind": "login.try", "realm": si, "accounts": {"root": 2}, "at": utc_stamp()})
     assert s.verify()
     s = reopened(s, tmp_path)
+    assert AC.counted(s.projected(AC.ACCESS), (si,), ("root",), M.TryLimit(tries=9, minutes=9), datetime.now(UTC))["root"][0] == 3
     assert [IT.changed_on(x) for x in s.state["cleanup"]] == [si, si, "https://shop.lab", si]
     assert FX.names(s.state) == [("cb1.lab.test", "10.10.14.9")]
     assert s.state["goals_met"][-1]["results"] and CL.reaching(s.state, hop) and s.runs.cracks()["j1"].whole

@@ -7,8 +7,8 @@ options:
   "-p": {kind: credential}
   "--password": {kind: credential}
   "-hashes": {kind: credential, part: hash}
-  "-d": {kind: setting}
-  "--domain": {kind: setting}
+  "-d": {kind: setting, part: realm}
+  "--domain": {kind: setting, part: realm}
   "-dc-ip": {kind: host, forms: [bare]}
   "-target-ip": {kind: host, forms: [bare]}
   "-pipe": {kind: setting}

@@ -13,7 +13,9 @@ whether one may start (`gate_refusal`, `outside_refusal`), what its input is (`r
   judged, so what was read is what runs. No exclusion flag does it: nuclei takes a list it cannot read for none, in silence.
 - **Default logins.** `ext-detect` records which endpoints are of a product whose default login may be tried, read of the pod's templates, and
   the checks ask those alone. One service is sent no more logins of one account name than the target's owner allows
-  (`OwnerProfile.account_logins`), nor more than its gate showed, whatever names it is listed under, and one run alone tries it.
+  (`OwnerProfile.account_logins`), nor more than its gate showed, whatever names it is listed under, and one run alone tries it. Under a limit
+  on logins a host is sent no more of one name than that leaves it, and no login goes to an account that the client reserves (`Built.rooms`,
+  `Built.nobody`, which `mcp/loginguard.py` decides).
 - **Name.** Requests carry the engagement's browser name and the headers that identify the tester (`engagement/browsers.py`), from a file in the
   pod's home or an option of the step (`{user_agent}{tester}`, `{shown}`). The nuclei templates that send a name of their own run apart, with
   another header on the line, which stands in the place of the file's, and the tester's again. A service that is no target is asked under
@@ -130,6 +132,7 @@ FIELDS = {**{v: (v,) for v in ("wordlist", "described", "listed", "own")}, "prob
 # under `{work}`, a line each: the hosts of its input a scan by a list of names did not ask, the endpoints whose server refuses
 # every name that begins with a dot, and the pages of the rows it did not ask these for
 UNSEEN, RULED, DOT_NAMES = "unseen.txt", "ruled.txt", "dot-names.txt"
+WITHHELD = "withheld.tsv"        # under `{work}`, a line each login the run left out: the cause (`models.SILENT`), where and the account
 # under `{out}`, as httpx writes them: the replies of the hosts that refuse the page they had answered with, and a probe that
 # `failed` for each page a last look that failed was to ask
 AGAIN = "refused-again.json"
@@ -183,6 +186,7 @@ class Step(StrictModel):
     brute: Literal["curated", "permutations"] | None = None        # runs only while the policy's `brute_force` is at least this
     posts: bool = False                                            # sends a POST, so it runs only while `probe` is not `off`
     only: Literal["nobody", "account"] | None = None               # of steps two pipelines share (`Pipeline.steps_of`): as whom it runs
+    login: str = ""                                                # the account it logs in as, once at each host of the input
     tolerate: bool = False                                         # its failure does not stop the steps after it
 
     @field_validator("run")
@@ -613,6 +617,9 @@ class Built:
     of_account: int = 0                         # the most of one account name one service is sent
     held: tuple[str, ...] = ()                  # the seed's hosts left out as closed or held back
     accounts: tuple[str, ...] = ()              # the sessions a comparison presents
+    rooms: Mapping[str, int] = field(default_factory=dict)      # host -> the most logins of one account name a limit leaves it, where one holds
+    nobody: Mapping[str, tuple[str, ...]] = field(default_factory=dict)         # item -> the names no login may be of there, in lower case
+    withheld: Mapping[str, str] = field(default_factory=dict)   # `Step.login` of each step left out -> the cause
 
     @property
     def asked(self) -> tuple[str, ...]:
@@ -1747,11 +1754,18 @@ def logins_asked(built: Built, *, tried: bool = False) -> str:
                   for item, _, names in built.fingerprints)
 
 
-def steps_for(p: Pipeline, scan: ScanPolicy) -> list[Step]:
-    """The steps of `p` that run under scan policy `scan`."""
+def _served(built: Built) -> Iterable[str]:
+    """A line each endpoint: its services and, as `host=n`, the hosts of those in `rooms`; then each name that no login may be of."""
+    for line, places in built.services.items():
+        hosts = dict.fromkeys(place.rpartition(":")[0] for place in places)
+        yield "\t".join((line, ",".join((*places, *(f"{h}={built.rooms[h]}" for h in hosts if h in built.rooms))), *built.nobody.get(line, ())))
+
+
+def steps_for(p: Pipeline, scan: ScanPolicy, withheld: Collection[str] = ()) -> list[Step]:
+    """The steps of `p` that run under scan policy `scan`, less those that log in as one of `withheld`."""
     rank = {"off": 0, "curated": 1, "permutations": 2}
     return [s for s in p.steps if (s.brute is None or rank[scan.brute_force] >= rank[s.brute])
-            and not (s.posts and scan.probe == "off")]
+            and not (s.posts and scan.probe == "off") and s.login not in withheld]
 
 
 def plan(p: Pipeline, seed: Seed, built: Built, scope: ScopeCheck, policy: Policy, *, root: Path | None = None,
@@ -1799,7 +1813,7 @@ def plan(p: Pipeline, seed: Seed, built: Built, scope: ScopeCheck, policy: Polic
         "fronts": lambda: _fronts(built),
         "again": lambda: _lines(built.again),
         "names": lambda: _lines(built.names),
-        "services": lambda: _lines(f"{line}\t{','.join(places)}" for line, places in built.services.items()),
+        "services": lambda: _lines(_served(built)),
         "replies": lambda: _lines(json.dumps([f.id, shape]) for f in families.table().values() for shape in f.reply),
         "asked": lambda: logins_asked(built),
         "reach": lambda: _reach(scope, policy, now or datetime.now(UTC)),
@@ -1809,6 +1823,8 @@ def plan(p: Pipeline, seed: Seed, built: Built, scope: ScopeCheck, policy: Polic
     files |= {f"{work}/{path.name}": path.read_text() for v, path in PROGRAMS.items() if v in p.uses}
     if "groups" in p.uses:
         files |= {f"{work}/group-{n}.txt": _lines(lines) for n, lines in enumerate(groups.values())}
+    if built.withheld:
+        files[f"{work}/{WITHHELD}"] = _lines(f"{cause}\t{item}\t{name}" for name, cause in built.withheld.items() for item in built.items)
     values = {"out": out, "work": work, "rate": str(rate), "threads": str(max(1, min(THREADS_MAX, rate // 10))),
               "refusing": ",".join(map(str, RK.refusing())), "dot_name": RK.dot_name(),
               "tags": ",".join(tags),
@@ -1826,7 +1842,7 @@ def plan(p: Pipeline, seed: Seed, built: Built, scope: ScopeCheck, policy: Polic
     inside = tells_inside(seed, scope, built.items)
     words["resolvers"], words["side"] = resolvers(p, seed, scope, inside), "inside" if inside else "outside"
     rendered: list[str] = []
-    for s in steps_for(p, policy.scan):
+    for s in steps_for(p, policy.scan, built.withheld):
         if "org" in s.uses and not orgs:
             raise PipelineError(f"{p.name} reads the GitHub organizations of the rules of engagement and "
                                 "`roe.sources.github_orgs` lists none")

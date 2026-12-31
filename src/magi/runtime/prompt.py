@@ -351,6 +351,12 @@ def roe_block(eng: Engagement, role: str, *, document: bool = False, tools: Coll
     if roe.crack_lists:
         lines.append(f"- Offline cracking with the pod's own copy of {', '.join(roe.crack_lists)}, any rule files included, is approved "
                      "(roe.crack_lists): it needs no gate. Any other guess does (rules/core.md §2)")
+    if roe.logins:
+        lines.append(f"- Logins (roe.logins): one account gets at most {roe.logins.tries} in any {roe.logins.minutes} minutes, whichever session, "
+                     "tool or scan sends them. The harness counts them before a command runs, and one past that waits for a gate (rules/core.md §2)")
+    if roe.reserved_accounts:
+        lines.append("- Reserved accounts (roe.reserved_accounts — nobody logs in to one, in any mode and whatever was approved): "
+                     + ", ".join(roe.reserved_accounts))
     if roe.scan.headers:
         lines.append("- Every web request to a target carries, beside the browser's name and in the same way: " + "; ".join(roe.scan.headers))
     if roe.prohibited:

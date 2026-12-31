@@ -35,10 +35,12 @@ Role = Literal["data", "written", "run-shell", "run-program", "run-binary", "exe
 # it contacts every computer of an AD domain; `installer`: it runs what it fetches; `bulk`: what it deletes, as a
 # `deleter`, is more than its line names. What a tool does where it acts (`acts`): a `destroyer` removes or overwrites a store
 # or a tree whole, a `stopper` halts or restarts a machine or a service, a `flooder` is run for the load it makes, a `changer`
-# creates or changes an object.
+# creates or changes an object. How a tool logs in: `own-accounts`, with accounts of each host it asks; `in-pairs`, the nth
+# account with the nth password alone; `own-guesses`, with accounts and passwords that its line does not name; `uncounted`,
+# with what its line names, more often than that tells.
 Class = Literal["remote-shell", "shell-changer", "online-guesser", "burst", "cracker", "deleter", "signaller", "lister",
                 "printer", "filter", "pass-through", "fan-out", "in-shell", "elsewhere", "apart", "by-date", "sweep", "installer",
-                "bulk", "destroyer", "stopper", "flooder", "changer"]
+                "bulk", "destroyer", "stopper", "flooder", "changer", "own-accounts", "in-pairs", "own-guesses", "uncounted"]
 # What a tool makes of its standard input. `sent`: another machine runs it (ssh's commands, a database's statements);
 # `raw`: bytes it hands to the host it connects to, which are what the line says to that host (nc).
 Stdin = Literal["program", "line", "list", "sent", "raw", "schedule", "data"]
@@ -76,7 +78,11 @@ class Slot(_Strict):
     language: str | None = None            # of a `program`, or of a `text` that is source (jq's filter: `readings`)
     commands: tuple[str, ...] = ()         # the words of that source the client runs itself (mysql's `source`)
     first: int | None = None               # which positional a program's first argument is
-    part: Literal["user", "hash", "words", "rules"] | None = None     # of a credential, or of a `cracker`'s guesses
+    # of a credential, or of a `cracker`'s guesses; `pair`: an account and its password (`a:b`). Of a setting, `realm`: that of
+    # the accounts beside it; `each`: each letter of it is one more password an account is tried with
+    part: Literal["user", "hash", "words", "rules", "pair", "realm", "each"] | None = None
+    # of a credential: its value names a file with one a line, does where the pod holds a file so called, or holds several
+    listed: Literal["file", "either", "commas"] | None = None
     holds: Literal["ids", "pattern", "names"] | None = None      # what a `process` slot's words are (`signals`)
     keys: dict[str, Kind] = Field(default_factory=dict)          # of a `setting`: the kind each key holds
     # False: the option takes none, its presence is the fact; "joined": only in its own word (`gawk -o[file]`);

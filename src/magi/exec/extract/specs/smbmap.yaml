@@ -24,7 +24,7 @@ options:
   "--skip": null
   "--help": null
   "--dc-ip": {kind: host}
-  "-d": {kind: setting}
+  "-d": {kind: setting, part: realm}
   "-u": {kind: credential, part: user}
   "--username": {kind: credential, part: user}
   "-p": {kind: credential}

@@ -83,6 +83,9 @@ def test_every_sentence_stands_in_the_briefs_order_with_what_it_became_and_who_t
     box.order(SHOP, SHOP, "shop.acme.test")
     got = box.read()
     assert got["state"] == "read" and not got["due"]
+    # what keeps a run to each: code, or the sessions that read its words alone; a sentence that only tells has neither
+    assert {m["id"]: m["held"] for x in got["lines"] for m in x["marks"]} == {
+        "roe.rate_limit_rps": "code", "roe.refused": "code", "roe.prohibited": "words", "roe.rating": None, "roe.delivery": None, "O-1": "words", "O-2": "words"}
     assert [(x["level"], x["text"]) for x in got["lines"]] == [
         (1, "Acme"), (0, ACME), (2, "Rules"), (0, RATE), (0, BANS), (0, CALLS), (3, "Hosts"), (0, OLD), (0, SHOP), (2, "Report"), (0, KNOWN)]
     assert box.marks(RATE) == [("roe.rate_limit_rps", 5, "every", [], None)]

@@ -1,6 +1,6 @@
 """The scope check engine's budget: each module's agreed size (`LINES`), and the tool names and option spellings engine
 code holds as string literals (`KNOWN_NAMES`, `KNOWN_OPTIONS`). The engine is `exec/extract/` with the rows' loader,
-`exec/scope.py`, `mcp/linecheck.py` and `mcp/*guard.py`."""
+`exec/scope.py`, `mcp/linecheck.py`, `mcp/logins.py` and `mcp/*guard.py`."""
 import ast
 import collections
 from pathlib import Path
@@ -54,8 +54,9 @@ LINES = {
     "mcp/guard.py": 66,
     "mcp/killguard.py": 58,
     "mcp/linecheck.py": 992,
-    "mcp/lockoutguard.py": 288,
-    "mcp/noiseguard.py": 392,
+    "mcp/loginguard.py": 497,
+    "mcp/logins.py": 689,
+    "mcp/noiseguard.py": 446,
     "mcp/once.py": 266,
     "mcp/pocguard.py": 324,
     "mcp/reconguard.py": 263,
@@ -79,6 +80,7 @@ KNOWN_NAMES = {
     "mcp/linecheck.py": _places("""
         awk busybox cc cmd crontab env exec*7 expect go java lua php toybox ts
     """),
+    "mcp/loginguard.py": _places("at"),               # when a login was counted
     "mcp/pocguard.py": _places("exec"),
 }
 
@@ -88,14 +90,18 @@ KNOWN_OPTIONS = {
         pwd
     """),
     "exec/extract/walk.py": _places("-N -d -i -n -p -t -u -v"),
-    "mcp/credguard.py": _places("password"),
+    # the parts of a text and the fields of a record, which a tool's own words `user=` and `username=` are too
+    "mcp/accountguard.py": _places("user*3 username"),
+    "mcp/credguard.py": _places("password username"),
+    "mcp/logins.py": _places("user*4"),
+    "mcp/noiseguard.py": _places("user"),
 }
 
 
 def _engine() -> dict[str, Path]:
     """The engine's modules by their path below `magi/`."""
     paths = [*SRC.glob("exec/extract/*.py"), SPECS / "__init__.py", SRC / "exec/scope.py", SRC / "mcp/linecheck.py",
-             SRC / "mcp/once.py", SRC / "mcp/rounds.py", *SRC.glob("mcp/*guard.py")]
+             SRC / "mcp/once.py", SRC / "mcp/rounds.py", SRC / "mcp/logins.py", *SRC.glob("mcp/*guard.py")]
     return {p.relative_to(SRC).as_posix(): p for p in paths}
 
 

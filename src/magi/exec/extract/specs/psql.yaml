@@ -63,6 +63,7 @@ operands:
   - {kind: text, host: *pairs, repeat: true}
 stdin: sent
 classes:
+  - own-accounts
   - {class: shell-changer, when: {none: ["--command", "--file", "-c", "-f"]}}
 examples:
   - line: "psql 'host=db01 user=x dbname=y'"
