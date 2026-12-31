@@ -12,6 +12,7 @@ from collections.abc import Callable, Collection
 from dataclasses import replace
 from typing import TYPE_CHECKING
 
+from magi.engagement.models import has_gateway
 from magi.engagement.profile import Audience
 from magi.state import engagement_rules as ER
 from magi.state import not_tested as NT
@@ -50,7 +51,8 @@ def _state(ledger: EventStore, network: ER.Network | None, *, internal: bool) ->
     with ledger.borrowed() as (st, mp):
         held = {f["id"]: f for f in ledger.instances.attached([f for f in st["findings"] if accepted(f)])}
         left = NT.not_tested(ledger, st, mp)
-        rules = None if internal else ER.read(ledger, st, mp, load_work(st["engagement"]["work"]).contact, network)
+        rules = None if internal else ER.read(ledger, st, mp, load_work(st["engagement"]["work"]).contact, network,
+                                                 has_gateway)
     return {**st, "findings": [held.get(f["id"], f) for f in st["findings"]]}, left, rules
 
 

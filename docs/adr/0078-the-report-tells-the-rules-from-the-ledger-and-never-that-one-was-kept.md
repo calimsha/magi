@@ -21,8 +21,9 @@ was kept. What the harness cannot tell from a command is no refusal, so an absen
 **A refusal under a rule is an event**, the first time a rule stops a call of a session. It holds the rule and, for a refused
 kind of step, the kind, both from fixed lists. The call is refused already, so the write delays nothing that runs.
 
-**The text is the operator's or the harness's own.** A line prints a setting, or a sentence of the brief as it was written. The
-planner's wording of an order, the step of a gate and the names in a login are left out, since a session wrote them.
+**The text is the operator's or the harness's own.** A line prints a setting, and the list of what was given in words alone is
+`roe.prohibited` as it was written. The step of a gate and the names in a login are left out, since a session wrote them. The
+product is not named: the text calls it the testing system.
 
 **The gateway's numbers come from its files** as close-out begins. They are the one part that is not in the ledger, and the
 section says where that record has gaps.
@@ -36,9 +37,12 @@ section says where that record has gaps.
 - The refused command in the event: it can hold a secret or an internal name, and the report prints neither.
 - The refusals counted from the text of the tools' results: a session could write the same words, and the wording of a refusal changes.
 - A sentence such as "no breach was found": a client reads it as the claim that the rule was kept.
+- The sentences of the brief that became standing orders among those given in words alone: many are hints for the work or the
+  operator's own remarks, which are not the client's to read.
 - The same section appended to the documents that a session writes: a reviewer would judge a text that ships with another.
 
 ## Consequences
 
-The number is of sessions and not of attempts. A brief is quoted to the client, so the operator writes its bans for him to read.
+The number is of sessions and not of attempts. `roe.prohibited` is quoted to the client, so the operator writes it for
+him to read; a ban that stands in a standing order alone does not reach him.
 Every rule that gets a setting of its own needs a line here, or the client reads nothing of it.
