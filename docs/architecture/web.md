@@ -142,7 +142,7 @@ Which container a terminal may attach to is decided by exact name. An engagement
 
 A terminal's socket needs a session and passes the origin check above. When a run is live, a socket that arrives without `?ack=1` is refused before it is accepted. The question is asked at the connect alone: a run that starts later does not close an open shell. A runner's shell never waits for a run.
 
-The desktop is the pod's own noVNC endpoint, which magi-web does not proxy. Only the entry in the app can warn about it.
+The desktop is the pod's own noVNC endpoint, which magi-web does not proxy. The link leads to a port on the host's loopback, which the pod publishes, or its gateway where it has one ([`pods.md`](pods.md#behind-a-gateway)). Only the entry in the app can warn about it.
 
 *In the code:* `web/viewmodels.py` (`pod_containers`, `live_pod_runs`), `web/terminal_routes.py` (`ACK_REQUIRED`, `may_open`, `terminal_model`, `desktop_model`, `pod_target`, `stack_target`), `web/api/console.py` (`pod_entry_routes`), `config/containers.py` (`POD_CONTAINER`), `pods/hostsafe.py` (`container_refused`).
 

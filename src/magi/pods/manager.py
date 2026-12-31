@@ -23,7 +23,7 @@ from magi.exec.gateway import behind
 from magi.exec.side import stands
 from magi.exec.side import state as side_state
 from magi.pods.dockercli import PodError
-from magi.pods.gateway import OPEN, Gateway, settled, way_out
+from magi.pods.gateway import OPEN, Gateway, desktop_url, settled, way_out
 from magi.pods.hostsafe import vpn_path, vpn_refused, workspace_dir
 from magi.pods.provisioning import POD_MOUNT
 from magi.pods.side import Side
@@ -181,6 +181,7 @@ class PodManager:
         name = self.container_for(eng)
         gateway = Gateway(self.client, eng.slug, eng_dir) if has_gateway(eng.pod.gateway) else None
         said: list[str] = []
+        bound = int(D.pick(self.cfg, D.PODS, "ready_timeout_seconds"))
         try:
             c = by_name(self.client, name)
         except NotFound:
@@ -201,6 +202,8 @@ class PodManager:
                     raise PodError(f"no pod was made, since its gateway does not stand: {e}. Mend that (`docker logs {gateway.name}` "
                                    "tells more once its container was made) and run `magi pod up` again, or go without one: "
                                    "`magi set pod.gateway off`") from None
+                if eng.pod.desktop:
+                    cmd[-2:-2] = gateway.desktop_args()       # the pod's inner address is settled only now
             elif eng.pod.vpn:
                 self.normalize_ovpn(vpn_path(eng.pod.vpn, eng_dir))
             try:
@@ -217,6 +220,9 @@ class PodManager:
                 raise PodError(f"the wrapper did not create {name} (exit {proc.returncode}):\n  " + "\n  ".join(tail)) from None
             if gateway is not None:
                 gateway.move()
+                if eng.pod.desktop:
+                    self._wait_ready(c, bound)                # the image's own start of the desktop is over
+                    said.append(gateway.show_desktop())
         elif behind(c.attrs, eng.slug) != (gateway is not None):
             raise PodError(f"{name} is {'not behind its gateway' if gateway else 'behind a gateway the engagement no longer asks for'}, "
                            "which is settled when a pod is created: `magi pod remove` it, then `magi pod up`")
@@ -226,7 +232,6 @@ class PodManager:
             c.start()
         if gateway is not None:
             gateway.settle()
-        bound = int(D.pick(self.cfg, D.PODS, "ready_timeout_seconds"))
         if POD_MOUNT in shared:
             said.append(self._set_up(name, bound))
         if stands(load_work(eng.work).contact):
@@ -321,8 +326,8 @@ class PodManager:
         raise PodError(f"exegol remove left {name} in place (exit {proc.returncode}): " + " | ".join(tail))
 
     def info_for(self, eng: Engagement, eng_dir: Path) -> PodInfo | None:
-        """The status of the engagement's container, None while there is none. Behind a gateway its ports are those the
-        gateway publishes, and its desktop has no address, since nothing is forwarded for it."""
+        """The status of the engagement's container, None while there is none. Behind a gateway its ports and
+        the link to its desktop are those the gateway publishes."""
         name = self.container_for(eng)
         try:
             c = by_name(self.client, name)
@@ -337,6 +342,7 @@ class PodManager:
                        workspace=ws, way_out=way_out(eng, c.attrs, eng_dir))
         if behind(c.attrs, eng.slug):
             info.network, info.ports = next(iter(nets)), [f"{pod}/{proto}->{host}" for host, pod, proto in spread(eng.pod.ports)]
+            info.desktop_url = desktop_url(c.attrs["Config"].get("Env") or ()) if eng.pod.desktop else None
         else:
             info.ports = [f"{k}->{v[0]['HostPort']}" for k, v in (hc.get("PortBindings") or {}).items() if v]
             info.desktop_url = self.desktop_url_from(labels)

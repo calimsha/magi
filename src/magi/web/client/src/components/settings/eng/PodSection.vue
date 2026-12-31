@@ -127,6 +127,9 @@ async function run(slug: 'pod-up' | 'pod-down' | 'pod-remove') {
             </a>
             <Button v-else variant="outline" size="sm" disabled :title="down"><Monitor /> Desktop</Button>
           </template>
+          <span v-else-if="running" class="text-xs text-muted-foreground">
+            No link to a desktop, which a pod gets when it is made with pod.desktop set.
+          </span>
           <span v-if="busy" class="text-xs text-muted-foreground">working…</span>
           <span v-else-if="!running" class="text-xs text-muted-foreground">Terminal and Desktop need a running pod ({{ down }}).</span>
         </div>

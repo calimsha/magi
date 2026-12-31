@@ -9,7 +9,7 @@ from typing import Any, cast
 import pytest
 from fixtures.agent import FakeAgent
 from fixtures.engyaml import acme_engagement, amend_engagement, new_engagement
-from fixtures.fake_docker import docker_from_env, options
+from fixtures.fake_docker import ExecResult, FakeContainer, docker_from_env, options
 from fixtures.frozen import frozen_cfg
 from fixtures.gateway_keeper import FAULTS, told
 from fixtures.ledger_seed import on_a_line
@@ -115,7 +115,8 @@ def test_an_inner_network_takes_the_first_29_no_network_of_the_host_overlaps(box
 
 @pytest.mark.security
 def test_a_gateway_is_made_with_the_same_options_whatever_the_pods_settings_but_its_ports(tmp_path, host, box):
-    """B4: over generated pod settings only `-p` differs, and it says `pod.ports`. The gateway's name is no pod's."""
+    """B4: over generated pod settings only `-p` differs, which says `pod.ports` and the loopback's port of a desktop. The
+    gateway's name is no pod's."""
     (box / "vpn").mkdir()
     (box / "vpn/lab.ovpn").write_text("client\n")
     rng, lines = random.Random(5), set()
@@ -132,7 +133,11 @@ def test_a_gateway_is_made_with_the_same_options_whatever_the_pods_settings_but_
         PodManager(CFG["pods"], client=cast(Any, host.docker)).create(
             acme_engagement(gateway="record", **pod), box, wait_ready=False)
         [made] = [list(e) for e in host.docker.log if e[:2] == ("docker", "create")]
-        assert options(made, "-p") == {0: [], 1: ["8443:8443/tcp"], 2: ["7000-7002:7000-7002/udp", "80:80/tcp"]}[len(pod["ports"])]
+        assert options(made, "-p") == {0: [], 1: ["8443:8443/tcp"], 2: ["7000-7002:7000-7002/udp", "80:80/tcp"]}[len(pod["ports"])] + (
+            ["127.0.0.1:16384:16384/tcp"] if pod["desktop"] else [])
+        if pod["desktop"]:
+            at = made.index("GW_DESKTOP=16384")
+            del made[at - 1:at + 1]
         lines.add(tuple(a for i, a in enumerate(made) if not {a, made[i - 1]} & {"-p", "--label"}))
     [line] = lines
     argv = list(line)
@@ -308,12 +313,51 @@ def test_each_state_is_read_from_the_pods_inspect_and_the_gateways_files(tmp_pat
         assert G.way_out(none, inner, d).endswith("magi pod remove, then magi pod up") and G.way_out(none, both, d) == "not filtered"
 
 
-def test_a_pod_behind_its_gateway_shows_the_gateways_ports_and_no_desktop(box, host):
+def test_a_pod_behind_its_gateway_shows_the_gateways_ports_and_its_desktops_link(box, host):
+    """The link is the gateway's, not the one the wrapper wrote down, and it outlives a stop and a gateway made anew."""
     amend_engagement(box, pod={"gateway": "record", "desktop": True, "ports": ["7000:9000", "53:53:udp"]})
-    up(box)
-    host.docker.by_name["exegol-box"].attrs["Config"]["Labels"]["org.exegol.feature.desktop"] = "http:127.0.0.1:6336"
+    assert "desktop:" not in up(box)
     st = HostPods(box, lambda: CFG).status()
-    assert (st["ports"], st["desktop_url"], st["network"]) == (["9000/tcp->7000", "53/udp->53"], None, "magi-in-box")
+    assert (st["ports"], st["desktop_url"], st["network"]) == (["9000/tcp->7000", "53/udp->53"], "http://127.0.0.1:16384", "magi-in-box")
+    [wrapped] = host.commands
+    assert options(wrapped, "-e") == ["EXEGOL_DESKTOP_HOST=198.18.0.3"] and wrapped[-2:] == ["box", "true"]
+    done = [" ".join(map(str, e)) for e in host.docker.log]
+    moved, ready, shown = (next(i for i, line in enumerate(done) if words in line)
+                           for words in ("network disconnect", "logs exegol-box", "desktop-restart"))
+    assert moved < ready < shown                                                        # the image's own start is over by then
+
+    host.docker.by_name["exegol-box"].stop()
+    amend_engagement(box, pod={"gateway": "record", "desktop": True})
+    host.docker.log.clear()
+    up(box)
+    [made] = [list(e) for e in host.docker.log if e[:2] == ("docker", "create")]
+    assert options(made, "-p") == ["127.0.0.1:16384:16384/tcp"] and "GW_DESKTOP=16384" in options(made, "-e")
+    assert HostPods(box, lambda: CFG).status()["desktop_url"] == "http://127.0.0.1:16384"
+    assert not any("desktop-restart" in str(e) for e in host.docker.log)
+
+
+def test_each_pods_desktop_has_a_port_of_its_own_below_those_a_system_hands_out():
+    ports = {G.desktop_port(str(net[3])) for net in G.POOL.subnets(new_prefix=29)}
+    assert len(ports) == 2 ** 14 and (min(ports), max(ports)) == (16384, 32767)
+
+
+def test_a_pod_made_before_its_desktop_had_a_link_shows_none(box, host):
+    amend_engagement(box, pod={"gateway": "record", "desktop": True})
+    up(box)
+    host.docker.by_name["exegol-box"].attrs["Config"]["Env"] = []
+    assert HostPods(box, lambda: CFG).status()["desktop_url"] is None
+
+
+def test_a_desktop_that_does_not_start_leaves_the_pod_and_says_so(box, host, monkeypatch):
+    amend_engagement(box, pod={"gateway": "record", "desktop": True})
+    ran = FakeContainer.exec_run
+
+    def fails(self, cmd, *a, **kw):
+        out = ran(self, cmd, *a, **kw)
+        return ExecResult(1, b"") if "desktop-restart" in str(cmd) else out
+    monkeypatch.setattr(FakeContainer, "exec_run", fails)
+    said = up(box)
+    assert "desktop: noVNC did not start" in said and on_a_line(said, "way out: ", "recording")
 
 
 def test_a_certificate_that_is_a_link_is_not_followed_into_the_pod(box, host, tmp_path):
