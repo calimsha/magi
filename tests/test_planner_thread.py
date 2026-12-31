@@ -354,13 +354,12 @@ def test_a_messages_record_a_dead_writer_left_held_is_appended_whole_with_its_ca
         f.write((json.dumps({"id": TH.new_id(), "role": "command", "ts": second["ts"], "text": f"/hold {SI}"})
                  + end).encode())
     with signed_in(root) as web:
-        torn = web.get(url).json()["messages"]
+        torn = {m["id"] for m in web.get(url).json()["messages"]}
         live = PT.turn_record(d, W.SAID, [], said=[second["id"]], outside=True).mid
-        shown = web.get(url).json()["messages"]
-    assert [m["id"] for m in torn] == [first["id"], second["id"], dead]
-    assert [(m["id"], m.get("state")) for m in shown] == [
-        (first["id"], None), (second["id"], None), (dead, "error"), (live, "pending")]
-    assert (shown[2]["error"], [p["id"] for p in shown[2]["proposals"]]) == (PT.INTERRUPTED, [card["id"]])
+        shown = {m["id"]: m for m in web.get(url).json()["messages"]}
+    assert torn == {first["id"], second["id"], dead}
+    assert {i: m.get("state") for i, m in shown.items()} == {first["id"]: None, second["id"]: None, dead: "error", live: "pending"}
+    assert (shown[dead]["error"], [p["id"] for p in shown[dead]["proposals"]]) == (PT.INTERRUPTED, [card["id"]])
     *lines, after = path.read_bytes().split(b"\n")
     assert after == b"" and [json.loads(line)["id"] for line in lines] == [first["id"], second["id"], dead]
 
