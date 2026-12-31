@@ -653,6 +653,7 @@ ON_RESERVED = (
     f"nxc winrm {FAR} -u j.doe -p P4ss --local-auth -X 'Set-LocalUser -Name Administrator'",
     f"nxc winrm {FAR} -u j.doe -p P4ss -X 'Add-LocalGroupMember -Group Administrators -Member svc_backup'",
     f"pwsh -c 'Invoke-Command -ComputerName {SI} -ScriptBlock {{ Set-ADAccountPassword svc_backup -NewPassword $p }}'",
+    f"ldapdelete -Y DIGEST-MD5 -U svc_backup -w P4ss -H ldap://{SI} uid=a,ou=people,dc=shop",
     f"ssh root@{FAR} 'usermod -L svc_backup'", f"ssh root@{FAR} 'echo; passwd -d administrator'", f"ssh root@{FAR} 'userdel -r svc_backup'",
     f"ssh root@{FAR} 'rm -rf /srv/app; gpasswd -a svc_backup docker'", f"psql -h {FAR} -U postgres -c 'DROP ROLE svc_backup'",
     f"mysql -h {FAR} -u app -e \"ALTER USER 'svc_backup'@'%' ACCOUNT LOCK\"",
@@ -706,5 +707,5 @@ def test_c7_an_act_on_another_account_and_what_only_reads_a_reserved_one_go_on(m
                  f"ssh root@{FAR} 'usermod -L deploy; userdel deploy'", f"psql -h {FAR} -U postgres -c 'DROP ROLE deploy'",
                  f"nxc winrm {SI} -u j.doe -p P4ss -X 'Set-ADUser bob -Manager svc_backup; New-Service svc_backup -BinaryPathName C:/x.exe'",
                  f"nxc winrm {SI} -u j.doe -p P4ss -X 'Add-DomainObjectAcl -TargetIdentity bob -PrincipalIdentity svc_backup -Rights All'",
-                 "useradd svc_backup"):
+                 f"ldapdelete -Y DIGEST-MD5 -U j.doe -w P4ss -H ldap://{SI} uid=a,ou=people,dc=shop", "useradd svc_backup"):
         assert rig.runs(call, line), line
