@@ -60,7 +60,8 @@ build a file path or set a handler. Black-box: a lone `401`/`403` on a `.php` fi
 - `GET /user/<you>%2F<your-file>%3F` where the rule appends a suffix after your value.
 
 **Proof:** the plain path is denied or served inert, and the `%3F` form returns the protected page, runs the script or
-returns the file without the suffix.
+returns the file without the suffix. PHP-FPM reached directly, on port 9000 or its socket, is another matter:
+`skill_ref('linux-host-methodology', 'linux-discovery')` § PHP-FPM on loopback.
 
 **Not it:** a front proxy that rejects the encoded `?` or turns it into a query; both forms treated alike; a `404`
 because the file behind the rewrite is absent.

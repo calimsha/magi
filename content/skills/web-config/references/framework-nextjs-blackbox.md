@@ -44,7 +44,8 @@ curl -s https://<TARGET>/path/to/page | grep -o '__NEXT_DATA__[^<]*' | head -c 2
 - **Client bundle mining**: grep downloaded chunks for `pathname:`, `href:`, `serverActions`, `__next_route__`,
   `/api/`, and secret-looking assignments (`API_KEY`, `SECRET`, `TOKEN`, `PASSWORD`). `NEXT_PUBLIC_*` values are
   public by design; a secret (`STRIPE_SECRET`, `DATABASE_URL`, `JWT_SECRET`) shipped under a public prefix is a
-  configuration finding.
+  configuration finding. What a repository name, an empty token setting or a vendor's key is worth:
+  `skill_ref('web-recon', 'metafiles-content')`.
 - **Server Action discovery**: a POST with `Next-Action: <id>` and a streamed body invokes a Server Action. IDs appear
   in build output, source maps and hydration/flight data; they may be stable across deploys, so treat a live leaked
   ID as a route, not a one-off. Map IDs to names where possible, then invoke an action outside the UI: replay with a

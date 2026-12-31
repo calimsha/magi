@@ -25,7 +25,9 @@ redis-cli -h $TARGET CONFIG GET dir                  # where an RDB save would l
   malicious module (redis-rogue-server / RedisModules-ExecuteCommand).
 
 Authenticated but low-priv, or RCE not needed? Loot cached sessions, JWTs, and
-credentials straight from the keyspace (`KEYS *` / `SCAN`).
+credentials straight from the keyspace (`SCAN`; `KEYS *` holds up a busy server). Writable, and an application reads it:
+which session, cache or queue key it deserializes → `skill_ref('web-injection-ssrf', 'schemes-escalation')` § A writable
+Redis.
 
 ## MongoDB
 

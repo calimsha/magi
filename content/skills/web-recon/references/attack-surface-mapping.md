@@ -111,7 +111,9 @@ SQLite; PHP → often MySQL/PostgreSQL; Oracle APEX → Oracle.
 
 **Authentication backend** — `WWW-Authenticate: Basic` = server-level/
 htaccess auth; `WWW-Authenticate: NTLM` or a `DOMAIN\username` field =
-Active Directory/LDAP-backed; OAuth/OIDC/SAML redirect flows = SSO.
+Active Directory/LDAP-backed; `WWW-Authenticate: Negotiate` = Kerberos
+too, and a held ticket signs in (`skill_ref('ad-methodology', 'kerberos')`
+§ A Kerberos ticket to a website); OAuth/OIDC/SAML redirect flows = SSO.
 
 **Reverse proxy** — a `Server` header that doesn't match the backend
 technology (e.g. `nginx` fronting an ASP.NET app) is the tell, and this

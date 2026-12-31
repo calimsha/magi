@@ -105,7 +105,8 @@ KRB5CCNAME='KEYRING:persistent:<UID>' klist -l   # list a collection's caches wh
 ```
 
 The persistent cache survives logout only until credentials expire. Other caches are tied to their
-session or user keyring and can disappear when that session ends.
+session or user keyring and can disappear when that session ends. A ticket and a website that asks `Negotiate`:
+`skill_ref('ad-methodology', 'kerberos')` § A Kerberos ticket to a website.
 
 ### Cloud CLI Credentials
 

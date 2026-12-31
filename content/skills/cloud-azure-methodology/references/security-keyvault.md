@@ -15,7 +15,8 @@ follow `https://<vault-name>.vault.azure.net/<object-type>/<object-name>/<object
 where `object-type` is `keys`, `secrets`, or `certificates`; a separate
 `https://<hsm-name>.managedhsm.azure.net/...` namespace exists for
 Managed HSM pools. Vault and object names are globally unique:
-enumerate/guess them during recon.
+enumerate/guess them during recon. What such a name gives away, and whose vault it is:
+`references/databases-files.md` § Azure service hostnames.
 
 ### Two access-control models, two planes
 
