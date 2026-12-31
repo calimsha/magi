@@ -224,10 +224,14 @@ def gated_store(tmp_path, *items) -> EventStore:
     return s
 
 
+NOBODYS, CLIENTS = [{"kind": "judgement"}], [{"kind": "judgement", "of": "client"}]       # what one condition waits for
+
+
 def deadend(target="h1", kind="structural", **kw) -> dict:
-    """A `deadend.add` event on `target`; `kw` override its fields."""
+    """A `deadend.add` event on `target`; `kw` override its fields. Its conditions wait for nobody's judgement unless `awaits` says
+    otherwise."""
     return {"kind": "deadend.add", "objective": "sqli on /login", "failure_signature": "waf 403", "target": target,
-            "deadend_kind": kind, **kw}
+            "deadend_kind": kind, **({"awaits": NOBODYS * len(kw["unless"])} if kw.get("unless") else {}), **kw}
 
 
 def finding_event(si: str, name: str, root_cause: str, severity: str = "medium", **kw) -> dict:

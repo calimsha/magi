@@ -18,7 +18,7 @@ from pathlib import Path
 from fixtures.coordinator import tool_request
 from fixtures.engyaml import amend_engagement, new_engagement
 from fixtures.heartbeat import live_heartbeat, worker_status
-from fixtures.ledger_seed import as_worker, helper_session, proof_checked, seed
+from fixtures.ledger_seed import CLIENTS, as_worker, helper_session, proof_checked, seed
 
 from magi.coordinator import gate_kinds as GK
 from magi.engagement import threads as TH
@@ -82,7 +82,7 @@ def _settled(s: EventStore, fid: str, how: str) -> None:
     worker, draft = f"worker:{fid}", f"findings/{fid.lower()}.md"
     helper_session(s, "scout", si, fid)
     if how in ("client", "clear"):
-        asks = {"unless": ["the client says the page is not meant to be public"], "severity": "medium"} if how == "client" else {}
+        asks = {"unless": ["the client says the page is not meant to be public"], "awaits": CLIENTS, "severity": "medium"} if how == "client" else {}
         as_worker(s, {"kind": "deadend.add", "target": si, "deadend_kind": "structural", "facets": [fid], "failure_signature": "302 to /login",
                       "objective": f"Settle lead {fid} on {si.split('#')[0]} by looking: whether the page shows a record to anyone who asks",
                       "why": "every address of it asks for a login first", **asks}, worker)
@@ -140,7 +140,7 @@ def _host_whole(s: EventStore) -> None:
     s.apply({"kind": "finding.review", "id": s.state["findings"][-2]["id"], "draft": "findings/whole-0.md", "verdict": "accept"})
     as_worker(s, {"kind": "deadend.add", "target": si, "deadend_kind": "structural", "facets": leads[1:], "failure_signature": "a login page",
                   "objective": "read the release behind the sign-in", "why": "only an account sees it", "unless": ["an account is given"],
-                  "severity": "low", "waits": "depth"}, "worker:whole")
+                  "severity": "low", "awaits": [{"kind": "judgement", "of": "depth"}]}, "worker:whole")
     s.runs.upsert_session(worker_id="whole", role="scout", binding="b", session_id="scout-sess", status="done", scope_item=si)
     s.apply({"kind": "coverage.close", "scope_item": si, "state": LC.COVERED, "verdict": "exhausted_transient"}, actor="coordinator")
 
@@ -176,7 +176,7 @@ def _asks(s: EventStore) -> None:
     s.apply(GK.inventory_gate(188, (), goals, answers, ["Found on the way (2 hosts): add them, or leave them out."],
                               PK.free(s.state),
                               [GR.Worth("F-002", "F-002", host(1), "Password reset form", "whether password=Hunter2Hunter2 still signs in")],
-                              PK.of(s.state, PK.waits(s.log))))
+                              PK.of(s.state)))
     s.apply(tool_request(si=TARGET))
     s.apply(GT.hold_gate(TARGET), actor="operator")
 

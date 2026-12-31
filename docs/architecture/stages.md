@@ -265,11 +265,15 @@ A dead end says that a route on a target leads nowhere, so that no later session
 
 Some are only claims at first. A *structural* dead end, which says that the route cannot work here at all, is a claim, and with `dead_end_claims: every` all of them are. A claim stands once another session, one that did not record it, has confirmed it. A fresh session that was shown a claim at its start and ended without confirming it makes the claim lapse: no later brief offers it for confirmation.
 
-A dead end can depend on a condition, given in `unless`: this is closed unless we get an administrator's account. The planner can add a condition later. While the condition is not met, the facet the dead end names is *dormant*. When a worker on that host, the planner or the operator records that the condition is met, the route is open again, and a host's row that was closed before reopens for it, once, unless the operator had set it aside. The record names what met the condition: a finding, a lead, a map fact, or a credential by its reference. A credential that is denied, or a provided one that did not log in, meets none.
+A dead end can depend on a condition, given in `unless`: this is closed unless we get an administrator's account. The planner can add a condition later. Beside its sentence each condition says what it waits for. A `right` is an access the run can use, on one host or wherever an account of a realm gets in. A `port` is an open port of the target, and `scope` a host that the scope does not hold. Everything else is a `judgement`, a credential that is only disclosed among them, which may say what it takes: the client's word, a deeper test, or a host that answers us again. An entry is as narrow as what it says, so a right that names no account may be any account's.
+
+A condition that the run meets already is refused when it is recorded, with what the run holds. The names the ledger gives a host or a realm are read as one, and a right counts on a session's word and in doubt as well. Where the ledger holds no entry for a condition, it reads as a judgement of nobody's, and no document puts it to the client.
+
+While the condition is not met, the facet the dead end names is *dormant*. When a worker on that host, the planner or the operator records that the condition is met, the route is open again, and a host's row that was closed before reopens for it, once, unless the operator had set it aside. The record names what met the condition: a finding, a lead, a map fact, or a credential by its reference. A credential that is denied, or a provided one that did not log in, meets none.
 
 A finding that proves the route after all refutes the dead end. Later briefs name it as refuted, so that the route reads as open.
 
-*In the code:* `state/dead_ends.py` (`is_claim`, `conditional`, `holding`), `state/fold/dead_ends.py`, `state/fold/handlers.py` (`_lapse_claims`), `state/reactions.py`, `state/views/spawn.py`.
+*In the code:* `state/dead_ends.py` (`is_claim`, `conditional`, `conditions`, `holding`), `state/waits.py` (`met`, `refusal`), `state/fold/dead_ends.py`, `state/fold/handlers.py` (`_lapse_claims`), `state/reactions.py`, `state/views/spawn.py`, [ADR-0076](../adr/0076-a-condition-of-a-dead-end-says-what-it-waits-for.md).
 
 ## The notes file
 

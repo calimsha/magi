@@ -32,6 +32,8 @@
     "depth": "Waits for a request recon does not send",
     "scope": "Waits for a host the scope does not hold",
     "block": "Waits for the host to answer us again",
+    "right": "Waits for an access the run does not hold",
+    "port": "Waits for a port that is not open",
     "ruled-out": "Ruled out",
     "left": "Not settled",
     "unproven": "Not settled",
@@ -62,6 +64,15 @@
   "dead-end-kind": {
     "structural": "It cannot work on this target",
     "transient": "It did not work when it was tried"
+  },
+  "wait": {
+    "right": "An access the run can use",
+    "port": "An open port",
+    "scope": "A host in scope",
+    "judgement": "Somebody has to judge",
+    "client": "The client has to judge",
+    "depth": "A deeper test has to judge",
+    "block": "The host has to answer us again"
   },
   "facet-state": {
     "open": "open",
@@ -737,6 +748,7 @@
     "ids": "In this order",
     "deadend": "Dead end",
     "unless": "Opens again when",
+    "awaits": "Waits for",
     "facet": "Question",
     "severity": "Would be rated",
     "condition": "Condition",

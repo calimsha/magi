@@ -7,6 +7,7 @@ import pytest
 from fixtures.engyaml import amend_engagement
 from fixtures.heartbeat import live_heartbeat, worker_status
 from fixtures.ledger_seed import (
+    CLIENTS,
     as_worker,
     attempt,
     deadend,
@@ -132,28 +133,34 @@ def test_the_debrief_names_each_picked_lead_with_its_end_and_counts_those_nobody
 
 
 def test_a_lead_that_waits_says_what_for_and_the_client_is_asked_what_he_alone_can_say(d):
-    """With nothing said a lead waits for the client, as does one two dead ends keep waiting while one asks him."""
+    """A judgement that is nobody's in particular is put to nobody. Of two dead ends that keep a lead waiting the one that
+    asks the client says how it stands."""
+    clear = host_of(PK.CLEAR)
+    waits = {PK.DEPTH: {"kind": "judgement", "of": "depth"}, PK.BLOCK: {"kind": "judgement", "of": "block"}, PK.DORMANT: {"kind": "judgement"},
+             PK.SCOPE: {"kind": "scope", "host": "pay.example.net"}, PK.RIGHT: {"kind": "right", "host": clear, "at": "service"},
+             PK.PORT: {"kind": "port", "host": clear, "port": 8443}}
     with EventStore(d) as s:
-        for host, waits in ((PK.LEFT, "depth"), (PK.CLEAR, "scope"), (PK.CLIENT, "block")):
+        for n, (state, host) in enumerate([*((state, PK.CLEAR) for state in waits), (PK.DEPTH, PK.LEFT), (PK.BLOCK, PK.CLIENT)]):
             si = row_of(host)
-            helper_session(s, "scout", si, f"waits-{waits}")
-            as_worker(s, {"kind": "deadend.add", "objective": f"read the archive, {waits}", "failure_signature": "a login page", "target": si,
-                          "deadend_kind": "structural", "why": "a login", "unless": [f"what {waits} gives is there"], "severity": "medium",
-                          "waits": waits, **({"facet": "the archive"} if host == PK.CLEAR else {"facets": [LEADS[host]]})}, f"worker:waits-{waits}")
+            helper_session(s, "scout", si, f"waits-{n}")
+            as_worker(s, {"kind": "deadend.add", "objective": f"read the archive, {state}", "failure_signature": "a login page", "target": si,
+                          "deadend_kind": "structural", "why": "a login", "unless": [f"what {state} gives is there"], "severity": "medium",
+                          "awaits": [waits[state]], **({"facet": "the archive"} if host == PK.CLEAR else {"facets": [LEADS[host]]})}, f"worker:waits-{n}")
         debrief, report = viewed(s, "debrief"), render(s, Selection(audience="client"))[1].text
     c = signed_in(d.parents[1])
     picks = _picks(c)
     assert (picks[LEADS[PK.LEFT]]["state"], picks[LEADS[PK.CLIENT]]["state"]) == (PK.DEPTH, PK.CLIENT)
-    met = next(p for p in picks.values() if p["where"] == host_of(PK.CLEAR) and p["id"] != LEADS[PK.CLEAR])
-    assert (met["state"], met["title"], met["met"], met["shut"]) == (PK.SCOPE, "read the archive, scope", True, None)
-    [[line]] = [g["rows"] for g in c.get(f"{ENG}/targets", params={"q": met["id"]}).json()["groups"]]
-    assert (line["name"], [p["id"] for p in line["pick"]["leads"]], [p["id"] for p in line["pick"]["met"]]) == (
-        host_of(PK.CLEAR), [LEADS[PK.CLEAR]], [met["id"]])
-    on = c.get(f"{ENG}/frags/host", params={"host": host_of(PK.CLEAR)}).json()["host"]         # there it is the dead end it is
-    assert [x["id"] for x in on["leads"]] == [LEADS[PK.CLEAR]] and met["id"] in [x["id"] for x in on["dead_ends"]]
+    met = {p["id"]: p for p in picks.values() if p["met"]}
+    assert {p["title"]: p["state"] for p in met.values()} == {f"read the archive, {state}": state for state in waits}
+    assert {(p["where"], p["group"], p["shut"]) for p in met.values()} == {(clear, "closed", None)}
+    [[line]] = [g["rows"] for g in c.get(f"{ENG}/targets", params={"q": next(iter(met))}).json()["groups"]]
+    assert (line["name"], [p["id"] for p in line["pick"]["leads"]], {p["id"] for p in line["pick"]["met"]}) == (clear, [LEADS[PK.CLEAR]], {*met})
+    on = c.get(f"{ENG}/frags/host", params={"host": clear}).json()["host"]         # there it is the dead end it is
+    assert [x["id"] for x in on["leads"]] == [LEADS[PK.CLEAR]] and met.keys() <= {x["id"] for x in on["dead_ends"]}
     assert on_a_line(debrief, f"lead {LEADS[PK.LEFT]} on {host_of(PK.LEFT)} waits", "roe.depth recon")
-    assert on_a_line(debrief, f" on {host_of(PK.CLEAR)} waits", "the scope")
-    assert QUESTION in report and not any(f"what {w} gives" in report for w in ("depth", "scope", "block"))
+    for words in ("the scope", "an access", "a port"):
+        assert on_a_line(debrief, f" on {clear} waits", words), words
+    assert QUESTION in report and not any(f"what {state} gives" in report for state in waits)
 
 
 NOT_WORKED, OPEN = "a lead, not worked", "a lead, left open"
@@ -191,7 +198,7 @@ def test_r6_the_client_reads_the_questions_only_he_can_answer_with_no_internal_w
         helper_session(s, "scout", si, "again")
         as_worker(s, {"kind": "deadend.add", "objective": "read the archive", "failure_signature": "a login page", "target": si,
                       "deadend_kind": "structural", "why": "a login", "facets": [LEADS[PK.LEFT]],
-                      "unless": [f"is the page of {LEADS[PK.HOLDS]} public?"], "severity": "medium"}, "worker:again")
+                      "unless": [f"is the page of {LEADS[PK.HOLDS]} public?"], "awaits": CLIENTS, "severity": "medium"}, "worker:again")
         summary, report = render(s, Selection(audience="client"))
         internal = render(s, Selection(audience="internal"))[0].text
     assert summary.refused == report.refused == ()
@@ -223,7 +230,7 @@ def test_a_second_draft_filed_under_an_accepted_finding_is_in_review_until_it_is
                 if judged:
                     rid = s.state["findings"][-1 - n]["id"] + (".e1" if n else "")
                     s.apply({"kind": "finding.review", "id": rid, "draft": draft, "verdict": "accept", "note": "it shows"})
-                got.append(next(p.state for h in PK.of(s.state, {}) for p in h.leads if p.id == fid))
+                got.append(next(p.state for h in PK.of(s.state) for p in h.leads if p.id == fid))
     assert got == [PK.REVIEW, PK.HOLDS] * 2
 
 
@@ -284,7 +291,7 @@ def test_every_question_of_a_scout_that_asked_two_is_the_clients_to_read(d):
         helper_session(s, "scout", si, "asks")
         as_worker(s, {"kind": "deadend.add", "objective": "read the archive", "failure_signature": "a listing of names", "target": si,
                       "deadend_kind": "structural", "why": "names alone", "facets": [LEADS[PK.CLIENT]], "unless": [more],
-                      "severity": "low"}, "worker:asks")
+                      "awaits": CLIENTS, "severity": "low"}, "worker:asks")
         report = render(s, Selection(audience="client"))[1].text
     assert f"{SEEN} | {QUESTION} |" in report and f"read the archive: a listing of names | {more} |" in report
     assert _picks(signed_in(d.parents[1]))[LEADS[PK.CLIENT]]["why"] == f"{QUESTION}; {more}"

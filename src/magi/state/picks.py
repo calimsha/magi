@@ -36,9 +36,9 @@ if TYPE_CHECKING:
 OPEN: Final = ""                                        # still owes its answer, and its host is no picked one
 DUE, RUNNING, HELD, ASIDE = "due", "running", "held", "aside"
 REVIEW, BACK, HOLDS, CLEAR, CLIENT, RULED_OUT, LEFT = "review", "back", "holds", "clear", "client", "ruled-out", "left"
-DEPTH, SCOPE, BLOCK, UNPROVEN, DORMANT = "depth", "scope", "block", "unproven", FC.DORMANT
+DEPTH, SCOPE, BLOCK, RIGHT, PORT, UNPROVEN, DORMANT = "depth", "scope", "block", "right", "port", "unproven", FC.DORMANT
 PROVEN: Final = (REVIEW, BACK, HOLDS)
-WAITING: Final = (CLIENT, DEPTH, SCOPE, BLOCK)          # what a lead with an end may still wait for (`models.Waits`)
+WAITING: Final = (CLIENT, DEPTH, SCOPE, BLOCK, RIGHT, PORT)     # what a lead with an end may still wait for, as `models.Wait` calls it
 # how each reads after the lead's name; `{by}` is the id of the record that says so
 WORDS: Final[Mapping[str, str]] = {
     DUE: "is not settled yet: its scout is due or runs", RUNNING: "is being settled by its scout",
@@ -46,7 +46,8 @@ WORDS: Final[Mapping[str, str]] = {
     REVIEW: "holds, and waits for its review: finding {by}", BACK: "holds, and its review sent finding {by} back",
     HOLDS: "holds: finding {by}", CLEAR: "does not hold ({by})", CLIENT: "is the client's to settle ({by})",
     DEPTH: "waits for a request roe.depth recon does not send ({by})", SCOPE: "waits for a host the scope does not hold ({by})",
-    BLOCK: "waits for the host to answer us again ({by})", RULED_OUT: "was ruled out", LEFT: "is not settled",
+    BLOCK: "waits for the host to answer us again ({by})", RIGHT: "waits for an access the run does not hold ({by})",
+    PORT: "waits for a port that is not open ({by})", RULED_OUT: "was ruled out", LEFT: "is not settled",
     UNPROVEN: "ended without a checked proof", DORMANT: "waits for a condition ({by})"}
 STATES: Final = tuple(WORDS)
 UNSEEN: Final = frozenset({DUE, HELD, ASIDE, RULED_OUT})       # those that say nothing of whether a scout looked
@@ -106,11 +107,6 @@ class Host(NamedTuple):
         return *self.leads, *self.met
 
 
-def waits(log: Log) -> dict[str, str]:
-    """What each dead end that names it waits for, by the id of the dead end."""
-    return {e["id"]: e["waits"] for e in log.tail(0, ("deadend.add",)) if e.get("waits")}
-
-
 def _unsettled(st: Mapping, si: str, lead: Mapping, facet: Mapping) -> str:
     """Why the lead still owes its answer though its scout is over: what undid the last one, else that it had none."""
     found, ended = FC.naming(st, si, facet)
@@ -132,18 +128,18 @@ def _judged(f: dict, si: str, fid: str) -> str:
     return BACK if F.needs_revision(f) else REVIEW if waits else HOLDS
 
 
-def _waiting(waited: Mapping[str, str], ds: Collection[Mapping]) -> dict[str, Any]:
+def _waiting(ds: Collection[Mapping]) -> dict[str, Any]:
     """The state, the reason and the client's questions of what the conditional dead ends `ds` keep waiting. One that
-    asks the client goes before the others, and one that names nothing it waits for asks him."""
-    asks = tuple(d for d in ds if waited.get(d["id"], CLIENT) == CLIENT)
+    asks the client goes before the others, and a dead end waits for what its first condition does."""
+    asks = tuple(d for d in ds if DE.questions(d))
     first = next(iter(asks or ds))
-    return {"state": CLIENT if asks else waited[first["id"]], "record": dict(first), "asks": asks,
-            "why": "; ".join(q for d in ds for q in d["unless"])}
+    waits = DE.conditions(first)[0][2]
+    state = CLIENT if asks else waits.get("of") or (DORMANT if waits["kind"] == DE.JUDGEMENT else waits["kind"])
+    return {"state": state, "record": dict(first), "asks": asks, "why": "; ".join(q for d in ds for q in d["unless"])}
 
 
-def ended(st: Mapping, waited: Mapping[str, str], si: str, fid: str) -> Pick:
-    """How the work of row `si` left lead `fid`, LEFT for one the row's records do not settle. `waited` is what `waits`
-    gives, here and below."""
+def ended(st: Mapping, si: str, fid: str) -> Pick:
+    """How the work of row `si` left lead `fid`, LEFT for one the row's records do not settle."""
     host, lead = TR.host_of(si), FC.goes_by(st, fid)
     assert lead is not None, f"no findings row goes by lead {fid}"
     facet = FC.facet_on(st, si, lead)
@@ -164,7 +160,7 @@ def ended(st: Mapping, waited: Mapping[str, str], si: str, fid: str) -> Pick:
     if how == FC.CLOSED:
         return told(CLEAR, record, record.get("why") or seen(record))
     if how == FC.DORMANT:
-        return Pick(si, fid, lead, **_waiting(waited, FC.waits_on(st, si, facet)))
+        return Pick(si, fid, lead, **_waiting(FC.waits_on(st, si, facet)))
     return told(LEFT, why=_unsettled(st, si, lead, facet))
 
 
@@ -185,7 +181,7 @@ def given(st: Mapping, si: str) -> list[str]:
 
 def unended(st: Mapping, si: str) -> list[Mapping[str, Any]]:
     """The findings rows of the leads that the scout of `si` still has to end; none on a row of no picked host."""
-    return [p.lead for fid in given(st, si) if (p := ended(st, {}, si, fid)).state == LEFT] if TR.hostless(st, si) else []
+    return [p.lead for fid in given(st, si) if (p := ended(st, si, fid)).state == LEFT] if TR.hostless(st, si) else []
 
 
 def asked(lead: Mapping[str, Any]) -> str:
@@ -195,7 +191,7 @@ def asked(lead: Mapping[str, Any]) -> str:
         f"\n  Where: {lead['fix_site']}" if lead.get("fix_site") else "")
 
 
-def _met(st: Mapping, waited: Mapping[str, str], si: str) -> list[Pick]:
+def _met(st: Mapping, si: str) -> list[Pick]:
     """What the scouts of row `si` ended that no lead named: each finding its review did not reject, each dead end."""
     out = []
     for f in st["findings"]:
@@ -207,7 +203,7 @@ def _met(st: Mapping, waited: Mapping[str, str], si: str) -> list[Pick]:
         if d["target"] != si or any(n.startswith("F-") for n in DE.named(d)):
             continue
         if DE.conditional(d):
-            out.append(Pick(si, d["id"], {}, **_waiting(waited, [d])))
+            out.append(Pick(si, d["id"], {}, **_waiting([d])))
         elif DE.closes(d):
             out.append(Pick(si, d["id"], {}, CLEAR, d, d.get("why") or seen(d)))
         else:
@@ -215,9 +211,9 @@ def _met(st: Mapping, waited: Mapping[str, str], si: str) -> list[Pick]:
     return out
 
 
-def host(st: Mapping, waited: Mapping[str, str], si: str) -> Host:
+def host(st: Mapping, si: str) -> Host:
     """Picked host row `si` as its records leave it."""
-    return Host(si, tuple(ended(st, waited, si, fid) for fid in given(st, si)), tuple(_met(st, waited, si)))
+    return Host(si, tuple(ended(st, si, fid) for fid in given(st, si)), tuple(_met(st, si)))
 
 
 def _standing(st: Mapping, row: Mapping, p: Pick, running: Collection[str]) -> Pick:
@@ -235,13 +231,13 @@ def _standing(st: Mapping, row: Mapping, p: Pick, running: Collection[str]) -> P
     return p
 
 
-def of(st: Mapping, waited: Mapping[str, str], running: Collection[str] = ()) -> list[Host]:
+def of(st: Mapping, running: Collection[str] = ()) -> list[Host]:
     """Every picked host that is no target, in the order their rows were opened."""
     return [h._replace(leads=tuple(_standing(st, r, p, running) for p in h.leads)) for r in st["coverage"]
-            if TR.hostless(st, r["scope_item"]) for h in (host(st, waited, r["scope_item"]),)]
+            if TR.hostless(st, r["scope_item"]) for h in (host(st, r["scope_item"]),)]
 
 
-def _other(st: Mapping, waited: Mapping[str, str], f: Mapping, owes: bool, proof: dict | None) -> Pick:
+def _other(st: Mapping, f: Mapping, owes: bool, proof: dict | None) -> Pick:
     """How lead `f` of no picked host stands. No finding but one with a checked proof (`proof`) settles it, and what it
     waits for is its target's to meet, so it reads DORMANT (`not_tested` asks the client what its dead end says he gives)."""
     fid, si, host = f["id"], FC.owing(st, f) or "", f.get("affected") or f["scope_item"]
@@ -250,7 +246,7 @@ def _other(st: Mapping, waited: Mapping[str, str], f: Mapping, owes: bool, proof
         return p
     if proof is not None:
         return p._replace(state=_judged(proof, si, fid), record=proof, why=F.observed_of(proof) or proof.get("title") or "")
-    end = ended(st, waited, si, fid)
+    end = ended(st, si, fid)
     if end.state in PROVEN:
         return p._replace(state=UNPROVEN, why=f"{FC.settled_words(st, si, FC.facet_on(st, si, f))}, whose proof is not checked")
     return end._replace(state=DORMANT if end.state in WAITING else end.state, at=p.at)
@@ -258,11 +254,11 @@ def _other(st: Mapping, waited: Mapping[str, str], f: Mapping, owes: bool, proof
 
 def leads(store: EventStore, st: dict, running: Collection[str] = ()) -> tuple[list[Host], list[Pick]]:
     """How every lead of `st` stands, those of the picked hosts and the others as recorded, read in the caller's pin."""
-    waited, proven = waits(store.log), FC.proofs(store, st)
+    proven = FC.proofs(store, st)
     owed, may = {f["id"] for f in FC.unanswered(st)}, {f["id"] for f in pickable(st)}
-    hosts = [h._replace(leads=tuple(p._replace(free=p.id in may) for p in h.leads)) for h in of(st, waited, running)]
+    hosts = [h._replace(leads=tuple(p._replace(free=p.id in may) for p in h.leads)) for h in of(st, running)]
     picked = {p.id for h in hosts for p in h.ends}
-    return hosts, [_other(st, waited, f, fid in owed, find(st["findings"], "id", proven.get(fid)))._replace(free=fid in may)
+    return hosts, [_other(st, f, fid in owed, find(st["findings"], "id", proven.get(fid)))._replace(free=fid in may)
                    for f in F.leads(st) if (fid := f["id"]) not in picked]
 
 
@@ -302,7 +298,7 @@ def _target(name: str) -> str:
     return f"{name} is a target: the run opens the rows of its leads itself, and works them once roe.depth is testing"
 
 
-def _of_lead(st: dict, waited: Mapping[str, str]) -> Callable[[Mapping, str], str]:
+def _of_lead(st: dict) -> Callable[[Mapping, str], str]:
     """A reader of why findings row `f`, which goes by lead id `fid`, is no lead a scout may be sent to, "" when it is.
     What an open row of a picked host owes is worked there already, picked itself or not."""
     owed = {f["id"] for f in FC.unanswered(st)}
@@ -311,7 +307,7 @@ def _of_lead(st: dict, waited: Mapping[str, str]) -> Callable[[Mapping, str], st
         si = FC.owing(st, f) or ""
         if f["id"] not in owed:
             si = next((by for by, i, *_ in f.get("facets") or () if i == fid), si)      # the row that settled it under its id
-            return (f"{TR.host_of(si)} was looked at already: {ended(st, waited, si, fid).said}" if TR.hostless(st, si) else
+            return (f"{TR.host_of(si)} was looked at already: {ended(st, si, fid).said}" if TR.hostless(st, si) else
                     f"{fid} is answered already: a finding or a dead end settles it, or it is ruled out (facet reopen opens it again)")
         if TR.kind_of(st, TR.host_of(f["scope_item"])).container:
             return f"{fid} is a repository's: its audit surfaces settle it, and no scout is sent to look at it"
@@ -328,7 +324,7 @@ def _of_lead(st: dict, waited: Mapping[str, str]) -> Callable[[Mapping, str], st
 
 def pickable(st: dict) -> list[dict]:
     """The leads nobody settled that a scout may be sent to, in the order recorded."""
-    why = _of_lead(st, {})
+    why = _of_lead(st)
     return [f for f in FC.unanswered(st) if not why(f, f["id"])]
 
 
@@ -353,11 +349,11 @@ def off(st: dict, fid: str, host: str) -> str:
     return ""
 
 
-def barred(st: dict, waited: Mapping[str, str], fid: str, host: str, holds: Callable[[str], bool]) -> str:
+def barred(st: dict, fid: str, host: str, holds: Callable[[str], bool]) -> str:
     """Why no scout may be sent to look at lead `fid` on `host`, "" when one may. `fid` is "" for a lead still to be
     made for that host, `host` "" when none is named; `holds` says whether the inventory holds a host."""
     f = FC.goes_by(st, fid)
-    if fid and (why := f"no lead {fid}" if f is None else _of_lead(st, waited)(f, fid)):
+    if fid and (why := f"no lead {fid}" if f is None else _of_lead(st)(f, fid)):
         return why
     return off(st, fid, host) or ("" if holds(host) else f"the inventory holds no {host}: name a host as it lists it")
 
@@ -374,7 +370,7 @@ def refusal(store: EventStore, fid: str, host: str) -> str:
     lead picked there is asked about; where only others were looked at, a new lead for this host."""
     _, seen = looked(store.log, fid)
     lead = "" if host and seen and host not in seen else seen.get(host, fid)
-    return barred(store.state, waits(store.log), lead, host, lambda h: bool(store.inventory.by_host(h)))
+    return barred(store.state, lead, host, lambda h: bool(store.inventory.by_host(h)))
 
 
 # ---------------------------------------------------------------- what its scout may ask

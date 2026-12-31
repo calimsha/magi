@@ -751,7 +751,8 @@ The gateway's record is no event: it is not in the ledger, and its web lines hol
 `test_prop_secrets.py::test_c2_a_url_that_reads_as_a_secret_keeps_its_fact_under_its_origin_and_its_value_and_its_origin_alone_is_asked`,
 `test_prop_secrets.py::test_c2_a_reply_of_a_target_whose_name_reads_as_a_secret_is_recorded_whole_and_a_secret_beside_the_name_goes`,
 `test_handback.py::test_c2_a_hand_back_may_name_its_own_target_whose_name_reads_as_a_secret_and_no_secret_beside_it`,
-`test_tools_ledger_verdict.py::test_c2_a_verdict_may_name_a_target_whose_name_reads_as_a_secret_and_no_secret_beside_it`.
+`test_tools_ledger_verdict.py::test_c2_a_verdict_may_name_a_target_whose_name_reads_as_a_secret_and_no_secret_beside_it`,
+`test_dead_end_unless.py::test_c2_a_condition_and_its_entry_pass_the_secret_detector_and_no_list_shows_an_account_that_reads_as_a_secret`.
 
 ### C3. What the harness writes and keeps is redacted
 

@@ -12,7 +12,7 @@ import pytest
 from fixtures.commands import operator_ctx
 from fixtures.coordinator import FakeRuntime, coordinator, handback, own_cfg, said_of, verdicts
 from fixtures.engyaml import amend_engagement, scoped
-from fixtures.ledger_seed import as_worker, helper_session, on_a_line
+from fixtures.ledger_seed import CLIENTS, as_worker, helper_session, on_a_line
 from fixtures.runtime import fake_hub  # noqa: F401  (autouse: an in-memory hub serves the tools)
 from fixtures.scope import scope_check
 from fixtures.worker import async_text_caller, context_of, mcp_over, text_caller
@@ -46,7 +46,7 @@ FINDING = {"kind": "finding.add", "title": "The export answers anyone", "severit
            "proof": {"kind": "exec_marker", "ref": "job-1", "marker": "invoice-7781", "shows": "reached"}}
 DEAD = {"kind": "deadend.add", "objective": "read the export with no session", "failure_signature": "302 to /login",
         "target": ROW, "deadend_kind": "structural", "why": "the page asks for a login", "facets": ["F-001"]}
-ASKED = {**DEAD, "unless": ["the export is meant to be public"], "severity": "medium"}
+ASKED = {**DEAD, "unless": ["the export is meant to be public"], "awaits": CLIENTS, "severity": "medium"}
 
 
 def _census(leads: tuple[dict, ...]) -> dict:
@@ -623,7 +623,8 @@ def _ledger_tool(rig: Rig, s: EventStore) -> Any:
 def test_one_scout_ends_every_lead_of_its_host_and_what_it_meets_there_with_no_pick_more(tmp_path):
     met = "the archive at /old lists every file"
     rig = _with_leads(tmp_path, handback("all four", emit=[
-        DEAD, {**DEAD, "facets": ["F-002"], "why": "the build is no secret"}, {**ASKED, "facets": ["F-003"], "waits": "depth"},
+        DEAD, {**DEAD, "facets": ["F-002"], "why": "the build is no secret"},
+        {**ASKED, "facets": ["F-003"], "awaits": [{"kind": "judgement", "of": "depth"}]},
         {**FINDING, "title": met, "facet": None, "root_cause": "open-archive"}]), reviewer=lambda call: verdicts((DRAFT, "accept", "it shows")))
     assert f"F-001, F-002, F-003 on {HOST}" in rig.asks()[0]
     assert "F-001 is picked for 10.0.0.3, with F-002, F-003 of that host" in rig.pick()
@@ -772,19 +773,6 @@ def test_a_hand_back_that_leaves_leads_unended_is_refused_once(tmp_path):
             for words in answers:
                 said = use("handback", summary="F-003 could not be read", **blocked)
                 assert words in said and ("F-003" in said and "F-001" not in said and "F-002" not in said) is (words == "have no end yet")
-
-
-def test_a_question_a_scout_leaves_says_what_it_waits_for(tmp_path):
-    rig = _with_leads(tmp_path, handback("x"), more=())
-    rig.pick()
-    given = {k: v for k, v in ASKED.items() if k not in ("kind", "target")}
-    with EventStore(rig.d) as s:
-        helper_session(s, "scout", ROW, "settler")
-        use = _ledger_tool(rig, s)
-        assert "waits: say what" in use("record_deadend", **given) and s.state["dead_ends"] == []
-        assert "DE-1" in use("record_deadend", **given, waits="block")
-        with pytest.raises(Refused, match="waits says what"):
-            s.apply({**DEAD, "waits": "client"}, actor="operator")
 
 
 def test_a_picked_hosts_scout_asks_that_host_alone_by_the_names_recorded_of_it(tmp_path):

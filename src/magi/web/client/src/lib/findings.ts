@@ -156,7 +156,7 @@ export interface DeadEndRead {
   dead_end:
     | (DeadEndLine & {
         named: string[] // the leads and facets it answers
-        unless: string[] // the conditions that would lift it
+        unless: { text: string; wait: string; detail: string | null }[] // the conditions that would lift it, each with what it waits for
         met: number | null // the number of the condition that a record meets
         objective: string
         failure_signature: string

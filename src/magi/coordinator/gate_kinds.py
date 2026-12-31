@@ -302,7 +302,7 @@ def _decide_check(c: Coordinator, g: dict) -> Effect:
     f = facts(g)
     if g["status"] != "approved":
         return Effect(outcome="It is not asked again on those hosts: settle the lead by another look, or, where nothing else settles "
-                              "it, record_deadend whose `unless` is the question only the client can answer.", told=True)
+                              "it, record_deadend whose `unless` is the question only the client can answer (`of: client`).", told=True)
     return Effect(outcome=(
         f"run_check runs it now: template=\"{f['template']}\", hosts={[str(v).partition(' ')[2] for v in f[GT.CHECK]]}, the variables as "
         "the lead needs them." if "template" in f else
@@ -979,7 +979,7 @@ def _decide_access(c: Coordinator, g: dict) -> Effect:
         return Effect(reached(c, g) if g["status"] == "approved" else ())
     return Effect(told=True, outcome="The access is there." if g["status"] == "approved" else (
         "Not provided: the access is the target's to yield, and asking for it again is refused. Record what needs it as "
-        "a dead end whose `unless` says what would bring it (`waits: client` when the client alone can), and go on with "
+        "a dead end whose `unless` says what would bring it (a `judgement` `of: client` when he alone can), and go on with "
         "what does without it. What is ours (a file, a fact, a decision) is asked with "
         'gate_request(kind="operator").'))
 

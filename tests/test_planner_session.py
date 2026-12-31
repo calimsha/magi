@@ -172,7 +172,8 @@ def test_a_turn_that_reads_a_new_access_lists_the_dead_ends_that_wait_for_a_cond
     d, st = seeded
     st.apply({"kind": "map.upsert_host", "host": OTHER, "ports": ["443/tcp:https"]})
     waits = {"facet": "read the export", "severity": "high"}
-    st.apply(deadend(SI, objective="read the nightly export", unless=["a role that lists the buckets"], **waits))
+    st.apply(deadend(SI, objective="read the nightly export", unless=["a role that lists the buckets"],
+                     awaits=[{"kind": "right", "host": OTHER, "right": "administers"}], **waits))
     st.apply(deadend(SI, objective="forge the token", unless=["the signing key"], **waits))
     st.apply({"kind": "deadend.lift", "id": "DE-2", "lifted_by": "the key is in the pod"}, actor="operator")
     rt = ScriptedRt()
@@ -183,7 +184,21 @@ def test_a_turn_that_reads_a_new_access_lists_the_dead_ends_that_wait_for_a_cond
     _turn(rt, d, st)
     before, after = (text.partition("DEAD ENDS THAT WAIT FOR A CONDITION")[2].partition("\n## ")[0] for text in rt.texts)
     assert before == "" and "DE-2" not in after
-    assert on_a_line(after, SI, "nightly export", "DE-1", "(1) a role that lists the buckets")
+    assert on_a_line(after, SI, "nightly export", "DE-1", f"(1) a role that lists the buckets [right: any account administers {OTHER}]")
+
+
+def test_a_condition_the_planner_adds_says_what_it_waits_for_and_none_waits_for_what_the_run_holds(seeded):
+    d, st = seeded
+    st.apply({"kind": "map.upsert_host", "host": OTHER, "hostnames": ["shop.box.test"], "ports": ["8443/tcp:https"]})
+    st.apply(deadend(SI, objective="read the orders"))
+    given, seen = {"deadend": "DE-1", "unless": "an account of the shop", "facet": "read the orders", "severity": "high"}, []
+    console, account = {"kind": "port", "host": "shop.box.test", "port": 8443}, {"kind": "right", "host": OTHER, "at": "service"}
+    rt = _direct(ScriptedRt({"opus": called(("condition", given), ("condition", {**given, "awaits": console}),
+                                            ("condition", {**given, "awaits": account}), seen=seen)}), "condition")
+    _turn(rt, d, st)
+    assert all(got.startswith("REFUSED") for got in seen[:2]) and "awaits" in seen[0] and f"8443/tcp is open on {OTHER}" in seen[1]
+    said = f"(1) an account of the shop [right: any account logs in at a service of {OTHER}]"
+    assert said in seen[2] and on_a_line(viewed(st, "spawn-brief", SI), "DE-1", said) and len(st.state["dead_ends"][0]["unless"]) == 1
 
 
 def test_the_first_login_that_gives_a_credential_a_right_wakes_the_planner_and_no_other_login_does(seeded):
@@ -230,7 +245,7 @@ def test_a_row_that_waits_for_an_api_token_reopens_once_when_another_row_recover
             briefs.append(viewed(s, "spawn-brief", app))
         return CLEAN if briefs[1:] else handback("the API wants a token", emit=[
             deadend(app, "transient", objective="read the invoices of the API", unless=["an API token"],
-                    facet="read the invoices", severity="high")])
+                    awaits=[{"kind": "right", "host": app, "at": "service"}], facet="read the invoices", severity="high")])
 
     async def reads(ctx, text, emit) -> str:
         if "DEAD ENDS THAT WAIT FOR A CONDITION" not in text or token not in text:

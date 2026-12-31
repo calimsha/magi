@@ -39,6 +39,7 @@ KINDS: Final = ("cred.set", "cred.use", "login.seen")
 UNSEEN, OPENED, RUNS, ADMIN, REFUSED = "unseen", "opened", "runs", "admin", "refused"
 RIGHTS: Final = ("", OPENED, RUNS, ADMIN)       # what a login gave, the weakest first: a strength is a place in it
 LOGS_IN, RUNS_COMMANDS, ADMINISTERS = 1, 2, 3
+STRENGTH: Final[Mapping[M.RightAsked, int]] = {"logs-in": LOGS_IN, "runs": RUNS_COMMANDS, "administers": ADMINISTERS}
 HOST, SERVICE, DIRECTORY = "host", "service", "directory"       # where a right stands; the first two are `LoginSeen.place`
 WORD, DATABASE = "word", "database"
 WITHHELD: Final = "account withheld"            # an account whose name reads as a secret, where a view names it

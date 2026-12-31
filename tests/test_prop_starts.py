@@ -271,7 +271,8 @@ ROW, SISTER = SI, f"http://{SI}:8080"      # two rows of one host: a worker of o
 FORGE = "forge the session cookie"
 WAITS = [attempt_event(ROW, FORGE),
          {"kind": "deadend.add", "target": ROW, "objective": FORGE, "deadend_kind": "structural", "facet": FORGE,
-          "failure_signature": "the signing key is not known", "unless": ["the signing key disclosed"], "severity": "high"}]
+          "failure_signature": "the signing key is not known", "unless": ["the signing key disclosed"], "awaits": [{"kind": "judgement"}],
+          "severity": "high"}]
 KEY = {"kind": "cred.set", "cred": "evidence/app.pw", "type": "password", "found_on": SI, "username": "app"}
 LOGIN = session_says("opened", ROW, cred=KEY["cred"])
 DISCLOSED = {"kind": "map.upsert_host", "host": SI, "facts": ["signing-key=in the backup"]}

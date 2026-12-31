@@ -34,8 +34,8 @@ from magi.state.runs import WORKING
 CHECKOUT = Path(__file__).resolve().parents[1]
 DEAD_END = "DE-2"                     # the fixture's second dead end: the one on the dispatch surface
 SITE = f"{F.PRIMITIVE[0]}:readLines"
-CONDITION = ("condition", {"deadend": DEAD_END, "unless": "the application key disclosed", "facet": F.KEY_FACET,
-                           "severity": "critical"})
+CONDITION = ("condition", {"deadend": DEAD_END, "unless": "the application key disclosed", "awaits": {"kind": "judgement"},
+                           "facet": F.KEY_FACET, "severity": "critical"})
 JOIN = ("lead", {"row": F.READER, "site": SITE, "basis": [DEAD_END],
                  "claim": "The feed import reads any path, the key file included, which the dead end's sink waits on."})
 QUEUE = ("queue", {"rows": [F.READER, F.row("config-disclosure")], "reason": "the read that meets the dead end first"})

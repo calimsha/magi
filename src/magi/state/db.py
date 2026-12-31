@@ -43,7 +43,7 @@ from .knobs import KNOBS
 from .modes import DeadEndClaims, Mode, Owner, Pair, Work
 from .refusal import Refused
 
-SCHEMA_VERSION = 113
+SCHEMA_VERSION = 114
 SCHEMA_FLOOR = 110             # the oldest schema this MAGI opens
 LOCK_WAIT_S = 30.0             # how long a connection waits for another's lock on the file before it raises
 # the most events one bounded read of the log returns: its reader keeps a cursor and asks again after a full
@@ -713,7 +713,13 @@ SECTIONS: dict[str, _Section] = {
         "why": TEXT0, "id": OPT_TEXT.at("de_id"), "status": _starts("standing").of(DE.DeadStatus),
         "created_by": OPT_TEXT, "refuted_by": OPT_TEXT, "lifted_by": OPT_TEXT, "unless": OPT_TEXTS, "facet": OPT_TEXT,
         "severity": OPT_TEXT, "met": OPT_INT, "met_by": OPT_TEXT, "facets": OPT_LIST.of(M.Some[M.FacetId]),
-        "met_after": OPT_POS, "recorder_row": OPT_TEXT, "name": OPT_TEXT},
+        "met_after": OPT_POS, "recorder_row": OPT_TEXT, "name": OPT_TEXT}, children=(
+        # what each condition of `unless` waits for, by its number (`models.Wait`)
+        _Children("awaits", "dead_end_awaits", ("condition",), {
+            "condition": COUNT, "kind": TEXT.of(M.WaitKind), "host": OPT_TEXT, "realm": OPT_TEXT, "account": OPT_TEXT,
+            "right": OPT_TEXT.of(M.RightAsked).at("right_"), "at": OPT_TEXT.of(M.LoginPlace).at("at_"), "service": OPT_TEXT,
+            "port": OPT_INT.of(M.Port), "proto": OPT_TEXT.of(M.PortProto), "of": OPT_TEXT.of(M.JudgedBy).at("of_")},
+            sparse=True, parent="dead_end"),),
         identity="dead_ends_de_id", layer=KNOWLEDGE),
     # what was observed of a credential (`cred.set`, `cred.use`); its approval and account rules are `accounts`
     "cred_approvals": _Section("creds", "cred", {
@@ -1076,14 +1082,14 @@ def _read(conn: sqlite3.Connection, s: _Section, observed: bool = False) -> list
         by = kids[ch.field] = {}
         for r in _select(conn, ch.table, "rowid"):
             by.setdefault(r[ch.pcol(s.key)], []).append(_decode(r, ch.columns))
-    rows = []
+    rows, key = [], None if s.key is None else _names(s.columns, (s.key,))[0]
     for r in _select(conn, s.table, s.order):
         if s.blob:
             row = {s.key: r[s.key], **json.loads(r["data"])}
         else:
             row = _decode(r, s.columns)
         for ch in kept:
-            got = kids[ch.field].get(r[s.key])
+            got = kids[ch.field].get(r[key])
             if got or not ch.sparse:
                 row[ch.field] = got or []
         rows.append(row)

@@ -425,8 +425,8 @@ def rows(tmp_path):
     for tool, given in (("record_cleanup", {"what": "a shell", "cleanup_kind": "artifact"}),
                         ("record_fixture", {"what": "user t1", "where": OTHER, "removal": "delete it", "removable": True}),
                         ("record_deadend", {"objective": "forge the cookie", "failure_signature": "no key",
-                                            "deadend_kind": "structural", "unless": ["the key"], "facet": "cookie",
-                                            "severity": "high"}),
+                                            "deadend_kind": "structural", "unless": ["the key"], "awaits": [{"kind": "judgement"}],
+                                            "facet": "cookie", "severity": "high"}),
                         ("record_finding", FOUND)):
         assert not call(tool, **given).startswith(("REFUSED", "ERROR")), tool
     yield s

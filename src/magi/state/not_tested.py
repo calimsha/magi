@@ -63,7 +63,7 @@ LEAD_SAID: Final[Mapping[str, tuple[str, str]]] = {
     PK.REVIEW: ("narrowed", FINDING_SAID["pending"]), PK.BACK: ("narrowed", FINDING_SAID["revise"]),
     PK.HOLDS: ("narrowed", FINDING_SAID["accept"]), PK.CLEAR: ("tried", "a lead, tried and no flaw shown"),
     PK.CLIENT: ("narrowed", "a lead, for the client to answer"), PK.RULED_OUT: ("parked", "a lead, ruled out"),
-    **dict.fromkeys((PK.DEPTH, PK.SCOPE, PK.BLOCK, PK.DORMANT), ("narrowed", "a lead, waiting for a condition"))}
+    **dict.fromkeys((PK.DEPTH, PK.SCOPE, PK.BLOCK, PK.RIGHT, PK.PORT, PK.DORMANT), ("narrowed", "a lead, waiting for a condition"))}
 STEP_SAID: Final[Mapping[str, str]] = {
     FC.OPEN: "not done", FC.WAITING: "said not to apply, with no ruling on it", FC.RULED_OUT: "ruled out",
     FC.DORMANT: "waiting for a condition"}
@@ -212,10 +212,9 @@ def not_tested(store: EventStore, st: dict, mp: Mapping) -> NotTested:
                 for n in RW.names_of(r["scope_item"])}
     looked = {p.si: p.host for p in picks if p.state not in PK.UNSEEN or _closed(store, p.si)}
     groups, alone, bare = _groups(store, st, mp, seeds, verdicts, looked.values()) if seeds else ((), 0, 0)
-    asks = [Question(p.host, PK.seen(d), q, (p.id, f"on {p.si}", d["id"])) for p in picks for d in p.asks for q in d["unless"]]
-    waited = PK.waits(store.log)            # a target's dead end asks the client only where it says that it waits for him
+    asks = [Question(p.host, PK.seen(d), q, (p.id, f"on {p.si}", d["id"])) for p in picks for d in p.asks for q in DE.questions(d)]
     asks += [Question(TR.host_of(d["target"]), PK.seen(d), q, (f"on {d['target']}", d["id"])) for d in st["dead_ends"]
-             if waited.get(d["id"]) == PK.CLIENT and DE.conditional(d) and not TR.hostless(st, d["target"]) for q in d["unless"]]
+             if DE.conditional(d) and not TR.hostless(st, d["target"]) for q in DE.questions(d)]
     return NotTested(tuple(_host(read, mp, si, rows[si], mapped[si], _runs(st, si)) for si in rows), _looked(picks, looked), tuple(asks),
                      tuple(CT.untested(st, mp, store.projected(CVES))), _seeds(store, read, mp, seeds, verdicts), groups, alone, bare, (picked, others))
 
@@ -442,7 +441,7 @@ def _dead_end_said(d: dict, steps: Sequence[tuple[dict, str, dict]]) -> tuple[st
     about it."""
     answers = [f"{f['name']}: {STEP_SAID.get(state) or _value(a) or 'none named'}" for f, state, a in steps]
     return _texts(f"{d['objective']}: {d['failure_signature']}",
-                  f"reopens when {DE.unless_words(d)}" if DE.conditional(d) else None,
+                  f"reopens when {'; '.join(f'({n}) {u}' for n, u, _ in DE.conditions(d))}" if DE.conditional(d) else None,
                   *(answers or ["no step asked what it leaves out"]))
 
 

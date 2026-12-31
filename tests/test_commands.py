@@ -215,7 +215,7 @@ CASES = {
                 ["deadend", "DE-1", "the pod left over IPv6"], {"deadend": "DE-1", "reason": "the pod left over IPv6"}),
     "met": (_apply({"kind": "deadend.add", "objective": "forge the cookie", "failure_signature": "the key is not known",
                     "target": "10.0.0.5", "deadend_kind": "structural", "unless": ["the signing key disclosed"],
-                    "facet": "forge the cookie", "severity": "high"},
+                    "awaits": [{"kind": "judgement"}], "facet": "forge the cookie", "severity": "high"},
                    {"kind": "map.upsert_host", "host": "10.0.0.5", "facts": ["signing_key=readable in /backup"]}),
             "/met DE-1 1 --fact=signing_key --on=10.0.0.5", ["met", "DE-1", "1", "--fact", "signing_key", "--on", "10.0.0.5"],
             {"deadend": "DE-1", "condition": "1", "fact": "signing_key", "on": "10.0.0.5"}),

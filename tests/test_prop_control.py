@@ -626,7 +626,7 @@ def test_r4_a_dead_end_with_a_condition_confirms_no_claim_and_is_confirmed_by_no
             spawn(s, SI, worker_id=f"worker:{worker}")
             return text_caller(mcp_over(context_of(d, "handler", worker, store=s, scope_item=SI)))
         dead = {"failure_signature": "the key is not known", "deadend_kind": "structural"}
-        waits = {"unless": ["the signing key disclosed"], "facet": "forge the cookie", "severity": "high"}
+        waits = {"unless": ["the signing key disclosed"], "awaits": [{"kind": "judgement"}], "facet": "forge the cookie", "severity": "high"}
         first = session("w1")
         assert not first("record_attempt", facet="forge the cookie", outcome="failed").startswith("REFUSED")
         assert "DE-1" in first("record_deadend", objective="brute the login", **dead)
