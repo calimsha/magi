@@ -22,7 +22,7 @@ from itertools import batched
 from secrets import token_hex
 from typing import TYPE_CHECKING, Any, NamedTuple
 
-from magi.addresses import host_of, hostname, network
+from magi.addresses import host_of, network
 from magi.clock import parse_stamp, utc_stamp
 from magi.exec.service import POD_FAILURES
 from magi.redaction import looks_like_secret
@@ -34,7 +34,7 @@ from magi.state import refusal as RF
 from magi.state.accounts import named
 from magi.state.fold.gates import opens
 from magi.state.fold.registry import records
-from magi.state.rows import hosts_naming, pod_path
+from magi.state.rows import pod_path
 from magi.state.secret_gate import is_pod_ref
 
 from . import accountguard
@@ -212,10 +212,8 @@ class _Where:
         self.at = functools.cache(lambda si: AC.realms(st, mp, si, terms.said, policy=terms.policy))
         self.called = functools.cache(lambda name: AC.realm_named(st, mp, name, terms.said, policy=terms.policy))
         self.domains = {n for d in st.get("directory") or () for n in AC.domain_names(st, d["domain"])}
-        # whether a realm names a domain or a host of the ledger; an entry of none holds by its name alone
-        self.known = functools.cache(lambda realm: realm in self.domains or bool(hosts_naming(mp, (realm,), lists=False)))
-        self.entries = {e if not x.realm or self.known(hostname(x.realm)) else x.name: e for e in terms.reserved if (x := named(e)) is not None}
-        self.kept = {x.name.casefold() for e in self.entries if (x := named(e)) is not None}
+        self.known = functools.cache(lambda realm: AC.knows(st, mp, realm))
+        self.kept = {x.name.casefold() for e in terms.reserved if (x := named(e)) is not None}
 
     def of(self, to: str, name: str, login: Login) -> list[tuple[AC.Realm, str]]:
         """The realms that a login at `to` as `name` may be of, each with the account's name there. Where neither the name nor its line
@@ -255,14 +253,15 @@ class _Where:
     def reserved(self, x: Sent) -> dict[str, str]:
         """The accounts of `x` that the client reserves, each with the entry that says so."""
         out: dict[str, str] = {}
-        for name in x.names if self.entries else ():
-            realm, account = who(name, plain=x.login.local)
+        for name in x.names if self.kept else ():
+            given, account = who(name, plain=x.login.local)
             if account.casefold() not in self.kept or name in (AC.ANY, AC.UNNAMED):
                 continue
-            typed = f"{realm or x.login.realm}\\{account}" if (realm or x.login.realm) not in ("", ".") else account
+            typed = f"{realm}\\{account}" if (realm := given or x.login.realm) not in ("", ".") else account
+            lost = AC.unplaced(self.st, self.mp, realm, x.to, own=x.login.local)
             for names in [r.names for to in x.to for r, _ in self.of(to, name, x.login)] or [frozenset[str]()]:
-                if (entry := AC.reserved(self.st, self.mp, self.entries, typed, names)) is not None:
-                    out[name] = self.entries[entry]
+                if (entry := AC.reserved(self.st, self.mp, self.terms.reserved, typed, names, lost=lost)) is not None:
+                    out[name] = entry
         return out
 
 

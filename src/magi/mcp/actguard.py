@@ -6,11 +6,12 @@ counts as at a target. What is the run's own (`_own`) is held to nothing.
 - An act of a kind of step that the engagement refuses is refused, whoever owns the target and whatever was approved, and no
   gate opens. A deletion or a change passes where fixtures registered on the row spell all that it names.
 - An act on an account that the client reserves is refused so too, by the names the command shows (`acts.Act.on`), read as those
-  of a login are (`access.reserved`).
+  of a login are (`access.reserved`): with no realm it is a host's own only where the row says that the tool acts on those.
 - Any other act waits where the target's owner asks it (`OwnerProfile.asks`). One that destroys, stops or floods waits for the
   operator each time, and no approval of another step stands for his. A change or the deletion of one object needs an approval that
-  the row's stage asked (`fixtures.approved`), where the policy does not approve its kind by itself (`WorkerContext.on_change`) and
-  no item registered on the row spells it as its removal. The guard opens no gate for it: only the worker can say what the change is.
+  the row's stage asked, or that of the build whose files show it (`fixtures.approved`), where the policy does not approve its kind
+  by itself (`WorkerContext.on_change`) and no item registered on the row spells it as its removal. The guard opens no gate for it:
+  only the worker can say what the change is.
 - A text whose bulk deletes the delete guard holds meets that question alone: its gate names what else of the text destroys or
   deletes.
 Any other act passes, and so does what no row tells (`docs/security.md`, KL-1 and KL-5)."""
@@ -48,10 +49,10 @@ _ONCE: Mapping[Class, once.Words] = {
     "destroyer": once.Words("step that destroys a store or a tree whole", _BACK, f"{_ON}; {PLAIN}", _LEFT),
     "stopper": once.Words("stop of a machine or a service", _BACK, f"{_ON}. {_POD}", _LEFT),
     "flooder": once.Words("flood of a target", _BACK, _ON, _LEFT)}
-# Those that an approval of the row's stage covers: what one is called, and what its request names beside the step.
+# Those that an approval of the row's stage covers: what one is called, and what one that names an item serves.
 _STEPS: Mapping[Class, tuple[str, str]] = {
-    "changer": ("change", "fixture=<its fx-N> for an object you registered with record_fixture"),
-    "deleter": ("deletion", "cleanup=<its id> for an item you recorded with record_cleanup")}
+    "changer": ("change", "one with fixture=<its fx-N>, for an object you registered with record_fixture, does so while you owe it"),
+    "deleter": ("deletion", "one with cleanup=<its id>, for an item you recorded with record_cleanup, serves that item's removal alone")}
 
 
 class Reading(NamedTuple):
@@ -77,7 +78,7 @@ def read(ctx, text: CallText) -> Reading | None:
             return Reading(refused=p, reserved=entry)
     waits = [p for p in did if p.act.kind in asks and not (_KINDS[p.act.kind][0] == FX.GATE_KIND and text.bulk)]
     for p in waits:
-        if p.act.kind in _STEPS and not _covered(ctx, p.act):
+        if p.act.kind in _STEPS and not _covered(ctx, p.act, text):
             return Reading(bare=p)
     asked = [once.question(_KINDS[c][1], words, [(p.what, p.place) for p in of], statements=list(dict.fromkeys(p.what for p in of)),
                            machine=list(dict.fromkeys(p.machine for p in of)), via=list(dict.fromkeys(p.via for p in of if p.via)))
@@ -100,18 +101,18 @@ def _reserved(ctx, kept: Sequence[str], a: Act) -> str | None:
         there = {name for to in a.to or (ctx.scope_item,) if to for r in AC.realms(st, mp, to, None, policy=False) for name in r.names}
         for realm, name in map(who, a.on):
             typed, of = (name, there) if realm in ("", ".") else (f"{realm}\\{name}", ())
-            if (held := AC.reserved(st, mp, kept, typed, of)) is not None:
+            if (held := AC.reserved(st, mp, kept, typed, of, lost=AC.unplaced(st, mp, realm, a.to, own=False))) is not None:
                 return held
         return None
     return ctx.store.read(entry) if kept and a.on else None
 
 
-def _covered(ctx, a: Act) -> bool:
-    """Whether change or deletion `a` needs no approval, or one that the row's stage asked covers it. It needs none where the policy
-    approves its kind by itself and where it undoes what the row registered, as the ledger takes that."""
-    kind, row = _KINDS[a.kind][0], ctx.scope_item or ctx.worker_id
+def _covered(ctx, a: Act, text: CallText) -> bool:
+    """Whether change or deletion `a` of `text` needs no approval, or one covers it (`fixtures.approved`). It needs none where the
+    policy approves its kind by itself and where it undoes what the row registered, as the ledger takes that."""
+    kind, row, build = _KINDS[a.kind][0], ctx.scope_item or ctx.worker_id, next((t.build for t in text.around if t.build), "")
     return (ctx.on_change.get(kind) == "auto_log" or _undoes(ctx, a, lambda item: FX.removal_refusal(item) is None)
-            or opens(ctx.role, kind) and GT.recorded(ctx.store, lambda h: FX.approved(ctx.store.state, h, row, kind)))
+            or opens(ctx.role, kind) and GT.recorded(ctx.store, lambda h: FX.approved(ctx.store.state, h, row, kind, build)))
 
 
 def _undoes(ctx, a: Act, of: Callable[[Mapping[str, Any]], bool]) -> bool:
@@ -130,15 +131,16 @@ def decided(ctx, got: Reading | None) -> once.Ruling:
     if got is None or (p := got.refused or got.bare) is None:
         return once.decided(ctx, got and got.asked)
     if got.reserved:
-        return once.Ruling(f"refused: {p.what} ({p.place}) acts on an account the client reserves (roe.reserved_accounts: {got.reserved}): "
-                           f"nobody touches it, {FINAL}. Go on without it and {_LEFT}.")
+        return once.Ruling(ctx.by_rule("roe.reserved_accounts", (
+            f"refused: {p.what} ({p.place}) acts on an account the client reserves (roe.reserved_accounts: {got.reserved}): "
+            f"nobody touches it, {FINAL}. Go on without it and {_LEFT}.")))
     kind, undone = _KINDS[p.act.kind][0], ("registered on your row passes where its `removal`, or the note that record_cleanup gives "
                                            "it, spells what the command names.")
     pod = "" if p.act.where is not None else " What you do in the pod itself, do through exec."
     if got.refused:
         own = f" The removal of a fixture {undone}" if p.act.kind in _STEPS else ""
         return once.Ruling(f"{ctx.refused({'kind': kind})} The step it refuses: {p.what} ({p.place}).{own}{pod}")
-    step, names = _STEPS[p.act.kind]
+    step, item = _STEPS[p.act.kind]
     said, end = f"refused: {p.what} ({p.place}) is a {step} at a target, and", "Do not reshape it to get past this check."
     if not opens(ctx.role, kind):
         return once.Ruling(f"{said} a {ctx.role} session holds no {kind} gate — hand back {_BACK}. {end}")
@@ -146,8 +148,8 @@ def decided(ctx, got: Reading | None) -> once.Ruling:
         " The gate policy here denies it, but for a fixture's under `roe.fixtures: own` and one whose `finding` names the high or "
         "critical path it serves, which may wait for the operator.")
     return once.Ruling(f"{said} no approval that your row asked in this stage covers one (rules/core.md §2). Ask first: "
-                       f'gate_request(kind="{kind}", next_step=<the exact {step}>), with {names}. One approval serves your whole '
-                       f"stage.{denied} The undoing of an item {undone}{pod} {_ON}. {end}")
+                       f'gate_request(kind="{kind}", next_step=<the exact {step}>). One approval serves your whole stage; '
+                       f"{item}.{denied} The undoing of an item {undone}{pod} {_ON}. {end}")
 
 
 record = once.record

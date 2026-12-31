@@ -878,14 +878,33 @@ def proven(st: Mapping, mp: Mapping, realm: Realm, account: str, creds: Collecti
             and not _rejected(st, ({"finding": f} for r in same for f in json.loads(r["findings"])))}
 
 
-def reserved(st: Mapping, mp: Mapping, entries: Iterable[str], name: str, names: Collection[str]) -> str | None:
+def _names_domain(st: Mapping, realm: str) -> bool:
+    return any(realm in domain_names(st, d["domain"]) for d in st.get("directory") or ())
+
+
+def knows(st: Mapping, mp: Mapping, realm: str) -> bool:
+    """Whether `realm` is a name of a domain or of a host that the ledger holds."""
+    return _names_domain(st, realm) or bool(RW.hosts_naming(mp, (realm,), lists=False))
+
+
+def unplaced(st: Mapping, mp: Mapping, realm: str, hosts: Iterable[str], *, own: bool) -> bool:
+    """Whether an account given with `realm` may be of a realm under a name that the ledger lacks: any may but one that a host the
+    ledger knows keeps itself. Without a realm it is one of `hosts` where `own` says so, and with `.` always."""
+    at = [host_key(h) for h in (hosts if realm in ("", ".") else (realm,))]
+    return not (at and (own or realm) and all(
+        not _names_domain(st, h) and ((net := network(h)) is None or net.num_addresses == 1) and knows(st, mp, h) for h in at))
+
+
+def reserved(st: Mapping, mp: Mapping, entries: Iterable[str], name: str, names: Collection[str], *, lost: bool = False) -> str | None:
     """The one of `entries`, the accounts the client reserves as he names them, that a login as `name` is of: by its name alone
-    where the entry gives no realm, else where the login gives the same or may be of it (`names`: the realms it may be of)."""
+    where the entry gives no realm, else where the login gives the same or may be of it (`names`: the realms it may be of). One that
+    is `lost` (`unplaced`) may be of any realm that the ledger does not know."""
     who = AC.named(name)
     account, realm = (name, "") if who is None else (who.name, hostname(who.realm or ""))
     for text in entries:
         if (kept := AC.named(text)) is not None and kept.name.casefold() == account.casefold() and (
-                not kept.realm or meet(called(st, mp, hostname(kept.realm)), {realm, *called(st, mp, realm), *names} - {""})):
+                not (of := hostname(kept.realm or "")) or lost and not knows(st, mp, of)
+                or meet(called(st, mp, of), {realm, *called(st, mp, realm), *names} - {""})):
             return text
     return None
 

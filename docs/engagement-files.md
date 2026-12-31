@@ -294,10 +294,11 @@ the brief: a sentence without the minutes stays a rule in words. A lockout polic
 holds beside yours, the stricter of the two, and it holds alone where you set nothing. Without either no login is counted.
 
 A reserved account is written as a name, `name@realm` or `REALM\name`, where the realm is a domain, a host or an address. A
-name alone stands for every account called so, and so does one with a realm for as long as the run has not met that realm.
-Nobody logs in to it, and a command that names it to give it a password or a
-group, to lock it or to delete it is refused, on every target, in any mode and whatever you approved before. You are not asked.
-An account that you provide cannot
+name alone stands for every account called so. So does one with a realm for as long as the run has not met that realm, but for
+the accounts that a host the run knows keeps itself: those of a web application, a database or the machine alone. Such a host may be
+known by another name than the one you wrote, so give the realm as the scope names the host, or the name alone.
+Nobody logs in to it, and a command that names it to give it a password or a group, to lock it or to delete it is refused, on
+every target, in any mode and whatever you approved before. You are not asked. An account that you provide cannot
 be reserved. To read its hash and to crack it offline is neither a login nor a change.
 
 [`security.md`](security.md) says beside C7 which logins and which changes MAGI does not see.

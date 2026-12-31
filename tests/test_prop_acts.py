@@ -251,7 +251,7 @@ def test_g1_the_deletion_of_one_object_needs_a_destructive_approval(make):
 @pytest.mark.security
 def test_g1_what_undoes_an_item_of_the_row_needs_no_approval_in_any_stage(make):
     """G1: a fixture's removal, the step that sets a state back and the removal of an artifact he approved pass as their `removal` or
-    note spells them, and nothing beside them does."""
+    note spells them, and nothing beside them does: his yes to one item's removal, as the card says, is no approval of the stage."""
     rig, back = make(), f"curl -X PUT https://{SI}/api/settings -d signup=1"
     call = rig.tools()
     for removal, _own, _beside in FIXTURES:
@@ -260,8 +260,13 @@ def test_g1_what_undoes_an_item_of_the_row_needs_no_approval_in_any_stage(make):
     left, note = f"ssh root@{SI} 'rm /srv/probe.txt'", {"what": "a probe file", "cleanup_kind": "artifact", "removal": "rm /srv/probe.txt"}
     assert not call("record_cleanup", **note).startswith("REFUSED: ")
     assert not rig.runs(call, left)
-    rig.approved(call, kind="destructive", cleanup="cl-2", next_step="rm /srv/probe.txt")
+    assert "serves that item's removal alone" in call("exec", command=left)
+    assert call("gate_request", kind="destructive", cleanup="cl-2", next_step="rm /srv/probe.txt").startswith("parked: ")
+    [g] = rig.gates()
+    assert ["any other" in a["effect"] for a in GA.answers(g)] == [False, False]
+    rig.operator("approve")
     rig.passes()
+    assert rig.runs(call, left) and not any(rig.runs(call, line) for line in (left.replace("probe", "a"), CHANGES[0], *(x[2] for x in FIXTURES)))
     after = _next_stage(rig)
     assert all(rig.runs(after, own) and not rig.runs(after, beside) for _removal, own, beside in FIXTURES)
     assert rig.runs(after, back) and not rig.runs(after, back.replace("=1", "=0")) and rig.runs(after, left)
@@ -283,6 +288,38 @@ def test_g1_g3_an_approval_covers_no_other_row_no_fixture_that_is_gone_and_nothi
     assert rig.runs(call, change)
     rig.operator("deny", opening=at)
     assert not rig.runs(call, change)
+
+
+@pytest.mark.security
+def test_g1_an_approved_build_covers_in_every_stage_what_its_own_files_do_and_nothing_beside_them(make):
+    """G1: as far as the kind of its gate goes, wherever the line runs it from, until he ends it. A change beside the build, or one that
+    only hands a file of it on, asks, and a request that names the build again says how."""
+    rig, at = make(), f"builds/{QCVE}"
+    rig.built()
+    for name, text in {"up.sh": f"curl -T s.jsp https://{SI}/upload\n", "role.sql": "UPDATE users SET role=1;\n", "rm.sh": f"curl -X DELETE https://{SI}/a/4\n",
+                       "put.py": f"import os\nos.system('curl -X PUT https://{SI}/api/users/4 -d role=admin')\n"}.items():
+        (rig.pod.ws / at / name).write_text(text)
+    (rig.pod.ws / "link.sh").symlink_to(rig.pod.ws / at / "up.sh")
+    changes = [f"bash {at}/up.sh", f"cd {at} && sh ./up.sh", "sh link.sh", f"python3 {at}/put.py", f"mysql -h {SI} -u app shop < {at}/role.sql"]
+    beside = [f"bash {at}/up.sh; {CHANGES[0]}", f"scp {at}/up.sh root@{SI}:/tmp/", CHANGES[0]]
+    call, asks = rig.tools(reads=True), {"build": QCVE, "next_step": "run the build"}
+    assert not any(rig.runs(call, line) for line in changes)
+    opened = rig.approved(call, kind="state-change", **asks)
+    assert all(rig.runs(call, line) for line in changes) and rig.gates() == []
+    after = _next_stage(rig)
+    assert all(rig.runs(after, line) for line in changes) and not any(rig.runs(after, line) for line in (*beside, f"sh {at}/rm.sh"))
+    assert "in a request that names none of these" in after("gate_request", kind="state-change", **asks) and rig.gates() == []
+    rig.operator("deny", opening=opened)
+    assert not any(rig.runs(after, line) for line in changes)
+
+
+@pytest.mark.security
+def test_g1_a_build_approved_as_a_destructive_step_covers_the_deletions_of_its_files_too(make):
+    rig = make()
+    rig.built()
+    (rig.pod.ws / "builds" / QCVE / "rm.sh").write_text(f"curl -X DELETE https://{SI}/a/4\ncurl -T s.jsp https://{SI}/upload\n")
+    rig.approved(rig.tools(), kind="destructive", build=QCVE, next_step="run the build, which deletes one object")
+    assert rig.runs(after := _next_stage(rig), f"sh builds/{QCVE}/rm.sh") and not rig.runs(after, f"curl -X DELETE https://{SI}/a/4")
 
 
 @pytest.mark.security
@@ -460,10 +497,13 @@ def test_g1_one_run_meets_one_destructive_question(make):
             f"ssh root@{SI} 'rm /srv/c; rm -rf /srv/cache/*'": ["rm -rf /srv/cache/*", "rm /srv/c"],
             f"ssh root@{SI} 'rm /srv/a'; ssh app@{SI} 'rm /srv/a /srv/b*'": ["rm /srv/a /srv/b*", "rm /srv/a"],
             f"ssh root@{SI} \"find /var/www -name '*.bak' -delete\"": ["find /var/www -name *.bak -delete"],
+            "docker exec app sh -c 'rm -rf /workspace/x/*'": ["rm -rf /workspace/x/*"],
+            "kubectl exec web -- find /srv -delete; adb shell 'rm -rf /sdcard/*'": ["find /srv -delete", "rm -rf /sdcard/*"],
+            f"ssh root@{SI} 'del /s /q C:\\x\\*'": ["del /s /q C:x*"],
             f"for i in $(seq 1 50); do curl -X DELETE \"https://{SI}/api/users/$i\"; sleep 1; done": [
                 f"for i in $(seq 1 50); do curl -X DELETE https://{SI}/api/users/$i; done"]}.items():
         assert not rig.runs(call, line) and _asked(rig) == [BULK], line
-        assert rig.gates()[0]["facts"]["statements"] == named
+        assert rig.gates()[0]["facts"]["statements"] == named and len(rig.gates()[0]["facts"]["via"]) == len(named)
         rig.operator("approve")
         assert rig.runs(call, line) and rig.gates() == [], line
 
@@ -570,7 +610,7 @@ def test_g1_a_session_that_opens_no_such_gate_is_told_to_hand_the_step_back(make
 
 
 FAR = "10.0.0.6"               # a host of no domain, called WS01
-RESERVED = ["admin@meridian.lab", "WS01\\Administrator", "svc_backup"]
+RESERVED = ["admin@meridian.lab", "WS01\\Administrator", "svc_backup", "deploy@prod.example.com"]      # the ledger knows no prod.example.com
 # Acts on one of them, as the tools of a directory, of a machine and of a database name it.
 ON_RESERVED = (
     f"bloodyAD --host {SI} -d meridian.lab -u j.doe -p P4ss set password Admin N3w",
@@ -583,13 +623,18 @@ ON_RESERVED = (
     f"ldapdelete -x -H ldap://{SI} -D cn=j.doe -w P4ss cn=admin,ou=staff,dc=meridian,dc=lab",
     f"ssh root@{FAR} 'usermod -L svc_backup'", f"ssh root@{FAR} 'echo; passwd -d administrator'", f"ssh root@{FAR} 'userdel -r svc_backup'",
     f"ssh root@{FAR} 'rm -rf /srv/app; gpasswd -a svc_backup docker'", f"psql -h {FAR} -U postgres -c 'DROP ROLE svc_backup'",
-    f"mysql -h {FAR} -u app -e \"ALTER USER 'svc_backup'@'%' ACCOUNT LOCK\"")
+    f"mysql -h {FAR} -u app -e \"ALTER USER 'svc_backup'@'%' ACCOUNT LOCK\"",
+    # by an entry's name where the ledger does not know its realm: a directory's account, one of a realm that nothing tells or that the
+    # ledger does not know, one of a machine that it does not know
+    f"bloodyAD --host {SI} -d meridian.lab -u j.doe -p P4ss set password deploy N3w", f"nxc smb {FAR} -u j.doe -p P4ss -x 'net user deploy /active:no'",
+    f"sqlcmd -S {FAR} -U sa -P x -Q 'ALTER LOGIN [ACME\\deploy] DISABLE'", "ssh root@10.0.0.7 'usermod -L deploy'")
 
 
 def _reserving(make: Callable[..., GateRig], owner: str, mode: str) -> GateRig:
     """A rig over SI, of the domain meridian.lab, and FAR, whose client reserves `RESERVED`."""
     rig = make(owner, mode, hosts=(SI, FAR), reserved_accounts=RESERVED)
-    operator(rig.d, "scope rule", action="allow", host="meridian.lab")
+    for host in ("meridian.lab", "10.0.0.7"):
+        operator(rig.d, "scope rule", action="allow", host=host)
     rig.store.apply({"kind": "directory.upsert", "domain": "meridian.lab", "netbios": "MERIDIAN", "hosts": [SI]})
     rig.store.apply({"kind": "map.upsert_host", "host": FAR, "hostnames": ["ws01"]})
     return rig
@@ -613,16 +658,19 @@ def test_c7_no_command_that_names_a_reserved_account_changes_it_whatever_was_app
     assert "the client reserves" in call("exec", command="bash x.sh")
     assert "the client reserves" in call("session_send", name="s", text=ON_RESERVED[-1])
     assert rig.pod.ran == rig.pod.sent == [] and rig.gates() == before
+    assert [e["rule"] for e in rig.store.log.events(kinds=("rule.refused",))] == ["roe.reserved_accounts"]
 
 
 @pytest.mark.security
 def test_c7_an_act_on_another_account_and_what_only_reads_a_reserved_one_go_on(make):
-    """C7: another realm's account of the same name is another account, and what exec does in the pod is no act at a target."""
+    """C7: another realm's account of the same name is another account, one that a known host keeps itself too where the ledger does not
+    know the realm that is reserved, and what exec does in the pod is no act at a target."""
     rig = _reserving(make, "lab", "ctf")
     call = rig.tools()
     for line in (f"ssh root@{FAR} 'usermod -L admin'", f"nxc smb {SI} -u j.doe -p P4ss --local-auth -x 'net user administrator /active:no'",
                  f"bloodyAD --host {SI} -d meridian.lab -u j.doe -p P4ss set password j.doe N3w",
                  f"bloodyAD --host {SI} -d meridian.lab -u j.doe -p P4ss get object svc_backup", f"net rpc user info svc_backup -U 'j.doe%P4ss' -S {SI}",
                  f"nxc smb {SI} -u j.doe -p P4ss -x 'net user svc_backup /domain'", f"ssh root@{FAR} 'passwd -S svc_backup; id svc_backup'",
+                 f"ssh root@{FAR} 'usermod -L deploy; userdel deploy'", f"psql -h {FAR} -U postgres -c 'DROP ROLE deploy'",
                  "useradd svc_backup"):
         assert rig.runs(call, line), line

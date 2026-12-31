@@ -27,11 +27,11 @@ no try until it is refused there.
 **What cannot be counted waits like what would pass the limit**, at one `noise` gate that names the accounts, their realm and an
 end. The harness asks nobody about its own logins and leaves out those that have no room.
 
-**A reserved account is refused and never asked about.** No command and no pipeline logs in to one, by any name its realm has, or
-by its own name alone where the ledger does not know the realm. While any is reserved, a login that does not tell its account is
-refused, but for a form that gives a password and names no account. Nor does a command change one that it names: a new password, a
-group, a lock and a deletion are refused by the same names, where the row of the tool marks the word that names the account
-(ADR-0050). This holds at every owner's target and in every mode, also against an approval given before.
+**A reserved account is refused and never asked about.** No command and no pipeline logs in to one, by any name its realm has. A
+realm that the ledger does not know may be a directory's under another name, so there the account's name is enough, but for an
+account that a host the ledger knows keeps itself. While any is reserved, a login that does not tell its account is refused, but for
+a form that gives a password and names no account. Nor does a command change one that it names: a new password, a group, a lock and
+a deletion are refused by the same names, where the row of the tool marks the word that names the account (ADR-0050). This holds at every owner's target and in every mode, also against an approval given before.
 
 **How a tool logs in stands in its row** (ADR-0050), and a program is read by the fields and calls that take a password.
 
@@ -52,6 +52,8 @@ group, a lock and a deletion are refused by the same names, where the row of the
   only a record of what each session sent before would tell.
 - An approval that lifts a reservation: the word is the client's, and the operator who has a new one takes the account off the
   list.
+- An entry whose realm the ledger does not know held by its name everywhere: one reserved account of a host that the run never meets
+  would refuse every login as `admin`, on each web application too.
 - An account of a change looked for in every word of a command: a name as short as `admin` stands in paths, groups and passwords.
 
 ## Consequences

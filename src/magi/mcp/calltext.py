@@ -85,6 +85,7 @@ class CallText:
     at: str = ""                            # the directory it starts in, where the call gives it
     by: Line | None = None                  # the line that runs or reads it, a file of the pod at `path`
     path: str = ""
+    build: str = ""                         # the CVE of the build that this file is of where the line runs it (`pocguard.build_run`)
     within: tuple[Line, int] | None = None  # of a here-doc: the line it stands in, and where
     outer: CallText | None = None           # the text whose here-doc or file it is, or the line typed before it in its call
     docs: list[CallText] = field(default_factory=list)       # the here-docs it runs, once their checks passed (`linecheck.here_docs`)

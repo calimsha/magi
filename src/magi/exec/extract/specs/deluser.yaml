@@ -1,0 +1,14 @@
+names: [delgroup, deluser]
+# deluser(8): `deluser NAME GROUP` takes an account, which may be a directory's, out of a group
+options:
+  "--backup-to": {kind: setting}
+  "--conf": {kind: setting}
+operands:
+  - {kind: text, part: subject}
+classes:
+  - {class: deleter, when: {none: ["--help"]}}
+examples:
+  - line: "ssh root@10.0.0.5 'deluser --backup-to /tmp eve sudo'"
+    contacts: ["10.0.0.5"]
+    acts: {deleter: [remote]}
+    subjects: [eve]

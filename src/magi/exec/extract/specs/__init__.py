@@ -36,9 +36,10 @@ Role = Literal["data", "written", "run-shell", "run-program", "run-binary", "exe
 # it contacts every computer of an AD domain; `installer`: it runs what it fetches; `bulk`: what it deletes, as a
 # `deleter`, is more than its line names. What a tool does where it acts (`acts`): a `destroyer` removes or overwrites a store
 # or a tree whole, a `stopper` halts or restarts a machine or a service, a `flooder` is run for the load it makes, a `changer`
-# creates or changes an object. How a tool logs in: `own-accounts`, with accounts of each host it asks; `in-pairs`, the nth
-# account with the nth password alone; `own-guesses`, with accounts and passwords that its line does not name; `uncounted`,
-# with what its line names, more often than that tells.
+# creates or changes an object. `own-accounts`: the accounts it logs in with, or acts on, are those that each host it asks
+# keeps itself, whatever directory the host is in. How a tool logs in besides: `in-pairs`, the nth account with the nth
+# password alone; `own-guesses`, with accounts and passwords that its line does not name; `uncounted`, with what its line
+# names, more often than that tells.
 Class = Literal["remote-shell", "shell-changer", "online-guesser", "burst", "cracker", "deleter", "signaller", "lister",
                 "printer", "filter", "pass-through", "fan-out", "in-shell", "elsewhere", "apart", "by-date", "sweep", "installer",
                 "bulk", "destroyer", "stopper", "flooder", "changer", "own-accounts", "in-pairs", "own-guesses", "uncounted"]
