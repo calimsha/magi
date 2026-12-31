@@ -33,7 +33,7 @@ DECIDED = tuple(k for kinds in GROUPS.values() for k in kinds)
 SAYS = {"text": "text", "next_step": "question", "objective": "objective", "note": "note", "claim": "claim", "unless": "unless",
         "reason": "reason", "added": "reason", "stop_condition": "stop", "limits": "limits", "skill": "skill", "refs": "refs", "facets": "facets",
         "ids": "ids", "accept": "accept", "refuse": "refuse", "rule_out": "rule_out", "reopen": "reopen", "source": "source", "basis": "basis",
-        "topic": "topic", "site": "site", "facet": "facet", "severity": "severity", "deadend": "deadend", "condition": "condition",
+        "topic": "topic", "site": "site", "apart": "apart", "facet": "facet", "severity": "severity", "deadend": "deadend", "condition": "condition",
         "finding": "finding", "fact": "fact", "on": "on", "cred": "cred", "results": "results", "answers": "answers", "leads": "leads",
         "needs_port": "needs_port", "needs_gui": "needs_gui", "rows": "rows", "goal": "goal"}
 
