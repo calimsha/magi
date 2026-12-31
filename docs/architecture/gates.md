@@ -56,7 +56,7 @@ A decision either writes a record, or stands in the gate history, where a guard 
 | `capability` | It stands for the finding on every row, and the finding is never asked about again. |
 | `pipeline` | An approval covers one run. A denial is final for that pipeline and seed on every row. |
 | a [one-use ask](#other-asks) | An approval lets the command run once, at the place the gate names. A denial bars its statements on that row for good. |
-| `state-change`, `state-change-own` or `destructive`, of a worker's own step | An approval lets every change that the row's commands show at a target run until the stage ends, and a `destructive` one the deletions of single objects too ([The act guard](worker-tools.md#the-act-guard)). |
+| `state-change`, `state-change-own` or `destructive`, of a worker's own step | An approval lets every change that the row's commands show at a target run until the stage ends, and a `destructive` one the deletions of single objects too. One that names a build lets what the build's files do run in every stage ([The act guard](worker-tools.md#the-act-guard)). |
 | any other worker's step | The handler takes the step or leaves it. |
 
 The gate policy's denial is weaker than the operator's in two rows of the table. On a `scope` gate it records no rule, and on a `cred-use` gate it leaves the credential undecided, so the next use asks again. Nobody answered, and a standing exclusion would be a decision nobody took.

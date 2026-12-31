@@ -122,8 +122,8 @@ A test account you created is yours alone, with its sessions, until you give it 
   gate that your row asked in this stage stands approved, for the step or for a fixture of yours still owed; one that shows
   the deletion of an object, until a `destructive` gate does. Neither is refused where the `Gate policy:` line approves its
   kind. No gate opens by itself for it, since only you can say what the change is: the refusal names the call. The approval
-  then serves your whole stage, one for a clean-up item that removal alone: do not ask again for a step it covers, and take none
-  you did not ask for. A `POST`, a
+  then serves your whole stage, one for a clean-up item that removal alone, and one that names a build what its own files do in
+  every stage: do not ask again for a step it covers, and take none you did not ask for. A `POST`, a
   program's own call and a `GET` that writes pass as if they changed nothing: ask for them all the same. Typed at the prompt
   of the pod's own shell, such a step is the pod's; typed into anything else it counts as at the target. On a source audit
   what you do at your local instance is the run's own, and only a bulk delete waits there.

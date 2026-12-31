@@ -291,6 +291,38 @@ def test_g1_g3_an_approval_covers_no_other_row_no_fixture_that_is_gone_and_nothi
 
 
 @pytest.mark.security
+def test_g1_an_approved_build_covers_in_every_stage_what_its_own_files_do_and_nothing_beside_them(make):
+    """G1: as far as the kind of its gate goes, wherever the line runs it from, until he ends it. A change beside the build, or one that
+    only hands a file of it on, asks, and a request that names the build again says how."""
+    rig, at = make(), f"builds/{QCVE}"
+    rig.built()
+    for name, text in {"up.sh": f"curl -T s.jsp https://{SI}/upload\n", "role.sql": "UPDATE users SET role=1;\n", "rm.sh": f"curl -X DELETE https://{SI}/a/4\n",
+                       "put.py": f"import os\nos.system('curl -X PUT https://{SI}/api/users/4 -d role=admin')\n"}.items():
+        (rig.pod.ws / at / name).write_text(text)
+    (rig.pod.ws / "link.sh").symlink_to(rig.pod.ws / at / "up.sh")
+    changes = [f"bash {at}/up.sh", f"cd {at} && sh ./up.sh", "sh link.sh", f"python3 {at}/put.py", f"mysql -h {SI} -u app shop < {at}/role.sql"]
+    beside = [f"bash {at}/up.sh; {CHANGES[0]}", f"scp {at}/up.sh root@{SI}:/tmp/", CHANGES[0]]
+    call, asks = rig.tools(reads=True), {"build": QCVE, "next_step": "run the build"}
+    assert not any(rig.runs(call, line) for line in changes)
+    opened = rig.approved(call, kind="state-change", **asks)
+    assert all(rig.runs(call, line) for line in changes) and rig.gates() == []
+    after = _next_stage(rig)
+    assert all(rig.runs(after, line) for line in changes) and not any(rig.runs(after, line) for line in (*beside, f"sh {at}/rm.sh"))
+    assert "in a request that names none of these" in after("gate_request", kind="state-change", **asks) and rig.gates() == []
+    rig.operator("deny", opening=opened)
+    assert not any(rig.runs(after, line) for line in changes)
+
+
+@pytest.mark.security
+def test_g1_a_build_approved_as_a_destructive_step_covers_the_deletions_of_its_files_too(make):
+    rig = make()
+    rig.built()
+    (rig.pod.ws / "builds" / QCVE / "rm.sh").write_text(f"curl -X DELETE https://{SI}/a/4\ncurl -T s.jsp https://{SI}/upload\n")
+    rig.approved(rig.tools(), kind="destructive", build=QCVE, next_step="run the build, which deletes one object")
+    assert rig.runs(after := _next_stage(rig), f"sh builds/{QCVE}/rm.sh") and not rig.runs(after, f"curl -X DELETE https://{SI}/a/4")
+
+
+@pytest.mark.security
 @pytest.mark.parametrize("mode", ["supervised", "auto"])
 def test_g1_g2_where_local_instances_are_the_only_live_targets_an_act_that_reaches_no_other_machine_is_the_runs_own(make, mode):
     """G1, G2: whatever it does, also under a policy and a ban that refuse the kind. What is done over ssh or by a client's own

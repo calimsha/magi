@@ -149,12 +149,14 @@ def passes(ctx, text: CallText, checks: Iterable[Check]) -> str:
 
 
 def _content(ctx, texts: Mapping[str, Iterable[str | None]], env: Env, shell: Shell, use: Use, *, by: Line | None = None, path: str = "",
-             within: tuple[Line, int] | None = None, outer: CallText | None = None, docs: list[CallText] | None = None) -> str:
+             build: str = "", within: tuple[Line, int] | None = None, outer: CallText | None = None,
+             docs: list[CallText] | None = None) -> str:
     """`passes` of each of `texts`, the content of a file or a here-doc, in each of its modes but None. `env`: the variables a
     script or a program starts with, traced before it; a tool's input has none. `docs`: `CallText.docs` of the text whose
     here-doc it is and which runs it."""
     read = functools.cache(lambda text, traced: walk(text, env if traced else None))
-    held = [CallText(_MODES[mode], read(text, mode != "all" and bool(env)), ctx.scope, shell, use, by=by, path=path, within=within, outer=outer)
+    held = [CallText(_MODES[mode], read(text, mode != "all" and bool(env)), ctx.scope, shell, use, by=by, path=path, build=build,
+                     within=within, outer=outer)
             for text, modes in texts.items() for mode in dict.fromkeys(filter(None, modes))]
     if docs is not None:
         docs += held
@@ -651,7 +653,8 @@ def files(ctx, text: CallText) -> str:
         hows = ["binary" if how == "exec" and elf else how.partition(":")[0] if cut else how for how in named[path]]
         try:
             note = _content(ctx, _run_texts(path, body, hows, ctx.scope.tlds), read.envs.get(path, {}), starts,
-                            RUN if new or (path, "body") not in outcomes else OLD, by=by, path=path, outer=text)
+                            RUN if new or (path, "body") not in outcomes else OLD, by=by, path=path,
+                            build=pocguard.build_run(named[path], held[path].place) or "", outer=text)
         except ToolRefused as e:
             raise ToolRefused(f"{path} (run or read by this command): {e}") from None
         if note and not new:                             # a here-doc's body: `here_docs` noted it

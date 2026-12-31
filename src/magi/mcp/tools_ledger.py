@@ -750,7 +750,8 @@ def _subjects_left(ctx, si: str, subjects: dict[str, list[str]]) -> tuple[dict[s
     gates = [g for g in by.values() if g]
     if gates and len(by) == 1:
         return left, said, ctx.reply(ctx.awaited(gates[0]), gates[0])
-    waits = "".join(f". {w}" for w in dict.fromkeys(map(ctx.waits_for, gates)))
+    waits = ("".join(f". {w}" for w in dict.fromkeys(map(ctx.waits_for, gates)))
+             or ". Ask any other step in a request that names none of these")
     return left, said, f"{'parked' if gates else 'standing'}: nothing recorded — {'; '.join(said)}{waits}"
 
 

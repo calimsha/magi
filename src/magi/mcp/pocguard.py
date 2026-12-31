@@ -15,6 +15,7 @@ from __future__ import annotations
 import posixpath
 import secrets
 import shlex
+from collections.abc import Iterable
 from typing import TYPE_CHECKING
 
 from magi.config import schema
@@ -122,13 +123,19 @@ def check_line(ctx, shell: Shell, commands: list[tuple[Ways, Line]], *, at: str 
     _check_copies(ctx, shell, copies)
 
 
+def build_run(hows: Iterable[str], place: str) -> str | None:
+    """The CVE id, in upper case, of the build that a run file is of where `hows` run it, by where the pod resolved it (`place`: its
+    `RESOLVED_PLACE`); "" for a file in `builds/` outside one, None for no run of a build."""
+    return normal_cve(place[2:]) or "" if place.startswith("B:") and not _BUILD_RUNS.isdisjoint(hows) else None
+
+
 def check_resolved(ctx, files: Ways, places: dict[str, str]) -> None:
     """`check_quarantine` by where the pod resolved each run file, symlinks followed (`places`: its `RESOLVED_PLACE`)."""
     if poc := next((p for p in files if places[p] == "Q"), None):
         raise ToolRefused(_run_refusal(poc))
     for path, hows in files.items():
-        if places[path].startswith("B:") and not _BUILD_RUNS.isdisjoint(hows):
-            _check_build_run(ctx, path, normal_cve(places[path][2:]) or "")
+        if (cve := build_run(hows, places[path])) is not None:
+            _check_build_run(ctx, path, cve)
 
 
 def _build_decision(ctx, cve: str) -> GA.Word | None:

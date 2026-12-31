@@ -9,8 +9,9 @@ counts as at a target. What is the run's own (`_own`) is held to nothing.
   of a login are (`access.reserved`).
 - Any other act waits where the target's owner asks it (`OwnerProfile.asks`). One that destroys, stops or floods waits for the
   operator each time, and no approval of another step stands for his. A change or the deletion of one object needs an approval that
-  the row's stage asked (`fixtures.approved`), where the policy does not approve its kind by itself (`WorkerContext.on_change`) and
-  no item registered on the row spells it as its removal. The guard opens no gate for it: only the worker can say what the change is.
+  the row's stage asked, or that of the build whose files show it (`fixtures.approved`), where the policy does not approve its kind
+  by itself (`WorkerContext.on_change`) and no item registered on the row spells it as its removal. The guard opens no gate for it:
+  only the worker can say what the change is.
 - A text whose bulk deletes the delete guard holds meets that question alone: its gate names what else of the text destroys or
   deletes.
 Any other act passes, and so does what no row tells (`docs/security.md`, KL-1 and KL-5)."""
@@ -77,7 +78,7 @@ def read(ctx, text: CallText) -> Reading | None:
             return Reading(refused=p, reserved=entry)
     waits = [p for p in did if p.act.kind in asks and not (_KINDS[p.act.kind][0] == FX.GATE_KIND and text.bulk)]
     for p in waits:
-        if p.act.kind in _STEPS and not _covered(ctx, p.act):
+        if p.act.kind in _STEPS and not _covered(ctx, p.act, text):
             return Reading(bare=p)
     asked = [once.question(_KINDS[c][1], words, [(p.what, p.place) for p in of], statements=list(dict.fromkeys(p.what for p in of)),
                            machine=list(dict.fromkeys(p.machine for p in of)), via=list(dict.fromkeys(p.via for p in of if p.via)))
@@ -106,12 +107,12 @@ def _reserved(ctx, kept: Sequence[str], a: Act) -> str | None:
     return ctx.store.read(entry) if kept and a.on else None
 
 
-def _covered(ctx, a: Act) -> bool:
-    """Whether change or deletion `a` needs no approval, or one that the row's stage asked covers it. It needs none where the policy
-    approves its kind by itself and where it undoes what the row registered, as the ledger takes that."""
-    kind, row = _KINDS[a.kind][0], ctx.scope_item or ctx.worker_id
+def _covered(ctx, a: Act, text: CallText) -> bool:
+    """Whether change or deletion `a` of `text` needs no approval, or one covers it (`fixtures.approved`). It needs none where the
+    policy approves its kind by itself and where it undoes what the row registered, as the ledger takes that."""
+    kind, row, build = _KINDS[a.kind][0], ctx.scope_item or ctx.worker_id, next((t.build for t in text.around if t.build), "")
     return (ctx.on_change.get(kind) == "auto_log" or _undoes(ctx, a, lambda item: FX.removal_refusal(item) is None)
-            or opens(ctx.role, kind) and GT.recorded(ctx.store, lambda h: FX.approved(ctx.store.state, h, row, kind)))
+            or opens(ctx.role, kind) and GT.recorded(ctx.store, lambda h: FX.approved(ctx.store.state, h, row, kind, build)))
 
 
 def _undoes(ctx, a: Act, of: Callable[[Mapping[str, Any]], bool]) -> bool:

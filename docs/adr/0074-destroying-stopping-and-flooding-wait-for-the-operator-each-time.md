@@ -29,7 +29,8 @@ names what else the text destroys or deletes, so that one run meets one such que
 Without one the command is refused, and the refusal names the request to make: only the worker can say what the change is for, so
 no gate opens by itself. A fixture of the row whose change is approved serves as well, and the undoing of what the row registered
 needs nothing. One approval serves all such commands of the stage, since a change is seldom one command; that each is the step he
-approved is the worker's to keep. One that names a clean-up item serves its removal alone. Where the policy approves the kind by itself the command runs.
+approved is the worker's to keep. One that names a clean-up item serves its removal alone, and that of a build serves in every
+stage what the build's own files do. Where the policy approves the kind by itself the command runs.
 
 **In work whose only live targets are local instances**, a code audit for one, what a command does without reaching another machine
 is done to what the run set up, and is no act at a target. A bulk delete waits there too.
