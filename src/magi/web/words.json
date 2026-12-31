@@ -693,6 +693,7 @@
     "name": "Short name",
     "topic": "Topic",
     "site": "Place",
+    "apart": "Leads read before",
     "accept": "Accept that these do not apply",
     "refuse": "Say that these apply",
     "rule_out": "Rule out",
