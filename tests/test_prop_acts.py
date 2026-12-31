@@ -46,6 +46,7 @@ LINES: dict[str, tuple[tuple[str, str | None] | None, str | None]] = {
     f"{SQL}'DROP DATABASE shop'": (DESTROY, "destructive"),
     QUERY: (DESTROY, "destructive"),
     "kubectl --context shop delete ns prod": (DESTROY, "destructive"),
+    f"find /tmp -exec sh -c 'rm -rf /tmp/x' \\; -exec ssh root@{SI} 'rm -rf /tmp/x' \\;": (DESTROY, "destructive"),
     f"ssh root@{SI} 'rm /var/www/html/index.php'": (None, "destructive"),
     f"{SQL}'DELETE FROM users WHERE id=4'": (None, "destructive"),
     f"curl -X DELETE https://{SI}/api/users/4": (None, "destructive"),

@@ -123,6 +123,9 @@ examples:
   - line: "find /workspace/x -name 'mtime-report*' -delete"
     classes: [lister, fan-out, deleter]
     acts: {deleter: [here]}
+  - line: "find /tmp -exec sh -c 'rm -rf /tmp/x' \\; -exec ssh root@10.0.0.5 'rm -rf /tmp/x' \\;"
+    contacts: ["10.0.0.5"]
+    acts: {destroyer: [here, remote]}
   - line: "find . -name '*.log' -exec nc -zv dbhost 80 \\;"
     contacts: [dbhost]
     files: {}
