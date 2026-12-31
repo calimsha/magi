@@ -54,7 +54,7 @@ dynamic step against the local instance you started is an `active-interaction` g
 
 | Area | Reference |
 |---|---|
-| An `initialize`, `onlyOwner`, `delegatecall` or proxy (Transparent, UUPS, Beacon, Diamond) in the tree: access control, storage layout, `selfdestruct` after EIP-6780; funds that leave an account on arrival, a type-4 transaction (EIP-7702 delegate) | `references/evm-access-upgrade.md` |
+| An `initialize`, `onlyOwner`, `delegatecall` or proxy (Transparent, UUPS, Beacon, Diamond) in the tree: access control, storage layout, `selfdestruct` after EIP-6780; funds that leave an account on arrival, a type-4 transaction (EIP-7702 delegate); a caller admitted by a score or trust level against a stored threshold (ERC-3643 issuers) | `references/evm-access-upgrade.md` |
 | An external call before a state write (reentrancy: single, cross-function, cross-contract, read-only, token-hook), a price feed or TWAP, ERC-4626 shares, pool math rounding, Uniswap v4-style hooks, unchecked calls, flash-loan sequences, OWASP SC Top 10 mapping | `references/logic-reentrancy-oracle.md` |
 | `ecrecover`, `permit`, EIP-712/EIP-1271 or EIP-7702 authorizations in the code: domains, nonces/deadlines, Safe/multisig operations, timelocks, approvals and blind-signing risk | `references/signatures-transactions.md` |
 | A Solana program: account validation (owner, signer, PDA/bump, CPI target, type cosplay, closing, duplicates), Token-2022, upgrade authority; Move/CosmWasm/other-chain model table; `<<` or `checked_shl` on `u128`/`u256` | `references/solana-and-other-chains.md` |
