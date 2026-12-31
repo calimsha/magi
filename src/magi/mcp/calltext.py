@@ -2,18 +2,20 @@
 what says which checks it passes (`Kind`, `Use`). `Login` stands for the text of a tool that logs in by its parameters."""
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
+import posixpath
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from functools import cached_property
-from types import ModuleType
+from types import MappingProxyType, ModuleType
 from typing import Any, Literal, NamedTuple
 
 from magi.exec.extract import KNOWN_TLDS, Env
 from magi.exec.extract.acts import Act, acts, names
 from magi.exec.extract.assembly import Found, found
-from magi.exec.extract.files import config_writes
+from magi.exec.extract.files import config_writes, written_paths
 from magi.exec.extract.resolve import row
 from magi.exec.extract.tables import Reader
+from magi.exec.extract.trace import word_values
 from magi.exec.extract.walk import Line, walk
 from magi.exec.scope import Assessment, ScopeCheck, assess
 from magi.exec.service import ExecService
@@ -85,6 +87,7 @@ class CallText:
     by: Line | None = None                  # the line that runs or reads it, a file of the pod at `path`
     path: str = ""
     within: tuple[Line, int] | None = None  # of a here-doc: the line it stands in, and where
+    outer: CallText | None = None           # the text whose here-doc or file it is, or the line typed before it in its call
     docs: list[CallText] = field(default_factory=list)       # the here-docs it runs, once their checks passed (`linecheck.here_docs`)
 
     @cached_property
@@ -116,6 +119,26 @@ class CallText:
     @cached_property
     def assessed(self) -> Assessment:
         return assess(self.named, self.scope)
+
+    @property
+    def around(self) -> Iterator[CallText]:
+        """It, then each text that `outer` leads to."""
+        text: CallText | None = self
+        while text is not None:
+            yield text
+            text = text.outer
+
+    @cached_property
+    def _writes(self) -> frozenset[str]:
+        line = self.line.closed
+        held = line.env(line.before).end()
+        return frozenset(posixpath.basename(v) for p in written_paths(line) or () for v in word_values(p, held) or (p,))
+
+    @cached_property
+    def wrote(self) -> Mapping[str, str]:
+        """The files that it, or a text `around` it, visibly writes, by their last names, each with the text that does: before the call
+        runs nothing else tells what they will hold."""
+        return {name: text.whole.text for text in reversed([*self.around]) for name in text._writes}
 
     @cached_property
     def reach(self) -> Reach:
@@ -168,3 +191,4 @@ class Login(NamedTuple):
     reach: Reach
     logins: Sequence[LG.Login] = ()
     ends: str = ""
+    wrote: Mapping[str, str] = MappingProxyType({})

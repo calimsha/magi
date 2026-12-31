@@ -82,7 +82,7 @@ class Slot(_Strict):
     # of a credential, or of a `cracker`'s guesses; `pair`: an account and its password (`a:b`). Of a setting, `realm`: that of
     # the accounts beside it; `each`: each letter of it is one more password an account is tried with
     part: Literal["user", "hash", "words", "rules", "pair", "realm", "each"] | None = None
-    # of a credential: its value names a file with one a line, does where the pod holds a file so called, or holds several
+    # of a credential: its value is a file with one a line; a file where the pod holds it, else one; a file so, else several by commas
     listed: Literal["file", "either", "commas"] | None = None
     holds: Literal["ids", "pattern", "names"] | None = None      # what a `process` slot's words are (`signals`)
     keys: dict[str, Kind] = Field(default_factory=dict)          # of a `setting`: the kind each key holds

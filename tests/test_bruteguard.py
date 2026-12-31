@@ -87,6 +87,7 @@ def test_a_guess_behind_a_runner_or_under_a_variable_is_refused_while_checks_are
     ("kerbrute_linux_amd64 --dc 10.0.0.1 bruteuser rockyou.txt admin", "last resort"),    # a build, its options first
     ("nxc smb 10.0.0.1 -u admin --password=Winter1 Winter2", "last resort"),        # an option that takes several words
     ("patator ldap_login host=10.0.0.1 binddn=cn=admin bindpw=FILE0 0=rockyou.txt", "last resort"),
+    ("/usr/local/rvm/wrappers/ruby /usr/local/rvm/bin/wpscan --url http://10.0.0.1/ -U admin -P rockyou.txt", "last resort"),
     ("proxychains4 -f pc.conf hydra -L users.txt -Prockyou.txt ssh://10.0.0.1", "last resort"),    # behind a runner
     ("T=hydra; $T -L users.txt -P rockyou.txt ssh://10.0.0.1", "last resort"),      # the one word `$T` holds
     ("hashcat64.bin -m1000 hashes.txt rockyou.txt", "operator's decision"),

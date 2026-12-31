@@ -2,8 +2,8 @@
 
 - A command's login is what its tool's row says of its words: an account, a password, a list of either, `user@host`. A URL's, a
   form's and a `Basic` header's are read of any command that reaches a destination.
-- A program's is each place of its source that gives a password to a request or to a call that logs in, and each command line that
-  its literals spell. A Python program is read by its own grammar, any other by its lines.
+- A Python program's is each place of its source that gives a password to a request or to a call that logs in, and each command line
+  that its literals spell. A program in another language is one login, as the accounts of its fields.
 - How often a login is sent is told by the loops and the functions around it (`noiseguard.Repeats`), and of a text that another runs
   by how often that does.
 - What the text does not tell is None. A login that names no account is none, but for a form that holds a password.
@@ -19,16 +19,15 @@ import posixpath
 import re
 import shlex
 import warnings
-from bisect import bisect_left, bisect_right
 from collections import Counter, defaultdict
-from collections.abc import Collection, Iterable, Iterator, Sequence
+from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
 from functools import cached_property
 from typing import TYPE_CHECKING, NamedTuple
 from urllib.parse import unquote, unquote_plus
 
-from magi.exec.extract import roles
 from magi.exec.extract.arguments import Arg
 from magi.exec.extract.assembly import Contact
+from magi.exec.extract.files import run_files
 from magi.exec.extract.resolve import row, slots
 from magi.exec.extract.shell import command_name
 from magi.exec.extract.specs import Class
@@ -49,9 +48,12 @@ if TYPE_CHECKING:
 class Word(NamedTuple):
     """An account, a password or a list of them as a text gives it."""
     values: tuple[str, ...] | None        # what it may hold; None: the text does not tell
-    listed: str = ""                      # as `Slot.listed`: it names a list, or may
+    listed: str = ""                      # as `Slot.listed`
     fills: tuple[str, str] = ("", "")     # of a word list: the text its words stand in, and what stands for them there
     often: int | None = 1                 # of an account: how often at most the text sends one login with it
+
+    def repeated(self, n: int | None) -> Word:
+        return self._replace(often=_product(self.often, n))
 
 
 class Login(NamedTuple):
@@ -69,7 +71,7 @@ class Login(NamedTuple):
 
     def repeated(self, n: int | None) -> Login:
         """The login of a text that runs `n` times."""
-        return self._replace(often=_product(self.often, n), names=tuple(w._replace(often=_product(w.often, n)) for w in self.names))
+        return self._replace(often=_product(self.often, n), names=tuple(w.repeated(n) for w in self.names))
 
 
 def _product(*counts: int | None) -> int | None:
@@ -102,18 +104,17 @@ _VARIABLES = re.compile(r"\$\{?([A-Za-z_]\w*)")
 _LOGIN = re.compile(r"((?:\$\{[^}]*\}|\$\([^)]*\)|[^:%])+)[:%](.*)", re.DOTALL)
 _USERINFO = re.compile(r"(?P<web>https?)?[\w+.-]*://(?P<who>[^\s/?#\"'`]+)@", re.IGNORECASE)
 _SPEC = re.compile(r"([^\s@]+[:/\\%][^\s@]*)@[\w.-]+")         # a target of a tool no row reads (`corp/user:password@host`)
-# the value of a `Basic` header: as sent, or as a shell makes it (`$(echo -n user:password | base64)`)
-_BASIC = re.compile(r"\bbasic\s+(?:\$\((?:echo|printf)\s+(?:-\w+\s+)*[\"']?(?P<said>[^\s\"'|)]+)|(?P<sent>\S*))", re.IGNORECASE)
+_BASIC = re.compile(r"\bbasic\s+(\S*)", re.IGNORECASE)            # the value of a `Basic` header
 _SWITCH = re.compile(r"/(?:(?P<user>u(?:ser(?:name)?)?)|(?P<realm>d(?:omain)?)|(?P<secret>p(?:ass(?:word)?|th)?|hash)):(?P<value>.+)",
                      re.IGNORECASE | re.DOTALL)
 _DN = re.compile(r"(?:cn|uid)=([^,]+)", re.IGNORECASE)
 _FILLED = re.compile(r"\{[^{}]*\}|%[sd]|\$\w")          # what a runner fills (`xargs -I{}`), or a program in a text of its own
 
 # A field of a form, a body, a connection string or a call, with what it holds: `"k": v`, `["k"] = v`, `("k", v)`, `{k: v`, `k=v`
-# and `<k>v`.
+# and `<k>v`. An object (`k: {a: v}`) is no value, but the fields in it.
 _FIELD = re.compile(r"""(?:\\?["'](?P<a>\w[\w.\[\]-]*)\\?["']\]?\s*(?:=>|[:=])(?!=)\s*|\(\s*["'](?P<b>\w[\w.\[\]-]*)["']\s*,\s*"""
                     r"""|(?<=[{,(])\s*(?P<c>\w+)\s*(?::|=>)\s*|(?:^|(?<=[\s?&"'`(,;{]))(?P<d>\w[\w.\[\]-]*)=(?!=)|<(?P<e>[\w:.-]+)>)"""
-                    r"""(?P<v>[bfruBFRU]{0,2}(?P<q>\\?["'`]).*?(?P=q)|[^\s,;&)\]"'`<\\]*)""", re.MULTILINE)
+                    r"""(?P<v>[bfruBFRU]{0,2}(?P<q>\\?["'`]).*?(?P=q)|(?:[^\s,;&)\]"'`<\\{]|\\(?=\w)|\{(?!\s*\w+\s*:))*)""", re.MULTILINE)
 _SECRET = re.compile(r"(?:\w*_)?(?:[a-z]*passw\w*|[a-z]*passwd|passphrase|(?:user|login|ssh|db|smb)?pass|[a-z]*pwd|pw)\d*")
 _HINT = re.compile(r"pass|pw", re.IGNORECASE)           # of every name that `_SECRET` takes
 _ACCOUNT = re.compile(r"(?:\w*_)?(?:[a-z]*user(?:_?(?:name|id|login|email))?|login(?:_?(?:name|id|user|email))?|account(?:_?(?:name|id))?|"
@@ -134,48 +135,53 @@ def _account(name: str) -> bool:
     return _ACCOUNT.fullmatch(_key(name)) is not None and not _secret(name)
 
 
-class Field(NamedTuple):
-    at: int                               # where it starts in its text
-    name: str
-    value: str                            # without its quotes, or the escapes of a form
-    quoted: bool
-
-
-def _fields(text: str) -> list[Field]:
-    out = []
+def _fields(text: str, code: bool = False) -> Iterator[tuple[str, str]]:
+    """Each field of `text` with its value, without its quotes and escapes; in a program (`code`) one without quotes is a name, as
+    `{name}`."""
     for m in _FIELD.finditer(text):
-        value = m["v"][m["v"].index(m["q"]) + len(m["q"]):-len(m["q"])] if m["q"] else m["v"] if "{" in m["v"] else unquote_plus(m["v"].rstrip("}"))
-        out.append(Field(m.start(), next(m[k] for k in "abcde" if m[k]), value, bool(m["q"])))
-    return out
+        v, q = m["v"], m["q"]
+        if q:
+            v = v[v.index(q) + len(q):-len(q)].replace("\\\\", "\\")
+        else:
+            v = f"{{{v}}}" if code else v if "{" in v else unquote_plus(v.rstrip("}"))
+        yield next(m[k] for k in "abcde" if m[k]), v
 
 
-def form(texts: Iterable[str]) -> tuple[dict[str, int], str] | None:
+def form(texts: Collection[str], *, code: bool = False) -> tuple[dict[str, int], str] | None:
     """(the accounts that the fields of `texts` give, each with how many logins of one body are as it; a password of them); None where
     they give no password. A body holds as many logins as one of its fields gives a password."""
-    found = [f for text in texts if _HINT.search(text) for f in _fields(text)]
-    if not (secrets := [f for f in found if _secret(f.name)]):
+    found = [f for text in texts for f in _fields(text, code)] if any(map(_HINT.search, texts)) else []
+    if not (secrets := [(k, v) for k, v in found if _secret(k)]):
         return None
-    many, names = max(Counter(f.name for f in secrets).values()), Counter(f.value for f in found if f.value and _account(f.name))
-    return {n: k if names.total() == many else many for n, k in names.items()} or {AC.UNNAMED: many}, secrets[0].value
+    many, names = max(Counter(k for k, _ in secrets).values()), Counter(v for k, v in found if v and _account(k))
+    return {n: k if names.total() == many else many for n, k in names.items()} or {AC.UNNAMED: many}, secrets[0][1]
+
+
+def spelled(names: Mapping[str, int], often: int | None) -> tuple[Word, ...]:
+    """The accounts `names` of a form sent `often` times, one that a program fills in untold."""
+    return tuple(Word(None if _FILLED.search(name) else (name,), often=_product(often, n)) for name, n in names.items())
 
 
 def _basic(m: re.Match[str]) -> str | None:
     """The `account:password` of a `Basic` header; None where it does not tell."""
-    if m["said"]:
-        return m["said"]
     try:
-        text = base64.b64decode(m["sent"], validate=True).decode()
+        text = base64.b64decode(m[1], validate=True).decode()
     except (ValueError, UnicodeDecodeError):
         return None
     return text if ":" in text else None
 
 
+def bare(text: str) -> str:
+    """The account that `text` gives, without the password behind a `:` or a `%`."""
+    return text if _DN.match(text) is not None else re.split("[:%]", text, maxsplit=1)[0]
+
+
 def who(text: str, *, plain: bool = False) -> tuple[str, str]:
     """(the realm, "" for none; the account) that a login as `text` names: `REALM\\name`, `realm/name` unless `plain`, `name@realm` or
-    a directory's `cn=name,…`; what stands behind a `:` or a `%` is left out."""
+    a directory's `cn=name,…`."""
     if (m := _DN.match(text)) is not None:
         return ".".join(re.findall(r"\bdc=([\w-]+)", text, re.IGNORECASE)), m[1]
-    text = re.split("[:%]", text, maxsplit=1)[0]
+    text = bare(text)
     if "\\" in text or "/" in text and not plain:
         realm, _, name = (text if plain else text.replace("/", "\\")).rpartition("\\")
         return realm.rsplit("\\", 1)[-1], name
@@ -257,7 +263,7 @@ class _Command:
             said = {k: m["value"] for w in i.args if (m := _SWITCH.fullmatch(w)) for k in ("user", "realm", "secret") if m[k]}
             if "user" in said and "secret" in said:
                 self._user(i, said["user"])
-                self.secrets += self._word(i, said["secret"])
+                self.secrets.append(self._word(i, said["secret"]))
                 self.realm = self.realm or said.get("realm", "")
             for w in i.args if row(i.invocation.name) is None else ():
                 self._spec(i, w)
@@ -266,18 +272,18 @@ class _Command:
         if not to and not self.hosts:
             return
         self._form()
+        own = self._classed("own-accounts")
         if self._classed("own-guesses"):
             self.names.append(Word(None, often=None))
         if self._classed("in-pairs") and (len(self.secrets) > 1 or any(w.listed for w in self.secrets)):
             self.secrets = []                           # the nth account with the nth password: one try of each
-        used = set[str]()
-        names, secrets = self._filled(self.names, used), self._filled(self.secrets, used)
-        login = Login(to, (), hosts=tuple(self.hosts), realm=self.realm, local=self.local or self._classed("own-accounts"),
+        names = tuple(map(self._filled, self.names))
+        login = Login(to, (), hosts=tuple(self.hosts), realm="" if own else self.realm, local=self.local or own,
                       often=self._often(), given=self.line.holds(self.at))
         sent = None if self._classed("uncounted") or self.item else self._requests(len(to))
         if names or self.bodies:
-            yield login._replace(names=tuple(names), secrets=tuple(secrets), bodies=tuple(self.bodies), through=tuple(
-                Word((path,), "file") for key, path in self.lists.items() if key not in used)).repeated(sent)
+            yield login._replace(names=names, secrets=tuple(self.secrets), bodies=tuple(self.bodies), through=tuple(
+                Word((path,), "file") for key, path in self.lists.items() if key not in [w.fills[1] for w in names])).repeated(sent)
         if self.pairs:
             yield login._replace(names=tuple(self.pairs)).repeated(sent)
 
@@ -290,22 +296,21 @@ class _Command:
             return None
         return max(1, math.ceil(len(self.urls) / max(1, to)))
 
-    def _word(self, i: Invoked, raw: str, listed: str = "", *, parted: bool = False) -> list[Word]:
-        """What `raw`, as `i` is given it, may hold; with `parted`, a word for each that bash makes of a variable at its blanks."""
+    def _word(self, i: Invoked, raw: str, listed: str = "") -> Word:
+        """What `raw`, as `i` is given it, may hold. A value with a blank is not told: bash may make several words of it."""
         if "$" not in raw and "`" not in raw:
-            return [Word(None if self.item and _FILLED.search(raw) else (raw,), listed, often=self._often())]
-        values = word_values(raw, i.env()) or None
-        if parted and values is not None and any(re.search(r"\s", v) for v in values):
-            return [Word((w,), listed, often=self._often()) for v in values for w in v.split()]
-        return [Word(values, listed, often=self._often(_VARIABLES.findall(raw), len(values or ())))]
+            return Word(None if self.item and _FILLED.search(raw) else (raw,), listed, often=self._often())
+        if (values := word_values(raw, i.env()) or None) is not None and any(re.search(r"\s", v) for v in values):
+            values = None
+        return Word(values, listed, often=self._often(_VARIABLES.findall(raw), len(values or ())))
 
-    def _user(self, i: Invoked, raw: str, listed: str = "", *, parted: bool = False) -> None:
+    def _user(self, i: Invoked, raw: str, listed: str = "") -> None:
         """Add the account that `raw` names, and the password behind it."""
         if (m := _LOGIN.fullmatch(raw)) is not None and _DN.match(raw) is None:
-            self.names += self._word(i, m[1])
-            self.secrets += self._word(i, m[2])
+            self.names.append(self._word(i, m[1]))
+            self.secrets.append(self._word(i, m[2]))
         elif raw:
-            self.names += self._word(i, raw, listed, parted=parted)
+            self.names.append(self._word(i, raw, listed))
 
     def _spec(self, i: Invoked, word: str) -> None:
         if (m := _SPEC.fullmatch(word)) is not None and "://" not in word:
@@ -319,20 +324,19 @@ class _Command:
         if s is None:
             self._spec(i, value)
             return
-        written = i.command.words[len(i.command.words) - len(i.words) + i.invocation.word + 1:]
-        listed, parted = s.listed or "", '"' not in written[a.words[-1]].text
+        listed = s.listed or ""
         if s.part == "each":
             self.secrets += [Word(None)] * len(set(value))
         elif s.part == "realm":
-            self.realm = next(iter(self._word(i, value)[0].values or ()), "")
+            self.realm = next(iter(self._word(i, value).values or ()), "")
         elif s.part == "pair":
-            self.pairs += self._word(i, value, listed)
+            self.pairs.append(self._word(i, value, listed))
         elif s.kind in ("host", "url"):
             self._place(i, a)
         elif s.part == "user":
-            self._user(i, value, listed, parted=parted)
+            self._user(i, value, listed)
         elif s.kind == "credential" or listed:
-            self.secrets += self._word(i, value, listed, parted=parted)
+            self.secrets.append(self._word(i, value, listed))
         elif s.kind == "wordlist":
             for path, _, key in (f.partition(":") for f in value.split(",")) if s.forms else [(re.sub(r"\Afile,", "", value), "", "")]:
                 self.lists[key or (f"FUZ{len(self.lists) + 1}Z" if self.lists else "FUZZ")] = path
@@ -378,24 +382,15 @@ class _Command:
             self.names += [] if self.names else [Word(None, often=None)]
             return
         i, (accounts, secret) = self.runs[-1], sent
-        self.names += [w._replace(often=_product(w.often, n)) for name, n in accounts.items() if name != AC.UNNAMED or not self.names
-                       for w in self._word(i, name)]
-        self.secrets += self._word(i, secret)
+        for name, n in accounts.items() if AC.UNNAMED not in accounts or not self.names else ():
+            self.names.append(self._word(i, name).repeated(n))
+        self.secrets.append(self._word(i, secret))
 
-    def _filled(self, words: list[Word], used: set[str]) -> list[Word]:
-        """`words`, one that a word list fills as that list; `used` gathers what stands for the lists that fill one."""
-        out = []
-        for w in words:
-            text = w.values[0] if w.values and not w.listed else ""
-            key = next((k for k in self.lists if k in text), "")
-            if not key:
-                out.append(w)
-            elif key in used:                           # the account's own word is its password
-                out.append(Word(None))
-            else:
-                used.add(key)
-                out.append(w._replace(values=(self.lists[key],), listed="file", fills=(text, key)))
-        return out
+    def _filled(self, w: Word) -> Word:
+        """Account `w`, one that a word list fills as that list."""
+        text = w.values[0] if w.values and not w.listed else ""
+        key = next((k for k in self.lists if k in text), "")
+        return w._replace(values=(self.lists[key],), listed="file", fills=(text, key)) if key else w
 
 
 # --- the source of a program ---------------------------------------------------------------------------------------
@@ -405,95 +400,13 @@ _AUTH = re.compile(r"\w*(?:basic|digest|ntlm)\w*auth\w*|basic_?auth|log_?in|logo
 _CLIENT = re.compile(r"\w*connect\w*|connection|log_?in|logon|\w*bind\w*|open", re.IGNORECASE)
 _QUIET = re.compile(r"print\w*|log|debug|info|warn\w*|error|exception|exit|input|search|\w*match|find\w*|compile|sub|r?split|replace|r?index|"
                     r"(?:starts|ends)with|add_argument", re.IGNORECASE)
-_QUIET_LINE = re.compile(r"\s*(?:#|//|(?:print\w*|echo|puts|say|warn|die|console\.\w+)\b|(?:async\s+)?(?:function|def|sub)\b)")
 
 
-class _Program:
-    """The logins of a program's source `line`, each at the destinations `to`, read by its lines."""
-
-    def __init__(self, line: Line, to: tuple[str, ...]) -> None:
-        self.line, self.source, self.to = line, line.text, to or (NOT_READ,)
-        self.lines, self.web = self.source.split("\n"), _LIB.search(line.text) is not None
-
-    @cached_property
-    def repeats(self) -> Repeats:
-        return _repeats(self.line, [])
-
-    def _often(self, at: int, variables: Collection[str] = (), values: int = 1) -> int | None:
-        return _often(self.repeats, (SOURCE, at), variables, values)
-
-    def _statement(self, at: int) -> str:
-        """The lines of the statement that line `at` ends or stands in."""
-        return "\n".join(self.lines[max(0, at - 3):at + 1])
-
-    def _login(self, at: int, names: Iterable[Word], local: bool) -> Login:
-        """The login that line `at` sends, at the destinations that its statement spells, else at every one of the program."""
-        said = self._statement(at).lower()
-        return Login(tuple(t for t in self.to if t in said) or self.to,
-                     tuple(names) or (Word((AC.UNNAMED,), often=self._often(at)),), (Word(None),), local=local)
-
-    def _held(self, at: int, name: str) -> Word:
-        """What `name` of the program holds on line `at`."""
-        return Word(None, often=self._often(at))
-
-    def _named(self, at: int, w: Word) -> Word:
-        """Account `w` of a text on line `at`, one that is a name of the program as what that holds."""
-        if w.values is None or not any(map(_FILLED.search, w.values)):
-            return w._replace(often=_product(w.often, self._often(at)))
-        held = self._held(at, m[1]) if (m := re.fullmatch(r"[$#]?\{(\w+)\}", w.values[0])) is not None else Word(None, often=self._often(at))
-        return w._replace(values=held.values, often=_product(w.often, held.often))
-
-    def _text(self, at: int, text: str) -> Iterator[Login]:
-        """The logins that `text`, spelled on line `at`, holds: a form's, a URL's, a `Basic` header's, a command line's."""
-        if (sent := form([text])) is not None and re.search(r"[&{<;]|=[^\s,]+\s+\w+=", text):
-            yield self._login(at, [self._named(at, Word((name,), often=n)) for name, n in sent[0].items()], True)
-        for m in _USERINFO.finditer(text):
-            yield self._login(at, [self._named(at, Word((unquote(re.split("[:%]", m["who"], maxsplit=1)[0]),)))], m["web"] is not None)
-        if (m := _BASIC.search(text)) is not None and "uthorization" in text:
-            yield self._login(at, [self._header(at, m)], True)
-        if " " in text and (first := text.split()[:1]) and row(command_name(first[0].strip("'\""))) is not None:
-            for x in _Commands(self.line.of(text), (), self.to).read():
-                yield x._replace(names=tuple(self._named(at, w) for w in x.names), often=_product(x.often, self._often(at)), given=-1)
-
-    def _header(self, at: int, m: re.Match[str]) -> Word:
-        """The account of a `Basic` header on line `at`."""
-        text = _basic(m)
-        return Word(None if text is None or _FILLED.search(text) else (text.partition(":")[0],), often=self._often(at))
-
-    def read(self) -> Iterator[Login]:
-        """The login of each line that gives a password to a field, as the accounts of the fields beside it, else of those near it,
-        else of all; and those of its texts."""
-        lines, spelled = self.lines, [*roles.spelled(self.source)]
-        starts = [*itertools.accumulate((len(ln) + 1 for ln in lines), initial=0)]
-        line_of = lambda at: bisect_right(starts, at) - 1
-        forms = sorted((start, start + len(text)) for start, text in spelled if form([text]) is not None)
-        ends = [*itertools.accumulate((end for _, end in forms), max)]
-        on = defaultdict[int, list[Field]](list)             # the fields of each line, but for those of a text's form
-        for f in _fields(self.source) if _HINT.search(self.source) else ():
-            if not (n := bisect_left(forms, (f.at,))) or f.at >= ends[n - 1]:
-                on[line_of(f.at)].append(f)
-        every = [f for of in on.values() for f in of if _account(f.name)]
-        for at, here in [*on.items()]:
-            if not any(_secret(f.name) for f in here) or _QUIET_LINE.match(lines[at]) or not re.search(r"[(\[{,]", lines[at]):
-                continue
-            near = [f for n in range(at - 3, at + 4) for f in on.get(n, ()) if _account(f.name)]
-            accounts = [f for f in here if _account(f.name)] or near or every
-            yield self._login(at, [Word((f.value,) if f.quoted and not _FILLED.search(f.value) else None, often=self._often(at)) for f in accounts],
-                              self.web)
-        seen = set[tuple]()
-        for start, text in spelled:
-            at = line_of(start)
-            for x in self._text(at, text) if not _QUIET_LINE.match(lines[at]) else ():
-                if (key := (at, *(w.values for w in x.names))) not in seen:
-                    seen.add(key)
-                    yield x
-
-
-class _Python(_Program):
-    """The logins of a Python program, read by its grammar."""
+class _Python:
+    """The logins of the Python program `line`, read by its grammar, each at the destinations `to`."""
 
     def __init__(self, line: Line, to: tuple[str, ...], tree: ast.Module) -> None:
-        super().__init__(line, to)
+        self.line, self.to, self.lines, self.web = line, to, line.text.split("\n"), _LIB.search(line.text) is not None
         self.nodes = [*ast.walk(tree)]
         self.lists = _given(self.nodes)                 # the value of each name that keeps it
         self.functions = {n.name: n for n in self.nodes if isinstance(n, ast.FunctionDef | ast.AsyncFunctionDef)}
@@ -505,6 +418,10 @@ class _Python(_Program):
         self.turns = [(n.body[0].lineno - 1, n.body[-1].end_lineno or 0, n.target, n.iter) for n in self.nodes if isinstance(n, ast.For | ast.AsyncFor)]
         self.turns += [(n.lineno - 1, n.end_lineno or 0, g.target, g.iter) for n in self.nodes
                        if isinstance(n, ast.ListComp | ast.SetComp | ast.DictComp | ast.GeneratorExp) for g in n.generators]
+
+    @cached_property
+    def repeats(self) -> Repeats:
+        return _repeats(self.line, [])
 
     @cached_property
     def calls(self) -> dict[str, list[ast.Call]]:
@@ -519,8 +436,14 @@ class _Python(_Program):
         """The lines of the innermost statement around each line: the walk of the tree comes to an inner one after its outer."""
         return {at: (n.lineno - 1, n.end_lineno or 0) for n in self.nodes if isinstance(n, ast.stmt) for at in range(n.lineno - 1, n.end_lineno or 0)}
 
-    def _statement(self, at: int) -> str:
-        return "\n".join(self.lines[slice(*self.statements.get(at, (0, 0)))])
+    def _often(self, at: int, variables: Collection[str] = (), values: int = 1) -> int | None:
+        return _often(self.repeats, (SOURCE, at), variables, values)
+
+    def _login(self, at: int, names: Iterable[Word], local: bool) -> Login:
+        """The login that line `at` sends, at the destinations that its statement spells, else at every one of the program."""
+        said = "\n".join(self.lines[slice(*self.statements.get(at, (0, 0)))]).lower()
+        return Login(tuple(t for t in self.to if t in said) or self.to,
+                     tuple(names) or (Word((AC.UNNAMED,), often=self._often(at)),), (Word(None),), local=local)
 
     def read(self) -> Iterator[Login]:
         fields = [v for n in self.nodes for k, v in self._pairs(n) if _account(k)]
@@ -535,7 +458,7 @@ class _Python(_Program):
                 yield self._login(at, [self._value(at, login)], self.web and not client)
             for k, v in pairs:
                 if _key(k) == "authorization" and (m := _BASIC.match(_flat(v) or "")) is not None:
-                    yield self._login(at, [self._header(at, m)], True)
+                    yield self._login(at, [Word(None if (sent := _basic(m)) is None else (bare(sent),), often=self._often(at))], True)
             if isinstance(n, ast.Call) and _QUIET.fullmatch(_called(n)) or isinstance(n, ast.Expr) and isinstance(n.value, ast.Constant):
                 inner |= {id(x) for x in ast.walk(n)}
             elif (text := _flat(n)) is not None:
@@ -545,9 +468,20 @@ class _Python(_Program):
             if n not in inner:
                 yield from self._text(at, text)
 
+    def _text(self, at: int, text: str) -> Iterator[Login]:
+        """The logins that `text`, spelled on line `at`, holds: a form's, a URL's, a command line's."""
+        if (sent := form([text])) is not None and re.search(r"[&{<;]|=[^\s,]+\s+\w+=", text):
+            yield self._login(at, spelled(sent[0], self._often(at)), True)
+        for m in _USERINFO.finditer(text):
+            yield self._login(at, spelled({unquote(bare(m["who"])): 1}, self._often(at)), m["web"] is not None)
+        if " " in text and (first := text.split()[:1]) and row(command_name(first[0].strip("'\""))) is not None:
+            for x in _Commands(self.line.of(text), (), self.to).read():
+                yield x.repeated(self._often(at))._replace(given=-1, names=tuple(
+                    Word(None, often=w.often) if any(map(_FILLED.search, w.values or ())) else w for w in x.names))
+
     def _pairs(self, n: ast.AST) -> list[tuple[str, ast.expr]]:
-        """The names of fields that node `n` gives a value, with it: a dict's, a call's, `d["k"] = v`, a list of `("k", v)`. A key
-        without quotes is one too: a line of JavaScript is often a whole Python one."""
+        """The names of fields that node `n` gives a value, with it: a dict's, a call's, `d["k"] = v`. A key without quotes is one
+        too: a line of JavaScript is often a whole Python one."""
         match n:
             case ast.Dict(keys, values):
                 names = (getattr(k, "id", getattr(k, "value", None)) for k in keys)
@@ -556,9 +490,6 @@ class _Python(_Program):
                 return [(k.arg, k.value) for k in given if k.arg]
             case ast.Assign([ast.Subscript(_, ast.Constant(str(k)))], v):
                 return [(k, v)]
-            case ast.List(elts) | ast.Tuple(elts):
-                return [(x.elts[0].value, x.elts[1]) for x in elts if isinstance(x, ast.Tuple) and len(x.elts) == 2
-                        and isinstance(x.elts[0], ast.Constant) and isinstance(x.elts[0].value, str)]
         return []
 
     def _positional(self, n: ast.AST) -> ast.expr | None:
@@ -575,17 +506,12 @@ class _Python(_Program):
         values = self._values(at, e, names, 0)
         return Word(values, often=self._often(at, names, len(values or ())))
 
-    def _held(self, at: int, name: str) -> Word:
-        return self._value(at, ast.Name(name, ast.Load()))
-
     def _values(self, at: int, e: ast.expr, names: set[str], depth: int) -> tuple[str, ...] | None:
         """The texts that `e` may be on line `at`, None where the source does not tell: a literal's, those of a name set once, those
         a loop goes through, those that the calls of a function give its argument. `names` gathers the names read."""
         match e:
             case ast.Constant(str(text)):
                 return (text,)
-            case ast.Call(ast.Attribute(inner, "encode" | "strip"), _):
-                return self._values(at, inner, names, depth)
             case ast.Name(name) if depth < 4:
                 names.add(name)
                 bound = [(items, place) for first, end, target, items in self.turns if first <= at < end
@@ -644,17 +570,22 @@ def _flat(e: ast.AST) -> str | None:
 
 
 def _program(line: Line, to: tuple[str, ...]) -> list[Login]:
-    """The logins of the program whose source is `line`."""
+    """The logins of the program whose source is `line`, at the destinations `to`. One in another language than Python is a login as
+    each account of its fields, as often as any loop of it runs."""
+    to = to or (NOT_READ,)
     try:
         with warnings.catch_warnings(action="ignore"):                    # of an escape that no string has
-            of = _Python(line, to, ast.parse(line.text))
+            return [*_Python(line, to, ast.parse(line.text)).read()]
     except (SyntaxError, ValueError, RecursionError, MemoryError):
-        of = _Program(line, to)
-    return [*of.read()]
+        if (sent := form([line.text], code=True)) is None:
+            return []
+        loops = [b for b in _repeats(line, []).loops if b.kind == LOOP]
+        runs = [_product(*(o.rounds for o in loops if o is b or o.text == b.text and b.opens in o.inside)) for b in loops[:WAYS]]
+        return [Login(to, spelled(sent[0], combined(max, [1, *runs])), (Word(None),), local=_LIB.search(line.text) is not None)]
 
 
 # --- a text of a call ----------------------------------------------------------------------------------------------
-def _runs(text: CallText) -> tuple[int | None, bool]:
+def _ran(text: CallText) -> tuple[int | None, bool]:
     """(how often the line that runs, reads or holds `text` does so; whether what reads it sends more requests than one)."""
     if text.within is not None:                         # a here-doc of a line
         of = _Commands(text.within[0], ())
@@ -663,7 +594,8 @@ def _runs(text: CallText) -> tuple[int | None, bool]:
     if text.by is None:
         return 1, False
     of, name = _Commands(text.by, ()), posixpath.basename(text.path)
-    runs = [i for i in of.runs if any(posixpath.basename(w) == name for w in i.words)]
+    runs = [i for i in of.runs if any(posixpath.basename(w) == name for w in i.words)
+            and name in map(posixpath.basename, run_files(of.line.of(of.line.part(i.text).text[slice(*i.command.span)])))]     # no `chmod`
     many = any(i.classed("uncounted") or any(a.slot is not None and a.slot.kind == "wordlist" for a in slots(i.invocation.name, i.args)) for i in runs)
     places = {(i.text, i.command.index) for i in runs}
     return combined(sum, [_often(of.repeats, x) for x in places]) if places else 1, many
@@ -682,8 +614,9 @@ def read(text: CallText) -> tuple[Login, ...]:
                 found += [x.repeated(_often(commands.repeats, held.by))._replace(given=commands.holds(held.by))
                           for x in _program(line.of(held.text), commands.reached(held.by))]
     elif (sent := form([line.text])) is not None:       # a request or a configuration that a command reads
-        found.append(Login(_reach(contacts) or (NOT_READ,), tuple(Word((name,), often=n) for name, n in sent[0].items()), (Word(None),), local=True))
+        found.append(Login(_reach(contacts) or (NOT_READ,), spelled(sent[0], 1), (Word(None),), local=True))
     if not found:
         return ()
-    often, many = _runs(text)
-    return tuple(x.repeated(None if many else often) for x in found)
+    ran = [*map(_ran, text.around)]
+    often = None if any(many for _, many in ran) else _product(*(n for n, _ in ran))
+    return tuple(x.repeated(often) for x in found)
