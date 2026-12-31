@@ -153,7 +153,7 @@ Get-WinEvent -FilterHashtable @{LogName='Microsoft-Windows-PowerShell/Operationa
 
 **Proof:** a command line or script block holding a secret (`record_cred`; using it is `cred-use`). 4624, 4672 and 4648 also show which privileged accounts log on from where.
 **Not it:** 4688 with an empty command line, or no 4688 at all: the audit policy does not record it. An access error on one log is that log's ACL: try the others.
-**Siblings:** the archive of an event collector (`ForwardedEvents`).
+**Siblings:** the archive of an event collector (`ForwardedEvents`); on Windows 11, passkey login responses, which an ordinary local user can read too: `skill_ref('web-auth', 'passkeys-webauthn')` § "A passkey login response".
 
 **Backup Operators — read any file of a domain controller**
 

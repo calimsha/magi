@@ -26,6 +26,8 @@ Run each against account A with a fresh login ceremony as control; the server mu
 
 A challenge that is reusable, global, or predictable (sequential, time-derived) is the finding. Acceptance after a long delay is a weaker, report-as-hardening result unless it is cross-session.
 
+A passkey challenge that is itself a signed token (it decodes to a JWT with `iat` and `exp`) suggests a server that keeps no copy of it, and so cannot tell a replay from the first use: run 1 and 2 well inside its lifetime, then measure where that ends, which can be minutes after `exp`.
+
 ## Step 3: origin, RP ID, ceremony type
 
 Decode `clientDataJSON` (`{"type","challenge","origin","crossOrigin"}`) and `authenticatorData` (first 32 bytes are `rpIdHash`; byte 32 holds the UP/UV/BE/BS flags). Mutate one value per request and send it:
@@ -66,6 +68,22 @@ A passkey protects the account only if every other way in is equally strong.
 - List/delete credentials: replay the delete request with B's credential ID from A's session (BOLA, `skill_ref('web-api','authorization')`). Deleting your own last passkey must not silently leave a weaker-only account.
 - Registration: send the same credential ID to register on a second account; send a modified `user.id`/`user.name` in the registration request (the server must use its own session's user); check `excludeCredentials` is enforced server-side (the client-side exclusion can be dropped by the proxy).
 - `user.id` must be opaque random bytes, not an email, username or sequential ID.
+
+## A passkey login response (assertion) in the Windows event log
+
+**Assumption:** a host's diagnostics hold no credential. Windows 11 logs the response of every passkey login that passes through its WebAuthn API: Windows Hello, a security key, a phone, an authenticator plug-in. Without the security update that cuts the logged signature short, the entry is the whole response, and where the server fails 1 and 2 of Step 2 it signs in as that user from another machine.
+**Signal:** a session on a Windows 11 host where people sign in with passkeys. A local member of `Users` can read this log; over the network, a member of Event Log Readers, Remote Desktop Users, Remote Management Users or Administrators (add `-ComputerName <HOST>`).
+**Test** (read-only): print whose entry it is and how long its signature is. The response itself is a credential and stays unprinted; the site is the `origin` in its `clientDataJSON` (Step 3).
+
+```powershell
+$x = "*[System[EventID=2106] and EventData[Data[@Name='Name']=`"authenticationResponseJSON`n`"]]"   # the `n is in the event: without it nothing matches
+Get-WinEvent -LogName Microsoft-Windows-WebAuthN/Operational -FilterXPath $x -MaxEvents 5 | Select-Object RecordId,TimeCreated,UserId,@{n='SignatureChars';e={[regex]::Match($_.Properties[1].Value,'"signature"\s*:\s*"([^"]*)"').Groups[1].Length}}
+```
+
+8 characters are a signature cut to 6 bytes; a whole one has about 95 (ES256) or 342 (RS256 with a 2048-bit key). Event Viewer's own filter cannot express the line break and shows nothing. If it is whole, sign in once on that host with a test account of yours and send that response as 1 and 2 of Step 2 say, within the challenge's lifetime of a few minutes. Another person's entry is cited by host and record number, never copied or sent.
+**Proof:** two findings, each on its own: a whole signature read by an account that is not its user's (the host), and a session from your own logged response in a second browser (the server), with a fresh login as the control.
+**Not it:** a cut signature. No entries: private windows, and password managers that fill the passkey into the page themselves, leave none. A refusal after the challenge has expired says nothing about replay inside its lifetime, and a counter of `0` neither proves nor excludes replay.
+**Siblings:** a proxy log, HAR file or support bundle that holds `clientDataJSON` beside `signature`. A response taken before the browser has sent it passes a check for reuse, and only a challenge bound to the session refuses it: report 1 and 2 apart. Any program in the user's session can ask Windows for a response for a site it names itself, behind the ordinary passkey prompt, and a bound challenge does not stop that, since the attacker starts the login: recognise and rate it, as prompting a person is social engineering.
 
 ## Evidence and completion
 

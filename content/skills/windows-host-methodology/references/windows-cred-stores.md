@@ -112,7 +112,7 @@ pypykatz lsa minidump lsass.dmp
 **Test:** read-only: `Get-CimInstance -Namespace root\Microsoft\Windows\DeviceGuard Win32_DeviceGuard`, the `Databases` keys, and the ACL of each file. Changing a record signs you in as someone else: `state-change` with two test accounts on an owned host. Stop the service, copy the database, exchange the SIDs of the two records and recompute the header's hash, start the service.
 **Proof:** your finger or face opens the other test account's session. Put the saved database back and sign in once with each account.
 **Not it:** a sign-in with the PIN; an administrator resetting a password; a match refused because the sensor keeps the templates itself.
-**Siblings:** the Hello key used from the user's own session: `skill_ref('cloud-azure-methodology', 'endpoint-tokens-prt')`.
+**Siblings:** the Hello key used from the user's own session: `skill_ref('cloud-azure-methodology', 'endpoint-tokens-prt')`; the responses of passkey sign-ins, readable without administrator rights in a Windows 11 event log: `skill_ref('web-auth', 'passkeys-webauthn')` § "A passkey login response".
 
 ### DPAPI — Browser, Credential Manager & Vault
 
