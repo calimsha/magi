@@ -891,8 +891,8 @@ def razed(text: CallText) -> list[once.Placed]:
 
 
 def _bare(statement: str) -> str:
-    """The words of `statement`, each between blanks and without its quotes, by which a statement is found in a loop."""
-    return f" {' '.join(statement.translate(str.maketrans(';', ' ', '\"\'')).split())} "
+    """The words of `statement`, each between blanks and without its quotes and backslashes, by which a statement is found in a loop."""
+    return f" {' '.join(statement.translate(str.maketrans(';', ' ', '\"\'\\')).split())} "
 
 
 def read(ctx, text: CallText) -> tuple[once.Question, ...] | None:
@@ -905,8 +905,9 @@ def read(ctx, text: CallText) -> tuple[once.Question, ...] | None:
     beside: dict[Class, str] = {c: shape for c, key, shape in _BESIDE if key in ctx.asks}
     # the longest first, as the words of a shorter one may stand in a bulk delete that it is not
     for p in sorted(once.placed(text, beside), key=lambda p: -len(p.what)) if beside else ():
-        said, at = _bare(p.what), {"here": POD, None: UNKNOWN}.get(p.act.where, TARGET)
-        if (told := next((x for x in left if x[1] == at and said in x[0]), None)) is not None:
+        # where no machine is named, this reading may tell that it is another than the pod and the other not (`docker exec`)
+        said, at = _bare(p.what), (POD,) if p.act.where == "here" else (TARGET,) if p.act.to else (TARGET, UNKNOWN)
+        if (told := next((x for x in left if x[1] in at and said in x[0]), None)) is not None:
             left.remove(told)                 # it is a bulk delete named above, or what one runs for each item
             continue
         shapes.add(beside[p.act.kind])

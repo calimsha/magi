@@ -460,10 +460,13 @@ def test_g1_one_run_meets_one_destructive_question(make):
             f"ssh root@{SI} 'rm /srv/c; rm -rf /srv/cache/*'": ["rm -rf /srv/cache/*", "rm /srv/c"],
             f"ssh root@{SI} 'rm /srv/a'; ssh app@{SI} 'rm /srv/a /srv/b*'": ["rm /srv/a /srv/b*", "rm /srv/a"],
             f"ssh root@{SI} \"find /var/www -name '*.bak' -delete\"": ["find /var/www -name *.bak -delete"],
+            "docker exec app sh -c 'rm -rf /workspace/x/*'": ["rm -rf /workspace/x/*"],
+            "kubectl exec web -- find /srv -delete; adb shell 'rm -rf /sdcard/*'": ["find /srv -delete", "rm -rf /sdcard/*"],
+            f"ssh root@{SI} 'del /s /q C:\\x\\*'": ["del /s /q C:x*"],
             f"for i in $(seq 1 50); do curl -X DELETE \"https://{SI}/api/users/$i\"; sleep 1; done": [
                 f"for i in $(seq 1 50); do curl -X DELETE https://{SI}/api/users/$i; done"]}.items():
         assert not rig.runs(call, line) and _asked(rig) == [BULK], line
-        assert rig.gates()[0]["facts"]["statements"] == named
+        assert rig.gates()[0]["facts"]["statements"] == named and len(rig.gates()[0]["facts"]["via"]) == len(named)
         rig.operator("approve")
         assert rig.runs(call, line) and rig.gates() == [], line
 
