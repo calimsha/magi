@@ -166,12 +166,12 @@ The graph is laid out by the server and draws at most 150 nodes, or up to 600 wh
 
 ## The Access page
 
-Under Intel the Access page lists the accounts whose logins the ledger holds, by the strongest right one of them ever gave, and one account opens host by host: by answer, then the target hosts it was not tried on. The `access` lens prints the same reading, with the hosts not tried for an account that got in alone. An account of a domain is one account under each name the directory gives that domain. An account of the hosts' own is one by its name, since the same name is tried on many hosts, and its realm is written `.`.
+Under Intel the Access page lists the accounts whose logins the ledger holds, by the strongest right one of them ever gave, and one account opens with the rights it holds, each once with its place, then host by host: by answer, then the target hosts it was not tried on. The `access` lens prints the same reading, with the hosts not tried for an account that got in alone. An account of a domain is one account under each name the directory gives that domain. A host's own account is one on that host alone, and so is an application's at its service; it is named with its host, its realm is written `.`, and no other host is listed as untried for it.
 
-The newest answer of a login counts, and a right that it no longer gives stands beside it. The use of a credential has no answer of its own. It is shown until a later login with that credential, or with none named, was answered on that host, whatever the service. What a tool's database alone holds has no time and says so.
+The newest answer of a login counts, and a right that ended stands beside it. A right is marked where a session says more than a tool showed, with what the tool showed, and where a refusal puts it in doubt. The use of a credential has no answer of its own. It is shown until a later login with that credential, or with none named, was answered on that host, whatever the service. What a tool's database alone holds has no time and says so.
 
 The server groups and filters the whole list and sends the first lines of each group, then a page at a time.
 
-*In the code:* `state/views/access.py` (`accounts`, `hosts`), `web/tabs/intel.py` (`_access`, `frag_account`), `client/src/views/intel/AccessView.vue`, `client/src/components/intel/AccountPane.vue`.
+*In the code:* `state/access.py` (`tried`, `rights`), `state/views/access.py` (`accounts`, `hosts`), `web/tabs/intel.py` (`_access`, `frag_account`), `client/src/views/intel/AccessView.vue`, `client/src/components/intel/AccountPane.vue`.
 
 *Read next:* [`operator.md`](operator.md), [`host-agent.md`](host-agent.md).

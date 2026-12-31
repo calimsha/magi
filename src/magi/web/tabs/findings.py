@@ -30,6 +30,7 @@ from magi.engagement.models import Deliverable
 from magi.engagement.profile import WorkProfile
 from magi.exec.service import Withheld
 from magi.state import EventStore
+from magi.state import access as AC
 from magi.state import dead_ends as DE
 from magi.state import facets as FC
 from magi.state import findings as F
@@ -40,6 +41,7 @@ from magi.state import picks as PK
 from magi.state import rank as RK
 from magi.state import scanned as SC
 from magi.state import tracks as TR
+from magi.state.fold.leases import DERIVED
 from magi.state.fold.map import CVES
 from magi.state.instances import Instances
 from magi.state.queries import NOTES
@@ -81,7 +83,7 @@ LISTED = Reads(frozenset({"findings", "coverage", "attempts", "dead_ends", "dead
 LEAD = Reads(LISTED.parts | {"lead.add", "lead.pick", "inventory"}, inputs={**LISTED.inputs, "settings": lambda v: v.settings})
 # what "Not tested" reads beside the snapshot: the map and the list of hosts, the CVEs looked up, the runs, the stages, the
 # end of a picked host's scout and how the cracks ended
-DEBRIEF = Reads(STATE | {"components", CVES, SC.SCANNED, GT.HISTORY, "run.end", "coverage.close", *RK.SECTIONS, *FC.STAGE_KINDS},
+DEBRIEF = Reads(STATE | {AC.ACCESS, DERIVED, "components", CVES, SC.SCANNED, GT.HISTORY, "run.end", "coverage.close", *RK.SECTIONS, *FC.STAGE_KINDS},
                 frozenset({NOTES}), {"settings": lambda v: v.settings, "tables": lambda v: v.tables,
                                       "cracks": lambda v: v.st.runs.cracks()})
 

@@ -1,10 +1,10 @@
 <script setup lang="ts">
-// One account whole: what its logins were answered, host by host, and the hosts it was not tried on. Its credentials
-// are shown by reference.
+// One account whole: what it holds, what its logins were answered, host by host, and the hosts it was not tried on. Its
+// credentials are shown by reference.
 import { computed, watch } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
 import { Chip, Fact, Facts, Groups, Pane, type LineGroup } from '@/components/ui/list'
-import { ANSWER_DOT, ANSWER_TONE, type AccessTry, type AccountRead } from '@/lib/activity'
+import { ANSWER_DOT, ANSWER_TONE, rightMarks, type AccessTry, type AccountRead, type Right } from '@/lib/activity'
 import { engPath, get } from '@/lib/api'
 import { useEngagement } from '@/lib/engagement'
 import { plural, stamp } from '@/lib/format'
@@ -30,10 +30,33 @@ const over = computed(() => (props.service === '-' ? 'with no service recorded' 
 
 /** Put before a group's key, since the list beside the pane has groups of the same answers. */
 const PANE = 'of-account-'
+const label = (key: string) =>
+  key === 'held' ? 'Holds' : key === 'untried' ? `Not tried${props.service ? ` ${over.value}` : ''}` : word('login-answer', key)
+/** A right of the account, by the place it stands on. */
+const held = (t: AccessTry & Right) => ({
+  dot: ANSWER_DOT[t.right] ?? 'bg-muted-foreground',
+  says: word('login-answer', t.right),
+  chips: [
+    { text: word('login-answer', t.right), tone: ANSWER_TONE[t.right] ?? ('muted' as const) },
+    ...(t.service ? [{ text: `${t.service} alone`, tone: 'muted' as const }] : []),
+    ...rightMarks(t).map((text) => ({ text, tone: 'warn' as const })),
+  ],
+  end: '',
+})
+const tried = (key: string, t: AccessTry) => ({
+  dot: ANSWER_DOT[key] ?? 'bg-muted-foreground',
+  says: key === 'untried' ? 'Not tried' : word('login-answer', key),
+  chips: [
+    ...(key === 'untried' ? [] : [{ text: t.service || 'service not recorded', tone: 'muted' as const }]),
+    ...(t.was ? [{ text: word('login-was', t.was), tone: ANSWER_TONE[t.was] ?? 'muted' }] : []),
+    ...(t.count === 0 ? [{ text: 'From a tool’s database', tone: 'muted' as const }] : []),
+  ],
+  end: key === 'untried' ? '' : t.last ? stamp(t.last).slice(5, 16) : 'no time',
+})
 const groups = computed<LineGroup[]>(() =>
   (read.data.value?.groups ?? []).map((g) => ({
     key: PANE + g.key,
-    label: g.key === 'untried' ? `Not tried${props.service ? ` ${over.value}` : ''}` : word('login-answer', g.key),
+    label: label(g.key),
     total: g.total,
     of: g.total,
     left: g.left,
@@ -42,15 +65,8 @@ const groups = computed<LineGroup[]>(() =>
       id: t.id,
       name: t.host || 'Destination not recorded',
       where: [t.names[0], a.value!.creds.length > 1 && t.cred].filter(Boolean).join(' · '),
-      dot: ANSWER_DOT[g.key] ?? 'bg-muted-foreground',
-      says: g.key === 'untried' ? 'Not tried' : word('login-answer', g.key),
-      chips: [
-        ...(g.key === 'untried' ? [] : [{ text: t.service || 'service not recorded', tone: 'muted' as const }]),
-        ...(t.was ? [{ text: word('login-was', t.was), tone: ANSWER_TONE[t.was] ?? 'muted' }] : []),
-        ...(t.count === 0 ? [{ text: 'From a tool’s database', tone: 'muted' as const }] : []),
-      ],
-      end: g.key === 'untried' ? '' : t.last ? stamp(t.last).slice(5, 16) : 'no time',
       mono: true,
+      ...(g.key === 'held' ? held(t as AccessTry & Right) : tried(g.key, t)),
     })),
   })),
 )

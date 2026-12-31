@@ -32,12 +32,12 @@ def intel_peers(st: dict, si: str) -> set[str]:
 
 
 def _intel_creds(st: dict, mp: Mapping, si: str, peers: set[str]) -> list[dict]:
-    """The credentials that name a peer row or were found on the host of `si`, without those that the spawn brief lists
-    as credentials to try."""
+    """The credentials suspected on a peer row or found on the host of `si`, without those that the spawn brief lists as
+    credentials to try."""
     host, tried = TR.handler_host(st, si), {c["cred"] for c in AC.credentials(st, mp, si)}
     out = []
     for c in st["cred_approvals"]:
-        named = {*(c.get("valid_on") or []), *(c.get("suspected_on") or [])}
+        named = {*(c.get("suspected_on") or [])}
         found = c.get("found_on") or ""
         if c["cred"] not in tried and (peers & (named | {found}) or (found and TR.handler_host(st, found) == host)):
             out.append(c)

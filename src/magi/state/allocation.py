@@ -3,8 +3,8 @@ wait. The coordinator acts on it and the `next` lens prints it; `docs/architectu
 (Which row goes next).
 
 A row's tier is what its next stage is, in the `order.facets` of its kind of work: the stages before the
-leads, a lead, every later step, the steps of phase `sweep`. Inside one of these a credential, a revisit or a
-live session goes first, and a row a guardrail refusal stalled comes after every other. The order excludes
+leads, a lead, every later step, the steps of phase `sweep`. Inside one of these a row on whose host the run holds
+a right, one with a credential to try, a revisit or a live session goes first, and a row a guardrail refusal stalled comes after every other. The order excludes
 nothing: a free slot takes the next row, whatever its tier. The planner's queue orders rows inside a class
 only, so with it or without it the candidates and the class at each place are the same; its facet rank orders
 a row's own facets and no row."""
@@ -12,12 +12,13 @@ from __future__ import annotations
 
 from collections.abc import Collection, Mapping, Sequence
 
+from . import access as AC
 from . import facets as FC
 from . import leases as LS
 from . import lifecycle as LC
 from . import tracks as TR
 from .attempts import attempt_ceiling
-from .rows import names_of
+from .rows import find, names_of
 
 FIRST = ("declared", "recon")       # what a place of `order.facets` may call a row's own first stage by: its recon
 SWEEP = "sweep"                     # the phase whose steps are the last of a row's stages
@@ -61,15 +62,15 @@ def _next_stage(st: dict, r: dict, ended: Collection[str], leads: Mapping[str, S
     return (at > lead) - (at < lead), SWEEP in names, word
 
 
-def _tier(st: dict, r: dict, idle: set, ix: LS.Index, stage: Stage) -> tuple[Tier, str, list]:
+def _tier(st: dict, r: dict, idle: set, held: Mapping[str, Collection[str]], ix: LS.Index, stage: Stage) -> tuple[Tier, str, list]:
     """Candidate row `r`'s tier, the reason that sets it and the credentials it reads: the place of its next `stage`, and
-    inside a place a credential, a revisit or a live session."""
+    inside a place a right on its host, a credential to try there, a revisit or a live session."""
     si, state = r["scope_item"], LC.state(r)
-    creds = LS.creds_on(st, si, "valid_on", ix=ix)
-    tie, why = 0, "cold"
-    if creds:
-        tie, why = 2, "valid_on"
-    elif creds := LS.creds_on(st, si, "suspected_on", ix=ix):
+    tie, why, creds = 0, "cold", list[dict]()
+    if here := [held[n] for n in AC.own_names(si) if n in held]:
+        tie, why = 2, "held"
+        creds = [c for ref in dict.fromkeys(ref for refs in here for ref in refs) if (c := find(st["cred_approvals"], "cred", ref)) is not None]
+    elif creds := LS.creds_on(st, si, ix=ix):
         tie, why = 1, "suspected_on"
     if state == LC.IN_PROGRESS and si in idle:
         tie += 3
@@ -86,10 +87,11 @@ def _tier(st: dict, r: dict, idle: set, ix: LS.Index, stage: Stage) -> tuple[Tie
     return (blocked, side, sweeps, -tie), why, creds
 
 
-def _candidate(st: dict, r: dict, idle: set, struct: dict[str, list], ix: LS.Index, stage: Stage) -> dict:
+def _candidate(st: dict, r: dict, idle: set, struct: dict[str, list], held: Mapping[str, Collection[str]], ix: LS.Index,
+               stage: Stage) -> dict:
     """Candidate row `r`'s ranking entry: its tier and the reason it reads, marked prioritised and at its ceiling."""
     si = r["scope_item"]
-    tier, why, creds = _tier(st, r, idle, ix, stage)
+    tier, why, creds = _tier(st, r, idle, held, ix, stage)
     if LC.prioritised(r):
         why = "prioritised/" + why
     # a row at its ceiling stays a candidate: its resumes run, and a fresh stage of it asks the operator
@@ -158,10 +160,11 @@ def queue_room(st: dict) -> int | None:
     return None if q is None else q["spawns"] - (st["control"]["spawns_used"] - q["at_spawn"])
 
 
-def rank(st: dict, *, queue: bool = True, leases: LS.Index | None = None,
+def rank(st: dict, held: Mapping[str, Collection[str]], *, queue: bool = True, leases: LS.Index | None = None,
          places: Sequence[FC.FacetPlace] = FC.FACET_ORIGINS):
-    """(The candidates in order, the skipped rows with why), from `st` and the lease index alone: the result
-    is kept while no section of the state changes. `queue` False: the planner's queue is used up."""
+    """(The candidates in order, the skipped rows with why), from `st`, the rights the run holds (`access.by_name`)
+    and the lease index alone: the result is kept while none of them changes. `queue` False: the planner's queue is used
+    up."""
     ix = LS.index(st) if leases is None else leases
     live = TR.live_by_host(st)
     active = {si for sis in live.values() for si in sis}
@@ -180,7 +183,7 @@ def rank(st: dict, *, queue: bool = True, leases: LS.Index | None = None,
         if skip := _skipped(st, live, active, hosts, r, waiting, ix):
             skipped.append((r["scope_item"], skip))
         else:
-            cands.append(_candidate(st, r, idle, struct, ix, _next_stage(st, r, ended, leads, places)))
+            cands.append(_candidate(st, r, idle, struct, held, ix, _next_stage(st, r, ended, leads, places)))
     q = {si: i for i, si in enumerate(queued(st) if queue else ())}
     for c in cands:
         c["turn"] = _turn(c["row"], waiting)

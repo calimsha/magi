@@ -3,7 +3,7 @@
 // references, not the secrets.
 import { computed } from 'vue'
 import { Chip, Fact, Facts, Groups, Pane, Split, type ChipTone } from '@/components/ui/list'
-import { accountWords, type CredsModel, type IntelCounts } from '@/lib/activity'
+import { accountWords, rightWords, type CredsModel, type IntelCounts } from '@/lib/activity'
 import { useEngagement } from '@/lib/engagement'
 import { capital, plural } from '@/lib/format'
 import { useCut } from '@/lib/grouped'
@@ -33,7 +33,7 @@ const { groups, more } = useCut(() =>
         dot: DOT[status] ?? 'bg-muted-foreground',
         says: word('cred-status', status),
         chips: [capital(word('cred-type', c.type)), c.username, c.account && capital(word('sharing', c.account.sharing)), c.retired && 'Retired'].flatMap((text) => (text ? [{ text, tone: 'muted' as const }] : [])),
-        end: c.valid_on.length ? `valid on ${c.valid_on.length}` : '',
+        end: c.holds.total ? plural(c.holds.total, 'right') : '',
         mono: true,
       })),
   })),
@@ -66,7 +66,9 @@ const list = (xs: string[] | null | undefined) => xs?.join(', ') || 'none'
             <Fact label="Kind">{{ capital(word('cred-type', c.type)) }}</Fact>
             <Fact label="Account">{{ c.username || 'none named' }}</Fact>
             <Fact label="Found on">{{ c.found_on }}</Fact>
-            <Fact label="Valid on">{{ list(c.valid_on) }}</Fact>
+            <Fact label="Holds"
+              >{{ c.holds.rights.map(rightWords).join('; ') || 'none' }}<template v-if="c.holds.total > c.holds.rights.length"> and {{ c.holds.total - c.holds.rights.length }} more</template></Fact
+            >
             <Fact label="Suspected on">{{ list(c.suspected_on) }}</Fact>
             <Fact label="Used by">{{ list(c.used_by) }}<template v-if="c.last_used">, last {{ c.last_used }}</template></Fact>
             <Fact v-if="c.account" label="Test account">{{ accountWords(c.account) }}</Fact>

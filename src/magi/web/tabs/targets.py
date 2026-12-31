@@ -22,6 +22,7 @@ from magi.coordinator.gates import operator_waits
 from magi.engagement.layout import worker_rows
 from magi.engagement.loader import facet_places
 from magi.state import EventStore
+from magi.state import access as AC
 from magi.state import closures as CL
 from magi.state import facets as FC
 from magi.state import findings as F
@@ -153,7 +154,7 @@ def detail(ctx, t: str, s: str, st: EventStore, d: Path, si: str) -> dict[str, A
     x = next((r for r in rows if r["si"] == si), None)
     if x is None:
         return None
-    cands, _ = rank(state, leases=st.leased()[1], places=facet_places(st))
+    cands, _ = rank(state, st.read(lambda snap, mp: AC.by_name(snap, mp, AC.held(snap, mp, si))), leases=st.leased()[1], places=facet_places(st))
     x["rank_why"] = next((c["why"] for c in cands if c["scope_item"] == si), None)
     with ctx.listing(t, s, pod=False, store=st, state=state) as c:
         a = ctx.records(c, slugs=DETAIL_COMMANDS, target=si)

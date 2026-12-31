@@ -1084,7 +1084,7 @@ class EventStore:
     def evidence(self, si: str | None = None, sections: AbstractSet[str] | None = None, *,
                  keys: Mapping[str, Collection[str]] | None = None) -> progress.Evidence:
         """`progress.evidence` of the ledger, or of target `si` or `sections` alone. `keys` (per section, the
-        rows a record names) limits the inventory and the map to those rows."""
+        rows a record names) limits the inventory, the map and the rights, by host, to those rows."""
         with self._read() as txn:
             snap, conn = self._lent(txn), txn.conn
             st, mp = snap.st, snap.mp
@@ -1094,6 +1094,9 @@ class EventStore:
                 st = {**st, IV.SECTION: rows}
             if sections is None or "findings" in sections:
                 st = {**st, progress.RECORDS: self.instances.ids(si)}
+            if sections is None or AC.ACCESS in sections:
+                view = RW.MapView(mp, self._tables.at(snap.key))
+                st = {**st, progress.RIGHTS: AC.held(st, view, si) if keys is None else AC.held_at(st, view, keys.get(AC.ACCESS, ()))}
             if keys is not None:
                 named = self.projected(FM.HOST_NAMES).keys({hostname(k) for k in keys.get(db.HOSTS, ())})
                 mp = {**mp, db.HOSTS: db.by_key(conn, db.HOSTS, named),

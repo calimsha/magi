@@ -13,12 +13,14 @@ from collections.abc import Callable, Iterator, Mapping
 from collections.abc import Set as AbstractSet
 from dataclasses import dataclass
 
+from . import access as AC
 from . import facets as FC
 from . import facts as FT
 from . import inventory as IV
 from . import rows as RW
 from .directory import OBJECT_KINDS, PKI_KINDS, held_shares, served_domains
 from .findings import entry_points, findings, linked
+from .fold import projection as PR
 from .fold.registry import TOUCHES
 from .queries import map_host
 from .tracks import hostkey
@@ -58,7 +60,9 @@ def _components(st: dict, mp: Mapping, t: _Target | None) -> Iterator[Key]:
         yield from (("components", c["path"], "fact", FT.key(f["what"]), f["value"]) for f in c.get("facts") or [])
 
 
-RECORDS = "finding_records"     # no section of the snapshot: the ids of the findings' instances and their entry points
+# no sections of the snapshot: what `EventStore.evidence` loads of the target beside it
+RECORDS = "finding_records"     # the ids of the findings' instances and their entry points
+RIGHTS = "rights"               # what `access.held` tells
 
 
 def _findings(st: dict, mp: Mapping, t: _Target | None) -> Iterator[Key]:
@@ -78,16 +82,23 @@ def _dead_ends(st: dict, mp: Mapping, t: _Target | None) -> Iterator[Key]:
 
 
 def _creds(st: dict, mp: Mapping, t: _Target | None) -> Iterator[Key]:
-    """Where each credential was found, where it is valid and for which services. Where it is only suspected is no
-    evidence yet."""
+    """Where each credential was found, and the services it is recorded for. Where it is only suspected is no evidence
+    yet."""
     for c in st.get("cred_approvals") or []:
         ref, found = c["cred"], c.get("found_on") or ""
         if found and (t is None or found in t.names or hostkey(found) == t.host):
             yield ("cred_approvals", ref, "found_on", found)
-        yield from (("cred_approvals", ref, "valid_on", w) for w in c.get("valid_on") or [] if t is None or w in t.names)
         yield from (("cred_approvals", ref, "service", w, s)
                     for w, services in (c.get("services") or {}).items() if t is None or w in t.names
                     for s in services)
+
+
+def _rights(st: dict, mp: Mapping, t: _Target | None) -> Iterator[Key]:
+    """Each right, up to its strength: one that got weaker or was shown by another credential is no new one."""
+    r: AC.Right
+    for r in st.get(RIGHTS, ()):
+        who = r.account.casefold() or r.creds[0]
+        yield from ((AC.ACCESS, who, r.realm, r.host, r.place, r.service, n) for n in range(AC.LOGS_IN, r.strength + 1))
 
 
 def _chain(st: dict, mp: Mapping, t: _Target | None) -> Iterator[Key]:
@@ -151,18 +162,19 @@ def _inventory(st: dict, mp: Mapping, t: _Target | None) -> Iterator[Key]:
 
 _SECTIONS: dict[str, Callable[[dict, Mapping, _Target | None], Iterator[Key]]] = {
     "hosts": _hosts, "components": _components, "findings": _findings, "dead_ends": _dead_ends,
-    "cred_approvals": _creds, "attack_chain": _chain, "attempts": _facets, "directory": _directory, "shares": _shares,
+    "cred_approvals": _creds, AC.ACCESS: _rights, "attack_chain": _chain, "attempts": _facets, "directory": _directory, "shares": _shares,
     IV.SECTION: _inventory}
 
 
 def sections_of(kind: str) -> frozenset[str]:
     """The evidence sections an event of `kind` can add to; none for a note or a cleanup."""
-    return frozenset(TOUCHES.get(kind, {}).keys() & _SECTIONS.keys())
+    return frozenset({*TOUCHES.get(kind, {}), *(p.name for p in PR.moving(kind))} & _SECTIONS.keys())
 
 
 def evidence(st: dict, mp: Mapping, si: str | None = None, sections: AbstractSet[str] | None = None) -> Evidence:
     """The evidence of target `si`, or of the whole ledger, in all sections or in those named. A snapshot holds neither
-    the inventory nor the findings' instances: `EventStore.evidence` is the read that loads both into `st`."""
+    the inventory nor the findings' instances nor the rights: `EventStore.evidence` is the read that loads them into
+    `st`."""
     t = None if si is None else _Target.of(si)
     keys: set[Key] = set()
     for name, rows in _SECTIONS.items():

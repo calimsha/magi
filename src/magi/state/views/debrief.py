@@ -9,6 +9,7 @@ from collections import Counter
 from collections.abc import Mapping, Sequence
 from typing import Any
 
+from .. import access as AC
 from .. import chain_links as CL
 from .. import cve_tries as CT
 from .. import dead_ends as DE
@@ -318,13 +319,13 @@ def _debrief_gates(st: dict) -> list[str]:
     return ["GATES still open %d: %s" % (len(g), tally_line(x.get("status", "?") for x in g))]
 
 
-def _debrief_credentials(st: dict) -> list[str]:
-    """The credential count, then each credential a session used. A use is an attempt the credential guard allowed, not
+def _debrief_credentials(st: dict, mp: Mapping) -> list[str]:
+    """The credential count and how many a right stands by, then each credential a session used. A use is an attempt the credential guard allowed, not
     a login that worked."""
     cr = st["cred_approvals"]
     if not cr:
         return []
-    proven = sum(1 for x in cr if x.get("valid_on"))
+    proven = len({ref for r in AC.held(st, mp) for ref in r.creds})
     used = [x for x in cr if x.get("used_by")]
     return ["CREDENTIALS %d: proven_on_a_host=%d unproven=%d" % (len(cr), proven, len(cr) - proven),
             *["    %s used_by=%s last_used=%s" % (shown_cred(x)[0], ",".join(x["used_by"]), x.get("last_used") or "-")
@@ -465,7 +466,7 @@ def debrief(st: dict, mp: Mapping, notes: Sequence[NoteLine] = (), end: Mapping[
         *steers_lines(st),
         *_debrief_dead_ends(st),
         *_debrief_gates(st),
-        *_debrief_credentials(st),
+        *_debrief_credentials(st, mp),
         *_debrief_chain(st),
         *_debrief_findings(st, *left.leads),
         *_debrief_guardrails(st),

@@ -1,17 +1,18 @@
 """The joins across the ledger (`chain`), a line per target (`seed_summary`), a repository's audit surfaces (`surfaces`)
 and what the planner's session reads of the rows (`reading`, `open_facets`) and of the dead ends that wait (`conditions`).
 
-With `planner=True`, `chain` names what a worker's text is about in place of the text (`neutral`). It shows two such
-texts whole: what the scouts read of a list or a range, and the preconditions of accepted findings. A credential's
-origin is its host, and a saved stage is its author and its facets. Directory objects appear as counts and fixed flags,
-never by name. A host that awaits a promotion is told in the words of `content/rank.yaml`, never in the target's.
+With `planner=True`, `chain` names what a worker's text is about in place of the text (`neutral`). It shows three such
+texts: what the scouts read of a list or a range, the preconditions of accepted findings, and the service a login went
+over. A credential's origin is its host, and a saved stage is its author and its facets. Directory objects appear as
+counts and fixed flags, never by name. A host that awaits a promotion is told in the words of `content/rank.yaml`, never
+in the target's.
 
 A planner lens prints each of `SECTIONS` alone and uncut, a page at a time (`section_page`)."""
 from __future__ import annotations
 
 import json
 from collections import Counter
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Literal, get_args
@@ -50,7 +51,7 @@ from ..surfaces import gui_surface
 from ..text import on_lines, one_line, short_name
 from ..tracks import hostkey
 from . import plan as PL
-from .common import bounded, live_grants
+from .common import bounded, live_grants, some
 from .directory import domain_summary, shares_summary
 from .status import Digest, budget_line, fmt_next
 
@@ -85,7 +86,6 @@ def seed_summary(st: dict, mp: Mapping) -> str:
 
 PLANNER_ROWS = 40        # rows the planner's lens lists of a section, the findings apart
 PLANNER_FINDINGS = 30    # findings it lists, and leads
-NO_ACCESS_SHOWN = 12     # hosts with no account recorded it names
 CHAIN_LENS = "planner-chain"
 SectionName = Literal["reach", "environment", "inventory", "readings", "findings"]
 SECTIONS: tuple[str, ...] = get_args(SectionName)    # the sections a planner lens prints alone (`section_page`)
@@ -179,11 +179,6 @@ def _host_access_line(host: str, accts: dict[str, tuple[list[str], list[int], li
     return f"  {host}: " + "; ".join(_account_entry(name, *assoc) for name, assoc in ordered)
 
 
-def _no_access_line(quiet: list[str]) -> str:
-    return ("  no account recorded: " + ", ".join(quiet[:NO_ACCESS_SHOWN])
-            + (f" (+{len(quiet) - NO_ACCESS_SHOWN} more)" if len(quiet) > NO_ACCESS_SHOWN else ""))
-
-
 def _access_lines(st: dict, mp: Mapping, names: dict[str, str], accounts: dict[str, str]) -> list[str]:
     held = AC.associations(st, mp, names, accounts)
     hosts = list(dict.fromkeys(names.values()))
@@ -191,7 +186,7 @@ def _access_lines(st: dict, mp: Mapping, names: dict[str, str], accounts: dict[s
     out = [("-- accounts per host (what the answers to its logins showed of each: admin, runs, opened; what a hop records it could "
             "do: runs commands, writes files, reads files) --"),
            *[_host_access_line(h, held[h]) for h in hosts if held.get(h)],
-           *([_no_access_line(quiet)] if quiet else [])]
+           *([f"  no account recorded: {some(quiet)}"] if quiet else [])]
     return out if len(out) > 1 else out + ["  none"]
 
 
@@ -377,45 +372,50 @@ def _found_on(c: dict, planner: bool, names: dict[str, str]) -> str | None:
     return _origin(c.get("found_on"), names) if planner else c.get("found_on")
 
 
-def _unused_cred_lines(st: dict, planner: bool, names: dict[str, str]) -> list[str]:
-    return ["-- unused credentials (no confirmed valid_on) --",
+def _unused_cred_lines(st: dict, rights: Mapping[str, Sequence[AC.Right]], planner: bool, names: dict[str, str]) -> list[str]:
+    return ["-- unused credentials (no right stands by them) --",
             *["  %s (%s, %s) found_on=%s -> suspected %s [%s]" %
               (_cred_ref(c, planner), c.get("type"), c.get("username") or "-", _found_on(c, planner, names),
                ",".join(c.get("suspected_on") or []) or "nothing", LS.status(st, c))
-              for c in st["cred_approvals"] if not c.get("valid_on")]]
+              for c in st["cred_approvals"] if c["cred"] not in rights]]
 
 
-def _reuse_lines(st: dict, mp: Mapping, planner: bool) -> list[str]:
-    inscope = [r["scope_item"] for r in st["coverage"]]
-    untried = [(c, AC.not_tried(st, mp, c, inscope)) for c in st["cred_approvals"] if c.get("valid_on")]
-    lines = ["  %s (%s) valid_on=%s -> untried: %s" %
-             (_cred_ref(c, planner), c.get("username") or "-", ",".join(c.get("valid_on")), ", ".join(cand))
-             for c, cand in untried if cand]
-    return ["-- untried credential reuse (proven cred x in-scope host not yet linked) --", *(lines or ["  none"])]
+def _untried(st: dict, mp: Mapping, ways: Sequence[AC.Way], creds: Collection[str]) -> dict[str, list[str]]:
+    """The rows on whose host each of `creds` was neither tried nor suspected, by any name of the host."""
+    at: dict[str, set[str]] = {c["cred"]: {*map(AC.host_key, c.get("suspected_on") or ())} - {""}
+                               for c in st["cred_approvals"] if c["cred"] in creds}
+    for w in ways:
+        if w["cred"] in at and w["host"]:
+            at[w["cred"]].add(w["host"])
+    names, rows = AC.names_on(st, mp, {h for hosts in at.values() for h in hosts}), {r["scope_item"]: AC.own_names(r["scope_item"]) for r in st["coverage"]}
+    known = {cred: {n for h in hosts for n in names[h]} for cred, hosts in at.items()}
+    return {cred: [si for si, own in rows.items() if own.isdisjoint(on)] for cred, on in known.items()}
 
 
-_ACCESS_SERVICES = frozenset({"smb", "ldap", "ldaps", "ssh", "mssql", "ftp", "winrm", "rdp", "wmi", "vnc",
-                              "http", "https", "mysql", "postgresql", "psql"})
+def _reuse_lines(st: dict, mp: Mapping, ways: Sequence[AC.Way], rights: Mapping[str, Sequence[AC.Right]], planner: bool) -> list[str]:
+    untried = _untried(st, mp, ways, rights.keys())
+    lines = ["  %s (%s) works on %s -> untried: %s" %
+             (_cred_ref(c, planner), c.get("username") or "-", some([*dict.fromkeys(r.host for r in rights[c["cred"]])]), some(left))
+             for c in st["cred_approvals"] if (left := untried.get(c["cred"]))]
+    return ["-- untried credential reuse (a credential a right stands by x in-scope host it was not tried on) --", *(lines or ["  none"])]
 
 
-def _try_line(row: Mapping) -> str:
-    """One recorded try. A service outside `_ACCESS_SERVICES` is not repeated."""
-    ref, user = shown_cred({"cred": row["cred"], "username": AC.account_text(row)})
-    service = row["service"]
-    if service not in _ACCESS_SERVICES:
-        service = "service not recorded"
-    return (f"  {ref}{user} on {row['host'] or 'destination not recorded'}"
-            f" {service}: {row['answer']}"
-            f" ({row['count']}, last {row['last_ts'] or 'time not recorded'})")
+def _try_line(w: AC.Way) -> str:
+    """The newest answer of one way, and the right that stands by it where that is not what the answer says."""
+    ref, user = shown_cred({"cred": w["cred"], "username": AC.account_text(w)})
+    at = AC.place_text(w["host"], w["place"], w["service"]) if w["place"] == AC.SERVICE else (
+        f"{w['host'] or 'destination not recorded'} {AC.service_label(w['service'])}")
+    stands = [text for r in AC.rights([w]) if (text := AC.strength_text(r)) != w["answer"]]
+    return (f"  {ref if w['cred'] else 'no recorded credential'}{user} on {at}: {w['answer']}"
+            f" ({w['count']}, last {w['last_ts'] or 'time not recorded'})" + "".join(f"; holds {text}" for text in stands))
 
 
-def _try_lines(st: dict, mp: Mapping) -> list[str]:
-    rows = AC.tried(st, mp)
-    if not rows:
+def _try_lines(ways: Sequence[AC.Way]) -> list[str]:
+    if not ways:
         return []
-    more = len(rows) - PLANNER_ROWS
-    return ["-- recorded login tries (newest answer per pair) --",
-            *[_try_line(row) for row in rows[:PLANNER_ROWS]],
+    more = len(ways) - PLANNER_ROWS
+    return ["-- recorded login tries (newest answer per pair, then the right it holds where that is another) --",
+            *[_try_line(w) for w in ways[:PLANNER_ROWS]],
             *([f"  (+{more} more pairs)"] if more > 0 else [])]
 
 
@@ -465,14 +465,16 @@ def chain(st: dict, mp: Mapping, *, planner: bool = False, inventory: Digest | N
     of the kind of work, and only the planner's lens reads `inventory`."""
     names = shown_hosts(st, mp) if planner else {}
     accounts = _accounts(st) if planner else {}
+    ways = AC.tried(st, mp)
+    rights = AC.by_cred(ways)
     return on_lines([
         *([*_access_lines(st, mp, names, accounts), *_reach_lines(st, mp),
            *_environment_lines(st, mp), *_directory_lines(st, names), *_inventory_lines(st, inventory),
            *_reading_lines(inventory)]
           if planner else []),
-        *_unused_cred_lines(st, planner, names),
-        *_reuse_lines(st, mp, planner),
-        *_try_lines(st, mp),
+        *_unused_cred_lines(st, rights, planner, names),
+        *_reuse_lines(st, mp, ways, rights, planner),
+        *_try_lines(ways),
         *_lockout_section(st, mp, now),
         *_unowned_host_lines(st, mp),
         *_barren_lines(st, planner, names),
@@ -481,7 +483,7 @@ def chain(st: dict, mp: Mapping, *, planner: bool = False, inventory: Digest | N
         *_hop_section(st, planner, names, accounts),
         *(_finding_lines(st, names) if planner else []),
         "-- ranked next --",
-        *fmt_next(st, mp, places, SG.closed_words if planner else SG.words, now=now).split("\n"),
+        *fmt_next(st, mp, AC.rights(ways), places, SG.closed_words if planner else SG.words, now=now).split("\n"),
     ])
 
 

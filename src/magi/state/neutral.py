@@ -4,8 +4,8 @@ Workers write in free text how something was done. The functions here take from 
 already knows, the user of a `user@host` word unless it looks like a secret, a port, a CVE id, or a member of a fixed
 set. None returns the text.
 
-The `planner-chain` lens shows two texts of workers all the same, each under a heading or label of its own: what the
-scouts read of a list or a range, and the preconditions of accepted findings. The planner's session has other sources
+The `planner-chain` lens shows three texts of workers all the same, each under a heading or label of its own: what the
+scouts read of a list or a range, the preconditions of accepted findings, and the service a login went over. The planner's session has other sources
 that carry workers' text, its digest among them, so leaving it out of a lens does not keep it from the planner."""
 from __future__ import annotations
 

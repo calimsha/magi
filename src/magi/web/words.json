@@ -403,6 +403,10 @@
     "runs": "Ran commands before",
     "admin": "Was administrator"
   },
+  "right-mark": {
+    "claimed": "A session says",
+    "doubt": "In doubt"
+  },
   "cleanup-status": {
     "open": "Owed",
     "unresolved": "Still owed",

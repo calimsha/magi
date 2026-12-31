@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
+from .. import access as AC
 from .. import capability as CP
 from .. import families as FAM
 from .. import inventory as IV
@@ -61,7 +62,7 @@ def _spawn_brief_lens(st: dict, mp: Mapping, scope_item: str | None, logged: Log
 
 _LENS_VIEWS: dict[str, Callable[[dict, Mapping, str | None, Logged], str]] = {
     "brief": lambda st, mp, si, logged: status.brief(st, inventory=logged.inventory, mp=mp),
-    "next": lambda st, mp, si, logged: status.fmt_next(st, mp, logged.places, now=logged.now),
+    "next": lambda st, mp, si, logged: status.fmt_next(st, mp, AC.held(st, mp), logged.places, now=logged.now),
     "chain": lambda st, mp, si, logged: planner.chain(st, mp, inventory=None, places=logged.places, now=logged.now),
     "planner-chain": lambda st, mp, si, logged: planner.chain(st, mp, planner=True, inventory=logged.inventory,
                                                               places=logged.places, now=logged.now),

@@ -612,6 +612,18 @@ def rights_of_every_row(env):
     return _rights(env, lambda AC, st, mp: AC.held(st, mp) and AC.tried(st, mp))
 
 
+def ranking_after_logins(env):
+    """The rows in the order allocation takes them, with the rights on every host asked anew: a pass after a login."""
+    from magi.state.allocation import rank
+    return _rights(env, lambda AC, st, mp: rank(st, AC.by_name(st, mp, AC.held(st, mp))))
+
+
+def planner_lens_after_logins(env):
+    """The planner's page once every host was sprayed."""
+    from magi.state.views import planner as PV
+    return _rights(env, lambda _AC, st, mp: PV.chain(st, mp, planner=True, inventory=None))
+
+
 def lens(name: str):
     def path(env):
         return Path_(lambda _i: viewed(env.store, name))
@@ -655,7 +667,7 @@ def spawn_brief(env):
 def creds_of_a_row(env):
     from magi.state import leases
 
-    return Path_(lambda _i: leases.creds_on(env.store.state, _row_si(env), "valid_on"))
+    return Path_(lambda _i: leases.creds_on(env.store.state, _row_si(env)))
 
 
 def _admitted(env, si, session_id):

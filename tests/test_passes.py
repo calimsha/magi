@@ -34,6 +34,8 @@ from magi.coordinator import stages as ST
 from magi.coordinator import targets as T
 from magi.engagement import threads as TH
 from magi.state import EventStore
+from magi.state import access as ACC
+from magi.state import allocation as AL
 from magi.state import changes as CH
 from magi.state import facets as FC
 from magi.state import gates as GT
@@ -191,6 +193,37 @@ def test_a_hold_one_step_of_a_pass_writes_is_read_by_the_allocation_of_that_pass
         await c.effects.join()
         return started
     assert asyncio.run(one()) == {OTHER}
+    c.close()
+
+
+def test_a_right_on_a_host_puts_its_row_first_at_the_next_pass_and_a_pass_that_moved_no_right_asks_for_none(tmp_path, monkeypatch):
+    c = coordinator(lab(tmp_path, hosts=(SI, OTHER)), idle_runtime())
+    asked, real, key = list[int](), ACC.held, "loot/id_rsa"
+    monkeypatch.setattr(ACC, "held", lambda *a: asked.append(1) or real(*a))
+    SD.seed(c)
+    c.store.apply({"kind": "cred.set", "cred": key, "type": "ssh-key", "username": "deploy", "found_on": SI})
+
+    def order(*events: dict[str, Any], actor: str | None = None) -> tuple[list[str], int]:
+        for ev in events:
+            c.store.apply(ev, actor=actor)
+        asked.clear()
+        c.steps.begin()
+        ranked = [x["scope_item"] for x in c.ranking.of(ST.leased_state(c)[0])[0]]
+        assert [x["scope_item"] for x in AL.rank(c.store.state, c.store.read(lambda st, mp: ACC.by_name(st, mp, real(st, mp))), places=c.ranking.places)[0]] == ranked
+        return ranked, len(asked)
+    assert order() == ([SI, OTHER], 1)
+    login = {"kind": "login.seen", "realm": OTHER, "service": "ssh", "cred": key, "answers": {"runs": {OTHER: ["deploy"]}}}
+    assert order(login) == ([OTHER, SI], 1)
+    goal, journal = {"kind": "goal.set", "goal_kind": "result", "text": "read the flag"}, LINE
+    assert order(journal) == order(goal, actor="operator") == ([OTHER, SI], 0)         # the second ranks anew, by the same rights
+    assert order({"kind": "account.set", "cred": key, "status": "denied"}, actor="operator") == ([SI, OTHER], 1)
+    assert order({"kind": "account.set", "cred": key, "status": "approved"}, actor="operator") == ([OTHER, SI], 1)
+    denied = {"kind": "account.set", "cred": key, "status": "denied"}
+    assert order(denied, actor="operator") == ([SI, OTHER], 1)
+    assert order({**login, "cred": "", "answers": {"admin": {"web01.test": ["root"]}}}) == ([SI, OTHER], 1)     # no row goes by the name
+    c.store.apply({"kind": "map.upsert_host", "host": OTHER, "hostnames": ["web01.test"]})
+    ST.leased_state(c)                                          # an observation alone keeps the ranking, and the name is owed to it
+    assert order({**goal, "text": "read the other flag"}, actor="operator") == ([OTHER, SI], 1)
     c.close()
 
 

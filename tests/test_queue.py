@@ -35,7 +35,7 @@ def _queue(s, *rows, spawns=8, actor="planner") -> str:
 
 
 def _order(s) -> list[str]:
-    return [c["scope_item"] for c in rank(s.state)[0]]
+    return [c["scope_item"] for c in rank(s.state, {})[0]]
 
 
 def _repo(tmp_path):
@@ -62,7 +62,7 @@ def test_the_queue_orders_the_untouched_surfaces_and_the_resumes_each_inside_its
     _worked(s, *worked)
     assert _order(s)[:4] == [r["unrestricted-file-upload"], r["file-acl"], r["path-handling"], r["module-app"]]
     _queue(s, r["path-handling"], r["config-disclosure"], r["dynamic-resource-action-dispatch"])
-    cands = rank(s.state)[0]
+    cands = rank(s.state, {})[0]
     assert [c["scope_item"] for c in cands] == [
         r["path-handling"], r["config-disclosure"], r["unrestricted-file-upload"], r["file-acl"], r["module-app"],
         r["ssrf-redirect"], r["dynamic-resource-action-dispatch"], *worked[:4]]

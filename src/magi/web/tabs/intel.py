@@ -28,6 +28,7 @@ from magi.state import closures as CL
 from magi.state import leases as LS
 from magi.state import rows as RW
 from magi.state.fold.gates import owed_cleanup
+from magi.state.fold.leases import DERIVED
 from magi.state.models import SEVERITIES
 from magi.state.queries import NOTES
 from magi.state.secret_gate import shown_cred
@@ -49,6 +50,7 @@ HOSTS_PAGE = 25            # the hosts of one page of the Chain view while no li
 NOTES_PAGE = 25            # the note lines of one page of the Notes view (with the rest of its oldest event's)
 RESULTS_PAGE = AK.PAGE_SIZE   # the entries of one page of an artifact query, as many as the worker tool returns at once
 NO_SERVICE = "-"           # what `?service=` calls the pairs whose record names none
+RIGHTS_SHOWN = 12          # the rights by one credential its line carries; the rest are counted
 _TRUE = frozenset({"1", "true", "yes", "on"})
 
 
@@ -93,16 +95,16 @@ def _artifact_files(v: TabView) -> str:
     return stamp(AF.directory(v.d), *([AF.path_of(v.d, a["hash"], a["kind"])] if a else []))
 
 
+STANDING = frozenset({AC.ACCESS, "directory", "hosts", "cred_approvals", "accounts", "findings", DERIVED})    # what a login's record is read with
 # what every sub-tab counts, the notes apart
-COUNTS = frozenset({"hosts", "components", "artifacts", "cred_approvals", "cleanup", "listeners", "guardrail_blocks",
-                    AC.ACCESS, "directory"})
-ACCESS = frozenset({AC.ACCESS, "directory", "hosts", "coverage", "scope"})
-CHAIN = frozenset({"attack_chain", "findings", "cred_approvals", "hosts", "coverage"})
+COUNTS = STANDING | {"components", "artifacts", "cleanup", "listeners", "guardrail_blocks"}
+ACCESS = STANDING | {"coverage", "scope"}
+CHAIN = STANDING | {"attack_chain", "coverage"}
 _FILES = {"settings": lambda v: v.settings}
 SUBS = {"notes": Reads(COUNTS, frozenset({NOTES}))} | {sub: Reads(COUNTS | parts, inputs=inputs) for sub, parts, inputs in (
     ("components", frozenset[str](), {}),
     ("artifacts", frozenset({"engagement", "scope_rules", *CL.KINDS}), {**_FILES, "artifacts": _artifact_files}),
-    ("chain", CHAIN, {}), ("creds", frozenset({"accounts", "gates"}), {}), ("access", ACCESS, {}),
+    ("chain", CHAIN, {}), ("creds", frozenset({"gates"}), {}), ("access", ACCESS, {}),
     ("ops", frozenset({"handlers"}), {}))}
 
 
@@ -112,9 +114,10 @@ def reads(v: TabView) -> Reads:
 
 def _creds(v: TabView) -> list[dict[str, Any]]:
     """Each recorded credential as `cred_names` names it. `status` is denied also by its `account` gate; `retired`: a
-    session that went with its account's change of hands; `account`: a test account in use."""
+    session that went with its account's change of hands; `account`: a test account in use; `holds`: the rights that
+    stand by it, RIGHTS_SHOWN of them, and how many there are."""
     st, ix, _at = v.st.leased()
-    statuses, names = LS.statuses(st), AC.cred_names(st)
+    statuses, names, rights = LS.statuses(st), AC.cred_names(st), AC.by_cred(AC.tried(st, v.st.map))
 
     def account(c: Mapping[str, Any]) -> dict[str, Any] | None:
         if not LS.account(st, c):
@@ -124,9 +127,10 @@ def _creds(v: TabView) -> list[dict[str, Any]]:
                 "own": LS.owner(st, c, ix=ix) is not None, "draining": LS.draining(st, c, ix=ix)}
 
     def line(c: Mapping[str, Any]) -> dict[str, Any]:
-        name = names[c["cred"]]
+        name, held = names[c["cred"]], rights.get(c["cred"], [])
         return {"id": name.id, "cred": name.ref, "username": name.user,
-                **{k: c.get(k) for k in ("type", "found_on", "valid_on", "suspected_on", "used_by", "last_used")},
+                **{k: c.get(k) for k in ("type", "found_on", "suspected_on", "used_by", "last_used")},
+                "holds": {"total": len(held), "rights": [_right(r) for r in held[:RIGHTS_SHOWN]]},
                 "status": "denied" if LS.account_denied(st, c) else statuses[c["cred"]],
                 "retired": bool(c.get("session_of")) and bool(LS.acct(st, c).get("retired")), "account": account(c)}
 
@@ -135,22 +139,31 @@ def _creds(v: TabView) -> list[dict[str, Any]]:
 
 # ---------------------------------------------------------------- the accounts and where they got in
 
+def _right(r: AC.Right) -> dict[str, Any]:
+    """Right `r` as a page words it. `service`: the one it stands on, "" for the host; `shown`: what a tool showed of it,
+    where a session `claimed` more; `refused`: the login that put it in doubt."""
+    return {"host": r.host, "service": AC.service_label(r.service) if r.place == AC.SERVICE else "", "right": AC.RIGHTS[r.strength],
+            "claimed": r.claimed, "shown": AC.RIGHTS[r.shown],
+            "refused": r.refusal and {"service": AC.service_label(r.refusal[0]), "last": r.refusal[1]}}
+
+
 def _over(p: VA.Pair) -> str:
-    return VA.service(p) or NO_SERVICE
+    return AC.service_label(p["service"]) if p["service"] else NO_SERVICE
 
 
 def _account(a: VA.Account, pairs: list[VA.Pair], rows: Mapping[str, str], service: str) -> dict[str, Any]:
     """Account `a` as a line over `pairs` of it. `answers` and `was` count hosts: by newest answer, and by a right given
-    before that this answer does not give. `last` is "" when only a tool's database shows a login."""
-    tried = {p["at"] for p in a.pairs if service in ("", _over(p))}
-    answers, was = dict[str, set[str]](), dict[str, set[str]]()
+    before that no longer stands. `claimed` and `doubt` count the rights so marked. `last` is "" when only a tool's
+    database shows a login."""
+    answers, was, rights = dict[str, set[str]](), dict[str, set[str]](), AC.rights(pairs)
     for p in pairs:
-        answers.setdefault(p["answer"], set()).add(p["at"])
+        answers.setdefault(p["answer"], set()).add(p["host"])
         if right := VA.was(p):
-            was.setdefault(right, set()).add(p["at"])
+            was.setdefault(right, set()).add(p["host"])
     return {"id": a.id, "name": a.label, "services": sorted({_over(p) for p in pairs} - {NO_SERVICE}),
             "answers": {k: len(answers[k]) for k in VA.ANSWERS if k in answers}, "was": {k: len(at) for k, at in was.items()},
-            "untried": sum(h not in tried for h in rows), "last": max((p["last_ts"] for p in pairs), default="")}
+            "claimed": sum(r.claimed for r in rights), "doubt": sum(r.doubt for r in rights),
+            "untried": len(a.untried(rows, [p for p in a.pairs if service in ("", _over(p))])), "last": max((p["last_ts"] for p in pairs), default="")}
 
 
 def _access(v: TabView) -> dict[str, Any]:
@@ -166,7 +179,7 @@ def _access(v: TabView) -> dict[str, Any]:
             return []
         named = find in a.label.lower()
         return [p for p in a.pairs if service in ("", _over(p)) and answer in ("", p["answer"], AC.RIGHTS[p["best"]])
-                and (named or p["at"] in on or find in p["at"])]
+                and (named or p["host"] in on or find in p["host"])]
     hits = {a: got for a in every if (got := kept(a))}
     groups: dict[str, list[VA.Account]] = {k: [] for k in VA.ANSWERS}
     realms: dict[str, dict[str, Any]] = {}
@@ -179,24 +192,24 @@ def _access(v: TabView) -> dict[str, Any]:
     held = [p for a in every for p in a.pairs]
     answers = {p["answer"] for p in held} | {AC.RIGHTS[p["best"]] for p in held}
     return {**grouped(v.q, groups, hits.__contains__, lambda a: _account(a, hits[a], rows, service)),
-            "hosts": sum(1 for h in {p["at"] for p in held} if h and RW.container(h) is None),
+            "hosts": sum(1 for h in {p["host"] for p in held} if h and RW.container(h) is None),
             "realms": sorted(realms.values(), key=lambda r: r["realm"]), "services": sorted({_over(p) for p in held}),
             "answers": [k for k in VA.ANSWERS if k in answers]}
 
 
 def frag_account(v: TabView, out: dict[str, Any]) -> None:
-    """The account `?id=` host by host, by answer, the hosts it was not tried on last; None for one the ledger does not
-    hold."""
+    """The account `?id=`: what it holds, then host by host, by answer, the hosts it was not tried on last; None for one the
+    ledger does not hold."""
     asked, service, rows, names = v.q.get("id", ""), v.q.get("service", ""), VA.hosts(v.state), RW.hostnames(v.st.map)
     a = next((a for a in VA.accounts(v.state, v.st.map) if a.id == asked), None)
     if a is None:
         out["account"] = None
         return
     pairs = [p for p in a.pairs if service in ("", _over(p))]
-    tried, groups = {p["at"] for p in pairs}, dict[str, list[dict[str, Any]]]()
+    groups = {"held": [{"id": f"held {(on := _right(r))['host']} {on['service']}", "row": rows.get(r.host), **on} for r in AC.rights(pairs)]}
     for k in VA.ANSWERS:
         groups[k] = [_try(p, rows) for p in pairs if p["answer"] == k]
-    groups["untried"] = [{"id": h, "host": h, "row": si} for h, si in rows.items() if h not in tried]
+    groups["untried"] = [{"id": h, "host": h, "row": si} for h, si in a.untried(rows, pairs).items()]
     out["account"] = {**_account(a, pairs, rows, service), "creds": list(dict.fromkeys(_cred(p) for p in a.pairs if p["cred"])),
                       **grouped(v.q, groups, lambda _p: True, lambda p: {**p, "names": names.get(p["host"], [])})}
 
@@ -207,8 +220,8 @@ def _cred(p: VA.Pair) -> str:
 
 def _try(p: VA.Pair, rows: Mapping[str, str]) -> dict[str, Any]:
     """Pair `p` as a line: `count` 0 and no `last` for one a tool's database alone shows."""
-    cred, over = _cred(p) if p["cred"] else "", VA.service(p)
-    return {"id": f"{p['at']} {over} {cred}", "host": p["at"], "row": rows.get(p["at"]), "service": over, "cred": cred,
+    cred, over = _cred(p) if p["cred"] else "", AC.service_label(p["service"]) if p["service"] else ""
+    return {"id": f"{p['host']} {over} {p['place']} {cred}", "host": p["host"], "row": rows.get(p["host"]), "service": over, "cred": cred,
             "was": VA.was(p), "count": p["count"], "last": p["last_ts"]}
 
 

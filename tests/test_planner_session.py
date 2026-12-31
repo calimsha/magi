@@ -81,6 +81,32 @@ def test_a_turn_that_reads_a_new_access_lists_the_dead_ends_that_wait_for_a_cond
     assert on_a_line(after, SI, "nightly export", "DE-1", "(1) a role that lists the buckets")
 
 
+def test_the_first_login_that_gives_a_credential_a_right_wakes_the_planner_and_no_other_login_does(seeded):
+    """Whoever says it, for a key of an application as for an account; what opened nothing or named no credential does not."""
+    d, st = seeded
+    rt, key = ScriptedRt(), "ref:deploy"
+    spawn(st, SI, worker_id="worker:w1")
+    st.apply({"kind": "cred.set", "cred": key, "type": "api-key", "found_on": SI})
+    st.apply({"kind": "cred.set", "cred": "ref:ops", "type": "password", "username": "ops", "found_on": SI})
+    _turn(rt, d, st)
+
+    def login(answer: str, *names: str, **fields: Any) -> TU.Wake | None:
+        ev = {"kind": "login.seen", "service": "443/tcp", "place": "service", "answers": {answer: {OTHER: [*names]}}, **fields}
+        as_worker(st, ev, "worker:w1") if fields.get("basis") == "word" else st.apply(ev)
+        return TU.pending(st)
+    assert login("refused", "ops", cred="ref:ops") is login("admin", "ops") is login("opened", cred="ref:unknown") is None
+    st.apply({"kind": "order.add", "text": "go on"}, actor="operator")             # what the plan rests on moved, or it stays quiet
+    st.apply({"kind": "goal.set", "goal_kind": "result", "text": "read the invoices"}, actor="operator")
+    assert login("opened", cred=key, basis="word") == TU.Wake("access")
+    at = st.state["last_seq"]
+    _turn(rt, d, st)
+    assert (at, "access") in _digest(rt.texts[-1])
+    assert on_a_line(rt.texts[-1], f"#{at} access", key, f"opened on {OTHER}", "443/tcp alone", "a session says")
+    st.apply({"kind": "goal.set", "goal_kind": "result", "text": "read the payroll"}, actor="operator")
+    assert login("admin", cred=key, basis="word") is None and login("opened", "ops", cred="ref:ops") == TU.Wake("access")
+    assert st.verify()
+
+
 def test_a_row_that_waits_for_an_api_token_reopens_once_when_another_row_recovers_one(tmp_path):
     """The build server's session records the token, which works nowhere it knows of. The planner's turn that reads it
     lists what waits and meets the condition by the token's reference, not by one the operator denied, and the

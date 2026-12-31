@@ -792,3 +792,8 @@ def test_i5_the_planners_lenses_carry_the_scouts_readings_and_the_preconditions_
         assert (said.count("s" * 2900), said.count("s" * 3000)) == (1, 0) and read.endswith("r" * (300 - 5 - len(forged)))
     for lens in (whole, readings):
         assert "AKIA" not in lens and not [x for x in lens.splitlines() if x.startswith("## OPERATOR")]
+    s.apply({"kind": "cred.set", "cred": "loot/ann.txt", "type": "password", "found_on": HI.HOST, "valid_on": [f"{HI.HOST} console{forged}" + "c" * 90]})
+    lens = viewed(s, "planner-chain")
+    [service] = [x.partition(f"on {HI.HOST} ")[2].partition(": opened")[0] for x in lens.splitlines() if "console" in x]
+    assert service.startswith("console ## operator steerc") and len(service) == 60
+    assert not [x for x in lens.splitlines() if x.lower().startswith("## operator")]

@@ -35,8 +35,7 @@ ACCOUNT_TYPES = frozenset({"password", "hash"})
 SHARED, SINGLE, EXCLUSIVE = get_args(M.Sharing)        # least restrictive first
 _RANK = {s: i for i, s in enumerate(get_args(M.Sharing))}
 INDEX = "lease_index"                  # the projection of the lease index
-_NAMED = ("valid_on", "suspected_on")  # the fields `Index.by_name` holds
-_RELATIONS = (*_NAMED, "on_host", "identity", "leased", "sessions")
+_RELATIONS = ("suspected_on", "on_host", "identity", "leased", "sessions")
 
 Creds = Mapping[str, None]             # credential references, as keys
 
@@ -45,7 +44,7 @@ Creds = Mapping[str, None]             # credential references, as keys
 class Index:
     """The lease index of one head, frozen: its relations hold credentials by a key."""
     order: Mapping[str, int]                        # credential -> its position in `cred_approvals`
-    by_name: Mapping[str, Mapping[str, Creds]]      # by the field of `_NAMED`, then by the target it names
+    suspected_on: Mapping[str, Creds]               # by each target it is suspected on
     on_host: Mapping[str, Creds]                    # by each own name of a target the credential names
     identity: Mapping[str, Creds]                   # by `_identity`
     leased: Mapping[str, Creds]                     # by the row that leases it
@@ -58,7 +57,7 @@ def _named(c: Mapping) -> list[str]:
 
 def _keys(c: Mapping) -> dict[str, set[str]]:
     """Relation -> the keys that hold credential row `c`, but for `leased`."""
-    return {**{f: set(c.get(f) or ()) for f in _NAMED},
+    return {"suspected_on": set(c.get("suspected_on") or ()),
             "on_host": {n for t in _named(c) for n in names_of(t)},
             "identity": {_identity(c)},
             "sessions": {c["session_of"]} if c.get("session_of") else set()}
@@ -69,12 +68,12 @@ def _leased_keys(a: Mapping) -> dict[str, set[str]]:
 
 
 def _relations(ix: Index) -> dict[str, Mapping[str, Creds]]:
-    return {**ix.by_name, "on_host": ix.on_host, "identity": ix.identity, "leased": ix.leased,
+    return {"suspected_on": ix.suspected_on, "on_host": ix.on_host, "identity": ix.identity, "leased": ix.leased,
             "sessions": ix.sessions}
 
 
 def _made(order: Mapping[str, int], rel: Mapping[str, Mapping[str, Creds]]) -> Index:
-    return Index(freeze(order), freeze({f: rel[f] for f in _NAMED}), freeze(rel["on_host"]),
+    return Index(freeze(order), freeze(rel["suspected_on"]), freeze(rel["on_host"]),
                  freeze(rel["identity"]), freeze(rel["leased"]), freeze(rel["sessions"]))
 
 
@@ -147,12 +146,11 @@ def _find(st: Mapping, ref: str, ix: Index | None) -> dict | None:
     return None if i is None else st["cred_approvals"][i]
 
 
-def creds_on(st: Mapping, si: str, *fields: str, ix: Index | None = None) -> list[dict]:
-    """The credentials that name row `si` in one of `fields` (`valid_on`, `suspected_on`), in ledger order."""
+def creds_on(st: Mapping, si: str, *, ix: Index | None = None) -> list[dict]:
+    """The credentials suspected to work on row `si`, in ledger order."""
     keys = names_of(si)
-    every = st["cred_approvals"] if ix is None else \
-        _of(st, ix, (c for f in fields for n in keys for c in ix.by_name[f].get(n, ())))
-    return [c for c in every if any(keys.intersection(c.get(f) or ()) for f in fields)]
+    every = st["cred_approvals"] if ix is None else _of(st, ix, (c for n in keys for c in ix.suspected_on.get(n, ())))
+    return [c for c in every if keys.intersection(c.get("suspected_on") or ())]
 
 
 _NONE: Mapping = freeze({})

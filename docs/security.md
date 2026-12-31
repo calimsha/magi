@@ -1214,7 +1214,7 @@ The confined program runs in the pod with the workers' rights, never with Docker
 
 ### I5. What a target returns is data
 
-**No text of a target, a tool or a review takes the form of a steer or of a decision. A parser keeps the identifiers and the facts its format names and no other text. Of what workers wrote, the planner's neutral lenses carry two texts, each on one line: what the scouts read of a list or a range, at most 300 characters a host and 3,000 a scout, and an accepted finding's preconditions, at most eight of 120 characters, without one that looks like a secret. An archive built to exhaust the harness is refused before it is inflated and a file over its format's cap before it is parsed, and markup is sanitised before the operator's browser renders it.**
+**No text of a target, a tool or a review takes the form of a steer or of a decision. A parser keeps the identifiers and the facts its format names and no other text. Of what workers wrote, the planner's neutral lenses carry three texts, each on one line: what the scouts read of a list or a range, at most 300 characters a host and 3,000 a scout, an accepted finding's preconditions, at most eight of 120 characters, without one that looks like a secret, and the service a session says a login went over, in lower case and at most 60 characters. An archive built to exhaust the harness is refused before it is inflated and a file over its format's cap before it is parsed, and markup is sanitised before the operator's browser renders it.**
 
 **Markers.** The harness speaks to a session in blocks with a marker at each end. Where a tool's result, a steer or a review contains such a marker, it is changed to round brackets, so only the harness opens or closes a block. The file in the pod keeps its bytes. A fact or a decision stands on one line wherever it is shown, so no line break in it starts a line of its own.
 
@@ -1233,7 +1233,7 @@ Limits:
 *In the code:* `mcp/results.py::unmarked`, `mcp/results.py::planner_block`, `mcp/results.py::feedback_block`,
 `coordinator/memory.py::render_steers`, `mcp/worker.py::_wrap`, `ingest/web.py::value_text`,
 `ingest/directory.py::text`, `ingest/bloodhound.py::_zip_members`, `engagement/artifacts.py::copy_in`,
-`engagement/endpoints.py::tables`, `state/text.py::on_lines`, `state/gate_ask.py::told`, `state/gates.py::WORDS`, `state/neutral.py::end_parts`,
+`engagement/endpoints.py::tables`, `state/text.py::on_lines`, `state/gate_ask.py::told`, `state/gates.py::WORDS`, `state/neutral.py::end_parts`, `state/access.py::service_label`,
 `state/rank.py::ranking`, `state/scanned.py::hosts`, `mcp/recording.py::of_run`, `ingest/nuclei.py::placed`,
 `mcp/autoingest.py::prepared`, `exec/pipelines.py::run_input`,
 `state/triggers.py::controlled`, `engagement/render/inventory.py::document`, `web/tabs/targets.py::_told`,
