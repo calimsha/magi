@@ -381,7 +381,7 @@ async function create() {
               <span>
                 A desktop in the pod
                 <span class="block text-xs text-muted-foreground">
-                  noVNC, for RDP, kiosk and thick-client work. Behind a gateway it has no link.
+                  noVNC, for RDP, kiosk and thick-client work.
                 </span>
               </span>
             </label>

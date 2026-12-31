@@ -36,6 +36,7 @@ LOG_BYTES, LOGS_KEPT = 50_000_000, 4
 CONTACTS_BYTES, CONTACTS_KEPT = 200_000_000, 1
 WEB_PORT, TLS_PORT, LOG_PORT, RECORDER_PORT = 3129, 3130, 3128, 1344
 PUBLIC, CLIENT = "dnsmasq-public", "dnsmasq-client"          # who asks the public servers, who those the VPN brought
+DESKTOP = 6080                                              # where the pod's noVNC listens, by the Exegol wrapper's choice
 RESOLVERS = {PUBLIC: ("127.0.0.1", 53), CLIENT: ("127.0.0.3", 53)}
 FIRST, SECOND, ALONE, IDLE = 2, 1, 3, 30     # seconds a server is waited for, and the next question of a connection
 QUESTIONS, FILES = 4000, 16_384              # questions at work at once, open files: a question holds two at most
@@ -378,11 +379,13 @@ class Table:
 @dataclasses.dataclass(frozen=True)
 class Net:
     """Where the gateway stands: the pod, its own inner address, the inner and the outer interface. Every other
-    interface is a tunnel."""
+    interface is a tunnel. `desktop`: the host's address on the outer network and the port at which it asks for the pod's
+    desktop, None for a pod without one."""
     pod: str
     inner: str
     inner_dev: str
     outer_dev: str
+    desktop: tuple[str, int] | None = None
 
 
 def _set(name, form, elements):
@@ -448,6 +451,12 @@ def ruleset(rules, net, read=(), opened=()):
     if rules.vpn is not None:       # `fib` finds the way as the kernel will, by its rules and tables; no output chain has it
         outward = [f'{inner} ip daddr {{ {PRIVATE} }} fib daddr oifname "{net.outer_dev}" jump astray']
         dialled = [f'meta skuid proxy ip daddr {{ {PRIVATE} }} oifname "{net.outer_dev}" jump astray']
+    link, shut = [], []
+    if net.desktop is not None:                 # the one way to the desktop, in both modes, whatever else leads to its port
+        host, port = net.desktop
+        shut = [f'ip daddr {net.pod} tcp dport {DESKTOP} iifname . ip saddr != {{ "{net.outer_dev}" . {host} }} {reject}']
+        if not none:
+            link = [f'iifname "{net.outer_dev}" ip saddr {host} tcp dport {port} dnat ip to {net.pod}:{DESKTOP}']
     chains = {
         **_noted("out", "daddr", verdict, enforce), **_noted("in", "saddr", verdict, enforce), "out": out, "in": inward,
         "refuse_astray": _noted("astray", "daddr", reject, True)["refuse_astray"],
@@ -458,12 +467,12 @@ def ruleset(rules, net, read=(), opened=()):
         "aside": ["type nat hook prerouting priority dstnat; policy accept;",
                   f"meta mark {TO_DNS} meta l4proto {{ tcp, udp }} dnat ip to {net.inner}:53",
                   f"meta mark {TO_WEB} meta l4proto tcp dnat ip to {net.inner}:{WEB_PORT}",
-                  f"meta mark {TO_TLS} meta l4proto tcp dnat ip to {net.inner}:{TLS_PORT}",
+                  f"meta mark {TO_TLS} meta l4proto tcp dnat ip to {net.inner}:{TLS_PORT}", *link,
                   *(f'iifname != "{net.inner_dev}" {proto} dport {port} dnat ip to {net.pod}:{to}'
                     for port, to, proto in rules.ports),
                   f'iifname != {{ "{net.inner_dev}", "{net.outer_dev}", "lo" }} dnat ip to {net.pod}'],
         "through": ["type filter hook forward priority filter; policy drop;", "ct state established,related accept",
-                    f'{inner} ip saddr {net.pod} oifname != "{net.inner_dev}" accept',
+                    f'{inner} ip saddr {net.pod} oifname != "{net.inner_dev}" accept', *shut,
                     f'iifname != "{net.inner_dev}" ip daddr {net.pod} ct status dnat accept',
                     f"{inner} reject with icmpx admin-prohibited"],
         "itself": ["type filter hook input priority filter; policy drop;", 'iifname "lo" accept',
@@ -738,7 +747,8 @@ class Keeper:
         pod, inner = (str(ipaddress.IPv4Address(env[key])) for key in ("GW_POD", "GW_INNER"))
         dev = {a: name for name, held in interfaces().items() for a in held}
         route = next(iter(ip("route", "show", "default")), {})
-        self.net = Net(pod, inner, dev[inner], route.get("dev", "none"))
+        self.net = Net(pod, inner, dev[inner], route.get("dev", "none"),
+                       (route["gateway"], int(env["GW_DESKTOP"])) if "GW_DESKTOP" in env else None)
         # the way to an address by the outer interface, as `ip route` takes it
         self.outward = [word for option, key in (("via", "gateway"), ("dev", "dev")) if key in route
                         for word in (option, route[key])]

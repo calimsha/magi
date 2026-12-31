@@ -175,7 +175,7 @@ def desktop_model(ctx, t: str, s: str) -> dict[str, Any]:
     status = CP.pod_status(ctx.eng_of(t, s), ctx.eng_dir(t, s), ctx.cfg, ctx.docker)
     url = status.get("desktop_url")
     if not url:
-        raise HTTPException(404, f"{pod} publishes no desktop (pod {status.get('status') or 'unknown'})")
+        raise HTTPException(404, f"{pod} publishes no desktop, whose link a pod gets when it is made (pod {status.get('status') or 'unknown'})")
     return {"type": t, "slug": s, "pod": pod, "url": url, "runs": live_runs(ctx, pod)}
 
 

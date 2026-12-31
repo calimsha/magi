@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any, cast
 
 from fixtures.engyaml import acme_engagement
-from fixtures.fake_docker import Bound, ExecResult, FakeDocker, docker_from_env
+from fixtures.fake_docker import Bound, ExecResult, FakeDocker, docker_from_env, options
 from fixtures.frozen import frozen_cfg
 
 from magi.exec.service import HOME_FILES_SH
@@ -67,6 +67,9 @@ class Host:
         if self.workspace is not None:
             mounts["/workspace"] = (str(self.workspace), True)
         self.docker.by_name[name] = pod = NewPod(self.docker, name, self.setup, mounts)
+        pod.attrs["Config"]["Env"] = options(cmd, "-e")
+        if "--desktop" in cmd:
+            pod.attrs["Config"]["Labels"]["org.exegol.feature.desktop"] = "http:127.0.0.1:40123"
         if network == "nat":
             self.docker.network(name, "172.30.0.0/16", labels={"source": "exegol"})
         pod.attrs["HostConfig"]["NetworkMode"] = on = {"docker": "bridge", "nat": name}.get(network, network)

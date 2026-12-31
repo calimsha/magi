@@ -53,7 +53,7 @@ const doors = computed(() => {
   const down = st.value?.pod.status === 'running' ? '' : 'it opens once the pod runs'
   return [
     { label: 'Terminal', path: '/terminal', off: down },
-    { label: 'Desktop', path: '/desktop', off: down || (st.value?.pod.desktop_url ? '' : 'this pod offers none') },
+    { label: 'Desktop', path: '/desktop', off: down || (st.value?.pod.desktop_url ? '' : 'this pod has no link to one, which a pod gets when it is made with pod.desktop set') },
   ]
 })
 const archiveOpen = ref(false)
