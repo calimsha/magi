@@ -28,7 +28,7 @@ gopher://127.0.0.1:11211/_%0d%0astats%0d%0aquit%0d%0a
 gopher://127.0.0.1:25/_%0d%0aEHLO%20canary%0d%0aMAIL%20FROM%3A%3Ctest%40canary%3E%0d%0aRCPT%20TO%3A%3Cvictim%40internal%3E%0d%0aQUIT%0d%0a
 ```
 
-Key mechanics: `%0d%0a` terminates each protocol line (Redis/Memcached/SMTP); a trailing `QUIT`/final command closes the session cleanly. FastCGI needs the binary `FCGI_BEGIN_REQUEST` record: use Gopherus's fastcgi template.
+Key mechanics: `%0d%0a` terminates each protocol line (Redis/Memcached/SMTP); a trailing `QUIT`/final command closes the session cleanly. FastCGI needs the binary `FCGI_BEGIN_REQUEST` record, NUL bytes included. Prove it with the request that runs nothing (`skill_ref('linux-host-methodology', 'linux-discovery')` § PHP-FPM on loopback). Gopherus's fastcgi template sets `PHP_VALUE`, which stays in the pool's worker and changes other visitors' pages: only behind a `state-change` gate that says so.
 
 **Impact discipline**: gopher-to-Redis/Memcached write primitives are server-state changes (`state-change` gate per `rules/core.md` §2) — a read-only probe (STATS, INFO, EHLO/NOOP) confirms the sink without writing anything; gate before the first write payload.
 

@@ -65,6 +65,48 @@ internal admin API) is an execution context, often root's. Match each recovered 
 against these listeners before hunting files: an automation API key that can create a job or a
 workflow with a command step runs commands as that service.
 
+### PHP-FPM on loopback or a socket: code as the site's user
+
+Worth a look from any shell, root or not.
+
+**Assumption:** only the web server talks to PHP-FPM. FastCGI has no login: whoever can connect names the PHP file to run
+and its settings, and the pool runs it as the pool's user.
+
+**Signal:** `ss -tlnp` shows `127.0.0.1:9000` (or `9001`…), or `/run/php/*.sock` exists, and
+`ps -eo user,args | grep '[p]hp-fpm: pool'` names a user you are not. An HTTP request to the port is dropped.
+
+**Test:** one request for the ping page, which runs no PHP. In `bash` on the host:
+
+```bash
+ls -l /run/php/ /run/php-fpm/ 2>/dev/null          # a socket takes a connection only from whoever may write to it
+s=/ping                                            # up to 103 characters
+exec 3<>/dev/tcp/127.0.0.1/9000
+printf '\1\1\0\1\0\10\0\0\0\1\0\0\0\0\0\0\1\4\0\1\0'"\\$(printf %o $((49+2*${#s})))"'\0\0\16\3REQUEST_METHODGET\13'"\\$(printf %o ${#s})"'SCRIPT_NAME%s\17'"\\$(printf %o ${#s})"'SCRIPT_FILENAME%s\1\4\0\1\0\0\0\0\1\5\0\1\0\0\0\0' "$s" "$s" >&3
+timeout 3 cat <&3 | tr -d '\0'; exec 3>&-
+```
+
+To a socket the same `printf` goes into `nc -U /run/php/<POOL>.sock` in place of `>&3`. `pong`, or `File not found.` with
+`Primary script unknown` where the pool has no ping page: it answers you with no login.
+`s=/status`, where the pool has it, gives the pool's name and its request counts.
+
+**Proof:** set `s` to a page of the site that only displays something (`/var/www/html/index.php`) and it comes back with
+no web server in between: you chose the file, and `ps` says as whom it ran. Code of your own needs a `.php` file that
+user can read: a marker file (`<?php echo stat('/proc/self')['uid'];`, since `get_current_user()` names the file's owner)
+is a fixture behind a `state-change` gate.
+
+**Leave the settings alone.** `PHP_VALUE` and `PHP_ADMIN_VALUE` in the request turn this into code with no file, and the
+ready-made exploits use them, Gopherus's FastCGI template among them. The setting stays in the pool's worker after the
+reply: every visitor that worker serves next gets your `auto_prepend_file` too, until the worker is replaced. It is a
+`state-change` on the site and not on your request, undone only by a reload of the pool, which is root's.
+
+**Not it:** `Permission denied` on the socket; a connection closed with no byte (`listen.allowed_clients`, or no FastCGI);
+`Access denied.` (the file's extension is not one the pool runs); another product on 9000 that answers HTTP; a pool that
+runs as the user you already are.
+
+**Siblings:** the port published by a container or open to the network, the same test from the pod; the port reached by
+a server's fetch: `skill_ref('web-injection-ssrf', 'schemes-escalation')`. As the new user:
+`references/linux-privesc.md`, then the site's configuration for its credentials (`references/linux-cred-stores.md`).
+
 ### Installed Packages
 
 ```bash
