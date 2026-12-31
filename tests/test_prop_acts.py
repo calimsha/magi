@@ -610,6 +610,7 @@ def test_g1_a_change_typed_at_the_prompt_of_the_pods_own_shell_is_the_pods_and_o
 @pytest.mark.parametrize("line", [
     f"redis-cli -h {SI} -a Zx9quokka flushall", f"P=Zx9quokka; redis-cli -h {SI} -a $P flushall",
     f"sqlcmd -S {SI} -U sa -PZx9quokka -Q 'DROP TABLE users'", f"ssh root@{SI} \"redis-cli -a \\\"Zx9quokka\\\" flushall\"",
+    "kubectl --token Zx9quokka delete ns prod", "kubectl exec --token Zx9quokka web -- rm -rf /srv/app", "oc --password=Zx9quokka delete project shop",
     f"cat keys | xargs -n1 redis-cli -h {SI} -a Zx9quokka del", f"mysqladmin -h {SI} -u sa password Zx9quokka shutdown"])
 def test_c3_no_password_that_a_tools_row_marks_stands_in_the_gate_or_in_the_refusal(make, line):
     """C3: in the tool's own word, through a variable, in a command that another carries and in a bulk delete. The user stays."""

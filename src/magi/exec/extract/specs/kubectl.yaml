@@ -14,7 +14,7 @@ options:
   "--kuberc": {kind: setting}
   "--log-flush-frequency": {kind: setting}
   "--namespace": {kind: setting}
-  "--password": {kind: setting}
+  "--password": {kind: credential}
   "--profile": {kind: setting}
   "--profile-output": {kind: setting}
   "--request-timeout": {kind: setting}
@@ -22,7 +22,7 @@ options:
   "--server": &server {kind: setting, host: {re: "\\A(.+)"}}
   "--proxy-url": *server
   "--tls-server-name": {kind: setting}
-  "--token": {kind: setting}
+  "--token": {kind: credential}
   "--user": {kind: setting}
   "--username": {kind: setting}
   "--v": {kind: setting}
@@ -45,10 +45,10 @@ options:
   "-n": {kind: setting}
   "-s": *server
 variants:
-  - {names: [exec], options: {"--as": {kind: setting}, "--as-group": {kind: setting}, "--as-uid": {kind: setting}, "--cache-dir": {kind: setting}, "--certificate-authority": {kind: setting}, "--client-certificate": {kind: setting}, "--client-key": {kind: setting}, "--cluster": {kind: setting}, "--container": {kind: setting}, "--context": {kind: setting}, "--filename": {kind: setting}, "--kubeconfig": {kind: setting}, "--log-flush-frequency": {kind: setting}, "--namespace": {kind: setting}, "--password": {kind: setting}, "--pod-running-timeout": {kind: setting}, "--profile": {kind: setting}, "--profile-output": {kind: setting}, "--request-timeout": {kind: setting}, "--server": *server, "--tls-server-name": {kind: setting}, "--token": {kind: setting}, "--user": {kind: setting}, "--username": {kind: setting}, "--vmodule": {kind: setting}, "-c": {kind: setting}, "-f": {kind: setting}, "-n": {kind: setting}, "-s": *server}, operands: &child [{kind: text}, {kind: argv, where: here}], classes: [elsewhere, apart]}
+  - {names: [exec], options: {"--as": {kind: setting}, "--as-group": {kind: setting}, "--as-uid": {kind: setting}, "--cache-dir": {kind: setting}, "--certificate-authority": {kind: setting}, "--client-certificate": {kind: setting}, "--client-key": {kind: setting}, "--cluster": {kind: setting}, "--container": {kind: setting}, "--context": {kind: setting}, "--filename": {kind: setting}, "--kubeconfig": {kind: setting}, "--log-flush-frequency": {kind: setting}, "--namespace": {kind: setting}, "--password": {kind: credential}, "--pod-running-timeout": {kind: setting}, "--profile": {kind: setting}, "--profile-output": {kind: setting}, "--request-timeout": {kind: setting}, "--server": *server, "--tls-server-name": {kind: setting}, "--token": {kind: credential}, "--user": {kind: setting}, "--username": {kind: setting}, "--vmodule": {kind: setting}, "-c": {kind: setting}, "-f": {kind: setting}, "-n": {kind: setting}, "-s": *server}, operands: &child [{kind: text}, {kind: argv, where: here}], classes: [elsewhere, apart]}
   # `run` gives its words to a new pod, `debug` to one beside a pod or on a node
   - names: [run, debug]
-    options: {"--annotations": &value {kind: setting}, "--as": *value, "--as-group": *value, "--as-uid": *value, "--as-user-extra": *value, "--cache-dir": *value, "--certificate-authority": *value, "--client-certificate": *value, "--client-key": *value, "--cluster": *value, "--container": *value, "--context": *value, "--copy-to": *value, "--custom": *value, "--dry-run": *previews, "--env": *value, "--field-manager": *value, "--filename": *value, "--grace-period": *value, "--image": *value, "--image-pull-policy": *value, "--kubeconfig": *value, "--kuberc": *value, "--kustomize": *value, "--labels": *value, "--log-flush-frequency": *value, "--namespace": *value, "--output": *value, "--override-type": *value, "--overrides": *value, "--password": *value, "--pod-running-timeout": *value, "--port": *value, "--profile": *value, "--profile-output": *value, "--request-timeout": *value, "--restart": *value, "--server": *server, "--set-image": *value, "--target": *value, "--template": *value, "--timeout": *value, "--tls-server-name": *value, "--token": *value, "--user": *value, "--username": *value, "--vmodule": *value, "-c": *value, "-f": *value, "-k": *value, "-l": *value, "-n": *value, "-o": *value, "-s": *server}
+    options: {"--annotations": &value {kind: setting}, "--as": *value, "--as-group": *value, "--as-uid": *value, "--as-user-extra": *value, "--cache-dir": *value, "--certificate-authority": *value, "--client-certificate": *value, "--client-key": *value, "--cluster": *value, "--container": *value, "--context": *value, "--copy-to": *value, "--custom": *value, "--dry-run": *previews, "--env": *value, "--field-manager": *value, "--filename": *value, "--grace-period": *value, "--image": *value, "--image-pull-policy": *value, "--kubeconfig": *value, "--kuberc": *value, "--kustomize": *value, "--labels": *value, "--log-flush-frequency": *value, "--namespace": *value, "--output": *value, "--override-type": *value, "--overrides": *value, "--password": {kind: credential}, "--pod-running-timeout": *value, "--port": *value, "--profile": *value, "--profile-output": *value, "--request-timeout": *value, "--restart": *value, "--server": *server, "--set-image": *value, "--target": *value, "--template": *value, "--timeout": *value, "--tls-server-name": *value, "--token": {kind: credential}, "--user": *value, "--username": *value, "--vmodule": *value, "-c": *value, "-f": *value, "-k": *value, "-l": *value, "-n": *value, "-o": *value, "-s": *server}
     operands: *child
     classes: [elsewhere, apart]
 # the pane is handed to a program that is given its terminal, and to nothing by any other `kubectl`
@@ -80,6 +80,10 @@ examples:
     classes: [apart]
     pane: kept
     acts: {}
+  - line: "kubectl --token evil.io --username u --password evil.io delete pod web-0; kubectl exec --token evil.io --password evil.io web-0; kubectl run --token evil.io --password evil.io box --image alpine"
+    contacts: []
+    mentions: [evil.io]
+    acts: {deleter: [remote], changer: [remote]}
   - line: "kubectl -v 6 -n shop delete pvc data"
     contacts: []
     acts: {destroyer: [remote]}
