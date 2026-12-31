@@ -381,7 +381,7 @@ def roe_block(eng: Engagement, role: str, *, document: bool = False, tools: Coll
                      "instead of getting its own report.")
     if not lines:
         return ""
-    head = ("# Rules of engagement (state them in the deliverable's scope and methodology)" if role == "reporter"
+    head = ("# Rules of engagement (what the work ran under: the harness writes their section of a client's report, you state none)" if role == "reporter"
             else "# Rules of engagement (binding: they override the objective)")
     return head + "\n" + "\n".join(lines)
 

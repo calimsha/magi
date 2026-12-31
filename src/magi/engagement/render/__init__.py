@@ -13,6 +13,7 @@ from dataclasses import replace
 from typing import TYPE_CHECKING
 
 from magi.engagement.profile import Audience
+from magi.state import engagement_rules as ER
 from magi.state import not_tested as NT
 from magi.state.findings import accepted
 
@@ -41,29 +42,32 @@ def _finished(doc: Rendered, slug: str) -> Rendered:
     return replace(doc, body="", refused=found) if found else doc
 
 
-def _state(ledger: EventStore) -> tuple[dict, NT.NotTested]:
-    """The ledger's snapshot, each accepted finding with its instances, and what the run did not test, in one read of
-    the ledger."""
+def _state(ledger: EventStore, network: ER.Network | None, *, internal: bool) -> tuple[dict, NT.NotTested, ER.Told | None]:
+    """The ledger's snapshot, each accepted finding with its instances, what the run did not test and, for a client, what the
+    ledger shows of the rules of engagement, in one read of the ledger."""
+    # the loader imports this package for the views a kind of work may name
+    from magi.engagement.loader import load_work
     with ledger.borrowed() as (st, mp):
         held = {f["id"]: f for f in ledger.instances.attached([f for f in st["findings"] if accepted(f)])}
         left = NT.not_tested(ledger, st, mp)
-    return {**st, "findings": [held.get(f["id"], f) for f in st["findings"]]}, left
+        rules = None if internal else ER.read(ledger, st, mp, load_work(st["engagement"]["work"]).contact, network)
+    return {**st, "findings": [held.get(f["id"], f) for f in st["findings"]]}, left, rules
 
 
-def render(ledger: EventStore, selection: Selection) -> list[Rendered]:
-    """The documents `selection` makes of `ledger`, for its audience."""
-    st, left = _state(ledger)
+def render(ledger: EventStore, selection: Selection, network: ER.Network | None = None) -> list[Rendered]:
+    """The documents `selection` makes of `ledger`, for its audience. `network`: what the pod's gateway recorded."""
     internal = selection.audience == "internal"
+    st, left, rules = _state(ledger, network, internal=internal)
     report = build(st, ledger.runs, selection, left=left, ranking=ledger.ranking() if internal else None,
-                   inventory=tuple(ledger.inventory.entries()) if internal else ())
+                   inventory=tuple(ledger.inventory.entries()) if internal else (), rules=rules)
     return [_finished(doc, report.slug) for doc in _ADAPTERS[selection.audience](report)]
 
 
-def documents(ledger: EventStore, selection: Selection, views: Collection[str]) -> list[Rendered]:
+def documents(ledger: EventStore, selection: Selection, views: Collection[str], network: ER.Network | None = None) -> list[Rendered]:
     """The documents of `ledger` that `views` name, each for its own audience, whatever audience `selection` names.
     There is no inventory while the ledger holds no asset."""
     cut = [v for v in views if v != inventory.INVENTORY]
     made = [doc for audience in dict.fromkeys(AUDIENCE[v] for v in cut)
-            for doc in render(ledger, replace(selection, audience=audience)) if doc.view in cut]
+            for doc in render(ledger, replace(selection, audience=audience), network) if doc.view in cut]
     whole = inventory.document(ledger) if len(cut) < len(views) else None
     return made + ([_finished(whole, ledger.state["engagement"]["slug"])] if whole is not None else [])

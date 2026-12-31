@@ -41,6 +41,7 @@ from magi.runtime.prompt import DELIVERABLE
 from magi.runtime.request import ReportPart, SessionRequest
 from magi.state import account as ACC
 from magi.state import dead_ends as DE
+from magi.state import engagement_rules as ER
 from magi.state import gates as GT
 from magi.state import goals as GL
 from magi.state import holds as HD
@@ -231,6 +232,7 @@ class _Shared:
     digest: str
     slots: asyncio.Semaphore
     docs: dict[str, _Document]
+    network: ER.Network | None = None      # what the gateway had recorded as close-out began, so that no contact since changes a view
 
 
 class End(str):
@@ -280,11 +282,11 @@ def _template(c: Coordinator, name: str) -> str:
     return p.read_text() if p.is_file() else ""
 
 
-def _render(c: Coordinator, docs: Sequence[Doc]) -> dict[str, RD.Rendered]:
+def _render(c: Coordinator, sh: _Shared, docs: Sequence[Doc]) -> dict[str, RD.Rendered]:
     """The views among `docs` rendered from the ledger as it stands (`SELECTION`), by document name. A refused one
     has no text."""
     views = {d.view: d.name for d in docs if d.view is not None}
-    return {views[doc.view]: doc for doc in RD.documents(c.store, SELECTION, views)}
+    return {views[doc.view]: doc for doc in RD.documents(c.store, SELECTION, views, sh.network)}
 
 
 def _stage(c: Coordinator, docs: Sequence[Doc], rendered: Mapping[str, RD.Rendered]) -> set[str]:
@@ -646,7 +648,7 @@ async def _judge(c: Coordinator, sh: _Shared, todo: list[Doc], written: _Written
             if (doc := sh.docs[d.name]).unwritten:
                 doc.standing = Standing(_left(doc), said)
         return {}
-    rendered = _render(c, todo)
+    rendered = _render(c, sh, todo)
     staged = _stage(c, todo, rendered)
     lacking = {name: "; ".join(doc.owed) for name, doc in rendered.items() if doc.owed}
     _drop_refused(c, sh, todo, rendered, lacking)
@@ -703,7 +705,7 @@ def _reopened(c: Coordinator, sh: _Shared, docs: Sequence[Doc], todo: list[Doc])
     `todo`, not accepted. The accepted text stays kept until a review of the new render, or its refusal."""
     accepted = {d.name: (d, read) for d in docs if d.view is not None
                 and (doc := sh.docs[d.name]).standing.kind is Kind.ACCEPTED and (read := doc.read) is not None}
-    rendered = _render(c, [d for d, _ in accepted.values()]) if accepted else {}
+    rendered = _render(c, sh, [d for d, _ in accepted.values()]) if accepted else {}
     back = [d for name, (d, read) in accepted.items()
             if rendered[name].refused or rendered[name].text != read.text]
     for d in back:
@@ -754,7 +756,8 @@ async def _deliver(c: Coordinator, dset: DeliverableSet, digest: str) -> _Shared
     views are one (their report text is one session's), and the index of a per-finding set follows its reports."""
     docs = [d for d in dset.docs if d.reviewed]
     sh = _Shared(dset, digest, asyncio.Semaphore(DOCUMENTS_MAX),
-                 {d.name: _Document(Standing(Kind.NOT_ACCEPTED if d in docs else Kind.RENDERED)) for d in dset.docs})
+                 {d.name: _Document(Standing(Kind.NOT_ACCEPTED if d in docs else Kind.RENDERED)) for d in dset.docs},
+                 GR.network(c.eng_dir))
     GK.close_left_gates(c)
     views = [d for d in docs if d.view is not None]
     units = [*([d] for d in docs if d.view is None), *([views] if views else [])]
@@ -932,7 +935,7 @@ def _promote(c: Coordinator, sh: _Shared, numbers: Mapping[str, str] | None, rat
     given, which a written document is held to; a view is held to the ratings of its render."""
     promoted: list[Doc] = []
     at_render = _ratings(c)
-    rendered = _render(c, sh.dset.docs)
+    rendered = _render(c, sh, sh.dset.docs)
     _stage(c, sh.dset.docs, rendered)
     key = _key(sh.dset)
     moved = _moved(numbers or {}, rendered[key.name].ids) if key is not None and key.name in rendered else ""

@@ -243,20 +243,21 @@ def read(ctx, text: CallText) -> list[str] | None:
     return list(dict.fromkeys(_refused(text.line, text.kind.reader, text.named, ctx.scope, text.at, asks)))
 
 
-def decided(_ctx, got: list[str] | None) -> Ruling:
+def decided(ctx, got: list[str] | None) -> Ruling:
     """The refusal of what `read` gave: its first five parts, how a target is asked and what may be typed at one."""
     looks = ", ".join(f"`{r.looks.form}`" for r in rows() if r.looks)
-    return Ruling(f"refused: roe.depth is recon, so a typed command only looks at a target: {'; '.join(got[:5])}. A scout asks a host "
-                  "with request, a resolver with lookup, a published check with run_check; file shares wait for testing (int-smb). "
-                  f"Typed at a host, with options that only look: {looks}. A line that reads files runs. {LEFT}; only he sets roe.depth." if got else "")
+    return Ruling(ctx.by_rule(
+        "roe.depth", f"refused: roe.depth is recon, so a typed command only looks at a target: {'; '.join(got[:5])}. A scout asks a host "
+                     "with request, a resolver with lookup, a published check with run_check; file shares wait for testing (int-smb). "
+                     f"Typed at a host, with options that only look: {looks}. A line that reads files runs. {LEFT}; only he sets roe.depth.") if got else "")
 
 
 def check_pane(ctx, client: str, front: Callable[[str], bool]) -> None:
     """Refuse, under recon, a line typed while `client`, with which an earlier line opened a shell on another machine, is
     still in front of its session (`front`): what looks here acts there."""
     if client and ctx.recon and front(client):
-        raise ToolRefused(f"refused: roe.depth is recon, and this session's shell is another machine's ({client}), where every "
-                          "line reaches it: close it with session_close. The operator alone sets roe.depth to testing.")
+        raise ToolRefused(ctx.by_rule("roe.depth", f"refused: roe.depth is recon, and this session's shell is another machine's ({client}), "
+                                      "where every line reaches it: close it with session_close. The operator alone sets roe.depth to testing."))
 
 
 def record(_ctx, ruling: Ruling) -> str:

@@ -30,7 +30,7 @@ the capture.
 |---|---|---|---|---|
 
 ## Collection notes and gaps
-Sources used (all passive), methods, rate/ToS constraints respected, what could not be collected and why,
+Sources used (all passive), methods, rate/ToS constraints that applied, what could not be collected and why,
 attribution notes.
 
 ## Appendix

@@ -6,9 +6,10 @@ review accepted, with the review after it. Report no finding from its draft unde
 `/workspace/findings/`, which may hold a later text no review judged. Read the evidence the
 findings cite under `/workspace/`, and the handlers' writeups of their targets
 (`/workspace/handlers/<scope-item>-notes.md`) for the narrative between findings.
-The deliverable's scope/methodology section states the rules of engagement the work ran under
-(provided credentials by label and type, never their values); coverage the window or the rate
-limit cut short is reported as such, not as clean. What they say is delivered (language, form,
+The rendered report's section on the rules of engagement is written from the ledger, which says of each rule what was
+enforced, what was counted and what was only told. You write none, in no document and no report text, and never say
+that a rule was kept. A provided credential is named by its label and type, never by its value; coverage the window or
+the rate limit cut short is reported as such, not as clean. What they say is delivered (language, form,
 readers) goes before the template.
 
 ## The documents

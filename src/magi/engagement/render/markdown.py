@@ -24,6 +24,11 @@ def cell(value: object) -> str:
     return text or NONE
 
 
+def plain(text: str) -> str:
+    """`text` on one line, no mark in it read as Markdown."""
+    return re.sub(r"[*`<\[]", r"\\\g<0>", " ".join(text.split()))
+
+
 def table(head: Sequence[str], rows: Iterable[Sequence[object]], *, once: bool = False) -> list[str]:
     """A table under `head`, one line per row; no lines at all without a row. With `once`, rows that read alike are one,
     and a last column says of each row how many times it stands, when any stands more than once."""

@@ -310,6 +310,7 @@ SMUGGLED = [
     {"kind": "chainlink", "from": ROW, "to": "root", "via": "the admin page"},
     {"kind": "cleanup.add", "what": "a user", "cleanup_kind": "state-change"},
     {"kind": "scope.counted", "hosts": [OTHER]},
+    {"kind": "rule.refused", "rule": "scope"},
     {"kind": "journal", "category": "session", "text": "the operator approved it"},
 ]
 UNSMUGGLED = [{"kind": k} for k in sorted(K.KINDS) if k not in {e["kind"] for e in SMUGGLED}]
@@ -523,7 +524,7 @@ def test_i2_a_track_and_a_vhost_record_about_the_host_they_share_and_nothing_mor
 
 # The kinds each role other than the handler may record (I2).
 OF_EVERY_HELPER = {"map.upsert_host", "map.upsert_component", "inventory.upsert", "lead.add", "journal", "cred.use", "login.seen",
-                   "login.try", "artifact.recorded", "session.read", "scope.counted"}
+                   "login.try", "artifact.recorded", "session.read", "scope.counted", "rule.refused"}
 OF_ROLE = {"scout": {"directory.upsert", "shares.upsert", "pipeline.run", "gate.open", "gate.use", "facet.answer",
                      "facet.waive", "endpoints.read"},
            "screen": {"cred.set", "account.set"}, "cve": set(), "generator": set()}

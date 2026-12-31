@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 from magi.engagement.profile import Audience
+from magi.state import engagement_rules as ER
 from magi.state import not_tested as NT
 from magi.state import rank as RK
 from magi.state import report as RP
@@ -173,6 +174,7 @@ class Report:
     inventory: tuple[dict, ...]     # by asset; empty for a client
     ranking: RK.Ranking | None      # the list of hosts; None for a client
     left: NT.NotTested
+    rules: ER.Told | None = None    # the rules of engagement; None for the internal document
 
     @property
     def shown(self) -> list[Entry]:
@@ -402,7 +404,7 @@ def _rows(u: _Unit, eid: str, commands: Commands) -> tuple[Row, ...]:
 
 
 def build(st: dict, runs: Runs, selection: Selection, *, inventory: tuple[dict, ...],
-          ranking: RK.Ranking | None, left: NT.NotTested) -> Report:
+          ranking: RK.Ranking | None, left: NT.NotTested, rules: ER.Told | None = None) -> Report:
     """The report `selection` makes of the ledger state `st`; `runs`: the ledger's run tables, which hold the
     commands."""
     units, out = [], []
@@ -424,7 +426,7 @@ def build(st: dict, runs: Runs, selection: Selection, *, inventory: tuple[dict, 
     entries = tuple(Entry(eid, u.ledger_id, u.finding, _rows(u, eid, commands), u.severity,
                           ids[str(u.finding["id"])], tuple(x for x in of_finding[str(u.finding["id"])] if x != eid))
                     for eid, u in numbered)
-    return Report(selection, st, entries, tuple(out), ids, inventory, ranking, left)
+    return Report(selection, st, entries, tuple(out), ids, inventory, ranking, left, rules)
 
 
 def sequence(items: Sequence[str]) -> str:

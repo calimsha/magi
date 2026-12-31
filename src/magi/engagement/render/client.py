@@ -2,10 +2,12 @@
 rendered id.
 
 A finding's title, observed sentences, assets and fix site and the scope are printed as recorded, and one that holds an
-internal name refuses the document. A command, its marker, a precondition and a cell of the attack chain, of the loose
-ends or of what was not tested go through `scrub.Facts`: one that holds an internal name is left out, and the document
+internal name refuses the document. A command, its marker, a precondition, a rule of engagement and a cell of the attack
+chain, of the loose ends or of what was not tested go through `scrub.Facts`: one that holds an internal name is left out, and the document
 says so. The harness's note on a proof is addressed to the worker and is never printed."""
 from __future__ import annotations
+
+from collections.abc import Iterable
 
 from magi.state import chain_links as CL
 from magi.state import cve_tries as CT
@@ -17,7 +19,7 @@ from magi.state.tracks import reported
 
 from . import markdown as MD
 from .model import Entry, Rendered, Report, sequence
-from .scrub import Facts
+from .scrub import NOT_PRINTED, Facts
 
 SUMMARY, REPORT = "executive-summary", "report"
 NOT_RECORDED = "_Not recorded._"
@@ -149,6 +151,30 @@ def _scope(r: Report) -> list[str]:
             *([f"Out of scope: {', '.join(outside)}."] if outside else []), ""]
 
 
+def _rules(r: Report, facts: Facts) -> list[str]:
+    """What the ledger shows of each rule of engagement (`state/engagement_rules.py`)."""
+    if (told := r.rules) is None:
+        return []
+    out = ["## Rules of engagement", "",
+           ("This section is written by the program from its records, and by no model. It says of each rule what MAGI enforced, what it "
+            "counted or that the rule was given in words alone."), ""]
+    if told.before:
+        out += [(f"Until {told.before} the work ran under an earlier version of MAGI, which recorded less. What follows holds for the time "
+                 "since: of the time before, the numbers can be too low and a rule may have been given in words alone."), ""]
+    for head, rules in (("Enforced by MAGI", told.enforced), ("Counted by MAGI", told.counted)):
+        out += [f"### {head}", "", *(x for rule in rules for x in (
+            f"**{rule.name}.** " + "".join(f"The rule: {'; '.join(_printed(facts, rule.items)).rstrip('.')}. " if rule.items else "") + rule.said, ""))] if rules else []
+    return out + ([] if not told.words else [
+        "### Given in words alone", "",
+        "These rules were given to the working sessions as instructions, as they are written here. MAGI holds no record of what became of them.",
+        "", *(f"- {x}" for x in _printed(facts, told.words)), ""])
+
+
+def _printed(facts: Facts, texts: Iterable[str]) -> list[str]:
+    """Each of the operator's `texts` as he wrote it, on one line."""
+    return [MD.plain(t) if facts.clean(t, "", "rules of engagement") else NOT_PRINTED for t in texts]
+
+
 def _chain(r: Report, facts: Facts) -> list[str]:
     """The attack chain's links in the ledger's order, each with the entry of the finding that makes it."""
     links = CL.links(r.state)
@@ -181,7 +207,7 @@ def _report(r: Report) -> Rendered:
              "", "## Summary", "",
              (f"Findings reported: {len(r.entries)} ({MD.tally_words(r.entries)}). Demonstrated: {len(shown)}. Present, "
               f"with their effect not shown here: {len(apart)}."), "",
-             *MD.table(["ID", "Title", "Severity", "Proof", "Affected", "Status"], listed), *_scope(r),
+             *MD.table(["ID", "Title", "Severity", "Proof", "Affected", "Status"], listed), *_scope(r), *_rules(r, facts),
              "## Findings", "",
              *([x for e in shown for x in _section(e, facts)] or ["No finding of this selection was demonstrated.", ""])]
     if apart:

@@ -2,10 +2,10 @@
 thread reads the ledger on, so inside a pinned read (`EventStore.pinned`) it is answered at that head.
 
 The log has three readings. Whole, any span of it: `events` and `kinds`, for the modules that replay, audit or rebuild,
-which `tests/test_log_reads.py` names. Keyed, one row through an index: `last`, `last_position`, `scoped`, `span`, and
-`receipted`, which reads the receipts back to the one it asks for. Bounded, a page of `db.TAIL_MAX` events at most:
-`events_after`, `newest`, `recorded_at`; `tail`, `backward` and `events_at` walk such pages, each page a question of
-its own, so outside a pin the ledger may move between two of them."""
+which `tests/test_log_reads.py` names. Keyed, one row through an index: `last`, `last_position`, `last_below`,
+`scoped`, `span`, and `receipted`, which reads the receipts back to the one it asks for. Bounded, a page of
+`db.TAIL_MAX` events at most: `events_after`, `newest`, `recorded_at`; `tail`, `backward` and `events_at` walk such
+pages, each page a question of its own, so outside a pin the ledger may move between two of them."""
 from __future__ import annotations
 
 import sqlite3
@@ -91,6 +91,12 @@ class Log:
         """The position of the newest event of one of `kinds`, 0 when the log holds none."""
         with self._use() as conn:
             return db.last_position(conn, kinds)
+
+    def last_below(self, version: int) -> str | None:
+        """The `ts` of the newest event recorded below event version `version`, None when the log holds none."""
+        with self._use() as conn:
+            row = conn.execute("SELECT ts FROM events WHERE seq = (SELECT MAX(seq) FROM events WHERE v < ?)", (version,)).fetchone()
+        return row[0] if row else None
 
     def receipted(self, kinds: Collection[str], of: str) -> tuple[int, int]:
         """(the position of the newest event of one of `kinds`, the position the newest receipt of `of` names), each

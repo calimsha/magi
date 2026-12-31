@@ -351,7 +351,7 @@ RECORDS: tuple[Record, ...] = (
     Record("record_summary", (M.ReportSummary,), doc=(
         "Record the engagement's executive summary: what the assessment showed about the organisation's exposure and "
         "what limits that reading, in business terms, with no technique detail. The rendered documents add the scope, "
-        "the severity tally, the overall rating and the remediation priorities from the ledger, so state no count, "
+        "the rules of engagement, the severity tally, the overall rating and the remediation priorities from the ledger, so state no count, "
         "tally or rating and repeat no finding's title, severity, proof or reproduction step. A "
         "summary that holds a ledger id, a job id, an evidence/ path or the engagement's name is refused: name a "
         "finding by what it is. It is paragraphs, lists or fenced code; a heading, a table row or a rule is refused. "

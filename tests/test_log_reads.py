@@ -88,6 +88,8 @@ WALKS = {
                                                     "records, once the change feed names a hand-back of it",
     ("coordinator/reviews.py", "Reviews._joined"): "the positions the drafts' projection keeps of one version",
     ("coordinator/reviews.py", "Reviews._settled"): "the positions the drafts' projection keeps of one version",
+    ("state/engagement_rules.py", "_Ledger.__init__"): "the settings, orders and notices recorded, the refusals under a rule and the "
+                                                       "logins counted under a limit, once per render of the client's report",
     ("exec/gateway_report.py", "spans_of"): "the runs of the pipelines, once per `magi gateway report` or look at the web history",
     ("coordinator/tracking.py", "dropped"): "one scope item's track records, when a set calls for a track it lacks",
     ("coordinator/tracking.py", "openings"): "one scope item's track records, once per track's first stage",
