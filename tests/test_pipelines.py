@@ -1090,7 +1090,7 @@ def test_a_plan_runs_at_the_scan_policys_rate_and_tags_and_lands_in_a_run_direct
     ports = render(tmp_path / "p", "ext-ports", "*.acme.test")
     assert "-rate 300" in ports.steps[0] and f"-exclude-file {ports.work}/exclude.txt" in ports.steps[0]
     dns = render(tmp_path / "d", "ext-passive", "*.acme.test")
-    assert f"-r {RESOLVERS} -rl 40" in dns.steps[2]
+    assert f"-r {RESOLVERS} -rl 40" in dns.steps[3]
     smb = render(tmp_path / "s", "int-smb", "10.0.0.0/24")
     assert "-t 30" in smb.steps[1] and "-t 30" in smb.steps[2]                                       # a tenth of 300 packets a second
 
@@ -2258,7 +2258,7 @@ def test_the_rate_limit_of_the_rules_of_engagement_caps_the_contacting_rates_and
     assert Policy(ScanPolicy(http_rps=0.5)).rate("http_rps") == 1
 
 
-THIRD_PARTIES = {"ext-archive": {"web.archive.org", "urlscan.io", "index.commoncrawl.org"}, "ext-tenant": {"login.microsoftonline.com"}}
+THIRD_PARTIES = {"ext-passive": ("crt.sh",), "ext-archive": {"web.archive.org", "urlscan.io", "index.commoncrawl.org"}, "ext-tenant": {"login.microsoftonline.com"}}
 DOMAIN = ("ext-passive", "ext-archive", "ext-tenant", "ext-archive-check", "ext-brute", "ext-ports", "ext-web", "ext-tls", "ext-detect", "int-ssh", "int-detect",
           "ext-mail", "ext-mail-probe")
 NETWORK = ("int-sweep", "int-ports", "int-smb", "int-ssh", "int-detect", "ext-ports", "ext-web", "ext-tls", "ext-detect")
@@ -2268,7 +2268,7 @@ NETWORK = ("int-sweep", "int-ports", "int-smb", "int-ssh", "int-detect", "ext-po
 @pytest.mark.parametrize("pipeline, seed", [*((n, "*.acme.test") for n in DOMAIN), *((n, "10.0.0.0/24") for n in NETWORK)])
 def test_a_rendered_command_names_no_destination_but_the_resolvers_and_the_seed(tmp_path, pipeline, seed):
     """A tool reads its targets from the files the harness writes: what the command line itself names is a resolver,
-    the seed (`-d`, `-wd`) or a third party its file names, a web archive or Microsoft's sign-in service."""
+    the seed (`-d`, `-wd`) or a third party its file names, as a web archive or Microsoft's sign-in service."""
     policy = Policy(ScanPolicy(brute_force="permutations"), tags=("exposure",))
     run = render(tmp_path, pipeline, seed, policy)
     ips, names = scope().destinations(run.command)
