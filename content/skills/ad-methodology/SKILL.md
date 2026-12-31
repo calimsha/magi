@@ -30,7 +30,7 @@ Read the one the decision tree (or your finding) points at, not all of them:
 | `references/credential-access-acl-spray.md` | An edge from an account you hold (`GenericAll`, `WriteAccountRestrictions`), or a recovered password to try on others: ACL/ACE abuse, password spraying |
 | `references/relay-lateral-movement.md` | You need a machine to authenticate to you: coercion (PrinterBug/PetitPotam/DFSCoerce/ShadowCoerce/WSPCoerce), listener ports |
 | `references/relay-poisoning.md` | LLMNR/NBT-NS/mDNS, WPAD or DHCPv6 on your segment, hosts running WebClient: name poisoning, mitm6, WebDAV coercion |
-| `references/relay-ntlm.md` | A login you can forward; signing not required, or required on an unpatched target: NTLM relay (MSSQL, ADFS), LDAP actions, re-authentication |
+| `references/relay-ntlm.md` | A login you can forward, a mail client's (`AUTH NTLM`) among them; signing not required, or required on an unpatched target: NTLM relay (MSSQL, ADFS), LDAP actions, re-authentication |
 | `references/relay-host-to-host.md` | A credential valid on another host, a writable share, PXE, Exchange, Print Spooler: DCOM, share hash-farming, PrintNightmare |
 | `references/trusts.md` | A trust in recon, or an account in `Account Operators`: trust enum, inter-realm tickets, building a trust |
 | `references/trusts-sid.md` | A parent, sibling or trusting domain beyond the one you own: SID History, one-way trust accounts, SID-filtering bypass |
