@@ -2,6 +2,8 @@
 ceiling): the `attempts` section the records fold into, and the facet's
 state `facets.standing` reads from it against the facet's last reopen. Each test drives the records a session's tools,
 the operator and the planner write, and reads the state and the replies they get."""
+import random
+
 import pytest
 from fixtures.checklists import Coord, corpus, decl
 from fixtures.checklists import scan as checklist_scan
@@ -204,6 +206,18 @@ def test_a_label_names_a_cve_only_when_the_whole_run_of_digits_is_its_id(tmp_pat
     attempt(s, SI, label, "failed")
     (row_,) = s.state["attempts"]
     assert row_.get("cves") == cves and row_["facet"] == label and s.verify()
+
+
+def test_a_sessions_own_subjects_are_the_tries_that_name_no_step_by_id_or_by_a_name_that_compares_equal():
+    labels = ("FT-1", "ft-1", "FT-2", "", " upload  Filter", "Upload filter", "upload-filter", "CVE-2021-41773", "cve 2021 41773",
+              "CVE-2021-41773 on /cgi-bin", "straße", "STRASSE", "f-1", "F-1")
+    for seed_ in range(200):
+        rnd = random.Random(seed_)
+        steps = [{k: v for k, v in {"id": rnd.choice(("FT-1", "FT-2", "F-1")), "name": rnd.choice((*labels, None))}.items() if v is not None}
+                 for _ in range(rnd.randrange(4))]
+        tries = [{"scope_item": rnd.choice((SI, "h2")), "facet": x} for x in rnd.sample(labels, 6)]
+        assert AT.loose({"attempts": tries}, SI, iter(steps)) == [
+            a for a in tries if a["scope_item"] == SI and not any(AT.names(a, f) for f in steps)]
 
 
 def test_an_attempt_on_a_new_name_opens_no_facet_blocks_nothing_and_its_exhaustion_trips_the_gate_until_reopened(

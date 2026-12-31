@@ -57,8 +57,11 @@ def labelled(st: Mapping, si: str, label: str) -> dict:
 
 def loose(st: Mapping, si: str, facets: Iterable[Mapping]) -> list[dict]:
     """Row `si`'s rows of `attempts` that name none of `facets` (the row's): a session's own subjects."""
-    held = list(facets)
-    return [a for a in of(st, si) if not any(names(a, f) for f in held)]
+    if not (rows := of(st, si)):
+        return []
+    held = [(f.get("id"), _norm(f.get("name") or "")) for f in facets]     # as `names` compares, each name read once
+    ids, called = {i for i, _ in held}, {name for _, name in held}
+    return [a for a in rows if (label := a.get("facet") or "") not in ids and _norm(label) not in called]
 
 
 _SUMS = ("attempts", "advanced")
