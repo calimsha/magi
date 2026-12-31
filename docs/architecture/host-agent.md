@@ -46,7 +46,7 @@ A missing or wrong token gets a 401. Failures are throttled by source as at the 
 
 | Endpoint | What it does |
 |---|---|
-| `POST /pod/up` | runs `magi pod up` for an engagement as a job, by default without waiting for the container to be ready; it makes the pod's gateway and its side container too, and is how magi-web starts a pod that has either |
+| `POST /pod/up` | runs `magi pod up` for an engagement as a job, by default without waiting for the container to be ready; it makes the pod's gateway and its side container too and sets its memory limit, and is how magi-web starts a pod that has either of the two or whose limit changes |
 | `POST /pod/remove` | runs `magi pod remove` as a job; with a `reason` the forced form, `magi pod remove!` |
 | `POST /compose` | runs `docker compose` as a job, with `build`, `up`, `restart`, `pull` or `down` and names of services |
 | `GET /compose/ps` | lists the stack's containers, stopped ones included |

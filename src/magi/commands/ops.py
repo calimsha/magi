@@ -2464,15 +2464,16 @@ def _pod_action_ok(action: PodAction, refused: Callable[[Mapping[str, Any]], boo
 
 
 def _whole(pod: Mapping[str, Any]) -> bool:
-    """Whether `pod` runs and its status shows nothing missing that `pod up` brings back: its way out, or its side
+    """Whether `pod` runs and its status shows nothing for `pod up` to mend: its way out, its memory limit, or its side
     container, which the host's status alone holds."""
     from magi.exec.side import APART
     from magi.pods.gateway import LOST
     return (pod.get("status") == "running" and pod.get("way_out") not in LOST
-            and pod.get("side_container") in (None, APART))
+            and not pod.get("memory_due") and pod.get("side_container") in (None, APART))
 
 
-register(Command("pod up", "Create or start the engagement's container, or bring back what a running one lacks.", PodUpArgs,
+register(Command("pod up", "Create or start the engagement's container, or give a running one what it lacks and a changed "
+                 "pod.memory.", PodUpArgs,
                  lambda ctx, a: ctx.pods.up(no_wait=a.no_wait),
                  requires=_pod_action_ok("up", _whole, "the pod is running"), ledger=False, label="Start the pod",
                  undo="pod down"))

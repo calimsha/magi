@@ -23,13 +23,17 @@ A pod is created by `magi pod up`, by `magi new --up`, or by the host agent when
 
 No run starts between the second step and the last, although Docker calls the container `running` well before it is ready. The creation holds the lock a run takes, so Start and the other commands on the pod are refused meanwhile with the reason and are available again when it ends, even in a failure. Beside a live run, which has that lock already, `magi pod up` goes on without it, so that a run whose pod is gone gets it back; a run started after that one ended may then find the pod still being made.
 
-The image is `pod.image`, else the host's `MAGI_EXEGOL_IMAGE`, else `free`. Settings of the pod such as the network, the image or the VPN file are read when the container is created and change nothing in one that exists. With a gateway the VPN is the exception: the gateway follows a change of its files.
+The image is `pod.image`, else the host's `MAGI_EXEGOL_IMAGE`, else `free`. Settings of the pod such as the network, the image or the VPN file are read when the container is created and change nothing in one that exists. There are two exceptions: a gateway follows a change of the VPN's files, and `magi pod up` brings the memory limit of a pod that stands up to `pod.memory`.
+
+`pod.memory` is the most memory all processes of the pod take together, and unset, as it is by default, nothing limits them. The Exegol wrapper has no such option, so `magi pod up` has Docker change the container once it is made and set up. Swap counts within the limit, so the host does not swap for the pod instead. Past the limit the kernel ends the process of the pod that holds most. Docker keeps the limit over a restart of the container, and nothing is asked of it while the container is as the setting says. Docker has no way to take a limit off a running container, so a setting that was taken away raises it past what any machine has. The gateway and the side container are containers of their own and are not under it.
+
+Neither Docker proxy lets such a change through ([Docker access](#docker-access)). magi-web therefore sends the start of a stopped pod to the host agent when its limit is not the setting's.
 
 Two directories of the host are shared by all pods. **My-Resources** holds the tools and settings the operator provides and is mounted at `/opt/my-resources`. The **Exegol resources** are the tools a session uploads to targets, at `/opt/resources`. The wrapper would mount both writable. MAGI tells it to leave them out and mounts them read-only instead, so that a pod cannot plant a tool that another engagement runs. `--no-my-resources` or `--no-exegol-resources`, in the pod's `pod.wrapper_args` or the harness's `pods.wrapper_default_args`, leaves one out.
 
 The image runs its own setup from My-Resources, which installs the queued Debian packages, only when the wrapper made the mount. MAGI therefore runs that setup itself, once, in the container it has just created. A setup that fails is reported in the output of `magi pod up` and leaves the pod usable. It is not tried again in that container.
 
-*In the code:* `pods/manager.py` (`PodManager.create`, `wrapper_command`, `shared_directories`), `commands/pods.py` (`HostPods.up`), `web/pods.py` (`AgentPods`), `engagement/models.py` (`Pod`, `pod_container`), `config/containers.py`, `config/exegol.py`.
+*In the code:* `pods/manager.py` (`PodManager.create`, `wrapper_command`, `shared_directories`, `_limit_memory`), `commands/pods.py` (`HostPods.up`), `web/pods.py` (`AgentPods`), `engagement/models.py` (`Pod`, `pod_container`, `memory_bytes`), `config/containers.py`, `config/exegol.py`.
 
 ## Behind a gateway
 
@@ -49,7 +53,7 @@ Docker takes a pod's route and resolver away whenever the container starts. Ever
 
 Where a pod's traffic leaves is told by `magi pod up`, `magi pod status` and the web: `not filtered`, `behind its gateway, recording` or `enforcing`, `not behind its gateway` when the engagement asks for one and the pod has another network, or the first thing that keeps the gateway from carrying the traffic as the settings ask, with what helps. `no route` means that the pod was not settled since it last started, and `gateway down` that the gateway has written no state for ten seconds.
 
-`magi pod up` mends `no route` and `gateway down`, and is offered for a running pod in either. On the host it is offered too for one whose [side container](#the-side-container) is missing or not apart. On any other running pod it is refused.
+`magi pod up` mends `no route` and `gateway down`, and is offered for a running pod in either. It is offered too for one whose memory limit is not that of `pod.memory`, and on the host for one whose [side container](#the-side-container) is missing or not apart. On any other running pod it is refused.
 
 The desktop of such a pod is reached through the gateway too ([ADR-0079](../adr/0079-the-desktop-of-a-pod-behind-a-gateway-is-reached-through-it-from-the-host-alone.md)). Docker publishes one port of the gateway on 127.0.0.1 of the host, and the gateway forwards it to the pod's noVNC when it comes in by the outer interface and from the host's own address there. Anything else that would reach noVNC's port is refused, under `record` as under `enforce`: a tunnel, another container, and a port of `pod.ports` or a booked listener that leads to it. It lets nothing out, since the pod only answers on a connection that came in. Rules that are old let it through and missing ones do not, as with a published port. The gateway's record notes a try from a tunnel as it does any other port nobody booked, so under `record` the line says `would refuse` although it was refused.
 

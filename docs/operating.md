@@ -1154,6 +1154,10 @@ credential it cannot place in the pod, stands at the end of `coordinator.out` in
 start again. When such a file breaks during a run, the run
 ends `stopped` with the same words in its journal, and goes on from there at the next start.
 
+**A command that takes the machine's memory.** By default nothing limits what a pod takes, and a tool that keeps all it reads
+can fill the host's memory. Set a limit with `magi set pod.memory 16g` and run `magi pod up`, or press **Pod up**, while the
+run goes on. [Pods, VPN and tools](engagement-files.md#pods-vpn-and-tools) tells what happens at the limit.
+
 **A model that is passed over.** Under *Cooling down*, the System page lists the models and providers that rest after a
 rate limit, an outage, a refused spend or an expired login, with the time it ends. *End the pause* beside one ends it
 early, a provider's with those of its models. It works while a run is live: new sessions try the model again at once,

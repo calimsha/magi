@@ -508,16 +508,17 @@ def test_what_a_standing_gateway_goes_by_is_told_as_its_own_and_every_other_pod_
         rows = [*(r for g in m["groups"] for card in g["cards"] for r in card["rows"]), *m["vpn"]]
         return c.get(f"{ENG}/frags/pod").json()["gateway_follows"], {
             r["key"]: r["mark"]["taken"] for r in rows if r["mark"] and r["key"].startswith("pod.")}
-    for key, value in (("pod.gateway_tls", "all"), ("pod.gateway_unopened", "mtls.example.com"), ("pod.ports", "8080:80")):
+    for key, value in (("pod.gateway_tls", "all"), ("pod.gateway_unopened", "mtls.example.com"), ("pod.ports", "8080:80"),
+                       ("pod.memory", "16g")):
         assert command(c, "set", key=key, value=value).status_code == 200
     assert "when the pod is (re)created" in vpn("lab.ovpn")
     follows, taken = told()
-    assert not follows and set(taken.values()) == {"pod"}
+    assert not follows and taken.pop("pod.memory") == "up" and set(taken.values()) == {"pod"}
     assert command(c, "set", key="pod.gateway", value="record").status_code == 200
-    assert told() == (False, taken | {"pod.gateway": "pod"})                     # asked for, and none stands
+    assert told() == (False, taken | {"pod.gateway": "pod", "pod.memory": "up"})                     # asked for, and none stands
     standing(d, 0, "record")
     follows, taken = told()
-    assert follows and taken == {"pod.ports": "pod", "pod.gateway": "gateway", "pod.gateway_tls": "gateway",
+    assert follows and taken == {"pod.ports": "pod", "pod.memory": "up", "pod.gateway": "gateway", "pod.gateway_tls": "gateway",
                                  "pod.gateway_unopened": "gateway", "pod.vpn": "gateway"}
     assert "changes over to it within seconds" in vpn("other.ovpn") and "once that ends" in vpn("other.ovpn")
 

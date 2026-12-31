@@ -6,7 +6,8 @@ from typing import Any, cast
 
 import pytest
 from docker.errors import APIError
-from fixtures.engyaml import acme_engagement, dump_yaml, engagement_doc, new_engagement
+from fixtures.agent import FakeAgent
+from fixtures.engyaml import acme_engagement, amend_engagement, dump_yaml, engagement_doc, new_engagement
 from fixtures.fake_docker import FakeDocker, docker_from_env, no_client
 from fixtures.frozen import frozen_cfg
 from fixtures.pod import GuiPod as _GuiPod
@@ -315,6 +316,54 @@ def test_a_setup_that_fails_is_reported_and_leaves_the_pod(tmp_path, host, setup
     info = PodManager(CFG["pods"], client=cast(Any, host.docker)).create(acme_engagement(), tmp_path)
     assert info.status == "running" and info.container in host.docker.by_name
     assert info.setup and all(s in info.setup for s in said)
+
+
+def test_pod_up_holds_a_pod_to_the_memory_the_setting_names_and_asks_docker_nothing_without_one(tmp_path, monkeypatch, host):
+    """A running pod takes a change up too, and a stopped one from the web goes to the host agent for it, since the web's
+    proxy changes no container. Docker reads 0 as no change, so a limit is taken away by one no machine reaches."""
+    from types import SimpleNamespace
+
+    from magi.commands import REGISTRY
+    from magi.commands.pods import HostPods
+    from magi.web.pods import AgentPods
+    docker_from_env(monkeypatch, host.docker)
+    d = new_engagement(tmp_path / "engagements/osints/box", "box", "osint")
+    agent = FakeAgent()
+    pods, web = HostPods(d, lambda: CFG), AgentPods(d, lambda: CFG, lambda: host.docker, agent)
+
+    def asked() -> list[tuple[int, int]]:
+        return [(int(e[3]), int(e[5])) for e in host.docker.log if e[:2] == ("docker", "update")]
+
+    def offered(of: Any) -> bool:
+        return REGISTRY["pod-up"].requires(cast(Any, SimpleNamespace(d=d, pods=of, pod=of.status())))[0]
+
+    def shown() -> tuple[str | None, str | None]:
+        st = web.status()
+        return st["memory"], st["memory_due"]
+    assert "memory" not in pods.up(no_wait=True) and shown() == (None, None) and asked() == []
+    pod, gib = host.docker.by_name["exegol-box"], 1 << 30
+    for size, held in (("16g", 16 * gib), ("512M", gib // 2), ("1.5 GiB", 3 * gib // 2)):
+        assert not offered(pods) and not offered(web)
+        amend_engagement(d, pod={"memory": size})
+        assert shown()[1] == size and offered(pods) and offered(web)
+        assert f"\n  memory: {size} at most" in pods.up(no_wait=True) and shown() == (size, None)
+        assert asked()[-1] == (held, held)                              # as much with swap as without: none
+    assert len(asked()) == 3
+
+    pod.stop()
+    web.up(no_wait=True)
+    assert pod.status == "running" and agent.calls == []                # as the setting says: Docker starts it
+    amend_engagement(d, pod={})
+    pod.stop()
+    assert shown() == ("1.5g", "no limit")
+    web.up(no_wait=True)
+    assert pod.status == "exited" and [c[0] for c in agent.calls] == ["up"]
+    assert "memory" not in pods.up(no_wait=True) and pod.status == "running" and shown() == (None, None)
+    most, with_swap = asked()[-1]
+    assert most > 1 << 60 and with_swap - most > 1 << 60
+    pod.stop()
+    pods.up(no_wait=True)
+    assert len(asked()) == 4 and len(host.commands) == 1
 
 
 # -------------------------------------------------------- pod start and removal, exec re-resolution, GUI display

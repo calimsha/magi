@@ -230,6 +230,16 @@ def test_a_gateway_follows_the_published_ports_and_is_kept_while_nothing_changed
     assert options(made, "-p") == ["8443:8443/tcp"] and first.removed
 
 
+def test_the_memory_limit_is_the_pods_and_neither_its_gateways_nor_a_reason_to_make_one_anew(box, host):
+    up(box)
+    stood = dict(host.docker.by_name)
+    amend_engagement(box, pod={"gateway": "record", "memory": "2g"})
+    host.docker.log.clear()
+    assert "memory: 2g at most" in up(box)
+    assert [e[-1] for e in host.docker.log if e[:2] == ("docker", "update")] == ["exegol-box"]
+    assert host.docker.by_name == stood and "Memory" not in stood["magi-gw-box"].attrs["HostConfig"]
+
+
 @pytest.mark.parametrize("running", (True, False))
 def test_a_pod_whose_engagement_no_longer_asks_for_its_gateway_is_refused_and_says_what_to_do(box, host, running):
     from magi.engagement.loader import load_engagement

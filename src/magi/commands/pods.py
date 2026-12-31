@@ -166,6 +166,7 @@ class HostPods:
                 f"ip={info.exegol_ip}\n  way out: {info.way_out}"
                 + (f"\n  workspace: {info.workspace}" if info.workspace else "")
                 + (f"\n  ports: {', '.join(info.ports)}" if info.ports else "")
+                + (f"\n  memory: {info.memory} at most" if info.memory else "")
                 + (f"\n  {info.setup}" if info.setup else "")
                 + f"\n  browser: {browser}\n  shell: {shell}")
 

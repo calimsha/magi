@@ -9,7 +9,7 @@ import time
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Self, cast
+from typing import Any, Self, cast
 
 from docker.errors import NotFound
 
@@ -17,12 +17,12 @@ import docker
 from magi.config import defaults as D
 from magi.config import exegol as host_exegol
 from magi.engagement.loader import load_work
-from magi.engagement.models import Engagement, has_gateway, pod_container
-from magi.exec.dockerapi import DOCKER_FAILURES, EnvClient, by_name
+from magi.engagement.models import NO_LIMIT, Engagement, has_gateway, memory_bytes, pod_container
+from magi.exec.dockerapi import DOCKER_FAILURES, EnvClient, NamedContainer, by_name
 from magi.exec.gateway import behind
 from magi.exec.side import stands
 from magi.exec.side import state as side_state
-from magi.pods.dockercli import PodError
+from magi.pods.dockercli import PodError, docker_run
 from magi.pods.gateway import OPEN, Gateway, desktop_url, settled, way_out
 from magi.pods.hostsafe import vpn_path, vpn_refused, workspace_dir
 from magi.pods.provisioning import POD_MOUNT
@@ -48,6 +48,13 @@ def _vpn_file(value: str, eng_dir: Path, key: str, what: str) -> Path:
     return path
 
 
+def _memory(attrs: Mapping[str, Any], setting: str | None) -> tuple[int, int]:
+    """(the bytes of memory Docker holds the container of inspect `attrs` to, those `pod.memory` asks for), 0 for no
+    limit."""
+    held = int((attrs.get("HostConfig") or {}).get("Memory") or 0)
+    return held if held < NO_LIMIT else 0, memory_bytes(setting or "") or 0
+
+
 @dataclass
 class PodInfo:
     slug: str
@@ -61,6 +68,8 @@ class PodInfo:
     setup: str | None = None      # what the creation said of the gateway, the image's setup and the side container
     way_out: str = OPEN           # where its traffic leaves (`pods.gateway.way_out`)
     side_container: str | None = None    # its state, which only the host can read
+    memory: str | None = None     # the most its processes take together, None: no limit
+    memory_due: str | None = None    # what the next `magi pod up` makes of that, None: it is as `pod.memory` says
 
 
 class PodManager:
@@ -234,6 +243,7 @@ class PodManager:
             gateway.settle()
         if POD_MOUNT in shared:
             said.append(self._set_up(name, bound))
+        self._limit_memory(c, eng.pod.memory)
         if stands(load_work(eng.work).contact):
             said.append(Side(self.client, eng.slug).stand())
         if wait_ready:
@@ -243,6 +253,16 @@ class PodManager:
             raise PodError(f"{name} was removed while it was made ready")
         info.setup = "\n  ".join(filter(None, said)) or None
         return info
+
+    @staticmethod
+    def _limit_memory(c: NamedContainer, setting: str | None) -> None:
+        """Have Docker hold the pod to `pod.memory`, swap included, or to nothing. A pod already held so is left alone."""
+        held, want = _memory(c.attrs, setting)
+        if held != want:
+            # Docker takes 0 for no change and leaves the swap of a running container alone at -1, so a limit is lifted by
+            # one that is never reached
+            most, with_swap = (want, want) if want else (NO_LIMIT, 2 * NO_LIMIT)
+            docker_run("update", "--memory", str(most), "--memory-swap", str(with_swap), c.name)
 
     def _set_up(self, name: str, bound: int) -> str:
         """Run the image's setup in the new container `name`, for `bound` seconds at most, and say how it went. The
@@ -338,8 +358,11 @@ class PodManager:
         nets = c.attrs.get("NetworkSettings", {}).get("Networks") or {}
         ip = next((n.get("IPAddress") for n in nets.values() if n.get("IPAddress")), None)
         ws = next((m.get("Source") for m in c.attrs.get("Mounts", []) if m.get("Destination") == "/workspace" and m.get("Type") == "bind"), None)
+        held, want = _memory(c.attrs, eng.pod.memory)
         info = PodInfo(slug=eng.slug, container=name, status=c.status, network=hc.get("NetworkMode"), exegol_ip=ip,
-                       workspace=ws, way_out=way_out(eng, c.attrs, eng_dir))
+                       workspace=ws, way_out=way_out(eng, c.attrs, eng_dir),
+                       memory=(eng.pod.memory if held == want else f"{held / 2**30:g}g") if held else None,
+                       memory_due=None if held == want else eng.pod.memory or "no limit")
         if behind(c.attrs, eng.slug):
             info.network, info.ports = next(iter(nets)), [f"{pod}/{proto}->{host}" for host, pod, proto in spread(eng.pod.ports)]
             info.desktop_url = desktop_url(c.attrs["Config"].get("Env") or ()) if eng.pod.desktop else None

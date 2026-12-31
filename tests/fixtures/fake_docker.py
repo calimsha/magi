@@ -447,6 +447,9 @@ class FakeDocker:
                 c.attrs["NetworkSettings"]["Networks"][options(rest, "--network")[0]] = {}
             case ["start", name]:
                 self.containers.get(name).start()
+            case ["update", "--memory", most, "--memory-swap", with_swap, name]:
+                held = self.containers.get(name).attrs["HostConfig"]
+                held.update({k: int(v) for k, v in (("Memory", most), ("MemorySwap", with_swap)) if int(v)})    # 0: no change
             case ["rm", "-f", name]:
                 self.containers.get(name).remove(force=True)
             case ["run", "--rm", "--network", on, *_rest]:

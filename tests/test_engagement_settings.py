@@ -213,7 +213,9 @@ def test_pod_values_the_host_agent_refuses_are_refused_when_set(tmp_path):
                             ("pod.ports", "4444:4444, 127.0.0.1:8080:80", "pod.ports: not allowed: ['127.0.0.1:8080:80']"),
                             ("pod.ports", "80/tcp, 0, 9002-9000, x", "pod.ports: not allowed: ['80/tcp', '0', '9002-9000', 'x']"),
                             ("pod.image", "x\nrm -rf /", "pod.image: 'x\\nrm -rf /' is not an image reference"),
-                            ("pod.image", "full --privileged", "pod.image: 'full --privileged' is not an image reference")):
+                            ("pod.image", "full --privileged", "pod.image: 'full --privileged' is not an image reference"),
+                            *(("pod.memory", size, f"pod.memory: Value error, {size!r}: expected a size from 512m on, as Docker takes it: ")
+                              for size in ("lots", "0", "-1", "16", "511m", "16 gigs", "16x", "4194304t", "9" * 400))):
         with pytest.raises(SettingError) as e:
             change_settings(d, s, {key: value}, cfg=cfg)
         assert str(e.value).startswith(msg), (key, value, str(e.value))
@@ -436,7 +438,7 @@ def test_every_roe_and_pod_setting_defaults_to_its_model_takes_a_text_value_and_
         "pod.ports": ([], "8080:80, 443", ["8080:80", "443"]), "pod.caps": ([], "NET_ADMIN", ["NET_ADMIN"]),
         "pod.workspace": (None, "workspace/run1", "workspace/run1"),
         "pod.wrapper_args": ([], "[-P, redteam]", ["-P", "redteam"]), "pod.desktop": (False, "true", True),
-        "pod.extra_allow": ([], "mirror.example.org", ["mirror.example.org"])}
+        "pod.memory": (None, "1.5 GiB", "1.5 GiB"), "pod.extra_allow": ([], "mirror.example.org", ["mirror.example.org"])}
     eff = get_effective(d, cfg)
     assert {k: (eff.get(k).value, eff.get(k).origin) for k in cases} == {k: (c[0], "harness") for k, c in cases.items()}
     monkeypatch.setenv("MAGI_EXEGOL_IMAGE", "custom")

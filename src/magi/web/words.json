@@ -292,6 +292,7 @@
   },
   "setting-taken": {
     "pod": "the next pod has it",
+    "up": "the pod has it from the next Pod up on",
     "gateway": "the pod's gateway has it within seconds",
     "run": "the run uses it",
     "waits": "the run does not use it yet"
