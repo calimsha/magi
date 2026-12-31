@@ -48,6 +48,34 @@ az rest --method GET --uri ".../service/<apim>/apis/<api-id>/policies/policy?api
   all availability attacks once you hold the relevant
   `write`/`delete` permission; call these out explicitly before use.
 
+#### An `azure-api.net` gateway reached with no subscription key
+
+**Assumption:** every API behind the gateway asks for a key, and what answers on its host is the backend.
+**Signal:** a host `<service>.azure-api.net`, or a custom domain that refuses as the gateway does: `401` with
+`WWW-Authenticate: AzureApiManagementKey realm="https://<service>.azure-api.net/<api>",name="Ocp-Apim-Subscription-Key",type="header"`
+and the JSON `{"statusCode": 401, "message": "Access denied due to missing subscription key. …"}`.
+**Where:** the key is asked for by API and by product. An API whose own setting is off takes calls with no key; so does
+one that asks for a key but also sits in an open product (a product that requires no subscription).
+**Test:** three reads with no key, the API's path taken from the application's scripts or its OpenAPI document:
+
+```bash
+curl -si https://<service>.azure-api.net/status-0123456789abcdef   # the gateway's own status and health address; the Consumption tier has none
+curl -si https://<service>.azure-api.net/<made-up-path>            # control: how this gateway answers for a path no API has
+curl -si https://<service>.azure-api.net/<api>/<read-operation>
+```
+
+A `200` on the status address says that the gateway is up and nothing of the backends. The challenge and the JSON above
+are the gateway's own refusal, and so are the messages of its policies (`Rate limit is exceeded`, `Caller IP address …
+is not allowed. Access denied.`, `JWT not present.`). A policy can reword each of them, so an unfamiliar refusal is not
+yet the backend's: compare it with the control.
+**Proof:** an operation that returns the API's data with no key, where its description or a sibling operation asks for
+one. Rate it by the data.
+**Not it:** the status address answering; an API published open on purpose; a `401` in the application's own format,
+which shows that no key is asked for but that the backend still authenticates the caller; the page of a CDN or a WAF in
+front.
+**Next:** an API open with no key, or the APIs that a key found in a script opens (`cred-use` first) →
+`skill_ref('web-api', 'authorization')`.
+
 ### Static Web Apps
 
 Static Web Apps deploy from a linked GitHub/DevOps repo via either a

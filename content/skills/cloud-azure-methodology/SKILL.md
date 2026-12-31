@@ -38,6 +38,7 @@ Routing: Suggested Testing Order below. Signals that open a reference:
   register devices (PRT, Windows Hello keys, cached tokens) → `references/endpoint-tokens-prt.md`
 - Mail, files or Teams within a token's reach; Power Platform environments, tenant isolation relied on beside the
   HTTP connector → `references/m365.md`
+- A host under `azure-api.net`, with or without a subscription key → `references/platform-services.md`
 
 **Arriving with a recovered credential** (SSRF'd managed-identity token, stolen
 SP secret/cert): `references/compute-vms.md` for the instance-metadata origin, then
