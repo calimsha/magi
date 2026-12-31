@@ -112,7 +112,9 @@ engagement without a VPN. Public targets are reached as before.
 
 **Desktop.** `pod.desktop`, or `--desktop` on `magi new`, gives the pod Exegol's desktop, which the web's Desktop link
 opens in the browser. A screen helper then works on that screen, so the operator can watch it and take over. Without it
-a screen helper works on a screen nobody sees. Behind a gateway the desktop has no address, and there is no link.
+a screen helper works on a screen nobody sees. The link opens on the machine the pod runs on, with a gateway or without.
+Behind a gateway a pod has it from its creation on: where the web says that a pod has no link to a desktop, remove the pod
+and create it again with `pod.desktop` set.
 
 **Shell.** The Terminal on the web and `magi pod shell` open a shell in the pod.
 

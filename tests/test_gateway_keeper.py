@@ -24,6 +24,7 @@ DOC = {
     "resolvers": ["1.1.1.1"], "inside": ["*.corp.acme.com", "*.local", "*.10.in-addr.arpa"], "both": ["*.acme.com"],
 }
 NET = keeper.Net("10.213.0.3", "10.213.0.2", "eth1", "eth0")
+SHOWN = keeper.Net("10.213.0.3", "10.213.0.2", "eth1", "eth0", ("172.30.0.1", 16384))      # of a pod with a desktop
 
 
 def rules(**changed):
@@ -238,9 +239,11 @@ def chain(text, name):
 
 
 def meets(text, address, proto="tcp", port=0, name="out", dev="eth1", sets=SETS, way="eth0", known=False):
-    """What a packet meets in a chain and those it leads to: `(chain it goes to, reason)`, or the service it is turned
-    to. `way`: the interface the routes give for `address`; `known`: it is of a connection already open."""
-    ends = {"ip daddr": "10.213.0.3" if name == "in" else address, "ip saddr": address if name == "in" else NET.pod}
+    """What a packet meets in a chain and those it leads to: `(chain it goes to, reason)`, or the service or the place it is
+    turned to. `way`: the interface the routes give for `address`; `known`: it is of a connection already open. In `in`,
+    `aside` and `through` it is a packet from `address`, in the last one turned to the pod."""
+    inward = name in ("in", "aside", "through")
+    ends = {"ip daddr": NET.pod if inward else address, "ip saddr": address if inward else NET.pod}
     for line in chain(text, name):
         rest, mark = line, None
         while rest:
@@ -263,12 +266,20 @@ def meets(text, address, proto="tcp", port=0, name="out", dev="eth1", sets=SETS,
                 held = proto in ("tcp", "udp")
             elif m := re.match(r"th dport (?:\{ (.*?) \}|(\d+)) ?", rest):
                 held = str(port) in (m[1] or m[2]).split(", ")
-            elif m := re.match(r'iifname (!= )?"(\w+)" ?', rest):
-                held = (m[2] == dev) != bool(m[1])
+            elif m := re.match(r'iifname (!= )?(?:"(\w+)"|\{ (.*?) \}) ?', rest):
+                held = (dev in (m[2] or m[3].replace('"', "")).split(", ")) != bool(m[1])
+            elif m := re.match(r'iifname \. ip saddr != \{ "(\w+)" \. (\S+) \} ?', rest):
+                held = (dev, ends["ip saddr"]) != (m[1], m[2])
+            elif m := re.match(r"meta mark \d+ ?", rest):
+                held = False
+            elif m := re.match(r"ct status dnat ?", rest):
+                held = True
             elif m := re.match(r"meta mark set (\d+) ?", rest):
                 held, mark = True, int(m[1])
             elif rest == "return":
                 return None
+            elif m := re.fullmatch(r"dnat ip to (\S+)|(reject) with icmpx admin-prohibited", rest):
+                return m[1] or m[2]
             elif mark is None and (m := re.fullmatch(r"(jump|goto) (\w+)", rest)):
                 if (met := meets(text, address, proto, port, m[2], dev, sets, way, known)) or m[1] == "goto":
                     return met
@@ -409,6 +420,8 @@ def test_s6_a_gateway_that_starts_again_sends_nothing_astray_before_it_has_read_
     k = keeper.Keeper()
     assert (k.rules.mode, k.net, k.vpn["state"]) == ("record", NET, "none" if vpn == "none" else "down")
     assert meets(keeper.ruleset(k.rules, k.net), "10.10.0.9", port=22, name="arriving") == met
+    monkeypatch.setenv("GW_DESKTOP", "16384")
+    assert keeper.Keeper().net == SHOWN
 
 
 @pytest.mark.parametrize(("address", "port", "dev", "met"), [
@@ -420,6 +433,42 @@ def test_s6_a_gateway_that_starts_again_sends_nothing_astray_before_it_has_read_
 ])
 def test_inward_the_booked_ports_alone_are_open(address, port, dev, met):
     assert meets(keeper.ruleset(rules(), NET), address, port=port, name="in", dev=dev) == met
+
+
+def lands(text, address, dev, port):
+    """Where in the pod a new connection from `address` to `port` of the gateway arrives, None where it does not."""
+    met = meets(text, address, port=port, name="in", dev=dev, sets={**SETS, "deny": []})
+    if met != "accept" and not chain(text, met[0])[-1].endswith("accept"):
+        return None
+    at, _, to = (meets(text, address, port=port, name="aside", dev=dev) or "").partition(":")
+    end = int(to or port)
+    return end if at == NET.pod and meets(text, address, port=end, name="through", dev=dev) == "accept" else None
+
+
+@pytest.mark.security
+@pytest.mark.parametrize("vpn", [None, "lab.ovpn"])
+@pytest.mark.parametrize("mode", ["record", "enforce"])
+def test_s6_a_pods_desktop_is_reached_from_the_hosts_own_address_on_the_outer_network_and_from_nowhere_else(mode, vpn):
+    """Caught: under `record` a tunnel leads to every port of the pod, and `pod.ports` or a booked listener may name the desktop's."""
+    host, port = SHOWN.desktop
+    given = {"mode": mode, "vpn": vpn, "listeners": [4444, keeper.DESKTOP], "ports": [[8443, 8443, "tcp"], [9000, keeper.DESKTOP, "tcp"]]}
+    text, bare = (keeper.ruleset(rules(**given), net) for net in (SHOWN, NET))
+    assert lands(text, host, "eth0", port) == keeper.DESKTOP
+    for address, dev in (("172.30.0.3", "eth0"), ("198.51.100.7", "eth0"), ("10.10.10.5", "tun0"), (host, "tun0")):
+        assert keeper.DESKTOP not in [lands(text, address, dev, at) for at in (port, keeper.DESKTOP, 9000)]
+        assert lands(text, address, dev, 8443) == 8443
+    # the way out of the pod is the same with it and without, and so is every chain but the two that lead in
+    assert {line for line in text.splitlines() if line not in bare.splitlines()} == {
+        line for line in text.splitlines() if line.startswith("add rule") and str(keeper.DESKTOP) in line and host in line}
+    assert lands(bare, host, "eth0", port) is None
+
+
+@pytest.mark.security
+@pytest.mark.parametrize("mode", ["record", "enforce"])
+def test_s6_without_a_rules_file_a_desktop_is_as_closed_as_a_published_port(mode):
+    text = keeper.ruleset(keeper.no_rules(mode), SHOWN)
+    host, port = SHOWN.desktop
+    assert lands(text, host, "eth0", port) is lands(text, host, "eth0", 8443) is lands(text, "10.10.10.5", "tun0", keeper.DESKTOP) is None
 
 
 @pytest.mark.security

@@ -34,7 +34,7 @@ is set up. `off` says that none is wanted, and ends that line.
 
 A public source, a mirror or an update server that no list names is refused from the first run on. The refusal names the host, and
 `pod.extra_allow` admits it. The third parties that the harness's own scans ask are named in the pipelines' files and stand open on the
-web's ports. A desktop has no link behind a gateway, and an IPv6 target is not reached.
+web's ports. An IPv6 target is not reached.
 
 The first **Pod up** builds the gateway's image and needs magi-core, which writes the rules. Where the gateway does not stand, no pod
 is made, and the answer says what to mend.

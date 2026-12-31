@@ -2,12 +2,14 @@
 wrapper, the gateway's image and the internet; run by hand on the operator's machine. A `Keeper` of the
 test's over a root of its own keeps the rules, so no stack is needed. `nat` needs Exegol Pro."""
 import shutil
+import socket
 import subprocess
 import threading
 import time
 from collections.abc import Callable, Iterator
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from ipaddress import ip_address
+from ipaddress import ip_address, ip_network
+from urllib.parse import urlsplit
 
 import pytest
 from fixtures.engyaml import amend_engagement, new_engagement, set_scope
@@ -20,6 +22,7 @@ from magi.exec import gateway as GW
 from magi.exec.dockerapi import by_name
 from magi.exec.gateway import Keeper
 from magi.exec.service import ExecRefused, ExecService
+from magi.fileio import poll_until
 from magi.pods import gateway as G
 
 SLUG = "gw-itest"
@@ -143,3 +146,59 @@ def test_a_private_address_of_the_network_it_sits_in_is_reached_directly_without
 def test_a_pod_whose_vpn_its_gateway_holds_can_still_make_a_tunnel_of_its_own(made, docker_client):
     made(vpn="vpn/lab.ovpn").up(no_wait=False)
     assert _in_pod(docker_client, "ip", "tuntap", "add", "dev", "tun9", "mode", "tun") == 0
+
+
+def _docker(*argv: str) -> str:
+    return subprocess.run(["docker", *argv], capture_output=True, text=True, timeout=120, check=True).stdout
+
+
+def _answers(address: str, port: int) -> bool:
+    """Whether a web server answers this machine there."""
+    try:
+        with socket.create_connection((address, port), 5) as s:
+            s.sendall(b"GET / HTTP/1.0\r\n\r\n")
+            return s.recv(5) == b"HTTP/"
+    except OSError:
+        return False
+
+
+@pytest.mark.timeout(1500)
+@pytest.mark.parametrize("mode", ["record", "enforce"])
+def test_the_desktops_link_opens_from_this_machine_and_neither_from_a_vpn_nor_from_beside_the_gateway(made, docker_client, mode):
+    """The container `beside` stands on the gateway's outer network and is the far end of its VPN. A published port of the pod
+    answers it both ways, so a desktop that does not was kept from it."""
+    asked, beside = {"gateway": mode, "desktop": True, "ports": ["8443"]}, f"{SLUG}-beside"
+    pods = made(**asked)
+    pods.up(no_wait=False)
+    link = urlsplit(pods.status()["desktop_url"])
+    assert link.hostname == "127.0.0.1" and link.port and _answers("127.0.0.1", link.port)
+    assert not _answers(docker_client.networks.get("bridge").attrs["IPAM"]["Config"][0]["Gateway"], link.port)
+    pods.stop()
+    pods.up(no_wait=False)
+    assert urlsplit(pods.status()["desktop_url"]) == link and poll_until(lambda: _answers("127.0.0.1", link.port) or None, 60)
+
+    gateway = G.Gateway(docker_client, SLUG, pods.d)
+    outer = by_name(docker_client, gateway.name).attrs["NetworkSettings"]["Networks"][gateway.outer]["IPAddress"]
+    far = str(ip_network(docker_client.networks.get(gateway.outer).attrs["IPAM"]["Config"][0]["Subnet"])[5])
+    far_key, far_public, key, public = _docker("run", "--rm", "--entrypoint", "sh", gateway.tag, "-c", (
+        'for _ in 1 2; do k=$(wg genkey); echo "$k"; echo "$k" | wg pubkey; done')).split()
+    try:
+        _docker("run", "-d", "--name", beside, "--network", gateway.outer, "--ip", far, "--cap-add", "NET_ADMIN", "--entrypoint", "sh",
+                gateway.tag, "-c", 'umask 077; echo "$1" > /etc/wireguard/wg0.conf; wg-quick up wg0 && exec sleep infinity', "sh",
+                f"[Interface]\nPrivateKey = {far_key}\nAddress = 10.99.0.1/24\nListenPort = 51820\n"
+                f"[Peer]\nPublicKey = {public}\nAllowedIPs = 10.99.0.2/32")
+        made(**asked, vpn="vpn/lab.conf")
+        (pods.d / "vpn/lab.conf").write_text(
+            f"[Interface]\nPrivateKey = {key}\nAddress = 10.99.0.2/24\n"
+            f"[Peer]\nPublicKey = {far_public}\nEndpoint = {far}:51820\nAllowedIPs = 10.99.0.0/24\nPersistentKeepalive = 1\n")
+        assert _in_pod(docker_client, "sh", "-c", "python3 -m http.server -d /tmp 8443 >/dev/null 2>&1 &") == 0
+
+        def arrives(address: str, port: int) -> bool:
+            connect = "import socket, sys; socket.create_connection((sys.argv[1], int(sys.argv[2])), 5)"
+            return by_name(docker_client, beside).exec_run(["python3", "-c", connect, address, str(port)]).exit_code == 0
+        for address in (outer, "10.99.0.2"):
+            assert poll_until(lambda at=address: arrives(at, 8443) or None, 60), address
+            assert [port for port in (link.port, 6080) if arrives(address, port)] == [], address
+        assert _answers("127.0.0.1", link.port)
+    finally:
+        subprocess.run(["docker", "rm", "-f", beside], capture_output=True, timeout=60, check=False)

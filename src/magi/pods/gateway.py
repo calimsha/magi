@@ -7,7 +7,7 @@ from __future__ import annotations
 import hashlib
 import ipaddress
 import os
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from functools import cached_property
 from pathlib import Path
 from typing import Any, cast
@@ -26,6 +26,9 @@ from magi.wrapperflags import PORT_SPEC, ports_refused
 from .dockercli import PodError, docker_run
 
 POOL = ipaddress.IPv4Network("198.18.0.0/15")    # each network takes a /29; no client's network uses it (RFC 2544)
+DESKTOP_PORTS = 16384     # the first port of the desktops' links: one for each /29 of POOL, below those a system hands out itself
+DESKTOP_HOST = "EXEGOL_DESKTOP_HOST"             # the address the image's noVNC listens on, in the pod's environment
+DESKTOP = 6080                                   # and its port
 _CAPS = ("NET_ADMIN", "NET_RAW", "NET_BIND_SERVICE", "SETUID", "SETGID", "CHOWN", "KILL")
 # The last takes "unreachable" out of the kernel's rate limit of about one a second, so that the pod sees every refusal.
 _SYSCTLS = ("net.ipv4.ip_forward=1", "net.ipv4.conf.all.src_valid_mark=1", "net.ipv4.icmp_ratemask=6160")
@@ -100,6 +103,18 @@ def _published(ports: Sequence[str]) -> list[str]:
     return out
 
 
+def desktop_port(pod: str) -> int:
+    """The port of the host's loopback that leads to the desktop of the pod with the inner address `pod`."""
+    return DESKTOP_PORTS + (int(ipaddress.IPv4Address(pod)) - int(POOL.network_address)) // 8
+
+
+def desktop_url(env: Iterable[str]) -> str | None:
+    """The link to the desktop of a pod behind its gateway, by the pod's environment `env`. None for a pod that was not
+    told where its noVNC listens."""
+    at = next((value for name, _, value in (e.partition("=") for e in env) if name == DESKTOP_HOST), None)
+    return f"http://127.0.0.1:{desktop_port(at)}" if at else None
+
+
 class Gateway:
     """The gateway of engagement `slug`, whose directory is `d`, and its two networks: `inner`, where the pod is, and
     `outer`, a bridge that no other container is on."""
@@ -137,7 +152,7 @@ class Gateway:
         self._make(self.outer)
         if _found(lambda: self.client.images.get(self.tag)) is None:
             docker_run("build", "-t", self.tag, str(repo_root() / "docker" / "gateway"), timeout=BUILD_S)
-        self._run(pod.ports)
+        self._run(pod)
         if poll_until(lambda: (self.files / "in" / "rules.json").is_file() or None, RULES_S):
             poll_until(lambda: not faults(self.d, pod) or None, READY_S)
         left = faults(self.d, pod)
@@ -167,16 +182,18 @@ class Gateway:
             raise PodError(f"network {self.inner} is not an internal macvlan: no gateway is made on it; remove it and run "
                            "`magi pod up` again")
 
-    def _run(self, ports: Sequence[str]) -> None:
+    def _run(self, pod: Pod) -> None:
         """Have the gateway's container run. One made with other options (another image, other ports) is replaced, and
         so is one that is not on the inner network."""
-        gw, pod = self._addresses()
+        gw, at = self._addresses()
+        link = desktop_port(at)
         argv = ["--restart", "unless-stopped", "--network", self.outer, "--cap-drop", "ALL",
                 *(a for cap in _CAPS for a in ("--cap-add", cap)), "--device", "/dev/net/tun",
                 *(a for s in _SYSCTLS for a in ("--sysctl", s)),
                 "-v", f"{self.files}/in:/gw/in:ro", "-v", f"{self.files}/out:/gw/out", "-v", f"{self.d}/vpn:/gw/vpn:ro",
-                "-e", f"GW_INNER={gw}", "-e", f"GW_POD={pod}", "-e", f"GW_UID={os.getuid()}", "-e", f"GW_GID={os.getgid()}",
-                *_published(ports), self.tag]
+                "-e", f"GW_INNER={gw}", "-e", f"GW_POD={at}", "-e", f"GW_UID={os.getuid()}", "-e", f"GW_GID={os.getgid()}",
+                *_published(pod.ports),
+                *(("-p", f"127.0.0.1:{link}:{link}/tcp", "-e", f"GW_DESKTOP={link}") if pod.desktop else ()), self.tag]
         made = hashlib.sha256("\0".join(argv).encode()).hexdigest()[:16]
         have = self._container(self.name)
         if have is not None and ((have.attrs["Config"].get("Labels") or {}).get(MADE) != made
@@ -194,6 +211,18 @@ class Gateway:
         docker_run("start", self.name)
 
     # ---------------------------------------------------------------- the pod
+
+    def desktop_args(self) -> list[str]:
+        """The wrapper's arguments by which the pod's noVNC listens on the inner address, at every start of the pod."""
+        return ["-e", f"{DESKTOP_HOST}={self._addresses()[1]}"]
+
+    def show_desktop(self) -> str:
+        """Start the desktop of the new pod again, whose first start came before the pod had the inner address. Returns
+        what went wrong, else ''."""
+        script = 'desktop-restart >> ~/.vnc/startup.log 2>&1; ss -Hltn "src $1" | grep -q .'
+        code, _ = by_name(self.client, self.pod).exec_run(["sh", "-c", script, "sh", f"{self._addresses()[1]}:{DESKTOP}"], user="root")
+        return "" if code == 0 else ("desktop: noVNC did not start, so its link leads nowhere; /root/.vnc/startup.log in the pod says "
+                                     "why, and `magi pod down`, then `magi pod up`, starts it again")
 
     def check(self) -> None:
         """PodError unless the pod stands behind this gateway alone."""

@@ -415,6 +415,8 @@ The gateway is a container of its own and the pod's only way out. The rules are 
 
 **The pod has to be behind it.** A command, a job, a pipeline, a line of a session and one typed on the pod's display run only while the gateway's inner network is the pod's only one. The pod is made behind it, and `magi pod up` fails where the gateway is not ready.
 
+**The pod's desktop is reached from the operator's machine alone.** Where the engagement has a desktop, the gateway forwards one more port to it, which Docker publishes on 127.0.0.1 of the host. It takes the connection only by its outer interface and from the host's own address there. In either mode nothing else reaches the desktop's port: no tunnel, no target, no other container, and no published or booked port that leads to it. The pod answers on such a connection and opens none by it.
+
 **A refusal is told as what it is.** The result of a job names what the gateway refused while it ran, and says that it was the gateway and not the target. So does an install that fails. Where the gateway was down or silent for a part of that time, both say so, and a pipeline's run settles nothing. What a refusal leaves of a pipeline's run is told in [`scope.md`](architecture/scope.md#what-a-refusal-leaves).
 
 Limits:
@@ -441,6 +443,8 @@ Limits:
 `test_gateway_keeper.py::test_the_way_is_open_until_the_rules_are_a_minute_old`,
 `test_gateway_keeper.py::test_s6_with_a_vpn_a_private_address_is_reached_by_a_tunnel_or_not_at_all`,
 `test_gateway_keeper.py::test_s6_a_gateway_that_starts_again_sends_nothing_astray_before_it_has_read_its_rules`,
+`test_gateway_keeper.py::test_s6_a_pods_desktop_is_reached_from_the_hosts_own_address_on_the_outer_network_and_from_nowhere_else`,
+`test_gateway_keeper.py::test_s6_without_a_rules_file_a_desktop_is_as_closed_as_a_published_port`,
 `test_gateway_keeper.py::test_the_judge_weighs_exclusion_then_path_then_name`,
 `test_gateway_keeper.py::test_a_forbidden_path_is_known_however_it_is_written`,
 `test_gateway_keeper.py::test_an_admitted_name_opens_no_address_but_those_it_is_answered_with`,
