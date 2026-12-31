@@ -2,6 +2,32 @@
 
 Storage & Blob → `references/storage-blob.md`; Queues, Service Bus, Event Grid & Tables → `references/messaging-events.md`.
 
+## Azure service hostnames that give away internal systems and environments
+
+**Assumption:** a resource's name is an internal label.
+**Signal:** `<name>.vault.azure.net`, `<name>.managedhsm.azure.net`, `<topic>.<region>-1.eventgrid.azure.net` or
+`<server>.database.windows.net` in a script, a configuration, a certificate, a log or an error, its label made of a
+system, a team or an environment (`crm-prod-kv`).
+**Where:** the names of vaults, HSM pools and SQL servers are unique in all of Azure and resolve for anyone; an Event
+Grid address also gives the region.
+**Test:** split the labels already seen into system, environment and region, then resolve each beside a made-up one:
+
+```bash
+dig +noall +comments +answer <name>.vault.azure.net A      # NOERROR: it exists
+dig +noall +comments +answer <made-up>.vault.azure.net A   # control: NXDOMAIN
+curl -si 'https://<name>.vault.azure.net/secrets?api-version=7.4' | grep -i '^www-authenticate'   # no token: the 401 names the tenant's sign-in address
+```
+
+The `curl` goes to a host of its own, so scope first (`skill_load('cloud-azure-methodology')`). It reads nothing, and the
+tenant it names tells whether the vault is the client's. Send an Event Grid address nothing: what it takes is events,
+which its subscribers act on.
+**Proof:** the names, where each was read, and the systems, environments and regions they show together: `info` by
+itself, more only by what a name leads to.
+**Not it:** a name you derived (`-dev`, `-uat`) that resolves: it exists, and anybody may own it; a name that resolves
+taken for one that can be read.
+**Next:** a vault → `references/security-keyvault.md`; a topic → `references/messaging-events.md`; a SQL server → "A
+`database.windows.net` server that answers over HTTPS", below.
+
 ## Relational & NoSQL data stores (SQL, MySQL, PostgreSQL, CosmosDB)
 
 Across all four: **reach the data via a leaked
@@ -59,6 +85,20 @@ TDE encryption keys; `…/transparentDataEncryption/write` — toggle TDE;
 **Persistence**: compromise or create a SQL user (enable SQL auth if
 needed); assign a held identity as Entra AD admin; backdoor the underlying
 VM if it's SQL-on-VM; add a standing firewall rule.
+
+#### A `database.windows.net` server that answers over HTTPS
+
+**Assumption:** an HTTP answer on the server's name is a web query endpoint, or shows a database open to the internet.
+**Signal:** 443 open on `<server>.database.windows.net`, or any HTTP status from it.
+**Where:** what answers is a regional gateway that the servers of many customers share. Clients reach a database through
+it on 1433 (1434 for the administrator's connection). The Azure SQL query editor is a page of the Azure portal that runs
+in the browser and uses 443 alone: it asks for a SQL or an Entra login, and on a public connection the server's firewall
+must allow the caller's address.
+**Test:** `curl -si https://<server>.database.windows.net/`, once, with no credential. Scan no port of the address
+behind it: it is not the client's alone.
+**Proof:** exposure is a login that succeeds from outside. With a credential approved for use, `mssqlclient.py` as
+above: error `40615` is the firewall refusing your address, `18456` the login refused.
+**Not it:** any HTTP status, or 443 or 1433 open: the gateway takes the connection for every server behind it.
 
 ### MySQL & PostgreSQL Flexible Server
 
