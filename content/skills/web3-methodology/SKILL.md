@@ -6,7 +6,7 @@ cwe: [CWE-190, CWE-284, CWE-294, CWE-347, CWE-1265]
 
 # Web3 Methodology — Contract & Chain-Protocol Review
 
-Operator-provisioned tools used here: check `command -v forge`, `command -v cast`, `command -v anvil`, `command -v slither`, `command -v halmos`, `command -v solc`, `command -v anchor`, `command -v solana-test-validator`.
+Operator-provisioned tools used here: check `command -v forge`, `command -v cast`, `command -v anvil`, `command -v slither`, `command -v halmos`, `command -v solc`, `command -v anchor`, `command -v solana-test-validator`. A pod has none of the first four unless its repository called for them: `tool_request(tool="toolchain-solidity", reason="…")` installs `forge`, `cast`, `anvil` and `slither`.
 If a required tool is missing, hand back its exact prerequisite; workers do not install it
 (`rules/core.md` §5). Other available branches may continue without claiming the missing coverage.
 
