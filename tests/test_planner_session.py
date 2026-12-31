@@ -110,18 +110,20 @@ def test_every_prompt_opens_with_the_slots_the_rows_the_gates_and_who_starts_nex
 
 
 def test_the_digest_line_of_a_hand_back_opens_its_summary(seeded):
-    """Its first 400 characters, on that line."""
+    """Its first 400 characters, on that line, where any other field stands at 300."""
     d, st = seeded
     rt = ScriptedRt()
     _turn(rt, d, st)
     spawn(st, OTHER, worker_id="worker:w1")
     ret(st, OTHER, summary="The export of the shop's orders\nanswers without a session. " + "x" * 400 + "END", ending="handback",
-        next_objective="read another customer's invoice")
+        next_objective="read another customer's invoice " + "y" * 400)
     at = st.state["last_seq"]
     _turn(rt, d, st)
     assert on_a_line(rt.texts[-1], f"#{at} handback", "The export of the shop's orders answers without a session.",
                      "read another customer's invoice")
-    assert "x" * 300 in rt.texts[-1] and "END" not in rt.texts[-1]
+    [line] = [x for x in rt.texts[-1].splitlines() if x.startswith(f"#{at} ")]
+    summary, objective = line.partition("summary ")[2].split("; next_objective ")
+    assert (len(summary), len(objective)) == (400, 300)
 
 
 def test_on_five_hundred_rows_each_part_of_a_fresh_and_of_a_resumed_prompt_keeps_its_bound_and_names_the_rest(tmp_path):

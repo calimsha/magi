@@ -25,6 +25,7 @@ from magi.mcp import tools_console as TC
 from magi.mcp.results import STEER, STEER_END
 from magi.mcp.worker import WorkerContext
 from magi.runtime.base import PromptResult, SessionEvent, Usage
+from magi.state import holds as HD
 from magi.state import wakes as W
 
 seeded = PS.seeded  # the shared fixture of fixtures.planner_session, named here for pytest
@@ -266,6 +267,30 @@ def test_o4_a_card_is_refused_until_the_turn_read_a_message_of_the_operators_and
     assert seen[0] == f"REFUSED: {TU.ANSWER_ONLY}" and seen[2].startswith(f"proposed /hold {OTHER}")
     assert [(p["line"], p["state"]) for p in rec["proposals"]] == [(f"/hold {OTHER}", "open")]
     assert seen[3].startswith("REFUSED: the operator reads this turn")
+
+
+@pytest.mark.security
+def test_o5_a_turn_a_record_woke_stays_under_the_ceiling_with_the_message_it_took_and_one_his_message_opened_is_outside(
+        seeded, writes):
+    """Its first session reads the message and fails, and the one on the next binding answers it: what both spent is
+    booked under the record's cause, and the run is at its ceiling with it."""
+    d, st = seeded
+    st.apply({"kind": "setting.set", "key": "budgets.max_cost_usd", "value": 0.75}, actor="operator")
+    TU.take(d, "where are we?")
+    turned(_planner(ScriptedRt(cost=2.0), d), st, TU.Said())
+    assert (st.runs.cost_usd(), st.runs.cost_usd(console=True)) == (0.0, 2.0) and not HD.overspent(st.state, st)
+    ids, before = writes(d, ASKED), len(st.runs.usage_rows())
+
+    async def step(ctx, _text, emit):
+        assert ASKED in await _look(ctx, emit)
+        return PromptResult("refusal", "", Usage(cost_usd=0.25), [])
+    st.apply({"kind": "gate.open", "scope_item": SI, "gate_kind": "state-change", "next_step": "place an order"})
+    _turn(ScriptedRt({"opus": step, "mistral-large": "Yes: it is next."}, cost=0.5), d, st)
+    turn, rec = _turns(st)[-1], _turn_records(d)[-1]
+    assert (rec["said"], rec["text"], turn["cause"]) == (ids, "Yes: it is next.", "gate")
+    assert [(u["binding"], u["worker_id"], u["cost_usd"]) for u in st.runs.usage_rows()[before:]] == [
+        ("opus", W.usage_worker("gate"), 0.25), ("mistral-large", W.usage_worker("gate"), 0.5)]
+    assert (st.runs.cost_usd(), st.runs.cost_usd(console=True)) == (0.75, 2.0) and HD.overspent(st.state, st)
 
 
 @pytest.mark.security
