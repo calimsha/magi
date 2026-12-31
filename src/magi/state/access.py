@@ -534,10 +534,9 @@ def unanswered(st: Mapping, mp: Mapping, *, worker: str | None = None, where: st
     return [Use(*(u[k] for k in Use._fields[:-1]), doubts=(*of,)) for u, of in sorted(newest.values(), key=lambda x: x[0]["seq"])]
 
 
-def nameable(u: Use) -> bool:
-    """Whether an outcome can name the account of `u`: its text reads back as that account, and as no secret."""
-    text = account_text(u._asdict())
-    return (who := AC.named(text)) is not None and who.name == u.account and looks_like_secret(text) is None
+def nameable(name: str, text: str) -> bool:
+    """Whether a record can name account `name` by `text`: it reads back as that account, and as no secret."""
+    return (who := AC.named(text)) is not None and who.name == name and looks_like_secret(text) is None
 
 
 # ---------------------------------------------------------------- what the lists ask of the rows as recorded
