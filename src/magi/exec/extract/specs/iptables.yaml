@@ -1,0 +1,16 @@
+names: [ip6tables, iptables]
+# without its rules a machine lets through what it kept out, or, where a chain's policy drops, nothing
+classes:
+  - {class: stopper, when: {given: ["--flush", "-F"], none: ["--help", "-h"]}}
+examples:
+  - line: "ssh root@10.0.0.5 'iptables -F; ip6tables -t nat --flush'"
+    contacts: ["10.0.0.5"]
+    acts: {stopper: [remote]}
+  - line: "ssh root@10.0.0.5 'iptables -L -n -v; iptables -t nat -S; iptables -C INPUT -p tcp --dport 80 -j ACCEPT'"
+    contacts: ["10.0.0.5"]
+    acts: {}
+  - line: "iptables -t nat -F"
+    contacts: []
+    files: {}
+    runs: [iptables]
+    acts: {stopper: [here]}

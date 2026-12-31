@@ -24,17 +24,21 @@ operands:
   - {kind: process, holds: names, repeat: true}
 classes:
   - {class: signaller, when: {none: ["-0", "-s0", "-V", "-l", "-s", "--list", "--signal", "--version"]}}
+  # as `kill`'s
+  - class: stopper
+    when:
+      none: ["-0", "-1", "-10", "-12", "-17", "-18", "-23", "-28", "-CHLD", "-CONT", "-HUP", "-SIGCHLD", "-SIGCONT", "-SIGHUP", "-SIGURG", "-SIGUSR1", "-SIGUSR2", "-SIGWINCH", "-URG", "-USR1", "-USR2", "-WINCH", "-V", "-l", "-s", "-s0", "--list", "--signal", "--version"]
 examples:
   - line: "killall -9 sleep"
     contacts: []
     files: {}
     runs: [killall]
-    classes: [signaller]
+    classes: [signaller, stopper]
   - line: "killall -r 'nuc.*'"
     contacts: []
     files: {}
     runs: [killall]
-    classes: [signaller]
+    classes: [signaller, stopper]
   - line: "killall --list"
     runs: [killall]
     classes: []
@@ -46,7 +50,13 @@ examples:
     classes: []
   - line: "killall -s9 sleep"
     runs: [killall]
-    classes: [signaller]
+    classes: [signaller, stopper]
   - line: "killall -10 sleep"
     runs: [killall]
     classes: [signaller]
+  - line: "ssh root@10.0.0.5 'killall -9 nginx'"
+    contacts: ["10.0.0.5"]
+    acts: {stopper: [remote]}
+  - line: "ssh root@10.0.0.5 'killall -HUP nginx; killall -0 nginx; killall -l'"
+    contacts: ["10.0.0.5"]
+    acts: {}

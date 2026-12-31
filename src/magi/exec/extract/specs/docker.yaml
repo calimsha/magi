@@ -146,7 +146,11 @@ variants:
       - {class: apart, when: {none: ["--entrypoint", "--mount", "--rootfs", "--volume", "--volumes-from", "-v"]}}
   # `docker container run`, `docker compose -f c.yml exec`: the words before the subcommand that runs one are passed over
   - names: [container, compose]
-    options: *run
+    options:
+      <<: *run
+      "--dry-run": &flag {kind: setting, value: joined, matches: {re: "(?:1|t|true)?", ignorecase: true}}
+      "--help": *flag
+      "--volumes": *flag
     operands:
       - {kind: text, repeat: true, matches: {re: "(?!(?:exec|run)\\Z).*", dotall: true}}
       - {kind: text}
@@ -160,6 +164,11 @@ classes:
   - {class: stopper, when: {first: {re: "kill|pause|restart|stop"}}}
   - {class: stopper, when: {first: {re: "compose|container"}, valued: {"": {re: "down|kill|pause|restart|stop"}}}}
   - {class: destroyer, when: {first: {re: "system|volume"}, valued: {"": {re: "prune|remove|rm"}}}}
+  - {class: destroyer, when: {given: ["--volumes", "-v"], none: ["--dry-run", "--help"], first: {re: compose}, valued: {"": {re: down}}}}
+  # another machine's daemon, by the name that this one's configuration gives it; `-c` of `run` is a share of the processor
+  - {class: apart, when: {given: ["--connection", "--context", "-c"], first: {re: "(?!(?:container|run)$).+"}}}
+  # its `-v` mounts nothing
+  - {class: apart, when: {first: {re: compose}, valued: {"": {re: down}}}}
 operands:
   - {kind: text, repeat: true}
 examples:
@@ -197,6 +206,15 @@ examples:
   - line: "docker -H box:2375 restart web"
     contacts: [box]
     acts: {stopper: [target]}
+  - line: "docker -c shop compose down -v; docker --context prod container stop web; podman --remote --url tcp://box:8080 volume rm data"
+    contacts: [box]
+    acts: {destroyer: [remote, target], stopper: [remote]}
+  - line: "docker compose --profile x --dry-run=false down --volumes"
+    contacts: []
+    acts: {destroyer: [remote]}
+  - line: "docker compose --no-ansi down; docker compose --dry-run down -v; docker compose down --volumes=false"
+    contacts: []
+    acts: {stopper: [remote]}
   - line: "docker run -it alpine"
     classes: [shell-changer, elsewhere, apart]
     pane: changed

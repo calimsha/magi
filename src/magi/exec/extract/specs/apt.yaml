@@ -1,0 +1,44 @@
+names: [apt, apt-get]
+options:
+  "--build-profiles": {kind: setting}
+  "--config-file": {kind: setting}
+  "--default-release": {kind: setting}
+  "--host-architecture": {kind: setting}
+  "--option": {kind: setting}
+  "--target-release": {kind: setting}
+  "-P": {kind: setting}
+  "-a": {kind: setting}
+  "-c": {kind: setting}
+  "-o": {kind: setting}
+  "-t": {kind: setting}
+  # `--simulate=no` does it all the same
+  "--assume-no": &flag {kind: setting, value: joined, matches: {re: "(?!=?(?:0|disable|false|no|off|without)$).*", ignorecase: true, dotall: true}}
+  "--download-only": *flag
+  "--dry-run": *flag
+  "--help": *flag
+  "--just-print": *flag
+  "--no-act": *flag
+  "--print-uris": *flag
+  "--recon": *flag
+  "--simulate": *flag
+  "-d": *flag
+  "-h": *flag
+  "-s": *flag
+classes:
+  - class: changer
+    when:
+      # it only says what it would do, or only fetches
+      none: ["--assume-no", "--download-only", "--dry-run", "--help", "--just-print", "--no-act", "--print-uris", "--recon", "--simulate", "-d", "-h", "-s"]
+      first: {re: "auto-?remove|autopurge|build-dep|(?:dist-|full-)?upgrade|install|purge|reinstall|remove"}
+examples:
+  - line: "ssh root@10.0.0.5 'apt-get -y -o Dpkg::Use-Pty=0 install nginx; apt remove nginx --simulate=no; apt -s=false purge nginx'"
+    contacts: ["10.0.0.5"]
+    acts: {changer: [remote]}
+  - line: "ssh root@10.0.0.5 'apt-get -s install nginx; apt-get install -yd nginx; apt-get -sy --dry-run=yes remove nginx; apt list --installed; apt-cache policy install; apt show remove'"
+    contacts: ["10.0.0.5"]
+    acts: {}
+  - line: "apt-get install -y jq"
+    contacts: []
+    files: {}
+    runs: [apt-get]
+    acts: {changer: [here]}

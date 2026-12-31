@@ -1,4 +1,4 @@
-names: [chgpasswd, chgpasswd2, chgpasswd3, createdomuser, setuserinfo, setuserinfo2]
+names: [chgpasswd, chgpasswd2, chgpasswd3, chgpasswd4, createdomuser, setuserinfo, setuserinfo2]
 language: rpcclient
 operands:
   - {kind: text, part: subject}

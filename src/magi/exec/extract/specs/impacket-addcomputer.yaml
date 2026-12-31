@@ -1,0 +1,38 @@
+names: [addcomputer.py, addcomputer_ldap_spn.py, impacket-addcomputer, ouned-addcomputer]
+# as the tools of `impacket-identity`: the operand is who the tool is, the hosts are the `-dc-ip` family's
+syntax: words
+prefixes: true
+options:
+  "-dc-ip": {kind: host, forms: [bare]}
+  "-dc-host": {kind: host, forms: [bare]}
+  "-target-ip": {kind: host, forms: [bare]}
+  "-hashes": {kind: credential, part: hash}
+  "-aesKey": {kind: credential}
+  "-computer-pass": {kind: credential}
+  "-computer-name": {kind: text, part: subject}
+  "-spn": {kind: text}
+  "-baseDN": {kind: setting}
+  "-computer-group": {kind: setting}
+  "-domain-netbios": {kind: setting}
+  "-method": {kind: setting}
+  "-port": {kind: setting}
+  "-delete": null
+  "-no-add": null
+operands:
+  - {kind: credential, part: user, repeat: true}
+classes:
+  - {class: deleter, when: {given: ["-delete"], none: &shows ["--help", "-h"]}}
+  # with `-no-add` it sets the password of one there is
+  - {class: changer, when: {none: *shows}}
+examples:
+  - line: "addcomputer.py -computer-name evil.io -computer-pass evil.io -spn evil.io -hashes evil.io -aesKey evil.io -dc-ip 192.0.2.10 CORP/u:pw"
+    contacts: ["192.0.2.10"]
+    mentions: [evil.io]
+    acts: {changer: [target]}
+  - line: "impacket-addcomputer -computer-name 'ws9$' -delete -dc-host dc01 CORP/u:pw"
+    contacts: [dc01]
+    acts: {deleter: [target]}
+    subjects: ["ws9$"]
+  - line: "addcomputer.py -h"
+    contacts: []
+    acts: {}

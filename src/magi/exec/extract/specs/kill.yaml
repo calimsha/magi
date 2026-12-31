@@ -17,15 +17,23 @@ operands:
   - {kind: process, holds: ids, repeat: true}
 classes:
   - {class: signaller, when: {none: ["-0", "-L", "-l", "-n", "-p", "-s", "--list", "--pid", "--signal", "--table"]}}
+  # any signal ends a process but these, by which a service reads its configuration again or goes on. The shell's own jobs are none
+  # of the machine's, and a word that is no id is none of bash's `kill`
+  - {class: stopper, when: {given: ["-15", "-9", "-KILL", "-SIGKILL", "-SIGTERM", "-TERM"], none: ["-L", "-l", "--list", "--table"], every: &process {re: "(?!%|\\$!$|\\$\\{!\\}$|\\$\\(jobs -p\\)$|[A-Za-z]+$).*", dotall: true}}}
+  - class: stopper
+    when:
+      none: ["-0", "-1", "-10", "-12", "-17", "-18", "-23", "-28", "-CHLD", "-CONT", "-HUP", "-SIGCHLD", "-SIGCONT", "-SIGHUP", "-SIGURG", "-SIGUSR1", "-SIGUSR2", "-SIGWINCH", "-URG", "-USR1", "-USR2", "-WINCH", "-L", "-l", "-n", "-p", "-s", "--list", "--pid", "--signal", "--table"]
+      first: {re: ".+", dotall: true}
+      every: *process
 examples:
   - line: "kill $(cat x.pid)"
     contacts: []
     files: {all: [x.pid]}
     runs: [kill, cat]
-    classes: [signaller, printer, pass-through]
+    classes: [signaller, stopper, printer, pass-through]
   - line: "kill -KILL -500"
     runs: [kill]
-    classes: [signaller]
+    classes: [signaller, stopper]
   - line: "kill -s 0 $PID"
     runs: [kill]
     classes: []
@@ -37,3 +45,12 @@ examples:
     files: {written: [/dev/null]}
     runs: [kill]
     classes: []
+  - line: "ssh root@10.0.0.5 'kill 812'"
+    contacts: ["10.0.0.5"]
+    acts: {stopper: [remote]}
+  - line: "ssh root@10.0.0.5 'kill -9 -1'"
+    contacts: ["10.0.0.5"]
+    acts: {stopper: [remote]}
+  - line: "ssh root@10.0.0.5 'kill -0 812; kill -HUP 812; kill -USR1 812; kill -l; kill -9 %1; kill $!; kill the process'"
+    contacts: ["10.0.0.5"]
+    acts: {}

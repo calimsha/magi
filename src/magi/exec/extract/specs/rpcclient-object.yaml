@@ -1,0 +1,10 @@
+names: [adddriver, addform, addprinter, createdomalias, createdomgroup, createsecret, createtrustdom, createtrustdomex2,
+        createtrustdomex3, dfsadd, dswriteaccountspn, lsaaddacctrights, lsaaddpriv, lsacreateaccount, lsadelpriv,
+        lsaremoveacctrights, lsasettrustdominfo, netshareadd, netsharesetdfsflags, netsharesetinfo, setdriver, setform, setjob,
+        setprinter, setprinterdata, setprintername, setsecret, storeprivatedata]
+language: rpcclient
+classes: [changer]
+examples:
+  - line: "rpcclient -U 'a%b' -c 'netshareadd C:/x x 10 y; netshareenum' 10.0.0.5"
+    contacts: ["10.0.0.5"]
+    acts: {changer: [target]}

@@ -33,7 +33,7 @@ NO_ROW = {
         slither slither-check-erc slither-check-upgradeability solc spikee t_lf target_asan x86_64-w64-mingw32-gcc
     """,
     "installs: what it fetches is a registry's, or a URL written with its scheme": """
-        apt apt-get dpkg import-module install-module msiexec rpm vboxmanage virtualbox-6.1.8-137981-win
+        dpkg import-module install-module msiexec rpm vboxmanage virtualbox-6.1.8-137981-win
     """,
     "files, users and the shell of this machine": """
         getcap groups last lastlog loginctl mkfifo namei oathtool split ssh-keygen stty tar uuidgen vi w who zip
@@ -47,28 +47,27 @@ NO_ROW = {
         sysadminctl sysctl system_profiler systemsetup wpa_cli
     """,
     "network state and discovery: what it takes is written as addresses": """
-        arp get-netfirewallrule get-netneighbor get-netroute get-nettcpconnection get-netudpendpoint ip6tables
-        ipconfig iptables nbtscan netdiscover new-netfirewallrule nft route
+        arp get-netfirewallrule get-netneighbor get-netroute get-nettcpconnection get-netudpendpoint
+        ipconfig nbtscan netdiscover route
     """,
     "Windows and PowerShell acting on the machine it runs on": """
-        add-addbsidhistory add-mppreference add-type appcmd asktgs backdoor backdoor.bat calc convert-nametosid
+        add-type appcmd asktgs backdoor backdoor.bat calc convert-nametosid
         convertto-securestring diskshadow djoin dsregcmd dumpguard fl fodhelper format-list get-adfsrelyingpartytrust
         get-adobjectacl get-applockerpolicy get-itemproperty get-mpcomputerstatus get-mppreference
         get-mssqlcredentialpasswords get-mssqllinkpasswords get-pxecreds get-smbconnection get-smbshare gpupdate iex
         invoke-aclscanner invoke-allchecks invoke-atomictest invoke-nightmare invoke-passthecert invoke-privesccheck
-        new-itemproperty new-object new-service ntdsutil out-string powershell-import register-scheduledtask
-        remove-adserviceaccount revshell rundll32 select-object set-mppreference shell.cmd sort-object swarmer
-        systeminfo tscon vssadmin where-object wsl
+        new-object ntdsutil out-string powershell-import register-scheduledtask
+        remove-adserviceaccount revshell rundll32 select-object shell.cmd sort-object swarmer
+        systeminfo tscon where-object wsl
     """,
     "a domain it names by `--domain`, which is written as a dotted name": "standin",
     "a provider's client with no destination on the line: the account is its configuration's": """
-        add-sccmdevicetocollection aws_signing_helper cbt connect-azaccount connect-exchangeonline connect-mggraph
+        aws_signing_helper cbt connect-azaccount connect-exchangeonline connect-mggraph
         dsnap gcp_delegation.py get-aadintptaspylog get-aadintsynccredentials
         get-applicationproxyassignedusersandgroups get-azaccesstoken get-azresourcegroupdeployment get-azuretoken
         get-mgapplication get-mgdevice get-mggroup get-mgserviceprincipal get-mguser get-mguserapproleassignment
         get-mgusermemberof get-mguserowneddevice get-sccmcomputer get-sccmsession gh install-aadintptaspy
-        invoke-enumerateazureblobs invoke-enumerateazuresubdomains invoke-sccmdevicecheckin new-mggroupmember
-        new-sccmapplication new-sccmapplicationdeployment new-sccmcollection nord-stream
+        invoke-enumerateazureblobs invoke-enumerateazuresubdomains invoke-sccmdevicecheckin nord-stream
         remove-aadintptaspy requestcert.py s3-account-search s3scanner salt-key
         save-azresourcegroupdeploymenttemplate
     """,

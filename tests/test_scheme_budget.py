@@ -70,7 +70,7 @@ KNOWN_NAMES = {
     "exec/extract/readings.py": _places("jq powershell"),
     "exec/extract/signals.py": _places("kill"),
     "exec/extract/tables.py": _places("""
-        builtin command diff docker env eval*2 exec*2 exit*2 ftp git go http
+        apk builtin command diff docker env eval*2 exec*2 exit*2 ftp git go http
         java*2 lua mariadb mysql nmap perl php python read rsync ruby scp script service sftp sh sleep source sqlite ssh telnet
         tftp time*2 trap ts az
     """),

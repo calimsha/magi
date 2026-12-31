@@ -12,7 +12,14 @@ options:
   "-neo4j-host": {kind: host, forms: [bare]}
   "-u": {kind: setting, part: user}
   "-username": {kind: setting, part: user}
-  "-user": {kind: text}
+  "-user": {kind: text, part: subject}
+  "-group": {kind: setting}
+  "-ldap-port": {kind: setting}
+  "-ldap-scheme": {kind: setting}
+  "-ldap-user-dn": {kind: setting}
+  "-sam": {kind: setting}
+  "-spns": {kind: setting}
+  "-timeout": {kind: setting}
   "-p": {kind: credential}
   "-password": {kind: credential}
   "-pass": {kind: credential}
@@ -30,6 +37,10 @@ options:
   "-output": {kind: file, role: written}
 operands:
   - {kind: text, repeat: true}
+# the action of `account` stands anywhere behind it
+classes:
+  - {class: deleter, when: {none: &shows ["--help", "-h"], first: &account {re: account}, valued: {"": {re: delete}}}}
+  - {class: changer, when: {none: *shows, first: *account, valued: {"": {re: "create|update"}}}}
 examples:
   - line: "certipy find -u admin -p pw -dc-ip $(cat /workspace/fl-dc.txt)"
     contacts: []
@@ -47,6 +58,14 @@ examples:
   - line: "certipy account create -u u -p x -user evil.io -pass evil.io -dc-ip 192.0.2.10"
     contacts: ["192.0.2.10"]
     mentions: [evil.io]
+    acts: {changer: [target]}
+  - line: "certipy account -u u -p x -dc-ip 192.0.2.10 -user bob -upn adm update; certipy account delete -u u -p x -dc-ip 192.0.2.10 -user eve"
+    contacts: ["192.0.2.10"]
+    acts: {changer: [target], deleter: [target]}
+    subjects: [bob, eve]
+  - line: "certipy account -u u -p x -dc-ip 192.0.2.10 -user update read; certipy account -h"
+    contacts: ["192.0.2.10"]
+    acts: {}
   - line: "certipy forge -ca-pfx ca.pfx -ca-password evil.io -upn a -output evil.io"
     contacts: []
     mentions: [evil.io]

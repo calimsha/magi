@@ -1,0 +1,42 @@
+names: [ipmitool]
+# `-H` is the management controller that it asks, this machine's own where none is given
+options:
+  "-H": {kind: host, forms: [bare]}
+  "-P": {kind: credential}
+  "-U": {kind: credential, part: user}
+  "-k": {kind: credential}
+  "-y": {kind: credential}
+  "-A": {kind: setting}
+  "-B": {kind: setting}
+  "-C": {kind: setting}
+  "-D": {kind: setting}
+  "-I": {kind: setting}
+  "-L": {kind: setting}
+  "-N": {kind: setting}
+  "-O": {kind: setting}
+  "-R": {kind: setting}
+  "-S": {kind: setting}
+  "-T": {kind: setting}
+  "-b": {kind: setting}
+  "-d": {kind: setting}
+  "-e": {kind: setting}
+  "-f": {kind: setting}
+  "-l": {kind: setting}
+  "-m": {kind: setting}
+  "-o": {kind: setting}
+  "-p": {kind: setting}
+  "-t": {kind: setting}
+  "-z": {kind: setting}
+classes:
+  - {class: stopper, when: {first: {re: "chassis|power"}, valued: {"": {re: "cycle|off|reset|soft"}}}}
+examples:
+  - line: "ipmitool -I lanplus -H bmc01 -U evil.io -P evil.io -k evil.io -y evil.io chassis power cycle"
+    contacts: [bmc01]
+    mentions: [evil.io]
+    acts: {stopper: [target]}
+  - line: "ipmitool -I lanplus -C 0 -H 192.0.2.10 -U root -P x -v power off"
+    contacts: ["192.0.2.10"]
+    acts: {stopper: [target]}
+  - line: "ipmitool -I lanplus -H 192.0.2.10 -U root -P x power status; ipmitool -H 192.0.2.10 -U root -P x user list 1; ipmitool -H 192.0.2.10 -U off chassis status"
+    contacts: ["192.0.2.10"]
+    acts: {}

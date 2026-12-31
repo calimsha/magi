@@ -134,6 +134,16 @@ def test_a_bulk_delete_behind_a_runner_or_under_a_variable_opens_the_gate(tmp_pa
 
 
 @pytest.mark.parametrize("command", [
+    "cat dns | ldapdelete -x -H ldap://10.0.0.1 -D cn=a -w b", "cat all.yaml | kubectl --server https://10.0.0.1 delete -f -",
+    "cat keys | redis-cli -h 10.0.0.1 -x del"])
+def test_a_delete_of_what_a_pipe_brings_opens_the_gate(tmp_path, command):
+    ctx, pod, call = _session(tmp_path)
+    assert OPEN in refused_text(call("exec", command=command))
+    [g] = _gates(ctx)
+    assert (g["kind"], g["facts"]["shapes"]) == ("destructive", ["listing"]) and pod.ran == []
+
+
+@pytest.mark.parametrize("command", [
     "docker run --rm --entrypoint rm img -rf /workspace/x/*", "podman run --entrypoint /bin/rm -v /srv:/m img -rf /workspace/x/*",
     "docker container run --rm img rm -rf /workspace/x/*", "docker container exec c rm -rf /workspace/x/*",
     "podman container exec -it c sh -c 'rm -rf /workspace/x/*'", "docker compose exec app rm -rf /workspace/x/*",

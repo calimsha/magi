@@ -1,0 +1,29 @@
+names: [dnf, microdnf, yum]
+options:
+  "--config": {kind: setting}
+  "--debuglevel": {kind: setting}
+  "--disablerepo": {kind: setting}
+  "--enablerepo": {kind: setting}
+  "--errorlevel": {kind: setting}
+  "--exclude": {kind: setting}
+  "--installroot": {kind: setting}
+  "--releasever": {kind: setting}
+  "--repo": {kind: setting}
+  "--setopt": {kind: setting}
+  "-R": {kind: setting}
+  "-c": {kind: setting}
+  "-d": {kind: setting}
+  "-e": {kind: setting}
+  "-x": {kind: setting}
+classes:
+  - class: changer
+    when:
+      none: ["--assumeno", "--downloadonly", "--help", "-h"]
+      first: {re: "autoremove|distro-sync|downgrade|erase|group(?:install|remove)|install|localinstall|reinstall|remove|up(?:date|grade)"}
+examples:
+  - line: "ssh root@10.0.0.5 'yum -y --enablerepo epel install nginx; dnf remove nginx'"
+    contacts: ["10.0.0.5"]
+    acts: {changer: [remote]}
+  - line: "ssh root@10.0.0.5 'yum list installed; dnf info remove; dnf --assumeno install nginx'"
+    contacts: ["10.0.0.5"]
+    acts: {}

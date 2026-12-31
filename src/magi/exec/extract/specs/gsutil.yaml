@@ -8,6 +8,10 @@ options:
   "-i": {kind: credential, part: user}
   "-o": {kind: setting}
   "-u": {kind: setting}
+  "-D": null
+  "-DD": null
+  "-m": null
+  "-q": null
 variants:
   # `rm` names what it deletes, a wildcard a pattern of it, `rsync` a source before what it writes to
   - names: [rm]
@@ -23,12 +27,53 @@ variants:
       "-j": {kind: setting}
       "-x": {kind: setting}
       "-y": {kind: setting}
+      "-C": null
+      "-J": null
+      "-P": null
+      "-R": null
+      "-U": null
+      "-c": null
+      "-d": null
+      "-e": null
+      "-i": null
+      "-n": null
+      "-p": null
+      "-r": null
+      "-u": null
     operands:
       - {kind: text}
       - {kind: path}
     classes:
       - bulk
       - {class: deleter, when: {given: ["-d"], none: ["-n"]}}
+      # to a bucket, which stands last: behind a word that is none, or with buckets alone
+      - {class: changer, when: {none: ["-n"], opens: &into {re: "(?:cp|mv|rsync) (?:.+ )?(?!(?:gs|s3)://)\\S+ (?:gs|s3)://.*"}}}
+      - {class: changer, when: {none: ["-n"], opens: &copies {re: "(?:cp|mv|rsync) .+ (?:gs|s3)://.*"}, every: &buckets {re: "cp|mv|rsync|(?:gs|s3)://.*", dotall: true}}}
+  - names: [cp, mv]
+    options:
+      "-L": {kind: setting}
+      "-a": {kind: setting}
+      "-j": {kind: setting}
+      "-s": {kind: setting}
+      "-z": {kind: setting}
+      "--stet": null
+      "-A": null
+      "-D": null
+      "-I": null
+      "-J": null
+      "-P": null
+      "-R": null
+      "-U": null
+      "-Z": null
+      "-c": null
+      "-e": null
+      "-n": null
+      "-p": null
+      "-r": null
+      "-v": null
+    classes:
+      - {class: changer, when: {opens: *into}}
+      - {class: changer, when: {opens: *copies, every: *buckets}}
 classes:
   - {class: destroyer, when: {first: {re: rb}}}
 examples:
@@ -39,6 +84,15 @@ examples:
     runs: [gsutil]
   - line: "gsutil cp gs://bucket-name/o http://192.0.2.10/o"
     contacts: ["192.0.2.10", storage.googleapis.com]
+  - line: "gsutil -m cp -r -z html ./site gs://b/site; gsutil -m rsync -r ./site gs://b"
+    contacts: [storage.googleapis.com]
+    files: {}
+    acts: {changer: [target]}
+  - line: "gsutil mv gs://a/x gs://b/x"
+    acts: {changer: [target]}
+  - line: "gsutil -m cp -r gs://b/a gs://b/c ./site; gsutil rsync -n ./site gs://b"
+    contacts: [storage.googleapis.com]
+    acts: {}
   - line: "gsutil -m rm -r gs://b"
     contacts: [storage.googleapis.com]
     mentions: []
@@ -53,7 +107,7 @@ examples:
     contacts: [storage.googleapis.com]
     mentions: []
     files: {}
-    classes: [bulk, deleter]
+    classes: [bulk, changer, deleter]
   - line: "gsutil rsync -n -d x gs://b"
     classes: [bulk]
   - line: "gsutil rb gs://b"

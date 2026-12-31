@@ -1,4 +1,5 @@
-names: [deletedomuser]
+names: [deldriver, deldriverex, deletealias, deletedomgroup, deletedomuser, deleteform, deletesecret, deletetrustdom, dfsremove,
+        netsharedel]
 language: rpcclient
 operands:
   - {kind: text, part: subject}

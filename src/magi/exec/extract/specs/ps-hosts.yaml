@@ -5,13 +5,11 @@ names: [invoke-command, invoke-cimmethod, new-ciminstance, get-ciminstance, get-
         get-netcomputer, get-netdomain, get-netdomaincontroller, get-netdomaintrust, get-netforesttrust, get-netgpo,
         get-netou, get-netuser, get-objectacl, get-userproperty, get-domaincomputer, get-domainforeigngroupmember,
         get-domainforeignuser, get-domaingpolocalgroup, get-domainobjectacl, get-domainpolicy, get-domainsid,
-        get-domaintrust, get-domaintrustmapping, get-domainuser, get-foresttrust, add-domaingroupmember,
-        add-domainobjectacl, get-adcomputer, get-addomain, get-addomaincontroller, get-adforest, get-adgroupmember,
-        get-adobject, get-adrootdse, get-adserviceaccount, get-adtrust, get-aduser, new-adobject, new-adserviceaccount,
-        set-adobject, set-aduser, new-gpo, get-gpo, remove-gpo, new-gplink, remove-gplink, new-machineaccount,
-        get-adidnsnodeattribute, get-adidnspermission, get-adidnszone, new-adidnsnode, remove-adidnsnode, get-mailbox,
-        get-mailboxpermission, get-inboxrule, get-managementroleassignment, get-rolegroupmember, get-vmhost,
-        get-vmhostservice]
+        get-domaintrust, get-domaintrustmapping, get-domainuser, get-foresttrust, get-adcomputer, get-addomain,
+        get-addomaincontroller, get-adforest, get-adgroupmember, get-adobject, get-adrootdse, get-adserviceaccount,
+        get-adtrust, get-aduser, get-gpo, remove-gpo, remove-gplink, get-adidnsnodeattribute, get-adidnspermission,
+        get-adidnszone, remove-adidnsnode, get-mailbox, get-mailboxpermission, get-inboxrule,
+        get-managementroleassignment, get-rolegroupmember, get-vmhost, get-vmhostservice]
 # the PowerShell cmdlets (PowerView, the AD, WMI, SCCM and Exchange modules) that act on the machine a parameter names;
 # a cmdlet is given only the parameters it has. A script block and a parameter name shortened are read as any word is
 syntax: powershell

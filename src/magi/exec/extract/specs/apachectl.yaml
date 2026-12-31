@@ -1,0 +1,22 @@
+names: [apache2ctl, apachectl]
+# it hands what it does not know to the server, whose `-k` takes the same verbs
+options:
+  "-C": {kind: setting}
+  "-D": {kind: setting}
+  "-c": {kind: setting}
+  "-d": {kind: setting}
+  "-f": {kind: setting}
+  "-k": {kind: setting}
+classes:
+  - {class: stopper, when: {first: &stops {re: "graceful(?:-stop)?|restart|stop"}}}
+  - {class: stopper, when: {valued: {"-k": *stops}}}
+examples:
+  - line: "ssh root@10.0.0.5 'apachectl graceful'"
+    contacts: ["10.0.0.5"]
+    acts: {stopper: [remote]}
+  - line: "ssh root@10.0.0.5 'apache2ctl -k stop'"
+    contacts: ["10.0.0.5"]
+    acts: {stopper: [remote]}
+  - line: "ssh root@10.0.0.5 'apachectl configtest; apachectl status; apache2ctl -S; apache2ctl -t -D stop'"
+    contacts: ["10.0.0.5"]
+    acts: {}

@@ -52,12 +52,55 @@ variants:
       "--encryption-key": {kind: setting}
       "--exclude": {kind: setting}
       "--gzip-in-flight": {kind: setting}
+      "--gzip-local": {kind: setting}
       "--if-generation-match": {kind: setting}
       "--if-metageneration-match": {kind: setting}
       "--predefined-acl": {kind: setting}
       "--storage-class": {kind: setting}
       "-j": {kind: setting}
       "-x": {kind: setting}
+      "-z": {kind: setting}
+      "--manifest-path": {kind: setting}
+      "--retain-until": {kind: setting}
+      "--retention-mode": {kind: setting}
+      "-L": {kind: setting}
+      "-s": {kind: setting}
+      "--all-versions": null
+      "--checksums-only": null
+      "--continue-on-error": null
+      "--daisy-chain": null
+      "--delete-unmatched-destination-objects": null
+      "--do-not-decompress": null
+      "--dry-run": null
+      "--gzip-in-flight-all": null
+      "--gzip-local-all": null
+      "--ignore-symlinks": null
+      "--include-managed-folders": null
+      "--no-clobber": null
+      "--no-preserve-acl": null
+      "--preserve-acl": null
+      "--preserve-posix": null
+      "--preserve-symlinks": null
+      "--print-created-message": null
+      "--read-paths-from-stdin": null
+      "--recursive": null
+      "--skip-if-dest-has-newer-mtime": null
+      "--skip-unsupported": null
+      "-A": null
+      "-D": null
+      "-I": null
+      "-J": null
+      "-P": null
+      "-R": null
+      "-U": null
+      "-Z": null
+      "-a": null
+      "-c": null
+      "-n": null
+      "-p": null
+      "-r": null
+      "-u": null
+      "-v": null
     # a command that copies names a source before what it writes to, `rm` what it deletes alone
     operands:
       - &copies {kind: text, matches: {re: "(?!rm$).*", dotall: true}}
@@ -71,6 +114,9 @@ variants:
       - {class: deleter, when: {none: ["--dry-run"], every: {re: "(?!(?:batch-operations|buckets|cat|cp|diagnose|du|folders|hash|hmac|insights|intelligence-configs|intelligence-findings|ls|managed-folders|mv|objects|operations|restore|rsync|service-agent|sign-url)$).*", dotall: true}}}
       - {class: destroyer, when: {given: ["-r", "-R", "--recursive"], none: ["--dry-run"], valued: {"": {re: rm}}}}
       - {class: destroyer, when: {opens: {re: "storage buckets delete"}}}
+      # to a bucket, which stands last: behind a word that is none, or with buckets alone
+      - {class: changer, when: {none: &previews ["--dry-run", "--help", "-h"], opens: {re: "storage (?:cp|mv|rsync) (?:.+ )?(?!(?:gs|s3)://)\\S+ (?:gs|s3)://.*"}}}
+      - {class: changer, when: {none: *previews, opens: {re: "storage (?:cp|mv|rsync) .+ (?:gs|s3)://.*"}, every: {re: "storage|cp|mv|rsync|(?:gs|s3)://.*", dotall: true}}}
 # by its command: its groups, then the first verb, then the names it is given
 classes:
   # of `compute`, what holds data or runs
@@ -129,7 +175,7 @@ examples:
     contacts: [googleapis.com]
     mentions: []
     files: {}
-    classes: [bulk, deleter]
+    classes: [bulk, changer, deleter]
     acts: {deleter: [target]}
   - line: "gcloud storage rsync --dry-run --delete-unmatched-destination-objects x gs://b"
     classes: [bulk]
@@ -139,6 +185,17 @@ examples:
     classes: [changer]
   - line: "gcloud storage buckets delete gs://b"
     classes: [destroyer, deleter]
+  - line: "gcloud storage cp -r --cache-control no-store ./site gs://b/site; gcloud storage rsync -r ./site gs://b"
+    contacts: [googleapis.com]
+    files: {}
+    acts: {changer: [target]}
+  - line: "gcloud storage cp -z html gs://a/x ./y gs://b/"
+    acts: {changer: [target]}
+  - line: "gcloud storage mv gs://a/x gs://b/x"
+    acts: {changer: [target]}
+  - line: "gcloud storage cp -r gs://b/a gs://b/c ./site; gcloud storage rsync --dry-run ./site gs://b; gcloud storage cp --help"
+    contacts: [googleapis.com]
+    acts: {}
   - line: "gcloud version"
     contacts: []
   - line: "gcloud config set run/cpu 1.5"

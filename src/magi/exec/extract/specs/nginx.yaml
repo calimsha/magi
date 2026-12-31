@@ -1,0 +1,21 @@
+names: [nginx]
+options:
+  "-c": {kind: setting}
+  "-e": {kind: setting}
+  "-g": {kind: setting}
+  "-p": {kind: setting}
+  "-s": {kind: setting}
+classes:
+  - {class: stopper, when: {valued: {"-s": {re: "quit|stop"}}}}
+examples:
+  - line: "ssh root@10.0.0.5 'nginx -c /srv/n.conf -s quit'"
+    contacts: ["10.0.0.5"]
+    acts: {stopper: [remote]}
+  - line: "ssh root@10.0.0.5 'nginx -t; nginx -V; nginx -T -c /srv/stop'"
+    contacts: ["10.0.0.5"]
+    acts: {}
+  - line: "nginx -s stop"
+    contacts: []
+    files: {}
+    runs: [nginx]
+    acts: {stopper: [here]}
