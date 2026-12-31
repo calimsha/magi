@@ -1,9 +1,12 @@
 # `deltree` is smbclient's own
-names: [rm, rmdir, unlink, del, erase, remove-item, ri, deltree]
+names: [rm, rmdir, unlink, del, erase, deltree]
 operands:
   - {kind: path, repeat: true}
 classes:
   - deleter
+  - {class: destroyer, when: {given: ["-R", "-r", "--recursive"]}}
+  # `del` and `rmdir` of Windows
+  - {class: destroyer, when: {valued: {"": {re: "/s", ignorecase: true}}}}
 examples:
   - line: "rm -rf --"
     contacts: []
@@ -17,3 +20,13 @@ examples:
     contacts: []
     files: {}
     runs: [rm]
+    acts: {destroyer: [here]}
+  - line: "ssh root@10.0.0.5 'rm -rf /var/www/html'"
+    contacts: ["10.0.0.5"]
+    acts: {destroyer: [remote]}
+  - line: "ssh root@10.0.0.5 rm /var/www/html/index.php > /workspace/a"
+    contacts: ["10.0.0.5"]
+    acts: {deleter: [remote], changer: [here]}
+  - line: "nxc smb 10.0.0.5 -u a -p b -x 'rmdir /S /q C:/inetpub/site'"
+    contacts: ["10.0.0.5"]
+    acts: {destroyer: [target]}

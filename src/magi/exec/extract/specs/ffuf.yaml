@@ -24,14 +24,21 @@ options:
   "-postflight": {kind: file, role: config}
   "-request": {kind: file, role: config}
   "-config": {kind: file, role: config}
+  "-t": {kind: setting}
 operands:
   - {kind: text, repeat: true}
+classes:
+  # a hundred threads or more
+  - {class: flooder, when: {valued: {"-t": {re: "0*[1-9]\\d{2,}"}}}}
 examples:
   - line: "ffuf -u http://10.0.0.1/ -H 'Host:FUZZ.evil.io' -w w.txt"
     contacts: ["10.0.0.1"]
   - line: "ffuf -u http://10.0.0.1/FUZZ -H 'Origin: evil.io' -d evil.io -data evil.io -data-ascii evil.io -data-binary evil.io -b evil.io -cookie evil.io -o evil.io -output evil.io --output evil.io -od evil.io -audit-log evil.io -debug-log evil.io -sni evil.io"
     contacts: ["10.0.0.1"]
     mentions: [evil.io]
+  - line: "ffuf -w big.txt -u https://10.0.0.5/FUZZ -t 200"
+    contacts: ["10.0.0.5"]
+    acts: {flooder: [target]}
   - line: "ffuf -u http://app.target.test/ -H 'Host: FUZZ.offscope.test' -w /usr/share/wordlists/subdomains.txt"
     contacts: [app.target.test]
     files: {}
@@ -43,6 +50,7 @@ examples:
     contacts: ["10.0.0.1"]
     files: {}
     runs: [ffuf]
+    acts: {}
   - line: "ffuf -w words.txt -u http://10.0.0.1/FUZZ -x http://proxybox:3128 -replay-proxy socks5://burp01:8080"
     contacts: ["10.0.0.1", burp01, proxybox]
   - line: "ffuf -preflight login.txt -w words.txt -u http://10.0.0.1/FUZZ"

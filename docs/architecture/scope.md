@@ -125,6 +125,14 @@ What a word means follows from its position: the command it belongs to, the argu
 
 A form of ordinary work that the check misses is closed by a row, or by an example line in one, so that every check sees the same word. A trick played against the check is a known limit, stated in [`../security.md`](../security.md#what-is-not-promised).
 
+### What a command does at a target
+
+The same walk tells what a line does where it acts, apart from what it contacts. Each command keeps the machine it runs on and the command that took it there. `ssh h reboot > a` restarts `h` and writes `a` in the pod, and in `ssh h "$(cat f)"` the `cat` runs in the pod, since bash expands the word before `ssh` is given it. A tool that runs in the pod acts at a target where it takes a host and the line has it reach one, as `curl -X DELETE` does, or where its row says that it works on another machine by its own configuration, as `kubectl` does.
+
+What a tool does is for its row to say: it destroys a store or a tree whole, stops a machine or a service, floods, deletes, or changes an object. A statement that a database client sends is read by the rows of its language, found by the word it opens with. A file that a shell of the target writes by a redirection is a change by itself. Of a web request only the method and the form tell a change (`PUT`, `PATCH`, `DELETE`, an upload). A `POST` with a body tells none, since nothing in it sets a change apart from a login or a search.
+
+In a program's source a string is read where it spells a whole command line, or where it opens, in upper case, with a statement that destroys or stops. What the program's libraries do at a target is not seen, nor is a command that is built as the line runs or that a pipe brings. No check asks for this reading; the delete guard has one of its own.
+
 ### Contact, mention, text set aside
 
 A destination is a **contact** where a program may connect to it: a tool's host argument, a URL that begins a word, `/dev/tcp`, a variable or a file that feeds one of these. It is decided against the whole scope. A tool that reaches a fixed host when the line names none, as `aws s3 ls` does, has that host as a contact ([ADR-0057](../adr/0057-a-command-that-names-no-destination-is-given-the-one-its-tool-reaches.md)).
@@ -164,7 +172,7 @@ Some indirect forms are neither read nor refused: a run file named by a variable
 
 Before any of this, a tool that would reach a target asks the rules of engagement. Outside the testing window it is refused, also in an OSINT session, which has no scope check. Reading and writing files, waiting on jobs, stopping them and taking a screenshot stay open. The question is asked by each tool, so a new tool that reaches a target must ask it itself (`check_roe`).
 
-*In the code:* `exec/extract/` (`walk.py`, `shell.py`, `arguments.py`, `files.py`, `readings.py`, `specs/`, `tables.py`), `yamlio.py` (`undescribed`), `exec/scope.py` (`ScopeCheck.decide`), `mcp/linecheck.py` (`check_exec_line`, `check_content`), `mcp/panes.py`, `mcp/worker.py` (`check_roe`), `state/holds.py` (`closed`).
+*In the code:* `exec/extract/` (`walk.py`, `shell.py`, `arguments.py`, `files.py`, `readings.py`, `acts.py`, `specs/`, `tables.py`), `yamlio.py` (`undescribed`), `exec/scope.py` (`ScopeCheck.decide`), `mcp/calltext.py` (`CallText.acts`), `mcp/linecheck.py` (`check_exec_line`, `check_content`), `mcp/panes.py`, `mcp/worker.py` (`check_roe`), `state/holds.py` (`closed`).
 
 ## Session lines
 

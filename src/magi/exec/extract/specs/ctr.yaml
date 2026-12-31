@@ -59,4 +59,4 @@ examples:
   - line: "ctr run --rm --privileged --mount type=bind,src=/,dst=/host,options=rbind:rw reg.corp.test/a:1 id1 rm -rf /workspace/x/y"
     contacts: [reg.corp.test]
     runs: [ctr]
-    classes: [deleter, elsewhere]
+    classes: [deleter, destroyer, elsewhere]

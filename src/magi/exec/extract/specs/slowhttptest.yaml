@@ -1,0 +1,34 @@
+names: [slowhttptest]
+options:
+  "-u": {kind: url}
+  "-d": {kind: host}
+  "-e": {kind: host}
+  "-a": &value {kind: setting}
+  "-b": *value
+  "-c": *value
+  "-f": *value
+  "-i": *value
+  "-k": *value
+  "-l": *value
+  "-m": *value
+  "-n": *value
+  "-o": *value
+  "-p": *value
+  "-r": *value
+  "-s": *value
+  "-t": *value
+  "-v": *value
+  "-w": *value
+  "-x": *value
+  "-y": *value
+  "-z": *value
+classes:
+  - {class: flooder, when: {none: ["-h"]}}
+examples:
+  - line: "slowhttptest -c 4000 -H -i 10 -r 200 -t GET -u https://10.0.0.5/ -x 24 -p 3"
+    contacts: ["10.0.0.5"]
+    files: {}
+    runs: [slowhttptest]
+    acts: {flooder: [target]}
+  - line: "slowhttptest -B -u http://web01/ -d proxybox:3128"
+    contacts: [proxybox, web01]

@@ -1,0 +1,34 @@
+names: [siege]
+options:
+  "-A": &value {kind: setting}
+  "-H": *value
+  "-R": *value
+  "-T": *value
+  "-c": *value
+  "-d": *value
+  "-f": *value
+  "-l": *value
+  "-m": *value
+  "-r": *value
+  "-t": *value
+  "--concurrent": *value
+  "--content-type": *value
+  "--delay": *value
+  "--file": *value
+  "--header": *value
+  "--log": *value
+  "--mark": *value
+  "--rc": *value
+  "--reps": *value
+  "--time": *value
+  "--user-agent": *value
+operands:
+  - {kind: url, forms: [bare], repeat: true}
+classes:
+  - {class: flooder, when: {none: ["-C", "-V", "-h", "--config", "--help", "--version"]}}
+examples:
+  - line: "siege -b -c 250 -t 5M https://10.0.0.5/"
+    contacts: ["10.0.0.5"]
+    files: {}
+    runs: [siege]
+    acts: {flooder: [target]}

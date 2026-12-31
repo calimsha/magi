@@ -32,10 +32,10 @@ classes:
 examples:
   - line: "su - app -c 'rm -rf y'"
     runs: [su]
-    classes: [shell-changer, deleter, elsewhere]
+    classes: [shell-changer, deleter, destroyer, elsewhere]
   - line: "su app -c 'rm -rf /workspace/x/y'"
     runs: [su]
-    classes: [shell-changer, deleter]
+    classes: [shell-changer, deleter, destroyer]
   - line: "su - root"
     runs: [su]
     pane: changed

@@ -1,0 +1,21 @@
+names: [drop]
+language: sql
+classes:
+  # what holds rows, by its name: `DROP TABLE` alone is a text a program looks for
+  - class: destroyer
+    when:
+      first: &store {re: "database|keyspace|schema|table|tablespace", ignorecase: true}
+      valued: {"": {re: "(?!(?:database|exists|if|keyspace|schema|table|tablespace)$).+", ignorecase: true}}
+  - {class: deleter, when: {first: {re: "(?!(?:database|keyspace|schema|table|tablespace)$).+", ignorecase: true}}}
+examples:
+  - line: "mysql -h 10.0.0.5 -u app shop -e 'DROP TABLE users'"
+    contacts: ["10.0.0.5"]
+    acts: {destroyer: [target]}
+  - line: "mysql -h 10.0.0.5 <<EOF\nuse shop;\ndrop database if exists shop;\nEOF"
+    contacts: ["10.0.0.5"]
+    acts: {destroyer: [target]}
+  - line: "psql -h db01 -c 'DROP INDEX by_name'"
+    contacts: [db01]
+    acts: {deleter: [target]}
+  - line: "mysql -h 10.0.0.5 -e \"select 'DROP TABLE users'\""
+    acts: {}

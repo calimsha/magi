@@ -31,8 +31,9 @@ options:
   "-F": {kind: file, role: config}
   "-S": {kind: file, role: executed}
 operands:
-  # a `scp://host/path` is read as any URL is
-  - {kind: host, forms: [remote], repeat: true, matches: {re: "(?!.*://).*", dotall: true}}
+  # a `scp://host/path` is read as any URL is; the last is what it writes to
+  - {kind: host, forms: [remote], repeat: true, matches: &file {re: "(?!.*://).*", dotall: true}}
+  - {kind: host, role: copied-to, forms: [remote], matches: *file}
 examples:
   - line: "scp f.txt scp://u@gw01:22/x"
     contacts: [gw01]
@@ -50,3 +51,7 @@ examples:
     contacts: [evil-host]
     files: {}
     runs: [scp]
+    acts: {changer: [target]}
+  - line: "scp -r jumpbox:/etc/nginx conf"
+    contacts: [jumpbox]
+    acts: {changer: [here]}

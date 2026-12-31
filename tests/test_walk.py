@@ -377,6 +377,28 @@ def test_a_command_runs_the_rest_of_its_own_words_in_place_and_holds_any_other_l
     assert ran("python3 -c'import os'") == ([(0, 0, (1, 2))], ["import os"])
 
 
+_FAR = walk.Carried("remote", (0, 0))
+
+
+@pytest.mark.parametrize(("line", "runs"), [
+    ("bash -c 'sudo reboot'", [("bash", walk.HERE), ("sudo", walk.HERE), ("reboot", walk.HERE)]),
+    ("sudo ssh h sudo reboot > a", [("sudo", walk.HERE), ("ssh", walk.HERE), ("sudo", _FAR), ("reboot", _FAR)]),
+    ("ssh h 'echo $(id)'", [("ssh", walk.HERE), ("echo", _FAR), ("id", _FAR)]),
+    ('ssh h "echo $(id)"', [("ssh", walk.HERE), ("id", walk.HERE), ("echo", _FAR), ("id", walk.HERE)]),
+    ('ssh h "bash -s" <<EOF\necho $(id)\nreboot\nEOF',
+     [("ssh", walk.HERE), ("id", walk.HERE), ("bash", _FAR), ("echo", _FAR), ("reboot", _FAR), ("id", walk.HERE)]),
+    ("ssh a 'ssh b reboot'", [("ssh", walk.HERE), ("ssh", _FAR), ("reboot", walk.Carried("remote", (1, 0)))]),
+    ("ssh -o ProxyCommand='nc a 1' h id", [("ssh", walk.HERE), ("id", _FAR), ("nc", walk.HERE)]),
+    ("echo a | ssh h xargs rm", [("echo", walk.HERE), ("ssh", walk.HERE), ("xargs", walk.Carried("remote", (0, 1))),
+                                 ("rm", walk.Carried("remote", (0, 1)))]),
+    ("kubectl exec p -- sh -c 'id; reboot'", [("kubectl", walk.HERE), ("sh", _FAR), ("id", _FAR), ("reboot", _FAR)]),
+    ("nxc smb h -u a -p b -x reboot", [("nxc", walk.HERE), ("reboot", walk.Carried("target", (0, 0)))]),
+])
+def test_every_command_says_where_it_runs_and_which_command_took_it_there(line, runs):
+    """What bash expands before it hands a line on runs in bash's own shell; a wrapper's command runs where the wrapper does."""
+    assert [(i.invocation.name, i.at) for i in Line(line).invocations()] == runs
+
+
 def test_a_text_held_deeper_than_the_depth_read_is_not_read(split):
     here = "".join(f"bash <<A{i}\n" for i in range(400)) + "true\n" + "".join(f"A{i}\n" for i in reversed(range(400)))
     for deep in ("$(" * 2000 + "true" + ")" * 2000, here):

@@ -16,7 +16,7 @@ classes:
 examples:
   - line: "nsenter -t 1 -m rm -rf /workspace/x/y"
     runs: [nsenter, rm]
-    classes: [shell-changer, deleter, elsewhere]
+    classes: [shell-changer, deleter, destroyer, elsewhere]
   - line: "nsenter -t 1 -N 5 nc -zv dbhost 80"
     contacts: [dbhost]
     files: {}

@@ -25,6 +25,7 @@ options:
   "--user": {kind: setting}
   "--username": {kind: setting}
   "--vmodule": {kind: setting}
+  "--replicas": {kind: setting}
   "-n": {kind: setting}
   "-s": *server
 variants:
@@ -37,6 +38,14 @@ variants:
 # the pane is handed to a program that is given its terminal, and to nothing by any other `kubectl`
 classes:
   - {class: shell-changer, when: {given: ["--stdin", "--tty", "-i", "-t"]}}
+  # what it does, it does in the cluster
+  - apart
+  - {class: destroyer, when: {none: &shows ["--dry-run", "--help", "-h"], first: {re: delete}, valued: {"": {re: "(?:.*,)?(?:all|crds?|customresourcedefinitions?|namespaces?|no|nodes?|ns|persistentvolume(?:claim)?s?|pvc?|statefulsets?|sts)(?:[,/].*)?"}}}}
+  - {class: destroyer, when: {given: ["--all"], none: *shows, first: {re: delete}}}
+  - {class: stopper, when: {none: *shows, first: {re: drain}}}
+  - {class: stopper, when: {none: *shows, first: {re: rollout}, valued: {"": {re: restart}}}}
+  - {class: stopper, when: {none: *shows, first: {re: scale}, valued: {"--replicas": {re: "0"}}}}
+  - {class: changer, when: {none: *shows, first: {re: "annotate|apply|autoscale|cordon|create|delete|edit|expose|label|patch|replace|run|scale|set|taint|uncordon"}}}
 operands:
   - {kind: text, repeat: true}
 examples:
@@ -46,10 +55,17 @@ examples:
     contacts: [api01, dbhost]
   - line: "kubectl get pods -n ns"
     contacts: []
-    classes: []
+    classes: [apart]
     pane: kept
+    acts: {}
+  - line: "kubectl -n shop delete pvc data"
+    contacts: []
+    acts: {destroyer: [remote]}
+  - line: "kubectl -s api01:6443 delete pod web-0; kubectl scale deploy web --replicas 0"
+    contacts: [api01]
+    acts: {changer: [remote], stopper: [remote]}
   - line: "kubectl run -it box --image=alpine"
-    classes: [shell-changer, elsewhere, apart]
+    classes: [shell-changer, elsewhere, apart, changer]
     pane: changed
   - line: "kubectl run box --image alpine -l app=x --restart=Never -- nc -zv dbhost 80"
     contacts: [dbhost]
@@ -64,7 +80,8 @@ examples:
     pane: changed
   - line: "kubectl exec web-0 -- sh -c 'rm -rf /workspace/x/y'"
     runs: [kubectl, sh]
-    classes: [deleter, elsewhere, apart]
+    classes: [deleter, destroyer, elsewhere, apart]
+    acts: {destroyer: [remote]}
   - line: "kubectl exec p --"
     contacts: []
     files: {}

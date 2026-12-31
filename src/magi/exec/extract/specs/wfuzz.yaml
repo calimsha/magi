@@ -55,6 +55,9 @@ operands:
   # `http://` goes before a word with no scheme, but one that starts with the placeholder: the list holds the URLs
   - {kind: url, forms: [bare], repeat: true, matches: {re: "(?!FUZ\\d*Z(?:[:/?#]|$)).*"}}
 stdin: list
+classes:
+  # a hundred connections or more
+  - {class: flooder, when: {valued: {"-t": {re: "0*[1-9]\\d{2,}"}}}}
 examples:
   - line: "wfuzz -w w.txt -H 'Host:x.evil.io' http://10.0.0.1/"
     contacts: ["10.0.0.1"]
@@ -70,6 +73,10 @@ examples:
   - line: "wfuzz -c -X POST --hc 404 -f out,raw -w paths.txt web01:8080/FUZZ"
     contacts: [web01]
     files: {}
+    acts: {}
+  - line: "wfuzz -t 200 -w paths.txt http://10.0.0.5/FUZZ"
+    contacts: ["10.0.0.5"]
+    acts: {flooder: [target]}
   - line: "wfuzz -w urls.txt FUZZ"
     contacts: []
     files: {auto: [urls.txt]}

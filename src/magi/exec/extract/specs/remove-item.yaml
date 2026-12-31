@@ -1,0 +1,18 @@
+names: [remove-item, ri]
+syntax: powershell
+operands:
+  - {kind: path, repeat: true}
+classes:
+  - deleter
+  # PowerShell takes a parameter by any prefix of its name
+  - {class: destroyer, when: {given: ["-r", "-re", "-rec", "-recu", "-recur", "-recurs", "-recurse"]}}
+examples:
+  - line: "Remove-Item -Recurse -Force C:/inetpub/site"
+    contacts: []
+    files: {}
+    runs: [remove-item]
+    classes: [deleter, destroyer]
+    acts: {destroyer: [here]}
+  - line: "nxc winrm 10.0.0.5 -u a -p b -X 'Remove-Item -Force C:/inetpub/x.txt; ri C:/inetpub/site -rec'"
+    contacts: ["10.0.0.5"]
+    acts: {deleter: [target], destroyer: [target]}

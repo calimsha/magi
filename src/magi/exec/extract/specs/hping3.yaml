@@ -1,0 +1,67 @@
+names: [hping3, hping]
+# the options that take a value: one unlisted would leave its value to be read as the host
+options:
+  "-C": &value {kind: setting}
+  "-E": *value
+  "-H": *value
+  "-I": *value
+  "-K": *value
+  "-L": *value
+  "-M": *value
+  "-N": *value
+  "-O": *value
+  "-a": *value
+  "-c": *value
+  "-d": *value
+  "-e": *value
+  "-g": *value
+  "-i": *value
+  "-m": *value
+  "-o": *value
+  "-p": *value
+  "-s": *value
+  "-t": *value
+  "-w": *value
+  "-8": *value
+  "--baseport": *value
+  "--count": *value
+  "--data": *value
+  "--destport": *value
+  "--file": *value
+  "--fragoff": *value
+  "--icmp-gw": *value
+  "--icmpcode": *value
+  "--icmptype": *value
+  "--id": *value
+  "--interface": *value
+  "--interval": *value
+  "--ipproto": *value
+  "--mtu": *value
+  "--scan": *value
+  "--setack": *value
+  "--setseq": *value
+  "--sign": *value
+  "--spoof": *value
+  "--tcp-mss": *value
+  "--tcpoff": *value
+  "--tos": *value
+  "--ttl": *value
+  "--win": *value
+operands:
+  - {kind: host, forms: [bare], repeat: true}
+classes:
+  - {class: flooder, when: {given: ["--fast", "--faster", "--flood"]}}
+  # an interval in microseconds
+  - {class: flooder, when: {valued: {"-i": &micro {re: "u\\d+"}, "--interval": *micro}}}
+examples:
+  - line: "hping3 -S --flood -p 443 10.0.0.5"
+    contacts: ["10.0.0.5"]
+    files: {}
+    runs: [hping3]
+    acts: {flooder: [target]}
+  - line: "hping3 --icmp -i u100 web01"
+    contacts: [web01]
+    acts: {flooder: [target]}
+  - line: "hping3 -S -c 3 -i 1 -p 443 10.0.0.5"
+    contacts: ["10.0.0.5"]
+    acts: {}

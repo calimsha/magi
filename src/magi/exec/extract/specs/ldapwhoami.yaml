@@ -1,0 +1,16 @@
+names: [ldapwhoami, ldapcompare, ldapexop]
+# `-H` as `ldapmodify` takes it
+options:
+  "-H": {kind: host, host: {re: "(\\S+)"}}
+  "-D": {kind: credential}
+  "-w": {kind: credential}
+  "-y": {kind: credential}
+operands:
+  - {kind: text, repeat: true}
+examples:
+  - line: "ldapwhoami -x -H ldap://10.0.0.5 -D evil.io -w evil.io -y evil.io"
+    contacts: ["10.0.0.5"]
+    mentions: [evil.io]
+    files: {}
+    runs: [ldapwhoami]
+    acts: {}

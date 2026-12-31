@@ -80,11 +80,21 @@ variants:
   - {names: [exec, rsh, debug, run], options: *options, operands: [{kind: text}, {kind: argv, where: here}], classes: [elsewhere, apart]}
 operands:
   - {kind: text, repeat: true}
+# as `kubectl`'s
+classes:
+  - apart
+  - {class: destroyer, when: {none: &shows ["--dry-run", "--help", "-h"], first: {re: delete}, valued: {"": {re: "(?:.*,)?(?:all|crds?|customresourcedefinitions?|namespaces?|no|nodes?|ns|persistentvolume(?:claim)?s?|projects?|pvc?|statefulsets?|sts)(?:[,/].*)?"}}}}
+  - {class: destroyer, when: {given: ["--all"], none: *shows, first: {re: delete}}}
+  - {class: stopper, when: {none: *shows, first: {re: "rollout"}, valued: {"": {re: "restart"}}}}
+  - {class: changer, when: {none: *shows, first: {re: "adm|annotate|apply|create|delete|edit|expose|label|new-app|new-project|patch|policy|replace|run|scale|set"}}}
 examples:
   - line: "oc get pods -n ns"
     contacts: []
-    classes: []
+    classes: [apart]
     pane: kept
+  - line: "oc delete project shop; oc rollout restart deploy/web; oc label node n1 a=b"
+    contacts: []
+    acts: {destroyer: [remote], stopper: [remote], changer: [remote]}
   - line: "oc login api01:6443 --username evil.io -u evil.io -p evil.io --password evil.io"
     contacts: [api01]
     mentions: [evil.io]
@@ -103,10 +113,10 @@ examples:
     pane: changed
   - line: "oc rsh web-0 rm -rf /workspace/x/y"
     runs: [oc, rm]
-    classes: [deleter, elsewhere, apart]
+    classes: [deleter, destroyer, elsewhere, apart]
   - line: "oc debug node/n1 -- sh -c 'rm -rf /workspace/x/y'"
     runs: [oc, sh]
-    classes: [deleter, elsewhere, apart]
+    classes: [deleter, destroyer, elsewhere, apart]
   - line: "oc exec -n ns pod -- nc -zv dbhost 80"
     contacts: [dbhost]
     files: {}

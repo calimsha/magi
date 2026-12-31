@@ -28,9 +28,14 @@ options:
   "-w": {kind: wordlist, role: data, keyword: {re: FUZZ}}
   "--wordlist": {kind: wordlist, role: data, keyword: {re: FUZZ}}
   "--request-file": {kind: file, role: config}
+  "-t": {kind: setting}
+  "--threads": {kind: setting}
 operands:
   - {kind: text, repeat: true}
 stdin: list
+classes:
+  # a hundred threads or more
+  - {class: flooder, when: {valued: {"-t": &many {re: "0*[1-9]\\d{2,}"}, "--threads": *many}}}
 examples:
   - line: "feroxbuster -u http://web01/ -H 'Origin: evil.io' --headers 'Origin: evil.io' -o evil.io --output evil.io"
     contacts: [web01]
@@ -42,6 +47,10 @@ examples:
     contacts: [web01]
     files: {}
     runs: [feroxbuster]
+    acts: {}
+  - line: "feroxbuster -u http://web01/ --threads 200"
+    contacts: [web01]
+    acts: {flooder: [target]}
   - line: "feroxbuster --url web01 --proxy socks5://proxybox:1080 --scope web02"
     contacts: [proxybox, web01, web02]
   - line: "feroxbuster --dont-scan http://evil.io/a http://evil.io/b -u http://web01/"

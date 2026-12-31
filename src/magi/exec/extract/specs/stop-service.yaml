@@ -1,0 +1,18 @@
+names: [restart-computer, restart-service, stop-computer, stop-service, suspend-service]
+syntax: powershell
+common: cmdlet
+options:
+  "-computername": {kind: host, forms: [bare]}
+  "-cn": {kind: host, forms: [bare]}
+  "-server": {kind: host, forms: [bare]}
+classes:
+  - {class: stopper, when: {none: ["-whatif", "-wi"]}}
+examples:
+  - line: "nxc winrm 10.0.0.5 -u a -p b -X 'Stop-Service -Name W3SVC -Force; Restart-Computer -WhatIf'"
+    contacts: ["10.0.0.5"]
+    acts: {stopper: [target]}
+  - line: "Restart-Computer -ComputerName ws01 -Force"
+    contacts: [ws01]
+    files: {}
+    runs: [restart-computer]
+    acts: {stopper: [target]}

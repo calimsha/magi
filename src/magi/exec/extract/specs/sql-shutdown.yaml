@@ -1,0 +1,8 @@
+names: [shutdown]
+language: sql
+classes:
+  - stopper
+examples:
+  - line: "sqlcmd -S 10.0.0.5 -Q 'SHUTDOWN WITH NOWAIT'"
+    contacts: ["10.0.0.5"]
+    acts: {stopper: [target]}

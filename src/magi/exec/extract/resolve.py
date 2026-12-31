@@ -170,6 +170,7 @@ def _under(when: When, args: list[Arg], env: Callable[[], Env] | None) -> bool:
     said = [a.value or "" for a in args if a.index >= 0]
     return ((not when.given or any(o in when.given for o in given)) and not any(o in when.none for o in given)
             and (not when.several or sum(o in when.several for o in given) > 1)
+            and (not when.valued or any(_matches(when.valued[a.option], a.value or "", env) for a in args if a.option in when.valued))
             and all(rx.compiled().fullmatch(v) for rx, vs in ((when.first, said[:1] or [""]), (when.every, said)) if rx for v in vs))
 
 
@@ -316,9 +317,10 @@ def _read(name: str, words: Sequence[str], k: int, variant: Variant | None = Non
 
 def _tool(file: str) -> str:
     """The tool program file `file` is by its name, as a row names it (`psexec.py`) or without its program's suffix
-    (`jwt_tool.py`); "" where no row names it, or one of a command that is the shell's own or itself runs programs."""
+    (`jwt_tool.py`); "" where no row does whose slots place a word, or the row is of a command that is the shell's own or itself
+    runs programs."""
     stem, _, suffix = (name := command_name(file)).rpartition(".")
-    named = next((n for n in (name, stem if suffix in SCRIPT_RUNNERS else "") if n and row(n)), "")
+    named = next((n for n in (name, stem if suffix in SCRIPT_RUNNERS else "") if (r := row(n)) is not None and r.slots()), "")
     return "" if named in SILENT_COMMANDS or classed(named, (), "in-shell") or language(named) else named
 
 

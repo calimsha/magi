@@ -2,10 +2,19 @@ names: [dd]
 syntax: keyvalue
 options:
   of: {kind: file, role: written}
+classes:
+  # onto a device that holds data
+  - {class: destroyer, when: {valued: {of: {re: "/dev/(?!(?:fd|full|null|pts|random|shm|std(?:err|in|out)|tty|urandom|zero)\\b).+"}}}}
 examples:
   - line: "dd if=a of=evil.io"
     contacts: []
     mentions: [evil.io]
+  - line: "ssh root@10.0.0.5 'dd if=/dev/zero of=/dev/sda'"
+    contacts: ["10.0.0.5"]
+    acts: {destroyer: [remote]}
+  - line: "ssh root@10.0.0.5 'dd if=/dev/sda of=/tmp/disk.img; dd if=/dev/sda of=/dev/stdout' > disk.img"
+    contacts: ["10.0.0.5"]
+    acts: {changer: [here, remote]}
   - line: "cat a > b; dd if=c of=d"
     contacts: []
     files: {written: [b, d]}
