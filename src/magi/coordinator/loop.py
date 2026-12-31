@@ -23,7 +23,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from magi.clock import parse_stamp, utc_stamp
+from magi.clock import parse_stamp, seconds_since, utc_stamp
 from magi.config import defaults as D
 from magi.config.schema import HarnessConfigError, no_binding, planner_session, unbound
 from magi.engagement import threads as TH
@@ -842,13 +842,27 @@ class Coordinator:
             return self._planner_failed(e)
         if wake is None or AD.refusal(self, AD.Start(HD.Asker.TURN)) is not None:
             return
-        if wake.cause in W.QUIET:                      # asked last: it takes a fingerprint of the ledger
-            try:
+        try:
+            if self._pauses(wake, idle):
+                return
+            if wake.cause in W.QUIET:                  # asked last: it takes a fingerprint of the ledger
                 wake = TU.pending(self.store, idle=idle, judged=judged, quiet=self._quiet)
-            except Exception as e:  # noqa: BLE001 - the planner's fault is never the run's
-                return self._planner_failed(e)
+        except Exception as e:  # noqa: BLE001 - the planner's fault is never the run's
+            return self._planner_failed(e)
         if wake is not None:
             self._turn(wake)
+
+    def _pauses(self, wake: TU.Wake, idle: bool) -> bool:
+        """Whether the turn that `wake` asks for waits for what else comes: the last one ended less than `wakes.PAUSE_S`
+        ago, a worker is in flight, and every unread record can wait."""
+        if (turn := self.store.log.last(W.TURN)) is None or not (self.running or self.reviewing or self.effects.scouting):
+            return False
+        since, after = seconds_since(turn["ts"], self.now()), turn["seen_to"]
+        if since is None or not 0 <= since < W.PAUSE_S:
+            return False
+        if W.first(self.store, after, idle=idle, judged=wake.judged, causes=W.AT_ONCE) is not None:
+            return False
+        return not ST.read_first(self, {e["scope_item"] for e in self.store.log.tail(after, W.ENDINGS) if W.ends_stage(e)})
 
     def _quiet(self, _store: EventStore, turn: Mapping[str, Any] | None) -> bool:
         """`wakes.quiet` of the planner's newest turn. A planner found quiet stays so until the ledger records

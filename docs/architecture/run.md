@@ -122,7 +122,7 @@ Two more limits concern handlers only. While a gate on the run itself is open, s
 
 The harness follows every pipeline it started. A pipeline is killed when it has run for `coordinator.pipeline_wall_seconds` (12 hours) or has written nothing for `coordinator.pipeline_quiet_seconds` (3 hours).
 
-When the planner's session is on, a pass also starts its next turn if the operator wrote to it or the ledger gained a record that calls for it ([`sessions.md`](sessions.md#the-planners-session)). Only three things wait for that turn: the rows that need its reading, the question the run asks at a standstill, and the end of the run.
+When the planner's session is on, a pass also starts its next turn if the operator wrote to it or the ledger gained a record that calls for it, some of them only after a pause ([`sessions.md`](sessions.md#the-planners-session)). Only three things wait for that turn: the rows that need its reading, the question the run asks at a standstill, and the end of the run.
 
 ### Leaving the loop
 

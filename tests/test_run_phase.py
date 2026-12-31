@@ -6,6 +6,7 @@ import asyncio
 import shutil
 from datetime import UTC, datetime, timedelta
 
+import pytest
 from fixtures.assistant import ScriptedRt
 from fixtures.checklists import corpus, decl
 from fixtures.commands import operator_ctx
@@ -29,6 +30,7 @@ from fixtures.coordinator import (
     in_flight,
     lab,
     on_row,
+    open_gate,
     own_cfg,
     read_stop,
     reviewer_script,
@@ -44,13 +46,14 @@ from fixtures.coordinator import (
 )
 from fixtures.coordinator_gates import _spend
 from fixtures.engyaml import amend_engagement, scoped
-from fixtures.ledger_seed import as_worker, attempt, ret, row, seed, spawn
+from fixtures.ledger_seed import as_worker, attempt, host_lead, lead_rows, ret, row, seed, spawn
+from fixtures.planner_session import OTHER, _turn
 from fixtures.planner_session import _direct as _direct_rt
-from fixtures.planner_session import _turn
 from fixtures.runtime import fake_hub  # noqa: F401  (autouse: an in-memory hub serves the tools)
 from fixtures.tuned import tuned
 
 from magi.commands import execute
+from magi.coordinator import stages as ST
 from magi.coordinator.loop import Coordinator
 from magi.coordinator.planner import LlmPlanner
 from magi.coordinator.turns import Wake
@@ -308,6 +311,116 @@ def test_a_skipped_wake_stays_owed_and_a_coordinator_restarted_at_any_head_answe
     c.close()
 
 
+NAMED = {"next_objective": "read the upload form", "next_stop_condition": "read"}
+
+
+def _paced(d, ahead: list[float], *busy: str) -> tuple[Coordinator, FakeRuntime]:
+    """A coordinator over `d`, its clock `ahead[0]` seconds before the ledger's, whose planner directs stages and answers
+    each turn. The rows `busy` have a session in flight."""
+    rt = idle_runtime()
+    own_cfg(rt).setdefault("coordinator", {}).update(planner_session="direct", planner_directs=["stage"])
+    c = coordinator(d, rt, planner=LlmPlanner(_direct_rt(ScriptedRt(), "stage"), d),
+                    clock=lambda: datetime.now(UTC) + timedelta(seconds=ahead[0]))
+    for si in busy:
+        in_flight(c, si)
+    return c, rt
+
+
+def _read(c: Coordinator) -> list[tuple[str, dict]]:
+    """The cause of each turn one planner step of `c` starts, with what the turn read by cause."""
+    before = c.store.state["last_seq"]
+
+    async def step() -> None:
+        c.wake_planner()
+        await turn_settled(c)
+    asyncio.run(step())
+    return [(e["cause"], e["batch"]) for e in c.store.log.events(before, ["planner.turn"])]
+
+
+def _handed_back(d, *busy: str, si: str = SI, **named) -> tuple[Coordinator, FakeRuntime, list[float]]:
+    """`_paced` with the clock two seconds past a turn that read all there was, after which `si` handed back `named`."""
+    ahead = [0.0]
+    c, rt = _paced(d, ahead, *busy)
+    spawn(c.store, si, worker_id="worker:w1", stage="unwritten")
+    assert [cause for cause, _ in _read(c)] == ["host"]
+    ahead[0] = 2.0
+    ret(c.store, si, ending="handback", **named)
+    return c, rt, ahead
+
+
+def test_what_can_wait_opens_no_turn_until_ten_seconds_after_the_last_and_one_turn_reads_all_that_came(tmp_path):
+    """The pause is read from the ledger, so a coordinator restarted within it keeps it."""
+    d = lab(tmp_path, hosts=(SI, OTHER))
+    seed(d, SI, OTHER)
+    c, _rt, ahead = _handed_back(d, OTHER, **NAMED)
+    assert _read(c) == []
+    c.close()
+    c, _rt = _paced(d, ahead, OTHER)
+    open_gate(c.store, OTHER, "state-change", "write a marker")
+    ahead[0] = 9.0
+    assert _read(c) == []
+    ahead[0] = 10.0
+    assert _read(c) == [("handback", {"handback": 1, "gate": 1})]
+    c.close()
+
+
+@pytest.mark.parametrize(("came", "cause"), [
+    ({"kind": "handler.ask", "scope_item": OTHER, "question": "which form comes first?"}, "question"),
+    ({"kind": "facet.stall", "scope_item": OTHER, "why": "stages", "facets": ["FT-1"], "stages": 2}, "stall"),
+    ({"kind": "run.idle", "reasons": "nothing starts"}, "idle"),
+    ({"kind": "coverage.seed", "items": ["shop.lab"]}, "host"),
+    ("what runs there?", "said"), (None, None)])
+def test_a_record_that_cannot_wait_a_message_or_a_run_with_no_worker_in_flight_ends_the_pause(tmp_path, came, cause):
+    """The turn reads what waited with it."""
+    d = lab(tmp_path, hosts=(SI, OTHER))
+    seed(d, SI, OTHER)
+    c, _rt, _ahead = _handed_back(d, OTHER, **NAMED)
+    assert _read(c) == []
+    if isinstance(came, str):
+        TH.post(d, "operator", came)
+    elif came is not None:
+        c.store.apply(came)
+    else:
+        c.effects.works.clear()
+    [(woke, read)] = _read(c)
+    assert woke == ("said" if cause == "said" else "handback")
+    assert read == {"handback": 1, **({cause: 1} if came and cause != "said" else {})}
+    c.close()
+
+
+@pytest.mark.parametrize(("mode", "named"), [("ctf", {}), ("supervised", NAMED)])
+def test_a_row_that_begins_nothing_before_the_reading_is_read_and_started_within_the_pause(tmp_path, mode, named):
+    """The clock stays two seconds past the last turn: a turn that waited would hold the row for good."""
+    d = lab(tmp_path, hosts=(SI, OTHER), mode=mode)
+    seed(d, SI, OTHER)
+    c, rt, _ahead = _handed_back(d, OTHER, **named)
+    release = hold_handlers(rt)
+
+    async def go() -> None:
+        await c.tick()
+        await turn_settled(c)
+        await c.tick()
+        c.effects.works.pop(f"handler:{OTHER}")
+        release.set()
+        await c.effects.join()
+    asyncio.run(go())
+    assert [(e["scope_item"], e.get("read")) for e in _log(d, "handler.spawn")[1:]] == [(SI, "turn")]
+    c.close()
+
+
+def test_a_row_whose_host_has_no_place_for_it_is_read_at_once_so_that_it_can_take_the_next(tmp_path):
+    """One session a host: a lead's row that named nothing waits for the other lead's to end, which may be sooner than
+    the pause and the reading after it."""
+    d = lab(tmp_path, budgets={"max_handlers_per_host": 1})
+    st = seed(d, SI)
+    form, upload = lead_rows(st, SI, host_lead(st, SI, "/login"), host_lead(st, SI, "/upload"))
+    c, _rt, _ahead = _handed_back(d, upload, si=form)
+    spawn(st, upload, worker_id="worker:w2", stage="unwritten")
+    assert ST.awaiting(c) == []
+    assert _read(c) == [("handback", {"handback": 1})]
+    c.close()
+
+
 def _stage(st: EventStore, worker: str, facet: str, *, touched: bool = False) -> None:
     """A stage of SI that names `facet` and ends with a failed try at it (`touched`) or with no record on it."""
     spawn(st, SI, worker_id=worker, stage="unwritten", facets=[facet])
@@ -376,9 +489,9 @@ def _waives(st: EventStore, fid: str) -> None:
                    "reason": "nothing answers there"}, "worker:w1")
 
 
-def test_a_scouts_step_that_does_not_apply_wakes_the_planner_once_before_the_run_stands_still(tmp_path):
-    """A scout's "does not apply" wakes the planner for a ruling before the run's standstill, and only once, though the
-    planner rules nothing."""
+def test_a_scouts_step_that_does_not_apply_is_read_by_one_turn_before_the_run_stands_still(tmp_path):
+    """A scout's "does not apply" is put to the planner for a ruling before the run's standstill, beside what waited for
+    a turn, and only once, though the planner rules nothing."""
     first, late = "shop.lab", "desk.lab"
     d = amend_engagement(scoped(tmp_path / "e", [("domain", first), ("domain", late)], mode="ctf"), tracks=False, checklists=["web-recon"])
 
@@ -407,10 +520,9 @@ def test_a_scouts_step_that_does_not_apply_wakes_the_planner_once_before_the_run
         return await asyncio.wait_for(run, 20)
     assert asyncio.run(go()) == "done"
     [waive], [idle] = _log(d, "facet.waive"), _log(d, "run.idle")
-    [turn] = [e for e in _log(d, "planner.turn") if e["cause"] == "stall"]
+    [turn] = [e for e in _log(d, "planner.turn") if "stall" in e["batch"]]
     assert waive["seq"] <= turn["read_to"] < idle["seq"]
-    [text] = [t for t in planner_rt.texts if "WOKEN BY stall" in t]
-    assert f"#{waive['seq']} stall: {late}: facet {waive['facet']}; why absent" in text
+    [text] = [t for t in planner_rt.texts if f"#{waive['seq']} stall: {late}: facet {waive['facet']}; why absent" in t]
     assert f"waiting for a ruling {waive['facet']}" in text
 
 

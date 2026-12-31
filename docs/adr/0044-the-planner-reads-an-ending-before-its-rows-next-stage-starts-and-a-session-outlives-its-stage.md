@@ -15,8 +15,9 @@ nothing in time, the default runs. ADR-0062 says which defaults wait for the pla
 answers and is refused when that default has changed.
 
 **The planner takes one turn for all that happened since its last.** A closed table says which records wake it, each
-with its cause. A gate or a new access wakes it only when something its plan rests on has changed. A record of its own
-wakes nothing.
+with its cause. A gate or a new access wakes it only when something its plan rests on has changed. While a session is in
+flight, a record that nothing waits for opens its turn ten seconds after the last one ended at the earliest. A record of
+its own wakes nothing.
 
 **A session can work several stages.** A hand-back ends a stage, not the session. The next start of the row resumes
 the session unless there is none to resume, it was retired, it cannot be continued, it ran on another binding or its
@@ -32,6 +33,8 @@ steps, the standing orders and what it owes. It names the sections it leaves out
 ## Considered options
 
 - Every stage written by the planner: a call and its delay per stage, and what the handler learned is lost.
+- A turn for each record as it comes: most turns start within seconds of the one before and each spends its calls anew.
+- A longer pause between two turns: few more turns are spared, and a steer for a stage just begun comes later.
 - An amended stage recorded as the planner's: it is still the handler's stage, with a note.
 - Resumed sessions exempt from the limits on a row's attempts: most stages would then meet no limit.
 - A steer that expires by the clock or is tied to one session: a steer is guidance for a stage and ends with it.
