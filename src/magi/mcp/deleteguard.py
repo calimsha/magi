@@ -73,7 +73,6 @@ SCRATCH, POD, UNKNOWN, TARGET = "scratch", "pod", "unknown", "target"
 _ORDER = (SCRATCH, POD, UNKNOWN, TARGET)
 _WHERE = {POD: "in the pod outside /workspace and /tmp", UNKNOWN: "where the command does not say",
           TARGET: "outside the pod"}
-_IN_POD = {POD: "the pod, outside /workspace and /tmp", UNKNOWN: "the pod, where the command does not say"}
 _ROOTS = (WORKSPACE, "/tmp")
 PLAIN = ("your own files in the pod pass through exec, in a plain command whose paths are written from /workspace/ or "
          "/tmp/ on")                                         # what a refusal says of SCRATCH
@@ -881,9 +880,11 @@ def outside(text: CallText, *, whole: bool = False) -> list[Bulk]:
 
 
 def razed(text: CallText) -> list[once.Placed]:
-    """What `text`, which exec hands to the pod's shell, destroys whole in the pod outside its scratch files."""
-    return [once.Placed(Act("destroyer", "", b.what, "here" if b.where == POD else None, (), ""), b.what, _IN_POD[b.where], b.via)
-            for b in outside(text, whole=True) if b.where != TARGET]
+    """What `text`, which exec hands to the pod's shell, destroys whole in the pod at a place told to lie outside its scratch
+    files. One that is not told passes (KL-1)."""
+    return [once.Placed(Act("destroyer", "", b.what, "here", (), ""), b.what,
+                        "the pod, outside /workspace and /tmp", b.via)
+            for b in outside(text, whole=True) if b.where == POD]
 
 
 def read(ctx, text: CallText) -> tuple[once.Question, ...] | None:

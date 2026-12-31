@@ -55,7 +55,7 @@ LINES: dict[str, tuple[tuple[str, str | None] | None, str | None]] = {
     # of the pod, what lies outside /workspace and /tmp is not the worker's own alone: another machine's share, the tools
     "rm -rf /mnt/share/app": (DESTROY, "destructive"),
     "cd /opt && rm -rf venv": (DESTROY, "destructive"),
-    "rm -rf \"$OLD\"": (DESTROY, "destructive"),
+    "OLD=/opt/venv; rm -rf \"$OLD\"": (DESTROY, "destructive"),
     "python3 - <<'E'\nimport subprocess\nsubprocess.run(['rm', '-rf', '/mnt/share/app'])\nE": (DESTROY, "destructive"),
     "psql -h /var/run/postgresql -c 'drop database app'": (DESTROY, "destructive"),
     f"ssh root@{SI} 'rm /var/www/html/index.php'": (None, "destructive"),
@@ -80,6 +80,7 @@ LINES: dict[str, tuple[tuple[str, str | None] | None, str | None]] = {
     f"nmap -p 502 {SI}": (None, None),
     f"ssh root@{SI} 'systemctl status nginx' > /workspace/nginx.txt": (None, None),
     "rm -rf /workspace/x; service nginx stop; sqlite3 a.db 'DROP TABLE users'": (None, None),       # the pod is the worker's own
+    f"cd /workspace && d=$(mktemp -d) && timeout 90 chromium --user-data-dir=$d https://{SI}/; rm -rf \"$d\"": (None, None),
     "cd /workspace/app && rm -rf node_modules /tmp/build; mkfs.ext4 /workspace/disk.img": (None, None),
     "psql -h /workspace/pg/sock -U app -d postgres -qc 'drop database app'": (None, None),
     SEARCH: (None, None),
