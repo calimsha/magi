@@ -6,6 +6,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable, Collection, Iterator, Sequence
 
+from magi.exec.extract.arguments import made
 from magi.exec.extract.shell import (
     EXPANSION,
     FILE_READER,
@@ -74,11 +75,12 @@ def union(*parts: tuple[str, ...]) -> tuple[str, ...]:
 
 def word_values(raw: str, env: Env) -> tuple[str, ...] | None:
     """Every value of shell word `raw`, its variables expanded as `env` holds them, quotes removed; None when one is
-    untraced or they are more than `MAX_VALUES`. `$(cat f)` has no value: the file is checked on its own."""
+    untraced or they are more than `MAX_VALUES`. `$(cat f)` has no value: the file is checked on its own. `$(mktemp)` has the
+    path that its row says (`arguments.made`)."""
     if "`" in raw or "$(" in raw:
         m = _SUBST_FILE.fullmatch(raw)
         path = m and (m.group("a") or m.group("b"))
-        return () if path and readable(path.strip("'\"")) else None
+        return () if path and readable(path.strip("'\"")) else made(raw, lambda word: word_values(word, env))
     if "$'" in raw or "\0" in raw:
         return None
     refs = list(VAR_REF.finditer(raw))

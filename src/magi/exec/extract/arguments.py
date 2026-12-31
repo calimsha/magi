@@ -11,12 +11,12 @@ from __future__ import annotations
 
 import re
 import sys
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, field
 
 from magi.addresses import hostname
-from magi.exec.extract.shell import literal_text, option_of
-from magi.exec.extract.specs import Grammar, Row, Slot
+from magi.exec.extract.shell import at_path, command_name, literal_text, option_of, shell_words
+from magi.exec.extract.specs import Grammar, Row, Slot, by_name
 from magi.exec.extract.tables import OPTION_SYNTAX, SETTING, OptionSyntax
 
 # How a tool `OPTION_SYNTAX` does not name reads a single-dash word: as a cluster.
@@ -197,3 +197,35 @@ def _by_values(name: str, grammar: Grammar, word: str) -> _Cut | None:
         return tuple("-" + c for c in word[1:]), "", 0
     head, eq, held = word.partition("=")
     return ((), head, len(word) - len(held)) if eq else ((head,), "", 0)
+
+
+# The tools that make a new path and print it.
+_MAKERS = {name: row for name, row in by_name().items() if any(s.role == "made" for s in row.operands)}
+# The variable that holds the directory for temporary files, and the directory where nothing sets it.
+_TMP, _TMP_UNSET = "TMPDIR", "/tmp"
+# A word that is the substitution of one command, whose errors may go nowhere.
+_PRINTED = re.compile(r"""("?)(?:\$\(|(`))([^()`|;&<>\n]+)(?:2>\s*/dev/null\s*)?(?(2)`|\))\1""")
+
+
+def made(raw: str, values: Callable[[str], tuple[str, ...] | None]) -> tuple[str, ...] | None:
+    """The path that the command whose substitution shell word `raw` is makes and prints, a relative one from `./` on, as no
+    host is written. `values`: those of a word. None where it makes none or the line does not tell its place."""
+    m = _PRINTED.fullmatch(raw)
+    words = [values(w.text) or () for w in shell_words(m[3])] if m is not None else []
+    argv = [vals[0] for vals in words if len(vals) == 1 and vals[0].split() == [vals[0]]]
+    row = _MAKERS.get(command_name(argv[0])) if argv and len(argv) == len(words) else None
+    if row is None:
+        return None
+    args = list(arguments(row.names[0], row, Exact(argv, 1), ends=True))
+    names = [a.value or "" for a in args if a.index >= 0]
+    if len(names) > 1 or any(a.index < 0 and a.option not in row.options for a in args):
+        return None
+    dirs = [a.value for a in args if a.slot is not None and a.slot.role == "made-in"] or ["." if names else None]
+    held = values(f"${_TMP}") if None in dirs else ()
+    return None if held is None else tuple(at_path(d, *names or ["XXXXXXXXXX"]) for d in (*filter(None, dirs), *held))
+
+
+def temporary(text: str) -> dict[str, tuple[str, ...]]:
+    """The directory for temporary files, as the variable that holds it, where `text` runs a tool that asks it and does not
+    name that variable: nothing sets it there. One that `text` names is known by what it is set to alone."""
+    return {_TMP: (_TMP_UNSET,)} if _TMP not in text and any(name in text for name in _MAKERS) else {}
