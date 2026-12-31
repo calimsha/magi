@@ -42,6 +42,7 @@ Objective: a reverse proxy/load balancer/CDN in front of the backend is attack s
   Requesting `/files../` (no trailing slash) can resolve outside `/var/www/uploads/` depending on Nginx version and block syntax; check `alias` blocks specifically (`root` lacks this failure mode).
 - **`merge_slashes off`** — Nginx normalizes repeated slashes (`//`→`/`) by default; where this is explicitly disabled (often to support a specific app requirement), path-based access-control `location` blocks that assume normalized paths can be bypassed with a doubled slash the block's regex doesn't anticipate.
 - **Unescaped URI matched against a regex `location` block** — a regex-based `location` matched against the raw, un-normalized request URI (before Nginx's own internal normalization runs) can let an encoded traversal sequence reach a block it was meant to be excluded from.
+- **A raw backslash passed on** (`proxy_pass` without a path, Apache `nocanon`) to an application server that serves its own static files: `skill_ref('web-authz', 'path-traversal')` § A static file route that takes a backslash for a separator.
 
 **Caddy matcher-bypass patterns**: Caddy's path matchers operate on the decoded path by default; an encoded traversal sequence can reach a route a matcher meant to exclude if the matcher and the file-serving logic disagree on decode timing.
 

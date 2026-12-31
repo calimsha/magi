@@ -50,3 +50,38 @@ Where nothing names a file, another answer for a directory that exists than for 
 **Write primitive to execution without direct web reachability**: a traversal or upload that writes a file outside the intended directory is only half the chain. Characterise the write first: create, overwrite or append; which directory, filename, extension and byte contents you control; encoding conversions; whether symlinks follow; what triggers processing. Then inventory internal resolvers that would consume the written file — view/template search paths, autoloaders and include paths, plugin/extension directories, bootstrap/config files, job/queue hooks, compiled-template and cache directories. Test with a harmless marker file and the normal application route (not by requesting the written file directly); an HTTP extension allowlist does not block inclusion from an internal resolver. The IIS webroot chain in `skill_ref('web-business-logic', 'file-upload')` is one instance; PHP file-source escalation is in `skill_ref('web-injection-other', 'php-lfi-chains')`.
 
 Tools: DotDotPwn, wfuzz traversal wordlist, ZAP/Burp, feroxbuster.
+
+## A static file route that takes a backslash for a separator: path traversal on Unix
+
+**Assumption:** the router and the file layer cut a path at the same characters, so a resource name without `/` is a file of the resource folder. Where the router cuts at `/` alone and the runtime also takes `\` for a separator, `..\..\x` arrives as one name and leaves the folder, on Unix too.
+
+**Signal:** static files served by the application server itself and not by the web server in front, often without a login: the SOGo webmail's static resource routes `/SOGo/y/` and `/SOGo/WebServerResources/` (its framework SOPE cuts at `/`, the GNUstep runtime below at both). The proxy has to pass the backslash raw: nginx with a plain `proxy_pass http://backend;`, Apache's `ProxyPass` with `nocanon`. In source: a name check that knows `/` or `../` only, over a runtime or library with a second separator.
+
+**Test** (reads only). These are candidate requests: for SOGo no working one is published. Start inside the folder, with a file the page loads anyway:
+
+```bash
+R='https://<HOST>/SOGo/WebServerResources'; F='<a file of that folder the login page loads>'
+W='%{http_code} %{size_download} %{content_type}\n'
+curl -sS --path-as-is -o /dev/null -w "$W" "$R/$F"            # the file
+curl -sS --path-as-is -o /dev/null -w "$W" "$R/no-such-$F"    # control: a missing name
+curl -sS --path-as-is -o /dev/null -w "$W" "$R/.\\$F"         # `.\` and the file: the same bytes if `\` separates
+curl -sS --path-as-is "$R/..\\..\\..\\..\\..\\..\\etc\\hostname"  # only then: a harmless file, a few depths, one request each
+```
+
+`%5c` for `\` is a second candidate, for a proxy that refuses the raw character and an application that decodes the name later; that a published filter rule blocks it does not show that it works.
+
+**Proof:** the known content of the harmless file in the body, where the missing name gives none. `.\` alone returning the file shows that the runtime separates there, not yet that a name leaves the folder. Stop at the harmless file: `sogo.conf`, which the service can read, holds the database, LDAP and other passwords, and that is the rating, not the next request.
+
+**Not it:**
+- A `200` with the login page or an empty body: compare the body, never the status alone.
+- `400` or `403` from the proxy: the raw character does not get through. That says nothing of the application, which may answer on a port of its own (SOGo's is 20000).
+- `403` or `404` from the application to every form: a fixed handler refuses any name with `/` or `\` in it.
+- A Windows host, where `\` is the ordinary separator: the encodings above.
+
+**With the logs at hand** (a foothold, an owner who shares them): the service may have been read before you. A `200` on such a line is very probably a file read, and the line names it. Tell the operator at once, since every password of that configuration then counts as known.
+
+```bash
+zgrep -HE '"[A-Z]+ [^ ?"]*/(y|WebServerResources)/[^ ?"]*(\\|%(25)?(5[Cc]|2[Ff]))' /var/log/nginx/*access* /var/log/apache2/*access* /var/log/sogo/sogo.log*
+```
+
+**Next:** the proxy's other readings of a path → `skill_ref('web-config', 'infra-proxy')`; the same check in source → `skill_ref('code-audit-methodology', 'authz-mechanism-mapping')` § Shared fields across components.

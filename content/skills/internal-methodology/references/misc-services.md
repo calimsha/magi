@@ -30,6 +30,7 @@ let the version drive the check:
    portal's HTTP headers (`Server`/`X-Powered-By`, login-page assets), and the
    install directory's config files on a foothold (`C:\Program Files\...\*.xml|ini`,
    `/etc/<product>/`, `/opt/<product>/`). Record the version string exactly as shown.
+   SOGo webmail (`/SOGo/`, alone or in mailcow): `skill_ref('web-authz', 'path-traversal')` § A static file route that takes a backslash for a separator.
 2. **Spawn the `cve` helper** with that product+version and the evidence
    (`internal-methodology` → Version-specific vulnerabilities; `cve-research` skill) —
    it returns applicable CVEs/advisories and a vetted PoC, which stays quarantined.

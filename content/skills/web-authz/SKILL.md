@@ -23,7 +23,7 @@ Each account's session headers are a file under `loot/` you record as a `token` 
 
 | Area | Reference |
 |---|---|
-| A parameter naming a file, page or template: path traversal, file inclusion (ATHZ-01) | `references/path-traversal.md` |
+| A parameter naming a file, page or template: path traversal, file inclusion (ATHZ-01); static files an application server serves itself (SOGo webmail), where a backslash may climb | `references/path-traversal.md` |
 | An ID to swap (IDOR, ATHZ-04), a role or admin flag the client sends (ATHZ-03), a `403` a header, method, `Referer` or path variant may pass (ATHZ-02), checks only in a middleware/proxy layer (Next.js `x-middleware-subrequest`) | `references/access-control.md` |
 | A redirect carrying `client_id`, `redirect_uri` or `state` (OAuth 2.0, ATHZ-05), a callback that redirects to the `Referer` on error, a provider that takes extra response types, a login request posting the provider's email next to its token | `references/oauth.md` |
 | `grant_types_supported` beyond the code flow: device code (RFC 8628), client credentials, ROPC, implicit. Steps 1–5, open first | `references/oauth-flows-grants.md` |
