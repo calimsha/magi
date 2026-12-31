@@ -92,9 +92,9 @@ def make(tmp_path) -> Iterator[Callable[..., GateRig]]:
     """`make(owner, mode, **roe)`: rigs closed when the test ends."""
     made: list[GateRig] = []
 
-    def one(owner: str = "client", mode: str = "supervised", **roe: Any) -> GateRig:
+    def one(owner: str = "client", mode: str = "supervised", *, hosts: tuple[str, ...] = (SI,), **roe: Any) -> GateRig:
         (at := tmp_path / f"r{len(made)}").mkdir()
-        made.append(GateRig(at, mode, type_=owner, roe=roe))
+        made.append(GateRig(at, mode, hosts=hosts, type_=owner, roe=roe))
         return made[-1]
     yield one
     for rig in made:
@@ -190,6 +190,19 @@ def test_g2_under_a_ban_a_row_still_removes_the_fixtures_it_registered_each_by_i
     assert rig.runs(call, f"ssh root@{SI} 'rm /var/www/html/magi-b.php'")
     assert not call("record_cleanup", id="fx-1", status="resolved").startswith("REFUSED: ")
     assert not rig.runs(call, FIXTURES[0][1]) and rig.gates() == []
+
+
+@pytest.mark.security
+def test_g2_a_fixtures_path_names_what_is_removed_on_the_host_it_stands_on_and_on_no_other(make):
+    """G2: a URL counts as spelled by its path alone on the fixture's own host: the row's, or the one it was registered on."""
+    other = "10.0.0.6"
+    rig = make("lab", "supervised", hosts=(SI, other))
+    call = rig.tools()
+    for path, on in (("/api/users/4812", {}), ("/api/keys/7", {"host": other})):
+        assert not call("record_fixture", what="a test object", where=path, removal=f"DELETE {path}", **on).startswith("REFUSED: ")
+    _refuses(rig, "destructive")
+    for path, own, beside in (("/api/users/4812", SI, other), ("/api/keys/7", other, SI)):
+        assert rig.runs(call, f"curl -X DELETE https://{own}:8443{path}") and not rig.runs(call, f"curl -X DELETE https://{beside}{path}")
 
 
 ONCE = {            # a line that waits; then the same step elsewhere or otherwise, which its approval does not cover

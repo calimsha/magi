@@ -70,7 +70,7 @@ def _registered(ctx, a: Act) -> bool:
     if a.kind == "deleter" and ":" not in a.tool:                    # no statement
         _kind, own, others = objects([w.text for w in walk(a.said).itself.commands[0].words])
         named = [unquote(w) for w in (*own, *(w for w in others if not w.startswith("-") or "=" in w))] if own else named
-    return FX.removes(ctx.store.state, ctx.scope_item or ctx.worker_id, named)
+    return ctx.store.read(lambda st, mp: FX.removes(st, mp, ctx.scope_item or ctx.worker_id, named))
 
 
 def decided(ctx, got: Reading | None) -> once.Ruling:
