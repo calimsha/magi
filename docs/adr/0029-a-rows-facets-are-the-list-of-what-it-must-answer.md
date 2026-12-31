@@ -46,8 +46,8 @@ A dead end with a condition makes a facet that tries close *dormant*: it owes no
 
 ## Consequences
 
-Checklists are data in `content/`. The coordinator opens their steps on the rows they fit and withdraws a step whose
-declaration or condition is gone.
+Checklists are data in `content/`. The coordinator opens their steps on the rows they fit and withdraws an unanswered
+step whose declaration or condition is gone.
 
 Several stages on one facet with nothing to show wake the planner. As many stages of a row without any progress hold
 the row for the operator.

@@ -34,7 +34,8 @@ WORDS: Final[Mapping[int, str]] = {UNTRIED: "not tested", PROVED: "vulnerable", 
 
 class _Product(NamedTuple):
     """A product looked up: its words, the CVEs its lookups recorded that have exploit code, and the hosts a row of which
-    holds a facet about it, in the order they try; `runs`: those whose map names it still."""
+    holds a facet about it, in the order they try; `runs`: those that hold one not withdrawn, which a host whose
+    product was replaced after the lookup still does."""
     words: str
     cves: Collection[str]
     hosts: Collection[str]
@@ -68,7 +69,7 @@ def _products(st: Mapping[str, Any], cves: Cves) -> list[_Product]:
     for key, found in held.items():
         booked = [x.booking["scope_item"] for x in sorted(looked[key], key=lambda x: not x.answered)]
         runs = {TR.host_of(si) for si, f in found if f.get("state") != FC.WITHDRAWN}
-        # a host that runs the product no more is tried only when no other is left
+        # a host whose step was withdrawn is tried only when no other is left
         order = sorted(dict.fromkeys(TR.host_of(si) for si in (*booked, *(si for si, _ in found))),
                        key=lambda h: h not in runs)
         out.append(_Product(found[0][1]["subject"]["label"], listed[key], order, runs))
