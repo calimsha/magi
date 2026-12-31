@@ -104,7 +104,7 @@ sink class that would make it exploitable and look for that sink.
 6. **Map the mechanism for the surface you are on.** A class surface follows one weakness across the tree; a
    `module-<name>` surface reads one business module end to end.
    Authorization-shaped: the enforcement-point table before hypotheses →
-   `references/authz-mechanism-mapping.md`. Workflow-, money- or state-shaped: the state-transition table and
+   `references/authz-mechanism-mapping.md` (also where a request holds a page and a service or action parameter). Workflow-, money- or state-shaped: the state-transition table and
    invariant list → `references/business-logic-invariants.md`. Standing questions, asked where they apply:
    - what principal serves an endpoint; whether a finding's precondition is really privileged; denylist drift between two paths to one primitive → `references/authz-standing-questions.md`
    - whether a protected-setting guard agrees with its writer → `references/framework-modeling.md`

@@ -12,6 +12,7 @@ Scope/ROE and severity caveats: see `code-audit-methodology`.
 - The privileged-context (`sudo`/`su`/service-account) audit
 - Reading the pipeline in order, because ordering is a bypass
 - Shared request/context fields across components, and the representation each side checks
+- A request that names two handlers: the check asks about one, the other acts
 - Candidate discipline and the family sweeps the gate census does not cover
 - Turning the map into ranked hypotheses
 - The questions asked once the table exists (who a reached handler runs as, whether a finding's precondition is privileged, denylist drift, gates that always pass) → `references/authz-standing-questions.md`
@@ -165,6 +166,45 @@ usually meet over a shared request or context field. Build that graph before jud
 5. Compare the representation the security check inspected with the representation the final sink
    consumes. Each difference is a hypothesis about which side the attacker shaped
    (`references/crypto-oauth-saml-signed-values.md`, the validated-vs-consumed check).
+
+## A second selector names another handler
+
+**Assumption:** the page or route the framework resolved is the code that acts, so the check asks for that page's
+rights. A second value in the same request (a service, action, component or event parameter) can name a handler of
+another page, which runs behind the page that was checked.
+
+**Signal:** a dispatch parameter beside the path or page name: Tapestry's `service`, whose value holds page names
+between slashes, or any `action=`, `method=`, `event=` the framework itself reads. In source: a check that reads the
+rights of the active page only (`event.getPage()`, `this.getPageAccessRights()`), or returns early for a public or an
+error page before it asks for a login.
+
+**Reading step.** List every value of a request that chooses code, who reads each, and which of them the check reads. A
+value that the dispatcher reads and the check does not is a row, and so is each early return.
+
+**Test,** where the spine puts the proof. Choose a protected action whose effect you can read back and undo, on an object
+or setting of your own; on a live target it is a `state-change` gate, registered with `record_cleanup` first.
+
+1. As the administrator, capture the action's request, and note the state it changes.
+2. Control: the same request with no session. It is refused, and the state stands.
+3. The same request with no session, its page or path set to a public page, the selector still naming the protected
+   handler, with any token that page hands to an anonymous visitor.
+4. As the administrator, read the state.
+
+**Proof:** the state changed by step 3 and not by step 2. The answer to step 3 is no oracle: it may be the public page,
+with nothing in it of the handler that ran.
+
+**Not it:**
+- The public page with a `200`, or the protected page's name echoed in it, with the state unchanged.
+- No effect because the action had nothing to do (an "add" of a key that exists): look at the state before, and repeat
+  with one the action must change, before you write a negative.
+- A handler that is reached and refuses by a check of its own; a stale token or an expired session, which refuses
+  everyone; a selector that picks a fragment of the page that was checked.
+
+**After a fix:** the check has to ask about every name the value holds. Try each other row of the reading step, since a
+patch for one selector leaves the next: `references/patch-diff-version-matrix.md`.
+
+**Siblings:** a filter that compares the path as text and a router that drops `;x` first, or a header that replaces the
+path: `skill_ref('web-authz', 'access-control')` § Authorization enforced only in a framework or proxy layer.
 
 ## Candidate discipline and family sweeps
 

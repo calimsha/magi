@@ -177,7 +177,8 @@ A fix names the precondition that was missing. After reading the diff, work it f
    in one layer (a gateway, one framework adapter, the client) and not the other; the reported encoding fixed
    and its variants not; the check running **before** the normalization or decoding it depends on; the fix on
    the development branch and not backported (the matrix above); a fix that changed the error text and made a
-   new oracle.
+   new oracle; the check extended to one selector of the request and not the next
+   (`references/authz-mechanism-mapping.md` § A second selector names another handler).
 6. **Record each variant** with its caller-side evidence. One root cause with N entry points is one finding;
    N different guards is a different finding (`references/dynamic-verification.md`).
 

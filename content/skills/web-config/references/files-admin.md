@@ -48,7 +48,7 @@ Tomcat:   /manager/html /host-manager/html /manager/text /tomcat-users.xml
 Apache:   /server-status /httpd.conf
 Nginx:    /nginx_status /nginx.conf
 ```
-Once found: try the parameter-tampering/comment-derived bypasses first; only fall back to brute-forcing credentials if those fail, and watch for account lockout on the admin account specifically.
+Once found: try the parameter-tampering/comment-derived bypasses first (a URL that names a page and a service or action: `skill_ref('code-audit-methodology', 'authz-mechanism-mapping')` § A second selector names another handler); only fall back to brute-forcing credentials if those fail, and watch for account lockout on the admin account specifically.
 
 Tools: ZAP Forced Browse, THC-Hydra (form-based brute force), FuzzDB
 predictable-filepath lists, CIRT default password list.
