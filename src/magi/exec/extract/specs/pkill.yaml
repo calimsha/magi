@@ -38,22 +38,26 @@ operands:
   - {kind: process, holds: pattern, repeat: true}
 classes:
   - {class: signaller, when: {none: ["-0", "-V", "-h", "--help", "--signal", "--version"]}}
+  # as `kill`'s
+  - class: stopper
+    when:
+      none: ["-0", "-1", "-10", "-12", "-17", "-18", "-23", "-28", "-CHLD", "-CONT", "-HUP", "-SIGCHLD", "-SIGCONT", "-SIGHUP", "-SIGURG", "-SIGUSR1", "-SIGUSR2", "-SIGWINCH", "-URG", "-USR1", "-USR2", "-WINCH", "-V", "-h", "--help", "--signal", "--version"]
 examples:
   - line: "pkill -g 0 nuclei"
     contacts: []
     files: {}
     runs: [pkill]
-    classes: [signaller]
+    classes: [signaller, stopper]
   - line: "pkill -u root"
     contacts: []
     files: {}
     runs: [pkill]
-    classes: [signaller]
+    classes: [signaller, stopper]
   - line: "pkill -F x.pid"
     contacts: []
     files: {}
     runs: [pkill]
-    classes: [signaller]
+    classes: [signaller, stopper]
   - line: "pkill --signal=0 nuclei"
     runs: [pkill]
     classes: []
@@ -62,10 +66,16 @@ examples:
     classes: []
   - line: "pkill --sign=9 nuclei"
     runs: [pkill]
-    classes: [signaller]
+    classes: [signaller, stopper]
   - line: "pkill -s0 nuclei"
     runs: [pkill]
-    classes: [signaller]
+    classes: [signaller, stopper]
   - line: "pkill -10 nuclei"
     runs: [pkill]
     classes: [signaller]
+  - line: "ssh root@10.0.0.5 'pkill -f gunicorn'"
+    contacts: ["10.0.0.5"]
+    acts: {stopper: [remote]}
+  - line: "ssh root@10.0.0.5 'pkill -HUP nginx; pkill --signal 0 nginx; pgrep -f gunicorn'"
+    contacts: ["10.0.0.5"]
+    acts: {}

@@ -81,6 +81,7 @@ LINES: dict[str, tuple[tuple[str, str | None] | None, str | None]] = {
     f"redis-cli -h {SI} DEL sess:1": (None, "destructive"),
     f"smbclient //{SI}/web -U app%P4ss -c 'del x.jsp'": (None, "destructive"),
     f"ssh root@{SI} 'reboot'": (STOP, "state-change"),
+    f"ssh root@{SI} 'kill 812'": (STOP, "state-change"),
     f"ssh root@{SI} 'shutdown -h now'": (STOP, "state-change"),
     f"ssh root@{SI} 'systemctl stop nginx'": (STOP, "state-change"),
     f"ssh root@{SI} 'nginx -s stop'": (STOP, "state-change"),
