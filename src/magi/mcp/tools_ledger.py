@@ -250,9 +250,10 @@ RECORDS: tuple[Record, ...] = (
         "Ledger tools.")),
     Record("record_outcome", (Outcome,), lists=("outcomes",), many=M.OUTCOMES_MAX, doc=(
         "Say what came of the credentials you used and which accounts you hold, an entry a credential and place with its hosts "
-        "by answer: a web session, a token, a database login, a shell. An answer the harness read from a tool's output needs "
-        "none. `refused` ends the right the credential gave there, so say it only of an answer you saw. Record a new credential "
-        "first. Each entry stands alone: the reply names each refused one by its position, with the reason.")),
+        "by answer: a web session, a token, a database login, a shell. Each credential you used on a host owes one before you "
+        "hand back, unless the harness read the answer from a tool's output; `unseen` is a full answer. `refused` ends the right "
+        "the credential gave there, so say it only of an answer you saw. Record a new credential first. Each entry stands alone: "
+        "the reply names each refused one by its position, with the reason.")),
     Record("record_finding", (M.FindingAdd,), omit=frozenset({"id", "site", "withdraws"}),
            require=frozenset({"severity", "draft", "root_cause"}), own="scope_item", doc=(
         "Record one finding from its draft, its evidence, its severity and its root cause (rules/core.md §3: the draft "

@@ -1410,7 +1410,7 @@ An answer from another row, from another kind of helper or without evidence is r
 
 A pipeline's run closes a step only when it ended with exit 0, left its table and is newer than the step's last reopening. If the run failed, the step stays open for a session, and so does a step that looks for names when the table shows one that differs. A seed's step works differently, since no session works a seed: a run that was given up closes it with no result, and its record says why. The operator can reopen the step, which asks for another run. A run that ended well closes its step though its bounds left something unasked, as the search of public code does past twenty terms; the journal says what.
 
-A hand-back is refused while the row owes a decision on a result it achieved, or the checks that follow an account that runs commands on its host, unless it is blocked, waiting, refused by its model or cut short. A verdict handed back over an open step is kept, and counts once nothing is open. Where the kind of work reviews verdicts, the run closes the row only after that review. A row whose steps were all ruled out is closed by the operator, a lead's row whose lead was ruled out by the run, as unfinished work. The operator's `/close` asks no more than that: what the row still owes does not hold it. Clean-up does not hold a row; it stays listed past the run's end until it is done or waived.
+A hand-back is refused while the row owes a decision on a result it achieved, or the checks that follow an account that runs commands on its host, or while its session owes the outcome of a credential it used, unless it is blocked, waiting, refused by its model or cut short. A verdict handed back over an open step is kept, and counts once nothing is open. Where the kind of work reviews verdicts, the run closes the row only after that review. A row whose steps were all ruled out is closed by the operator, a lead's row whose lead was ruled out by the run, as unfinished work. The operator's `/close` asks no more than that: what the row still owes does not hold it. Clean-up does not hold a row; it stays listed past the run's end until it is done or waived.
 
 Which records close which step is told in [`stages.md`](architecture/stages.md#attempts-and-facets).
 
@@ -1418,7 +1418,7 @@ Which records close which step is told in [`stages.md`](architecture/stages.md#a
 `state/facets.py::ran`, `state/facets.py::record_holds`, `state/facets.py::owing`, `state/tracks.py::works_host`,
 `coordinator/seeding.py::lead_rows`, `state/tracks.py::rollup`, `state/facets.py::product_ruling`, `state/fold/facets.py::_operator_kept`,
 `state/fold/coverage.py::_close_admit`, `state/fold/coverage.py::close_hold`,
-`state/fold/coverage.py::carry_refusal`, `state/obligations.py::owed`, `mcp/handback.py::record`,
+`state/fold/coverage.py::carry_refusal`, `state/obligations.py::owed`, `state/access.py::unanswered`, `mcp/handback.py::record`,
 `coordinator/owed.py::KINDS`, `coordinator/stages.py::close_settled`, `state/fold/facets.py::_rule_admit`,
 `state/fold/gates.py::_cleanup_waive_admit`, `state/fold/fixtures.py::_fixture_admit`,
 `mcp/tools_ledger.py::_answer_tool`, `mcp/tools_pipelines.py::PipelineTools.pipeline_start`.
@@ -1441,6 +1441,7 @@ Which records close which step is told in [`stages.md`](architecture/stages.md#a
 `test_attempts_section.py::test_r4_a_confirmed_link_closes_the_step_it_names_on_its_host_and_its_session_is_told_when_it_closes_nothing`,
 `test_attempts_section.py::test_r4_a_waiting_link_closes_no_facet_or_route_until_its_finding_is_accepted`,
 `test_prop_control.py::test_r4_a_hand_back_is_refused_while_the_row_owes_and_only_the_operator_rules_on_the_facet_he_opened`,
+`test_prop_control.py::test_r4_a_hand_back_is_refused_while_its_session_owes_what_came_of_a_credential_it_used`,
 `test_prop_control.py::test_r4_a_lookup_facet_is_closed_only_by_a_hand_back_that_looked_its_product_up`,
 `test_prop_control.py::test_r4_one_ruling_on_a_booked_facet_holds_for_its_product_and_the_operators_word_stands`,
 `test_order_of_work.py::test_a_work_file_that_leaves_out_a_step_the_records_need_does_not_load`,

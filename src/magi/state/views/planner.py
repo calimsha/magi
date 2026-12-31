@@ -411,6 +411,11 @@ def _try_lines(ways: Sequence[AC.Way]) -> list[str]:
             *([f"  (+{more} more pairs)"] if more > 0 else [])]
 
 
+def _open_use_lines(uses: Sequence[AC.Use]) -> list[str]:
+    return bounded("-- used with no outcome on record (a credential, or an account a tool showed logging in with none) --",
+                   [f"  {x}" for x in AC.use_lines(uses, some)], PLANNER_ROWS)
+
+
 def _lockout_section(st: dict, mp: Mapping, now: datetime | None) -> list[str]:
     """The refused logins against each known lockout policy at `now`; without a time none can be counted."""
     lines = AC.lockout_lines(AC.lockouts(st, mp, None, now), PLANNER_ROWS) if now is not None else []
@@ -466,7 +471,8 @@ def chain(st: dict, mp: Mapping, *, planner: bool = False, inventory: Digest | N
           if planner else []),
         *_unused_cred_lines(st, rights, planner, names),
         *_reuse_lines(st, mp, ways, rights, planner),
-        *_try_lines(ways),
+        *_open_use_lines(AC.unanswered(st, mp, ways=ways)),
+        *_try_lines([w for w in ways if w["basis"] or not w["host"]]),      # a use on a known host stands above
         *_lockout_section(st, mp, now),
         *_unowned_host_lines(st, mp),
         *_barren_lines(st, planner, names),

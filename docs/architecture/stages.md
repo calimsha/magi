@@ -192,7 +192,9 @@ A success must leave its records behind. For everything achieved the row owes a 
 
 A handler cannot hand back while its row owes such records, unless the hand-back is blocked, waits for something or reports a refusal, or comes in a wrap-up turn. What is still owed then is settled in a stage of its own, and the coordinator does not close the row before it is.
 
-*In the code:* `state/obligations.py` (`owed`, `CHECKS`), `mcp/handback.py`, `coordinator/stages.py` (`owed_launch`).
+What came of a login is owed by the session that made it, not by the row. A handler, a scout or a helper hands back once each credential it used on a host has an outcome after the use ([`ledger.md`](ledger.md#credentials-and-accounts)), with the same exceptions. A handler and a screen helper also owe the accounts a tool showed logging in with no recorded credential, since they can record it. One refusal lists everything that is owed, and a single `record_outcome` call answers it; `unseen`, which says that nobody could tell, is an answer like any other. What a session leaves unanswered starts no stage and holds no row. The row's next brief and the planner's lens list it, with the right a refusal has put in doubt.
+
+*In the code:* `state/obligations.py` (`owed`, `CHECKS`), `state/access.py` (`unanswered`, `use_lines`), `mcp/handback.py` (`_owing`), `coordinator/stages.py` (`owed_launch`).
 
 ## A decision kept back
 

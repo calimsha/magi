@@ -195,7 +195,7 @@ The targets are read from `engagement.yaml` at each use, never from what the wor
 
 How rows share a test account is the account guard's to decide, before this one.
 
-The record of a use says that a command was allowed to try the credential on a destination. It does not say that the login worked. One is written per credential, destination and session, none for a reviewer.
+The record of a use says that a command was allowed to try the credential on a destination. It does not say that the login worked: that is the outcome its session owes ([`stages.md`](stages.md#owed-records)). One is written per credential, destination and session, none for a reviewer.
 
 The guard reads one value: the secret of a provided login with targets, on the harness's side, to compare it with a command that names the login's user, or with any where it has none, and reaches a host outside the targets. It enters no text, log or event. Any other password a command types without naming the reference or the user passes and leaves no record.
 
@@ -436,7 +436,7 @@ A hand-back that is refused records nothing, and the session can call again. The
 - **It contradicts itself.** A coverage verdict, `blocked_on` and `waiting_for` exclude each other.
 - **It waits for nothing.** `waiting_for` is taken only when what it names can come: an account or a session that another row holds, a port the session was refused and another row still holds, or the decision of another row's gate.
 - **It asks for an access nobody gives.** The gate policy denies such an ask, or the operator answered this one with `not provided`. The refusal names the record that takes its place ([`stages.md`](stages.md#a-blocked-hand-back)).
-- **Its row owes records.** A handler settles them first ([`stages.md`](stages.md#owed-records)). A handler that is blocked, that waits, or whose model refused the work is let through.
+- **Something is owed.** A handler first settles the records of its row, and every role that uses credentials says what came of its own logins ([`stages.md`](stages.md#owed-records)). A session that is blocked, that waits, or whose model refused the work is let through.
 - **A text that carries a decision is too long.** A cut could lose a condition at its end, so the session shortens it. A summary and the notes are cut instead, and the reply says so.
 - **A text holds a secret**, on an engagement that gates secrets.
 - **The scout of a picked host leaves leads without an end** and names no block. It is told once.
@@ -445,7 +445,7 @@ In the last turn, which a session gets when it was stopped, what it owes and the
 
 A handler's gates for one step end with its hand-back, and the reply names them ([`gates.md`](gates.md#how-long-a-decision-stands)). What the coordinator does with a hand-back is told in [`stages.md`](stages.md#where-a-stage-comes-from).
 
-*In the code:* `mcp/handback.py` (`SHAPES`, `record`, `handback_tool`), `state/obligations.py`.
+*In the code:* `mcp/handback.py` (`SHAPES`, `record`, `_owing`, `handback_tool`), `state/obligations.py`, `state/access.py` (`unanswered`).
 
 ## Skills
 

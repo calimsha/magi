@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING, Annotated, Any, Literal
 from pydantic import Field
 
 from magi.addresses import host_of
+from magi.state import access as AC
 from magi.state import facets as FC
 from magi.state import fixtures as FX
 from magi.state import gate_ask as GA
@@ -28,7 +29,7 @@ from magi.state import picks as PK
 from magi.state import rows as RW
 from magi.state.fold import handlers as HD
 from magi.state.fold.findings import own_draft
-from magi.state.models import FACET_IDS_MAX, NOTES_MAX, SAID_MAX, HandbackChoice, WaitFor
+from magi.state.models import FACET_IDS_MAX, NOTES_MAX, OUTCOMES_MAX, SAID_MAX, HandbackChoice, WaitFor
 from magi.state.secret_gate import secret_gate, shown_cred
 
 from . import registry
@@ -51,6 +52,10 @@ CLIPPED = "\n[clipped by the harness]"    # the end of a text clipped at a line 
 HARD_CUT = "\n[hard cut by the harness]"  # the end of a text no line break could clip
 CUT_MARK = "✂"                            # the end of a text clipped at a limit with no room for `HARD_CUT` and text
 _REQUIRED = inspect.Parameter.empty
+_OUTCOMES = ("your session owes what came of these logins: answer them in one record_outcome call, an entry a line. `unseen` is a full "
+             "answer: it says that nobody could tell or that the login never got there, takes no right away and is not asked again. "
+             "Where a right is in doubt, `refused` ends it and `opened`, `runs` or `admin` says that it holds. With no cred, a tool "
+             "showed the accounts logging in: record the credential and name it in the entry, or say `unseen`")
 CoverageVerdict = Literal["clean", "exhausted_budget", "exhausted_transient", "n/a"]
 
 
@@ -374,11 +379,27 @@ def _access_refusal(store: EventStore, scope_item: str | None, blocked_on: str, 
             "access as next_objective, or with your coverage_verdict when none is left")
 
 
-def record(role: str, given: Mapping[str, Any], store: EventStore, scope_item: str | None, *,
+def _owing(role: str, store: EventStore, scope_item: str | None, session: str) -> list[str]:
+    """What a hand-back of `session` waits for, each kind under a heading of its own: the records a handler's row owes, and
+    what came of the session's logins. One with no recorded credential is owed where the role can record the credential."""
+    out = []
+    if role == "handler" and scope_item and (left := OB.owed_by(store, scope_item)):
+        out.append("your row owes these records:\n" + OB.words(left))
+    if role in registry.TOOLS["record_outcome"].roles:
+        with store.borrowed() as (st, mp):
+            uses = AC.unanswered(st, mp, worker=session)
+        records = role in registry.TOOLS["record_cred"].roles
+        if lines := AC.use_lines(u for u in uses if u.cred or records and AC.nameable(u)):
+            more = len(lines) - OUTCOMES_MAX
+            out.append("\n".join((_OUTCOMES, *lines[:OUTCOMES_MAX], *([f"- … and {more} more"] if more > 0 else []))))
+    return out
+
+
+def record(role: str, given: Mapping[str, Any], store: EventStore, scope_item: str | None, session: str, *,
            obligations: bool = True, waits_on: Mapping[str, list[str]] = MappingProxyType({}),
            no_access: bool = False) -> dict[str, Any]:
     """The hand-back that `given` makes for `role`: every field of its shape, normalised (`_NORMAL`), or a refusal.
-    With `obligations` False (a wrap-up turn) the records its row owes do not refuse it: the next brief has them.
+    With `obligations` False (a wrap-up turn) what is owed (`_owing`) does not refuse it: the next brief has it.
     `no_access`: the gate policy denies a handler's ask for an access."""
     shape = SHAPES[role]
     rec: dict[str, Any] = {}
@@ -429,12 +450,10 @@ def record(role: str, given: Mapping[str, Any], store: EventStore, scope_item: s
     if (named := rec.get("next_facets")) and (why := _facets_refusal(store, scope_item, named)) is not None:
         raise ToolRefused(why)
     _gate(store, [*((name, text) for name, text, _ in texts), *(("choices", c["label"]) for c in choices or ())])
-    if (role == "handler" and obligations and scope_item
-            and not (rec.get("blocked_on") or rec.get("waiting_for") or rec.get("guardrail_blocked"))
-            and (left := OB.owed_by(store, scope_item))):
+    if obligations and not (rec.get("blocked_on") or rec.get("waiting_for") or rec.get("guardrail_blocked")) and (
+            owing := _owing(role, store, scope_item, session)):
         # `FormatRefused`: it does not count in the session's row of refusals
-        raise FormatRefused("your row owes these records before it hands back — nothing was handed back: answer each, "
-                            "then call handback again\n" + OB.words(left))
+        raise FormatRefused("\n".join(("nothing was handed back: answer what is listed, then call handback again", *owing)))
     return rec
 
 
@@ -490,7 +509,7 @@ def handback_tool(ctx: WorkerContext) -> Callable[..., str] | None:
 
     def handback(**given: Any) -> str:
         cut = _clip_given(shape, given, ctx.store, every=ctx.wrapping_up)
-        rec = record(ctx.role, given, ctx.store, ctx.scope_item,
+        rec = record(ctx.role, given, ctx.store, ctx.scope_item, ctx.worker_id,
                      obligations=not ctx.wrapping_up, no_access=ctx.no_access,
                      waits_on=ctx.waits_on_ports() if given.get("waiting_for") == "port" else ctx.waits_on())
         if ctx.settles and not (ctx.leads_asked or ctx.wrapping_up or rec.get("blocked_on")) and (

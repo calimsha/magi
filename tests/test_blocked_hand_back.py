@@ -178,6 +178,26 @@ def test_a_blocked_hand_back_repeated_before_its_answer_was_read_leaves_the_answ
     assert len(_ledger(d, "gate.open")) == len(_ledger(d, "gate.close")) == 1
 
 
+def test_a_use_its_session_left_unanswered_starts_no_stage_and_is_told_to_the_rows_next_session(tmp_path):
+    """The session was cut before it could say what came of the login. The row owes nothing for it: it goes on, and closes."""
+    d, ref, briefs = lab(tmp_path), "loot/console.token", []
+
+    def cut_off(call: dict) -> dict:
+        return handback("cut", next_objective="Read the public pages.", next_stop_condition="mapped", emit=[
+            {"kind": "cred.set", "cred": ref, "type": "token", "found_on": SI},
+            {"kind": "cred.use", "cred": ref, "scope_item": SI, "worker": call["worker_id"], "target": SI}])
+
+    def goes_on(_call: dict) -> dict:
+        with EventStore(d) as s:
+            briefs.append(viewed(s, "spawn-brief", SI))
+        return CLEAN
+    script, calls = handler_script(cut_off, goes_on)
+    assert run_to_end(d, FakeRuntime(script), wait_for_operator=False) == "done"
+    assert [(x["set_aside"], x["objective"].startswith("Read the public pages.")) for x in calls[1:]] == [(None, True)]
+    assert on_a_line(briefs[0].split("used here with no outcome on record")[1], f"- cred {ref}: {SI}")
+    assert rows_of(d)[SI]["state"] == "covered"
+
+
 @pytest.mark.parametrize("status", ["approved", "denied"])
 def test_a_choice_sets_its_row_aside_only_by_the_option_that_says_so(tmp_path, status):
     """O1: a hand-back's choice is the operator's, on a lab too, and holds nothing; the option that goes on is told

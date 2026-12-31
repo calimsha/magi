@@ -206,7 +206,8 @@ def test_a_members_brief_names_accounts_opened_elsewhere_in_its_realm_and_the_an
     s.apply({"kind": "cred.use", "cred": "loot/svc.txt", "scope_item": "10.0.0.6",
              "worker": "worker:w1", "target": "web.corp.local"})
     b = viewed(s, "spawn-brief", "10.0.0.5")
-    assert on_a_line(b, "loot/svc.txt", "answers here:", "unseen") and b.count("loot/svc.txt") == 1
+    assert on_a_line(b, "loot/svc.txt (password", "works on 10.0.0.6, not seen here") and "answers here:" not in b
+    assert on_a_line(b.split("used here with no outcome on record")[1], "cred loot/svc.txt: web.corp.local")
     chain = viewed(s, "planner-chain")
     reuse = chain.split("-- untried credential reuse", 1)[1].split("--", 1)[0]
     assert "10.0.0.5" not in reuse

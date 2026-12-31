@@ -405,7 +405,7 @@ def _cred_rows(st: dict, mp: Mapping, si: str) -> list[str]:
     keys = RW.names_with(si, RW.hosts_of(mp, si))
     ways, answers = AC.tried(st, mp, si), dict[str, list[str]]()
     current = {c["cred"]: (account, AC.domain_of(st, realm)) for c in st["cred_approvals"] for account, realm in (AC.account_of(c),)}
-    for w in ways:
+    for w in (w for w in ways if w["basis"]):       # an open use has a section of its own
         # an answer names its account only where that is not the credential's current one
         different = current.get(w["cred"]) != (w["account"], "" if w["realm"] == w["host"] else w["realm"])
         prefix = f"{AC.account_label(w)}: " if different else ""
@@ -751,7 +751,7 @@ def _table_lines(st: Mapping, si: str) -> list[str]:
 
 SectionName = Literal["title", "goals", "orders", "track", "lease", "reach", "map", "tables", "cluster", "objects", "directory",
                       "reopened", "work", "facets", "owed", "findings", "leads", "handed-leads", "waiting-leads",
-                      "host-findings", "source-findings", "kept-live", "intel", "credentials", "lockout", "dead-ends", "claims",
+                      "host-findings", "source-findings", "kept-live", "intel", "credentials", "lockout", "uses", "dead-ends", "claims",
                       "refuted", "lifted", "conditional", "met", "cleanup", "waived", "changes", "listeners", "gates", "handback",
                       "notes-file", "siblings"]
 
@@ -804,6 +804,8 @@ SECTIONS: tuple[Section, ...] = (
     Section("credentials", STAGE, lambda r: _cred_rows(r.st, r.mp, r.si),
             "credentials to try (reference only, never the secret):", "creds"),
     Section("lockout", ALWAYS, _lockout_rows, f"account lockout ({AC.SEEN_NOTE}):", "lockout"),
+    Section("uses", ALWAYS, lambda r: [f"  {x}" for x in AC.use_lines(AC.unanswered(r.st, r.mp, where=r.si), some)],
+            "used here with no outcome on record (what you learn of one goes in record_outcome):", "creds"),
     Section("dead-ends", STAGE, lambda r: _dead_end_rows(r.st, r.si, r.keeps_dead_end),
             "dead ends — exhausted, do NOT re-attempt; pivot or report:", "dead_ends"),
     # sent to every stage: a claim lapses when a fresh session that was offered it ends without confirming it
