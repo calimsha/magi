@@ -27,7 +27,7 @@ from magi.config import paths
 from magi.config.schema import HarnessFile
 from magi.engagement import layout
 from magi.engagement.loader import EngagementError, engagement_in, load_owner, load_work, read_doc
-from magi.engagement.models import Engagement, Pod
+from magi.engagement.models import Engagement, Pod, has_gateway
 from magi.engagement.profile import OwnerProfile, tooling_hosts, unknown_hosts_in_force
 from magi.engagement.settings import recorded_engagement
 from magi.fileio import PRIVATE_DIR, poll_until, private_dir, write_atomic
@@ -236,7 +236,7 @@ class Keeper:
 
     def _keep(self, d: Path, k: _Kept, now: float) -> None:
         if (dated := _date(d / layout.ENGAGEMENT_FILE)) != k.dated:
-            k.gated = bool(D.value_at(read_doc(d), ("pod", "gateway")))
+            k.gated = has_gateway(D.value_at(read_doc(d), ("pod", "gateway")))
             k.dated = dated
         if not k.gated:
             return
@@ -289,7 +289,7 @@ def state(d: Path) -> dict[str, Any] | None:
 def follows(d: Path, pod: Pod) -> bool:
     """Whether a gateway stands for `pod` as its settings ask, which takes over a change of what it goes by
     (`settings.GATEWAY`) within seconds."""
-    return pod.gateway is not None and state(d) is not None
+    return has_gateway(pod.gateway) and state(d) is not None
 
 
 def _addresses(said: Mapping[str, Any]) -> tuple[str | None, str | None]:
@@ -329,7 +329,7 @@ class Fault(NamedTuple):
 def faults(d: Path, pod: Pod) -> list[Fault]:
     """Why the gateway of engagement directory `d` does not carry the traffic of `pod` as its settings ask, the first in
     the way first; [] when it does."""
-    if pod.gateway is None:
+    if not has_gateway(pod.gateway):
         return [Fault("mode", "the pod stands behind a gateway its engagement no longer asks for", "magi pod remove, then magi pod up")]
     if (said := state(d)) is None:
         return [Fault("state", DOWN, "magi pod up")]

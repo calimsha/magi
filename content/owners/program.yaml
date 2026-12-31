@@ -8,6 +8,7 @@ default_mode: supervised
 secret_gate: true
 egress_profile: bugbounty
 unknown_hosts: gate          # CDN edges, API hosts, third parties: one `scope` gate per destination, the answer is a standing rule
+gateway: enforce             # the pod.gateway a new engagement's file is given, where its kind of work contacts a remote target
 account_logins: 2            # the default logins of one account name one service is sent at most: an account locks at the third failure or later
 scan:                        # the pipelines' rates and policies (roe.scan overrides each field; ADR-0032)
   tcp_pps: 300

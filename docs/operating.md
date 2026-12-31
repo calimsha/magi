@@ -38,8 +38,9 @@ earlier version, and what its messages mean.
 
 Two choices at creation set the rules of the run and its documents, and cannot be changed afterwards. The **kind of
 work** (`--work`) says what the run is for and what it delivers. The **target owner** (`--owner`: a client, a bug bounty
-program, a lab or your own) says how careful it is: the modes, the gates and the scan rates. `magi engagement kinds`
-lists both, and [the overview](overview.md#kinds-of-work-target-owners-and-modes) explains them. An external surface on
+program, a lab or your own) says how careful it is: the modes, the gates, the scan rates and whether a new engagement's pod
+stands [behind a gateway](engagement-files.md#pods-vpn-and-tools). `magi engagement kinds` lists both, and
+[the overview](overview.md#kinds-of-work-target-owners-and-modes) explains them. An external surface on
 a lab needs `--mode supervised` or `--mode auto`, since the lab's default mode takes every host as a target.
 
 The kinds and owners are files under `content/`. After an edit, restart magi-web with `docker compose restart magi-web`;
@@ -628,6 +629,10 @@ Before any worker starts, the run checks what its pod can reach: the route to ea
 scope, 32 at most, the address the pod leaves from, and the test accounts each host has. The journal holds what it saw.
 A target that cannot be reached yet gets its workers all the same. OSINT, which contacts nothing, has no such check.
 
+On a client's or a program's remote target, one line of the log and the journal says that no gateway stands before the pod
+and how to set one up, where `engagement.yaml` does not name `pod.gateway`. Nothing waits for it, and `magi set pod.gateway off`
+ends it.
+
 These failures are put to you at one gate, and nothing starts until you answer:
 
 - the pod's gateway, where `pod.gateway` is set, does not carry the pod's traffic as the settings ask; the question says
@@ -743,8 +748,10 @@ on the way.
 
 2. **Check the depth.** `magi config show --eng clients/acme` shows `roe.depth: recon`, the default here.
 
-3. **Start.** Press **Pod up**, then **Start**, or run `magi pod up` and `magi start`. While the pod is being made Start
-   is refused and says so; it is available by itself once the pod is ready.
+3. **Start.** The pod of a client's engagement stands [behind a gateway](engagement-files.md#pods-vpn-and-tools) that refuses
+   what the scope does not open, some public sources of the recon among them; add those the client allows to
+   `pod.extra_allow` first. Press **Pod up**, then **Start**, or run `magi pod up` and `magi start`. While the pod is
+   being made Start is refused and says so; it is available by itself once the pod is ready.
 
 4. **Confirm the goals** in Needs you, or with `magi approve coordinator`. The harness then resolves the names, scans
    the common ports, reads the web replies, certificates, scripts and SSH services, and runs its detection templates.

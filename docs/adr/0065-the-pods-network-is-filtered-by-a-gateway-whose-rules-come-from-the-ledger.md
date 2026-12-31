@@ -18,8 +18,8 @@ the name of each connection is read.
 
 The setting has two modes that differ by the verdict alone. `record` lets everything through and lists what it would
 refuse; `enforce` refuses it. What has no way is another matter: with a VPN set, both refuse a private address that no
-tunnel leads to, since the way left would be the operator's own network. No owner's default sets either: an engagement
-asks for one. A pod that is to be held by its gateway and does not stand behind it runs no command.
+tunnel leads to, since the way left would be the operator's own network. Which engagements are created with one is ADR-0077's.
+A pod that is to be held by its gateway and does not stand behind it runs no command.
 
 The check decides first and says why, before anything runs. It keeps what only it knows: which session asks, and so
 the scope order and the hosts a role alone may reach. The gateway catches what the check did not see, and what it

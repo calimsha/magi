@@ -368,7 +368,7 @@ async function create() {
               <label class="grid gap-1.5 text-sm text-muted-foreground">
                 VPN config
                 <input type="file" accept=".ovpn,.conf" class="text-xs text-foreground" @change="vpn = picked($event)" />
-                <span class="text-xs text-faint">An OpenVPN .ovpn or a WireGuard .conf, started in the pod.</span>
+                <span class="text-xs text-faint">An OpenVPN .ovpn or a WireGuard .conf, started with the pod.</span>
               </label>
               <label class="grid gap-1.5 text-sm text-muted-foreground">
                 OpenVPN auth file
@@ -380,7 +380,9 @@ async function create() {
               <input v-model="desktop" type="checkbox" class="mt-0.5 size-4 accent-primary" />
               <span>
                 A desktop in the pod
-                <span class="block text-xs text-muted-foreground">noVNC, for RDP, kiosk and thick-client work.</span>
+                <span class="block text-xs text-muted-foreground">
+                  noVNC, for RDP, kiosk and thick-client work. Behind a gateway it has no link.
+                </span>
               </span>
             </label>
             <label class="flex items-start gap-2.5 text-sm">

@@ -298,9 +298,9 @@ it is refused, put to the operator at a `scope` gate, or, in `ctf` mode, added w
 [`architecture/scope.md`](architecture/scope.md) has the kinds of entries, the order of the decision and each policy.
 
 **The scope check is not a firewall.** It reads what a command names. It does not see a destination that is encoded or
-computed while the program runs. An engagement that sets `pod.gateway: enforce` has the pod's network refuse such a
-destination; `record` notes it and lets it through, and with no gateway nothing filters the network. The check stops a
-model's mistake, not an adversary.
+computed while the program runs. A gateway with `pod.gateway: enforce`, which a new engagement on a client's or a
+program's remote target starts with, has the pod's network refuse such a destination; `record` notes it and lets it
+through, and with no gateway nothing filters the network. The check stops a model's mistake, not an adversary.
 
 Two cases differ. A cve session may also reach a set list of vendor advisory sites. An OSINT engagement has no scope
 check: contact with the subject waits at a gate instead.

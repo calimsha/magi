@@ -270,8 +270,9 @@ def test_under_enforce_pod_up_makes_no_pod_where_the_gateway_would_refuse_the_se
         said = up(box)
         assert f"gateway: {why}: {remedy}" in said and f"way out: {why}: {remedy}" in said
         return
-    with pytest.raises(Exception, match=re.escape(f"gateway: {why}: {remedy}")):
+    with pytest.raises(Exception, match=re.escape(f"gateway: {why}: {remedy}")) as refused:
         up(box)
+    assert "`magi set pod.gateway off`" in str(refused.value)
     assert "exegol-box" not in host.docker.by_name and SETUP not in acts(host)
     monkeypatch.setattr(host.docker, "cli", answering(host, box, mode="enforce"))
     gateway_says(box, mode="enforce")
@@ -303,7 +304,8 @@ def test_each_state_is_read_from_the_pods_inspect_and_the_gateways_files(tmp_pat
         assert G.way_out(gated, inner, d).startswith(f"{why}: {remedy}")
     gateway_says(d, mode="enforce")
     assert G.way_out(gated, inner, d) == "behind its gateway, enforcing"
-    assert "magi pod remove" in G.way_out(bare, inner, d)
+    for none in (bare, acme_engagement(gateway="off")):
+        assert G.way_out(none, inner, d).endswith("magi pod remove, then magi pod up") and G.way_out(none, both, d) == "not filtered"
 
 
 def test_a_pod_behind_its_gateway_shows_the_gateways_ports_and_no_desktop(box, host):

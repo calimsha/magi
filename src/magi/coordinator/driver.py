@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING, Any, Final, NamedTuple
 
 from magi.addresses import network, private
 from magi.config import defaults as D
+from magi.engagement.models import has_gateway
 from magi.exec import gateway
 from magi.exec import service as S
 from magi.exec.pipelines import (
@@ -401,7 +402,7 @@ def _spent(c: Coordinator, run: Run | None) -> bool:
 
 def _inward(c: Coordinator) -> bool:
     """Whether the pod has a way to a private address now: behind a gateway with a VPN, while its tunnel is up."""
-    if c.eng.pod.gateway is None or not c.eng.pod.vpn:
+    if not has_gateway(c.eng.pod.gateway) or not c.eng.pod.vpn:
         return True
     said = gateway.state(c.eng_dir)
     return said is not None and said["vpn"]["state"] == "up"
