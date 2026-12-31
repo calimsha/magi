@@ -245,6 +245,28 @@ def _domain(tmp_path):
     return s
 
 
+def test_the_credential_of_an_account_typed_without_a_realm_is_told_on_a_member_once_a_login_shows_its_domain(tmp_path):
+    """A web application's account and a host's own, though a domain is typed beside it, are held in no domain, by the
+    projection and by the plain map alike."""
+    s = _domain(tmp_path)
+    own, web = "loot/root.txt", "loot/shop.txt"
+    s.apply({"kind": "cred.set", "cred": REF, "type": "password", "found_on": HOST, "username": "svc", "valid_on": [HOST]})
+    s.apply({"kind": "cred.set", "cred": own, "type": "password", "found_on": HOST, "valid_on": [HOST],
+             "identity": {"name": "root", "realm": "MERIDIAN", "kind": "local"}, "services": {HOST: ["ssh"]}})
+    s.apply({"kind": "cred.set", "cred": web, "type": "password", "found_on": HOST, "username": "shop@example.test",
+             "valid_on": [HOST], "services": {HOST: ["http"]}})
+
+    def told() -> tuple[list[str], list[str]]:
+        with s.borrowed() as (st, mp):
+            assert AC.held_in(st, {}, "meridian.lab") == []
+            return [c["cred"] for c in AC.credentials(st, mp, OTHER)], [p["account"] for p in AC.held_in(st, mp, "meridian.lab")]
+    assert told() == ([], [])
+    s.apply({"kind": "login.seen", "realm": "MERIDIAN", "service": "smb", "cred": REF, "answers": {"opened": {HOST: ["svc"]}}})
+    s.apply({"kind": "login.seen", "realm": "meridian.lab", "service": "ldap", "answers": {"opened": {HOST: ["ann"]}}})
+    assert told() == ([REF], ["svc", "ann"])
+    holds(s)
+
+
 def _refuse(s, *accounts, realm="meridian", service="smb", host=HOST):
     s.apply({"kind": "login.seen", "realm": realm, "service": service, "answers": {"refused": {host: [*accounts]}}})
 

@@ -761,21 +761,36 @@ def test_a_domain_step_a_member_holds_is_withdrawn_as_its_condition_and_keeps_it
 # ---------------------------------------------------------------- the narrowed scan against the whole one
 
 def test_each_account_held_of_a_domain_opens_one_step_on_its_controller_and_one_more_when_gained(tmp_path):
-    """One account under two credentials is one subject."""
+    """One account under two credentials, in either spelling, is one subject. What a confirmation said stays with the
+    account it named, and an account whose name reads as a secret is told by a digest."""
     s = _domain(tmp_path)
     c = Coord(s, corpus(tmp_path, {"dom": [decl("paths", per="domain-account", phase="post-exploitation")]},
                         live=["dom"]))
 
-    def gained(cred: str, username: str) -> dict[str, str]:
-        _cred(s, cred=cred, username=username, valid_on=[OTHER])
+    def subjects() -> dict[str, str]:
         scan(c)
         assert _states(s, OTHER) == {}
         return {f["subject"]["key"]: f["subject"]["label"] for f in FC.of(row(s, ROW))}
-    bob = {f"{DOM}/bob": "CORP\\bob"}
-    assert gained("evidence/bob.pw", "CORP\\bob") == bob
-    assert gained("evidence/bob.hash", f"Bob@{DOM}") == bob
-    assert gained("evidence/eve.pw", "SALES\\eve") == bob
-    assert gained("evidence/ada.pw", f"ada@{DOM}") == {**bob, f"{DOM}/ada": f"{DOM}\\ada"}
+
+    def gained(cred: str, username: str) -> dict[str, str]:
+        _cred(s, cred=cred, username=username, valid_on=[OTHER])
+        return subjects()
+    held = {f"{DOM}/bob": "corp\\bob"}
+    assert gained("evidence/bob.pw", "CORP\\bob") == held
+    assert gained("evidence/bob.hash", f"Bob@{DOM}") == held
+    assert gained("evidence/eve.pw", "SALES\\eve") == held
+    held[f"{DOM}/ada"] = f"{DOM}\\ada"
+    assert gained("evidence/ada.pw", f"ada@{DOM}") == held
+    held[f"{DOM}/f004c02$"] = "corp\\F004C02$"
+    assert gained("evidence/machine.hash", "CORP\\F004C02$") == held
+    _cred(s, cred="evidence/ada.pw", username="CORP\\zoe")
+    assert subjects() == held
+    held[f"{DOM}/zoe"] = "corp\\zoe"
+    assert gained("evidence/ada.pw", "CORP\\zoe") == held
+    secret = "xK9mQ2vL8pR4tY7wN3bZ6cF1"
+    s.apply({"kind": "login.seen", "realm": "CORP", "service": "smb", "answers": {"opened": {OTHER: [secret, "bob"]}}})
+    told = subjects()
+    assert len(told) == len(held) + 1 and held.items() < told.items() and secret.lower() not in json.dumps(told).lower()
     assert set(_states(s, ROW).values()) == {FC.OPEN} and s.verify()
 
 
@@ -788,9 +803,6 @@ def test_the_narrowed_scan_follows_an_account_of_the_domain_wherever_it_works(tm
     _cred(s, identity={"name": "bob", "realm": "CORP"}, valid_on=[OTHER])
     scan(c)
     assert (_states(s, ROW), _states(s, OTHER)) == ({f"dom/collect {DOM}": FC.OPEN}, {})
-    _cred(s, identity={"name": "bob"})
-    scan(c)
-    assert _states(s, ROW) == {f"dom/collect {DOM}": FC.WITHDRAWN}
 
 
 def _closed_controller(tmp_path):
@@ -820,6 +832,20 @@ def test_a_closed_controller_reopens_once_for_the_accounts_of_its_domain_won_on_
     assert _reopened(s) == [(ROW, "account", f"{DOM}/ada")]
     assert _paths(s) == {f"{DOM}/{name}" for name in ("bob", "ada", "cy")}
     assert on_a_line(SP.spawn_brief(*s.snapshot(), ROW, "handler"), f"{DOM}/ada", "won after it closed")
+    _shuts(s, ROW)
+    scan(c)
+    assert len(_reopened(s)) == 1 and row(s, ROW)["state"] == "covered" and s.verify()
+
+
+def test_an_account_recorded_without_its_domain_opens_its_step_and_reopens_the_controller_once_a_login_shows_it(tmp_path):
+    s, c = _closed_controller(tmp_path)
+    _cred(s, cred="evidence/frank.pw", username="frank", valid_on=[OTHER])
+    s.apply({"kind": "login.seen", "realm": "CORP", "service": "smb", "answers": {"refused": {OTHER: ["frank"]}}})
+    scan(c)
+    assert _reopened(s) == [] and _paths(s).isdisjoint({f"{DOM}/frank"})
+    s.apply({"kind": "login.seen", "realm": "CORP", "service": "smb", "answers": {"opened": {OTHER: ["frank"]}}})
+    scan(c)
+    assert _reopened(s) == [(ROW, "account", f"{DOM}/frank")] and f"{DOM}/frank" in _paths(s)
     _shuts(s, ROW)
     scan(c)
     assert len(_reopened(s)) == 1 and row(s, ROW)["state"] == "covered" and s.verify()

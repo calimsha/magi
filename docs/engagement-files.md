@@ -641,7 +641,8 @@ Without it, one handler audits the whole repository. It is on by default, but fo
 A **row** is one unit of work of the run: a host, one of its leads, a repository, a range. A **checklist** is a list of
 steps a skill keeps in `checklist.yaml`, and each step in force opens on the rows it applies to as a **facet**, a
 question the row must settle before it closes as covered. On a host the steps about its ports, products and accounts
-open on the host's own row, not on its leads.
+open on the host's own row, not on its leads. The steps about a domain's accounts open on the host that controls the
+domain, for each account the harness saw get in somewhere in it, also where no session recorded the account's domain.
 
 The kind of work names the checklists of its live targets, in `content/work/<kind>.yaml`:
 
