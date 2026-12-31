@@ -47,7 +47,7 @@ LINES = {
     "exec/extract/walk.py": 1950,
     "exec/scope.py": 890,
     "mcp/accountguard.py": 263,
-    "mcp/actguard.py": 132,
+    "mcp/actguard.py": 136,
     "mcp/bruteguard.py": 219,
     "mcp/credguard.py": 258,
     "mcp/deleteguard.py": 848,

@@ -352,6 +352,8 @@ class WorkerContext:
     # the kinds of step that a command at a target needs an approval for (`actguard`), each with the policy on its gate; one
     # that the policy approves by itself needs none
     needs: Mapping[str, GatePolicy] = field(default_factory=dict)
+    # whether the work has live targets besides local instances (`WorkProfile.contact`), to which a tunnel may lead
+    remote_targets: bool = True
     cred_used: set[tuple[str, str]] = field(default_factory=set)   # (credential, destination) this session recorded a use of
     turn: TurnGuard = field(default_factory=TurnGuard)
     tally: CallTally = field(default_factory=CallTally)
@@ -1017,7 +1019,8 @@ def _decided_by(eng: Engagement, work: WorkProfile, owner: OwnerProfile, cfg: Ma
             "auto_gates": frozenset(k for k in ("cred-use",)
                                     if gate_policy_in_force(eng, owner, work.contact, k) == "auto_log"),
             "needs": {k: policy for k in ("state-change", "destructive")
-                      if (policy := gate_policy_in_force(eng, owner, work.contact, k)) != "auto_log"}}
+                      if (policy := gate_policy_in_force(eng, owner, work.contact, k)) != "auto_log"},
+            "remote_targets": work.contact == "remote"}
 
 
 def _changed(old: Engagement, new: Engagement) -> list[str]:

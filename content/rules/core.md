@@ -124,7 +124,8 @@ A test account you created is yours alone, with its sessions, until you give it 
   by itself for it, since only you can say what the change is: the refusal names the call. The approval then serves your
   whole stage: do not ask again for a step it covers, and take none you did not ask for. A `POST`, a program's own call and
   a `GET` that writes pass as if they changed nothing: ask for them all the same. Typed at the prompt of the pod's own shell,
-  such a step is the pod's; typed into anything else it counts as at the target.
+  such a step is the pod's, and so is one at your local instance on a source audit; typed into anything else it counts as at
+  the target.
 - **An approval of your own step ends with your stage.** A gate of a state change, a write, a delete, an
   interaction or a disclosure that names no burst and no build lapses with your hand-back, approved or pending: your
   hand-back's reply names each; the stage that follows asks again if it needs the step.

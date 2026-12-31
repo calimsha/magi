@@ -29,7 +29,8 @@ target.** Without one the command is refused, and the refusal names the request 
 is for, so no gate opens by itself. A fixture of the row whose change is approved serves as well, and the undoing of what the row
 registered needs nothing. One approval serves all such commands of the stage, since a change is seldom one command; that each is
 the step he approved is the worker's to keep. Where the policy approves the kind by itself the command runs. What destroys or
-stops is held in this way where the owner's file does not have it asked each time.
+stops is held in this way where the owner's file does not have it asked each time. Work whose only live targets are local
+instances, a code audit for one, changes these unasked: the run set them up.
 
 **A kind of step the engagement refuses is refused wherever a row tells it**, whoever owns the target and whatever the mode: a
 deletion and what destroys as `destructive`, a change and a stop as `state-change`, a flood as `noise`. A command that only
@@ -58,6 +59,7 @@ runs, a tool or an option without a row. There the rule in the prompt holds alon
 - An approval of a change compared with the command by an object or an address: the two are seldom spelled alike, and a worker that
   asked would be stopped at every other form of its step.
 - A change typed into a session always read as the target's: a file written at the pod's own prompt would wait for an approval.
+- A loopback address always read as the pod's: a tunnel of the run may end there, and what is sent into it changes a target.
 - The delete guard widened to the three: it asks how many objects a delete takes, and its reading of paths and patterns says
   nothing of a reboot.
 - The life of a bulk delete's gate copied for each ask: four places would say when an approval is spent.

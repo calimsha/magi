@@ -17,6 +17,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, NamedTuple
 
+from magi.engagement.models import is_local_instance_host
 from magi.exec.extract import unquote
 from magi.exec.extract.acts import Act
 from magi.exec.extract.specs import Class
@@ -62,7 +63,7 @@ def read(ctx, text: CallText) -> Reading | None:
     if not (refused or asks or needs) or not (did := once.placed(text, (*refused, *asks, *needs))):
         return None
     for p in did:
-        if p.act.kind in refused and (p.act.kind in _ASKS or not (_in_pod(text, p.act) or _undoes(ctx, p.act))):
+        if p.act.kind in refused and (p.act.kind in _ASKS or not (_in_pod(ctx, text, p.act) or _undoes(ctx, p.act))):
             return Reading(refused=p)
     for p in did:
         if p.act.kind in needs and not _covered(ctx, text, p):
@@ -76,16 +77,19 @@ def read(ctx, text: CallText) -> Reading | None:
     return Reading(asked=once.read(ctx, asked))
 
 
-def _in_pod(text: CallText, a: Act) -> bool:
-    """Whether act `a` is the pod's: a line typed at the prompt of its own shell does it."""
-    return a.where is None and text.shell.own()
+def _in_pod(ctx, text: CallText, a: Act) -> bool:
+    """Whether act `a` is the run's own: a line typed at the prompt of the pod's own shell does it, or it reaches local instances
+    alone in a work with no other live target. In any other a tunnel may lead from a loopback address to a target."""
+    if ctx.remote_targets:
+        return a.where is None and text.shell.own()
+    return a.where != "remote" and all(map(is_local_instance_host, a.to))
 
 
 def _covered(ctx, text: CallText, p: once.Placed) -> bool:
     """Whether act `p` needs no approval, or an approval of the row's stage covers it. It needs none in the pod, where it
     undoes what the row registered, and where it stands in a bulk delete or carries one, which the delete guard decides."""
     kind, row, said = _KINDS[p.act.kind], ctx.scope_item or ctx.worker_id, _words(once.say(p.act.said))
-    return (not p.act.tool or _in_pod(text, p.act)                   # no tool: what `razed` tells of the pod
+    return (not p.act.tool or _in_pod(ctx, text, p.act)              # no tool: what `razed` tells of the pod
             or kind == FX.GATE_KIND and any(said in _words(b.what) or f"`{p.what}`" in b.via for b in text.bulk)
             or _undoes(ctx, p.act, every=True)
             or opens(ctx.role, kind) and GT.recorded(ctx.store, lambda h: FX.approved(ctx.store.state, h, row, kind)))

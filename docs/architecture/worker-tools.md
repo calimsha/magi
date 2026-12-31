@@ -170,9 +170,11 @@ Any other change is refused, and the refusal names what covers it and the reques
 
 A change or a deletion of one object that is typed into a session is judged more finely, since a worker writes files in the pod from its sessions too. The line is the pod's where it is the first of its call and the shell that the pane was opened with waits for it at its prompt. The guard asks the pod for that as it checks the line. The shell then has the terminal and edits the line itself, which is not so while a program it started runs, nor in a loop of its own that reads what is typed. Typed into anything else the line counts as at the target; only a `>` after a word that no row names tells nothing there, since it may be a comparison.
 
+A change at a loopback address counts as at the target, since a tunnel may lead from there to one. A code audit and OSINT have no live target but local instances, on a loopback address or on `10.77.0.0/16`. There a change or a deletion that reaches no other machine is the run's own, so a session fills and tests the instance it started without asking. One that is made over ssh or by a client's own configuration, as `kubectl` works, is still held.
+
 The owner's file lists the acts that wait each time. A lab's and the operator's own list none. There a command that destroys or stops is held as a deletion or a change is, and a flood passes, unless the engagement rules out its kind ([`gates.md`](gates.md#refused-steps)).
 
-*In the code:* `mcp/actguard.py`, `mcp/deleteguard.py` (`razed`), `mcp/once.py` (`placed`, `masked`), `mcp/worker.py` (`WorkerContext.checking`, `WorkerContext.held_uses`, `WorkerContext.needs`), `mcp/calltext.py` (`Shell.own`), `exec/service.py` (`ExecService.session_shell`), `exec/extract/acts.py` (`Act`), `exec/extract/roles.py` (`credentials`), `state/fixtures.py` (`approved`, `removes`), `state/gates.py` (`History.approvals`), `engagement/profile.py` (`OwnerProfile.asks`), `content/owners/`.
+*In the code:* `mcp/actguard.py`, `mcp/deleteguard.py` (`razed`), `mcp/once.py` (`placed`, `masked`), `mcp/worker.py` (`WorkerContext.checking`, `WorkerContext.held_uses`, `WorkerContext.needs`, `WorkerContext.remote_targets`), `mcp/calltext.py` (`Shell.own`), `exec/service.py` (`ExecService.session_shell`), `exec/extract/acts.py` (`Act`), `exec/extract/roles.py` (`credentials`), `state/fixtures.py` (`approved`, `removes`), `state/gates.py` (`History.approvals`), `engagement/profile.py` (`OwnerProfile.asks`), `content/owners/`.
 
 ## The pipeline-run kill guard
 

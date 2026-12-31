@@ -285,6 +285,21 @@ def test_g1_g3_an_approval_covers_no_other_row_no_fixture_that_is_gone_and_nothi
 
 
 @pytest.mark.security
+@pytest.mark.parametrize("mode", ["supervised", "auto"])
+def test_g1_where_local_instances_are_the_only_live_targets_the_run_changes_its_own_unasked(make, mode):
+    """G1: also under a policy that denies a change. What is done over ssh or by a client's own configuration is held there, and in work
+    with other live targets so is a change at a loopback address."""
+    at = "127.0.0.1"
+    lines = ("curl -F file=@probe.png http://localhost:8000/upload", f"curl -X DELETE http://{at}:8000/api/users/4",
+             f"psql -h {at} app -c 'INSERT INTO users VALUES (1)'", "mysql app -e 'DELETE FROM users WHERE id=4'")
+    for owner, own in (("code-audit/client", True), ("client", False)):
+        rig = make(owner, mode, hosts=(at,))
+        call = rig.tools(row=at)
+        assert [rig.runs(call, line) for line in lines] == [own] * len(lines), owner
+        assert not any(rig.runs(call, line) for line in ("kubectl apply -f x.yaml", f"ssh root@{at} 'rm /srv/a'")) and rig.gates() == []
+
+
+@pytest.mark.security
 def test_g2_a_policy_that_denies_a_change_refuses_it_and_one_that_he_approved_in_advance_runs(make):
     """G2: an unattended run says so in the refusal and opens no gate. `roe.auto_approve` lets a change run unasked, `roe.fixtures`
     approves the request for a fixture, and neither lets a deletion run."""
