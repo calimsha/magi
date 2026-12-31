@@ -837,12 +837,17 @@ def read(ctx, text: CallText) -> tuple[once.Question, ...] | None:
     destructive question."""
     if not (held := text.bulk):
         return None
-    if GT.DESTROY in ctx.asks:
-        held = [*held, *(Bulk("whole", p.what, TARGET if p.act.where else UNKNOWN, p.place)
-                         for p in once.placed(text, ("destroyer",)) if not any(p.what in b.what for b in held))]
+    asked = [(b.what, ", ".join(filter(None, (SHAPES[b.shape], _WHERE[b.where], b.via))), b.via) for b in held]
+    shapes, told = {b.shape for b in held}, Counter((b.what, b.where) for b in held)
+    for p in once.placed(text, ("destroyer",)) if GT.DESTROY in ctx.asks else ():
+        it = p.what, TARGET if p.act.where else UNKNOWN
+        told[it] -= 1
+        if told[it] < 0:                      # else it is a bulk delete named above: the same statement at the same place
+            shapes.add("whole")
+            asked.append((p.what, f"{SHAPES['whole']}, {p.place}", p.place))
     return once.read(ctx, [once.question(
-        GT.BULK_DELETE, _WORDS, [(b.what, ", ".join(filter(None, (SHAPES[b.shape], _WHERE[b.where], b.via)))) for b in held],
-        shapes=sorted({b.shape for b in held}), statements=[b.what for b in held], via=[b.via for b in held])])
+        GT.BULK_DELETE, _WORDS, [(what, place) for what, place, _via in asked], shapes=sorted(shapes),
+        statements=list(dict.fromkeys(what for what, _place, _via in asked)), via=[via for _what, _place, via in asked])])
 
 
 decided, record = once.decided, once.record

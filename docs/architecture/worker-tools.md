@@ -160,7 +160,7 @@ What acts where the text names no machine counts as at the target, and so does e
 
 The refusal opens a `destructive`, a `state-change` or a `noise` gate that shows the command, the machine it runs on and what carries it there. For a line typed into a session the machine is the one that the line which opened the pane reaches, until another program takes the pane over; from then on the gate says that no machine is named.
 
-No approval of another step covers it: neither one of a change the worker asked for, nor a fixture, nor `roe.auto_approve`. For the rest its gate lives as the delete guard's does. When that guard holds the text too, its gate names what else in it destroys, so that one run meets one `destructive` question.
+No approval of another step covers it: neither one of a change the worker asked for, nor a fixture, nor `roe.auto_approve`. For the rest its gate lives as the delete guard's does. When that guard holds the text too, its gate names every other step in it that destroys, so that one run meets one `destructive` question.
 
 The owner's file lists the acts that wait. A lab's and the operator's own list none, and there the guard refuses only what the engagement rules out whole ([`gates.md`](gates.md#refused-steps)).
 

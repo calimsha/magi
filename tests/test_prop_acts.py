@@ -273,6 +273,8 @@ def test_g1_one_run_meets_one_destructive_question(make):
     assert {"rm -rf /srv/*", "mkfs.ext4 /dev/sdb1"} == set(rig.gates()[0]["facts"]["statements"])
     rig.operator("approve")
     assert rig.runs(call, line) and rig.gates() == []
+    line = f"ssh root@{SI} 'rm -rf /srv/a/*; rm -rf /srv/a'"
+    assert not rig.runs(call, line) and rig.gates()[0]["facts"]["statements"] == ["rm -rf /srv/a/*", "rm -rf /srv/a"]
 
 
 @pytest.mark.security
