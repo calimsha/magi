@@ -7,23 +7,20 @@ every mode (`docs/architecture/worker-tools.md`, "The delete guard"). Rules that
   scratch root (`/workspace/$x`), a relative one from every directory the text may run in. Anything else is UNKNOWN, held.
 - What another machine runs, holds (a URL, the `host:path` of a copy) or is sent, and a file a line feeds to a tool, is
   TARGET: held whatever path it names.
-- The gate's step names each statement, its place and what decides that place (`Bulk.via`), with a digest of each text it
-  does not show in full, so that an approval covers one command at one place.
 It is best effort: it stops a careless delete, not a hidden one (`docs/security.md`, KL-1)."""
 from __future__ import annotations
 
 import copy
 import fnmatch
 import functools
-import hashlib
 import itertools
 import posixpath
 import re
 import shlex
 from collections import Counter
-from collections.abc import Collection, Iterable, Iterator, Sequence
+from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass, field, replace
-from typing import TYPE_CHECKING, NamedTuple
+from typing import TYPE_CHECKING
 from urllib.parse import unquote_plus
 
 from magi.exec.extract import EXPANSION, Env, unquote
@@ -43,15 +40,12 @@ from magi.exec.extract.shell import (
 )
 from magi.exec.extract.tables import ARGUMENT_RUNNERS, FILE_DB_CLIENTS, KEYWORDS, SENDERS
 from magi.exec.extract.trace import POSITIONALS, binds, bound, word_values
-from magi.exec.extract.walk import DEPTH, Command, split_text, walk
+from magi.exec.extract.walk import DEPTH, Command, walk
 from magi.exec.extract.walk import Line as Product
-from magi.redaction import redact_command, redact_secret_text
-from magi.state import Refused
-from magi.state import gate_ask as GA
 from magi.state import gates as GT
-from magi.state.fold.gates import opens
-from magi.state.refusal import ApprovalLeft, ApprovalSpent, StatementDenied
 
+from . import once
+from .once import brought, say, written
 from .pocguard import WORKSPACE
 from .rounds import blocks
 
@@ -60,7 +54,7 @@ if TYPE_CHECKING:
 
 # The shapes of a bulk delete, each as a gate names it. `listing`: the names come from a list the text does not spell.
 SHAPES = {"pattern": "by pattern", "date": "by date", "listing": "over a listing", "rows": "of every row",
-          "unnamed": "by a filter that names no row"}
+          "unnamed": "by a filter that names no row", "whole": "of a whole store or tree"}
 # Where a bulk delete acts, mildest first: one that acts at several places has the worst. SCRATCH alone is not held.
 SCRATCH, POD, UNKNOWN, TARGET = "scratch", "pod", "unknown", "target"
 _ORDER = (SCRATCH, POD, UNKNOWN, TARGET)
@@ -70,8 +64,6 @@ _ROOTS = (WORKSPACE, "/tmp")
 _PLAIN = ("your own files in the pod pass through exec, in a plain command whose paths are written from /workspace/ or "
           "/tmp/ on")                                        # what a refusal says of SCRATCH
 _READS = 1000    # held texts one reading takes, as nested ones can double at each level; also the items one list may have
-_WHAT_MAX, _STEP_MAX = 200, 600                # characters of one statement, and of all the statements of a step
-_WORD_MAX, _VIA_MAX = 80, 300                  # characters of one word, and of the whole, of a command a gate names
 _PAYLOAD_MAX = 64 * 1024                       # characters; of a longer text sent on, only the lines with a cue are read
 
 # A text that spells none of these words, as written or under its quotes (`r""m`), holds no delete this guard reads.
@@ -107,10 +99,6 @@ class Bulk:
     what: str         # the statement, as a gate names it
     where: str        # SCRATCH, POD, UNKNOWN or TARGET
     via: str = ""     # what decides the place besides the statement: directories, the commands around it, the session
-
-
-def _digest(text: str) -> str:
-    return hashlib.sha256(text.encode()).hexdigest()[:8]
 
 
 def _named(directory: str) -> str:
@@ -151,7 +139,7 @@ class _Run:
         may name one, as a request's body does (none of `_ASIDE`)."""
         if not self.items:
             return False
-        kind, operands, others = _operands(words)
+        kind, operands, others = objects(words)
         return self.filled or any(map(_FILLS.search, operands or words[1:])) or any(map(_HOLDS.search, others)) or kind == "path" \
             and any(_globs(a) or not a.startswith(("/", "~")) and not _NOT_POD.match(a) for a in map(unquote, operands))
 
@@ -205,34 +193,6 @@ def _place(path: str | None, cwd: str) -> str:
     return UNKNOWN if _MADE.search(path) or any(p[:1] == "." and fnmatch.fnmatchcase("..", p) for p in parts[first:]) else POD
 
 
-def _say(statement: str) -> str:
-    """A statement as a gate names it: on one line, secrets redacted, and a digest of the whole where it is cut."""
-    s = redact_secret_text(" ".join(statement.split()))
-    return s if len(s) <= _WHAT_MAX else f"{s[:_WHAT_MAX]}… [{_digest(s)}]"
-
-
-# A command line with the shell variables traced before it.
-Line = tuple[str, Env | None]
-
-
-def _written(text: str, env: Env | None = None, fed: Iterable[str] = (), refs: str = "") -> str:
-    """Command text as a gate names it: secrets redacted, cut with a digest of the whole, then the values of the variables
-    it and `refs` refer to and a digest of each text `fed` to it, so that a change of any asks a new gate."""
-    whole, parts, last = redact_command(" ".join(text.split())), [], 0
-    for start, end in (t.span for t in split_text(whole).tokens if t.kind == "word"):
-        if end - start > _WORD_MAX:
-            parts += [whole[last:start + _WORD_MAX], "…"]
-            last = end
-    short = "".join([*parts, whole[last:]])
-    if len(short) > _VIA_MAX:
-        short = f"{short[:_VIA_MAX]}…"
-    said = [f"`{short}`" if short == whole else f"`{short}` [{_digest(whole)}]"] if whole else []
-    names = dict.fromkeys(m.group("b") or m.group("n") for m in VAR_REF.finditer(f"{text} {refs}"))
-    if values := [f"{n}={'|'.join(env[n])}" for n in names if env and env.get(n)]:
-        said.append(_say(f"with {', '.join(values)}"))
-    return " ".join([*said, *(f"<<[{_digest(body)}]" for body in fed)])
-
-
 def _globs(word: str) -> bool:
     """Whether `word`, quotes removed, holds a glob outside its substitutions and parameters."""
     bare, i = [], 0
@@ -243,7 +203,7 @@ def _globs(word: str) -> bool:
 
 
 # --- shell text ----------------------------------------------------------------------------------------------------
-def _operands(words: list[str]) -> tuple[str, list[str], list[str]]:
+def objects(words: list[str]) -> tuple[str, list[str], list[str]]:
     """(the kind of `_AFAR` of what the command `words` deletes or lists by its row, the words that name it, the others that may
     name one, as a request's body does: none of `_ASIDE`), the words as written."""
     name, args = command_name(words[0]), list(map(unquote, words[1:]))
@@ -374,7 +334,7 @@ class _Shell:
         loop."""
         piped = [" ".join(argv) for argv, _raw, _lead in self.argvs[self.heads[k]:k]]
         line = " | ".join([*piped, " ".join(self.argvs[k][0] if words is None else words)])
-        return _say(f"{around[-1].header}; do {line}; done" if around else line)
+        return say(f"{around[-1].header}; do {line}; done" if around else line)
 
     def _piped(self, k: int) -> list[str]:
         """The text the command before `k` pipes into it, where the line spells it."""
@@ -393,14 +353,14 @@ class _Shell:
         return posixpath.normpath(posixpath.join(cwds[0], path)) if len(cwds) == 1 else path
 
     def _as_written(self, k: int, c: Command, *, lead: bool = False, refs: str = "") -> str:
-        """Command `k` as a gate names it (`_written`), without the keywords before it. `lead`: only its wrappers and
+        """Command `k` as a gate names it (`once.written`), without the keywords before it. `lead`: only its wrappers and
         assignments, with the values of its variables and of those `refs` refers to."""
         words = [w.text for w in c.words]
         said = words[:len(self.argvs[k][2])] if lead else words
         while said and said[0] in KEYWORDS:
             said = said[1:]
-        return _written(" ".join(said), self.trace.at(c.span[0]), [*self.fed[k], *self._piped(k)],
-                        f"{' '.join(words)} {refs}")
+        return written(" ".join(said), self.trace.at(c.span[0]).get, [*self.fed[k], *self._piped(k)],
+                       f"{' '.join(words)} {refs}")
 
     def _chain(self, k: int, c: Command) -> tuple[str, ...]:
         """`_Run.held` for a text command `k` holds. The command itself is left out when the last one already shows it."""
@@ -505,7 +465,7 @@ class _Shell:
             # what a walker deletes itself is what it lists
             if classed(i.name, args, "deleter", functools.partial(self._env, c)) and (
                     any(classed(i.name, args, of) for of in ("fan-out", "bulk")) or there.run.fills(words)):
-                kind, operands, _ = _operands(words)
+                kind, operands, _ = objects(words)
                 paths = there._names(operands, c)
                 places.append(there.run.place([*paths, *(there.run.items if handed or not paths else ())], cwds, kind))
             if n not in first:
@@ -520,7 +480,7 @@ class _Shell:
         name, args = command_name(words[0]) if words else "", [unquote(w) for w in words[1:]] if words else []
         if not words or not classed(name, () if walks else args, "lister") or not walks and not stays(name, args):
             return None
-        paths = self._names(_operands(words)[1], c)
+        paths = self._names(objects(words)[1], c)
         # `ls` prints bare names, which a delete reads from its own directory; a `fan-out` (find) prints paths
         if not paths or not classed(name, (), "fan-out"):
             paths.append(".")
@@ -587,7 +547,7 @@ class _Shell:
         """The bulk delete the delete command `words` makes, if any: of an operand that holds a glob or names the text does
         not spell, of what a pipe brings, or any that its row says takes more than it names (class `bulk`). In a text run
         once for each item so is one an item may fill (`_Run.fills`), and in a loop a word that may name one is an operand."""
-        env, (kind, operands, others) = self._env(c), _operands(words)
+        env, (kind, operands, others) = self._env(c), objects(words)
         operands += [w for w in others if around and around[-1].var in {m.group("b") or m.group("n") for m in VAR_REF.finditer(w)}]
         bulk = classed(command_name(words[0]), list(map(unquote, words[1:])), "bulk")
         paths = (self._names(operands, c) or [*self.run.items]) if self.run.fills(words) else []
@@ -640,7 +600,7 @@ def _shell(text: str, run: _Run, env: Env | None = None) -> Iterator[Bulk]:
         if run.scripts is not None:
             run.scripts.append(("", run.through(False)))
         where = run.place((), ())
-        yield Bulk("listing", _say(text), where, run.via(where, run.at))
+        yield Bulk("listing", say(text), where, run.via(where, run.at))
         return
     yield from _Shell(text, run, env).found()
 
@@ -717,7 +677,7 @@ def _sql(text: str, where: str, via: str) -> Iterator[Bulk]:
     """The bulk deletes among the SQL statements `text` holds."""
     for m in _SQL.finditer(text):
         if (shape := _sql_shape(m)) is not None:
-            yield Bulk(shape, _say(m.group(0)), where, via)
+            yield Bulk(shape, say(m.group(0)), where, via)
 
 
 # --- programs ------------------------------------------------------------------------------------------------------
@@ -799,7 +759,7 @@ def _fs_loops(text: str, run: _Run) -> Iterator[Bulk]:
         loop = header if header == body else header + body
         spelt = "\\" not in loop and _OWN_LOOP.fullmatch(STRING_LIT.sub('""', loop)) is not None
         where = run.place([_body(m) for m in STRING_LIT.finditer(loop)] if spelt else (), run.at)
-        yield Bulk(shape, _say(what), where, run.via(where, run.at))
+        yield Bulk(shape, say(what), where, run.via(where, run.at))
 
 
 def _code(text: str, run: _Run) -> Iterator[Bulk]:
@@ -849,141 +809,40 @@ def bulk_deletes(line: Product, mode: str = "shell", *, at: str = "", remote: bo
     return _innermost(list(dict.fromkeys(found)))
 
 
-def _typed(session: str, after: tuple[Line | None, Line | None], remote: bool | None) -> str:
-    """How a gate names the session a text is typed into, "" for none. `after`: the line that opened the client of a remote
-    pane, and the last one since that handed the terminal to another program; they tell where the text runs."""
-    lines = [_written(*ln) for ln in (after[0] if remote else None, after[1]) if ln is not None]
-    said = f"typed into session {session}" if session else ""
-    return f"{said} after {', then '.join(lines)}" if said and lines else said
+# How a session is told of a bulk delete that waits.
+_WORDS = once.Words("bulk delete", f"what it would delete and why; {_PLAIN}",
+                    f"Remove what you created one object at a time, by name; {_PLAIN}",
+                    "remove what you created one object at a time, by name, and name what is left in your hand-back")
 
 
-def _step(held: list[Bulk]) -> tuple[str, str]:
-    """(the step of the gate for the bulk deletes `held`, how a refusal names them). The step is the gate's identity on its
-    row, so where it is cut a digest of the whole keeps two texts apart."""
-    said = "; ".join(f"{b.what} ({', '.join(p for p in (SHAPES[b.shape], _WHERE[b.where], b.via) if p)})" for b in held)
-    if len(said) > _STEP_MAX:
-        said = f"{said[:_STEP_MAX]}… [{_digest(said)}]"
-    return (f"{GT.BULK_DELETE_STEP}{said} — approve: this command runs once, there; deny: these statements are refused "
-            "for good on this row"), said
-
-
-class Reading(NamedTuple):
-    """What the guard decides a text by. `barred` and `left` are read at one head of the ledger."""
-    held: list[Bulk]                # its bulk deletes outside the pod's scratch files
-    step: str                       # the step of their gate
-    said: str                       # how a refusal names them
-    granted: list[str]              # the steps whose approval the running call already used
-    barred: Collection[str] = ()    # the statements the operator denied on the row
-    left: int = 0                   # how many approvals of the step are unused
-
-
-@dataclass(frozen=True)
-class Ruling:
-    """What the guard rules of a text."""
-    refusal: str = ""             # "": it passes
-    event: dict | None = None     # the `gate.open` it asks for, also held by a pass in case the use finds no approval left
-    use: str = ""                 # the step whose approval a pass uses
-    said: str = ""                # how a refusal names the deletes
-
-    @property
-    def refused(self) -> bool:
-        return bool(self.refusal)
-
-
-def read(ctx, text: CallText) -> Reading | None:
-    """What the guard decides `text` by; None when it holds no bulk delete outside the pod's scratch files. The pod is
-    asked where a terminal stands only once the text is found to hold a bulk delete."""
-    line, shell, by, granted, mode = text.whole, text.shell, text.by, ctx.granted, text.kind.mode
+def outside(text: CallText) -> list[Bulk]:
+    """The bulk deletes of `text` outside the pod's scratch files. The pod is asked where a terminal stands only once the
+    text is found to hold a bulk delete."""
+    line, shell, mode, at = text.whole, text.shell, text.kind.mode, text.start
     if mode != "shell" and line.before:                  # a program holds no variable of the shell's
         line = walk(line.text)
-    reading, at = functools.partial(bulk_deletes, line, mode, by=by, path=text.path), text.start
-    there = None if shell.typed else False
-    found = reading(at="" if callable(at) else at, remote=there)
-    if not found:
-        return None
-    if shell.typed:
+    reading = functools.partial(bulk_deletes, line, mode, by=text.by, path=text.path)
+    found = reading(at="" if callable(at) else at, remote=None if shell.typed else False)
+    if found and shell.typed:
         # a typed line is never proven to run on the pod (False): another program may hold the terminal
-        there = shell.elsewhere() or None
-        found = reading(at=at() if callable(at) else at, remote=there)
-    known = [_typed(shell.name, shell.handed, there),
-             f"in a file {_written(by.text, by.before)} runs or reads [{_digest(line.text)}]" if by is not None else ""]
-    held = [replace(b, via=", ".join(p for p in (b.via, *known) if p)) for b in found if b.where != SCRATCH]
-    if not held:
+        found = reading(at=at() if callable(at) else at, remote=shell.elsewhere() or None)
+    held = [b for b in found if b.where != SCRATCH]
+    known = brought(text) if held else []
+    return [replace(b, via=", ".join(filter(None, (b.via, *known)))) for b in held]
+
+
+def read(ctx, text: CallText) -> tuple[once.Question, ...] | None:
+    """The question about the bulk deletes of `text`, None when it holds none outside the pod's scratch files. Where the
+    target's owner asks about what destroys (`actguard`), it names what else of the text does: one run meets one
+    destructive question."""
+    if not (held := text.bulk):
         return None
-    step, said = _step(held)
-    if step in granted or not opens(ctx.role, "destructive"):
-        return Reading(held, step, said, granted)
-    row = ctx.scope_item or ctx.worker_id
-    barred, left = GT.recorded(ctx.store, lambda h: (h.barred(row), h.single_use(row, step, GT.BULK_DELETE)))
-    return Reading(held, step, said, granted, barred, left)
+    if GT.DESTROY in ctx.asks:
+        held = [*held, *(Bulk("whole", p.what, TARGET if p.act.where else UNKNOWN, p.place)
+                         for p in once.placed(text, ("destroyer",)) if not any(p.what in b.what for b in held))]
+    return once.read(ctx, [once.question(
+        GT.BULK_DELETE, _WORDS, [(b.what, ", ".join(filter(None, (SHAPES[b.shape], _WHERE[b.where], b.via)))) for b in held],
+        shapes=sorted({b.shape for b in held}), statements=[b.what for b in held], via=[b.via for b in held])])
 
 
-def decided(ctx, got: Reading | None) -> Ruling:
-    """Refuse the text unless an approval covers it. One left unused passes only provisionally: the ledger decides its use
-    in `record`. A step whose approval this call already used passes again."""
-    if got is None or got.step in got.granted:
-        return Ruling()
-    if why := ctx.refused({"kind": "destructive"}):
-        return Ruling(why)
-    said = got.said
-    if not opens(ctx.role, "destructive"):
-        return Ruling(f"refused: a bulk delete ({said}) waits for the operator's decision in every mode, and a "
-                      f"{ctx.role} session holds no destructive gate — hand back what it would delete and why; {_PLAIN}. Do not "
-                      "reshape it to get past this check.")
-    if denied := [b.what for b in got.held if b.what in got.barred]:
-        return Ruling(_denied(denied))
-    ev = GA.gate("destructive", ctx.scope_item or ctx.worker_id, got.step, ask=GT.BULK_DELETE,
-                 shapes=sorted({b.shape for b in got.held}), statements=[b.what for b in got.held],
-                 via=[b.via for b in got.held])
-    if got.left:
-        return Ruling(event=ev, use=got.step, said=said)
-    return Ruling(_asked(said), ev, said=said)
-
-
-def _pending(ctx, ev: dict) -> bool:
-    """Whether the gate `ev` opens is already pending, at the ledger's present head and not at the one `read` saw."""
-    return GA.opened(ctx.store.state, ev, status="pending") is not None
-
-
-def record(ctx, ruling: Ruling) -> str:
-    """Write the use of the approval, or the gate the ruling asks for; the refusal, '' for a pass. The ledger takes a use
-    only while an approval is left and no statement of the gate is denied (`docs/security.md`, G3)."""
-    ev, said = ruling.event, ruling.said
-    if ev is None:
-        return ruling.refusal
-    ctx.live()
-    try:
-        if ruling.use:
-            try:
-                ctx.store.apply({"kind": GT.USE, "scope_item": ev["scope_item"], "next_step": ruling.use},
-                                actor=ctx.actor, stamp=ctx.stamp)
-            except ApprovalSpent:           # another call used it since the history was read: this one holds none
-                pass
-            else:
-                return ""
-        if not _pending(ctx, ev):
-            ctx.store.apply(ev, actor=ctx.actor, stamp=ctx.stamp)
-    except StatementDenied as e:            # the operator denied it since the history was read: the use or the opening
-        return _denied(e.statements)
-    except ApprovalLeft:                    # approved since the use found none left: the opening would take it back
-        return (f"refused: an approval of this bulk delete ({said}) was recorded as this call asked for one — send the "
-                "same command again, the same way and to the same place: it passes once.")
-    except Refused as e:
-        return (f"refused: a bulk delete ({said}) waits for the operator's decision, and the ledger refused its gate "
-                f"({e}) — hand back what it would delete and why. Do not reshape it to get past this check.")
-    return ruling.refusal or _asked(said)
-
-
-def _asked(said: str) -> str:
-    """The refusal of a bulk delete whose gate is open."""
-    return (f"refused: a bulk delete ({said}) waits for the operator's decision in every mode — a destructive gate is "
-            "open for it (rules/core.md §2): an approval lets this same command run once, at that same place. Remove what you created one "
-            f"object at a time, by name; {_PLAIN}. Do not reshape it to get past this check (best effort: a delete "
-            "written another way is still the operator's call).")
-
-
-def _denied(statements: Iterable[str]) -> str:
-    """The refusal of a bulk delete whose `statements` the operator denied on the session's row."""
-    return (f"refused: the operator denied this bulk delete ({'; '.join(statements)}) — a hard block on this row, no "
-            "gate opens again. Do not reshape it; remove what you created one object at a time, by name, and name "
-            "what is left in your hand-back.")
+decided, record = once.decided, once.record

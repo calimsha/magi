@@ -8,10 +8,10 @@ A gate belongs to a row of the coverage or to the run itself, and then its row i
 
 | Kind | What it asks | Raised by |
 |---|---|---|
-| `noise` | a burst of requests to one host, a full collection of an Active Directory domain, or logins that could lock an account | a handler; the noise guard; the lockout guard |
-| `state-change` | a change on the target | a handler |
+| `noise` | a burst of requests to one host, a full collection of an Active Directory domain, logins that could lock an account, or a command that floods a target | a handler; the noise guard; the lockout guard; the act guard |
+| `state-change` | a change on the target, or a command that stops a machine or a service there | a handler; the act guard |
 | `state-change-own` | a change on a fixture, an object the row registered before it created it | a handler's `state-change` request that names the fixture |
-| `destructive` | something that cannot be undone, the removal of an artifact that is no fixture, or a bulk delete | a handler; `record_cleanup`; the delete guard |
+| `destructive` | something that cannot be undone, the removal of an artifact that is no fixture, a bulk delete, or a command that destroys a store or a tree whole | a handler; `record_cleanup`; the delete guard; the act guard |
 | `active-interaction` | contact that a passive engagement avoids | a handler |
 | `disclosure` | contact with a third party | a handler |
 | `out-of-scope` | a step outside what was agreed | a handler |
@@ -50,22 +50,23 @@ A decision either writes a record, or stands in the gate history, where a guard 
 | `new-host` | An approval brings the host into scope and places it ([Mapped hosts](#mapped-hosts)). |
 | `promote` | An approval makes each host a target. One that is refused gets a journal entry, and the others are still placed. |
 | `destructive` for a removal | It is recorded on the cleanup item, where the ledger looks when a worker reports the artifact removed. |
-| `noise`, and any gate naming a build | It stands for that burst or build on the host of the row that asked. A lockout gate names accounts, a realm and per-account end times; its approval or denial covers just those pairs until those times. |
+| `noise` naming a burst or logins, and any gate naming a build | It stands for that burst or build on the host of the row that asked. A lockout gate names accounts, a realm and per-account end times; its approval or denial covers just those pairs until those times. |
 | `crack` | It stands for that hash or file on the row that asked. A list of `roe.crack_lists` needs no such decision. |
 | `check` | It stands for that text on each host named, for every row. |
 | `capability` | It stands for the finding on every row, and the finding is never asked about again. |
 | `pipeline` | An approval covers one run. A denial is final for that pipeline and seed on every row. |
+| a [one-use ask](#other-asks) | An approval lets the command run once, at the place the gate names. A denial bars its statements on that row for good. |
 | any other worker's step | The handler takes the step or leaves it. |
 
 The gate policy's denial is weaker than the operator's in two rows of the table. On a `scope` gate it records no rule, and on a `cred-use` gate it leaves the credential undecided, so the next use asks again. Nobody answered, and a standing exclusion would be a decision nobody took.
 
-*In the code:* `state/gate_table.py` (`TABLE`, `Row`), `state/models.py` (`GateKind`, `GateOpen`), `state/fold/gates.py` (`opens`, `_gate_open_shape`, `_gate_open_worker`, `_gate_open_admit`), `state/gate_ask.py` (`gate`, `SUBJECTS`, `subject_form`, `kinds`), `coordinator/gate_kinds.py` (`Kind`, `KINDS`, `kind_of`, `Effect`), `mcp/tools_ledger.py` (`LedgerTools.gate_request`), `mcp/noiseguard.py`, `mcp/credguard.py`, `mcp/deleteguard.py`, `mcp/bruteguard.py`, `mcp/tools_checks.py` (`ask`).
+*In the code:* `state/gate_table.py` (`TABLE`, `Row`), `state/models.py` (`GateKind`, `GateOpen`), `state/fold/gates.py` (`opens`, `_gate_open_shape`, `_gate_open_worker`, `_gate_open_admit`), `state/gate_ask.py` (`gate`, `SUBJECTS`, `subject_form`, `kinds`), `coordinator/gate_kinds.py` (`Kind`, `KINDS`, `kind_of`, `Effect`), `mcp/tools_ledger.py` (`LedgerTools.gate_request`), `mcp/noiseguard.py`, `mcp/credguard.py`, `mcp/deleteguard.py`, `mcp/actguard.py`, `mcp/bruteguard.py`, `mcp/tools_checks.py` (`ask`).
 
 ## Asks
 
 An ask is a gate that puts a question to the operator. All `operator` and `budget` gates are asks, and each records which one it is. An `operator` gate that names none is a `question`.
 
-An ask offers its answers as options, and the store writes them on the gate as it opens, so every surface shows the same ones. An option has an id, a label, what picking it does, and the status it records, `approved` or `denied`. `approve` and `deny` pick the one option of their status. Where several have it, as with the two approvals of the `standstill` ask, the operator names one with `answer`. Gates that ask about one step of a worker offer no options, and neither do a bulk delete's or a pipeline's.
+An ask offers its answers as options, and the store writes them on the gate as it opens, so every surface shows the same ones. An option has an id, a label, what picking it does, and the status it records, `approved` or `denied`. `approve` and `deny` pick the one option of their status. Where several have it, as with the two approvals of the `standstill` ask, the operator names one with `answer`. Gates that ask about one step of a worker offer no options, and neither do a one-use ask or a pipeline's.
 
 Two asks are the same when they are one kind of ask about one subject, or, where no subject is named, share the wording of their step. The same ask is put once: it opens nothing while the first is open, or after that was closed. An ask whose situation can come back, such as a stalled row, is put again when it does, but never beside its pending twin.
 
@@ -134,18 +135,18 @@ After `provided`, each host whose accounts changed is steered to test with them,
 
 `family` asks whether a model of the author's own family may review a result when no other is left ([`reviews.md`](reviews.md#no-family-left)).
 
-`bulk-delete` is recorded by a `destructive` gate: the delete guard opened it for a command that deletes what it does not name one by one. An approval lets that command run once at the place it names, and a denial bars its statements on the row for good ([`worker-tools.md`](worker-tools.md#the-delete-guard)).
+Four asks are **one-use**: a guard opened each for one command, and only the operator decides it. `bulk-delete`, on a `destructive` gate, is the delete guard's, for a command that deletes what it does not name one by one ([`worker-tools.md`](worker-tools.md#the-delete-guard)). The other three are the act guard's, on the target of an owner whose file lists them: `destroy` on a `destructive` gate, `stop` on a `state-change` gate and `flood` on a `noise` gate ([`worker-tools.md`](worker-tools.md#the-act-guard)).
 
 `pipeline-run` is recorded by a `pipeline` gate and asks for one run on one seed ([The pipeline gate](#the-pipeline-gate)).
 
-*In the code:* `state/gate_table.py` (`Row.options`, `Row.holds`), `state/gate_ask.py` (`options`, `choice_options`, `asked`, `recurring`, `blocked_ask`), `state/gates.py` (`holds`, `hold_of`, `unanswered_asks`, `accounts_of`, `rows_of`, `session_question`), `coordinator/accounts.py` (`ask`, `given`, `reached`), `state/fold/gates.py` (`_holds`, `picked`, `_handed_back_asks`, `_done_ends`, `_picked_goes_on`), `coordinator/gate_kinds.py` (`hold`, `ask`, `ask_goals`, `ask_preflight`, `ask_standstill`, `withdraw_run_asks`, `option_refusal`, `option_command`, `inventory_gate`, `toolchain_gate`), `coordinator/gates.py` (`checkpoint`, `open_cost_gate`, `inventory_checkpoint`), `coordinator/policy.py` (`coordinator_gate_pending`).
+*In the code:* `state/gate_table.py` (`Row.options`, `Row.holds`, `Row.once`), `state/gate_ask.py` (`options`, `choice_options`, `asked`, `recurring`, `blocked_ask`), `state/gates.py` (`holds`, `hold_of`, `unanswered_asks`, `accounts_of`, `rows_of`, `session_question`), `coordinator/accounts.py` (`ask`, `given`, `reached`), `state/fold/gates.py` (`_holds`, `picked`, `_handed_back_asks`, `_done_ends`, `_picked_goes_on`, `_once_open`), `coordinator/gate_kinds.py` (`hold`, `ask`, `ask_goals`, `ask_preflight`, `ask_standstill`, `withdraw_run_asks`, `option_refusal`, `option_command`, `inventory_gate`, `toolchain_gate`), `coordinator/gates.py` (`checkpoint`, `open_cost_gate`, `inventory_checkpoint`), `coordinator/policy.py` (`coordinator_gate_pending`).
 
 ## Gate policy
 
 The gate policy decides every pending gate at each gate pass: wait for the operator, approve and log, or deny. It starts with five rules about the single gate. The first that fits decides.
 
 1. A gate of a kind that `roe.refused` names is denied ([Refused steps](#refused-steps)).
-2. A bulk delete and a `pipeline` gate wait for the operator.
+2. A one-use ask and a `pipeline` gate wait for the operator.
 3. A `tool` request is approved where installs are `auto`, by `roe.installs` or by the target owner's file.
 4. An `attempt-ceiling` is approved in `ctf` while a cost ceiling above 0 is set and the spend is under it. Without a cost ceiling it waits.
 5. A gate that names something the operator denied before waits for him, whatever the mode.
@@ -177,9 +178,11 @@ A client may forbid a whole kind of step. `roe.refused` names such kinds, each w
 
 The setting is asked in two places. Where a worker's call is ruled, a guard, `gate_request`, `record_fixture` and `record_cleanup` ask it before they open a gate and before they look for an approval. So the call is refused with the sentence, no gate opens, and an approval given before does not help. A gate that is pending already, or that something else opened, is denied at the next pass, with the sentence as its outcome. The operator's own approval is refused with the same words until he takes the kind off the list.
 
-Some things go on. A job that runs ends by itself. A session removes the fixtures of its own row one by one, which needs no gate. A credential the client provided, a test account of the run and a session either one opened are used as before, since `cred-use` is about credentials the run found. Pipelines have a list of their own, `roe.scan.never`.
+The act guard refuses more than it asks about. Whoever owns the target, a command that deletes anything there is a `destructive` step, as one that destroys is, a command that creates or changes something there is a `state-change`, as one that stops something is, and one that floods is `noise`. What no tool's row tells, such as a `POST` with a body, is refused only where a worker asks for it (KL-5 of [`../security.md`](../security.md)).
 
-A crack or a bulk delete denied in this way counts as the operator's denial. When he takes the kind off the list again, the crack stays barred until he turns that decision round, and the statements of the bulk delete stay refused on that row.
+Some things go on. A job that runs ends by itself. A session removes the fixtures of its own row one by one, which needs no gate: a command passes whose every deletion and change is spelled in the `removal` or the note of a fixture still owed. A credential the client provided, a test account of the run and a session either one opened are used as before, since `cred-use` is about credentials the run found. Pipelines have a list of their own, `roe.scan.never`.
+
+A crack or a one-use ask denied in this way counts as the operator's denial. When he takes the kind off the list again, the crack stays barred until he turns that decision round, and the statements of the one-use ask stay refused on that row.
 
 ### Objects that stay
 
@@ -225,7 +228,7 @@ Two settings answer in advance. `roe.auto_approve` names kinds the operator appr
 
 A gate is on a **high or critical path** when its `finding` fact names a lead or a finding of its own row that the ledger rates high or critical at that moment. Such a gate waits for the operator where it would be denied only because nobody answers ([ADR-0039](../adr/0039-a-gated-step-on-a-high-or-critical-path-waits-for-the-operator.md)).
 
-Some gates therefore still wait, and a run that does not wait for the operator pauses at them. It works on past those that concern one row or one step: a held row, a blocked hand-back's ask, the question for accounts, a worker's question, a bulk delete, a check, a pipeline, a high or critical path and the planner's question. It ends `paused` at them only when nothing else can run. At any other gate the policy leaves to the operator, for example the cost ceiling, a tool request or a review without a reviewer, it pauses at the next gate pass. A run with `--no-wait` in another mode does the same. How runs end is told in [`run.md`](run.md#how-a-run-ends).
+Some gates therefore still wait, and a run that does not wait for the operator pauses at them. It works on past those that concern one row or one step: a held row, a blocked hand-back's ask, the question for accounts, a worker's question, a one-use ask, a check, a pipeline, a high or critical path and the planner's question. It ends `paused` at them only when nothing else can run. At any other gate the policy leaves to the operator, for example the cost ceiling, a tool request or a review without a reviewer, it pauses at the next gate pass. A run with `--no-wait` in another mode does the same. How runs end is told in [`run.md`](run.md#how-a-run-ends).
 
 *In the code:* `state/modes.py` (`MODES`, `ModeFacts`, `unknown_hosts_default`), `exec/takein.py` (`read`), `mcp/worker.py` (`WorkerContext.host_facts`, `record_counted`), `coordinator/gates.py` (`awaited_of`, `_stops_for`, `paused_idle`), `coordinator/gate_kinds.py` (`row_question`), `state/findings.py` (`on_path`).
 
@@ -233,7 +236,7 @@ Some gates therefore still wait, and a run that does not wait for the operator p
 
 ### Opening
 
-Opening a gate that is still pending asks it again with what the new opening names. A repeated `operator` ask changes nothing. A gate that is decided but not yet closed takes no opening, so a decision cannot be lost by asking again. A bulk delete and a pipeline gate are the exceptions: they can be asked again once their one approval is spent, and a pipeline gate also on another set of endpoints.
+Opening a gate that is still pending asks it again with what the new opening names. A repeated `operator` ask changes nothing. A gate that is decided but not yet closed takes no opening, so a decision cannot be lost by asking again. A one-use ask and a pipeline gate are the exceptions: they can be asked again once their one approval is spent, and a pipeline gate also on another set of endpoints.
 
 The ledger also refuses a worker's gate about a burst, build, object type, crack, check or credential that already stands denied. Only the operator can lift that.
 
@@ -282,7 +285,7 @@ A fresh session on a row is told the newest six steps its gates denied, each wit
 | a worker's own step: `state-change`, `state-change-own`, `destructive`, `active-interaction`, `disclosure`, a worker's `checkpoint` | one use | with the stage that asked |
 | a burst, a build, a type of object that stays, a crack, a check | every use of what it names | with a later denial of the same thing, the operator's or, where the policy approved it, the policy's |
 | the removal of an artifact | one removal | when the item is resolved |
-| a bulk delete | one run of the command | when it was used |
+| a one-use ask | one run of the command | when it was used |
 | a pipeline | one run | when it was used or its gate opens again |
 | any other | what its record says | when the record changes |
 

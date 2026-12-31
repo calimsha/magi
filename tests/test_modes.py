@@ -112,7 +112,8 @@ def test_a_refused_kind_is_denied_under_every_mode_owner_and_standing_approval_a
             assert said[1] == ("deny" if kind.removesuffix("-own") == step else said[0]), (name, mode, step, kind)
             assert kind.removesuffix("-own") != step or gate_policy_in_force(eng, prof.owner, prof.work.contact, kind) == "deny"
         for gate, held in (({"kind": "state-change", "facts": {"burst": ["/login"]}}, ("noise", "state-change")),
-                           ({"kind": "operator", "ask": "crack"}, ("crack",)), ({"kind": "destructive", "ask": "bulk-delete"}, ("destructive",))):
+                           ({"kind": "operator", "ask": "crack"}, ("crack",)),
+                           *(({"kind": TB.TABLE[ask].policy, "ask": ask}, (TB.TABLE[ask].policy,)) for ask in TB.ONCE)):
             if step in held:
                 assert P.open_gate_policy(prof.owner, prof.work.contact, eng, {"handler": "10.0.0.5", "next_step": "x", **gate}) == "deny", (name, mode, gate)
 
@@ -152,8 +153,8 @@ HOSTS = {"private": "10.10.14.9", "cgnat": "100.64.1.2", "private cidr": "172.16
 LAB_HOSTS = {"private", "cgnat", "private cidr", "ula", "lab name"}
 
 
-@pytest.mark.parametrize(("kind", "ask"), [("operator", TB.CRACK), ("destructive", "bulk-delete")])
-def test_a_crack_and_a_bulk_delete_wait_for_the_operator_under_every_mode_owner_and_pre_approval(kind, ask):
+@pytest.mark.parametrize(("kind", "ask"), [("operator", TB.CRACK), *((TB.TABLE[ask].policy, ask) for ask in TB.ONCE)])
+def test_a_crack_and_an_ask_of_one_run_wait_for_the_operator_under_every_mode_owner_and_pre_approval(kind, ask):
     gate = {"handler": "10.0.0.5", "kind": kind, "ask": ask, "next_step": "x", "status": "pending", "facts": {}}
     for (name, prof), mode in itertools.product(_profiles().items(), MODES):
         eng = engagement(prof.name, mode, roe={"auto_approve": list(APPROVABLE), "fixtures": "own"})

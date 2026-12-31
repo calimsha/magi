@@ -3,13 +3,13 @@ what says which checks it passes (`Kind`, `Use`). `Login` stands for the text of
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import cached_property
 from types import ModuleType
 from typing import Any, Literal, NamedTuple
 
 from magi.exec.extract import KNOWN_TLDS, Env
-from magi.exec.extract.acts import Act, acts
+from magi.exec.extract.acts import Act, acts, names
 from magi.exec.extract.assembly import Found, found
 from magi.exec.extract.files import config_writes
 from magi.exec.extract.tables import SENDERS, Reader
@@ -17,7 +17,7 @@ from magi.exec.extract.walk import Line, walk
 from magi.exec.scope import Assessment, ScopeCheck, assess
 from magi.exec.service import ExecService
 
-from . import credguard, lockoutguard
+from . import credguard, deleteguard, lockoutguard
 from .accountguard import Reach
 from .pocguard import WORKSPACE
 
@@ -80,6 +80,7 @@ class CallText:
     at: str = ""                            # the directory it starts in, where the call gives it
     by: Line | None = None                  # the line that runs or reads it, a file of the pod at `path`
     path: str = ""
+    docs: list[CallText] = field(default_factory=list)       # the here-docs it runs, once their checks passed (`linecheck.here_docs`)
 
     @cached_property
     def line(self) -> Line:
@@ -122,18 +123,25 @@ class CallText:
     @cached_property
     def acts(self) -> tuple[Act, ...]:
         """What its commands do at a target (`acts.acts`). What one does in the shell that is given the text counts where that
-        shell is another machine's, or nothing says whose it is; the pane is asked for no other act."""
+        shell is another machine's, which the lines that handed its pane over reach, or nothing says whose it is; the pane is
+        asked for no other act."""
         reader = self.kind.reader
         did = acts(self.line, lambda: self.named.contacts, self.kind.mode, typed=reader in (Reader.TYPED, Reader.CONTENT),
                    by=self.by, path=self.path)
         if all(a.where != "here" for a in did):
             return did
-        away = self.shell.elsewhere()
-        if away is False and (last := self.shell.handed[1]) is not None and any(        # `mysql -h h`, `kubectl exec -it p -- sh`
-                i.at.where != "here" or i.invocation.name in SENDERS for i in walk(*last).invocations()):
+        away, handed = self.shell.elsewhere(), [walk(*line) for line in self.shell.handed if line is not None]
+        if away is False and self.shell.handed[1] is not None and any(        # `mysql -h h`, `kubectl exec -it p -- sh`
+                i.at.where != "here" or i.invocation.name in SENDERS for i in handed[-1].invocations()):
             away = None                                      # the program may have ended since
-        return tuple(a if a.where != "here" else a._replace(where="remote" if away else None) for a in did
+        to = names(c for line in handed for c in found(line, Reader.EXEC, line.before, KNOWN_TLDS).contacts) if away else ()
+        return tuple(a if a.where != "here" else a._replace(where="remote" if away else None, to=to) for a in did
                      if a.where != "here" or away is not False)
+
+    @cached_property
+    def bulk(self) -> list[deleteguard.Bulk]:
+        """The bulk deletes it holds outside the pod's scratch files."""
+        return deleteguard.outside(self)
 
     @property
     def ends(self) -> str:

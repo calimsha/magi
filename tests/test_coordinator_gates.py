@@ -25,6 +25,7 @@ from magi.coordinator import policy as P
 from magi.runtime.ending import Limiter
 from magi.state import EventStore, Refused
 from magi.state import gate_ask as GA
+from magi.state import gate_table as TB
 from magi.state.modes import MODES
 
 
@@ -89,7 +90,7 @@ def test_a_gate_whose_subjects_fall_under_several_kinds_takes_the_most_restricti
 
 
 @pytest.mark.parametrize("gate, worked_past", [
-    ({"kind": "destructive", "ask": "bulk-delete"}, True), ({"kind": "pipeline", "ask": "pipeline-run"}, True),
+    *(({"kind": TB.TABLE[ask].policy, "ask": ask}, True) for ask in TB.ONCE), ({"kind": "pipeline", "ask": "pipeline-run"}, True),
     ({"kind": "operator", "ask": "stall"}, True),
     ({"kind": "operator", "ask": "question", "handler": "app.client.test#infra"}, True),
     ({"kind": "budget", "ask": "cost-ceiling"}, False),

@@ -1,11 +1,12 @@
 """What the ledger records of gates (docs/architecture/gates.md), cleanup items, listeners and scope rules,
 and the gate history, a projection that each gate event advances (ADR-0034).
 
-- A gate is identified by its row and step. The steps of the planner's question, of a bulk delete and of a
-  pipeline start with a prefix no other gate may use, so no other gate shares an identity with them.
-- A decided gate takes no opening until it is closed, or its decision would be lost. Only a bulk delete's and
-  a pipeline's can be asked again, by rules of their own.
-- What a denial reaches: a pipeline's holds for its seed on every row, a bulk delete's for its statements on
+- A gate is identified by its row and step. The steps of the planner's question, of each ask of
+  `gate_table.ONCE` and of a pipeline start with a prefix no other gate may use, so no other gate shares an
+  identity with them.
+- A decided gate takes no opening until it is closed, or its decision would be lost. Only those asks and a
+  pipeline's can be asked again, by rules of their own.
+- What a denial reaches: a pipeline's holds for its seed on every row, one of those asks' for its statements on
   the row, a crack's on the row, a check's on every row, and a burst's, a build's or a staying object's on the
   host.
 - The checks against a denial and against a spent approval read the history inside the write, so they see what
@@ -27,8 +28,6 @@ from .. import lifecycle as LC
 from .. import models as M
 from .. import rows as RW
 from ..gates import (
-    BULK_DELETE,
-    BULK_DELETE_STEP,
     EVENTS,
     HISTORY,
     PIPELINE_RUN,
@@ -208,18 +207,23 @@ def _builds_recorded(st, mp, ev: M.GateOpen) -> None:
 worker_kind("gate.open", target="scope_item", helpers=("scout",), check=_gate_open_worker)
 
 
+def _once(step: str) -> str:
+    """The ask of `gate_table.ONCE` that `step` starts as, "" for none."""
+    return next((ask for ask, start in TB.ONCE.items() if step.startswith(start)), "")
+
+
 @admit("gate.open")
 def _gate_open_admit(st, mp, ev: M.GateOpen) -> M.GateOpen:
     """Each reserved step prefix is taken by its own kind of gate alone, on every row: the fold merges two
     gates of one step, so a decision of the one would land on the other."""
-    bulk = ev.ask == BULK_DELETE
-    if ev.next_step.startswith(BULK_DELETE_STEP) != bulk:
-        raise Refused(f"a bulk-delete gate opens on a step starting {BULK_DELETE_STEP!r}, and only it does: "
-                      + ("the delete guard opens it" if bulk else
-                         f"that step names a gate the delete guard opens for a bulk delete, not {ev.actor}'s "
-                         f"{ev.gate_kind} gate on {ev.scope_item}: ask with a step of your own words"))
-    if bulk and not _statements(ev):
-        raise Refused("a bulk-delete gate names the statements it holds: `statements`, a non-empty list")
+    once, start = _once(ev.next_step), TB.ONCE.get(ev.ask or "")
+    if start and once != ev.ask:
+        raise Refused(f"a {ev.ask} gate opens on a step starting {start!r}")
+    if once and once != ev.ask:
+        raise Refused(f"a step starting {TB.ONCE[once]!r} names a gate that a guard opens for one run of a command, not "
+                      f"{ev.actor}'s {ev.gate_kind} gate on {ev.scope_item}: ask with a step of your own words")
+    if once and not _statements(ev):
+        raise Refused(f"a {once} gate names the statements it holds: `statements`, a non-empty list")
     run = ev.ask == PIPELINE_RUN
     if ev.next_step.startswith(PIPELINE_STEP) != run or (run and ev.gate_kind != "pipeline"):
         raise Refused(f"a pipeline gate opens on a step starting {PIPELINE_STEP!r}, and only it does: the harness opens "
@@ -264,8 +268,8 @@ def _holds(st, ev: M.GateOpen) -> None:
 
 def _undecided(st, ev: M.GateOpen) -> None:
     """An opening of a decided gate would set it pending again and drop its decision before the coordinator
-    ran it. A bulk delete's and a pipeline's have rules of their own (`_bulk_delete_open`, `_run_open`)."""
-    if ev.ask in (BULK_DELETE, PIPELINE_RUN):
+    ran it. An ask of `gate_table.ONCE` and a pipeline's have rules of their own (`_once_open`, `_run_open`)."""
+    if ev.ask in (*TB.ONCE, PIPELINE_RUN):
         return
     if (g := next((x for x in of(st, ev.scope_item, step=ev.next_step) if not is_pending(x)), None)) is not None:
         raise GateDecided(_decided_text(g), dict(g))
@@ -380,7 +384,7 @@ admit("gate.close")(_gate_admit)
 
 
 def _not_denied(recorded: History, handler: str, statements: Iterable[str]) -> None:
-    """Refuses a bulk delete that holds a statement the operator denied on row `handler`, in this gate or
+    """Refuses a gate or a use that holds a statement the operator denied on row `handler`, in this gate or
     another."""
     held = recorded.barred(handler)
     if denied := tuple(dict.fromkeys(s for s in statements if s in held)):
@@ -407,8 +411,8 @@ def _gate_open_history(st, mp, ev: M.GateOpen, projected: Projected) -> None:
     if ev.ask == PIPELINE_RUN:
         _seed_not_denied(projected(HISTORY), ev.scope_item, ev.next_step)
         _run_open(st, ev, projected(HISTORY))
-    elif ev.ask == BULK_DELETE:
-        _bulk_delete_open(ev, projected(HISTORY))
+    elif _once(ev.next_step):
+        _once_open(ev, projected(HISTORY))
     _subjects_not_denied(ev, projected(HISTORY))
 
 
@@ -443,11 +447,11 @@ def _subjects_not_denied(ev: M.GateOpen, recorded: History) -> None:
         raise Refused(f"{'; '.join(denied)}: a hard block, and no gate opens for it")
 
 
-def _bulk_delete_open(ev: M.GateOpen, recorded: History) -> None:
+def _once_open(ev: M.GateOpen, recorded: History) -> None:
     """An approval left unused refuses the opening, since setting the gate pending again would take it
     back."""
     _not_denied(recorded, ev.scope_item, _statements(ev))
-    if recorded.single_use(ev.scope_item, ev.next_step, BULK_DELETE):
+    if recorded.single_use(ev.scope_item, ev.next_step, _once(ev.next_step)):
         raise ApprovalLeft(f"gate on {ev.scope_item}: an approval of {ev.next_step!r} is left unused: the statement "
                            "runs on it, no gate opens")
 
@@ -555,8 +559,8 @@ def _gate_use_left(st, mp, ev: M.GateUse, projected: Projected) -> None:
     denial of the statement or the seed, even with an approval left."""
     recorded = projected(HISTORY)
     _not_denied(recorded, ev.scope_item, (s for g in recorded.approved(handler=ev.scope_item)
-                                          if identity(g) == (ev.scope_item, ev.next_step) and g["ask"] == BULK_DELETE
-                                          for s in g["facts"].get("statements") or ()))
+                                          if identity(g) == (ev.scope_item, ev.next_step)
+                                          for s in (g.get("facts") or {}).get("statements") or ()))
     run = ev.next_step.startswith(PIPELINE_STEP)
     if run:
         _seed_not_denied(recorded, ev.scope_item, ev.next_step)
@@ -565,7 +569,7 @@ def _gate_use_left(st, mp, ev: M.GateUse, projected: Projected) -> None:
         raise ApprovalSpent(f"gate on {ev.scope_item}: {ev.next_step!r} was opened again since the opening this use "
                             "names: an approval of the later opening covers what that one named")
     left = (recorded.run_approval(ev.scope_item, ev.next_step)[0] if run
-            else recorded.single_use(ev.scope_item, ev.next_step, BULK_DELETE))
+            else recorded.single_use(ev.scope_item, ev.next_step, _once(ev.next_step)))
     if not left:
         raise ApprovalSpent(f"gate on {ev.scope_item}: no approval of {ev.next_step!r} is left to use: each approval "
                             "covers one use")

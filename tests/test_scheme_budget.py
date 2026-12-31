@@ -30,6 +30,7 @@ def _places(words: str) -> collections.Counter[str]:
 SLACK = 25
 LINES = {
     "exec/extract/__init__.py": 290,
+    "exec/extract/acts.py": 222,
     "exec/extract/arguments.py": 218,
     "exec/extract/assembly.py": 945,
     "exec/extract/files.py": 875,
@@ -46,14 +47,16 @@ LINES = {
     "exec/extract/walk.py": 1950,
     "exec/scope.py": 890,
     "mcp/accountguard.py": 263,
+    "mcp/actguard.py": 83,
     "mcp/bruteguard.py": 219,
     "mcp/credguard.py": 258,
-    "mcp/deleteguard.py": 1022,
+    "mcp/deleteguard.py": 848,
     "mcp/guard.py": 66,
     "mcp/killguard.py": 58,
     "mcp/linecheck.py": 992,
     "mcp/lockoutguard.py": 288,
     "mcp/noiseguard.py": 392,
+    "mcp/once.py": 266,
     "mcp/pocguard.py": 324,
     "mcp/reconguard.py": 263,
     "mcp/rounds.py": 146,
@@ -92,7 +95,7 @@ KNOWN_OPTIONS = {
 def _engine() -> dict[str, Path]:
     """The engine's modules by their path below `magi/`."""
     paths = [*SRC.glob("exec/extract/*.py"), SPECS / "__init__.py", SRC / "exec/scope.py", SRC / "mcp/linecheck.py",
-             SRC / "mcp/rounds.py", *SRC.glob("mcp/*guard.py")]
+             SRC / "mcp/once.py", SRC / "mcp/rounds.py", *SRC.glob("mcp/*guard.py")]
     return {p.relative_to(SRC).as_posix(): p for p in paths}
 
 

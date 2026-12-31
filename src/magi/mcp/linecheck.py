@@ -53,6 +53,7 @@ from magi.exec.service import ExecError, ExecService, PartialLine
 from magi.yamlio import undescribed
 
 from . import (
+    actguard,
     bruteguard,
     credguard,
     deleteguard,
@@ -148,13 +149,16 @@ def passes(ctx, text: CallText, checks: Iterable[Check]) -> str:
 
 
 def _content(ctx, texts: Mapping[str, Iterable[str | None]], env: Env, shell: Shell, use: Use, *, by: Line | None = None,
-             path: str = "") -> str:
+             path: str = "", docs: list[CallText] | None = None) -> str:
     """`passes` of each of `texts`, the content of a file or a here-doc, in each of its modes but None. `env`: the variables a
-    script or a program starts with, traced before it; a tool's input has none."""
+    script or a program starts with, traced before it; a tool's input has none. `docs`: `CallText.docs` of the text whose
+    here-doc it is and which runs it."""
     read = functools.cache(lambda text, traced: walk(text, env if traced else None))
-    notes = [passes(ctx, CallText(kind, read(text, mode != "all" and bool(env)), ctx.scope, shell, use, by=by, path=path), kind.checks)
-             for text, modes in texts.items() for mode in dict.fromkeys(filter(None, modes)) for kind in (_MODES[mode],)]
-    return "\n".join(filter(None, notes))
+    held = [CallText(_MODES[mode], read(text, mode != "all" and bool(env)), ctx.scope, shell, use, by=by, path=path)
+            for text, modes in texts.items() for mode in dict.fromkeys(filter(None, modes))]
+    if docs is not None:
+        docs += held
+    return "\n".join(filter(None, [passes(ctx, text, text.kind.checks) for text in held]))
 
 
 def roe(ctx, _text: CallText) -> None:
@@ -175,8 +179,12 @@ def rate(ctx, text: CallText) -> None:
 
 def deletes(ctx, text: CallText) -> None:
     """The delete guard; an approval the text passed on lets the call's other checks of it pass (`WorkerContext.granted`)."""
-    granted, ruling = ctx.granted, ctx.check(deleteguard, text)
-    granted += [ruling.use] if ruling.use else []
+    ctx.granted.extend(q.step for q in ctx.check(deleteguard, text).uses)
+
+
+def at_target(ctx, text: CallText) -> None:
+    """The act guard, whose approvals serve the call's other checks as the delete guard's do."""
+    ctx.granted.extend(q.step for q in ctx.check(actguard, text).uses)
 
 
 def quotes(_ctx, text: CallText) -> None:
@@ -211,7 +219,7 @@ def here_docs(ctx, text: CallText) -> str:
             continue
         use = text.use if not text.use.runs else HELD if runs_it else LAID
         try:
-            note = _content(ctx, texts, env, text.shell, use)
+            note = _content(ctx, texts, env, text.shell, use, docs=text.docs if doc.runs else None)
         except ToolRefused as e:
             raise ToolRefused(f"{label}: {e}") from None
         if note:
@@ -883,10 +891,10 @@ _NO_SHELL = {display: "no shell runs it", configurations: "no shell runs it", qu
              here_docs: "no shell reads it", poc: "no shell runs it", killguard.check: "no shell runs it"}
 
 EXEC = Kind(Reader.EXEC, "shell", (roe, display, *_ASKED, rate, configurations, quotes, here_docs),
-            (poc, files, deletes, killguard.check),
+            (poc, files, deletes, at_target, killguard.check),
             {place.check_typed: "it says where the line runs, before its checks (`place.of_line`)"}, apart=True)
 TYPED = Kind(Reader.TYPED, "shell", (*_ASKED, rate, display),
-             (place.check_typed, poc, configurations, files, deletes, killguard.check), {**_ROE, **_TYPED_ON})
+             (place.check_typed, poc, configurations, files, deletes, at_target, killguard.check), {**_ROE, **_TYPED_ON})
 DISPLAY = Kind(Reader.CONTENT, "shell", (*_NAMED, rate), TYPED.then,
                {**_ROE, **_TYPED_ON, reconguard: "it may be typed into a program's field, where nothing runs it",
                 display: "what a terminal there types on the display is not followed"}, told=False)
@@ -896,26 +904,26 @@ FIELD = Kind(Reader.CONTENT, "shell", _NAMED, (),
 PANE_ROW = Kind(Reader.CONTENT, "shell", (*_NAMED, rate), (),
                 {**_ROE, **_TYPED_ON, **dict.fromkeys((reconguard, display, *TYPED.then), "the command the row holds passes it")},
                 told=False)
-PANE = Kind(Reader.TYPED, "shell", (*_ASKED, display), (poc, configurations, files, deletes, killguard.check),
+PANE = Kind(Reader.TYPED, "shell", (*_ASKED, display), (poc, configurations, files, deletes, at_target, killguard.check),
             {**_ROE, **_TYPED_ON, rate: "its row draws the token",
              place.check_typed: "asked after the others, as the line is about to be entered (`panes.session_send`)"}, told=False)
 SCRIPT = Kind(Reader.SCRIPT, "shell",
-              (poc, display, *_ASKED, configurations, quotes, here_docs, deletes, killguard.check), (), _BY_ITS_LINE, apart=True)
-PROGRAM = Kind(Reader.PROGRAM, "code", (reconguard, credguard, lockoutguard, scope, noiseguard, deletes), (),
+              (poc, display, *_ASKED, configurations, quotes, here_docs, deletes, at_target, killguard.check), (), _BY_ITS_LINE, apart=True)
+PROGRAM = Kind(Reader.PROGRAM, "code", (reconguard, credguard, lockoutguard, scope, noiseguard, deletes, at_target), (),
                {**_BY_ITS_LINE, **_NO_SHELL, bruteguard: "a command in a program's source is not read"})
-LIST = Kind(Reader.CONTENT, "all", (*_NAMED, deletes), (),
+LIST = Kind(Reader.CONTENT, "all", (*_NAMED, deletes, at_target), (),
             {**_BY_ITS_LINE, **_NO_SHELL, reconguard: "nothing runs it: the line that feeds it to a tool is asked"})
 SUBSTITUTION = Kind(Reader.SCRIPT, "shell", _ASKED, (),
                     {roe: _BY_ITS_LINE[roe],
                      quotes: "bash runs nothing past the quote one leaves open, and goes on",
-                     **dict.fromkeys((display, configurations, poc, deletes, killguard.check),
+                     **dict.fromkeys((display, configurations, poc, deletes, at_target, killguard.check),
                                      "the text whose here-doc holds it passes it, read with what its here-docs substitute"),
                      here_docs: "a here-doc it holds is read as its own text",
                      rate: "the line draws the token, a script none", files: "a line's files are read, a script's are not",
                      place.check_typed: "an exec line's place is told with what its here-docs substitute, a script's is not"})
 _MODES = {"shell": SCRIPT, "code": PROGRAM, "all": LIST}
 
-_ACTS = (poc, deletes, killguard.check)
+_ACTS = (poc, deletes, at_target, killguard.check)
 HELD = Use(dict.fromkeys(_ACTS, "read with the line whose here-doc it is"))
 LAID = Use(dict.fromkeys((credguard, lockoutguard, display, quotes, *_ACTS), "nothing runs it yet: the line that does passes it"),
            runs=False)

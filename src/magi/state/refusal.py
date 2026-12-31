@@ -22,8 +22,8 @@ class ApprovalSpent(Refused):
 
 
 class StatementDenied(Refused):
-    """A bulk delete's gate or its use, when the operator denied one of its statements on its row. The denied
-    `statements` are refused for good."""
+    """The gate of an ask whose approval covers one run of a command (`gate_table.ONCE`), or its use, when the operator
+    denied one of its statements on its row. The denied `statements` are refused for good."""
 
     def __init__(self, message: str, statements: tuple[str, ...]) -> None:
         super().__init__(message)
@@ -36,8 +36,8 @@ class SeedDenied(Refused):
 
 
 class ApprovalLeft(Refused):
-    """A bulk delete's gate opened again while an approval of it is left unused: the opening would take that approval
-    back. The statement, run again, passes on it."""
+    """The gate of such an ask opened again while an approval of it is left unused: the opening would take that approval
+    back. The command, sent again, passes on it."""
 
 
 class GateDecided(Refused):

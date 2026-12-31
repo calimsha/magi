@@ -95,6 +95,9 @@
     "pipeline-run": "Try default logins",
     "state-change-own": "Change a fixture",
     "bulk-delete": "Delete in bulk",
+    "destroy": "Destroy a store or a tree",
+    "stop": "Stop a machine or a service",
+    "flood": "Flood a target",
     "blocked": "Model refused",
     "checkpoint": "Checkpoint",
     "family": "Same-family review",
@@ -514,7 +517,7 @@
   },
   "step": {
     "noise": "Noise: load, a burst of requests at one host, a full collection of an Active Directory domain, a login near a lockout",
-    "state-change": "State changes: a step that changes data or settings on a target, a test object of the run's own and the build of an exploit too",
+    "state-change": "State changes: a step that changes data or settings on a target or stops a machine or a service of it, a test object of the run's own and the build of an exploit too",
     "destructive": "Destructive steps: deleting or overwriting what the run did not register as its own, a bulk delete of anything",
     "active-interaction": "Contact with the subject: its systems and people on an OSINT engagement; on a source audit, running the code",
     "disclosure": "Disclosure: telling a vendor or another third party",
