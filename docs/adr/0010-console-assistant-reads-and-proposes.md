@@ -17,9 +17,10 @@ answers nothing.
 repository in the pod. They never read `creds/`, `vpn/` or `artifacts/`. A file is
 read as it stands, but the brief, in which a provided secret is its reference.
 
-**It proposes.** In a turn the operator's message opened, it can write a *card* for an act of his: one command of the
-registry with its arguments. Only the commands on a fixed list can be proposed. The card is checked when it is made
-and again when the operator approves it, and the approval runs exactly the stored arguments.
+**It proposes.** In a turn that holds a message of the operator's, whether the message opened it or reached it on the
+way, it can write a *card* for an act of his: one command of the registry with its arguments. Only the commands on a
+fixed list can be proposed. The card is checked when it is made and again when the operator approves it, and the approval
+runs exactly the stored arguments.
 
 **Inside a run it also directs.** Its directives are typed records that take effect without a card where the settings
 let them (ADR-0030). A turn outside a run has none. It can still replace the planner's own picture of the engagement.
@@ -37,6 +38,6 @@ let them (ADR-0030). A turn outside a run has none. It can still replace the pla
 A command added to the proposable list, or a directive added to `coordinator.planner_directs`, lets the model reach
 further. Both are decisions about security. `docs/security.md` states what holds.
 
-The spend on the operator's messages does not count toward the run's ceiling, and has none of its own.
+The spend on the turns that the operator's messages open does not count toward the run's ceiling, and has none of its own.
 
 A card that interrupts, ends or extends a running session is bound to that session and does nothing once it has ended.

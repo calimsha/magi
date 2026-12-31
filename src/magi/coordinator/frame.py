@@ -2,8 +2,8 @@
 reads the brief and a snapshot. A turn that answers the operator reads what his messages name with `@` and the
 planner's thread: a summary of it in a fresh session, what happened since its last turn in a resumed one.
 
-In the thread, a turn that the operator's messages opened reads as the planner's own answer, any other as what woke it
-and its first words."""
+In the thread, a turn that answers the operator reads as the planner's own words to him, any other as what woke it and
+its first words."""
 from __future__ import annotations
 
 import json
@@ -21,7 +21,8 @@ from magi.state import gates as GT
 from magi.state import lifecycle as LC
 from magi.state.text import cut, on_lines
 from magi.state.views import viewed
-from magi.state.wakes import SAID
+
+from . import thread as PT
 
 SNAPSHOT_MAX = 12_000          # characters of the live snapshot a fresh session reads
 SUMMARY_MAX = 16_000           # characters of the thread summary a fresh session is primed with
@@ -111,7 +112,8 @@ def mentioned(store: EventStore, text: str) -> str:
 
 
 def _record_line(r: dict[str, Any], limit: int) -> str:
-    text = cut(str(r.get("text") or ""), limit)
+    told = "\n\n".join(p["text"] for p in PT.parts(r) if p["said"])     # a turn's words to the operator
+    text = cut(told or str(r.get("text") or ""), limit)
     role = r["role"]
     if role == "operator":
         return f"OPERATOR: {text}"
@@ -124,7 +126,7 @@ def _record_line(r: dict[str, Any], limit: int) -> str:
             f" [{r['decided']}]" if r.get("decided") else "")
     if role == "change":
         return text
-    who = "YOU" if r.get("cause") == SAID else f"YOU (woken by {r.get('cause')})"
+    who = "YOU" if PT.answers(r) else f"YOU (woken by {r.get('cause')})"
     cards = "; ".join(f"{p.get('line')} [{p.get('state')}{': ' + cut(str(p['result']), 200) if p.get('result') else ''}]"
                       for p in r.get("proposals") or [])
     return (f"{who}: {text or '(no answer: ' + cut(str(r.get('error') or '?'), 200) + ')'}"
@@ -134,7 +136,7 @@ def _record_line(r: dict[str, Any], limit: int) -> str:
 def _kept(r: dict[str, Any]) -> int:
     """How many characters of record `r`'s text its summary line keeps."""
     if r["role"] == "planner":
-        return 800 if r.get("cause") == SAID else 200
+        return 800 if PT.answers(r) else 200
     return 600
 
 
@@ -153,11 +155,11 @@ def summary(records: list[dict[str, Any]]) -> str:
 def since_last(records: list[dict[str, Any]]) -> str:
     """What happened in the thread since the planner's last turn read it: the commands run with their results, and what
     became of that turn's proposals."""
-    # A turn that messages opened joins the thread as it ends, after the commands run meanwhile, so it names the last
-    # record it read (`last`). Any other is appended as it begins, and its own record says how far it read.
+    # A turn joins the thread as it ends, after the commands run meanwhile, so it names the last record before it (`last`).
+    # One that names none was appended as it began.
     turn = max((i for i, r in enumerate(records) if r["role"] == "planner" and r.get("state") != "pending"), default=-1)
-    named = records[turn].get("last") if turn >= 0 else None
-    read = next((i for i, r in enumerate(records) if named and r["id"] == named), turn)
+    named = records[turn].get("last", records[turn]["id"]) if turn >= 0 else ""
+    read = next((i for i, r in enumerate(records) if r["id"] == named), -1)
     lines = [_record_line(r, 600) for r in records[read + 1:] if r["role"] in ("command", "result")]
     if turn >= 0:
         lines += [f"your proposal {p.get('line')}: {p.get('state')}"

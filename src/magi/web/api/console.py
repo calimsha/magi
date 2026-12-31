@@ -27,6 +27,7 @@ from .revalidate import answer
 EVENT: dict[str, Callable[[Any], Any]] = {
     "text": lambda text: {"text": text},             # the text so far, in place of what was sent
     "tool": lambda chip: chip,                       # {label}: a tool the turn used
+    "parts": lambda parts: {"parts": parts},         # a turn that took messages on its way, cut at each, in place of what was sent
     "proposal": WA.proposal_model,                   # a card the turn proposes
     "directive": WA.directive_model,                 # a directive a planner's turn named
     "done": WA.message_model,                        # the finished record (`html` is its text as sanitised markdown)

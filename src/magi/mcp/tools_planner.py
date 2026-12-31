@@ -162,7 +162,8 @@ class PlannerTools(Bodies):
         a decomposed or closed row, and, as a whole, a queue naming a row whose host gained a finding, a dead end, a
         credential or an achieved attempt since the row's saved stage was written or last answered: the refusal names
         each such row with the record to answer; answer them with `stage` and send the queue again in the same turn. To
-        take a row ahead of the other rows of its tier, propose `/prioritise` in a turn the operator's message opened."""
+        take a row ahead of the other rows of its tier, propose `/prioritise` in a turn that holds a message of the
+        operator's."""
         if len(set(rows)) != len(rows):
             raise ToolRefused("a row is queued once: name each row one time, in the order they should start")
         self._rows(*rows)
@@ -489,7 +490,7 @@ class PlannerTools(Bodies):
             ) -> str:
         """Ask the operator one question the ledger cannot answer: a gate on the run, which the operator approves or
         denies with a note. It holds no row and no start, so the run goes on while it waits. Its decision wakes no turn:
-        your next turn reads it with its note. Refused: a turn the operator's messages opened (put the question
+        your next turn reads it with its note. Refused: a turn that holds a message of the operator's (put the question
         in your answer there), a question of yours still pending (one at a time), a question asked before, pending or
         decided."""
         return self._directed("ask", question=question)

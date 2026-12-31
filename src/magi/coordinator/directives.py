@@ -63,7 +63,7 @@ SUPERVISED = "supervised"   # the engagement mode in which a directive with a ca
 # (the tool's checked arguments, the store the turn writes through, the harness.yaml the turn runs under) -> the event
 # the directive stands for
 Builder = Callable[[Mapping[str, Any], EventStore, Mapping[str, Any]], dict[str, Any]]
-# (the store the turn writes through, the tool's checked arguments, whether the operator's messages opened the turn,
+# (the store the turn writes through, the tool's checked arguments, whether the turn holds a message of the operator's,
 # the engagement) -> why the hook refuses the directive in that turn, None when it takes it
 Refusal = Callable[[EventStore, Mapping[str, Any], bool, Engagement], str | None]
 # (the tool's checked arguments, the snapshot after the directive was recorded, the engagement) -> the sentence the
@@ -326,8 +326,8 @@ def build_ask(args: Mapping[str, Any], store: EventStore, cfg: Mapping[str, Any]
 
 
 def refuse_ask(store: EventStore, args: Mapping[str, Any], said: bool, eng: Engagement) -> str | None:
-    """Why the session's question is refused: the operator's messages opened the turn (`said`), another of its questions
-    is pending, or it asked the same before."""
+    """Why the session's question is refused: the turn holds a message of the operator's (`said`), another of its
+    questions is pending, or it asked the same before."""
     if said:
         return IN_WORDS
     if pending := GT.session_question_pending(store.state):
@@ -541,7 +541,7 @@ ONE_PER_TURN = "this turn interrupted a running session already: one interruptio
 def refusal(name: str, store: EventStore, args: Mapping[str, Any], said: bool, eng: Engagement,
             cfg: Mapping[str, Any]) -> str | None:
     """Why directive `name` is refused, under every setting `cfg` that lets the planner clear the refusal. `said`: the
-    operator's messages opened the turn."""
+    turn holds a message of the operator's."""
     d = TABLE.get(name)
     if d is None or d.refusal is None or (d.cleared_by is not None and not directs(d.cleared_by, cfg)):
         return None

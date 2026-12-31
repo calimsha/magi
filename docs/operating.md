@@ -254,14 +254,15 @@ rulings stay. So does a stage, unless a hand-back had named one of its own befor
 #### Talking to it
 
 The Planner page is a conversation. Over it the planner says how far the run is and what comes next, and **Details** says
-why and what holds it up. Write a message and the planner answers in its next turn, ahead of the run's
-own records. While a run is live the answer may direct it. With no run it answers all the same, and keeps what it would
-direct for the next run. It may also propose commands as cards, which run only when you approve them. A line that opens
-with `/` runs as a command at once. With the session `off` no message is answered.
+why and what holds it up. Write a message and the planner answers it: at its next step where a turn is at work, else in
+a turn of its own, ahead of the run's own records. While a run is live the answer may direct it. With no run it answers
+all the same, and keeps what it would direct for the next run. It may also propose commands as cards, which run only when
+you approve them. A line that opens with `/` runs as a command at once. With the session `off` no message is answered.
 
-A turn that answers your messages has its own budget: 12 tool calls, however many messages wait, and no cap on the
-spend. The turns of the run itself count in the run's cost ceiling and take 24 tool calls at most, unless
-`roles.planner.max_tool_calls` says otherwise. `queue` and `stage` are not counted. Either kind ends after 600 seconds.
+A turn that your message opens has its own budget: 12 tool calls, however many messages wait, and no cap on the spend.
+The turns of the run itself count in the run's cost ceiling, also when one reads a message of yours on its way, and take
+24 tool calls at most, unless `roles.planner.max_tool_calls` says otherwise. The first message such a turn reads leaves
+it 12 calls at least. `queue` and `stage` are not counted. Either kind ends after 600 seconds.
 
 Under each answer a line says what the planner did for it, such as "Changed 2 plans", and opens onto all it directed, what
 was refused and what it read. What happened between two messages is one line, such as "18:00–18:33 The planner worked 29

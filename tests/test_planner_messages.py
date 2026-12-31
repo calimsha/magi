@@ -132,34 +132,6 @@ def test_with_no_run_and_the_session_on_direct_a_turn_holds_no_directive_and_rec
         assert [e for e in ro.log.events(0, ["journal"]) if e["category"] == "planner"] == []
 
 
-def test_a_message_sent_while_a_turn_answers_waits_and_the_next_turn_answers_it_once(shadow_lab):
-    root, d, _st = shadow_lab
-    entered, go, second, prompts = threading.Event(), threading.Event(), threading.Event(), []
-
-    async def step(_ctx, text, _emit):
-        prompts.append(text)
-        if len(prompts) == 1:
-            entered.set()
-            assert await asyncio.to_thread(go.wait, 10)         # the first turn runs until the second message is in
-        else:
-            second.set()
-        return f"Answer {len(prompts)}."
-    rt = ScriptedRt({"opus": step})
-    with signed_in(root, runs=Core(rt)) as web:
-        first = _send(web, "first question")
-        assert entered.wait(10)
-        later = _send(web, "second question")
-        go.set()
-        _done(web, _turns(d)[0])
-        assert second.wait(10)
-        _done(web, _turns(d)[1])
-    asked, answered = first["messages"][0], later["messages"][0]
-    assert [m["role"] for m in later["messages"]] == ["operator"] and later["by"] == "outside"
-    assert [(t["said"], t["state"]) for t in _turns(d)] == [([asked["id"]], "done"), ([answered["id"]], "done")]
-    assert "second question" in prompts[1] and "first question" not in prompts[1] and len(prompts) == 2
-    assert [t["cause"] for t in _ledger_turns(d)] == [W.SAID, W.SAID]
-
-
 def test_a_message_sent_as_a_turn_reads_the_thread_is_in_the_record_of_the_turn_that_answers_it(shadow_lab, monkeypatch):
     """One sent just before the thread is read is the first turn's, one sent just after it the next turn's."""
     _root, d, st = shadow_lab

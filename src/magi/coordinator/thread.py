@@ -45,26 +45,38 @@ def owed(recs: list[dict[str, Any]]) -> list[dict[str, Any]]:
 def turn_record(eng_dir: Path, cause: str, gates: list[int], *, read: Sequence[str] = (), said: Sequence[str] = (),
                 last: str = "", outside: bool = False, questions: Sequence[str] = (),
                 admit: Callable[[], None] | None = None) -> Answer:
-    """A turn's record, pending in the thread, as the `Answer` that writes it. After a failed write its `mid` is empty
-    and it writes nothing. What `admit` raises, under the thread's lock, leaves the thread as it was."""
-    answer = Answer(Path(eng_dir), TH.PLANNER)
+    """A turn's record, pending in the thread, as the `Answer` that writes it. `last`: the record of the thread's file it
+    begins after, "" for none. After a failed write its `mid` is empty and it writes nothing. What `admit` raises, under
+    the thread's lock, leaves the thread as it was."""
+    answer = Answer(Path(eng_dir), TH.PLANNER, said=list(said))
     fields: dict[str, Any] = {"cause": cause, "read": list(read), "gates": gates, "asked": [], "tools": [],
-                              "directives": []}
-    if said:
-        fields["said"] = list(said)
-    if last:
-        fields["last"] = last
+                              "directives": [], "said": list(said), "last": last}
     if outside:
         fields["outside"] = True
     if questions:
         fields["questions"] = list(questions)
     try:
-        rec = (TH.begin(eng_dir, "planner", "", left=INTERRUPTED, admit=admit, **fields) if cause == SAID
-               else TH.post(eng_dir, "planner", "", admit=admit, state="pending", **fields))
+        rec = TH.begin(eng_dir, "planner", "", left=INTERRUPTED, admit=admit, **fields)
     except OSError:
         rec = None
     answer.mid = rec["id"] if rec else ""
     return answer
+
+
+def answers(rec: Mapping[str, Any]) -> bool:
+    """Whether turn `rec` answers the operator: his messages opened it, or it took one on the way."""
+    return rec.get("cause") == SAID or bool(rec.get("said"))
+
+
+def parts(rec: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """Turn `rec` cut where it took messages of the operator's on the way (`Answer.take`), oldest first: of each part the
+    messages it answers, its words and its chips. A turn that took none on the way is one part."""
+    taken = rec.get("taken") or []
+    late = {m for t in taken for m in t["said"]}
+    cuts = [{"said": [m for m in rec.get("said") or [] if m not in late], "text": 0, "tools": 0}, *taken]
+    text, tools = str(rec.get("text") or ""), [str(c) for c in rec.get("tools") or []]
+    return [{"said": a["said"], "text": text[a["text"]:b["text"]].strip(), "tools": tools[a["tools"]:b["tools"]]}
+            for a, b in zip(cuts, [*taken, {"text": None, "tools": None}], strict=True)]
 
 
 def cut_short(e: BaseException, *, started: bool) -> dict[str, Any]:

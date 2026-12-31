@@ -1024,7 +1024,7 @@ A *card* is a command proposed in the planner's thread, for the operator to appr
 
 **The planner holds read-only lookups, its proposal, its own notes and its directives. A directive takes effect only where the settings name it, as the planner's own record, and in `supervised` mode those that start, stop or promote work as a card the operator approves. The planner decides no gate, changes no record of the operator, starts nothing on a row the operator held or closed, and operator commands clear what it put in place.**
 
-The planner is a model session that watches the run. `coordinator.planner_session` says whether it may direct, and `coordinator.planner_directs` which directives apply. Anything else is journaled and changes nothing. An approved card is the operator's own command. The planner proposes a card of its own only in a turn that the operator's message opened. Where its directives apply it can also ask for hosts to be promoted, or put one question at a time to the operator. Each opens a gate, or a card in `supervised` mode for a promotion, and it decides none of them.
+The planner is a model session that watches the run. `coordinator.planner_session` says whether it may direct, and `coordinator.planner_directs` which directives apply. Anything else is journaled and changes nothing. An approved card is the operator's own command. The planner proposes a card of its own only in a turn that holds a message of the operator's: one his message opened, or one that read it with a tool's result. Where its directives apply it can also ask for hosts to be promoted, or put one question at a time to the operator. Each opens a gate, or a card in `supervised` mode for a promotion, and it decides none of them.
 
 It does not replace a stage the operator wrote, reword or withdraw his goal, rule out a step he opened or reopen one he ruled out. A stage or a steer it writes for a held row waits until the operator lets the row go on, and one for a closed row is refused. Its standing orders rank below the operator's and are marked as the planner's. An order read from the brief is the operator's, though a model chose it: its text is a sentence of the brief, at most with the heading or the line it stands under and the host it is about. It binds single rows only where the sentence or such a line over it names each of them, else the engagement. The ledger keeps the sentence and the lines it uses: the one before it, and those that name its rows. The order ends when a changed brief no longer holds the sentence whole under these lines, and one he withdrew is not recorded again. The harness alone records such an order, and lifts no other. The rows of a host's leads are opened by the run, never by the planner, and none under a host the operator held or set aside.
 
@@ -1045,6 +1045,7 @@ Five commands undo what it left: `stage-clear`, `facet rank-clear`, `facet reope
 `test_prop_control.py::test_o4_the_operators_stage_stays_his_from_the_first_pass_until_a_session_starts_it`,
 `test_prop_control.py::test_o4_a_directive_takes_effect_only_where_the_settings_name_it_and_as_a_card_in_supervised_mode`,
 `test_prop_control.py::test_o4_the_operators_commands_clear_what_the_planner_put_in_place`,
+`test_planner_message_on_the_way.py::test_o4_a_card_is_refused_until_the_turn_read_a_message_of_the_operators_and_stored_after_it`,
 `test_brief_intake.py::test_each_kind_of_sentence_goes_to_its_home_in_the_briefs_words_and_one_no_sentence_gives_is_told_and_asks_nothing`,
 `test_brief_intake.py::test_an_order_ends_with_its_sentence_and_one_the_operator_withdrew_does_not_come_back`,
 `test_brief_intake.py::test_an_order_stands_while_the_brief_says_its_sentence_whole_and_under_the_words_it_uses`,
@@ -1059,7 +1060,7 @@ Five commands undo what it left: `stage-clear`, `facet rank-clear`, `facet reope
 
 ### O5. A ceiling binds every start
 
-**The run's spend ceiling holds every start, fresh or resumed; its spawn allowance and a row's attempt, spawn-budget and stall holds are met by every start that begins a stage, and its target budget by every promotion the planner asks for. Only the operator's decision raises one, but for a target's attempt ceiling in a ctf lab under its spend ceiling. The spend the ceiling reads holds every model call the harness knows of, but for the turns that answer the operator, which have no ceiling. A pipeline's job is killed at its wall time.**
+**The run's spend ceiling holds every start, fresh or resumed; its spawn allowance and a row's attempt, spawn-budget and stall holds are met by every start that begins a stage, and its target budget by every promotion the planner asks for. Only the operator's decision raises one, but for a target's attempt ceiling in a ctf lab under its spend ceiling. The spend the ceiling reads holds every model call the harness knows of, but for the turns that the operator's messages open, which have no ceiling. A pipeline's job is killed at its wall time.**
 
 The spend ceiling, the target budget and the handlers at once stand in `engagement.yaml` or `harness.yaml`, else the built-in default holds, which for the spend is no ceiling; what a row may spend is fixed, and `--max-spawns` is given with the run. The counts but that of `--max-spawns` are read from the ledger, so a restart does not forget them (KL-6). A stage begun in a resumed session counts like a fresh one, and a session that goes on with its stage counts for none.
 
@@ -1244,6 +1245,7 @@ Limits:
 `test_worker_refusals.py::test_i5_a_marker_in_a_tools_own_result_reads_in_round_brackets_wherever_it_stands`,
 `test_worker_refusals.py::test_i5_a_marker_in_a_file_reads_in_round_brackets_on_each_page_and_the_harness_block_before_it_stands`,
 `test_planner_session_direct.py::test_i5_a_planners_steer_that_imitates_the_operators_is_read_whole_inside_the_planners_block`,
+`test_planner_message_on_the_way.py::test_i5_a_targets_text_that_quotes_the_operators_marker_opens_no_block_of_his_in_a_result_or_a_prompt`,
 `test_prop_records.py::test_i5_a_hostile_file_records_the_identifiers_its_format_names_or_nothing`,
 `test_app_filters.py::test_i5_no_text_of_a_script_splits_its_hosts_fact_or_forges_another`,
 `test_endpoints.py::test_i5_a_hostile_description_writes_whole_lines_and_no_control_character`,

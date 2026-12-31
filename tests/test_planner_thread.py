@@ -425,6 +425,20 @@ def test_on_a_secret_gated_type_a_messages_record_is_held_redacted_at_every_writ
     assert "Summer2026" not in json.dumps(turn)
 
 
+def test_on_a_secret_gated_type_a_turn_is_cut_where_it_took_a_message_in_its_words_as_they_are_stored(tmp_path):
+    d = lab(tmp_path, hosts=(SI,), type_="client", mode="supervised")
+    said = PT.turn_record(d, "handback", [])
+    asked = TH.post(d, "operator", "what now?")
+    said.on_event(SessionEvent("text", f"The admin page takes {LEAKED} as its login."))
+    _chip(said, "ledger_view", "brief")
+    said.take()
+    said.on_event(SessionEvent("text", "Next is the export."))
+    said.flush()
+    before, after = PT.parts(TH.record(d, TH.PLANNER, said.mid) or {})
+    assert "Summer2026" not in str(before) and before["text"].endswith("as its login.")
+    assert (after["said"], after["text"], after["tools"]) == ([asked["id"]], "Next is the export.", [])
+
+
 def test_a_turn_whose_record_met_a_failing_index_write_leaves_none_pending_and_its_message_waiting(
         tmp_path, monkeypatch):
     """A record left pending would have no writer to end it."""
