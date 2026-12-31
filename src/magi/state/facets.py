@@ -91,6 +91,7 @@ ORIGINS: Final = get_args(M.FacetOrigin)
 PHASES: Final = get_args(M.FacetPhase)
 WHEN: Final = ("os", "service", "web", "tls", "has", "facet")
 CHAIN_LINK: Final = "chain-link"
+NUMBER: Final = "facet_number"      # the projection of the highest `FT-<n>` given (`highest`, `fold/facets.py`)
 # a `record` closer -> the `per` of the facets it may close
 RECORDS: Final[Mapping[str, tuple[str, ...]]] = {"ports-versioned": ("row",), CHAIN_LINK: ("account",),
                                                  "directory": ("domain",), "research": ("product",),
@@ -110,12 +111,11 @@ _UNIDENTIFIED = re.compile(r"\b(?:unidentified|unrecogni[sz]ed|(?:could|can) ?no
 _POD_PREFIXES = ("evidence/", "loot/")
 
 
-def next_id(st: dict, n: int = 0) -> str:
-    """The `n`th id after the highest `FT-<n>` any row's facet holds (`n` 0: the next facet's). Rows and facets are
-    never removed, so an id is never given twice."""
-    top = max((int(m.group(1)) for r in st.get("coverage") or () for f in r.get("facets") or ()
-               if (m := FACET_ID.fullmatch(str(f.get("id") or "")))), default=0)
-    return f"FT-{top + 1 + n}"
+def highest(rows: Iterable[Mapping]) -> int:
+    """The highest `n` of the ids `FT-<n>` that the facets of coverage rows `rows` hold, 0 for none. Rows and facets are
+    never removed, so no number past that of all rows was given."""
+    return max((int(m.group(1)) for r in rows for f in r.get("facets") or ()
+                if (m := FACET_ID.fullmatch(str(f.get("id") or "")))), default=0)
 
 
 def of(row: Mapping | None) -> list[dict]:

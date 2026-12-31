@@ -1,8 +1,61 @@
-"""A note recorded over several lines stays on its facet's line of the brief."""
+"""The facets of the rows: the number each new one takes, and a note recorded over several lines, which stays on its
+facet's line of the brief."""
+import random
+from itertools import count
 
-from fixtures.ledger_seed import attempt, mk, on_a_line, seed, spawn
+import pytest
+from fixtures.ledger_random import ROWS, random_run
+from fixtures.ledger_seed import REPO, attempt, audited, mk, on_a_line, private, seed, spawn
+from fixtures.projections import holds
 
+from magi.state import Refused
+from magi.state import tracks as TR
 from magi.state.views import viewed
+
+
+def _numbers(st: dict) -> list[int]:
+    return sorted(int(f["id"][3:]) for r in st["coverage"] for f in r.get("facets") or () if f["id"].startswith("FT-"))
+
+
+@pytest.mark.parametrize("seed_", range(3))
+def test_every_new_facet_takes_the_number_after_the_highest_whoever_writes_and_however_many_at_once(tmp_path, seed_):
+    """At every position of the log the facets are numbered from 1 with none left out or given twice: opened alone, in a
+    batch, on a repository's new surfaces, by a writer of another process, and after a write that was refused."""
+    s = mk(tmp_path)
+    other, rnd, n = private(tmp_path), random.Random(f"numbers {seed_}"), count()
+    slugs, seen = iter(sorted(TR.SURFACES)), {"batch": 0, "refused": 0, "surface": 0}
+
+    def opened() -> dict:
+        return {"kind": "facet.open", "scope_item": rnd.choice(ROWS), "declared": "web-recon/title", "title": "title",
+                "subject": {"per": "port", "key": f"{next(n)}/tcp", "label": "a port"}, "phase": "recon", "do": "read it",
+                "digest": "a" * 8}
+
+    def each(*_a) -> None:
+        if (pick := rnd.random()) > 0.4:
+            return
+        evs = [opened() for _ in range(rnd.randint(1, 4))]
+        if pick < 0.1 and (slug := next(slugs, None)):
+            evs.insert(rnd.randint(0, len(evs)), {"kind": "coverage.tracks", "scope_item": REPO, "tracks": [slug],
+                                                  "facets": {slug: ["login is throttled", "a session ends"]}})
+        elif pick < 0.2:
+            evs.append({**opened(), "scope_item": "10.99.0.1"})             # no row: nothing of the batch is recorded
+        try:
+            rnd.choice((s, other)).apply_many(evs, actor="coordinator")
+        except Refused:
+            seen["refused"] += 1
+        else:
+            seen["batch"] += 1
+            seen["surface"] += any(e["kind"] == "coverage.tracks" for e in evs)
+    random_run(s, seed_, 1)
+    audited(s, REPO)
+    random_run(s, seed_, 90, each, facets=True)
+
+    def numbered(_event, st: dict, _mp) -> None:
+        assert (held := _numbers(st)) == [*range(1, len(held) + 1)]
+    numbered(None, s.replay(numbered)[0], None)
+    assert min(seen.values()) >= 2 and len(_numbers(s.state)) > 30
+    holds(s)
+    assert s.verify() and other.verify()
 
 
 def test_a_note_recorded_over_several_lines_stays_on_its_facets_line_of_the_brief(tmp_path):
