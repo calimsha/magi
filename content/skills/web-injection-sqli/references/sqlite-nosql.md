@@ -47,6 +47,7 @@ Hardening to compare against: allow-list field names/operators, reject keys star
 - **`query_string` / `simple_query_string`** from user text: Lucene syntax (`field:value`, `*`, `?`, `AND/OR`, `_exists_:field`, `[a TO z]` ranges, `/regex/`) lets users search fields they should not and run expensive regexes (a ReDoS-class cost — keep patterns short and bounded). Probe: `*`, `_exists_:password`, `field:*`.
 - **Index/path injection**: a user-controlled index name or path segment in `/<index>/_search` reaches other indices (`*`, `_all`, `-pattern`), cluster endpoints (`_cat/indices`, `_mapping`, `_settings`) or document ids; confirm with a harmless read (`_cat/indices` count) on an in-scope cluster.
 - **Query DSL injection**: user JSON merged into the request body can add `script`/`script_fields` (Painless) or `runtime_mappings` where scripting is enabled, `_source` filtering to reveal hidden fields, and `terms` lookup against other indices. Prove with `script_fields` arithmetic only when scripting is on; otherwise report the reachable index/field exposure.
+- **A role or filter that hides documents, and `aggs` you can send**: `skill_ref('internal-methodology', 'databases-redis-mongo-elastic')` § OpenSearch: an aggregation that reads past document-level security.
 
 ## DynamoDB (PartiQL and FilterExpression)
 

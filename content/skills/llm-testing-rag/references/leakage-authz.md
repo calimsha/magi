@@ -100,6 +100,8 @@ phrase present nowhere. Repeat.
 
 **Not it:** score differences between queries that differ anyway; one noisy latency sample.
 
+Where the store is OpenSearch and you hold a login to it: `skill_ref('internal-methodology', 'databases-redis-mongo-elastic')` § OpenSearch: an aggregation that reads past document-level security.
+
 A cache that answers B's question with A's stored reply:
 `skill_ref('llm-testing-model-attacks', 'dos-cache')`.
 
