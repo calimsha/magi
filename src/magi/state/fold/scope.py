@@ -109,6 +109,14 @@ def _scope_counted(st, mp, ev: M.ScopeCounted, ts: str) -> str:
     return f"ctf auto-scope counted: {', '.join(ev.hosts)}"
 
 
+worker_kind("rule.refused", target=None, helpers=M.HELPER_ROLES)
+
+
+@fold("rule.refused")
+def _rule_refused(st, mp, ev: M.RuleRefused, ts: str) -> str:
+    return f"a call was refused under {ev.rule}{f' ({ev.step})' if ev.step else ''}"
+
+
 @admit("coverage.decompose")
 def _decompose_admit(st, mp, ev: M.CoverageDecompose) -> None:
     r = _need(st, "coverage", "scope_item", ev.scope_item)

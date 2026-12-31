@@ -77,6 +77,7 @@ from magi.state import picks as PK
 from magi.state import tracks as TR
 from magi.state.fold.control import recorded_settings
 from magi.state.fold.gates import opens
+from magi.state.fold.registry import records
 from magi.state.listeners import pools_from, restricted_to
 from magi.state.listeners import taken as taken_ports
 from magi.state.modes import MODES, Contact, GatePolicy, UnknownHostsPolicy, undeclared, withdrawn
@@ -183,6 +184,8 @@ class _Call:
     # the gate answers it was given: each is delivered only when the result sent carries its words (`_wrap`)
     answers: list[GateAnswer] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)        # what its result ends with
+    # the refusals that a rule of engagement gave its checks, each with the rule: one that its result tells is recorded
+    ruled: dict[str, tuple[str, str | None]] = field(default_factory=dict)
 
     def stopped(self) -> bool:
         return self.stop.is_set() or self.session.is_set()
@@ -366,6 +369,7 @@ class WorkerContext:
     # the last calls, one line each (`_journal_line`): what a session that ends without a hand-back leaves the next one
     journal: deque[str] = field(default_factory=lambda: deque(maxlen=JOURNAL_MAX))
     stopped: threading.Event = field(default_factory=threading.Event)   # the session ended (`stop`)
+    refused_by: set[tuple[str, str | None]] = field(default_factory=set)      # the rules a refusal is recorded of (`ruled_out`)
     # the documents the session may write, each with whom it is for
     deliverables: Mapping[str, Audience] = field(default_factory=dict)
     # whether a reporter's session records the report text that a rendered document prints
@@ -544,9 +548,28 @@ class WorkerContext:
     def refused(self, gate: Mapping[str, Any]) -> str:
         """The refusal of a step like `gate`, which the engagement refuses whole (`roe.refused`); "" where it does not. Whoever
         rules a call asks it before a gate opens and before an approval counts."""
-        why = "" if self.roe is None else GA.refused(self.roe.refusals, gate)
-        return why and (f"refused: {why}. This is final, in every mode and whatever was approved before: no gate opens for it. Do not "
-                        "ask for it again or reshape it; go on without it and say in your hand-back what it leaves untested.")
+        refusals = {} if self.roe is None else self.roe.refusals
+        why = GA.refused(refusals, gate)
+        return why and self.by_rule(
+            "roe.refused", f"refused: {why}. This is final, in every mode and whatever was approved before: no gate opens for it. Do not "
+                           "ask for it again or reshape it; go on without it and say in your hand-back what it leaves untested.",
+            next(k for k, said in refusals.items() if GA.refused({k: said}, gate)))
+
+    def by_rule(self, rule: str, text: str, step: str | None = None) -> str:
+        """`text`, the refusal that rule of engagement `rule` gives, kept for `ruled_out`."""
+        if (call := _CALL.get()) is not None:
+            call.ruled[text] = rule, step
+        return text
+
+    def ruled_out(self, result: str) -> None:
+        """Record each rule of engagement whose refusal `result` tells, once for the session and only of one that may record it."""
+        ruled = {} if (call := _CALL.get()) is None else call.ruled
+        new = {rule for text, rule in ruled.items() if text in result} - self.refused_by
+        if new and not self.stopped.is_set() and records(self.role, "rule.refused"):
+            self.refused_by |= new
+            with contextlib.suppress(Refused):
+                self.store.apply_many([{"kind": "rule.refused", "rule": rule, "step": step} for rule, step in sorted(new, key=str)],
+                                      actor=self.actor, stamp=self.stamp)
 
     def rule[R: Ruling](self, guard: Guard[R], text: CallText | Login | accountguard.Pinned) -> R:
         """`guard`'s passing ruling of `text`; a refused one is recorded at once and raised. When the gate pass approves
@@ -668,7 +691,7 @@ class WorkerContext:
         """Refuse a call outside the testing window or inside a blackout. The scope check does not ask this, so each tool
         that reaches a target has to."""
         if (refusal := self.roe_refusal()) is not None:
-            raise ToolRefused(refusal)
+            raise ToolRefused(self.by_rule("roe.window", refusal))
 
     def check_rate(self, text: CallText) -> None:
         """Take one token of the engagement's rate for a text that contacts a destination; refuse it when none is left."""
@@ -730,6 +753,7 @@ class WorkerContext:
             out.append(f"[{i}/{len(parts)}] {label}\n{text.rstrip('\n')}")
             refusals += [text] if refused else []
         result = "\n\n".join(out)
+        self.ruled_out("\n".join(refusals))
         if len(refusals) == len(parts):
             raise ToolRefused(f"every part of this call was refused:\n\n{result}")
         if (heard := self.on_refusal) is not None:
@@ -737,13 +761,22 @@ class WorkerContext:
                 heard(text)
         return result
 
-    @staticmethod
-    def _refuse_outright(v: Verdict) -> None:
+    def _refuse_outright(self, v: Verdict) -> None:
         """Refuse the destination of `v` when no role and no unknown-host policy lets it through."""
         if v.explicit:
-            raise ToolRefused(_OUTRIGHT[v.kind](v))
+            text = _OUTRIGHT[v.kind](v)
+            raise ToolRefused(self.by_rule("scope", text) if text.startswith(OUT_DENIED) else text)
 
     def _enforce(self, verdict: Callable[[Collection[str]], Verdict | None]) -> None:
+        """`_admit`, whose refusal of an undeclared destination is the scope's."""
+        try:
+            self._admit(verdict)
+        except ToolRefused as e:
+            if str(e).startswith(OUT_UNDECLARED):
+                self.by_rule("scope", str(e))
+            raise
+
+    def _admit(self, verdict: Callable[[Collection[str]], Verdict | None]) -> None:
         """Refuse what `verdict` names, open its gate or let it through (docs/architecture/scope.md, "Decision order").
         `verdict(counted)` takes the hosts counted so far as allowed; they are recorded once the check passes."""
         call = _CALL.get()
@@ -1199,6 +1232,7 @@ def _wrap(ctx: WorkerContext, fn):
                 r = with_note(r, note)
         except Exception as e:  # noqa: BLE001 - every failure reaches the model as text
             shown = _failure_line(e)
+            await asyncio.to_thread(ctx.ruled_out, shown)
             journal(kw, shown)
             r = _failure_text(ctx, fn, block, e)
         else:

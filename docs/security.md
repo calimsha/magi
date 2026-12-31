@@ -46,7 +46,7 @@ The operator is trusted, and whoever holds the web's token is the operator, with
 - What a session sees goes to its model's provider, secrets included, and stays in the transcripts (KL-32, KL-33).
 - The harness judges a request by its form. What it does at the target, a GET that changes something for example, is not seen (KL-19, KL-15).
 
-**How to read on.** There are 42 properties in seven groups: scope (S), gates (G), credentials and secrets (C), the operator's control (O), sessions (I), the record (R) and the boundary around the stack (B). Each opens with the promise in bold and goes on with what it means. The limits it has beside the six above follow, each under a KL number that other documents cite, then the code that holds it and the tests that guard it. A *row* is one target or one piece of work in the ledger, a *run* the time one coordinator works on an engagement, and a *pass* one round of its loop. [`GLOSSARY.md`](../GLOSSARY.md) explains the other terms, and [`architecture/`](architecture.md) how each mechanism works.
+**How to read on.** There are 43 properties in seven groups: scope (S), gates (G), credentials and secrets (C), the operator's control (O), sessions (I), the record (R) and the boundary around the stack (B). Each opens with the promise in bold and goes on with what it means. The limits it has beside the six above follow, each under a KL number that other documents cite, then the code that holds it and the tests that guard it. A *row* is one target or one piece of work in the ledger, a *run* the time one coordinator works on an engagement, and a *pass* one round of its loop. [`GLOSSARY.md`](../GLOSSARY.md) explains the other terms, and [`architecture/`](architecture.md) how each mechanism works.
 
 ## Scope
 
@@ -1564,6 +1564,24 @@ Limits:
 `test_step_runs.py::test_r6_a_recon_approved_with_nothing_promoted_gives_the_client_its_inventory_and_no_secrets_value`,
 `test_step_runs.py::test_r6_the_clients_inventory_tells_what_the_scans_say_by_family_and_nothing_a_session_recorded`,
 `test_rank.py::test_r6_the_clients_inventory_opens_with_the_hosts_in_their_order_and_why_and_holds_no_secrets_value`.
+
+### R7. The report says of each rule what the records show
+
+**The report's section on the rules is rendered from the ledger and says of each rule what was enforced, what was counted and what was only told.**
+
+*In the code:* `state/engagement_rules.py::read`, `engagement/render/client.py::_rules`, `mcp/worker.py::WorkerContext.ruled_out`,
+`exec/gateway_report.py::network`.
+
+*Tests:* `test_engagement_rules.py::test_r7_each_rule_stands_as_enforced_counted_or_only_told_with_the_numbers_of_the_ledger`,
+`test_engagement_rules.py::test_r7_the_count_of_logins_is_the_most_that_one_account_took_in_any_window`,
+`test_engagement_rules.py::test_r7_with_no_limit_of_the_engagements_the_logins_counted_against_a_lockout_policy_are_told`,
+`test_engagement_rules.py::test_r7_a_rule_changed_or_lifted_while_the_work_ran_says_so`,
+`test_engagement_rules.py::test_r7_a_ledger_of_an_earlier_version_says_that_its_numbers_can_be_too_low`,
+`test_engagement_rules.py::test_r7_the_operators_text_that_holds_an_internal_name_is_left_out_and_said_to_be`,
+`test_engagement_rules.py::test_r7_the_section_stands_under_each_kind_of_work_and_owner_and_a_work_without_targets_claims_no_check`,
+`test_engagement_rules.py::test_r7_behind_a_gateway_the_section_gives_what_it_recorded_and_refused`,
+`test_engagement_rules.py::test_r7_a_refusal_under_a_rule_is_recorded_once_for_a_session_and_says_nothing_of_the_call`,
+`test_engagement_rules.py::test_r7_a_batch_leaves_the_refusals_of_its_parts_while_the_others_run`.
 
 ## The boundary
 

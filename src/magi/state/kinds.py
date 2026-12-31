@@ -154,6 +154,7 @@ TABLE: tuple[Kind, ...] = (
     _k("message", FACT, _O),     # that the thread took it, which no pass admits: a lead may name it as its basis
     _k("journal", FACT, _C, _O, _W),
     _k("scope.counted", FACT, _C, _W),     # the hosts ctf auto-scope counted for a call; the pass's rule follows
+    _k("rule.refused", FACT, _W),     # that a rule of engagement refused a session's call, which the client's report counts
     _k("run.start", FACT, _C),     # what runs the run, which no pass decides
     # terms: what the engagement is allowed and asked to do
     _k("engagement.init", TERM, _C),

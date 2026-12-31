@@ -37,7 +37,7 @@ from .chain_links import LinkStatus
 from .knobs import KNOBS
 from .lifecycle import COVERED, CloseState, SetState
 from .listeners import ListenerPurpose
-from .modes import DeadEndClaims, Mode, Owner, Work
+from .modes import DeadEndClaims, Mode, Owner, Refusable, Work
 from .tracks import SLUG_MAX, SLUG_RE
 
 _T = TypeVar("_T")
@@ -1378,6 +1378,14 @@ class ScopeCounted(_Ev):
     hosts: list[ScopeHost] = Field(min_length=1)
 
 
+class RuleRefused(_Ev):
+    """MAGI refused a session's call under a rule of engagement and no gate opened: the session's first under that rule
+    (`state/engagement_rules.py`). It says nothing of the call."""
+    kind: Literal["rule.refused"] = "rule.refused"
+    rule: Literal["scope", "roe.window", "roe.depth", "roe.refused", "roe.reserved_accounts"]
+    step: Refusable | None = Field(default=None, exclude_if=lambda v: v is None)       # the kind `roe.refused` names
+
+
 class ScopeRuleRemove(_Ev):
     """The operator withdraws the standing rule for a destination, whose engagement.yaml entry stays. Only the operator
     gives a withdrawn allow back (`state/modes.py::withdrawn`)."""
@@ -2632,6 +2640,7 @@ AnyEvent = Annotated[
     | ScopeRule
     | ScopeRuleRemove
     | ScopeCounted
+    | RuleRefused
     | RunStart
     | Checkpoint
     | SettingSet
@@ -2892,7 +2901,9 @@ def parse_recorded(row: dict) -> Any:
 
 # The version this MAGI writes on each event: a new kind, field or value and a changed shape bump it, and an event above
 # it is refused on read
-EVENT_VERSION = 171
+EVENT_VERSION = 172
+# The first version whose ledger holds the refusals under a rule of engagement (`RuleRefused`)
+REFUSALS_FROM = 172
 # The oldest version this MAGI reads: a ledger with an event below it is refused at open, so no model or fold keeps a
 # shape that only an older one recorded (ADR-0006)
 EVENT_FLOOR = 156

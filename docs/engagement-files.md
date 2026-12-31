@@ -200,6 +200,11 @@ magi set roe.rating '["Known issues: missing HSTS on www.", "An order of another
 
 A sentence you change in the brief is added beside the old one, so take the old one out.
 
+No code holds a run to a sentence of `roe.prohibited`, nor to one of the brief that became a
+[standing order](operating.md#the-brief). The client's report lists both as you wrote them, under the rules that were given
+in words alone, and says that MAGI holds no record of what became of them. So write them as the client may read them. A rule
+that has a setting of its own, such as those below, is told with what MAGI refused or counted.
+
 ### Steps refused for good
 
 What the brief forbids altogether can be held by more than words:

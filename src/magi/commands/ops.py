@@ -1911,10 +1911,11 @@ def _report_render(ctx: Ctx, a: ReportRenderArgs) -> str:
     its documents is refused or an audited one holds a secret."""
     if archive_ref(ctx.s) is not None:
         raise CommandError(f"{ctx.ref} is archived, and an archived engagement is read-only: restore it first")
+    from magi.exec import gateway_report as GR
     selection = RD.Selection(a.min_severity, a.min_grade, a.group, a.audience)
     unread: tuple[str, ...] = ()
     with EventStore(ctx.d, readonly=True) as st:
-        docs = RD.render(st, selection)
+        docs = RD.render(st, selection, GR.network(ctx.d))
         if refused := [d for d in docs if d.refused]:
             raise CommandError("nothing written: " + " | ".join(
                 f"{render_name(d, selection)} holds what a client's document may not ({d.why})" for d in refused)

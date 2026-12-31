@@ -159,6 +159,8 @@ The next pass, of this run or a later one, settles each open request once. It ap
 
 The stamp on a worker's event is checked first. It must name a session that is open in the sessions table with that role and row. Then the rule of the kind applies. A handler records on its own row, and a few kinds let the row of a lead name its host's row. A helper records only the kinds its role is listed for, such as map hosts.
 
+A refusal leaves a record of its own only where a rule of engagement gave it and no gate opened: a `rule.refused` event, one for each session and rule, which holds no text of the call. The client's report counts them ([`run.md`](run.md#rules-of-engagement)).
+
 What a parser reads from a tool's output is recorded as observations only, never as a finding or a credential ([`worker-tools.md`](worker-tools.md#auto-ingest)).
 
 ### The planner

@@ -398,7 +398,7 @@ def decided(ctx, got: Reading | None) -> Ruling:
     if got is None:
         return Ruling()
     if got.barred:
-        return Ruling(f"refused: {' '.join(got.barred)}")
+        return Ruling(ctx.by_rule("roe.reserved_accounts", f"refused: {' '.join(got.barred)}"))
     if got.risks and (no := ctx.refused({"kind": "noise"})):
         return Ruling(no)
     why = [f"refused: {r.word.by} denied logins as {r.text} until {r.until}. Do not reshape the command to get past this."

@@ -95,7 +95,8 @@ set, the one your assignment lists, reviewed once, with one `verdict`, `file` it
 it fails the review. Apply to it, instead of the checks above: every causal claim traces to a finding or evidence
 file (an invented mechanism is the highest-value catch); counts reconcile with the ledger you
 were handed (a demonstrated exposure is not an achieved one); no coordinator directives leaked
-into prose and no template guidance left in; secrets only where the engagement allows them; internal
+into prose and no template guidance left in; no sentence of a session's that says a rule of engagement was kept (what the
+records show of each stands in the section rendered from the ledger); secrets only where the engagement allows them; internal
 consistency. Read the other documents of the set that the pod holds where a count, a rating, an asset or the window
 must agree with them (a client's summary and technical report; a bug bounty's index and its reports), and report a
 disagreement as a defect of your document. Return quoted sentences with fixes.

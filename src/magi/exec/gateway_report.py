@@ -16,6 +16,7 @@ from magi.addresses import hostname, in_domain
 from magi.clock import parse_stamp
 from magi.engagement.loader import engagement_in
 from magi.state import EventStore
+from magi.state import engagement_rules as ER
 from magi.state.text import cut
 
 from . import gateway as G
@@ -27,6 +28,7 @@ COMMAND_MAX = 120        # the characters of a job's command
 NO_JOB: Final = "no job: the harness's own exec or your shell"
 FAILED: Final = "answered 502 or 503 on HTTPS the gateway read inside: its own failure, or the site's"
 MIRRORS: Final = "harness.default.yaml, under `pods.egress_extras.package_mirrors`"
+FORBIDDEN: Final = "forbidden path"         # the keeper's reason for a refused page (docker/gateway/keeper.py)
 OUT, IN, BROKEN = range(3)                                      # what a hit is, in the order the report gives them
 _NAME = re.compile(r"([a-z0-9-]+\.)+[a-z][a-z0-9-]*")           # a name a row of `reaches` takes (`pipelines.Pipeline`)
 
@@ -108,6 +110,16 @@ def counted(d: Path, since: float) -> tuple[int, int]:
     refused."""
     kept = [h.refused for h in _hits(d, since) if h.side != BROKEN]
     return len(kept), sum(kept)
+
+
+def network(d: Path) -> ER.Network | None:
+    """What the client's report says of the outward contacts the gateway listed; None where none recorded anything."""
+    if not G.recorded(d):
+        return None
+    out = [h for h in _hits(d, 0.0) if h.side == OUT]
+    record = (G.last_state(d) or {}).get("record") or {}
+    return ER.Network(len(out), sum(h.refused for h in out), sum(h.refused and h.heading.endswith(FORBIDDEN) for h in out),
+                      bool(record.get("complete")) and not G.kept_from(d))
 
 
 # ---------------------------------------------------------------- the text
