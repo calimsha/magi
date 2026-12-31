@@ -15,7 +15,6 @@ handler or while the row waits for its scout, whose brief lists them, and none f
 docs/architecture/stages.md ("Steps") tells when the steps of each phase open."""
 from __future__ import annotations
 
-import re
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from functools import cache, cached_property
@@ -46,13 +45,13 @@ from magi.state import cve_tries as CT
 from magi.state import dead_ends as DE
 from magi.state import environment as EN
 from magi.state import facets as FC
-from magi.state import facts as FT
 from magi.state import leases as LS
 from magi.state import lifecycle as LC
 from magi.state import models as M
 from magi.state import obligations as OB
 from magi.state import picks as PK
 from magi.state import pipeline_runs as RN
+from magi.state import products as PD
 from magi.state import rows as RW
 from magi.state import scanned as SC
 from magi.state import standing as SDG
@@ -127,35 +126,6 @@ class Subject:
     account: bool = False
 
 
-# one exact version: a token that does not restart on its own first number after a hyphen (`3.5-3.10`, a range), then at
-# most a packager's name and its revision (`8.2p1 Ubuntu 4ubuntu0.5`)
-_EXACT = re.compile(r"(?!\S*?(?<![\d.])(\d+)\.\d\S*?-\1\.\d)"
-                    r"(?:\d+:)?[^\d\s]*\d+\.\d+\S*(?: [A-Za-z]+ (?!\d+\.\d)\d\S*)?")
-# the token a product's version starts in, and the slash that joins its name to the version's number there, if any
-_VERSION_AT = re.compile(r"(?<!\S)(?:\d+:)?[^\d\s]*?(?P<join>/?)\d+\.\d")
-_QUALIFIER = re.compile(r"\([^)]*\)")
-_REPEATED = re.compile(r"(?<!\S)(\S+)(?:\s+\1)+(?!\S)")
-
-
-class Build(NamedTuple):
-    """How a fact that names the host's OS or kernel version becomes a product to research. The build number a value of
-    `form` holds is the key, and `unrevised` is added to the words when the value shows no revision."""
-    prefix: str
-    words: str
-    form: re.Pattern[str] | None = None
-    unrevised: str = ""
-
-
-BUILDS: dict[str, Build] = {
-    "os-build": Build("os", "os build", TG.WINDOWS_BUILD, ", update revision unknown: remote exploits only"),
-    "windows-build": Build("os", "os build", TG.WINDOWS_BUILD, ", update revision unknown: remote exploits only"),
-    "kernel": Build("linux kernel", "linux kernel")}
-
-
-def _open_ports(hosts: Iterable[Mapping]) -> list[Mapping]:
-    return [p for h in hosts for p in h.get("ports") or () if p.get("state", "open") == "open"]
-
-
 def _gained(st: dict, mp: Mapping, si: str) -> dict[str, str]:
     """The accounts row `si` and its child rows gained, those with administrative rights included, key -> as first
     named. A lead's gain opens the host's steps, while the records it owes stay with the lead's row."""
@@ -194,50 +164,6 @@ def subjects(st: dict, mp: Mapping, si: str, row: Mapping, d: CL.Declared, hosts
     return [kept(s) for s in _subjects(st, mp, si, row, d, hosts, tries)]
 
 
-def _products(hosts: Iterable[Mapping]) -> dict[str, str]:
-    """Each product to research on `hosts`, key -> words: a product at an exact version, unless that version only
-    repeats the host's OS build, and the host's latest OS and kernel builds."""
-    out: dict[str, str] = {}
-    builds: dict[str, str] = {}
-    for h in hosts:
-        facts = h.get("facts") or ()
-        latest = {f["what"]: str(f["value"]) for f in facts if f.get("what") in BUILDS and f.get("value")}
-        own, said = None, set[str]()                # the number of the host's build, and the prefixes a fact gave already
-        for what in (w for w in BUILDS if w in latest):
-            b, value = BUILDS[what], latest[what]
-            if b.prefix in said:
-                continue
-            said.add(b.prefix)
-            key, limit = value.lower(), ""
-            if b.form is not None and (m := b.form.fullmatch(value)):
-                own, key, limit = m["build"], m["key"], "" if m["revision"] else b.unrevised
-            builds.setdefault(f"{b.prefix} {key}", f"{b.words} {value}{limit}")
-        held = [(f"{p['product']} {p['version']}", _unqualified(p["version"])) for p in _open_ports([h])
-                if p.get("product") and p.get("version")]
-        for f in facts:
-            value = _unqualified(f.get("value"))
-            if FT.key(f.get("what") or "") in FT.PRODUCT and (at := _VERSION_AT.search(value)):
-                held.append((" ".join(f["value"].split()), value[at.start():]))
-        for name, version in held:
-            if _EXACT.fullmatch(version) and own not in re.findall(r"\d+", version):
-                out.setdefault(_product_key(name), name)
-    return out | builds
-
-
-def _product_key(words: str) -> str:
-    """One key for the spellings of a product at its version, such as `nginx/1.26.2` and `nginx 1.26.2`. A parenthesised
-    qualifier stays in the key, but the version is not looked for in it."""
-    key = words.lower()
-    at = _VERSION_AT.search(_QUALIFIER.sub(lambda q: " " * len(q[0]), key))
-    if at and at["join"]:
-        key = f"{key[:at.start('join')]} {key[at.end('join'):]}"
-    return _REPEATED.sub(r"\1", key)
-
-
-def _unqualified(words: object) -> str:
-    return " ".join(_QUALIFIER.sub(" ", str(words or "")).split())
-
-
 def _itself(st: dict, mp: Mapping, si: str, row: Mapping, d: CL.Declared, *_: object) -> list[Subject]:
     """The row, once the declaration's phase is reached."""
     return [Subject("", "the row")] if _phase_reached(st, mp, si, row, d.phase) else []
@@ -246,7 +172,7 @@ def _itself(st: dict, mp: Mapping, si: str, row: Mapping, d: CL.Declared, *_: ob
 def _ports(_st: dict, _mp: Mapping, _si: str, _row: Mapping, _d: CL.Declared, hosts: list[dict],
            *_: object) -> list[Subject]:
     return [Subject(f"{p['port']}/{p.get('proto') or 'tcp'}", f"{p['port']}/{p.get('proto') or 'tcp'}", p)
-            for p in _open_ports(hosts)]
+            for p in RW.open_ports(hosts)]
 
 
 def _credentials(st: dict, mp: Mapping, si: str, _row: Mapping, _d: CL.Declared, hosts: list[dict],
@@ -314,7 +240,7 @@ class Per(NamedTuple):
 PER: Mapping[M.FacetPer, Per] = {
     "row": Per("host", _itself),
     "port": Per("host", _ports, reopens="surface"),
-    "product": Per("host", lambda st, mp, si, row, d, hosts, _: [Subject(k, v) for k, v in _products(hosts).items()],
+    "product": Per("host", lambda st, mp, si, row, d, hosts, _: [Subject(k, v) for k, v in PD.of(hosts).items()],
                    reopens="surface"),
     "identity": Per("host", lambda st, mp, si, *_: [Subject(k, v, account=True) for k, v in _gained(st, mp, si).items()]),
     "credential": Per("host", _credentials, reopens="valid_on"),
@@ -400,7 +326,7 @@ def holds(st: dict, mp: Mapping, si: str, row: Mapping, f: CL.InForce, s: Subjec
     """Whether every condition of declaration `f` holds of subject `s`. For a port, `service`, `web` and `tls` read that
     port alone. `facet` reads the answer of the prerequisite's facet about the same subject."""
     d = f.decl
-    ports = [s.port] if s.port is not None else _open_ports(hosts)
+    ports = [s.port] if s.port is not None else RW.open_ports(hosts)
     for k, v in d.when.items():
         if k == "os" and said.os != str(v).lower():
             return False

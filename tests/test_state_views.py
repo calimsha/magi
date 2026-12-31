@@ -372,6 +372,12 @@ CVE, UNEXPLOITED = "CVE-2026-0001", "CVE-2026-0002"
 _DONE = "a lab milestone, not a flaw"
 
 
+def _runs(s, si: str, words: str) -> str:
+    """Host `si` with product `words` on its map and on its row's lookup facet, whose id is returned."""
+    s.apply({"kind": "map.upsert_host", "host": si, "facts": [f"product={words}"]}, actor="coordinator")
+    return product_facet(s, si, words)
+
+
 def _ruled_out(s, si: str, fid: str) -> None:
     s.apply({"kind": "facet.rule", "scope_item": si, "rule_out": [{"id": fid, "reason": "the module is off"}]},
             actor="operator")
@@ -383,7 +389,7 @@ def test_the_products_lens_gives_each_product_its_lookup_its_cves_and_its_hosts_
     s = mk(tmp_path)
     hosts = [f"10.0.0.{n}" for n in range(1, 6)]
     seed(s, *hosts)
-    product, *_ = [product_facet(s, h, "nginx 1.26.2") for h in hosts]
+    product, *_ = [_runs(s, h, "nginx 1.26.2") for h in hosts]
     booked = looked(s, hosts[0], [product], cve_fact(hosts[0], CVE), cve_fact(hosts[0], UNEXPLOITED, "none"))
     facets = [cve_facet(s, h, CVE) for h in hosts[:4]]                 # the fifth host holds none yet
     attempt(s, hosts[0], facets[0], "achieved", actor=None, not_a_finding=_DONE)
@@ -405,7 +411,7 @@ def test_the_products_lens_and_the_debrief_say_the_same_of_each_host_of_a_cve(tm
     s = mk(tmp_path)
     proved, untouched, own, closed = (f"10.0.0.{n}" for n in range(1, 5))
     seed(s, proved, untouched, own, closed)
-    product, *_ = [product_facet(s, si, "nginx 1.26.2") for si in (proved, untouched, own, closed)]
+    product, *_ = [_runs(s, si, "nginx 1.26.2") for si in (proved, untouched, own, closed)]
     looked(s, proved, [product], cve_fact(proved, CVE))
 
     def said() -> tuple[str, str]:
@@ -430,7 +436,7 @@ def test_the_products_lens_says_which_lookup_runs_which_failed_and_how_and_which
     cut is the product's still."""
     s = mk(tmp_path)
     seed(s, "h1")
-    cut, runs, waits, bare = (product_facet(s, "h1", f"{p} 1.0") for p in ("cut", "runs", "waits", "bare"))
+    cut, runs, waits, bare = (_runs(s, "h1", f"{p} 1.0") for p in ("cut", "runs", "waits", "bare"))
     failed = looked(s, "h1", [cut], cve_fact("h1", CVE), ending="cut")
     unnamed = looked(s, "h1", [cut], researched=())
     looked(s, "h1", [waits], ending="not_started")

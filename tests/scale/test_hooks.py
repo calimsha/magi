@@ -79,7 +79,7 @@ def test_the_rows_asked_hook_counts_each_row_a_reader_asks_once(ledgers):
             for r in s.state["coverage"]:
                 LC.takes_work(s.state, r)
         with Work() as indexed:
-            RX.due(s.state, s.projected(CVES))
+            RX.due(s.state, s.map, s.projected(CVES))
     assert walked["rows_asked"] == indexed["rows_asked"] == UNIT["rows"]
 
 

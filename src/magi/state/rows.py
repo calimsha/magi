@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import copy
 import posixpath
-from collections.abc import Callable, Collection, Iterable, Iterator, Mapping
+from collections.abc import Callable, Collection, Hashable, Iterable, Iterator, Mapping
 from functools import lru_cache
 from typing import Any, Final, Protocol
 
@@ -143,6 +143,7 @@ class MapTables(Protocol):
     def hostnames(self) -> dict[str, list[str]]: ...
     def hosts_open(self, port: int | None, service: str) -> set[str]: ...
     def fact_values(self, what: str, hosts: Collection[str] | None) -> list[tuple[str, str]]: ...
+    def kept(self, name: str, of: Hashable, build: Callable[[], Any]) -> Any: ...
     def placement(self) -> PL.Placement: ...
     def placement_around(self, seeds: frozenset[str], limit: int | None) -> PL.Placement | None: ...
     def scanned(self, question: Callable[[Any], Any]) -> Any: ...
@@ -202,6 +203,10 @@ def port_open(p: Mapping, port: int | None, service: str) -> bool:
     """Whether `p` is open and passes the filters given: its number, and a lower-case text in its service or product."""
     return (p.get("state") == "open" and (port is None or p.get("port") == port)
             and (not service or service in f"{p.get('service') or ''} {p.get('product') or ''}".lower()))
+
+
+def open_ports(hosts_: Iterable[Mapping]) -> list[Mapping]:
+    return [p for h in hosts_ for p in h.get("ports") or () if p.get("state", "open") == "open"]
 
 
 def hostnames(mp: Mapping) -> dict[str, list[str]]:

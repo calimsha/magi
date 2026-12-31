@@ -121,7 +121,7 @@ STALLS = PS.Declared(frozenset({"handler.return"}),
 QUIET = PS.Declared(frozenset(K.KINDS))       # any event may move the planner's fingerprint, or its newest turn
 # what makes a reaction due (`state/reactions.py`), and the terms a counted host is added to scope under
 REACTIONS = PS.Declared(frozenset({"coverage", db.GATES, "cred_approvals", "dead_ends", "accounts", "helpers", "findings",
-                                   "attempts", "scope", "scope_rules", "scope_counted", CVES}),
+                                   "attempts", "scope", "scope_rules", "scope_counted", "hosts", CVES}),
                         inputs=lambda c: unknown_hosts_in_force(c.eng, c.owner))
 
 
@@ -664,7 +664,7 @@ class Coordinator:
         refused is due again at the next pass."""
         def read(lent: PS.Read, _moved: CH.Changes) -> list[dict[str, Any]]:
             policy, gone = unknown_hosts_in_force(self.eng, self.owner), withdrawn(lent.store.log)
-            return [*RX.due(lent.st, lent.store.projected(CVES)),
+            return [*RX.due(lent.st, lent.mp, lent.store.projected(CVES)),
                     *RX.scopes(lent.st, lambda h: undeclared(policy, h, gone, lab_host=auto_scopable(h)) == "add")]
 
         def act(due: list[dict[str, Any]]) -> bool:

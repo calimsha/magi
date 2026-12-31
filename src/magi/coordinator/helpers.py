@@ -28,6 +28,7 @@ from magi.state import holds as HD
 from magi.state import kinds as K
 from magi.state import lifecycle as LC
 from magi.state import models as M
+from magi.state import products as PD
 from magi.state import rows as RW
 from magi.state import steers as SR
 from magi.state.cve import is_cve_fact
@@ -204,10 +205,9 @@ RESEARCH_TASK = ("Look up the advisories of the product your brief lists under a
 
 # The clock, the spend and the bindings' health are not declared: they tell only whether an owed lookup is booked, and
 # the step runs at every pass until it is.
-RESEARCH = PS.Declared(frozenset({"coverage", "gates", "helpers", "attempts"}),
+RESEARCH = PS.Declared(frozenset({"coverage", "gates", "helpers", "attempts", "hosts"}),
                        inputs=lambda c: not unbound(c.cfg, ("cve",)),
-                       aside={CVES: "a lookup's records are complete when its return moves `helpers`",
-                              "hosts": "a host that gains a fact only removes work"})
+                       aside={CVES: "a lookup's records are complete when its return moves `helpers`"})
 
 
 def _research_owed(c: Coordinator, st: dict) -> list[list[tuple[str, dict]]]:
@@ -226,8 +226,8 @@ def _research_owed(c: Coordinator, st: dict) -> list[list[tuple[str, dict]]]:
 
 
 def _listed_cves(read: PS.Read) -> list[tuple[str, list[Mapping[str, Any]]]]:
-    """The rows whose products were looked up, each with the CVEs with exploit code that those lookups recorded and its
-    map host lacks."""
+    """The rows whose host runs a product they had looked up, each with the CVEs with exploit code that those lookups
+    recorded and its map host lacks."""
     st, looked = read.st, HS.lookups(read.st)
     products: dict[str, list[str]] = {}
     for r in st["coverage"]:
@@ -240,10 +240,12 @@ def _listed_cves(read: PS.Read) -> list[tuple[str, list[Mapping[str, Any]]]]:
     keys = dict.fromkeys(k for ks in products.values() for k in ks)
     recorded = read.store.projected(CVES).by_session([w for k in keys for w in HS.sessions(looked[k])])
     cves = {k: HS.exploitable(looked[k], recorded).values() for k in keys}
-    owed = {si: [f for k in ks for f in cves[k]] for si, ks in products.items() if any(cves[k] for k in ks)}
-    named = {si: {f["what"] for h in hosts[:1] for f in h["facts"]}
-             for si, hosts in RW.hosts_of_rows(read.mp, owed).items() if hosts}
-    return [(si, left) for si, names in named.items() if (left := [f for f in owed[si] if f["what"] not in names])]
+    out = []
+    for si, hosts in RW.hosts_of_rows(read.mp, [si for si, ks in products.items() if any(cves[k] for k in ks)]).items():
+        runs, named = PD.run(hosts), {f["what"] for h in hosts[:1] for f in h["facts"]}
+        if left := [f for k in products[si] if k in runs for f in cves[k] if f["what"] not in named]:
+            out.append((si, left))
+    return out
 
 
 def _lay(c: Coordinator, si: str, cves: Sequence[Mapping[str, Any]]) -> None:

@@ -219,7 +219,7 @@ def not_tested(store: EventStore, st: dict, mp: Mapping) -> NotTested:
     asks += [Question(TR.host_of(d["target"]), PK.seen(d), q, (f"on {d['target']}", d["id"])) for d in st["dead_ends"]
              if waited.get(d["id"]) == PK.CLIENT and DE.conditional(d) and not TR.hostless(st, d["target"]) for q in d["unless"]]
     return NotTested(tuple(_host(read, mp, si, rows[si], mapped[si], _runs(st, si)) for si in rows), _looked(picks, looked), tuple(asks),
-                     tuple(CT.untested(st, store.projected(CVES))), _seeds(store, read, mp, seeds, verdicts), groups, alone, bare, (picked, others))
+                     tuple(CT.untested(st, mp, store.projected(CVES))), _seeds(store, read, mp, seeds, verdicts), groups, alone, bare, (picked, others))
 
 
 def _closed(store: EventStore, si: str) -> bool:

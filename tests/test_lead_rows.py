@@ -530,19 +530,30 @@ def test_what_reopens_a_lead_row_and_what_reopens_its_host_row(tmp_path):
 
 
 def test_a_cve_proved_on_one_host_reopens_once_the_closed_hosts_that_run_its_product(tmp_path):
-    """A row the operator set aside is never reopened."""
-    d, cve, runs, aside = lab(tmp_path, hosts=(SI, OTHER, "10.0.0.7")), "CVE-2021-41773", "apache 2.4.49", "10.0.0.7"
-    with seed(d, SI, OTHER, aside) as s:
-        for si in (SI, OTHER, aside):
+    """A row the operator set aside is never reopened, and one whose map no longer holds the product is once it does
+    again."""
+    cve, runs, aside, left = "CVE-2021-41773", "apache 2.4.49", "10.0.0.7", "10.0.0.8"
+    hosts = (SI, OTHER, aside, left)
+    d, web = lab(tmp_path, hosts=hosts), {"port": 80, "service": "http", "product": "apache", "version": "2.4.49"}
+
+    def port(s, si: str, state: str) -> None:
+        s.apply({"kind": "map.upsert_host", "host": si, "ports": [{**web, "state": state}]}, actor="coordinator")
+    with seed(d, *hosts) as s:
+        for si in hosts:
+            port(s, si, "open")
             fid = product_facet(s, si, runs)
             looked(s, si, [fid], cve_fact(si, cve))
-        for si in (OTHER, aside):
+        for si in (OTHER, aside, left):
             s.apply({"kind": "coverage.set", "scope_item": si, "state": "covered", "verdict": "clean"})
+        port(s, left, "closed")
         s.apply({"kind": "coverage.set", "scope_item": aside, "state": "deferred", "note": "out of hours"}, actor="operator")
     assert _reopened(d) == []
     with private(d) as s:
         s.apply(attempt_event(SI, cve, "achieved", not_a_finding="a lab milestone"))
     assert _reopened(d) == [(OTHER, "cve")]
+    with private(d) as s:
+        port(s, left, "open")
+    assert _reopened(d) == [(left, "cve")]
     with private(d) as s:
         s.apply({"kind": "coverage.set", "scope_item": OTHER, "state": "covered", "verdict": "clean"})
         s.apply(attempt_event(SI, cve, "achieved", not_a_finding="a lab milestone, again"))

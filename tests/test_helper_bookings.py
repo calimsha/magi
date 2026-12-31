@@ -736,6 +736,55 @@ def test_one_host_of_a_product_tries_each_cve_and_a_proof_alone_opens_the_check_
     assert _owe(c, SI, OTHER, third) == {SI: [CVE_A, CVE_B], OTHER: [CVE_B], third: [CVE_B]}
 
 
+LONG = " ".join(["acme billing portal"] * 12)        # a product whose step keeps a digest for its key
+
+
+@pytest.mark.parametrize(("there", "gone", "product"), (
+    ({"ports": [{"port": 80, "state": "open", "service": "http", "product": "nginx", "version": "1.26.2"}]},
+     {"ports": [{"port": 80, "state": "closed"}]}, NGINX),
+    ({"facts": ["os-build=10.0.19041"]}, {"facts": ["os-build=10.0.19041.1234"]}, "os 19041"),
+    ({"facts": ["kernel=5.15.0"]}, {"facts": ["kernel=5.15.12"]}, "linux kernel 5.15.0"),
+    ({"ports": [{"port": 8080, "state": "open", "product": LONG, "version": "1.2.3"}]},
+     {"ports": [{"port": 8080, "version": "1.2.4"}]}, FC.subject_key(f"{LONG} 1.2.3", "")),
+), ids=("its port closed", "its os build refined", "its kernel updated", "its key a digest"))
+def test_a_host_whose_map_lost_the_product_after_the_lookup_counts_as_running_it_only_once_it_shows_it_again(
+        tmp_path, monkeypatch, there, gone, product):
+    """Its answered lookup step stays closed all along, so nothing but the map moves between the readings."""
+    c = _books(tmp_path, monkeypatch, SI, OTHER, checklists=["cve-research"])
+    knobs(c.store, max_concurrent_handlers=2)
+
+    def shows(host: str, on: dict) -> None:
+        c.store.apply({"kind": "map.upsert_host", "host": host, **on}, actor="coordinator")
+        _turns(c)
+
+    def named() -> list[set[str]]:
+        """The hosts that the lens, the debrief, the client's report and the internal one name for the product or its CVE."""
+        lens = viewed(c.store, "products").splitlines()
+        at = next(i for i, ln in enumerate(lens) if CVE_A in ln)
+        texts = ["\n".join(lens[at - 1:at + 1]), *("\n".join(ln for ln in text.splitlines() if CVE_A in ln and (
+            "NOT TESTED" in ln or ln.startswith("| "))) for text in (
+            viewed(c.store, "debrief"), render(c.store, Selection())[1].body, render(c.store, Selection(audience="internal"))[0].body))]
+        return [{h for h in (SI, OTHER) if h in text} for text in texts]
+    for host in (SI, OTHER):
+        spawn(c.store, host, worker_id=f"worker:{host}")
+        c.store.apply({"kind": "map.upsert_host", "host": host, **there}, actor="coordinator")
+    assert _turns(c) == [(SI, [product])]
+    _found(c, cve_fact(SI, CVE_A))
+    shows(OTHER, gone)
+    assert CVE_A not in _ids(c, OTHER) and named() == [{SI}] * 4
+    shows(OTHER, there)
+    assert CVE_A in _ids(c, OTHER) and named() == [{SI, OTHER}] * 4
+    shows(OTHER, gone)
+    assert named() == [{SI}] * 4
+    _try(c, SI, CVE_A, "achieved", not_a_finding="a lab milestone, not a flaw")
+    _turns(c)
+    assert _owe(c, SI, OTHER) == {SI: [CVE_A], OTHER: []} and "NOT TESTED" not in viewed(c.store, "debrief")
+    step = next(f for f in FC.of(FC.row_of(c.store.state, OTHER)) if FC.product(f) == product)
+    assert FC.standing(c.store.state, OTHER, step) == FC.CLOSED
+    shows(OTHER, there)
+    assert _owe(c, SI, OTHER) == {SI: [CVE_A], OTHER: [CVE_A]} and named() == [{SI, OTHER}] * 4
+
+
 def test_a_cve_the_booked_row_leaves_untried_goes_to_the_next_and_a_hosts_own_record_stands(tmp_path, monkeypatch):
     """A host's own record of a CVE keeps its step though another host tries that CVE."""
     third = "10.0.0.9"

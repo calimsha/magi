@@ -42,10 +42,10 @@ class Refusal(NamedTuple):
     names: tuple[str, ...]
 
 
-def due(st: dict[str, Any], cves: Cves) -> list[dict[str, Any]]:
-    """The reopens and the returns of login turns that are due in snapshot `st`, one event each."""
+def due(st: dict[str, Any], mp: Mapping, cves: Cves) -> list[dict[str, Any]]:
+    """The reopens and the returns of login turns that are due in snapshot `st` and its map, one event each."""
     return [*_reopens(st), *({"kind": "coverage.revisit", "scope_item": si, "key": cve, "reason": "cve"}
-                             for si, cve in CT.reopens(st, cves)), *_turns(st)]
+                             for si, cve in CT.reopens(st, mp, cves)), *_turns(st)]
 
 
 # the last coverage section read, the lent list itself, and its closed rows

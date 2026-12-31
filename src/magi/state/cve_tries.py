@@ -17,6 +17,7 @@ from . import dead_ends as DE
 from . import facets as FC
 from . import helpers as HS
 from . import lifecycle as LC
+from . import products as PD
 from . import rows as RW
 from . import tracks as TR
 from .cve import recorded_cve
@@ -34,8 +35,7 @@ WORDS: Final[Mapping[int, str]] = {UNTRIED: "not tested", PROVED: "vulnerable", 
 
 class _Product(NamedTuple):
     """A product looked up: its words, the CVEs its lookups recorded that have exploit code, and the hosts a row of which
-    holds a facet about it, in the order they try; `runs`: those that hold one not withdrawn, which a host whose
-    product was replaced after the lookup still does."""
+    holds a facet about it, in the order they try; `runs`: those whose map holds it still."""
     words: str
     cves: Collection[str]
     hosts: Collection[str]
@@ -55,21 +55,24 @@ class Tries(NamedTuple):
 NONE = Tries({}, frozenset())
 
 
-def _products(st: Mapping[str, Any], cves: Cves) -> list[_Product]:
+def _products(st: Mapping[str, Any], mp: Mapping, cves: Cves) -> list[_Product]:
     """Each product a lookup recorded a CVE with exploit code for."""
     looked = HS.lookups(st)
     recorded = cves.by_session([w for xs in looked.values() for w in HS.sessions(xs)])
     listed = {key: found for key, xs in looked.items() if (found := HS.exploitable(xs, recorded))} if recorded else {}
+    if not listed:
+        return []
     held: dict[str, list[tuple[str, Mapping]]] = {key: [] for key in listed}
-    for r in st["coverage"] if listed else ():
+    for r in st["coverage"]:
         for f in FC.of(r):
             if (key := FC.product(f)) in held:
                 held[key].append((r["scope_item"], f))
+    on = PD.run_by(mp, {TR.host_of(si) for found in held.values() for si, _ in found})
     out = []
     for key, found in held.items():
         booked = [x.booking["scope_item"] for x in sorted(looked[key], key=lambda x: not x.answered)]
-        runs = {TR.host_of(si) for si, f in found if f.get("state") != FC.WITHDRAWN}
-        # a host whose step was withdrawn is tried only when no other is left
+        runs = {h for si, _ in found if key in on[h := TR.host_of(si)]}
+        # a host that runs the product no more is tried only when no other is left
         order = sorted(dict.fromkeys(TR.host_of(si) for si in (*booked, *(si for si, _ in found))),
                        key=lambda h: h not in runs)
         out.append(_Product(found[0][1]["subject"]["label"], listed[key], order, runs))
@@ -140,7 +143,7 @@ def _own(st: dict, mp: Mapping, hosts: Collection[str], beside: Mapping[str, set
 def tries(st: dict, mp: Mapping, cves: Cves) -> Tries:
     """Who owes the try of each CVE recorded on a host, over snapshot `st` and its map; `cves`: the CVE facts workers'
     sessions recorded."""
-    products = _products(st, cves)
+    products = _products(st, mp, cves)
     rows = {r["scope_item"]: r for r in st["coverage"]}
     own = _own(st, mp, dict.fromkeys(TR.host_of(si) for si in rows),
                cves.beside([w for xs in HS.lookups(st).values() for w in HS.sessions(xs)]))
@@ -186,12 +189,12 @@ def tries(st: dict, mp: Mapping, cves: Cves) -> Tries:
     return Tries(owing, frozenset(si for cve in shared for si in (owing[cve] ^ said.held[cve]) & steps))
 
 
-def reopens(st: dict, cves: Cves) -> list[tuple[str, str]]:
+def reopens(st: dict, mp: Mapping, cves: Cves) -> list[tuple[str, str]]:
     """The closed host rows to reopen, each with a CVE of a product it runs, proved on another host after it
     was done. One the operator set aside, that settled the CVE or that holds a grant of it stays closed."""
     closed = {r["scope_item"]: r for r in st["coverage"]
               if LC.done(r) and TR.works_host(r) and not r.get(LC.BY_OPERATOR)}
-    products = _products(st, cves) if closed else []
+    products = _products(st, mp, cves) if closed else []
     if not products:
         return []
     said = _said(st, {cve for p in products for cve in p.cves})
@@ -216,9 +219,9 @@ class Untested(NamedTuple):
     hosts: Mapping[int, tuple[str, ...]]
 
 
-def untested(st: dict, cves: Cves) -> list[Untested]:
+def untested(st: dict, mp: Mapping, cves: Cves) -> list[Untested]:
     """The CVEs a product's lookup recorded that a host running it was not tested for, those of the same hosts together."""
-    products = _products(st, cves)
+    products = _products(st, mp, cves)
     came = by_host(st, {cve for p in products for cve in p.cves}) if products else {}
     out: dict[tuple, Untested] = {}
     for p in products:
