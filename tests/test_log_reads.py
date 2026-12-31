@@ -76,6 +76,8 @@ WALKS = {
                                      "scope entry names",
     ("state/requests.py", "began"): "one scope item's hand-backs and rejects, back from the log's end to its newest "
                                     "that ended a stage, once per row a request's events name as the pass admits it",
+    ("coordinator/loop.py", "Coordinator._pauses"): "the stages' endings recorded after the planner's newest turn, once per look "
+                                                    "at a wake within ten seconds of that turn",
     ("coordinator/stages.py", "_stage_brief"): "after its row's newest hand-back, once per stage a resumed session "
                                               "starts: that scope item's records, and the goal and rank records; "
                                               "one scope item's starts, hand-backs and records on a facet, once per "
