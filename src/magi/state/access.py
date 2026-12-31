@@ -45,7 +45,7 @@ WITHHELD: Final = "account withheld"            # an account whose name reads as
 KEY: Final = ("account", "realm", "host", "service", "cred", "place")
 SHOWN: Final = ("opened_at", "runs_at", "admin_at")     # by strength, where a tool, the check or a database last showed it
 COLUMNS: Final = (*KEY, "answer", "basis", "count", "first_seq", "first_ts", "last_seq", "last_ts", "best", *SHOWN,
-                  "said", "said_at", "finding", "doubted_at", "ended_at")
+                  "said", "said_at", "finding", "doubted_at", "ended_at", "word_at")
 USE: Final = ("seq", "worker", "cred", "account", "realm", "host", "ts", "settled")
 # the parts of the change feed (`changes.py`) that move what `held` answers. `account.set` alone writes an approval, and a
 # `cred.set` what a credential derives from
@@ -105,7 +105,7 @@ def answer_row(pair: tuple[str, ...], answer: str, ev: M.LoginSeen, seq: int, ts
         *pair, answer, basis, int(dated), seq, ts if dated else "", seq, ts if dated else "", strength,
         *(at if strength == n and not word else NEVER for n in range(1, len(RIGHTS))),
         said or 0, seq if said else NEVER, ev.finding or "" if said else "",
-        seq if refused and not word else NEVER, seq if refused and word else NEVER), strict=True))
+        seq if refused and not word else NEVER, seq if refused and word else NEVER, seq if word else NEVER), strict=True))
 
 
 def _newness(r: Row) -> tuple[bool, int]:
@@ -120,7 +120,7 @@ def joined(a: Row, b: Row) -> Row:
     old = min(a, b, key=lambda r: (not r["count"], r["first_seq"]))
     return {**new, "count": a["count"] + b["count"], "first_seq": old["first_seq"], "first_ts": old["first_ts"],
             "said": word["said"], "said_at": word["said_at"], "finding": word["finding"],
-            **{k: max(a[k], b[k]) for k in ("best", *SHOWN, "doubted_at", "ended_at")}}
+            **{k: max(a[k], b[k]) for k in ("best", *SHOWN, "doubted_at", "ended_at", "word_at")}}
 
 
 def reader(ev: M.LoginSeen) -> str:
@@ -321,9 +321,9 @@ def _way(tied: _Tied, r: Row, *, barred: bool, rejected: Collection[str]) -> Way
     if says:
         given = max(r["said_at"], given if shown else NEVER)
     doubt = r["doubted_at"] if r["doubted_at"] > given else 0
-    # a word settles any use. An answer read settles that of a credential, but for the refusal that puts the way in doubt,
-    # which the session confirms
-    settled_at = max(r["said_at"], ended, r["last_seq"] if r["basis"] == WORD else NEVER)
+    # a word settles every use before it. An answer read settles that of a credential, but for the refusal that puts the way
+    # in doubt, which the session confirms
+    settled_at = r["word_at"]
     if r["cred"]:
         settled_at = max(settled_at, *(r[k] for k in SHOWN), NEVER if doubt == r["last_seq"] else r["last_seq"])
     return Way(account=r["account"], realm=tied.realm(r), host=tied.host(r["host"]), service=r["service"], cred=r["cred"],

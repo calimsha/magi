@@ -224,7 +224,7 @@ _JOIN = (f"INSERT INTO p_access VALUES ({', '.join('?' * len(AC.COLUMNS))}) "
          + ", ".join((*(f"{k} = CASE WHEN {_NEWER} THEN excluded.{k} ELSE {k} END" for k in ("answer", "basis", "last_seq", "last_ts")),
                       *(f"{k} = CASE WHEN excluded.count AND count = 0 THEN excluded.{k} ELSE {k} END" for k in ("first_seq", "first_ts")),
                       *(f"{k} = CASE WHEN excluded.said THEN excluded.{k} ELSE {k} END" for k in ("said", "said_at", "finding")),
-                      *(f"{k} = MAX({k}, excluded.{k})" for k in ("best", *AC.SHOWN, "doubted_at", "ended_at")),
+                      *(f"{k} = MAX({k}, excluded.{k})" for k in ("best", *AC.SHOWN, "doubted_at", "ended_at", "word_at")),
                       "count = count + excluded.count")))
 
 
@@ -249,13 +249,13 @@ def _access_update(conn: sqlite3.Connection, d: PR.Delta) -> None:
 
 
 # a change to `access.observed`, `answer_row`, `joined` or `uses_of` changes the rows a ledger's events give, and bumps `version`
-PR.table(AC.ACCESS, reads=("cred_approvals",), kinds=AC.KINDS, version=8,
+PR.table(AC.ACCESS, reads=("cred_approvals",), kinds=AC.KINDS, version=9,
          ddl=(("CREATE TABLE IF NOT EXISTS p_access(account TEXT NOT NULL, realm TEXT NOT NULL, host TEXT NOT NULL, "
                "service TEXT NOT NULL, cred TEXT NOT NULL, place TEXT NOT NULL, answer TEXT NOT NULL, basis TEXT NOT NULL, "
                "count INTEGER NOT NULL, first_seq INTEGER NOT NULL, first_ts TEXT NOT NULL, last_seq INTEGER NOT NULL, "
                "last_ts TEXT NOT NULL, best INTEGER NOT NULL, opened_at INTEGER NOT NULL, runs_at INTEGER NOT NULL, "
                "admin_at INTEGER NOT NULL, said INTEGER NOT NULL, said_at INTEGER NOT NULL, finding TEXT NOT NULL, "
-               "doubted_at INTEGER NOT NULL, ended_at INTEGER NOT NULL, "
+               "doubted_at INTEGER NOT NULL, ended_at INTEGER NOT NULL, word_at INTEGER NOT NULL, "
                "PRIMARY KEY(cred, host, service, account, realm, place)) WITHOUT ROWID"),
               "CREATE INDEX IF NOT EXISTS p_access_host ON p_access(host)",
               "CREATE INDEX IF NOT EXISTS p_access_realm ON p_access(realm)",
