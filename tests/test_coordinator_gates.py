@@ -4,12 +4,15 @@ import itertools
 
 import pytest
 from fixtures.coordinator import (
+    SI,
     FakeRuntime,
     _clean_handler,
     calls_of,
     cost_lab,
     costly_handler,
     decide,
+    handback,
+    handler_script,
     lab,
     open_gates,
     run_to_end,
@@ -19,6 +22,7 @@ from fixtures.profiles import shipped, variant
 
 from magi.coordinator import gates as G
 from magi.coordinator import policy as P
+from magi.runtime.ending import Limiter
 from magi.state import EventStore, Refused
 from magi.state import gate_ask as GA
 from magi.state.modes import MODES
@@ -96,3 +100,25 @@ def test_a_run_that_does_not_wait_works_past_the_gates_of_one_row_or_one_step_an
     all."""
     assert (gate not in G.awaited_of([gate], False)) is worked_past
     assert G.awaited_of([gate], True) == [gate]
+
+
+_SPENT = handback("paths left to try", coverage_verdict="exhausted_budget", next_objective="Try the next path.",
+                  next_stop_condition="mapped")
+_CUT_SPENT = {**_SPENT, "limiter": Limiter.TOOL_BUDGET}
+_CUT_STALLED = {**handback("nothing yet", next_objective="Try the next path.", next_stop_condition="mapped"),
+                "limiter": Limiter.STALL}
+
+
+@pytest.mark.parametrize("stages", [
+    pytest.param([_SPENT] * 3, id="spent by its own word"),
+    pytest.param([_SPENT, _CUT_SPENT, _SPENT, _SPENT], id="one spent at the tool budget"),
+    pytest.param([_CUT_STALLED] * 3, id="cut as stalled")])
+def test_a_spent_budget_spares_a_stage_the_stall_count_only_where_a_limit_of_the_harness_cut_it(tmp_path, stages):
+    """The third counted stage opens the `stall` gate, so the stages that ran say which were counted."""
+    d = lab(tmp_path, mode="supervised")
+    rt = FakeRuntime(handler_script(*stages, _SPENT)[0])
+    assert run_to_end(d, rt, wait_for_operator=False) == "paused"
+    assert len(calls_of(rt, "handler")) == len(stages)
+    [g] = open_gates(d, None)
+    [kept] = EventStore(d).state["target_memory"]
+    assert (g["ask"], g["handler"], kept["stall_stages"]) == ("stall", SI, 3)

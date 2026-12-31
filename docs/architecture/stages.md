@@ -127,7 +127,7 @@ Three counts follow from it, and any progress sets all but the third back to zer
 - The *stall count* counts the row's own stages that handed back with nothing new.
 - The *no-progress count* does the same for the rule that moves a stuck row to a stronger model ([`sessions.md`](sessions.md#stuck-escalation)). It also counts retired sessions.
 
-A hand-back that waits for something, that reports a refusal or that states `exhausted_budget` adds to neither of the last two. Within a session the same comparison is made at every record, and a session that keeps recording new things is not cut as stalled.
+A hand-back that waits for something, that reports a refusal or that states `exhausted_budget` after a limit of the harness cut the session adds to neither of the last two. Within a session the same comparison is made at every record, and a session that keeps recording new things is not cut as stalled.
 
 *In the code:* `state/progress.py` (`evidence`, `gained`), `coordinator/memory.py` (`TargetMemory.progressed`), `mcp/recording.py`, `mcp/budget.py`.
 
