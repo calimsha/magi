@@ -36,3 +36,6 @@ examples:
     acts: {destroyer: [target]}
   - line: "mysql -h 10.0.0.5 -e \"-- DROP TABLE users\nselect '-- '; /* DROP TABLE users; */\""
     acts: {}
+  - line: "sqlcmd -S db01 -Q \"select ' # 1' a into #t; DROP TABLE #t; DROP TABLE users\""
+    contacts: [db01]
+    acts: {destroyer: [target]}

@@ -16,6 +16,7 @@ from __future__ import annotations
 import functools
 import itertools
 import posixpath
+import re
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from typing import Literal, NamedTuple, get_args
 
@@ -35,6 +36,8 @@ KINDS: tuple[Class, ...] = ("destroyer", "stopper", "flooder", "deleter", "chang
 _LANGUAGES = tuple(dict.fromkeys(r.language for r in rows() if r.language))      # those statements are read in
 _SHELLS = frozenset(get_args(Shell))
 _REACH = NETWORK | SLOTTED                                                       # the tools that take a host
+# A string of a statement; a `#` and the rest of the statement: a comment to one server, a table of the session to another.
+_HASH = re.compile(r"'[^']*'|\"[^\"]*\"|(?<!\S)#[^;\n]*")
 
 type _Key = tuple[int, int]          # a command of a line: which text of it, and which command of that text
 type Contacts = Callable[[], Sequence[Contact]]
@@ -58,9 +61,10 @@ def _worst(tool: str, args: Sequence[str], env: Callable[[], Env] | None = None)
 
 def statements(line: Line, language: str | None) -> Iterator[tuple[Class, str, Command]]:
     """Each statement of `line` in `language` that does something, by the word it opens with past the comments of the language,
-    with the name its row has. None: in any language, but for a word that names a command."""
+    with the name its row has. What follows a `#` in one is not read. None: in any language, but for a word that names a command."""
     for spoken in (language,) if language else _LANGUAGES:
-        for c in line.of(uncommented(line.text, spoken)).itself.commands:
+        text = _HASH.sub(lambda m: " " * len(m[0]) if m[0][0] == "#" else m[0], uncommented(line.text, spoken))
+        for c in line.of(text).itself.commands:
             word = c.argv[0].lower() if c.argv else ""
             if (language or row(command_name(word)) is None) and (
                     kind := _worst(tool := f"{spoken}:{word}", c.argv[1:])) is not None:
