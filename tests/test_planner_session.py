@@ -151,7 +151,7 @@ def test_on_five_hundred_rows_each_part_of_a_fresh_and_of_a_resumed_prompt_keeps
     at = st.apply_many(asks, actor="planner").positions
     st.apply_many([RC.receipt(n, "refused", "row-refuses", refusal=f"the ledger holds this order already, {n}") for n in at])
     st.apply({"kind": "map.upsert_host", "host": rows[0], "ports": ["443/tcp:https"]})
-    st.apply({"kind": "cred.set", "cred": "ref:deploy", "type": "token", "found_on": rows[0], "valid_on": [rows[0]]})
+    st.apply({"kind": "cred.set", "cred": "ref:deploy", "type": "token", "found_on": rows[0]})
     _turn(rt, d, st)
     fresh, resumed = rt.texts[0], rt.texts[-1]
     bounds = {"THE RUN NOW": 1_900, "WOKEN BY": 12_000, "THE ROWS THESE RECORDS TOUCHED": 8_000,
