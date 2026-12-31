@@ -411,9 +411,8 @@ def test_a_host_whose_map_holds_no_os_is_of_the_family_its_os_build_answer_names
     assert _states(s, ROW) == {"host/os-build": FC.CLOSED, **({f"host/{opens}": FC.OPEN} if opens else {})}
 
 
-def test_a_step_that_reads_another_checklists_answer_opens_on_it_and_is_withdrawn_with_it(tmp_path):
-    """The prerequisite is named by its full id: its answer opens the step, another answer withdraws it, and the pass
-    that withdraws the prerequisite withdraws the step that hangs on it."""
+def test_a_step_that_reads_another_checklists_answer_opens_on_it_and_another_answer_withdraws_it(tmp_path):
+    """The prerequisite is named by its full id."""
     s = _store(tmp_path, ROW)
     s.apply({"kind": "map.upsert_host", "host": ROW, "facts": ["os=Linux"]}, actor="coordinator")
     c = Coord(s, corpus(tmp_path, {
@@ -432,10 +431,86 @@ def test_a_step_that_reads_another_checklists_answer_opens_on_it_and_is_withdraw
         return _states(s, ROW)
     assert answered("aws") == {"cloud/identity": FC.CLOSED, "aws/identity": FC.OPEN}
     assert answered("azure") == {"cloud/identity": FC.CLOSED, "aws/identity": FC.WITHDRAWN, "azure/caller": FC.OPEN}
+    assert s.verify()
+
+
+def _step(s, name: str) -> str:
+    """The id of ROW's step `name`, as `_states` keys it."""
+    return next(f["id"] for f in FC.of(row(s, ROW)) if f"{f['decl']['declared']} {f['subject']['key']}".strip() == name)
+
+
+def _answers(s, name: str, value: str) -> None:
+    as_worker(s, {"kind": "facet.answer", "scope_item": ROW, "facet": _step(s, name), "value": value,
+                  "evidence": "evidence/said.txt"}, "worker:w1")
+
+
+def _withdrawn(s) -> list[tuple[str, set[str]]]:
+    """(why, step ids) of each withdrawal recorded."""
+    return [(e["why"], set(e["ids"])) for e in s.log.events(kinds=("facet.withdraw",))]
+
+
+def test_a_step_closed_or_ruled_out_before_its_condition_went_stays_and_the_unanswered_ones_are_withdrawn(tmp_path):
+    """A step that hangs on the answer of one that stays goes by the same rule. A kept one the operator reopens is
+    unanswered, so the next pass withdraws it."""
+    s = _store(tmp_path, ROW)
+    s.apply({"kind": "map.upsert_host", "host": ROW, "facts": ["os=Linux"]}, actor="coordinator")
+    linux = {"os": "linux"}
+    c = Coord(s, corpus(tmp_path, {
+        "host": [decl("cloud", when=linux, closes={"fact": "cloud-identity", "shape": "one-of", "values": ["none", "aws"]}),
+                 *(decl(x, when=linux) for x in ("moot", "asked", "waits")),
+                 *(decl(x, when=linux, closes="attempt") for x in ("got-in", "sleeps"))],
+        "aws": [decl(x, when={"facet": "host/cloud is aws"}) for x in ("caller", "services")]}, live=["host", "aws"]))
+    scan(c)
+    _answers(s, "host/cloud", "aws")
+    scan(c)
+    _answers(s, "aws/caller", "the build role")
+    s.apply({"kind": "facet.rule", "scope_item": ROW, "rule_out": [{"id": _step(s, "host/moot"), "reason": "out of the brief"}]},
+            actor="operator")
+    as_worker(s, {"kind": "facet.waive", "scope_item": ROW, "facet": _step(s, "host/waits"), "why": "absent",
+                  "reason": "no such service"}, "worker:w1")
+    attempt(s, ROW, _step(s, "host/got-in"), "achieved", not_a_finding="a foothold")
+    as_worker(s, deadend(ROW, facets=[_step(s, "host/sleeps")], unless=["an account of the host"], severity="high"), "worker:w1")
+    stay = {"host/cloud": FC.CLOSED, "aws/caller": FC.CLOSED, "host/got-in": FC.CLOSED, "host/moot": FC.RULED_OUT}
+    go = {"host/asked": FC.OPEN, "aws/services": FC.OPEN, "host/waits": FC.WAITING, "host/sleeps": FC.DORMANT}
+    assert _states(s, ROW) == stay | go
     s.apply({"kind": "map.upsert_host", "host": ROW, "facts": ["os=Windows Server 2022"]}, actor="coordinator")
     scan(c)
-    assert _states(s, ROW) == dict.fromkeys(("cloud/identity", "aws/identity", "azure/caller"), FC.WITHDRAWN)
-    assert s.verify()
+    assert _states(s, ROW) == stay | dict.fromkeys(go, FC.WITHDRAWN)
+    assert _withdrawn(s) == [("condition", {_step(s, x) for x in go})]
+    s.apply({"kind": "facet.rule", "scope_item": ROW, "reopen": [{"id": _step(s, "host/cloud"), "reason": "look again"}]},
+            actor="operator")
+    scan(c)
+    assert _states(s, ROW) == stay | dict.fromkeys((*go, "host/cloud"), FC.WITHDRAWN) and s.verify()
+
+
+WEB = {"port": 80, "state": "open", "service": "http", "product": "nginx", "version": "1.26.2"}
+
+
+@pytest.mark.parametrize(("per", "key", "why"), (
+    ("port", "80/tcp", "condition"), ("product", "nginx 1.26.2", "condition"), ("port", "80/tcp", "content"),
+), ids=("its port closed", "its product left", "its checklist left the content"))
+def test_a_step_answered_before_its_subject_or_its_checklist_went_stays_and_is_the_same_step_when_that_is_back(
+        tmp_path, per, key, why):
+    s = _store(tmp_path, ROW)
+    content = corpus(tmp_path, {"web": [decl(x, per=per) for x in ("inputs", "forms")]}, live=["web"])
+    c = Coord(s, content)
+
+    def pass_(port: dict, there: bool) -> dict[str, str]:
+        nonlocal c
+        if why == "content":
+            c = Coord(s, content, checklists=None if there else [])
+        s.apply({"kind": "map.upsert_host", "host": ROW, "ports": [port]}, actor="coordinator")
+        scan(c)
+        return _states(s, ROW)
+    inputs, forms = f"web/inputs {key}", f"web/forms {key}"
+    assert pass_(WEB, True) == {inputs: FC.OPEN, forms: FC.OPEN}
+    _answers(s, inputs, "q and page")
+    left = WEB if why == "content" else {**WEB, "state": "closed"}
+    for _ in range(2):                                          # a second pass withdraws nothing more
+        assert pass_(left, False) == {inputs: FC.CLOSED, forms: FC.WITHDRAWN}
+        assert _withdrawn(s) == [(why, {_step(s, forms)})]
+    assert pass_(WEB, True) == {inputs: FC.CLOSED, forms: FC.OPEN}
+    assert len(FC.of(row(s, ROW))) == 2 and s.verify()
 
 
 # ---------------------------------------------------------------- the row that holds a step, a host's or its leads'
@@ -742,23 +817,6 @@ def test_a_controller_no_record_ties_to_a_domain_is_of_the_closest_known_one_ove
     assert (_states(s, ROW), _states(s, OTHER)) == ({f"dom/collect {of}": FC.OPEN} if of else {}, {})
 
 
-def test_a_domain_step_a_member_holds_is_withdrawn_as_its_condition_and_keeps_its_record(tmp_path):
-    s = _domain(tmp_path)
-    s.apply({"kind": "facet.open", "scope_item": OTHER, "declared": "ad-methodology/delegation",
-             "subject": {"per": "domain", "key": DOM, "label": DOM}, "closes": {"fact": "delegation", "shape": "names"},
-             "title": "delegation", "phase": "post-exploitation", "do": "find it", "skill": "ad-methodology",
-             "digest": "d" * 8})
-    (held,) = [f for f in FC.of(row(s, OTHER)) if FC.declared(f)]
-    as_worker(s, {"kind": "facet.answer", "scope_item": OTHER, "facet": held["id"], "value": ["SRV01$"],
-                  "evidence": "evidence/delegation.txt"}, "worker:w2")
-    _cred(s, username="CORP\\bob", valid_on=[OTHER])
-    scan(Coord(s, CONTENT))
-    assert _per_domain(s, OTHER) == {f"ad-methodology/delegation {DOM}": FC.WITHDRAWN}
-    (gone,) = s.log.events(kinds=("facet.withdraw",))
-    assert (gone["ids"], gone["why"]) == ([held["id"]], "condition")
-    assert FC.held(s.state, OTHER, held)["answer"]["value"] == ["SRV01$"]
-
-
 # ---------------------------------------------------------------- the narrowed scan against the whole one
 
 def test_each_account_held_of_a_domain_opens_one_step_on_its_controller_and_one_more_when_gained(tmp_path):
@@ -1055,22 +1113,3 @@ def test_a_type_named_once_its_host_is_closed_opens_and_reopens_nothing(tmp_path
     s.apply({"kind": "map.upsert_host", "host": ROW, "facts": ["object:order=named"]}, actor="coordinator")
     scan(c)
     assert _states(s, ROW) == {} and row(s, ROW)["state"] == "covered"
-
-
-def test_a_ledger_that_holds_the_step_of_the_operations_keeps_its_answer_and_its_types_are_asked_once(tmp_path):
-    """The `operations` step is no longer in the content: it is withdrawn once, its answer kept."""
-    s = _store(tmp_path, ROW)
-    s.apply({"kind": "map.upsert_host", "host": ROW, "ports": ["80/tcp:http"], "facts": ["object:order=named"]}, actor="coordinator")
-    s.apply({"kind": "facet.open", "scope_item": ROW, "declared": "web-business-logic/operations",
-             "subject": {"per": "port", "key": "80/tcp", "label": "80/tcp"}, "closes": {"fact": "operations", "shape": "names"},
-             "title": "The operations done in steps", "phase": "foothold", "do": "list them", "skill": "web-business-logic",
-             "digest": "d" * 8})
-    (held,) = FC.of(row(s, ROW))
-    as_worker(s, {"kind": "facet.answer", "scope_item": ROW, "facet": held["id"], "value": ["order"],
-                  "evidence": "evidence/operations.txt"}, "worker:w1")
-    scan(Coord(s, CONTENT))
-    head = s.state["last_seq"]
-    scan(Coord(s, CONTENT))
-    assert s.state["last_seq"] == head
-    assert _states(s, ROW)["web-business-logic/operations 80/tcp"] == FC.WITHDRAWN and _of(s, OBJECT) == {"order": FC.OPEN}
-    assert FC.held(s.state, ROW, held)["answer"]["value"] == ["order"] and s.verify()

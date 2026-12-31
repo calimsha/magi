@@ -634,8 +634,8 @@ class FacetRank(_Ev):
 
 
 class FacetWithdraw(_Ev):
-    """Withdraws declared facets whose declaration left the content or whose condition no longer holds. A closed or
-    ruled-out one keeps its record and is counted no more."""
+    """Withdraws declared facets whose declaration left the content or whose condition no longer holds. One keeps its
+    record and is counted no more; the scan names none that is closed or ruled out."""
     kind: Literal["facet.withdraw"] = "facet.withdraw"
     scope_item: str = Field(min_length=1)
     ids: Annotated[list[FacetId], Field(min_length=1, max_length=FACETS_MAX)]

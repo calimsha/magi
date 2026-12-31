@@ -2,7 +2,8 @@
 
 A declaration opens one facet for each subject its `per` names (`PER`) that its `when` admits (`holds`), both read from
 the ledger. One whose words changed is opened again and keeps its state. One that left the content, or whose condition
-no longer holds, is withdrawn. A row's events are recorded in one transaction.
+no longer holds, is withdrawn while it is unanswered, and stays once it is closed or ruled out. A row's events are
+recorded in one transaction.
 
 A closed host row is read too, because its leads' rows and its neighbours learn more of the host later. A port, product,
 domain, credential or account of a domain it controls that none of its steps was about reopens it, once for each
@@ -453,15 +454,17 @@ def row_events(st: dict, mp: Mapping, si: str, decls: list[CL.InForce], comps: C
             if holds(st, mp, si, row, f, s, hosts, said):
                 want.setdefault((f.full_id, s.key), (f, s))
     while gone_first := [k for k, (f, s) in want.items() if (pre := f.prerequisite) and (pre[0], s.key) not in want]:
-        for k in gone_first:                       # its prerequisite is withdrawn in this pass: so is it
+        for k in gone_first:                       # its prerequisite is not wanted: neither is it
             del want[k]
     held = {((x.get("decl") or {}).get("declared", ""), (x.get("subject") or {}).get("key", "")): x
             for x in FC.of(row) if FC.declared(x)}
     in_force = {f.full_id for f in decls}
+    unwanted = {x["id"]: "condition" if key[0] in in_force else "content" for key, x in held.items()
+                if key not in want and x.get("state") != FC.WITHDRAWN}
     gone: dict[str, list[str]] = {}
-    for key, x in held.items():
-        if key not in want and x.get("state") != FC.WITHDRAWN:
-            gone.setdefault("condition" if key[0] in in_force else "content", []).append(x["id"])
+    for f, state in FC.states(st, si, mp) if unwanted else ():
+        if f["id"] in unwanted and state not in (FC.CLOSED, FC.RULED_OUT):
+            gone.setdefault(unwanted[f["id"]], []).append(f["id"])
     out: list[dict[str, Any]] = [{"kind": "facet.withdraw", "scope_item": si, "ids": ids, "why": why}
                                  for why, ids in gone.items()]
     room = M.FACETS_MAX - FC.live(row) + sum(len(ids) for ids in gone.values())
