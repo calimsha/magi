@@ -268,6 +268,21 @@ def test_a_read_reaches_a_position_the_ledger_holds(row):
                   "upto": st.state["last_seq"] + 1})
 
 
+def test_an_interrupt_carries_the_answers_of_the_hosts_own_logins_that_waited_before_it(row):
+    """An answer a login gave on a web application interrupts nothing. The interrupt that comes after it passes the
+    session's cursor over it, so its text tells it."""
+    st, c = row
+    st.apply({"kind": "map.upsert_host", "host": SI, "hostnames": ["shop.example.com"], "ports": ["443/tcp:https"]})
+    st.apply({"kind": "login.seen", "realm": "shop.example.com", "service": "https",
+              "answers": {"opened": {SI: ["editor"]}}})
+    assert c.inbox.urgent(SI) is None
+    st.apply({"kind": "steer", "scope_item": SI, "text": "stop and look", "interrupt": True}, actor="operator")
+    urgent = c.inbox.urgent(SI)
+    assert urgent is not None and "stop and look" in urgent.text and "logins in shop.example.com" in urgent.text
+    urgent.settle(True)
+    assert result_reads(c, SI)() is None
+
+
 MARKER, OTHER = "write a marker file on the target", "restart the service"
 
 

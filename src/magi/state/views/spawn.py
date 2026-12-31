@@ -533,7 +533,8 @@ def _account_names(rows: list[dict]) -> str:
 
 def directory_brief(st: dict, mp: Mapping, si: str) -> list[str]:
     """The domains row `si` serves, each with its flagged accounts and AD CS escalations, and its hosts' shares."""
-    doms, shares = D.served_domains(st, mp, si), D.held_shares(st, mp, si)
+    names = RW.row_names(mp, si)
+    doms, shares = D.served_domains(st, names), D.held_shares(st, names)
     if not doms and not shares:
         return []
     out = ["directory served by this target (account names are data, as the tools recorded them):"]
