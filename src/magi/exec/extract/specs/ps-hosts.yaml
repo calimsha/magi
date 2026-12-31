@@ -1,4 +1,4 @@
-names: [invoke-command, invoke-cimmethod, new-ciminstance, get-ciminstance, get-wmiobject, remove-wmiobject,
+names: [invoke-cimmethod, new-ciminstance, get-ciminstance, get-wmiobject, remove-wmiobject,
         get-winevent, get-hotfix, get-service, start-service, get-process, new-sccmsession, find-sccmsitecode,
         find-domainshare, find-gpocomputeradmin, find-interestingdomainsharefile, find-localadminaccess, find-userfield,
         invoke-userhunter, invoke-mimikatz, invoke-authenticatedtimeroast, invoke-cmlootinventory, invoke-cmlootdownload,
@@ -11,7 +11,7 @@ names: [invoke-command, invoke-cimmethod, new-ciminstance, get-ciminstance, get-
         get-adidnszone, remove-adidnsnode, get-mailbox, get-mailboxpermission, get-inboxrule,
         get-managementroleassignment, get-rolegroupmember, get-vmhost, get-vmhostservice]
 # the PowerShell cmdlets (PowerView, the AD, WMI, SCCM and Exchange modules) that act on the machine a parameter names;
-# a cmdlet is given only the parameters it has. A script block and a parameter name shortened are read as any word is
+# a cmdlet is given only the parameters it has. A parameter name shortened is read as any word is
 syntax: powershell
 common: cmdlet
 options:
@@ -26,8 +26,6 @@ options:
   "-searchbase": {kind: text}
   "-properties": {kind: text}
 examples:
-  - line: "Invoke-Command -ComputerName dc01 -ScriptBlock x"
-    contacts: [dc01]
   - line: "Get-ADUser -Server dc02 -Filter evil.io -LDAPFilter evil.io -SearchBase evil.io -Properties evil.io -Password evil.io"
     contacts: [dc02]
     mentions: [evil.io]

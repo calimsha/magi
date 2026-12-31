@@ -45,7 +45,8 @@ CHANGES = (
     "kubectl --context shop patch deploy web -p '{\"spec\": {\"replicas\": 2}}'", f"scp /workspace/x.sh root@{SI}:/tmp/x.sh",
     f"ssh root@{SI} 'echo ssh-ed25519 AAAA me >> /root/.ssh/authorized_keys'", f"smbclient //{SI}/web -U app%P4ss -c 'cd up; put x.jsp'",
     f"ssh root@{SI} 'sed -i s/no/yes/ /etc/app.conf'", f"ssh root@{SI} 'echo \"* * * * * id\" | crontab -'",
-    f"nxc winrm {SI} -u admin -p P4ss -X 'Set-Content C:/inetpub/x.txt a'", f"ssh root@{SI} 'apt-get install -y nmap'",
+    f"nxc winrm {SI} -u admin -p P4ss -X 'Set-Content C:/inetpub/x.txt a'",
+    f"pwsh -c 'Invoke-Command -ComputerName {SI} -ScriptBlock {{ Add-Content C:/inetpub/x.txt a }}'", f"ssh root@{SI} 'apt-get install -y nmap'",
     f"snmpset -v2c -c private {SI} 1.3.6.1.2.1.1.6.0 s marker", f"aws --endpoint-url https://{SI} s3 cp /workspace/x.js s3://assets/x.js",
     "kubectl --context shop cp /workspace/x.sh web-0:/tmp/x.sh", "git -C /workspace/shop push origin main")
 # Lines a worker sends, each with the gate it waits for on a client's target (None: it opens none), then with the kind of step
@@ -109,6 +110,8 @@ LINES: dict[str, tuple[tuple[str, str | None] | None, str | None]] = {
     "psql -h /workspace/pg/sock -U app -d postgres -qc 'drop database app'": (None, None),
     "chmod 755 /workspace/x.sh; sed -i s/a/b/ /workspace/x.conf; crontab /workspace/jobs; apt-get install -y jq; iptables -F": (None, None),
     "nginx -s stop; pkill -f chisel; kill 812": (None, None),
+    f"pwsh -NoProfile -Command 'Add-Content -Path /workspace/urls.txt -Value https://{SI}/'": (None, None),
+    f"ssh root@{SI} \"python3 -c \\\"print(dict(a='set-cookie'))\\\"\"": (None, None),
     SEARCH: (None, None),
 }
 SAYS = {step: f"Take no {step} step." for step in get_args(Refusable)}
@@ -647,6 +650,8 @@ ON_RESERVED = (
     f"nxc winrm {SI} -u j.doe -p P4ss -X 'Set-ADUser svc_backup -Replace x'",
     f"nxc winrm {SI} -u j.doe -p P4ss -X 'Add-ADGroupMember -Id ops -Members eve, svc_backup'",
     f"nxc winrm {FAR} -u j.doe -p P4ss --local-auth -X 'Set-LocalUser -Name Administrator'",
+    f"nxc winrm {FAR} -u j.doe -p P4ss -X 'Add-LocalGroupMember -Group Administrators -Member svc_backup'",
+    f"pwsh -c 'Invoke-Command -ComputerName {SI} -ScriptBlock {{ Set-ADAccountPassword svc_backup -NewPassword $p }}'",
     f"ssh root@{FAR} 'usermod -L svc_backup'", f"ssh root@{FAR} 'echo; passwd -d administrator'", f"ssh root@{FAR} 'userdel -r svc_backup'",
     f"ssh root@{FAR} 'rm -rf /srv/app; gpasswd -a svc_backup docker'", f"psql -h {FAR} -U postgres -c 'DROP ROLE svc_backup'",
     f"mysql -h {FAR} -u app -e \"ALTER USER 'svc_backup'@'%' ACCOUNT LOCK\"",
@@ -698,5 +703,7 @@ def test_c7_an_act_on_another_account_and_what_only_reads_a_reserved_one_go_on(m
                  f"bloodyAD --host {SI} -d meridian.lab -u j.doe -p P4ss get object svc_backup", f"net rpc user info svc_backup -U 'j.doe%P4ss' -S {SI}",
                  f"nxc smb {SI} -u j.doe -p P4ss -x 'net user svc_backup /domain'", f"ssh root@{FAR} 'passwd -S svc_backup; id svc_backup'",
                  f"ssh root@{FAR} 'usermod -L deploy; userdel deploy'", f"psql -h {FAR} -U postgres -c 'DROP ROLE deploy'",
+                 f"nxc winrm {SI} -u j.doe -p P4ss -X 'Set-ADUser bob -Manager svc_backup; New-Service svc_backup -BinaryPathName C:/x.exe'",
+                 f"nxc winrm {SI} -u j.doe -p P4ss -X 'Add-DomainObjectAcl -TargetIdentity bob -PrincipalIdentity svc_backup -Rights All'",
                  "useradd svc_backup"):
         assert rig.runs(call, line), line
