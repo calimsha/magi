@@ -74,6 +74,7 @@ def test_goals_come_first_and_each_is_joined_to_the_step_its_result_shows(tmp_pa
     by_finding, by_flag, by_word, _open = (_goal(s, t) for t in ("run commands", "read the flag", "see the plan", "never reached"))
     by_draft = _goal(s, "read the customers")
     shell = ways.finding(s, "upload", verdict=None, on=HOST)
+    ways.link(s, "a default login", ways.at(HOST, "administers", "8080/tcp", "admin"), "outside")       # no shell, so no flag was read by it
     ways.link(s, "an upload that runs", ways.at(HOST, "runs", account="svc"), "outside", finding=shell)
     lead, flag = (s.apply(LEAD | {"scope_item": HOST, "claim": c}, actor="operator").split()[1] for c in ("the upload runs code", "the flag is readable"))
     attempt(s, HOST, lead, "achieved", finding=shell)

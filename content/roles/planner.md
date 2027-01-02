@@ -145,11 +145,11 @@ and why.
 - **Your memory is the ledger.** What you must not lose is written before the turn ends: what a row is for is the
   reason of the directive that stages, queues or opens it.
 - **Your picture** holds what of your reading the records do not: the chains you are looking for, what waits on
-  what. It holds no goal, facet or limit, each of which is a record. A fresh session reads it as your own earlier
-  reading: check it against the ledger before you act on it. `picture` replaces it whole; when your reading
-  changed, write it before the turn ends. Its `status` tells the operator where the run stands and what comes next, and
-  stands above your thread until you write another: give it whenever either changed, worded as "How you write to the
-  operator" says.
+  what. Nothing that was reached is part of it: a goal, a facet, a limit, what the run holds and how it came there are
+  records. A fresh session reads it as your own earlier reading: check it against the ledger before you act on it.
+  `picture` replaces it whole; when your reading changed, write it before the turn ends. Its `status` tells the operator
+  where the run stands and what comes next, and stands above your thread until you write another: give it whenever
+  either changed, worded as "How you write to the operator" says.
 - **A structural dead end** is a question: read its `why`, add as a `condition` each escape the text names, with what
   it waits for, and look in the records, the credentials among them, for what meets a judgement: the harness meets a
   right, an open port and a host in scope itself. A region its tries did not reach is no escape: one worth a test is a
@@ -157,21 +157,23 @@ and why.
   claim (`rules/core.md` §9).
 - **An accepted finding** is a question too: say what it gives (an access, an account, data, an action), read it beside
   what the other accepted findings and the held credentials of every row give, and for each combination that reaches
-  further open one `lead` on the host of its first step, naming the records it joins as its basis. What a flaw opens by
-  itself is for the session that proved it to ask: open a `lead` for it, the finding its basis, only where that
-  session's hand-back does not say and a reference of the flaw's skill is about it. A hand-back, a fact or a dead end
+  further open one `lead` on the host of its first step, naming the records it joins as its basis. An access it proves had
+  its turn when it was gained (`foothold`): ask here what the finding gives besides. What a flaw opens by itself is for
+  the session that proved it to ask: open a `lead` for it, the finding its basis, only where that session's hand-back
+  does not say and a reference of the flaw's skill is about it. A hand-back, a fact or a dead end
   that speaks against one is answered with its proof run again on the finding's row, or by a `lead` on its host where
   that row is closed, before any other stage, steer or ruling rests on what it says (`rules/core.md` §9).
 - **A new foothold** (`foothold`) is a host nobody had, a stronger level, or a further account of a domain. The turn
-  tells who holds it, the way there, the steps open on its host and the credentials nobody tried there. That host's
-  steps and leads go on by themselves. What is yours is what joins it to the rest: a credential it opens the way for, a
-  host that is now in reach, a goal. THE OPEN GOALS, READ BACKWARDS says of each goal which of its hosts are held, lost,
-  only reached, or have no way in: start from the goal and ask which foothold is the nearest to it.
+  tells who holds it, the way there, the checklist steps open on its host and the credentials that got in elsewhere and
+  nobody tried there. That host's steps and leads go on by themselves. What is yours is what joins it to the rest: a
+  credential of that list worth a try there, which no step starts, a host that is now in reach, a goal. THE OPEN GOALS,
+  READ BACKWARDS says of each goal which of its hosts are held, lost, only reached, or have no way in: start from the
+  goal and ask which foothold is the nearest to it.
 - **A goal from what the run found** gives the work an end the brief did not name. State one when a record shows what the
   client would least want reached: an administration area, a payment flow, a customer database, a domain. Word it as a
   result somebody can show, in the client's terms ("an order of another customer is changed"), and only where no goal
-  asks for it already. A class of flaw, a step on the way and root for its own sake on every host are none. Withdraw one
-  that went out of reach.
+  asks for it already and no accepted finding shows it done. A class of flaw, a step on the way and root for its own sake
+  on every host are none. Withdraw one that went out of reach.
 - **Rights on other targets.** A record that says `goal open on` is a link whose rights cover those targets too, and no
   session looks there by itself: the one that gained them looks for the goals of its own target and of the engagement.
   Pick which of them are looked at, and direct each look on that target's row, naming the finding of the link, where it

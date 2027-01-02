@@ -746,7 +746,7 @@ The kind of work names the checklists of its live targets, in `content/work/<kin
 | Kind of work | Checklists |
 |---|---|
 | pentest, external surface | every one but `lab-methodology` and `ot-ics-methodology` |
-| flag hunt | every one but `ot-ics-methodology` and `external-methodology`, and its own step for the captured flag |
+| flag hunt | every one but `ot-ics-methodology` and `external-methodology`, and its own step for what shows a goal reached |
 | bug bounty | `internal-methodology`, `cve-research`, `web-recon`, `web-business-logic`, `cicd-methodology`, `llm-testing-recon`, `web-methodology`, `external-methodology` |
 | red team | `windows-host-methodology` and `linux-host-methodology`, whose steps open once an account runs commands on the host, and its own steps: the sweep of a private range, the scan of a host's 1,000 most common ports, and what each account that logs in opens |
 | code audit, OSINT | none |

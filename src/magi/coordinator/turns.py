@@ -464,7 +464,7 @@ def _woke(cause: Wake | Said, read: _Read) -> list[FR.Part]:
         return asked
     span = f"THE LEDGER SINCE YOU LAST READ (#{read.at.read_to} to #{read.through})"
     held = [(head, text) for head, text in (
-        ("FOOTHOLDS THESE RECORDS GAVE (the way there, the open steps of the host, the credentials never tried there)", read.footholds),
+        ("FOOTHOLDS THESE RECORDS GAVE (the way there, the checklist steps open on the host, the credentials that got in elsewhere and nobody tried there)", read.footholds),
         ("THE OPEN GOALS, READ BACKWARDS (where the run stands on the hosts of each)", read.goals)) if text]
     rows = ([(f"THE ROWS THESE RECORDS TOUCHED (what each gained since #{read.at.read_to})", read.reading)]
             if read.reading else [])

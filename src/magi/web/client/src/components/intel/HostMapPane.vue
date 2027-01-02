@@ -53,7 +53,7 @@ const open = computed(() => [...(data.value?.left.open ?? []).reduce((m, t) => m
         </ul>
       </div>
       <div>
-        <h3>Still open here{{ host.open ? `: ${host.open}` : '' }}</h3>
+        <h3>Steps and leads still open here{{ host.open ? `: ${host.open}` : '' }}</h3>
         <p v-if="error" class="text-bad">{{ error }}</p>
         <p v-else-if="!data" class="text-xs text-muted-foreground">Loading…</p>
         <template v-else>

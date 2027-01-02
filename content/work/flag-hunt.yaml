@@ -56,10 +56,10 @@ checklists:                  # the skills whose checklists are in force on a liv
   - external-methodology    # the sweep of a range: its steps open on a seed's row alone
 facets:                      # the work's own steps: the checklist named after it, in force on every row
 - id: flag-evidence
-  title: The captured flag in evidence
+  title: What shows the goal reached, in evidence
   phase: close-out
   per: goal
   closes: {fact: flag-evidence, shape: path}
-  do: Save the flag as you read it to a file under `evidence/` and answer its path; control-plane text never carries the flag's value.
+  do: Save what shows the goal reached, a flag as you read it or the output that proves another result, to a file under `evidence/` and answer its path; control-plane text never carries a flag's value.
 tools:                       # manifest ids (content/tools.yaml) Pod up installs before it creates the pod: those the checklists need
 - gpohound
