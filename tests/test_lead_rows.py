@@ -299,7 +299,7 @@ def test_a_leads_row_closes_on_a_finding_of_another_flaw_that_is_joined_to_the_l
             return handback("a flaw", coverage_verdict=None if si == tried else "clean", emit=[found[si]],
                             **({"next_objective": "say what proves the lead", "next_stop_condition": "said"} if si == tried else {}))
         return handback("joined", coverage_verdict="clean", emit=[attempt_event(si, _lead_of(si), "achieved", finding=mine)])
-    rt = _passes(d, handler_script(works)[0], 4)
+    rt = _passes(d, handler_script(works)[0], 6)          # two of the three rows at a time
     with private(d) as s:
         assert {si: row(s, si)["state"] for si in rows} == dict.fromkeys(rows, "covered")
         assert [f["id"] for f in s.state["findings"]] == [f"F-00{n}" for n in range(1, 7)] and s.verify()

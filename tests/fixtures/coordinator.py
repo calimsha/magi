@@ -40,7 +40,7 @@ from magi.coordinator import seeding as SD
 from magi.coordinator import stages as ST
 from magi.coordinator.commands import Commands, append_command, submit
 from magi.coordinator.loop import Coordinator
-from magi.coordinator.reconcile import HANDLER, Work
+from magi.coordinator.reconcile import HANDLER, REAP, Work
 from magi.coordinator.turns import Said, Turned, Wake
 from magi.engagement.intake import BriefIntake
 from magi.engagement.models import Engagement
@@ -948,6 +948,9 @@ async def ticked(c: Coordinator) -> str:
             await asyncio.wait(looks)
     await asyncio.gather(*c.workers.values(), *c.reviewing.values(), return_exceptions=True)
     await turn_settled(c)
+    if (look := c.effects.works.get(REAP)) is not None:        # the end of a loop would cut it
+        await asyncio.wait({look.task})
+        await asyncio.sleep(0)
     return status
 
 
