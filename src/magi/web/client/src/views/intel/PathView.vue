@@ -48,7 +48,7 @@ const beside = computed(() => {
     <ul class="mb-2.5 flex flex-wrap gap-x-[18px] gap-y-1 text-xs text-muted-foreground [&>li]:flex [&>li]:items-center [&>li]:gap-1.5">
       <li v-for="k in kinds" :key="k"><svg width="18" height="18" viewBox="-15 -15 30 30" aria-hidden="true"><StepMark :kind="k" /></svg>{{ word('step-says', k) }}</li>
       <li v-if="model.goals.length"><svg width="18" height="18" viewBox="-15 -15 30 30" aria-hidden="true"><g class="end"><StepMark kind="goal" /></g></svg>{{ word('step-says', 'goal') }}</li>
-      <li v-if="grave"><svg width="18" height="18" viewBox="-15 -15 30 30" aria-hidden="true"><g class="end"><StepMark :kind="grave.kind" /></g></svg>filled: a way ends here, at a high or critical effect</li>
+      <li v-if="grave"><svg width="18" height="18" viewBox="-15 -15 30 30" aria-hidden="true"><g class="end"><StepMark :kind="grave.kind" /></g></svg>filled: a high or critical effect was shown here</li>
       <li v-if="dashed">
         <svg width="26" height="10" aria-hidden="true"><path d="M1 5H18" stroke="var(--muted-foreground)" stroke-width="1.5" stroke-dasharray="5 3" /><path d="M17 1L25 5L17 9z" fill="var(--muted-foreground)" /></svg>dashed: MAGI worked out what led there
       </li>
