@@ -74,13 +74,13 @@ def test_a_host_behind_a_support_is_via_it_while_it_is_up_and_the_one_it_stands_
           "stands_on": ["10.13.37.9"], "by": "10.0.0.9", "state": "up"}
     st = {"coverage": [{"scope_item": x} for x in ("10.0.0.9", "10.13.37.1", "10.13.37.1#infra")], "supports": [su]}
     via = R.Reach(R.VIA, "su-1")
-    assert R.tunnel(st, "10.13.37.1") == R.tunnel(st, "10.13.37.1#infra") == R.current(st, None, "10.13.37.1") == via
+    assert R.tunnel(st, {}, "10.13.37.1") == R.tunnel(st, {}, "10.13.37.1#infra") == R.current(st, {}, None, "10.13.37.1") == via
     assert R.observe(_probe(f"route {TUN_ROUTE}\nconnect 124\n"), via) == via
-    assert R.tunnel(st, "10.13.37.9") is None and R.tunnel(st, "10.0.0.9") is None
+    assert R.tunnel(st, {}, "10.13.37.9") is None and R.tunnel(st, {}, "10.0.0.9") is None
     st["supports"] = [su | {"nets": {"10.13.37.0/24": "down"}}]
-    assert R.tunnel(st, "10.13.37.1") is None
+    assert R.tunnel(st, {}, "10.13.37.1") is None
     st["supports"] = [su | {"state": "ended"}]
-    assert R.tunnel(st, "10.13.37.1") is None
+    assert R.tunnel(st, {}, "10.13.37.1") is None
 
 
 def test_the_recorded_reach_is_the_newest_fact_that_names_a_state():

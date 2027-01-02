@@ -225,7 +225,7 @@ def card(store: EventStore, x: dict[str, Any], state: dict[str, Any], co: dict[s
 def at_work(state: dict[str, Any], co: dict[str, Any]) -> list[dict[str, Any]]:
     """The live workers, each with the coverage row it works; `row` is None for one that works none, such as the
     reviewer of a deliverable."""
-    rows = {x["si"]: x for x in V.targets(state, {}, {}, [], co)}        # neither spawn counts nor session labels are shown
+    rows = {x["si"]: x for x in V.targets(state, {}, {}, [], co, kept_back={})}    # no spawn count, session label or wait is shown
 
     def line(w: dict[str, Any]) -> dict[str, Any]:
         x = rows.get(w["target"])

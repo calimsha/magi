@@ -22,7 +22,7 @@ def test_a_card_lists_a_vhost_only_under_the_row_that_owns_it(tmp_path):
     seed(s, "10.0.0.5")
     s.apply({"kind": "scope.add", "section": "in", "entry_kind": "host", "value": "Shared.Corp.", "vhost_of": "10.0.0.5",
              "source": "new-host"})
-    assert {x["si"]: x["vhosts"] for x in targets(s.state, {}, {}, [], {"alive": False, "workers": []})} == {
+    assert {x["si"]: x["vhosts"] for x in targets(s.state, {}, {}, [], {"alive": False, "workers": []}, kept_back={})} == {
         "10.0.0.5": ["shared.corp"]}
     scope = [{"section": "in", "value": "a.corp", "vhost_of": "r1"}, {"section": "in", "value": "A.corp.", "vhost_of": "r2"},
              {"section": "out", "value": "b.corp", "vhost_of": "r2"}, {"section": "in", "value": "c.corp", "vhost_of": "r1"}]

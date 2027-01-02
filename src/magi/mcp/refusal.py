@@ -20,7 +20,7 @@ class RateWaits(ToolRefused):
 
 
 class PathWaits(ToolRefused):
-    """A pipeline's start refused only while the pod's path to its row is down (`supports.down`)."""
+    """A pipeline's start refused only while the path it goes by is down (`supports.run_waits`)."""
 
 
 class FormatRefused(ToolRefused):

@@ -130,13 +130,14 @@ def host_view(h: PK.Host) -> dict[str, Any]:
 
 
 def targets(st: dict, fresh: Mapping[str, int], resumes: Mapping[str, int], sessions: list[dict], co: dict[str, Any],
-            *, leases: LS.Index | None = None, picked: Sequence[PK.Host] = ()) -> list[dict]:
+            *, kept_back: Mapping[str, str], leases: LS.Index | None = None, picked: Sequence[PK.Host] = ()) -> list[dict]:
     """One row per coverage row. A row with child rows lists them in `tracks` and shows their rollup as its own state,
-    verdict and `held`. `fresh` and `resumes` count by row its fresh sessions and its resumes."""
+    verdict and `held`. `fresh` and `resumes` count by row its fresh sessions and its resumes, `kept_back` is
+    `supports.kept_back`."""
     handlers = {h["scope_item"]: h for h in st["handlers"]}
     ix = LS.index(st) if leases is None else leases
     gates = {si: g for g in GT.pending(st) for si in GT.rows_of(g)}
-    waiting = LS.standing_waits(st, ix=ix)
+    waiting = LS.standing_waits(st, kept_back, ix=ix)
     marked = {m["scope_item"]: m["stuck"] for m in st.get("target_memory") or () if m.get("stuck")}
     tries = used_by_row(st)
     latest_session: dict[str, dict] = {}

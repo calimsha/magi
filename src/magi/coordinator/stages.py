@@ -624,6 +624,8 @@ def account_leases(c: Coordinator, si: str) -> list[dict[str, Any]] | None:
     st = c.store.state
     if (wait := LS.waits(st).get(si)) is None:
         return []
+    if wait.kind == "support":
+        return None if c.store.read(lambda st, mp: SU.down(st, mp, si)) is not None else []
     if wait.kind != "account":
         return None if LS.unmet(st, si, wait) else [
             {"kind": "listener.alloc", "port": p, "handler": si} for p in wait.ports if p not in L.held(st, si)]
@@ -641,8 +643,8 @@ def account_leases(c: Coordinator, si: str) -> list[dict[str, Any]] | None:
 
 def unmet_waits(c: Coordinator) -> list[str]:
     """One line per row whose wait keeps it from starting."""
-    st = c.store.state
-    return [LS.wait_line(st, si, wait) for si, wait in LS.standing_waits(st).items()]
+    with c.store.borrowed() as (st, mp):
+        return [LS.wait_line(st, si, wait) for si, wait in LS.standing_waits(st, SU.kept_back(st, mp)).items()]
 
 
 def journal_waits(c: Coordinator) -> None:
@@ -699,7 +701,8 @@ def look_due(c: Coordinator) -> bool:
     support is used, its job outlived a kill, or a row waits for a port."""
     st, (at, when) = c.store.state, c.looked
     return pod_at(c) != at or time.monotonic() - when >= PORT_LOOK_S and (
-        any(w.ports for w in LS.waits(st).values()) or any(SU.users(st, s) for s in SU.standing(st))
+        any(w.ports for w in LS.waits(st).values())
+        or c.store.read(lambda st, mp: any(SU.users(st, mp, s) for s in SU.standing(st)))
         or any(s["job"] in c.effects.tried for s in st.get(SU.SECTION) or ()))
 
 
@@ -718,28 +721,32 @@ def looked(c: Coordinator, seen: SU.Look, idle: Mapping[int, tuple[str, str]], a
     (`state/supports.py`), with a steer to each session at work that a lost path concerns, the networks that no repair
     brought back, the end of each support whose job is gone while nothing uses it, and the release of each port idle as
     the look began (`idle`, `idle_ports`) that nothing of the pod listens on."""
-    was = c.store.state
-    if sets := SU.seen(was, seen, lambda w: _row_of(c, w), since):
-        c.apply_many([*(SU.changed(was, s) for s in sets), *RE.lost_steers(started(c, was), was, SU.after(was, sets))])
+    with c.store.borrowed() as (was, mp):
+        sets = SU.seen(was, mp, seen, lambda w: _row_of(c, w), since)
+        steers = RE.lost_steers(started(c, was), mp, was, SU.after(was, sets)) if sets else []
+    if sets:
+        c.apply_many([*(SU.changed(was, s) for s in sets), *steers])
     RE.let_go(c, at)
-    st, now = c.store.state, idle_ports(c)            # a session that began since the look may listen on one
-    events = [{"kind": "support.end", "id": s["id"]} for s in SU.standing(st)
-              if s["job"] not in seen.jobs and not SU.users(st, s)]
+    now = idle_ports(c)                               # a session that began since the look may listen on one
+    with c.store.borrowed() as (st, mp):
+        events = [{"kind": "support.end", "id": s["id"]} for s in SU.standing(st)
+                  if s["job"] not in seen.jobs and not SU.users(st, mp, s)]
     events += [{"kind": "listener.release", "port": p} for p, held in idle.items()
                if p not in seen.listening and now.get(p) == held]
     if events:
         c.apply_many(events)
 
 
-def parted(c: Coordinator, st: dict, seen: SU.Look | None, *, shut: bool) -> tuple[list[str], list[str]]:
+def parted(c: Coordinator, seen: SU.Look | None, *, shut: bool) -> tuple[list[str], list[str]]:
     """(the jobs the harness keeps for the rows that work through them, none with `shut`; those no support keeps and whose
-    kill is due), of the supports of state `st` as `seen` shows them, None: as last recorded. Of `seen` only live jobs
-    end, and never the operator's. The reap's thread asks it."""
-    if seen is not None:
-        st = SU.after(st, SU.seen(st, seen, lambda w: _row_of(c, w)))
-    return [] if shut else SU.shared(st), [
-        j for j in SU.unkept(st, shut=shut) if c.effects.due(j, DV.CUT_TRIES, DV.RECUT_S)
-        and (seen is None or j in seen.jobs and seen.jobs[j].owner != "operator")]
+    kill is due), of the supports as `seen` shows them, None: as last recorded. Of `seen` only live jobs end, and never
+    the operator's. The reap's thread asks it."""
+    with c.store.borrowed() as (st, mp):
+        if seen is not None:
+            st = SU.after(st, SU.seen(st, mp, seen, lambda w: _row_of(c, w)))
+        return [] if shut else SU.shared(st, mp), [
+            j for j in SU.unkept(st, mp, shut=shut) if c.effects.due(j, DV.CUT_TRIES, DV.RECUT_S)
+            and (seen is None or j in seen.jobs and seen.jobs[j].owner != "operator")]
 
 
 def _row_of(c: Coordinator, worker: str) -> str | None:
@@ -752,8 +759,8 @@ def _tell_kept(c: Coordinator, kept: Mapping[str, Sequence[str]]) -> None:
     the accounts it blocks. `kept`: row -> its running jobs."""
     if not kept:
         return
-    st = c.store.state
-    waiting = LS.standing_waits(st)
+    with c.store.borrowed() as (st, mp):
+        waiting = LS.standing_waits(st, SU.kept_back(st, mp))
     for si, items in kept.items():
         accounts = LS.drained_by(st, si)
         if (told := (si, *sorted(x["cred"] for x in accounts))) in c.drain_told:
@@ -1547,14 +1554,15 @@ RANKING = PS.Declared(frozenset({*db.SECTIONS, db.GATES, *db.SCALARS, AC.ACCESS,
 
 class Ranking:
     """The ranking of the state the coordinator read last, `kept` per `queue` flag while nothing in `RANKING` moves. It keeps
-    the rights it reads apart, until one of `access.MOVED_BY` did. `places` is the `order.facets` of the run's kind of
-    work."""
+    the rights it reads apart, until one of `access.MOVED_BY` did, and the rows a support keeps back (`follow`). `places`
+    is the `order.facets` of the run's kind of work."""
 
     def __init__(self, places: Sequence[FC.FacetPlace]) -> None:
         self.places = places
         self.read: PS.Read | None = None
         self.held: dict[str, dict[str, None]] = {}
         self.held_at: CH.Cursor | None = None
+        self.kept_back: dict[str, str] = {}
         self.kept: dict[bool, tuple[list[dict], list[tuple[str, str]]]] = {}
 
     def moved(self, read: PS.Read, _moved: CH.Changes) -> None:
@@ -1563,13 +1571,20 @@ class Ranking:
             self.held = AC.by_name(read.st, read.mp, AC.held(read.st, read.mp))
         self.held_at = read.at
 
+    def follow(self, read: PS.Read) -> None:
+        """Rank `read` from now on. What a support keeps back is asked each time: an observation alone may place a name."""
+        self.read = read
+        if (now := SU.kept_back(read.st, read.mp)) != self.kept_back:
+            self.kept_back = now
+            self.kept.clear()
+
     def of(self, st: dict, *, queue: bool = True) -> tuple[list[dict], list[tuple[str, str]]]:
         """The ranking of `st`, kept only when `st` is the state read last. The result is shared, so the caller must not
         change it."""
         if self.read is None or st is not self.read.st:
-            return rank(st, self.held, queue=queue, places=self.places)
+            return rank(st, self.held, self.kept_back, queue=queue, places=self.places)
         if (kept := self.kept.get(queue)) is None:
-            kept = self.kept[queue] = rank(st, self.held, queue=queue, leases=self.read.ix, places=self.places)
+            kept = self.kept[queue] = rank(st, self.held, self.kept_back, queue=queue, leases=self.read.ix, places=self.places)
         return kept
 
 
@@ -1578,7 +1593,7 @@ def leased_state(c: Coordinator) -> tuple[dict, LS.Index]:
     coordinator's `Ranking` follows this read."""
     with c.steps.reading() as read:
         c.steps.run(RANKING, c.ranking.moved)
-        c.ranking.read = read
+        c.ranking.follow(read)
     return read.st, read.ix
 
 
@@ -1619,7 +1634,7 @@ def _choices(c: Coordinator, st: dict, ix: LS.Index) -> Iterator[tuple[str, Call
         # the planner's queue lapses after so many spawns: the rows not tried yet are ranked again without it
         if room and st["control"]["spawns_used"] - first["control"]["spawns_used"] >= room:
             room = 0
-            cands, i = [y for y in rank(first, c.ranking.held, queue=False, leases=first_ix, places=c.ranking.places)[0]
+            cands, i = [y for y in rank(first, c.ranking.held, c.ranking.kept_back, queue=False, leases=first_ix, places=c.ranking.places)[0]
                         if y["scope_item"] not in tried], 0
     with c.store.borrowed() as (st, mp):
         now, order = read_of(c, st, mp), c.work.order
@@ -1636,7 +1651,7 @@ def _passed_over(c: Coordinator, st: dict, ix: LS.Index, gated: Container[str], 
     si = x["scope_item"]
     return bool(not AD.bound(c, si) or LC.row_held(st, x["row"]) or si in c.running or si in waiting or DV.holds(c, si)
                 or TR.host_of(si) in held_back or waits_for_toolchain(st, si) or TK.no_handler(c, si, st)
-                or (si in gated and not goes_past(c, si, st)) or LS.start_wait(st, si, ix=ix))
+                or (si in gated and not goes_past(c, si, st)) or LS.start_wait(st, si, c.ranking.kept_back, ix=ix))
 
 
 def row_cleanup(st: Mapping[str, Any], si: str) -> tuple[dict, ...]:

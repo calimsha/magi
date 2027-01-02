@@ -381,7 +381,8 @@ def _cancel(ctx: Ctx, a: TargetArgs) -> str:
     among them, is cancelled by the run that runs it. A support (`state/supports.py`) ends for good."""
     st = ctx.state
     if (held := next((s for s in SU.standing(st) if s["id"] == a.target), None)) is not None:
-        said = {"kind": "journal", "category": "operator", "text": f"the operator ended {SU.line(st, held)}"}
+        line = ctx.store.read(lambda st, mp: SU.line(st, mp, held))
+        said = {"kind": "journal", "category": "operator", "text": f"the operator ended {line}"}
         return _requested(ctx, [{"kind": "support.end", "id": a.target}, said], f"/cancel {a.target}")
     rows = [r for si in LV.fan_out(st, a.target) if (r := coverage_row(st, si)) is not None]
     if is_container(st, a.target) or not all(map(LC.done, rows)):

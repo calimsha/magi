@@ -57,7 +57,7 @@ def test_a_repositorys_surfaces_run_up_to_the_total_whatever_the_ceiling_of_a_ho
     knobs(s, max_handlers_per_host=1, max_concurrent_handlers=1 + len(fitting))
     spawn(s, "10.0.0.6")
     for surface in fitting:
-        cands, skipped = rank(s.state, {})
+        cands, skipped = rank(s.state, {}, {})
         assert surface in [c["scope_item"] for c in cands] and dict(skipped)["http://10.0.0.6:8080"]
         refused_spawn(s, "http://10.0.0.6:8080", match="host at max_handlers_per_host=1")
         spawn(s, surface)
@@ -71,11 +71,11 @@ def test_rank_skips_a_row_cut_into_surfaces_and_goes_breadth_first_across_reposi
     a = cut(s, "auth-session", "file-acl", "xml-parser", "path-handling")
     cut(s, "auth-session", "file-acl", "xml-parser", repo=OTHER_REPO)
     knobs(s, max_concurrent_handlers=6)
-    order = [c["scope_item"] for c in rank(s.state, {})[0]]
-    assert REPO not in order and dict(rank(s.state, {})[1])[REPO] == "tracks"
+    order = [c["scope_item"] for c in rank(s.state, {}, {})[0]]
+    assert REPO not in order and dict(rank(s.state, {}, {})[1])[REPO] == "tracks"
     assert [TR.host_of(si) for si in order[:4]] == [REPO, OTHER_REPO, REPO, OTHER_REPO]
     spawn(s, a[0])                                                     # REPO has one live handler: the other first
-    assert TR.host_of(rank(s.state, {})[0][0]["scope_item"]) == OTHER_REPO
+    assert TR.host_of(rank(s.state, {}, {})[0][0]["scope_item"]) == OTHER_REPO
 
 
 def test_the_spawn_brief_names_the_surface_and_leaves_other_work_to_its_surface(tmp_path):
@@ -178,7 +178,7 @@ def test_equal_audit_surfaces_run_in_the_planners_order_and_precondition_surface
     _audit(s)
     pre, priv, xml, auth = _surfaces(s, REPO, "precondition-a-mailbox-session", "privilege-escalation", "xml-parser",
                                      "auth-session")
-    assert [c["scope_item"] for c in rank(s.state, {})[0]] == [priv, xml, auth, pre]
+    assert [c["scope_item"] for c in rank(s.state, {}, {})[0]] == [priv, xml, auth, pre]
 
 
 def test_a_resume_on_one_repository_ranks_before_an_untouched_surface_of_another(tmp_path):
@@ -190,7 +190,7 @@ def test_a_resume_on_one_repository_ranks_before_an_untouched_surface_of_another
     (other,) = cut(s, "xml-parser", repo=OTHER_REPO)
     spawn(s, parser)
     ret(s, parser)
-    assert [c["scope_item"] for c in rank(s.state, {})[0]] == [session, parser, other]
+    assert [c["scope_item"] for c in rank(s.state, {}, {})[0]] == [session, parser, other]
 
 
 def test_an_operator_lifted_dead_end_is_listed_as_an_open_route_and_never_as_exhausted(tmp_path):

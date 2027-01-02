@@ -242,11 +242,13 @@ One row repairs the tunnel, the one that answers for its support, whether it is 
 
 A scan of the harness is told apart in the same way, since one on a dead path ends well and reads every host as having no open port. It does not start while the path is down: it stays owed, and nothing is recorded as refused. A scan that was running when the path went down, or that ended since the look before the one that shows the loss, is marked as lost. So is one whose tunnel another job has replaced meanwhile. What a lost scan did see stays on the map, but what it did not find says nothing, and it is made again once the path is up. That happens once. If the path goes down under the second scan too, or if the operator ended the tunnel for good, the row goes on, and the scan stands among what was not tested. No session starts on the result of a scan through a tunnel before a look at the pod has told whether the path stood.
 
-Only a row that lies behind a tunnel whole is treated so. A wider range that holds the tunnel's network is not behind it. Its scan goes on, and the part behind a dead tunnel reads as empty; the hosts already known there have rows and scans of their own.
+A scan goes by the path to what it is about. That can be another address of the row's host, such as a port found on the inner address of the machine the tunnel stands on, while the row itself needs no tunnel. It waits only where an open row waits for the same path, since a repair is given for those rows alone. Otherwise it goes, and is told as lost.
+
+Only a row that lies behind a tunnel whole is treated so. A wider range that holds the tunnel's network is not behind it. Its scan goes on, and the part behind a dead tunnel reads as empty; the hosts already known there have rows and scans of their own. A row known by a name lies where the map says its addresses are, and it is behind tunnels only when all of them are. With one address outside it has another way and goes on, and where its addresses lie behind two tunnels, it waits while both are down.
 
 The loss is known from the next look on, 30 seconds after it at most. A hand-back that comes before that look counts as it always does.
 
-*In the code:* `state/supports.py` (`down`, `seen`), `state/leases.py` (`start_wait`, `standing_waits`), `state/fold/handlers.py` (`_return_admit`, `uncarried`), `coordinator/stages.py` (`looked`, `journal_waits`), `state/pipeline_runs.py` (`Run.cut`), `coordinator/driver.py` (`_waits`, `_asks`, `_unlooked`), `coordinator/tracking.py` (`_rescouts`), `coordinator/repairs.py`.
+*In the code:* `state/supports.py` (`kept_back`, `run_waits`, `seen`), `state/rows.py` (`on_addresses`), `state/leases.py` (`start_wait`, `standing_waits`), `state/fold/handlers.py` (`_return_admit`, `uncarried`), `coordinator/stages.py` (`looked`, `journal_waits`), `state/pipeline_runs.py` (`Run.cut`), `coordinator/driver.py` (`_waits`, `_asks`, `_unlooked`), `coordinator/tracking.py` (`_rescouts`), `coordinator/repairs.py`.
 
 ## A stage kept for a live target
 

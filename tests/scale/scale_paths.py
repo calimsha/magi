@@ -632,7 +632,7 @@ def rights_of_every_row(env):
 def ranking_after_logins(env):
     """The rows in the order allocation takes them, with the rights on every host asked anew: a pass after a login."""
     from magi.state.allocation import rank
-    return _rights(env, lambda AC, st, mp: rank(st, AC.by_name(st, mp, AC.held(st, mp))))
+    return _rights(env, lambda AC, st, mp: rank(st, AC.by_name(st, mp, AC.held(st, mp)), {}))
 
 
 def _sprayed(env, *answers: str):

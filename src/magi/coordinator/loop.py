@@ -1001,7 +1001,7 @@ class Coordinator:
         What the look showed is recorded (`stages.looked`), then the sessions of `workers` are marked once the reap left
         nothing alive. A failure, or a job that outlives the kill, is logged at its first try, and journaled with
         `journal`."""
-        st, shut, idle, at = self.store.state, ST.shut(self), ST.idle_ports(self), self.store.head()[1]
+        shut, idle, at = ST.shut(self), ST.idle_ports(self), self.store.head()[1]
         self.looked = ST.pod_at(self), time.monotonic()
         pod, side = self.exec(), self.aside()
         seen: Look | str = ""
@@ -1013,7 +1013,7 @@ class Coordinator:
                 seen = pod.look()
             except Exception as e:  # noqa: BLE001 - told as the reap settles
                 seen = f"{type(e).__name__}: {str(e)[:160]}"
-            shared, jobs = ST.parted(self, st, None if isinstance(seen, str) else seen, shut=shut)
+            shared, jobs = ST.parted(self, None if isinstance(seen, str) else seen, shut=shut)
             pod.take_over(workers, DRIVER, jobs=shared)
             return [*(act(pod, shared) if act is not None else ()), *pod.reap_jobs(*jobs)]
 

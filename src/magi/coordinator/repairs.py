@@ -8,7 +8,7 @@ repair hands it on to the oldest waiting row that can (`hand_on`). A network tha
 down since its loss is let go (`let_go`), and each row behind it builds a way of its own."""
 from __future__ import annotations
 
-from collections.abc import Collection
+from collections.abc import Collection, Mapping
 from typing import TYPE_CHECKING, Any
 
 from magi.mcp.worker import DRIVER
@@ -59,10 +59,11 @@ def _rows(rows: Collection[str]) -> str:
     return ", ".join([*rows][:ROWS_SHOWN]) + more
 
 
-def _mine(st: dict, si: str) -> list[SU.Row]:
-    """The supports rows wait for that row `si` answers for."""
-    waited = SU.waited(st)
-    return [s for s in SU.standing(st) if s.get("by") == si and s["id"] in waited]
+def _mine(c: Coordinator, si: str) -> list[tuple[SU.Row, list[str]]]:
+    """The supports rows wait for that row `si` answers for, each with those rows."""
+    with c.store.borrowed() as (st, mp):
+        waited = SU.waited(st, mp)
+        return [(s, waited[s["id"]]) for s in SU.standing(st) if s.get("by") == si and s["id"] in waited]
 
 
 def _can(c: Coordinator, read: OW.Read, si: str) -> bool:
@@ -80,7 +81,7 @@ def hand_on(c: Coordinator) -> None:
     """Have each support that rows wait for answered for by a row that can take its repair: the one that does, else the
     oldest waiting one that can."""
     with c.store.borrowed() as (st, mp):
-        if not (waited := SU.waited(st)):
+        if not (waited := SU.waited(st, mp)):
             return
         read = ST.read_of(c, st, mp)
         given = [(s, si) for s in SU.standing(st) if s["id"] in waited and not (s.get("by") and _can(c, read, s["by"]))
@@ -100,12 +101,10 @@ def due(c: Coordinator) -> list[tuple[str, OW.Step]]:
 
 
 def stage(c: Coordinator, si: str) -> Launch:
-    st = c.store.state
-    waited = SU.waited(st)
     lines = [f"- {s['id']}: {SU.lost_words(s)}. Its job in the pod is {s['job']}"
              + (f", on port {', '.join(map(str, s['ports']))}" if s["ports"] else "")
              + (f", and {', '.join(s['stands_on'])} was connected to it" if s["stands_on"] else "")
-             + f". Waiting: {_rows(waited[s['id']])}" for s in _mine(st, si)]
+             + f". Waiting: {_rows(rows)}" for s, rows in _mine(c, si)]
     return Launch(OBJECTIVE.format(supports=on_lines(lines)), STOP, skill=SKILL, refs=REFS)
 
 
@@ -117,7 +116,7 @@ def _sets(c: Coordinator, su: str) -> list[dict[str, Any]]:
 def takes(c: Coordinator, si: str) -> tuple[list[str], list[str]]:
     """(whose, which) jobs a repair session of row `si` takes over: those of the supports it answers for, from the harness
     or from the ended sessions of the rows that answered for them before."""
-    mine = _mine(c.store.state, si)
+    mine = [s for s, _ in _mine(c, si)]
     rows = {e["by"] for s in mine for e in _sets(c, s["id"]) if e.get("by")}
     return ([DRIVER, *(x["worker_id"] for x in c.store.runs.sessions()
                        if x["role"] == "handler" and x["scope_item"] in rows and x["status"] != WORKING)],
@@ -129,14 +128,14 @@ def _steer(si: str, text: str, why: str, *, page: bool) -> dict[str, Any]:
     return {**LV.steer_event(si, text, trigger=why, **material), "actor": HARNESS}
 
 
-def lost_steers(at_work: Collection[str], was: dict, now: dict) -> list[dict[str, Any]]:
+def lost_steers(at_work: Collection[str], mp: Mapping, was: dict, now: dict) -> list[dict[str, Any]]:
     """A steer to each row of `at_work` whose path is down in state `now` and was not in `was`, and to each that answers
     for a support that rows wait for since."""
-    of, before, waited = {s["id"]: s for s in SU.standing(now)}, SU.waited(was), SU.waited(now)
+    of, before, waited = {s["id"]: s for s in SU.standing(now)}, SU.waited(was, mp), SU.waited(now, mp)
     out = []
     for si in sorted(at_work):
         su = next((i for i in waited if i not in before and of[i].get("by") == si), None)
-        if su is not None or (su := SU.down(now, si)) is not None and SU.down(was, si) is None:
+        if su is not None or (su := SU.down(now, mp, si)) is not None and SU.down(was, mp, si) is None:
             text = REPAIR_STEER if of[su].get("by") == si else LOST_STEER
             out.append(_steer(si, text.format(lost=f"{su}: {SU.lost_words(of[su])}"), f"{su} down", page=text is REPAIR_STEER))
     return out
@@ -183,7 +182,7 @@ def _told(st: dict, mp: Any, s: SU.Row, gone: Collection[str]) -> tuple[list[str
     """(the rows that waited for the networks `gone` of support `s` alone, what is recorded for them): `unrouted` on each
     map host held to be reached, and a steer to each row that still has work."""
     now = SU.after(st, [{**s, "nets": {n: x for n, x in s["nets"].items() if n not in gone}}])
-    rows = [si for si in SU.waited(st).get(s["id"], ()) if SU.down(now, si) is None]
+    rows = [si for si in SU.waited(st, mp).get(s["id"], ()) if SU.down(now, mp, si) is None]
     hosts = {h["host"]: None for si in rows if (r := RC.recorded(h := map_host(mp, si))) is not None and h and r.positive}
     of = {r["scope_item"]: r for r in st["coverage"]}
     text = LET_GO_STEER.format(su=s["id"], n=P.RETRIES + 1, net=", ".join(gone))
