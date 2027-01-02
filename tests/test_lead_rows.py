@@ -110,8 +110,11 @@ def _passes(d: Path, script: Callable, n: int = 1) -> FakeRuntime:
     """`n` passes of a coordinator on `d`, each started session run to its end."""
     rt = FakeRuntime(script)
     c = coordinator(d, rt, DELIV)
-    for _ in range(n):
-        asyncio.run(ticked(c))
+
+    async def passes() -> None:                     # in one loop, as a run has
+        for _ in range(n):
+            await ticked(c)
+    asyncio.run(passes())
     c.close()
     return rt
 
@@ -299,7 +302,7 @@ def test_a_leads_row_closes_on_a_finding_of_another_flaw_that_is_joined_to_the_l
             return handback("a flaw", coverage_verdict=None if si == tried else "clean", emit=[found[si]],
                             **({"next_objective": "say what proves the lead", "next_stop_condition": "said"} if si == tried else {}))
         return handback("joined", coverage_verdict="clean", emit=[attempt_event(si, _lead_of(si), "achieved", finding=mine)])
-    rt = _passes(d, handler_script(works)[0], 6)          # two of the three rows at a time
+    rt = _passes(d, handler_script(works)[0], 6)
     with private(d) as s:
         assert {si: row(s, si)["state"] for si in rows} == dict.fromkeys(rows, "covered")
         assert [f["id"] for f in s.state["findings"]] == [f"F-00{n}" for n in range(1, 7)] and s.verify()
