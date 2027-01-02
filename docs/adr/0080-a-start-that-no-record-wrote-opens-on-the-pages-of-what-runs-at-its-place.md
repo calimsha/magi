@@ -28,6 +28,10 @@ word: it chooses among the ports the map holds open, so it picks a page and neve
 **The map is read at each start and the choice is stored nowhere else.** The start's record carries the skill and the references
 it came to. A service that one session maps is in the material of the next stage for which nobody names a skill.
 
+**A page reaches a session once.** A steer of the harness carries no page that its session began the stage with: the line that says
+what was seen still comes, alone. A session that took a stage up from another began with the stage's skill and without its
+references, so the steer brings it the page. What the operator or the planner attaches is always sent.
+
 **A bare reference goes with the skills in the material.** A hand-back may name references and no skill. They are read as those of
 the first page's skill, else of a skill that follows it, so a page of the kind of work's own skill opens whatever comes first.
 
@@ -38,6 +42,7 @@ the first page's skill, else of a skill that follows it, so a page of the kind o
 - A page for each service in each kind of work: the same table once for each.
 - A lead's pages joined to its service's, as on a host: the login of a database would bring the web's ways past a login along.
 - The service read from a lead's claim: a sentence names services that it compares, excludes or came by.
+- No steer for a service whose page a stage began with: a session that takes the stage up would have neither.
 - The choice recorded on the row: it would be out of date with the next port.
 
 ## Consequences

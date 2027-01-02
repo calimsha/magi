@@ -13,7 +13,7 @@ pass a retirement or a wrap-up the session's control did not take."""
 from __future__ import annotations
 
 import posixpath
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from datetime import datetime
 from typing import TYPE_CHECKING, Any, NamedTuple
 
@@ -28,10 +28,11 @@ from magi.state import inbox as IB
 from magi.state import rows as RW
 from magi.state import steers as SR
 from magi.state.intel import LOCKOUT_MAX, intel_text
+from magi.state.triggers import HARNESS
 
 from . import policy as P
 from .directives import ACTOR as PLANNER
-from .memory import REPEATED, render_steers, steer_blocks
+from .memory import REPEATED, render_steers, stage_start, steer_blocks
 
 if TYPE_CHECKING:
     from magi.state import EventStore
@@ -190,7 +191,7 @@ class SessionInbox:
         shown = self._read(si, worker, aside=aside)
         if not shown.read.items and not shown.told:
             return NO_BRIEF
-        steers = (steer_blocks if blocks else render_steers)(self._material(shown.steers)) if shown.steers else ""
+        steers = (steer_blocks if blocks else render_steers)(self._material(si, worker, shown.steers)) if shown.steers else ""
         feedback = R.unmarked("\n".join([FEEDBACK_HEAD, *(f"- {t}" for t in shown.feedback)])) if shown.feedback else ""
         text = "\n\n".join(x for x in (steers, feedback, "\n".join(shown.notices), shown.intel) if x)
         return Brief(text, shown.read, shown.steers, GA.decisions(words for *_, words in shown.told), shown.again,
@@ -203,7 +204,7 @@ class SessionInbox:
         with self._store.pinned():
             told = ([] if HD.withholds(HD.held(self._store, self._now())) else self._told(self._store.state, si, None, False))
         read = IB.Read([], max((s["at"] for s in steers), default=0))
-        return Brief(render_steers(self._material(steers)) if steers else "", read, steers,
+        return Brief(render_steers(self._material(si, None, steers)) if steers else "", read, steers,
                      GA.decisions(words for *_, words in told), told=tuple(told))
 
     def brief_sent(self, si: str, worker_id: str, sent: bool, brief: Brief) -> None:
@@ -225,7 +226,7 @@ class SessionInbox:
         if not (shown.read.items or shown.told) or (not shown.urgent if beat else ends):
             return None
         # before the settle: a rendering that raises records nothing
-        planner, rest = R.planner_part(steer_blocks(self._material(shown.steers)) if shown.steers else "")
+        planner, rest = R.planner_part(steer_blocks(self._material(si, worker, shown.steers)) if shown.steers else "")
         text = "\n".join(x for x in (*(e["reason"] for e in shown.urgent if e["kind"] == "handler.end"), planner,
                                      R.feedback_block("\n".join(shown.feedback)) if shown.feedback else "",
                                      *shown.notices, rest, GA.decisions(words for *_, words in shown.told),
@@ -288,18 +289,39 @@ class SessionInbox:
         open nor reopens it."""
         return any(s["actor"] != PLANNER for s in self.unread(si))
 
-    def _material(self, steers: list[dict]) -> list[dict]:
-        """Resolve material once per read, not once per session: a later steer may send it again on purpose. A steer
-        whose material does not resolve carries why in its place."""
+    def _began_with(self, si: str, worker: str | None) -> frozenset[Open]:
+        """The skill material that session `worker` of row `si` began its stage with. None for a session that took the
+        stage up from another: its first message has the stage's skill and not its references."""
+        start = stage_start(self._store, SR.handler(self._store.state, si))
+        if start.get("worker_id") != worker or not (skill := start.get("skill")):
+            return frozenset()
+        return frozenset((Open(skill), *self._skills.opens(skill, start.get("refs") or ())[0]))
+
+    def _sent(self, si: str, worker: str | None, steers: Sequence[Mapping[str, Any]]) -> Iterator[tuple[list[Open], str]]:
+        """Per steer of one read by session `worker`, the material its text carries and why what it names does not
+        resolve. A file goes once per read, not once per session: a later steer may send it again on purpose. The
+        harness's sends none that the session's stage began with."""
+        began = self._began_with(si, worker) if any(s["actor"] == HARNESS for s in steers) else frozenset[Open]()
         seen: set[Open] = set()
-        out = []
         for s in steers:
-            parts = [s["text"]]
             try:
-                for o in self._skills.select(s.get("skill"), s.get("refs") or ()):
-                    if o not in seen:
-                        parts.append(self._attachment(o))
-                        seen.add(o)
+                named = self._skills.select(s.get("skill"), s.get("refs") or ())
+            except (SkillError, OSError) as e:
+                yield [], str(e)
+                continue
+            new = [o for o in named if o not in seen and not (s["actor"] == HARNESS and o in began)]
+            seen.update(new)
+            yield new, ""
+
+    def _material(self, si: str, worker: str | None, steers: list[dict]) -> list[dict]:
+        """`steers` with the material each carries to session `worker` in its text. One whose material does not resolve
+        carries why in its place."""
+        out = []
+        for s, (opens, why) in zip(steers, self._sent(si, worker, steers), strict=True):
+            parts = [s["text"], *([f"{R.UNAVAILABLE}{why}"] if why else [])]
+            try:
+                for o in opens:
+                    parts.append(self._attachment(o))
             except (SkillError, OSError) as e:
                 parts.append(f"{R.UNAVAILABLE}{e}")
             out.append({**s, "text": "\n\n".join(parts)} if len(parts) > 1 else s)
@@ -313,14 +335,11 @@ class SessionInbox:
             return f"{R.UNAVAILABLE}{o.call} is no UTF-8 text"
 
     def _note_delivery(self, si: str, steers: Sequence[Mapping[str, Any]], worker: str) -> None:
-        """Log each steer with material that reached `worker`'s session. `scripts/skillmeasure` parses these lines to
+        """Log the material that each of `steers` brought `worker`'s session. `scripts/skillmeasure` parses these lines to
         measure whether the material was opened later."""
-        for s in steers:
-            if not (s.get("skill") or s.get("refs")):
+        for s, (opens, why) in zip(steers, self._sent(si, worker, steers), strict=True):
+            if not (opens or why):
                 continue
-            try:
-                names = ", ".join(o.call for o in self._skills.select(s.get("skill"), s.get("refs") or ()))
-            except (SkillError, OSError):
-                names = ", ".join([str(s.get("skill") or ""), *(s.get("refs") or ())])
+            names = ", ".join([str(s.get("skill") or ""), *(s.get("refs") or ())] if why else [o.call for o in opens])
             self._log(f"  skill attachment delivered: {worker} on {si}: {names} "
                       f"(trigger {s.get('trigger') or 'steer'}) at {utc_stamp()}")
