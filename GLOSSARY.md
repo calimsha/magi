@@ -751,6 +751,14 @@ One thing the run holds: a host, a place on it, which is the machine or one serv
 The phase `foothold` of a checklist and the facts `foothold.<check>` are named after the word and mean something else: the steps that open with the first attempt, and the answers to the checks an account owes.
 _Avoid_: access, position, shell
 
+**Way**:
+The steps that led to something the run gained, from the outside or from a start that nobody knows. A *step of a way* is a foothold, a secret that was used or an effect that a finding shows. Where a step started is recorded, or worked out by code, which then says so.
+_Avoid_: path (Path is the page that draws the ways), kill chain
+
+**End**:
+What a way leads to: a goal that was met, or a step whose accepted finding of high or critical severity is demonstrated. To administer a machine is a step like any other and no end of its own.
+_Avoid_: target, objective
+
 **Derived credential**:
 A token or a key a handler got by logging in with another credential. It needs no approval of its own once the first one has it.
 

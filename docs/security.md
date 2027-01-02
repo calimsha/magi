@@ -754,12 +754,12 @@ The reference format of C1 holds on every engagement. The secret detector of C2 
 
 **The ledger takes a credential as a reference and never as its value, on every engagement. The guards read no value, and a refusal, a gate and a brief name a credential by its reference alone.**
 
-A reference is a pod path under `evidence/` or `loot/`, or `ref:` and an id. A tool that is given a value in its place refuses the call without repeating it, and the journal keeps only the tool and the reason. A `ref:` id that itself reads as a secret is shown as withheld in refusals, in gates, in a brief's lines on accounts and on the web's Access, Credentials, Chain and Notes pages. The credential lines of a row's brief print it as recorded. A form of the web that asks which provided credential is meant lists each by its user name and the file its secret stands in.
+A reference is a pod path under `evidence/` or `loot/`, or `ref:` and an id. A tool that is given a value in its place refuses the call without repeating it, and the journal keeps only the tool and the reason. A `ref:` id that itself reads as a secret is shown as withheld in refusals, in gates, in a brief's lines on accounts and on the web's Access, Credentials, Path, Hosts and Notes pages. The credential lines of a row's brief print it as recorded. A form of the web that asks which provided credential is meant lists each by its user name and the file its secret stands in.
 
 The harness's own tools keep to this. A secret found in a script or by a leak scan is recorded as its kind and the place it stands in. The login check hands the secret to curl on its standard input, so no event, gate or log line holds it. What is read of an endpoint document or an API description has a neutral value in place of anything that looks like a secret.
 
 *In the code:* `state/secret_gate.py::check_ref`, `state/secret_gate.py::shown_cred`, `state/access.py::cred_names`,
-`web/chain_graph.py::shown_end`, `mcp/credguard.py::read`,
+`web/tabs/intel.py::shown_end`, `mcp/credguard.py::read`,
 `mcp/worker.py::_journal_line`, `state/models.py::ShareAccess`, `ingest/nxc.py::NXC_QUERY`,
 `coordinator/preflight.py::LOGIN_SCRIPT`, `ingest/jsluice.py::parse_jsluice_secrets`, `engagement/endpoints.py::read`,
 `commands/ops.py::_credentials`.
@@ -815,7 +815,7 @@ The gateway's record is no event: it is not in the ledger, and its web lines hol
 |---|---|---|
 | The brief in a prompt, and as the planner reads it | | a provided credential stands as its reference |
 | Account and object names of a domain in a brief | | a name that reads as a secret is withheld |
-| Account names on the web's Access, Credentials and Chain pages and in the `access` lens | | a name that reads as a secret is withheld |
+| Account names on the web's Access, Credentials, Path and Hosts pages and in the `access` lens | | a name that reads as a secret is withheld |
 | The journal of its calls that the next session reads | | arguments and results redacted, a written file as its length |
 | The gate of a command that waits for one run (G1), and the refusal that asked for it | | the command redacted, with every password that a tool's row marks, spelled or held by a variable |
 | The line over each command of a batch, the last error lines of a failed turn | | redacted |

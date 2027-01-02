@@ -1016,7 +1016,7 @@ An engagement has a page of its own with these tabs:
 | **Planner** | where the run stands, the conversation with the planner, its cards and the gates that wait for you, and the input for messages and commands |
 | **Notes** | what the planner decided and why, by kind or since you last looked, the standing orders with their withdrawal, and what it wrote down for itself |
 | **Activity** | the live log, the sessions, the pod's jobs, the workers' calls, what the pod asked of the web where a gateway stands before it, and the raw events |
-| **Intel** | the paths into each goal, the credentials, where each account got in, was refused or was not tried, the artifacts and what the run still has to clean up |
+| **Intel** | the ways to the goals met and the grave effects, the hosts held, the credentials, where each account got in, was refused or was not tried, the artifacts and what the run still has to clean up |
 | **Settings** | the engagement's own settings, and whether the run has applied them |
 
 In the input of the Planner tab `/help` lists the commands and `@` mentions a target or a finding. Enter sends, Shift+Enter
@@ -1035,9 +1035,11 @@ The planner answers in its thread, and what it proposes waits on a card until yo
 
 ![The Planner tab with where the run stands, a proposal and a gate that waits](images/planner.png)
 
-Under Intel a path into a goal opens into its links:
+Under Intel the ways run from left to right to the goals that were met and the grave effects that were proven. A step
+opens under the picture with the technique, the proof and the finding of each step on its way. Where the run holds something
+on several hosts, Hosts shows them by network:
 
-![The Intel tab with one path open](images/intel.webp)
+![The Intel tab with one way open](images/intel.webp)
 
 ### Answering a gate
 

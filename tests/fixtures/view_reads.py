@@ -69,10 +69,9 @@ VIEWS: dict[str, View] = {
     "an artifact": View("intel", "artifacts", q={"artifact": hashlib.sha256(URLS.encode()).hexdigest()}),
     "findings filtered": View("findings", "findings", q={"q": "CVE-2021-41773"}),
     "findings of a network": View("findings", "findings", q={"q": "10.0.0.0/24"}),
+    "the chain's hosts": View("intel", "chain", q={"view": "hosts"}), "a foothold": View(fragment=R.FRAGMENTS["foothold"], q={"host": "10.0.0.5"}),
     "a host": View(fragment=R.FRAGMENTS["host"], q={"host": "10.0.0.5"}),
-    "hosts filtered": View("targets", "hosts", q={"port": "80", "q": "10."}),
-    "chain with leaves": View(fragment=R.FRAGMENTS["chain"], q={"findings": "critical,high,medium,low,info"}),
-    "chain nodes found": View(fragment=R.FRAGMENTS["chain_nodes"], q={"find": "10."})}
+    "hosts filtered": View("targets", "hosts", q={"port": "80", "q": "10."})}
 
 
 @dataclass
