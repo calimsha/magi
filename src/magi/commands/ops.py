@@ -556,7 +556,7 @@ register(Command("defer", "Start no more work on it; one that is closed stays as
                  ItemArgs, lambda ctx, a: _on_row(ctx, LV.DEFER, _one(a.target)),
                  targets=_row_targets(LV.DEFER, "every target is set aside already"), label="Set the target aside",
                  after=PASS, undo="reopen"))
-register(Command("prioritise", "Work it before the other targets of its tier, until it closes.", ItemArgs,
+register(Command("prioritise", "Work it before the other targets, until it closes; one that a model refused stays last.", ItemArgs,
                  lambda ctx, a: _on_row(ctx, LV.PRIORITISE, _one(a.target)),
                  targets=_row_targets(LV.PRIORITISE, "no target is open without a priority"), label="Prioritise the target",
                  after=PASS, undo="prioritise-clear"))

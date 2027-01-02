@@ -149,8 +149,8 @@ class PlannerTools(Bodies):
     def queue(self, rows: Annotated[list[Row], Field(min_length=1, max_length=M.QUEUE_MAX)], reason: Reason) -> str:
         """The rows that take the next free handler slots, each named once, in the order they should start. The order
         holds inside the classes allocation gives and never across them: only rows of one class change places. It
-        never outweighs a row's tier (what its next stage is, first a first stage or an open recon step, then a lead, then
-        other steps, unless the kind of work puts leads first; then a credential, a resume, a revisit; a guardrail block)
+        never outweighs a row's tier (what its next stage is, first a first stage or a step the kind of work puts before
+        leads, then a lead, then other steps; then a credential, a resume, a revisit; a guardrail block)
         or the operator's priority, never puts a host's second row before another host's first, and leaves a precondition surface last
         of its tier, an untouched track before its host's resumes and a row owing an answer to a handed lead first
         among the untouched rows; a row you do not name follows the named rows of its class. A row that is no
@@ -162,7 +162,7 @@ class PlannerTools(Bodies):
         a decomposed or closed row, and, as a whole, a queue naming a row whose host gained a finding, a dead end, a
         credential or an achieved attempt since the row's saved stage was written or last answered: the refusal names
         each such row with the record to answer; answer them with `stage` and send the queue again in the same turn. To
-        take a row ahead of the other rows of its tier, propose `/prioritise` in a turn that holds a message of the
+        take a row ahead of every other that no guardrail refusal blocks, propose `/prioritise` in a turn that holds a message of the
         operator's."""
         if len(set(rows)) != len(rows):
             raise ToolRefused("a row is queued once: name each row one time, in the order they should start")

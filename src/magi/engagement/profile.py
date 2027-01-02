@@ -140,7 +140,7 @@ class StepOrder(StrictModel):
     """The order in which the steps a row owes are taken."""
     steps: tuple[StepKind, ...] = get_args(StepKind)
     without: tuple[OptionalStep, ...] = ()       # left out of `steps`
-    # the open facets the `facets` step takes first, by origin or phase; across rows, whose next stage goes first
+    # the open facets the `facets` step takes first, by origin or phase; and across rows, once their first stage is over
     facets: tuple[FacetPlace, ...] = FACET_ORIGINS
 
     @model_validator(mode="after")

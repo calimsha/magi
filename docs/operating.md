@@ -117,7 +117,8 @@ a host also act on the rows of its leads that are open or set aside; on a lead's
 
 Up to `budgets.max_handlers_per_host` rows of one host (6) and `budgets.max_concurrent_handlers` in all (8) are worked
 at once. The next row is chosen by the kind of its next step: first look and foothold, then leads, then the other steps,
-then a deeper look at what the inputs stayed silent to. A flag hunt and a red team put leads first.
+then a deeper look at what the inputs stayed silent to. A flag hunt and a red team take the leads right after the first
+look.
 
 A known vulnerability with exploit code is tried on one host of the product first. Proved there, it reopens the hosts
 that run the same product and closed before without an answer on it, with 4 more attempts each.
@@ -364,7 +365,7 @@ Steering it:
 | `magi hold <target>`, `magi reopen <target>` | stops the session of a target and starts no other; its jobs in the pod go on. Reopen takes it up again, and works a finished target once more |
 | `magi cancel <target> --yes` | ends its session and what it runs in the pod, and holds the target; the harness's own scans go on |
 | `magi defer <target>` | sets a target aside |
-| `magi prioritise <target>`, `magi prioritise-clear <target>` | works it before the others whose next step is of the same kind, or takes that back |
+| `magi prioritise <target>`, `magi prioritise-clear <target>` | works it before the others, or takes that back; a target whose work a model refused stays last |
 | `magi close <target> <verdict> "<reason>"` | closes a target whose questions are all ruled out; the verdict is `finding`, `clean`, `exhausted_budget` or `exhausted_transient` |
 | `magi budget <target> <n>` | gives the session at work on a target n more tool calls |
 | `magi handback <target> [<note>]` | ends the running turn of a handler and has it report what it has; the note says what the report should cover |

@@ -2,12 +2,13 @@
 wait. The coordinator acts on it and the `next` lens prints it; `docs/architecture/tracks.md` tells the order
 (Which row goes next).
 
-A row's tier is what its next stage is, in the `order.facets` of its kind of work: the stages before the
-leads, a lead, every later step, the steps of phase `sweep`. Inside one of these a row on whose host the run holds
-a right, one with a credential to try, a revisit or a live session goes first, and a row a guardrail refusal stalled comes after every other. The order excludes
-nothing: a free slot takes the next row, whatever its tier. The planner's queue orders rows inside a class
-only, so with it or without it the candidates and the class at each place are the same; its facet rank orders
-a row's own facets and no row."""
+A row a guardrail refusal stalled comes after every other, and of the rest the ones the operator prioritised go first.
+Then a row's tier decides, which is what its next stage is: the first stage of a row nobody has worked, in every kind of
+work, and with it the steps that the kind's `order.facets` puts before the leads; a lead; every later step; the steps of
+phase `sweep`. Inside one of these a row on whose host the run holds a right, one with a credential to try, a revisit or
+a live session goes first. The order excludes nothing: a free slot takes the next row, whatever its tier. The planner's
+queue orders rows inside a class only, so with it or without it the candidates and the class at each place are the same;
+its facet rank orders a row's own facets and no row."""
 from __future__ import annotations
 
 from collections.abc import Collection, Mapping, Sequence
@@ -20,11 +21,9 @@ from . import tracks as TR
 from .attempts import attempt_ceiling
 from .rows import find, names_of
 
-FIRST = ("declared", "recon")       # what a place of `order.facets` may call a row's own first stage by: its recon
 SWEEP = "sweep"                     # the phase whose steps are the last of a row's stages
 
-# Where a row's next stage stands, lower first: on which side of the leads in `order.facets` (-1 before, 0 a lead, 1
-# after), and whether it is of the phase `sweep`; then the stage in one word, empty when nothing says it.
+# Where a row's next stage stands, lower first: on which side of the leads (-1 before, 0 a lead, 1 after), and whether it is of the phase `sweep`; then the stage in one word, empty when nothing says it.
 type Stage = tuple[int, bool, str]
 # Lower goes first: whether a guardrail refusal stalled the row, its stage's place, and minus what breaks a tie there.
 type Tier = tuple[bool, int, bool, int]
@@ -49,17 +48,16 @@ def skipped_words(skipped: tuple[str, str]) -> str:
 
 def _next_stage(st: dict, r: dict, ended: Collection[str], leads: Mapping[str, Sequence[dict]],
                 places: Sequence[FC.FacetPlace]) -> Stage:
-    """Row `r`'s next stage: its first while no hand-back ended a stage of it, else its open facet that comes
-    first in `places`. The first stage of a child row that owes a lead of its parent is that lead's."""
+    """Row `r`'s next stage: its first, which goes before any lead, while no hand-back ended a stage of it, else its
+    open facet that comes first in `places`. The first stage of a child row that owes a lead of its parent is that
+    lead's."""
     si = r["scope_item"]
-    names: Sequence[str] = FIRST
-    word = "first"
-    if si in ended or any(f["scope_item"] == r.get("parent") for f in leads.get(si, ())):
-        f = FC.next_open(st, si, places, leads)
-        names = FC.place_names(f) if f is not None else ()
-        word = names[-1] if names else ""
+    if si not in ended and not any(f["scope_item"] == r.get("parent") for f in leads.get(si, ())):
+        return -1, False, "first"
+    f = FC.next_open(st, si, places, leads)
+    names = FC.place_names(f) if f is not None else ()
     at, lead = FC.place(names, places), FC.place(("lead",), places)
-    return (at > lead) - (at < lead), SWEEP in names, word
+    return (at > lead) - (at < lead), SWEEP in names, names[-1] if names else ""
 
 
 def _tier(st: dict, r: dict, idle: set, held: Mapping[str, Collection[str]], ix: LS.Index, stage: Stage) -> tuple[Tier, str, list]:
@@ -194,7 +192,8 @@ def rank(st: dict, held: Mapping[str, Collection[str]], *, queue: bool = True, l
 
     # what stands before the queue's place is a row's class; a host's n-th track comes after every (n-1)-th
     def order(c):
-        return (c["order_tier"], not c["prioritised"], c["slot"], c["late"], c["turn"],
+        refused, *stage = c["order_tier"]
+        return (refused, not c["prioritised"], stage, c["slot"], c["late"], c["turn"],
                 c["turn"] != 1 or c["scope_item"] not in led, q.get(c["scope_item"], len(q)), c["attempts"],
                 created[c["scope_item"]])
     cands.sort(key=order)           # the order the slots are counted in, then the ranking with them

@@ -259,7 +259,7 @@ class CoverageSet(_Ev):
     grant_by: GrantBy | None = None
     policy_blocked: bool | None = None
     reopen_facets: bool | None = None    # True: the operator reopened the row's exhausted facets (attempt counts kept)
-    prioritised: bool | None = None      # True: the operator wants the row worked before its tier's others; False: withdrawn
+    prioritised: bool | None = None      # True: the operator wants the row worked before the others; False: withdrawn
     # stamped: the row's closed state is the operator's decision, on an event that leaves the row done
     by_operator: Literal[True] | None = None
     by_inventory: bool | None = None     # True: why the coordinator defers a track (`lifecycle.BY_INVENTORY`)

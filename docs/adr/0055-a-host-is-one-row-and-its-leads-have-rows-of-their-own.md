@@ -19,9 +19,9 @@ a next pass, also while the host's own handler runs. It waits while the host sti
 opened under a row the operator holds or set aside. The host reads as covered once its row and the rows of its leads
 are closed.
 
-**What a row does next decides its turn.** The kind of work gives the order. By default the recon and the first
-foothold come first, then the leads, then the other declared steps, and last a deeper look at what stayed silent. A
-flag hunt and a red team put leads first. The order holds across hosts and is a priority only: a free place always
+**What a row does next decides its turn.** A row nobody has worked goes before any lead. Past that first stage the kind
+of work gives the order. By default the recon and the first foothold come first, then the leads, then the other declared
+steps, and last a deeper look at what stayed silent. A flag hunt and a red team put leads before these steps. The order holds across hosts and is a priority only: a free place always
 takes the next row. A row that a model's refusal has stalled goes last.
 
 ## Considered options

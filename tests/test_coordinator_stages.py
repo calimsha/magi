@@ -20,13 +20,16 @@ from fixtures.coordinator import (
     hold_handlers,
     idle_runtime,
     lab,
+    on_row,
     own_cfg,
     run_to_end,
 )
 from fixtures.engyaml import amend_engagement, scoped
 from fixtures.ledger_seed import (
     attempt_event,
+    host_lead,
     journal_of,
+    lead_rows,
     on_a_line,
     planned,
     ret,
@@ -386,10 +389,10 @@ OTHER = "10.0.0.6"
 PORT = {"port": 22, "proto": "tcp", "state": "open", "service": "ssh", "product": "OpenSSH", "version": "9.6"}
 
 
-def _steps(tmp_path, type_: str, work: str, decls: list[dict], *, slots: int) -> tuple[Path, Path]:
-    """An engagement of kind of work `work` over SI and OTHER, `slots` handlers at once, and a content directory whose
-    one checklist in force on its rows declares `decls`."""
-    d = amend_engagement(lab(tmp_path / "e", hosts=(SI, OTHER), type_=type_, mode="auto",
+def _steps(tmp_path, type_: str, work: str, decls: list[dict], *, slots: int, hosts=(SI, OTHER)) -> tuple[Path, Path]:
+    """An engagement of kind of work `work` over `hosts`, `slots` handlers at once, and a content directory whose one
+    checklist in force on its rows declares `decls`."""
+    d = amend_engagement(lab(tmp_path / "e", hosts=hosts, type_=type_, mode="auto",
                              budgets={"max_concurrent_handlers": slots}), tracks=False, checklists=["web-recon"])
     content = corpus(tmp_path, {"web-recon": decls}, live=["web-recon"], work=work)
     return d, run_content(content)
@@ -398,11 +401,11 @@ def _steps(tmp_path, type_: str, work: str, decls: list[dict], *, slots: int) ->
 @pytest.mark.parametrize(("type_", "work", "taken"), [
     ("client", "pentest", ["A first", "A foothold", "A recon", "B first", "B foothold", "B recon", "A lead", "B lead",
                            "A post-exploitation", "B post-exploitation", "A sweep", "B sweep"]),
-    ("lab", "flag-hunt", ["A lead", "B lead", "A first", "A foothold", "A recon", "A post-exploitation", "B first",
+    ("lab", "flag-hunt", ["A first", "B first", "A lead", "B lead", "A foothold", "A recon", "A post-exploitation",
                           "B foothold", "B recon", "B post-exploitation", "A sweep", "B sweep"])])
 def test_the_one_slot_goes_to_the_row_whose_next_stage_comes_first_in_its_kind_of_works_order(tmp_path, type_, work, taken):
-    """On a pentest recon and foothold steps precede any lead, and sweeps come last; a flag hunt's leads go first,
-    before their hosts' first stages."""
+    """A host's first stage precedes any lead. On a pentest so do the recon and foothold steps, and sweeps come last; a
+    flag hunt's leads go before every step."""
     phases = ("sweep", "post-exploitation", "foothold", "recon")
     d, content = _steps(tmp_path, type_, work, [decl(f"step-{n}", per="port", phase=p) for n, p in enumerate(phases)],
                         slots=1)
@@ -429,6 +432,27 @@ def test_the_one_slot_goes_to_the_row_whose_next_stage_comes_first_in_its_kind_o
     rt.content_dir = content
     run_to_end(d, rt)
     assert seen == taken
+
+
+@pytest.mark.parametrize(("type_", "work"), [("lab", "flag-hunt"), ("red-team/client", "red-team"), ("client", "pentest")])
+def test_a_prioritised_lead_then_a_host_nobody_worked_then_another_hosts_lead_then_what_a_model_refused(tmp_path, type_, work):
+    worked, picked, new, refused = hosts = (SI, OTHER, "10.0.0.7", "10.0.0.8")
+    d, content = _steps(tmp_path, type_, work, [], slots=1, hosts=hosts)
+    with EventStore(d) as s:
+        seed(s, *hosts)
+        for si in (worked, picked):
+            spawn(s, si)
+            ret(s, si, ending="handback")
+        lead, first = (lead_rows(s, si, host_lead(s, si, "/login"))[0] for si in (worked, picked))
+        s.apply({"kind": "coverage.set", "scope_item": refused, "policy_blocked": True}, actor="coordinator")
+    for si in (first, refused):
+        on_row(d, "prioritise", si)
+    script, calls = handler_script(CLEAN)
+    rt = FakeRuntime(script)
+    rt.content_dir = content
+    run_to_end(d, rt)
+    begun = dict.fromkeys(x["scope_item"] for x in calls)
+    assert [si for si in begun if si in (lead, first, new, refused)] == [first, new, lead, refused]
 
 
 @pytest.mark.parametrize(("slots", "started"), [(1, {OTHER}), (2, {SI, OTHER})])
