@@ -17,6 +17,7 @@ from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final, Literal, NamedTuple, get_args
 
+from magi.addresses import hostname
 from magi.redaction import looks_like_secret
 
 from . import attempts as AT
@@ -42,7 +43,7 @@ from .findings import (
 )
 from .frozen import FrozenList, freeze, rows_by
 from .refusal import Refused
-from .rows import find, is_map_host, machine, port_at
+from .rows import find, hosts_of, is_map_host, machine, names_of, port_at
 from .text import cut, short_name
 
 if TYPE_CHECKING:
@@ -97,7 +98,7 @@ NUMBER: Final = "facet_number"      # the projection of the highest `FT-<n>` giv
 RECORDS: Final[Mapping[str, tuple[str, ...]]] = {"ports-versioned": ("row",), CHAIN_LINK: ("account",),
                                                  "directory": ("domain",), "research": ("product",),
                                                  "run": ("seed",), "certificate": ("port",)}
-MAP_RECORDS: Final = frozenset({"ports-versioned", "certificate"})      # the records read over the map (`record_holds`)
+MAP_RECORDS: Final = frozenset({"ports-versioned", "certificate", CHAIN_LINK})      # the records read over the map (`record_holds`)
 LEAD_ORIGINS: Final = ("session", "planner", "operator")
 FACET_ID = re.compile(r"FT-(\d+)")
 _COUNT = re.compile(r"\d{1,9}")
@@ -419,7 +420,7 @@ def record_holds(st: dict, si: str, f: Mapping, mp: Mapping | None) -> bool:
     the records over the map (`MAP_RECORDS`) read as missing."""
     record = (f.get("closes") or {}).get("record")
     if _by(f) == CHAIN_LINK:
-        return bool(_links(st, si, f))
+        return mp is not None and bool(_links(st, si, f, mp))
     if record == "directory":
         d = _directory(st, f)
         return bool(d.get("users") and d.get("groups"))
@@ -436,12 +437,22 @@ def record_holds(st: dict, si: str, f: Mapping, mp: Mapping | None) -> bool:
     return False
 
 
-def _links(st: Mapping, si: str, f: Mapping) -> list[str]:
-    """The confirmed links that settle facet `f` of row `si`: those recorded from a row of `_rows_on` that name its id, by
-    their ends and technique."""
-    rows = _rows_on(st, si, f)
-    return sorted(f"{x['from']}>{x['to']} via {x['via']}" for _, x in CL.standing(st)
-                  if x.get("status") == "confirmed" and any(i == f["id"] and by in rows for by, i in x.get("facets") or ()))
+def _links(st: Mapping, si: str, f: Mapping, mp: Mapping) -> list[str]:
+    """The confirmed links that settle facet `f` of row `si`, by their ends and technique: those that end where the account it is about
+    runs commands on the row's machine, and of older ledgers those recorded from a row of `_rows_on` that name its id."""
+    from . import access as AC  # which asks this module for the key of a subject
+    rows, key = _rows_on(st, si, f), (f.get("subject") or {}).get("key") or ""
+    keys = {hostname(h) for h in PL.machine(st, {*names_of(si), *(h["host"] for h in hosts_of(mp, si, lists=False))})}
+    ends = CL.ended(st)
+
+    def ends_there(x: Mapping) -> bool:
+        end = (ends.get(CL.ends(x)) or {}).get("end") or {}
+        if hostname(end.get("host") or "") not in keys or end.get("service") or end["level"] not in ("runs", "administers"):
+            return False
+        who = end.get("account")
+        return key == (subject_key(AC.key_named(st, keys, who), who) if who else x.get("credential"))
+    return sorted(f"{x['from']}>{x['to']} via {x['via']}" for _, x in CL.standing(st) if x.get("status") == "confirmed" and (
+        ends_there(x) or any(i == f["id"] and by in rows for by, i in x.get("facets") or ())))
 
 
 def _certificates(st: Mapping, si: str, f: Mapping, mp: Mapping) -> list[str]:
@@ -484,7 +495,7 @@ def record_evidence(st: dict, si: str, f: Mapping, mp: Mapping | None) -> str:
     it: only a change of it closes the facet again (`_record_superseded`)."""
     record = (f.get("closes") or {}).get("record")
     if _by(f) == CHAIN_LINK:
-        held: list = _links(st, si, f)
+        held: list = _links(st, si, f, mp) if mp is not None else []
     elif record == "directory":
         d = _directory(st, f)
         held = [len(d.get("users") or ()), len(d.get("groups") or ())]
@@ -747,20 +758,20 @@ def _by_words(f: Mapping) -> str:
         _by(f), f"the ledger record {_by(f)}")
 
 
-def _reached(st: dict, si: str, label: str, cve: str | None, by: str = "attempt") -> tuple[str, dict] | None:
+def _reached(st: dict, si: str, label: str, cve: str | None) -> tuple[str, dict] | None:
     """The row and the facet a try of row `si` under `label`, about CVE `cve`, is on: the row's own, else a
-    declared step of its row or its host's that `by` closes. None for a session's own subject."""
+    declared step of its row or its host's that an attempt closes. None for a session's own subject."""
     if (f := named(subjects(st, si), label)) is not None:
         return si, f
     return next(((r, f) for r in dict.fromkeys((si, TR.host_of(si))) for f in of(row_of(st, r))
-                 if declared(f) and _by(f) == by and f.get("state") != WITHDRAWN
+                 if declared(f) and _by(f) == "attempt" and f.get("state") != WITHDRAWN
                  and (f["id"] == label or cve is not None and cve_of(f) == cve)), None)
 
 
-def label_state(st: dict, si: str, label: str, cve: str | None = None, by: str = "attempt") -> str:
+def label_state(st: dict, si: str, label: str, cve: str | None = None) -> str:
     """The state of what a try of row `si` under `label`, about CVE `cve`, is on (`_reached`): its facet's,
     the map unread, else that of a session's own subject, open while nothing was recorded of it."""
-    if (on := _reached(st, si, label, cve, by)) is not None:
+    if (on := _reached(st, si, label, cve)) is not None:
         return standing(st, *on)
     a = AT.labelled(st, si, label)
     return CLOSED if AT.achieved(a) or AT.exhausted(a, tries_since(row_of(st, si))) else OPEN
@@ -780,20 +791,6 @@ def attempt_words(st: dict, si: str, label: str, outcome: str, was: str, cve: st
     if f is None:
         return f"{label!r} names no facet of {si}: a subject of your own, which settles none and blocks nothing"
     return ""
-
-
-def link_words(st: dict, si: str, fid: str, was: str) -> str:
-    """What a chain link recorded on row `si` that names facet `fid` did, read after its write (`was`: the state before it,
-    `label_state`), as its result says it when it closed nothing. Empty otherwise."""
-    if (on := _reached(st, si, fid, None, CHAIN_LINK)) is None:
-        return f"it closes nothing: {fid} is no facet of {si}"
-    if _by(on[1]) != CHAIN_LINK:
-        return f"it closes nothing: {fid} is closed by {_by_words(on[1])}"
-    if (now := standing(st, *on)) == CLOSED:
-        return f"{fid} was closed already" if was == CLOSED else ""
-    return f"it closes nothing: {fid} is {WORDS[now]}" + (
-        "; a confirmed hop closes it, once the finding it names, if any, is accepted, but none it was reopened on"
-        if now in OWES else "")
 
 
 def answer_words(st: dict, si: str, fid: str, kind: str) -> str:

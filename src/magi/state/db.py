@@ -44,7 +44,7 @@ from .knobs import KNOBS
 from .modes import DeadEndClaims, Mode, Owner, Pair, Work
 from .refusal import Refused
 
-SCHEMA_VERSION = 115
+SCHEMA_VERSION = 116
 SCHEMA_FLOOR = 110             # the oldest schema this MAGI opens
 LOCK_WAIT_S = 30.0             # how long a connection waits for another's lock on the file before it raises
 # the most events one bounded read of the log returns: its reader keeps a cursor and asks again after a full
@@ -743,6 +743,10 @@ SECTIONS: dict[str, _Section] = {
     "chain_reaches": _Section("chain_reaches", "from", {
         "from": TEXT.at("from_"), "to": TEXT.at("to_"), "via": TEXT, "reaches": NAMES},
         key_rest=("to", "via"), sparse=True, layer=KNOWLEDGE),
+    # the two ends a link joins (`chainlink.start`, `chainlink.end`), by the link; `outside` is a start
+    "chain_ends": _Section("chain_ends", "from", {
+        "from": TEXT.at("from_"), "to": TEXT.at("to_"), "via": TEXT, "outside": FLAG, "start": OPT_MAP.of(M.End),
+        "end": MAP.of(M.End)}, key_rest=("to", "via"), sparse=True, layer=KNOWLEDGE),
     "guardrail_blocks": _Section("guardrail_blocks", None, {
         "agent": TEXT, "model": TEXT, "task_class": TEXT, "scope_item": NULL_TEXT, "timestamp": TEXT,
         "operator_verdict": TEXT.of(M.GuardrailVerdict), "note": TEXT0, "released": FLAG}, sparse=True, rewrite=True, layer=OPERATIONS),

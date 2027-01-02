@@ -14,6 +14,7 @@ from collections.abc import Set as AbstractSet
 from dataclasses import dataclass
 
 from . import access as AC
+from . import chain_links as CL
 from . import facets as FC
 from . import facts as FT
 from . import inventory as IV
@@ -101,10 +102,15 @@ def _rights(st: dict, mp: Mapping, t: _Target | None) -> Iterator[Key]:
 
 
 def _chain(st: dict, mp: Mapping, t: _Target | None) -> Iterator[Key]:
-    """The links of the attack chain. The status is part of the key, so confirming or failing a link is new evidence."""
-    yield from (("attack_chain", link.get("from"), link.get("to"), link.get("via"), link.get("credential"),
-                 link.get("status"))
-                for link in st.get("attack_chain") or [] if t is None or {link.get("from"), link.get("to")} & t.names)
+    """The links of the attack chain, a target's those with an end on it. The status is part of the key, so taking a link back is new
+    evidence."""
+    at = CL.ended(st)
+
+    def on(link: Mapping) -> set[str]:
+        row = at.get(CL.ends(link)) or {}
+        return {link["from"], link["to"], *(e["host"] for e in (row.get("start"), row.get("end")) if e and "host" in e)}
+    yield from (("attack_chain", *CL.ends(link), link.get("credential"), link.get("status"))
+                for link in st.get("attack_chain") or [] if t is None or not t.called.isdisjoint(on(link)))
 
 
 def _facets(st: dict, mp: Mapping, t: _Target | None) -> Iterator[Key]:

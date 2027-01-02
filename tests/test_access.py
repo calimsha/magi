@@ -17,6 +17,7 @@ from fixtures.ledger_seed import (  # noqa: F401 (fixture)
     ret,
     seed,
     spawn,
+    stamp_of,
 )
 from fixtures.projections import holds
 from fixtures.rights_model import Told, footholds, rights
@@ -222,6 +223,7 @@ def _judged(s, told: list[Told], hosts: dict[str, str], domains: dict[str, str])
     with s.borrowed() as (st, mp):
         denied = {a["cred"] for a in st["accounts"] if a.get("status") == "denied"}
         rejected, accepted = ({f["id"] for f in st["findings"] if f.get("review") == verdict} for verdict in ("reject", "accept"))
+        rejected |= {x["via"] for x in st["attack_chain"] if x.get("status") == "failed"}
         barred = denied | ({TOKEN} if REF in denied else set())
         want = rights(told, hosts=hosts, domains=domains, barred=barred, rejected=rejected)
         down = {OTHER} if any(x["state"] == "down" for x in st.get("supports") or ()) else set()
@@ -264,7 +266,8 @@ def test_the_rights_are_those_of_the_reference_model_whatever_the_order_of_recor
     for _ in range(60):
         host, finding = rng.choice((HOST, OTHER, HELD, *named, TENANT)), None
         cred = rng.choice((REF, KEY, TOKEN, "loot/bob.txt"))
-        do = rng.choice(("read", "read", "word", "word", "check", "database", "approval", "review", "host", "directory", "support"))
+        do = rng.choice(("read", "read", "word", "word", "check", "database", "approval", "review", "host", "directory", "support", "link"))
+        via = rng.choice((None, "a key", "a session"))
         account, realm = rng.choice(("ann", "Ann", "bob")), rng.choice(("corp", "corp.test", host))
         service, place = rng.choice((("smb", "host"), ("ssh", "host"), ("mssql", "service"), ("443/tcp", "service")))
         ev: dict[str, Any] = {"kind": "login.seen", "basis": do, "service": service, "place": place}
@@ -284,7 +287,9 @@ def test_the_rights_are_those_of_the_reference_model_whatever_the_order_of_recor
         elif do == "word":
             (account, realm), answer = stamped[cred], rng.choice(("admin", "opened", "refused", "unseen", *(("runs",) if place == "host" else ())))
             finding = rng.choice((None, fid)) if s.state["findings"][0].get("review") != "reject" else None
-            as_worker(s, {**ev, "cred": cred, "finding": finding, "answers": {answer: {host: []}}}, W1)
+            hop = {"kind": "chainlink", "from": "a", "to": "b", "via": via, "status": "confirmed"}
+            word = {**ev, "cred": cred, "finding": finding, "answers": {answer: {host: []}}, **({"link": ("a", "b", via)} if via else {})}
+            s.apply_many([word, *([hop] if via else [])], actor=W1, stamp=stamp_of(s, W1))
         else:
             if do == "approval":
                 s.apply({"kind": "account.set", "cred": cred, "status": rng.choice(("denied", "approved"))}, actor="operator")
@@ -296,6 +301,8 @@ def test_the_rights_are_those_of_the_reference_model_whatever_the_order_of_recor
             elif do == "host" and host == HELD:
                 s.apply({"kind": "map.upsert_host", "host": HOST, "addresses": [HELD]})
                 hosts[HELD] = HOST
+            elif do == "link" and any(x["via"] == via for x in s.state["attack_chain"]):
+                as_worker(s, {"kind": "chainlink", "from": "a", "to": "b", "via": via, "status": rng.choice(("failed", "confirmed"))}, W1)
             elif do == "support":
                 net = {"10.0.0.6/32": (state := rng.choice(("up", "down")))}
                 s.apply({"kind": "support.set", "id": "su-1", "job": "j1", "nets": net, "ports": [], "stands_on": [], "state": state})
@@ -303,7 +310,9 @@ def test_the_rights_are_those_of_the_reference_model_whatever_the_order_of_recor
                 s.apply({"kind": "directory.upsert", "domain": "corp.test", "netbios": "CORP", "hosts": [HOST]})
                 domains = DOMAIN
             continue
-        told.append(Told(s.state["last_seq"], do, account, realm, host, place, service, cred, answer, finding))
+        seen = s.log.last("login.seen")
+        assert seen is not None
+        told.append(Told(seen["seq"], do, account, realm, host, place, service, cred, answer, finding, via if do == "word" else None))
         _judged(s, told, hosts, domains)
     holds(s)
     s.rebuild()

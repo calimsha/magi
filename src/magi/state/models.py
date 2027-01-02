@@ -1252,6 +1252,46 @@ _ANSWERS_OF: Mapping[LoginBasis, frozenset[LoginAnswer]] = {
 OUTCOMES_MAX = 40             # the entries one `record_outcome` takes
 
 
+LinkKey = Annotated[tuple[Filled, Filled, Filled], Field(description="a chain link by its `from`, `to` and `via`")]
+
+
+class LinkEnd(BaseModel):
+    """A foothold as an end of a chain link names it: the same fields are the same foothold."""
+    model_config = ConfigDict(extra="forbid")
+    host: str = Field(min_length=1, description="the one host, by its name or any of its addresses")
+    service: _LoginService = Field(default="", description=(
+        "the one service the level is at, as a login names it (`443/tcp`, `ssh`); left out, the machine itself"))
+    level: Level = Field(description=(
+        "`administers`, `runs` (commands on the machine) or `logs-in` are an account's; `reads` (data of the service) and `sends` "
+        "(requests leave from there) need none. A service that asks for no login is `reads`, or `administers` with the account `anonymous`"))
+    account: str | None = Field(default=None, min_length=1, description=(
+        "whose level it is, `REALM\\name` or the host's own `name`; left out where `credential` names it"))
+
+
+class SecretEnd(BaseModel):
+    """A secret that was used, as an end of a chain link."""
+    model_config = ConfigDict(extra="forbid")
+    credential: str = Field(min_length=1, description="a secret, by its recorded reference")
+
+
+class EffectEnd(BaseModel):
+    """The effect that a finding shows, as an end of a chain link."""
+    model_config = ConfigDict(extra="forbid")
+    finding: str = Field(min_length=1, description="an effect, by the id (F-n) of the finding that shows it")
+
+
+End = LinkEnd | SecretEnd | EffectEnd
+
+
+class Gained(BaseModel):
+    """A foothold, by its machine, that no record before gave, or with `account` a further account of a domain at one held already."""
+    model_config = ConfigDict(extra="forbid")
+    host: str
+    service: str = ""
+    level: Level
+    account: str | None = None
+
+
 class LoginSeen(_Ev):
     """What came of logins, observed together and never with the credential's value. A repeated pair starts another
     event; the time of a refusal is the event's."""
@@ -1265,6 +1305,8 @@ class LoginSeen(_Ev):
     cred: str = ""
     answers: dict[LoginAnswer, dict[str, list[str]]]    # answer -> host -> accounts, none beside a `cred` that names none
     finding: str | None = Field(default=None, min_length=1)     # a session's: the finding that documents the right
+    link: LinkKey | None = None               # … and the chain link that tells how it was gained (`chain_links.ends`)
+    gained: list[Gained] = Field(default_factory=list)          # stamped: what of it is news (`footholds.news`)
 
     @model_validator(mode="after")
     def _of_its_basis(self) -> LoginSeen:
@@ -1272,8 +1314,8 @@ class LoginSeen(_Ev):
             raise ValueError("database relations name historical rights, no job and no credential reference")
         if other := self.answers.keys() - _ANSWERS_OF[self.basis]:
             raise ValueError(f"basis {self.basis} gives no answer {', '.join(sorted(other))}")
-        if self.basis != "word" and self.finding is not None:
-            raise ValueError("only a session's word names the finding that documents a right")
+        if self.basis != "word" and (self.finding is not None or self.link is not None):
+            raise ValueError("only a session's word names the finding or the link that documents a right")
         if self.basis == "word" and self.job:
             raise ValueError("a session's word is read from no job")
         if self.basis == "word" and not self.cred and self.answers.keys() & {"opened", "refused"}:
@@ -2184,7 +2226,8 @@ class CoverageStage(_Ev):
 
 
 class ChainLink(_Ev):
-    """One link of the attack chain, identified by `from`, `to` and `via`: recording it again updates that link."""
+    """One link of the attack chain, identified by `from`, `to` and `via`: recording it again updates that link. `from` and `to` are
+    the text of `start` and `end`, which the ledgers before them lack (`footholds.end_text`)."""
     kind: Literal["chainlink"] = "chainlink"
     from_: str = Field(alias="from")
     to: str
@@ -2202,7 +2245,10 @@ class ChainLink(_Ev):
         "the other targets in scope that the new rights cover, when they reach further than your own (the administration "
         "of an identity service, a cloud organisation, a cluster, a hypervisor, a fleet's management): each a host, a "
         "range or `*.` and the name its hosts are under"))
-    gains: bool | None = None       # stamped: it led to a state no crossed hop led to, while a result goal was in force
+    start: Literal["outside"] | End | None = None       # None: not recorded
+    end: End | None = None
+    gained: list[Gained] = Field(default_factory=list)      # stamped, as `LoginSeen.gained`: of a level no account holds
+    gains: bool | None = None       # of older events alone
 
 
 PortState = Literal["open", "filtered", "closed"]
@@ -3021,7 +3067,7 @@ def parse_recorded(row: dict) -> Any:
 
 # The version this MAGI writes on each event: a new kind, field or value and a changed shape bump it, and an event above
 # it is refused on read
-EVENT_VERSION = 173
+EVENT_VERSION = 174
 # The first version whose ledger holds the refusals under a rule of engagement (`RuleRefused`)
 REFUSALS_FROM = 172
 # The oldest version this MAGI reads: a ledger with an event below it is refused at open, so no model or fold keeps a

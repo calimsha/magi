@@ -87,7 +87,7 @@
   right: runs
   at: host
   closes: {record: chain-link}
-  do: Record the hop that gave this account with `record_chainlink`, its `facet` this step's id and its status `confirmed`; a hop recorded without it is recorded again with it.
+  do: Record the hop that gave this account with `record_chainlink`, its `end` this host at the level the account holds; one recorded already closes this step.
 
 - id: reuse-tried
   title: A recovered password tried on the other accounts

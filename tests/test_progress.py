@@ -88,13 +88,10 @@ STEPS: list[tuple[str, dict[str, Any], bool]] = [
     ("record_outcome", _logged_in(service="ssh"), True),                                      # now known to work on h1
     ("record_outcome", _logged_in(service="ssh"), False),
     ("record_outcome", _logged_in(service="443/tcp", place="service"), True),                 # and at an application of it
-    ("record_chainlink", {"from": "h1", "to": "h2", "via": "ssh", "credential": "evidence/c1.txt"}, True),
-    ("record_chainlink", {"from": "h1", "to": "h2", "via": "ssh", "credential": "evidence/c1.txt"}, False),
-    ("record_chainlink", {"from": "h1", "to": "h3", "via": "smb", "status": "hypothesis"}, True),        # a new link
-    ("record_chainlink", {"from": "h1", "to": "h3", "via": "smb", "status": "hypothesis"}, False),
-    ("record_chainlink", {"from": "h1", "to": "h3", "via": "smb", "status": "confirmed"}, True),         # confirmed
-    ("record_chainlink", {"from": "h1", "to": "h3", "via": "smb"}, False),                                # no status named
-    ("record_chainlink", {"from": "h1", "to": "h3", "via": "smb", "status": "failed"}, True),            # failed after all
+    ("record_chainlink", {"end": {"host": "h1", "level": "runs", "account": "svc"}, "via": "ssh"}, True),
+    ("record_chainlink", {"end": {"host": "h1", "level": "runs", "account": "svc"}, "via": "ssh"}, False),
+    ("record_chainlink", {"end": {"host": "h1", "service": "445/tcp", "level": "reads"}, "via": "smb"}, True),     # a new link
+    ("record_chainlink", {"failed": 2}, True),                                                             # taken back
     ("record_attempt", {"facet": "auth", "outcome": "failed", "note": "default credentials"}, False),
     ("record_attempt", {"facet": "auth", "outcome": "failed", "note": "default credentials"}, False),
     ("record_attempt", {"facet": "web", "outcome": "structural"}, False),

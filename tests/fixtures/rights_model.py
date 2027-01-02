@@ -18,6 +18,11 @@ class Told(NamedTuple):
     cred: str
     answer: str
     finding: str | None = None
+    link: str | None = None
+
+    def falls(self, rejected: Collection[str]) -> bool:
+        """Whether what it rests on is among `rejected`, the findings a review rejected and the links taken back."""
+        return self.finding in rejected or self.link in rejected
 
 
 def rights(told: list[Told], *, hosts: Mapping[str, str], domains: Mapping[str, str], barred: Collection[str],
@@ -35,7 +40,7 @@ def rights(told: list[Told], *, hosts: Mapping[str, str], domains: Mapping[str, 
         # a database says no time, so it speaks of before any refusal
         live = [t for n, t in enumerate(of) if t.answer in STRENGTH and (n > ended[-1] and t.basis != "database" if ended else True)]
         words = [t for t in live if t.basis == "word"][-1:]
-        shown, said = [t for t in live if t.basis != "word"], [t for t in words if t.finding not in rejected]
+        shown, said = [t for t in live if t.basis != "word"], [t for t in words if not t.falls(rejected)]
         if cred in barred or not shown + said:
             continue
         by_tool, by_word = (max((STRENGTH[t.answer] for t in ts), default=0) for ts in (shown, said))
@@ -84,5 +89,5 @@ def footholds(told: list[Told], *, hosts: Mapping[str, str], domains: Mapping[st
         whose = {who: ts for who, ts in of.items() if not any(g != at and covers(g, at) and who in gone[g] for g in gone)}
         if whose:
             last = max((t for ts in whose.values() for t in ts), key=lambda t: t.seq)
-            out[at] = (frozenset(whose), False, "rejected" if last.finding in rejected else "denied" if last.cred in barred else "no more")
+            out[at] = (frozenset(whose), False, "rejected" if last.finding in rejected else "taken back" if last.link in rejected else "denied" if last.cred in barred else "no more")
     return out

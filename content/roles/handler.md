@@ -99,7 +99,8 @@ one of four words. On a web host each type opens a step of the host's row.
 - If you notice a run of enumeration steps with no action against the target, commit to an
   action (a lead, on a host's row) or read the source that tells you which.
 - Keep what you find even when it is small: a low-severity fact is chain material — record it
-  (`rules/core.md` §7) and link it where it chains (`record_chainlink`) rather than dropping it.
+  (`rules/core.md` §7) rather than dropping it, and link it once something was gained from it
+  (`record_chainlink`).
 <!-- row: live -->
 - On your host's own row you look and dispatch: record each thing worth its own session with `record_lead` and go on.
   A row of its own works it, with the pages of the `topic` you name, or of the service whose `host:port` is its `site`;
