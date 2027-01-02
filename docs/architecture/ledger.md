@@ -240,10 +240,22 @@ Where a limit on logins holds, the logins themselves are counted before they are
 
 The counts, the password policy a login is held to and the reserved accounts go by the host as the login named it, its address or a name the map gives that address. A record that joins an address to a machine therefore moves rights and no count.
 
-A foothold has no event of its own. It is an account's right to run commands on a host or to administer it, read from the outcomes as every right is. How rows share test accounts, with their leases and login turns, is in [`tracks.md`](tracks.md#test-accounts).
+How rows share test accounts, with their leases and login turns, is in [`tracks.md`](tracks.md#test-accounts).
 
 *In the code:* `state/secret_gate.py`, `state/store.py` (`EventStore._gate_secrets`), `state/models.py` (`NO_GATE_KEYS`, `LoginTry`), `state/leases.py`, `state/fold/leases.py` (`_approval_refusal`), `state/fold/findings.py` (`_cred_set_admit`), `coordinator/gates.py` (`_approve_creds`), `coordinator/startup.py` (`install_provided_creds`), `mcp/credguard.py`,
 `coordinator/preflight.py` (`_settle`), `state/access.py` (`held`, `tried`, `unanswered`, `counted`), `state/fold/leases.py` (`p_access`, `p_access_uses`, `p_access_tries`).
+
+### Footholds
+
+A **foothold** is one thing the run holds: a host, a place on it and a level. The host is the machine, whichever of its addresses a record named. The place is the machine itself or one service of it. The level is that of a right, which an account holds. Two accounts with the same level at one place are one foothold that lists both.
+
+What is held comes from the rights alone, so a foothold begins and ends with them. The projection `footholds` adds what a right does not keep: each place and level a record ever gave, with the account, the finding it rests on, the row of the session and when it was first recorded. What that history holds and no standing foothold covers is shown as lost, with the reason: a session says it holds no more, its credential is denied, or its finding was rejected. Administering a machine covers all there is on it, and at one place administering covers running commands, and that covers logging in. While the path to a host is down, every foothold on it is lost too, and is back with the path.
+
+A level that only a session claims is marked as its word. The mark goes once a tool showed the level for one of the accounts, or once the finding it rests on is accepted. A tool's refusal alone puts a foothold in doubt and loses nothing.
+
+Nothing opens by a foothold: the steps of a checklist ask for rights. The planner reads the list in the section `footholds` of its chain lens, a line a host, and a session reads in its brief what is held on its own host.
+
+*In the code:* `state/footholds.py` (`held`, `way`, `sorted_hosts`, `covers`), `state/fold/footholds.py` (`p_footholds`), `state/views/planner.py` (`_foothold_rows`), `state/views/spawn.py` (`_foothold_rows`).
 
 ## Findings and leads
 

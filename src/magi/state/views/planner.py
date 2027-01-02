@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import json
 from collections import Counter
-from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from itertools import accumulate
@@ -28,6 +28,7 @@ from .. import dead_ends as DE
 from .. import directory as D
 from .. import environment as EN
 from .. import facets as FC
+from .. import footholds as FH
 from .. import gates as GT
 from .. import goals as GL
 from .. import helpers as HS
@@ -50,7 +51,7 @@ from ..models import PRECONDITIONS_MAX, SEVERITIES, UNRATED
 from ..queries import map_component, map_host
 from ..secret_gate import shown_cred
 from ..surfaces import gui_surface
-from ..text import fitted, on_lines, one_line, short_name
+from ..text import cut, fitted, on_lines, one_line, short_name
 from ..tracks import hostkey
 from . import plan as PL
 from .common import bounded, live_grants, some
@@ -91,7 +92,7 @@ def seed_summary(st: dict, mp: Mapping) -> str:
 PLANNER_ROWS = 40        # rows the planner's lens lists of a section, the findings apart
 PLANNER_FINDINGS = 30    # findings it lists, and leads
 CHAIN_LENS = "planner-chain"
-SectionName = Literal["reach", "environment", "inventory", "readings", "findings"]
+SectionName = Literal["footholds", "reach", "environment", "inventory", "readings", "findings"]
 SECTIONS: tuple[str, ...] = get_args(SectionName)    # the sections a planner lens prints alone (`section_page`)
 
 
@@ -167,23 +168,28 @@ def _hop_lines(st: dict, names: dict[str, str], accounts: dict[str, str]) -> lis
     return out
 
 
-def _right_entry(r: AC.Right) -> str:
-    """One right on a host: the account, the service it stands at where that is not the host, how strongly, and by what."""
-    who = AC.account_label(r._asdict()) if r.account else "account not recorded"
-    at = f" at {AC.service_label(r.service)}" if r.place == AC.SERVICE else ""
-    via = ", ".join(f"credential {shown_cred({'cred': c})[0]}" for c in r.creds) or "no recorded credential"
-    return f"{who}{at} — {AC.strength_text(r)} ({via})"
+FOOTHOLDS_HEAD = "-- footholds (a line a host: what the run holds there and the accounts that do, then what it lost) --"
+HELD_SHOWN, HOLDERS_SHOWN = 8, 4         # the footholds a line names of its host, and the accounts of each
 
 
-def _access_lines(rights: Iterable[AC.Right], names: dict[str, str]) -> list[str]:
-    held: dict[str, list[str]] = {h: [] for h in names.values()}
-    for r in rights:
-        held.setdefault(names.get(r.host, r.host), []).append(_right_entry(r))
-    quiet = [h for h, entries in held.items() if not entries]
-    out = ["-- accounts per host (the right each holds there: admin, runs, opened) --",
-           *[f"  {h}: {'; '.join(entries)}" for h, entries in held.items() if entries],
-           *([f"  no account recorded: {some(quiet)}"] if quiet else [])]
-    return out if len(out) > 1 else out + ["  none"]
+def _foothold_rows(st: dict, mp: Mapping, names: Mapping[str, str]) -> list[str]:
+    """A line for each host on which something was ever held, the oldest first; the strongest of it first."""
+    on: dict[str, list[FH.Held]] = {}
+    for h in FH.held(st, mp):
+        on.setdefault(h.at.host, []).append(h)
+    out = []
+    for host, of in on.items():
+        told = [FH.words(h, HOLDERS_SHOWN) for h in FH.strongest(of)]
+        more = f" (+{len(told) - HELD_SHOWN} more)" if len(told) > HELD_SHOWN else ""
+        out.append(f"  {cut(names.get(host, host), FH.HOST_MAX)}: {'; '.join(told[:HELD_SHOWN])}{more}")
+    return out
+
+
+def _foothold_lines(st: dict, mp: Mapping, names: Mapping[str, str]) -> list[str]:
+    rows = _foothold_rows(st, mp, names)
+    more = len(rows) - PLANNER_ROWS
+    return [FOOTHOLDS_HEAD, *(rows[:PLANNER_ROWS] or ["  none"]),
+            *([f"  (+{more} more: {_read_on(CHAIN_LENS, 'footholds', PLANNER_ROWS)})"] if more > 0 else [])]
 
 
 def _reach_line(st: dict, mp: Mapping, si: str) -> str:
@@ -470,7 +476,7 @@ def chain(st: dict, mp: Mapping, *, planner: bool = False, inventory: Digest | N
     ways = AC.tried(st, mp)
     held, rights = AC.rights(ways), AC.by_cred(ways)
     return on_lines([
-        *([*_access_lines(held, names), *_reach_lines(st, mp),
+        *([*_foothold_lines(st, mp, names), *_reach_lines(st, mp),
            *_environment_lines(st, mp), *_directory_lines(st, names), *_inventory_lines(st, inventory),
            *_reading_lines(inventory)]
           if planner else []),
@@ -540,8 +546,13 @@ def _findings_section(st: dict, mp: Mapping, digest: Digest | None) -> _Section:
                     PLANNER_FINDINGS)
 
 
+def _footholds_section(st: dict, mp: Mapping, digest: Digest | None) -> _Section:
+    rows = _foothold_rows(st, mp, shown_hosts(st, mp))
+    return _Section(None, (_Part(FOOTHOLDS_HEAD, len(rows), lambda lo, hi: rows[lo:hi]),), PLANNER_ROWS)
+
+
 _SECTION_VIEWS: dict[str, Callable[[dict, Mapping, Digest | None], _Section]] = {
-    "reach": _reach_section, "environment": _environment_section, "inventory": _inventory_section,
+    "footholds": _footholds_section, "reach": _reach_section, "environment": _environment_section, "inventory": _inventory_section,
     "readings": _readings_section,
     "findings": _findings_section}
 

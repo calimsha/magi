@@ -23,6 +23,7 @@ ALLOWED = {
     "state/invariants.py": "audit: `recorded`, what the run's invariants and its account read",
     "state/fold/control.py": "rebuild: the references of the settings and of the requests' table",
     "state/fold/findings.py": "rebuild: the reference of the drafts",
+    "state/fold/footholds.py": "rebuild: the reference of the footholds",
     "state/fold/gates.py": "rebuild: the reference of the gate history",
     "state/fold/handlers.py": "rebuild: the reference of the sessions",
     "state/fold/inventory.py": "rebuild: the reference of where each host was first recorded",

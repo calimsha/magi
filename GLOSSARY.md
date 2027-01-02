@@ -746,6 +746,11 @@ _Avoid_: denied credential (the operator's decision on one credential)
 What an account may do at a place: log in, run commands, or administer. The place is a host, or one service of it, so an application's administrator has no right on the host the application runs on. A right is in doubt once a tool was refused where the account got in before, and ends when a session says that it no longer holds.
 _Avoid_: capability (what a finding makes possible)
 
+**Foothold**:
+One thing the run holds: a host, a place on it, which is the machine or one service, and a level, such as running commands. It lists every account that has that level there. It is lost when nothing behind it stands any more, or while the path to its host is down.
+The phase `foothold` of a checklist and the facts `foothold.<check>` are named after the word and mean something else: the steps that open with the first attempt, and the answers to the checks an account owes.
+_Avoid_: access, position, shell
+
 **Derived credential**:
 A token or a key a handler got by logging in with another credential. It needs no approval of its own once the first one has it.
 

@@ -50,7 +50,9 @@ and why.
 - **Read before you direct.** `ledger_view` and `ledger_events` give the records, a hand-back's
   included, `read_engagement_file` the files under the engagement directory (a finding once
   promoted, the transcripts, the deliverables), `coordinator_log` a running session's calls,
-  `read_source_file` a repository's file when a join has to be checked against the code. A
+  `read_source_file` a repository's file when a join has to be checked against the code. The section
+  `footholds` of the chain lens lists what the run holds on each host and what it lost; a level
+  marked `session says` was shown by no tool and no accepted finding. A
   worker's notes, a draft under review, its evidence and job output stay in the pod, which you do
   not read: judge them by the hand-back, the reviewer's verdict and the ledger, and never steer a
   session to show you a file. You audit nothing yourself: a flaw you think you see is a `lead` for

@@ -28,6 +28,7 @@ from .. import directory as D
 from .. import environment as EN
 from .. import facets as FC
 from .. import fixtures as FX
+from .. import footholds as FH
 from .. import gates as GT
 from .. import kinds as K
 from .. import leases as LS
@@ -71,7 +72,7 @@ if TYPE_CHECKING:
     from ..store import EventStore
 
 # The most lines a brief shows of each list, the rest counted (`accounts`: the most names on one line)
-BRIEF_LIMITS = {"ports": 30, "facts": 20, "entrypoints": 20, "findings": 10, "host_findings": 60, "leads": 30,
+BRIEF_LIMITS = {"footholds": 6, "ports": 30, "facts": 20, "entrypoints": 20, "findings": 10, "host_findings": 60, "leads": 30,
                 "creds": 10, "lockout": 10, "dead_ends": DE.SHOWN_MAX, "kept_live": 48,
                 "tables": 20, "cleanup": 10, "changes": 10, "listeners": 8, "gates": 8, "siblings": 5, "intel": 10, "accounts": 10}
 
@@ -487,6 +488,16 @@ def _waived_rows(st: dict, si: str) -> list[str]:
     return [_cleanup_row(x) for x in st.get("cleanup", []) if x.get("scope_item") == si and x.get("status") == "waived"]
 
 
+HOLDERS_SHOWN = 3       # the accounts a brief names of each foothold
+
+
+def _foothold_rows(st: dict, mp: Mapping, si: str) -> list[str]:
+    """What the run holds on the host of row `si`, then what it lost there, each since when."""
+    if (host := RW.own_host(st, si)) is None:
+        return []
+    return [f"  - {FH.words(h, HOLDERS_SHOWN)}, since {h.since_ts[:16].replace('T', ' ')}" for h in FH.strongest(FH.held(st, mp, (host,)))]
+
+
 def _listener_rows(st: dict, si: str) -> list[str]:
     return [f"  - {x['port']}" + (f": {x['purpose']}" if x.get("purpose") else "")
             for x in st.get("listeners", []) if x.get("handler") == si]
@@ -758,7 +769,7 @@ def _table_lines(st: Mapping, si: str) -> list[str]:
     return [f"  - {t}" for t in (*RN.tables(st, TR.host_of(si)), *known)]
 
 
-SectionName = Literal["title", "goals", "orders", "track", "lease", "reach", "map", "tables", "cluster", "objects", "directory",
+SectionName = Literal["title", "goals", "orders", "track", "lease", "reach", "footholds", "map", "tables", "cluster", "objects", "directory",
                       "reopened", "work", "facets", "owed", "findings", "leads", "handed-leads", "waiting-leads",
                       "host-findings", "source-findings", "kept-live", "intel", "credentials", "lockout", "uses", "dead-ends", "claims",
                       "refuted", "lifted", "conditional", "met", "cleanup", "waived", "changes", "listeners", "gates", "handback",
@@ -772,6 +783,7 @@ SECTIONS: tuple[Section, ...] = (
     Section("track", ALWAYS, track_brief),
     Section("lease", ALWAYS, lambda r: lease_brief(r.st, r.si)),
     Section("reach", ALWAYS, lambda r: R.brief_lines(r.st, r.host, r.si)),
+    Section("footholds", ALWAYS, lambda r: _foothold_rows(r.st, r.mp, r.si), "held on this host, whichever row of the run gained it:", "footholds"),
     Section("map", STAGE, _mapped_lines),
     Section("tables", ALWAYS, lambda r: _table_lines(r.st, r.si),
             ("tables the harness keeps of this host, its runs' newest first, then the endpoints something else names; "

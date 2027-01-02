@@ -1024,6 +1024,7 @@ def _login_realm(value: str) -> str:
 _LoginService = Annotated[str, AfterValidator(_login_service)]
 _LoginRealm = Annotated[str, Field(max_length=HOST_NAME_MAX), AfterValidator(_login_realm)]
 RightAsked = Literal["logs-in", "runs", "administers"]      # how strong a right a checklist or a condition asks for
+Level = Literal[RightAsked, "reads", "sends"]                # … and of a foothold, whose last two no account holds (`state/footholds.py`)
 WaitKind = Literal["right", "port", "scope", "judgement"]
 JudgedBy = Literal["client", "depth", "block"]
 # by kind, the fields a `Wait` has to name and those it may; a `right` names a host or a realm (`Wait._held`)

@@ -74,8 +74,7 @@ def test_the_planner_lenses_name_hosts_access_and_reach_and_leave_the_technique_
     purposes) stays out of the planner's lenses; the operator's keep it."""
     s = narrated(mk(tmp_path))
     chain, brief = viewed(s, "planner-chain"), viewed(s, "planner-brief")
-    assert "  10.0.0.5: owen — opened (credential evidence/owen.pw)" in chain.splitlines()       # a hop's words give no right
-    assert on_a_line(chain, "no account recorded", "10.0.0.6")
+    assert "  10.0.0.5: logs in: owen" in chain.splitlines()       # a hop's words give no foothold
     assert "admin-root" not in chain
     assert on_a_line(chain, "10.0.0.5", "reach direct", "22/tcp:ssh", "80/tcp:http")
     assert on_a_line(chain, "10.0.0.6", "reach unknown", "445/tcp:microsoft-ds")
@@ -225,9 +224,7 @@ def test_access_lines_keep_realms_and_a_mixed_case_hosts_confirmation(tmp_path):
     brief = viewed(s, "spawn-brief", "dc01.corp.local")
     assert on_a_line(brief, "loot/old.txt", "holds here dc01.corp.local: opened", "ssh opened")
     assert "works on" not in brief
-    chain = viewed(s, "planner-chain")
-    assert on_a_line(chain, "old\\svc", "loot/old.txt")
-    assert on_a_line(chain, "new\\svc", "loot/new.txt")
+    assert on_a_line(viewed(s, "planner-chain"), "dc01.corp.local: logs in", "old\\svc", "new\\svc")
 
 
 def test_an_account_a_session_gained_keeps_its_own_realm(tmp_path):
@@ -239,8 +236,8 @@ def test_an_account_a_session_gained_keeps_its_own_realm(tmp_path):
     as_worker(s, session_says("runs", host, accounts=["svc"], realm="OLD"), "worker:w1")
     s.apply({"kind": "cred.set", "cred": "loot/new.txt", "type": "password", "found_on": host,
              "username": "NEW\\svc"})
-    chain = viewed(s, "planner-chain").split("-- accounts per host", 1)[1].split("\n--", 1)[0]
-    assert "old\\svc — runs, session says (no recorded credential)" in chain and "NEW\\svc" not in chain
+    chain = viewed(s, "planner-chain").split("-- footholds", 1)[1].split("\n--", 1)[0]
+    assert "runs commands, session says: old\\svc" in chain and "NEW\\svc" not in chain
 
 
 def test_the_credential_summary_reads_the_accounts_once_for_all_its_credentials():
@@ -348,7 +345,7 @@ def test_a_spawn_brief_bounds_the_sibling_rows_and_counts_the_rest():
 def test_every_lens_renders_and_a_lens_that_is_not_one_is_refused(tmp_path):
     s = mk(tmp_path)
     seed(s, "h1")
-    marks = {"brief": "COVERAGE 1:", "next": "cold", "chain": "untried credential reuse", "planner-chain": "accounts per host",
+    marks = {"brief": "COVERAGE 1:", "next": "cold", "chain": "untried credential reuse", "planner-chain": "footholds (a line a host",
              "planner-brief": "COVERAGE 1:", "spawn-brief": "SPAWN BRIEF: h1", "seed-summary": "h1: nothing mapped yet",
              "rehydrate": "COVERAGE 1:", "debrief": "DEBRIEF t", "directory": "DIRECTORY", "products": "PRODUCTS 0",
              "access": "ACCESS 0",

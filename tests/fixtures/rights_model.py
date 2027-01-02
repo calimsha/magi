@@ -47,3 +47,42 @@ def rights(told: list[Told], *, hosts: Mapping[str, str], domains: Mapping[str, 
             (max(by_tool, by_word), by_tool, doubt, cred))
     return {key: (best := max(w[0] for w in of), best > max(w[1] for w in of), all(w[2] for w in of if w[0] == best),
                   frozenset(w[3] for w in of) - {""}) for key, of in out.items()}
+
+
+LEVEL = {1: "logs-in", 2: "runs", 3: "administers"}
+
+
+def covers(a: tuple[str, str, str], b: tuple[str, str, str]) -> bool:
+    """Whether foothold `a`, (host, service or "", level), covers `b`."""
+    rank = {"logs-in": 1, "runs": 2, "administers": 3}
+    return a[0] == b[0] and (a[1:] == ("", "administers") or a[1] == b[1] and (
+        a[2] == b[2] or rank.get(a[2], 0) > rank.get(b[2], 9)))
+
+
+def footholds(told: list[Told], *, hosts: Mapping[str, str], domains: Mapping[str, str], barred: Collection[str], rejected: Collection[str],
+              accepted: Collection[str], down: Collection[str]) -> dict[tuple, tuple[frozenset[str], bool, str]]:
+    """(host, service, level) -> (its accounts, whether it is a claim nobody checked, a word of why it is lost): what stands by
+    `rights`, and what the records gave that nothing of it covers. `down`: the hosts whose path is down."""
+    stand: dict[tuple, dict[str, bool]] = {}
+    for (name, realm, host, place, service), (strength, claimed, *_) in rights(
+            told, hosts=hosts, domains=domains, barred=barred, rejected=rejected).items():
+        who = name if realm == host else f"{realm}\\{name}"
+        stand.setdefault((host, service if place == "service" else "", LEVEL[strength]), {})[who] = claimed
+    gave: dict[tuple, dict[str, list[Told]]] = {}
+    for t in told:
+        if t.answer in STRENGTH and (t.cred or t.basis == "word" or t.answer == "admin"):
+            host = hosts.get(t.host, t.host)
+            local = t.realm in ("", t.host) or hosts.get(t.realm, t.realm) == host
+            who = (t.account.lower() if local else f"{domains.get(t.realm, t.realm)}\\{t.account.lower()}") if t.account else t.cred
+            gave.setdefault((host, t.service if t.place == "service" else "", LEVEL[STRENGTH[t.answer]]), {}).setdefault(who, []).append(t)
+    out = {}
+    for at, whose in stand.items():
+        checked = not all(whose.values()) or any(t.finding in accepted for who in whose for t in gave[at].get(who, ()))
+        out[at] = (frozenset(whose), not checked, "down" if at[0] in down else "")
+    gone = {at: of for at, of in gave.items() if not any(covers(s, at) for s in stand)}
+    for at, of in gone.items():
+        whose = {who: ts for who, ts in of.items() if not any(g != at and covers(g, at) and who in gone[g] for g in gone)}
+        if whose:
+            last = max((t for ts in whose.values() for t in ts), key=lambda t: t.seq)
+            out[at] = (frozenset(whose), False, "rejected" if last.finding in rejected else "denied" if last.cred in barred else "no more")
+    return out

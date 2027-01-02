@@ -345,7 +345,7 @@ def names_on(st: Mapping, mp: Mapping, hosts: Collection[str]) -> dict[str, set[
             for n, m in machines(st, mp, hosts).items()}
 
 
-def _barred(st: Mapping, mp: Mapping, creds: Collection[str]) -> set[str]:
+def denied(st: Mapping, mp: Mapping, creds: Collection[str]) -> set[str]:
     """Those of `creds` that are denied, or derive from one that is."""
     rows = {ref: c for ref in creds if (c := RW.find(st["cred_approvals"], "cred", ref)) is not None}
     links = mp.tables.derived(rows) if rows and isinstance(mp, RW.MapView) else {}
@@ -398,7 +398,7 @@ def _ways(st: Mapping, mp: Mapping, tied: _Tied, rows: list[Row],
     same: dict[tuple, list[Row]] = {}
     for r in rows:
         same.setdefault((tied.who(r), tied.host(r["host"]), r["place"], r["service"], r["cred"]), []).append(r)
-    barred, rejected = fallen or (_barred(st, mp, {r["cred"] for r in rows}), _rejected(st, rows))
+    barred, rejected = fallen or (denied(st, mp, {r["cred"] for r in rows}), _rejected(st, rows))
     return [(who, _way(who, tied, of, barred=cred in barred, rejected=rejected)) for (who, *_, cred), of in same.items()]
 
 
@@ -524,7 +524,7 @@ def held_at(st: Mapping, mp: Mapping, hosts: Iterable[str]) -> dict[str, list[Ri
     on: dict[str, list[Row]] = {}
     for r in (rows := _asked(mp, lambda view: view.rows(set().union(*called.values())))):
         on.setdefault(r["host"], []).append(r)
-    tied, fallen = _Tied(st, mp, on), (_barred(st, mp, {r["cred"] for r in rows}), _rejected(st, rows))
+    tied, fallen = _Tied(st, mp, on), (denied(st, mp, {r["cred"] for r in rows}), _rejected(st, rows))
     return {h: rights(w for _, w in _ways(st, mp, tied, [r for n in called.get(key, ()) for r in on.get(n, ())], fallen))
             for h, key in named.items()}
 
@@ -908,7 +908,7 @@ def proven(st: Mapping, mp: Mapping, realm: Realm, account: str, creds: Collecti
         if (subject_key(r["account"] or own.get(r["cred"], "")) or UNNAMED) == account and (
                 r["realm"] in realm.names or realm.own and r["realm"] not in domains):
             of.setdefault(r["cred"], []).append(r)
-    barred = _barred(st, mp, of)
+    barred = denied(st, mp, of)
     return {cred for cred, same in of.items() if cred not in barred and max(r["opened"] for r in same) > max(r["refused"] for r in same)
             and not _rejected(st, ({"finding": f} for r in same for f in json.loads(r["findings"])))}
 

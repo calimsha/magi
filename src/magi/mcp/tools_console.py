@@ -188,7 +188,8 @@ class ConsoleTools(Bodies):
         membership counts, each host's shares with each identity's access), access (each account's login answers by
         host, and the hosts it was not tried on), debrief, rehydrate, seed-summary, raw (the snapshot as JSON), or
         planner-chain and planner-brief (chain and brief in the planner's wording). The
-        planner-chain lens lists the first rows of its sections reach, environment, inventory (what awaits a
+        planner-chain lens lists the first rows of its sections footholds (what the run holds on each host, at which
+        level and by which accounts, and what it lost and why), reach, environment, inventory (what awaits a
         promotion, the first to promote first), readings (what the scouts read of a list or a range) and findings (the
         leads after them), and each of them but environment ends with a count of the rows left that names the call reading on from there. With `section`,
         planner-chain or planner-brief prints that section alone, uncut, one page from row `offset`, ending with the

@@ -19,7 +19,7 @@ from fixtures.ledger_seed import (  # noqa: F401 (fixture)
     spawn,
 )
 from fixtures.projections import holds
-from fixtures.rights_model import Told, rights
+from fixtures.rights_model import Told, footholds, rights
 
 from magi.clock import utc_stamp
 from magi.coordinator.inbox import SessionInbox
@@ -27,6 +27,7 @@ from magi.ingest import FORMATS, ingest
 from magi.mcp import noiseguard
 from magi.state import EventStore, Refused
 from magi.state import access as AC
+from magi.state import footholds as FH
 from magi.state import gate_ask as GA
 from magi.state import inbox as IB
 from magi.state import models as M
@@ -36,6 +37,7 @@ from magi.state.views import viewed
 REF = "loot/svc.txt"
 HOST, OTHER = "10.0.0.5", "10.0.0.6"
 HELD = "10.0.0.7"               # a second address of HOST, once a record says so
+TENANT = "shop.example"         # a host by its name alone, as a cloud tenant is
 NOW = datetime(2026, 11, 1, 12, 30, tzinfo=UTC)
 
 
@@ -216,11 +218,18 @@ def _owed(s, **asked) -> list[tuple[str, str]]:
 
 
 def _judged(s, told: list[Told], hosts: dict[str, str], domains: dict[str, str]) -> None:
-    """Every right the store tells is the one the reference model gives, whole and by row."""
+    """Every right and every foothold the store tells is the one the reference model gives, whole and by row."""
     with s.borrowed() as (st, mp):
         denied = {a["cred"] for a in st["accounts"] if a.get("status") == "denied"}
-        rejected = {f["id"] for f in st["findings"] if f.get("review") == "reject"}
-        want = rights(told, hosts=hosts, domains=domains, barred=denied | ({TOKEN} if REF in denied else set()), rejected=rejected)
+        rejected, accepted = ({f["id"] for f in st["findings"] if f.get("review") == verdict} for verdict in ("reject", "accept"))
+        barred = denied | ({TOKEN} if REF in denied else set())
+        want = rights(told, hosts=hosts, domains=domains, barred=barred, rejected=rejected)
+        down = {OTHER} if any(x["state"] == "down" for x in st.get("supports") or ()) else set()
+        places = footholds(told, hosts=hosts, domains=domains, barred=barred, rejected=rejected, accepted=accepted, down=down)
+        for among in (None, (HOST, HELD), (OTHER,), ("b.corp.test", TENANT)):
+            here = {at: x for at, x in places.items() if among is None or at[0] in {hosts.get(h, h) for h in among}}
+            assert {tuple(h.at): (frozenset(a.lower() for a in h.accounts), h.claimed) for h in FH.held(st, mp, among)} == {at: x[:2] for at, x in here.items()}
+            assert all(here[tuple(h.at)][2] in h.lost if here[tuple(h.at)][2] else not h.lost for h in FH.held(st, mp, among))
 
         def got(*asked):
             return {(r.account.lower() or r.creds[0], r.realm, r.host, r.place, r.service): (r.strength, r.claimed, r.doubt, frozenset(r.creds))
@@ -239,8 +248,8 @@ def _judged(s, told: list[Told], hosts: dict[str, str], domains: dict[str, str])
 @pytest.mark.parametrize("seed_", range(12))
 def test_the_rights_are_those_of_the_reference_model_whatever_the_order_of_records_and_of_the_names_learnt(tmp_path, seed_):
     """Records name a host by one of its addresses or its name and a domain by any of its names, and the map and the directory
-    tie them at some later time; approvals and reviews come and go between. The second address is a row of its own in every
-    other run."""
+    tie them at some later time; approvals, reviews and the path to a host come and go between. The second address is a row of
+    its own in every other run."""
     rng = random.Random(seed_)
     s = _run(tmp_path, (REF, "CORP\\ann"), (KEY, None), ("loot/bob.txt", "bob"))
     if seed_ % 2:
@@ -253,9 +262,9 @@ def test_the_rights_are_those_of_the_reference_model_whatever_the_order_of_recor
     stamped = {REF: ("ann", "corp"), TOKEN: ("ann", "corp"), "loot/bob.txt": ("bob", ""), KEY: ("", "")}
     told, hosts, domains = list[Told](), dict[str, str](), dict[str, str]()
     for _ in range(60):
-        host, finding = rng.choice((HOST, OTHER, HELD, *named)), None
+        host, finding = rng.choice((HOST, OTHER, HELD, *named, TENANT)), None
         cred = rng.choice((REF, KEY, TOKEN, "loot/bob.txt"))
-        do = rng.choice(("read", "read", "word", "word", "check", "database", "approval", "review", "host", "directory"))
+        do = rng.choice(("read", "read", "word", "word", "check", "database", "approval", "review", "host", "directory", "support"))
         account, realm = rng.choice(("ann", "Ann", "bob")), rng.choice(("corp", "corp.test", host))
         service, place = rng.choice((("smb", "host"), ("ssh", "host"), ("mssql", "service"), ("443/tcp", "service")))
         ev: dict[str, Any] = {"kind": "login.seen", "basis": do, "service": service, "place": place}
@@ -287,6 +296,9 @@ def test_the_rights_are_those_of_the_reference_model_whatever_the_order_of_recor
             elif do == "host" and host == HELD:
                 s.apply({"kind": "map.upsert_host", "host": HOST, "addresses": [HELD]})
                 hosts[HELD] = HOST
+            elif do == "support":
+                net = {"10.0.0.6/32": (state := rng.choice(("up", "down")))}
+                s.apply({"kind": "support.set", "id": "su-1", "job": "j1", "nets": net, "ports": [], "stands_on": [], "state": state})
             elif do == "directory" and rng.random() < 0.3:
                 s.apply({"kind": "directory.upsert", "domain": "corp.test", "netbios": "CORP", "hosts": [HOST]})
                 domains = DOMAIN
