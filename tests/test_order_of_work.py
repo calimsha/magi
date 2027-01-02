@@ -218,6 +218,34 @@ def test_a_red_team_holds_its_own_port_scan_and_no_checklists_step_and_starts_wh
     assert ("red-team/host-ports" in held) is not opens and any(not x.startswith("red-team/") for x in held) is opens
 
 
+@pytest.mark.parametrize(("system", "skill", "each", "as_user"), [
+    ("Ubuntu 22.04", "linux-host-methodology", 5, {"sudo-suid", "timers-writable"}),
+    ("Windows Server 2022", "windows-host-methodology", 11, {"autoruns", "token-privileges"})])
+def test_a_red_teams_host_owes_its_systems_steps_once_an_account_runs_commands_there_and_none_before(tmp_path, system, skill, each, as_user):
+    """The system is known and an account logs in before one runs commands. What an escalation needs is asked of an account
+    that is a user."""
+    d = amend_engagement(new_engagement(tmp_path / "e", "e", "red-team/lab", "supervised"),
+                         scope={"in": [{"kind": "host", "value": SI}]})
+    held: list[set[str]] = []
+
+    def steps() -> dict[str, str]:
+        return {f["decl"]["declared"]: f["id"] for f in row_of(d, SI)["facets"] if not f["decl"]["declared"].startswith("red-team/")}
+
+    def works(_call: dict) -> dict:
+        held.append({*steps()})
+        if len(held) == 1:
+            return handback("mapped", emit=[{"kind": "map.upsert_host", "host": SI, "facts": [f"os={system}|its banner"]},
+                                            session_says("opened", SI, accounts=["noah"])])
+        if len(held) == 2:
+            return handback("a shell", emit=[session_says("runs", SI, accounts=["noah"])])
+        return handback("a user", emit=[{"kind": "facet.answer", "scope_item": SI, "facet": steps()[f"{skill}/privilege-level"],
+                                         "value": "user", "evidence": "evidence/id.txt"}] if len(held) == 3 else [])
+    c = coordinator(d, FakeRuntime(handler_script(works)[0]), DELIV, max_spawns=4)
+    asyncio.run(asyncio.wait_for(c.run(), timeout=20))
+    assert held[:2] == [set(), set()] and len(held[2]) == each and f"{skill}/privilege-level" in held[2]
+    assert {*steps()} - held[2] == {f"{skill}/{x}" for x in as_user} and {x.split("/")[0] for x in steps()} == {skill}
+
+
 def test_the_stage_of_a_step_of_the_works_own_has_the_skill_of_the_rows_first_stage(tmp_path):
     """A credential that logs in on the row opens red-team's own step about it, which no skill keeps. The stage for that
     step runs with the material the row's first stage has, and nothing says that an unknown skill was dropped."""

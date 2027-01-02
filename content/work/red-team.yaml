@@ -31,6 +31,10 @@ deliverables:                # besides analysis.md (GLOSSARY: Deliverable set); 
 order:
   steps: [repair, told, waited, directed, course, again, first, facets, retry, records, revise, close, consolidation, cleanup]
   facets: [ranked, lead]
+checklists:                  # the skills whose checklists are in force on a live row: each step opens once an account runs commands on the host
+  live:
+  - windows-host-methodology
+  - linux-host-methodology
 facets:                      # the work's own steps: the checklist named after it, in force on every row
 - id: int-sweep              # the harness sweeps a private range before its scout
   title: The live addresses of the network found

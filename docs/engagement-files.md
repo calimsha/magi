@@ -742,7 +742,7 @@ The kind of work names the checklists of its live targets, in `content/work/<kin
 | pentest, external surface | every one but `lab-methodology` and `ot-ics-methodology` |
 | flag hunt | every one but `ot-ics-methodology` and `external-methodology`, and its own step for the captured flag |
 | bug bounty | `internal-methodology`, `cve-research`, `web-recon`, `web-business-logic`, `cicd-methodology`, `llm-testing-recon`, `web-methodology`, `external-methodology` |
-| red team | none but its own steps: the sweep of a private range, the scan of a host's 1,000 most common ports, and what each account that logs in opens |
+| red team | `windows-host-methodology` and `linux-host-methodology`, whose steps open once an account runs commands on the host, and its own steps: the sweep of a private range, the scan of a host's 1,000 most common ports, and what each account that logs in opens |
 | code audit, OSINT | none |
 
 An engagement can name its own list, which replaces the kind of work's. An empty list leaves only the kind of work's own
@@ -754,7 +754,8 @@ checklists: [internal-methodology, web-recon, ot-ics-methodology]
 
 `external-methodology` holds the steps by which the harness surveys a wide scope under `admission: inventory`. Without
 it the harness starts none of those scans, and what is scanned is left to the scout of the range. A red team does not
-have it by default and has the sweep of a private range alone, so name it there when its scope is a range.
+have it by default and has the sweep of a private range alone, so name it beside the red team's own two when its scope is
+a range.
 
 A step the harness runs itself, such as the port scan, is settled by its run. An edit of a checklist or of this setting
 reaches a live run at its next pass. A name that has no checklist stops the run as `content invalid`, and so does a
