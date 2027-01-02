@@ -65,6 +65,7 @@ from magi.state import rows as RW
 from magi.state import staged as SG
 from magi.state import steers as SR
 from magi.state import tracks as TR
+from magi.state import triggers as TRG
 from magi.state.allocation import queue_room, rank
 from magi.state.attempts import attempt_ceiling
 from magi.state.cve import POC_DIR
@@ -1677,7 +1678,26 @@ def _material(c: Coordinator, si: str, skill: str | None, refs: Sequence[str] | 
             return named, kept
         refs = ()
     first = first_stage(c, si, worked=True)
-    return checked_skill(c, si, first.skill, list(dict.fromkeys((*(refs or ()), *first.refs)))[:MEMORY_LIST_MAX], source)
+    return checked_skill(c, si, first.skill, list(dict.fromkeys((*_beside(c, first, refs or ()), *first.refs)))[:MEMORY_LIST_MAX],
+                         source)
+
+
+def _beside(c: Coordinator, first: Launch, refs: Sequence[str]) -> list[str]:
+    """`refs`, named with no skill, as first stage `first` reads them: a bare name is a reference of its skill, else of a
+    skill beside that one."""
+    skills = c.rt.skills
+    unknown = set(skills.opens(first.skill, refs)[1])
+    held = {name: f"{s}/{name}" for s in reversed(first.refs) if skills.has(s) for name in skills.refs(s)}
+    return [held.get(r.removesuffix(".md"), r) if r in unknown else r for r in refs]
+
+
+def _served(c: Coordinator, si: str) -> list[str]:
+    """The pages the harness's tables name for what the map holds of row `si`'s hosts; none for a repository."""
+    with c.store.borrowed() as (st, mp):
+        if TR.row_kind(st, si) != TR.LIVE:
+            return []
+        hosts = RW.hosts_of(mp, si)
+        return list(TRG.pages(hosts, TRG.row_facts(hosts, RW.components_of(st, mp, si))))
 
 
 # a host's child row is a lead's, a repository's an audit surface's
@@ -1686,8 +1706,9 @@ _CHILD_STAGE: Mapping[str, Callable[[Coordinator, str, str], Launch]] = {TR.LIVE
 
 
 def first_stage(c: Coordinator, si: str, *, worked: bool = False) -> Launch:
-    """Row `si`'s first stage, one no record wrote. After a helper session on the row, or when its own sessions `worked`
-    it, the objective is the form that builds on what is recorded."""
+    """Row `si`'s first stage, one no record wrote. It opens on the pages of what runs on the row, and its unit's own
+    material follows them. After a helper session on the row, or when its own sessions `worked` it, the objective is the
+    form that builds on what is recorded."""
     st = c.store.state
     if track := (TR.coverage_row(st, si) or {}).get("track"):
         return _CHILD_STAGE[TR.child_kind(track).name](c, si, track)
@@ -1696,4 +1717,7 @@ def first_stage(c: Coordinator, si: str, *, worked: bool = False) -> Launch:
         c.cfg, unit, si, scouted=worked or c.store.runs.helper_count(si) > 0,
         first=c.work.first_stage if unit == "host" and RW.container(si) is None else None)
     skill, refs = checked_skill(c, si, skill, refs, "default objective")
+    if pages := _served(c, si):
+        own = [skill, *(o.name for o in c.rt.skills.opens(skill, refs)[0])] if skill else []
+        skill, refs = LT.joined((pages, own))
     return Launch(obj, stop, skill=skill, refs=tuple(refs))

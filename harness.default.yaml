@@ -85,7 +85,8 @@ roles: {}
 
 coordinator:
   default_objectives:                 # first-stage objective per coverage unit, where neither the planner nor the operator wrote one (`*_after_scout`: once a scout mapped it)
-    # skill: spine inlined in the first message; refs: its references the first message carries
+    # skill: spine inlined in the first message; refs: its references the first message carries. On a live row the pages of the
+    # services its map holds come before both
     # host: unset, a handler starts on the kind of work's `first_stage` (content/work/<kind>.yaml), else on the built-in one, which
     # a range's scout reads too (config/defaults.py HOST_OBJECTIVE); an `objective` here replaces both on every kind of work
     component: {objective: "Inventory {item}: entry points, trust boundaries and the analyser coverage of its framework; record facts.", stop: "inventory recorded", skill: code-audit-methodology, 

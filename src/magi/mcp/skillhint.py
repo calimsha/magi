@@ -154,7 +154,7 @@ def _words(picked: Sequence[tuple[Open, str]], *, late: bool) -> str:
     if not late:
         return f"[harness] Skill hint, not opened in this session: {covers} (rules/core.md §7)."
     skill = picked[0][0].skill
-    refs = [f"'{o.skill}/{o.ref}'" if o.ref else f"'{o.skill}'" for o, _ in picked if o != Open(skill)]
+    refs = [f"'{o.name}'" for o, _ in picked if o != Open(skill)]
     them = "it" if len(picked) == 1 else "them"
     fields = [f"a next_objective that works {them}", f"next_skill='{skill}'",
               *([f"next_refs=[{', '.join(refs)}]"] if refs else [])]

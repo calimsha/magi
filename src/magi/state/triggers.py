@@ -1,5 +1,6 @@
-"""Skill triggers: the ledger facts for which the harness attaches skill material to a coverage row by itself, in a
-steer that `coordinator/skill_triggers.py` records.
+"""Skill triggers: the ledger facts for which the harness gives a coverage row skill material by itself, in a steer
+that `coordinator/skill_triggers.py` records. A start that names no skill opens on the pages of the row's services too
+(`pages`, `coordinator/stages.py`).
 
 A live row's language or stack calls for the injection references of that language, and its services, products and open
 ports for the reference that covers them. A row that is a domain controller calls for the AD methodology; a member of
@@ -238,6 +239,12 @@ def port_refs(hosts: list[dict]) -> dict[str, str]:
     return out
 
 
+def pages(hosts: list[dict], facts: list[tuple[str, str, str]]) -> dict[str, str]:
+    """Each page the tables name for what runs on a row's `hosts`, in the map's order, with what calls for it. `facts`
+    are the row's (`row_facts`)."""
+    return service_refs(mentions(hosts, facts)) | port_refs(hosts)
+
+
 def attachments(st: dict, mp: Mapping, rows: Collection[str] | None = None) -> list[Attachment]:
     """Every attachment the snapshot calls for, of `rows` alone when given. A closed or a held row gets none until it
     takes work again."""
@@ -265,7 +272,7 @@ def attachments(st: dict, mp: Mapping, rows: Collection[str] | None = None) -> l
                 if refs:
                     out.append(Attachment(si, f"language={lang}", refs[0].split("/")[0], refs,
                                           f"language={lang} of {where}: the injection references for it are attached"))
-            for ref, seen in (service_refs(mentions(hosts, facts)) | port_refs(hosts)).items():
+            for ref, seen in pages(hosts, facts).items():
                 skill, name = ref.split("/")
                 out.append(Attachment(si, f"service={name}", skill, (ref,),
                                       f"{seen}: the {name} reference is attached"))

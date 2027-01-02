@@ -491,7 +491,7 @@ The skills of `content/skills` are served by four tools. `skill_list` names them
 
 Material also reaches a session without its asking:
 
-- The first message holds the skill that the stage names, and the references it names.
+- The first message holds the skill that the stage names, and the references it names. A stage for which nobody named a skill opens on the pages of the services its row's map holds ([`stages.md`](stages.md#where-a-stage-comes-from)).
 - A steer can carry a skill or references with it, from the operator, the planner or the harness. The operator gives them before the instruction, `/steer <row> --skill=<name> <text>` (also on `/steer!` and `magi steer`), and may add `--refs=<reference>`, repeatable, to send only those references of that skill.
 - On a handler's row that works no class of its own, such as an internal host, the reply to a record can end with a **hint**. It names material about what was just recorded, such as a service or a product, that the session has not opened.
 

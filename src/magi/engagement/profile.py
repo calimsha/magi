@@ -180,7 +180,8 @@ class WorkProfile(StrictModel):
     dead_end_claims: DeadEndClaims = "structural"    # which dead ends wait for another session's confirmation
     proof_floor: ProofFloor = "off"      # the default of `roe.proof_floor`
     order: StepOrder = Field(default_factory=StepOrder)
-    first_stage: FirstStage | None = None    # unset: `defaults.HOST_OBJECTIVE`; harness.yaml's entry stands over both
+    first_stage: FirstStage | None = None    # unset: `defaults.HOST_OBJECTIVE`; harness.yaml's entry stands over both,
+    # and the pages of the row's services come before the material of any (`coordinator/stages.py::first_stage`)
     goals: list[WorkGoal] = Field(default_factory=list)      # each recorded at a run start while the ledger has no goal of its kind
     # the skills whose checklists are in force on each kind of row, and the work's own steps. Both are read from the
     # file at every scan (`skills/checklists.py::work_keys`), never from this cached profile

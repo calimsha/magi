@@ -264,9 +264,10 @@ with its next tool result; a session that starts later reads it in its first mes
 turn instead. The operator's steers outrank the planner's. No steer releases a hold or approves a gate.
 
 The testing method lives in **skills**: a text per subject under `content/skills/`, each with reference pages. A stage
-names the skill it is worked from, and the session's first message carries it. Workers can search and open the others.
-The harness also attaches a page by itself, once, when the ledger shows it is needed, for instance the Active Directory
-method once a domain controller is found.
+names the skill it is worked from, and the session's first message carries it. Where nobody named one, a stage on a live
+target opens on the pages of the services the map holds there, and the pages of its kind of work follow. Workers can search
+and open the others. The harness also attaches a page by itself, once, when the ledger shows it is needed, for instance the
+Active Directory method once a domain controller is found.
 
 Some skills have a **checklist**, the steps a row must settle. When a fact on the ledger makes a step apply, such as a
 web port or a new account, the coordinator opens it on the row. The row is not covered while such a step is open. This
