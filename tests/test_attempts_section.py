@@ -53,6 +53,12 @@ def _state(s, fid: str) -> str:
     return FC.label_state(s.state, SI, fid)
 
 
+def _hop_state(s, fid: str) -> str:
+    """The state of facet `fid` read over the map, as the scan reads a step that a link closes."""
+    with s.borrowed() as (st, mp):
+        return FC.standing(st, SI, FC.get(row(s, SI), fid) or {}, mp)
+
+
 def _ceiling_used(s) -> int:
     return AT.attempt_ceiling(s.state, row(s, SI)).used
 
@@ -258,37 +264,32 @@ def test_a_reopened_facet_takes_only_an_achievement_recorded_since_and_a_goal_ci
 
 
 @pytest.mark.security
-def test_r4_a_confirmed_link_closes_the_step_it_names_on_its_host_and_its_session_is_told_when_it_closes_nothing(tmp_path):
-    """R4: a hop's step is closed only by a confirmed link naming it from a row of its host, and not by the hop it was
-    reopened on. A link that later fails closes it no more."""
+def test_r4_a_confirmed_link_closes_the_step_about_the_account_that_runs_commands_where_it_ends(tmp_path):
+    """R4: a hop's step is closed only by a confirmed link that ends on its host where its account runs commands, whichever row
+    recorded it, and not by the hop it was reopened on. A link that was taken back closes it no more."""
     ctx, call = _handler(tmp_path)
     s = ctx.store
     s.apply(came_of("", SI, answer="admin", accounts=["svc_mail"]))
     checklist_scan(Coord(s, corpus(tmp_path / "c", {"recon": [TCP, decl("hop", per="account", right="runs", phase="foothold",
                                                                         closes={"record": "chain-link"})]}, live=["recon"])))
     tcp, hop = (f["id"] for f in FC.of(row(s, SI)))
-    link = {"from": "internet", "to": "svc_mail@h1", "via": "a reused password"}
-
-    def told(tool, **more) -> bool:
-        return "closes nothing" in tool("record_chainlink", **link | more)
-    assert not told(call, status="confirmed") and _state(s, hop) == FC.OPEN
-    assert told(call, facet=hop, status="hypothesis") and _state(s, hop) == FC.OPEN
-    assert told(call, facet=tcp, status="hypothesis") and _state(s, tcp) == FC.OPEN
+    s.apply({"kind": "scope.add", "section": "in", "entry_kind": "host", "value": "h2", "source": "operator"})
     spawn(seed(s, "h2"), "h2", worker_id="worker:w2")
     other = text_caller(mcp_over(_context("w2", "handler", "h2", s)))
-    assert told(other, via="a key", facet=hop, status="confirmed") and _state(s, hop) == FC.OPEN
-    assert not told(call, facet=hop, status="confirmed") and _state(s, hop) == FC.CLOSED
-    assert f"{hop} was closed already" in call("record_chainlink", **link, facet=hop)
-    assert told(call, facet=hop, status="failed") and _state(s, hop) == FC.OPEN
-    call("record_chainlink", **link, status="confirmed")
+
+    def links(tool, via: str, **end) -> str:
+        said = tool("record_chainlink", via=via, end={"host": SI, "level": "runs", "account": "svc_mail", **end})
+        assert said.startswith("chain hop"), said
+        return _hop_state(s, hop)
+    assert links(call, "a query", level="reads", service="443/tcp", account=None) == FC.OPEN
+    assert links(call, "a console", level="administers", service="443/tcp") == FC.OPEN
+    assert links(call, "a job", account="svc_web") == FC.OPEN and links(other, "a key", host="h2") == FC.OPEN
+    assert links(other, "a reused password") == FC.CLOSED and _hop_state(s, tcp) == FC.OPEN
+    assert call("record_chainlink", failed=len(s.state["attack_chain"])).endswith("[failed]") and _hop_state(s, hop) == FC.OPEN
+    assert links(call, "a reused password") == FC.CLOSED
     s.apply({"kind": "facet.rule", "scope_item": SI, "reopen": [{"id": hop, "reason": "the password was never reused"}]},
             actor="operator")
-    assert told(call, facet=hop, status="confirmed") and _state(s, hop) == FC.OPEN
-    ret(s, SI)
-    (lead,) = lead_rows(s, SI, "F-001")
-    spawn(s, lead, worker_id="worker:w3")
-    of_lead = text_caller(mcp_over(_context("w3", "handler", lead, s)))
-    assert not told(of_lead, via="a mail filter", facet=hop, status="confirmed") and _state(s, hop) == FC.CLOSED and s.verify()
+    assert links(call, "a reused password") == FC.OPEN and links(call, "a mail filter") == FC.CLOSED and s.verify()
 
 
 def test_a_finding_settles_only_the_facets_of_the_row_it_was_recorded_from(tmp_path):
@@ -346,10 +347,9 @@ def test_r4_a_waiting_link_closes_no_facet_or_route_until_its_finding_is_accepte
         decl("hop", per="account", right="runs", phase="foothold", closes={"record": "chain-link"})]}, live=["recon"])))
     (f,) = FC.of(row(s, SI))
     s.apply(finding_event(SI, "reused-password", "reused-password"))
-    said = call("record_chainlink", **{"from": "internet", "to": "svc_mail@h1", "via": "a reused password",
-                                     "finding": "F-001", "facet": f["id"], "status": "confirmed"})
-    assert "waiting" in said and _state(s, f["id"]) == FC.OPEN
+    said = call("record_chainlink", via="a reused password", finding="F-001", end={"host": SI, "level": "runs", "account": "svc_mail"})
+    assert "waiting" in said and _hop_state(s, f["id"]) == FC.OPEN
     s.apply({"kind": "finding.review", "id": "F-001", "verdict": "accept"})
-    assert _state(s, f["id"]) == FC.CLOSED
+    assert _hop_state(s, f["id"]) == FC.CLOSED
     s.apply({"kind": "finding.review", "id": "F-001", "verdict": "reject"})
-    assert _state(s, f["id"]) == FC.OPEN and s.verify()
+    assert _hop_state(s, f["id"]) == FC.OPEN and s.verify()

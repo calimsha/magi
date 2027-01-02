@@ -86,7 +86,7 @@ def open_targets(st: Mapping[str, Any], mp: Mapping, hop: Mapping[str, Any]) -> 
     """The targets but its session's own that the event `hop` gives rights on and that an unmet result is about: those
     its `to` names, and those that its link names in `reaches` or covers. None once the hop is no longer held as crossed."""
     open_ = [g for g in unmet(st) if g["kind"] == "result"]
-    if not open_ or CL.ends(hop) not in map(CL.ends, CL.crossed(st)):
+    if not open_ or CL.ends(hop) not in {CL.ends(x) for _, x in CL.crossed(st)}:
         return []
     own, reaches = host_of((hop.get("stamp") or {}).get("row") or ""), (CL.reaching(st, hop) or {}).get("reaches") or ()
     names = RW.Names(st, mp, vhosts=RW.vhosts(st))

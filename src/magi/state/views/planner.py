@@ -89,6 +89,7 @@ def seed_summary(st: dict, mp: Mapping) -> str:
     return on_lines(_seed_line(st, mp, r["scope_item"]) for r in st["coverage"]) or "(no coverage rows)"
 
 
+LINKS_SHOWN = 200        # the chain's links the operator's lens lists
 PLANNER_ROWS = 40        # rows the planner's lens lists of a section, the findings apart
 PLANNER_FINDINGS = 30    # findings it lists, and leads
 CHAIN_LENS = "planner-chain"
@@ -127,45 +128,11 @@ def shown_hosts(st: dict, mp: Mapping) -> dict[str, str]:
     return names
 
 
-def _accounts(st: dict) -> dict[str, str]:
-    """The accounts a free text can name, by `neutral.account_key`: the privileged ones and the recorded usernames that
-    do not look like a secret."""
-    out: dict[str, str] = {}
-    for c in st["cred_approvals"]:
-        if (user := c.get("username")) and looks_like_secret(user) is None and (key := N.account_key(user)):
-            out.setdefault(key, user)
-    for key in sorted(N.PRIVILEGED):
-        out.setdefault(key, key)
-    return out
-
-
 def _origin(found_on: str | None, names: dict[str, str]) -> str:
     """The host a credential was found on, or `provided` for one the client gave."""
     if found_on == PROVIDED_FOUND_ON:
         return found_on
     return N.end_parts(found_on, names, {})[0] or "?"
-
-
-def _end_text(end: str | None, names: dict[str, str], accounts: dict[str, str]) -> str:
-    host, user = N.end_parts(end, names, accounts)
-    return (host or "?") + (f" as {user}" if user else "")
-
-
-def _hop_lines(st: dict, names: dict[str, str], accounts: dict[str, str]) -> list[str]:
-    """The attack chain's standing links, under the numbers `hop_text` gives them. A hypothesis or a failed link is no
-    input for the planner, and the technique is never shown."""
-    creds = {c["cred"]: c for c in st["cred_approvals"]}
-    out = []
-    for n, hop in CL.standing(st):
-        line = f"{n}. {_end_text(hop['from'], names, accounts)} > {_end_text(hop['to'], names, accounts)}"
-        if (c := creds.get(hop.get("credential") or "")) is not None:
-            line += f" (credential {shown_cred(c)[0]})"
-        if hop.get("finding"):
-            line += f" (finding {hop['finding']})"
-        if hop.get("status"):
-            line += f" [{hop['status']}]"
-        out.append("  " + line)
-    return out
 
 
 FOOTHOLDS_HEAD = "-- footholds (a line a host: what the run holds there and the accounts that do, then what it lost) --"
@@ -460,19 +427,11 @@ def _credential_revisit_lines(st: dict) -> list[str]:
                              for r in st["coverage"] if LC.state(r) == LC.REVISIT) or "none")]
 
 
-def _hop_section(st: dict, planner: bool, names: dict[str, str], accounts: dict[str, str]) -> list[str]:
-    """The attack chain's numbered links, in the planner's view the standing ones alone."""
-    lines = _hop_lines(st, names, accounts) if planner else [
-        "  " + CL.fmt_link(n, h) for n, h in CL.links(st, waiting=True)]
-    return ["-- attack chain hops (numbered) --", *lines] if lines else []
-
-
 def chain(st: dict, mp: Mapping, *, planner: bool = False, inventory: Digest | None,
           places: Sequence[FC.FacetPlace] = FC.FACET_ORIGINS, now: datetime | None = None) -> str:
     """The joins across the ledger; the module docstring says how `planner` words them. `places` is the `order.facets`
     of the kind of work, and only the planner's lens reads `inventory`."""
     names = shown_hosts(st, mp) if planner else {}
-    accounts = _accounts(st) if planner else {}
     ways = AC.tried(st, mp)
     held, rights = AC.rights(ways), AC.by_cred(ways)
     return on_lines([
@@ -489,7 +448,7 @@ def chain(st: dict, mp: Mapping, *, planner: bool = False, inventory: Digest | N
         *_barren_lines(st, planner, names),
         *_revisit_candidate_lines(st),
         *_credential_revisit_lines(st),
-        *_hop_section(st, planner, names, accounts),
+        *([] if planner else bounded("-- attack chain links (numbered) --", [f"  {CL.fmt_link(n, h)}" for n, h in CL.links(st, waiting=True)], LINKS_SHOWN)),
         *(_finding_lines(st, names) if planner else []),
         "-- ranked next --",
         *fmt_next(st, mp, held, places, SG.closed_words if planner else SG.words, now=now).split("\n"),

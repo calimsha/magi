@@ -93,39 +93,28 @@ def _goal(s, text: str, **kw) -> str:
     return s.state["goals"][-1]["id"]
 
 
-def test_a_hop_that_gives_more_than_was_held_names_the_unmet_goals_of_its_target_and_of_the_engagement(tmp_path):
+def test_a_link_to_an_access_nobody_had_names_the_unmet_goals_of_its_target_and_of_the_engagement(tmp_path):
     ctx = worker_ctx(tmp_path, "handler")
     s, call = ctx.store, text_caller(mcp_over(ctx))
     seed(s, "h2")
     for host in ("h1", "h2"):
         s.apply({"kind": "scope.add", "section": "in", "entry_kind": "host", "value": host, "source": "engagement.yaml"})
     _finding(s)
-    hop = {"from": "visitor", "to": "shop administrator", "via": "a forged role", "finding": "F-001", "status": "confirmed"}
 
-    def named(**more) -> set[str]:
-        said = call("record_chainlink", **hop | more)
+    def named(via: str = "a forged role", host: str = "h1", finding: str | None = "F-001", **end) -> set[str]:
+        said = call("record_chainlink", via=via, end={"host": host, "level": "administers", "service": "443/tcp", "account": "shop", **end},
+                    **({"finding": finding} if finding else {}))
         assert not said.startswith("REFUSED"), said
         return {g["id"] for g in s.state.get("goals") or () if f"{g['id']}: {g['text']}" in said}
     s.apply({"kind": "goal.set", "goal_kind": "coverage", "text": "every target is covered"}, actor="operator")
-    before = call("record_chainlink", **hop | {"to": "shop customer"})
-    assert "goal" not in before and not [e for e in s.log.events(kinds=("chainlink",)) if e.get("gains")]
+    assert named(level="reads", account=None) == set()
     whole, own = _goal(s, "read the unreleased price list"), _goal(s, "export the orders of h1", rows=["h1"])
     _goal(s, "read the vault of h2", rows=["h2"])
-    assert named(status="hypothesis") == named(status="failed") == set()
     assert named() == {whole, own}
-    assert named() == named(via="a stolen session") == named(to="shop customer", via="a guess") == set()
+    assert named() == named(via="a stolen session") == named(account="ana") == set()
     attempt(s, "h1", "export", "achieved", goal=own, not_a_finding="the goal itself")
     s.apply({"kind": "goal.met", "id": own, "note": "exported"}, actor="operator")
-    assert named(to="h2 as deploy", via="a build key") == {whole}
-    s.apply({"kind": "finding.review", "id": "F-001", "verdict": "reject"})
-    _finding(s, "other", "other-flaw")
-    assert named(finding="F-002", via="a second flaw") == {whole}
-    s.apply({"kind": "cred.set", "cred": "evidence/session.txt", "type": "token", "found_on": "h1"})
-    said = call("record_chainlink", **{"from": "h1", "to": "the payment console", "via": "a session token in a backup",
-                                       "credential": "evidence/session.txt", "status": "confirmed"})
-    assert f"{whole}: " in said and "waiting" not in said           # rights a credential gave: no finding makes the hop
-    assert CL.standing(s.state)[-1][1]["to"] == "the payment console" and "the payment console" in viewed(s, "debrief")
-    assert s.log.events(kinds=("chainlink",))[-1].get("gains")
+    assert named(host="h2", via="a build key", level="runs", service="", account="deploy") == {whole}
     ctx.wrapping_up = True                                          # a turn that must end is not told to go on
-    said = call("record_chainlink", **hop | {"to": "the build server", "finding": "F-002"})
+    said = call("record_chainlink", via="sudo", end={"host": "h1", "level": "administers", "account": "root"})
     assert f"{whole}: " in said and "next stage" in said and s.verify()

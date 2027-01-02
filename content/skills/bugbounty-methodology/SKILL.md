@@ -78,4 +78,4 @@ not rewritten for it.
 - A finding confirmed → the draft above, then the reviewer; at close-out the reporter continues in
   `references/platform-reports.md`.
 - A credential or foothold that may reach another in-scope asset → record where it may lead (`record_cred`
-  `suspected_on`, `record_chainlink` with `status: hypothesis`); new surface is the operator's allocation.
+  `suspected_on`, `record_lead`); new surface is the operator's allocation.

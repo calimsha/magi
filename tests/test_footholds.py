@@ -2,8 +2,24 @@
 records is judged in `test_access.py` against the reference model of `fixtures.rights_model`."""
 from typing import Any
 
-from fixtures.ledger_seed import as_worker, came_of, finding_event, mk, on_a_line, seed, session_says, spawn
+import pytest
+from fixtures.checklists import Coord, corpus, decl, scan
+from fixtures.ledger_seed import (
+    REPO,
+    as_worker,
+    audited,
+    came_of,
+    finding_event,
+    mk,
+    on_a_line,
+    seed,
+    session_says,
+    spawn,
+    stamp_of,
+)
+from fixtures.worker import _context, mcp_over, text_caller
 
+from magi.state import EventStore, db
 from magi.state import footholds as FH
 from magi.state.views import planner as PV
 from magi.state.views import spawn as SV
@@ -88,3 +104,221 @@ def test_a_lens_page_and_a_brief_keep_their_size_and_count_what_they_leave_out(t
     assert f"(+{95 - PV.PLANNER_ROWS} more: ledger_view(lens=\"planner-chain\", section=\"footholds\", offset=40))" in viewed(s, "planner-chain")
     brief = viewed(s, "spawn-brief", rows[0]).split("held on this host", 1)[1].split("  (6 more)", 1)[0].splitlines()[1:]
     assert len(brief) == SV.BRIEF_LIMITS["footholds"] and max(map(len, brief)) < 260
+
+
+def test_a_brief_tells_the_last_accesses_on_the_way_to_its_host_the_newest_first_and_keeps_its_size(tmp_path):
+    rows, long = [f"{'h' * 60}{n}.example" for n in range(11)], "v" * 200
+    s = _run(tmp_path, *rows)
+    call, came = _tools(s, rows[0]), "outside"
+    for n, host in enumerate(rows):
+        end = {"host": host, "service": f"{'s' * 50} {n}", "level": "administers", "account": f"{long[:60]}{n}"}
+        secret = _password(s, f"loot/{'k' * 90}{n}", f"{long[:60]}{n}", host)
+        said = call("record_chainlink", start=came, end=end, via=f"{n}: {long}", credential=secret)
+        assert said.startswith(f"chain hop {n + 1}: "), said
+        came = end
+    for n in range(8):
+        as_worker(s, session_says("admin", rows[-1], accounts=[f"{long[:60]}{m}" for m in range(9)], service=f"{'t' * 50} {n}", place="service"), W1)
+    text = viewed(s, "spawn-brief", rows[-1]).split("held on this host", 1)[1].split("\n\n", 1)[0]
+    held, way = text.split("how the run came to hold the first of these", 1)
+    lines = [ln for ln in way.splitlines()[1:] if ln.startswith("  ")][:SV.BRIEF_LIMITS["way"] + 1]
+    assert [ln.split(": ", 1)[1][0] for ln in lines[:-1]] == [*"19876543"] and lines[-1] == "  (3 more)" and "(3 more)" in held
+    assert all(ln.startswith(f"  - {'h' * 59}") and ", with loot/kkk" in ln and len(ln) < 275 for ln in lines[:-1])
+    assert len(held) + sum(map(len, lines)) < 4_000
+
+
+def _hop(via: str, **fields: Any) -> dict[str, Any]:
+    return {"kind": "chainlink", "from": "a", "to": "b", "via": via, "status": "confirmed", **fields}
+
+
+def _by_link(via: str, answer: str, host: str, **fields: Any) -> list[dict[str, Any]]:
+    """What a session tells of a level it reached: the link, and its word of the right, which rests on the link, for one write."""
+    return [_hop(via), {**session_says(answer, host, **fields), "link": ("a", "b", via)}]
+
+
+def _write(s, events: list[dict[str, Any]]) -> None:
+    s.apply_many(events, actor=W1, stamp=stamp_of(s, W1))
+
+
+def test_a_link_taken_back_ends_the_right_it_gave_and_keeps_what_a_tool_showed(tmp_path):
+    """The step that the right opened goes with it, and comes back with a new record of the link."""
+    s = _run(tmp_path, HOST)
+    c = Coord(s, corpus(tmp_path, {"post": [decl("loot", per="account", right="runs", at="host", phase="post-exploitation"),
+                                            decl("reuse", per="account", phase="post-exploitation")]}, live=["post"]))
+    s.apply(came_of(_password(s, "loot/root.txt", "root"), HOST, accounts=["root"]))
+
+    def told() -> tuple[list[str], set[str]]:
+        scan(c)
+        with s.borrowed() as (st, mp):
+            return [FH.words(h, 3) for h in FH.held(st, mp)], {f["decl"]["declared"] for f in st["coverage"][0]["facets"] if f.get("state") != "withdrawn"}
+    shown = (["logs in: root"], {"post/reuse"})
+    assert told() == shown
+    _write(s, _by_link("a kernel flaw", "admin", HOST, accounts=["root"]))
+    gained = (["logs in: root", "administers, session says (a tool showed logs in): root"][1:], {"post/reuse", "post/loot"})
+    assert told() == gained
+    _write(s, [_hop("a kernel flaw", status="failed")])
+    lost, steps = told()
+    assert lost == [*shown[0], "lost: administers: root (link 1 was taken back)"] and steps == shown[1]
+    _write(s, _by_link("a kernel flaw", "admin", HOST, accounts=["root"]))
+    assert told() == gained and len(s.state["attack_chain"]) == 1 and s.verify()
+
+
+def test_a_run_killed_between_the_two_events_of_a_link_keeps_neither_and_ends_as_one_that_was_not(tmp_path, monkeypatch):
+    def state(s) -> tuple:
+        with s.borrowed() as (st, mp):
+            return FH.held(st, mp), st["attack_chain"]
+    written, whole = _by_link("a shell upload", "runs", HOST, accounts=["www-data"]), _run(tmp_path / "whole", HOST)
+    _write(whole, written)
+    insert = db.insert_event
+    for nth in (1, 2):
+        s, left = _run(tmp_path / str(nth), HOST), iter(range(1, 9))
+
+        def killed(*a: Any, left=left, nth=nth, **kw: Any) -> Any:
+            if next(left) == nth:
+                raise KeyboardInterrupt
+            return insert(*a, **kw)
+        before = state(s), s.state["last_seq"]
+        with monkeypatch.context() as m, pytest.raises(KeyboardInterrupt):
+            m.setattr(db, "insert_event", killed)
+            _write(s, written)
+        s.close()
+        with EventStore(tmp_path / str(nth)) as s:
+            assert (state(s), s.state["last_seq"]) == before and s.verify()
+            _write(s, written)
+            assert [h._replace(since_ts="") for h in state(s)[0]] == [h._replace(since_ts="") for h in state(whole)[0]] and s.verify()
+
+
+def test_a_start_left_out_is_joined_by_the_records_then_worked_out_and_nothing_gained_later_moves_it(tmp_path):
+    """A web application gives the way in, a file on its host the key of the next one, and a tunnel the rest."""
+    s = _run(tmp_path, HOST, OTHER, FAR, SHOP)
+    as_worker(s, session_says("admin", SHOP, accounts=["anonymous"], service="443/tcp", place="service"), W1)
+    as_worker(s, session_says("runs", HOST, accounts=["www-data"]), W1)
+    s.apply(came_of(_password(s, "loot/deploy.key", "deploy", f"{HOST} /home/deploy/.ssh"), OTHER, answer="runs", accounts=["deploy"]))
+    s.apply({"kind": "support.set", "id": "su-1", "job": "j1", "nets": {"10.9.0.0/24": "up"}, "ports": [], "stands_on": [OTHER], "state": "up"})
+    as_worker(s, session_says("runs", FAR, accounts=["postgres"]), W1)
+    key = FH.Secret("loot/deploy.key")
+    shop, web, deploy, far = (FH.Foothold(SHOP, "443/tcp", "administers"), *(FH.Foothold(h, "", "runs") for h in (HOST, OTHER, FAR)))
+
+    def steps() -> tuple[dict, list[tuple]]:
+        with s.borrowed() as (st, mp):
+            return {x.at: (x.start, x.by) for x in FH.steps(st, mp)}, [(x.at, x.by) for x in FH.way(st, mp, far)]
+    told = steps()
+    assert told == ({shop: (None, ""), web: (None, ""), key: (web, "credential"), deploy: (key, "record"), far: (deploy, "support")},
+                    [(web, ""), (key, "credential"), (deploy, "record"), (far, "support")])
+    for host in (HOST, OTHER):
+        as_worker(s, session_says("admin", host, accounts=["root"]), W1)
+    now = steps()
+    assert now[1] == told[1] and told[0].items() <= now[0].items() and s.verify()
+
+
+def _tools(s, si: str = HOST):
+    """The tools of the handler's session that `_run` spawned."""
+    return text_caller(mcp_over(_context("w1", "handler", si, s)))
+
+
+def _steps(s) -> dict[Any, tuple]:
+    with s.borrowed() as (st, mp):
+        return {x.at: (x.start, x.by, x.credential) for x in FH.steps(st, mp)}
+
+
+def test_one_call_records_the_link_and_the_right_and_its_number_takes_both_back(tmp_path):
+    """A start the run never held records nothing and tells what it holds; equal fields are one foothold, whatever address is named."""
+    s = _run(tmp_path, HOST, OTHER, SHOP)
+    s.apply({"kind": "scope.add", "section": "in", "entry_kind": "host", "value": "10.0.1.5", "source": "operator"})
+    s.apply({"kind": "map.upsert_host", "host": HOST, "addresses": ["10.0.1.5"]}, actor="coordinator")
+    s.apply(came_of(_password(s, "loot/ana.txt", "ana", SHOP), SHOP, service="443/tcp", place="service", accounts=["ana"]))
+    call, shop = _tools(s), {"host": SHOP, "service": "443/tcp", "level": "logs-in", "account": "ana"}
+    shell = {"host": "10.0.1.5", "level": "runs", "account": "www-data"}
+    refused = call("record_chainlink", start={**shop, "level": "administers"}, end=shell, via="an upload")
+    assert "never held `start`" in refused and "443/tcp logs in" in refused and not s.state["attack_chain"]
+    up = {"host": HOST, "level": "administers", "account": "root"}
+    assert "it holds nothing" in call("record_chainlink", start=shell, end=up, via="sudo")      # the end itself is no reason for the start
+    since = s.state["last_seq"]
+    said = call("record_chainlink", start=shop, end=shell, via="an upload")
+    link, login = s.log.events(since)
+    assert said.startswith("chain hop 1: ") and (login["kind"], login["basis"], link["kind"], link["status"]) == ("login.seen", "word", "chainlink", "confirmed")
+    assert login["link"] == [link["from"], link["to"], link["via"]] == [f"{SHOP} 443/tcp as ana (logs in)", f"{HOST} as www-data (runs commands)", "an upload"]
+    assert link["end"]["host"] == HOST and [*login["answers"]["runs"]] == ["10.0.1.5"]       # counted under the address it was made on
+    web, root = FH.Foothold(HOST, "", "runs"), FH.Foothold(HOST, "", "administers")
+    assert _steps(s)[web] == (FH.Foothold(SHOP, "443/tcp", "logs-in"), "link", "")
+    assert "commands run on a machine" in call("record_chainlink", end={**shell, "service": "ssh"}, via="x")
+    assert "is an account's" in call("record_chainlink", end={"host": HOST, "level": "administers"}, via="x")
+    assert "which the run holds already" in call("record_chainlink", start=shell, end={**shell, "host": HOST}, via="again")
+    assert call("record_chainlink", start=shell, end=up, via="sudo").startswith("chain hop 2: ")
+    s.apply(came_of("", HOST, answer="admin", accounts=["root"]))                       # … and a tool shows it
+    since = s.state["last_seq"]
+    call("record_chainlink", start=shell, end=up, via="sudo, seen again")
+    assert [e["kind"] for e in s.log.events(since)] == ["chainlink"]                    # the right is the tool's already
+    for n in (1, 2):
+        assert call("record_chainlink", failed=n).endswith("[failed]")
+    assert "stands alone" in call("record_chainlink", failed=1, via="x") and "1 to 3" in call("record_chainlink", failed=9)
+    with s.borrowed() as (st, mp):
+        now = {h.at: h.lost for h in FH.held(st, mp, (HOST,))}
+    assert now == {root: ""}                                                            # the shell is covered by what the tool showed
+    assert s.verify()
+
+
+def test_a_step_is_an_access_a_secret_or_an_effect_and_the_records_join_what_no_link_says(tmp_path):
+    """The note's examples: an injection reads a hash, whose password logs in; a price taken from the request needs an account; the
+    tenant's token stood in a repository."""
+    s = _run(tmp_path, HOST, SHOP, "tenant.example")
+    call, proof = _tools(s), {"artifact": "evidence/dump.txt"}
+    s.apply(finding_event(HOST, "sqli", "sqli", **proof))
+    s.apply(finding_event(SHOP, "price", "price-taken-from-request"))
+    _password(s, "evidence/dump.txt", "ana", HOST, type="hash")
+    _password(s, "loot/ana.txt", "ana", HOST, derived_from="evidence/dump.txt")
+    s.apply(came_of("loot/ana.txt", SHOP, service="443/tcp", place="service", accounts=["ana"]))
+    _password(s, "loot/session.txt", "ana", SHOP, type="token", derived_from="loot/ana.txt")
+    _password(s, "ref:cloud", "", "https://git.example/app", type="token", username=None)
+    shop, tenant = FH.Foothold(SHOP, "443/tcp", "logs-in"), FH.Foothold("tenant.example", "", "administers")
+    hash_, password, token, sqli, price = (*(FH.Secret(x) for x in ("evidence/dump.txt", "loot/ana.txt", "ref:cloud")), FH.Effect("F-001"), FH.Effect("F-002"))
+    held = {"host": SHOP, "service": "443/tcp", "level": "logs-in", "account": "ana"}
+    said = call("record_chainlink", start=held, end={"finding": "F-002"}, via="a changed price", credential="loot/session.txt")
+    assert said.startswith(f"chain hop 1: {SHOP} 443/tcp as ana (logs in) -> finding F-002 via a changed price (finding F-002)"), said
+    call("record_chainlink", end={"host": "tenant.example", "level": "administers"}, via="the token", credential="ref:cloud")
+    told = _steps(s)
+    assert told == {sqli: (None, "", ""), hash_: (sqli, "record", ""), password: (hash_, "record", ""), shop: (password, "record", ""),
+                    price: (shop, "link", "loot/ana.txt"), token: (None, "", ""), tenant: (token, "record", "")}
+    with s.borrowed() as (st, mp):
+        assert [x.at for x in FH.way(st, mp, price)] == [sqli, hash_, password, shop, price]
+        assert not {h.at for h in FH.held(st, mp)} - {shop, tenant} and not [e for e in s.log.events(kinds=("chainlink",)) if e["gained"]]
+    for end, why in (({"credential": "loot/none.txt"}, "record_cred"), ({"finding": "F-009"}, "no finding F-009"), (held, "already")):
+        assert why in call("record_chainlink", start=held, end=end, via="x")
+    assert "is made by that finding" in call("record_chainlink", end={"finding": "F-002"}, finding="F-001", via="x")
+    s.apply({"kind": "finding.review", "id": "F-002", "verdict": "reject"})
+    assert price not in _steps(s) and s.verify()
+
+
+def test_a_finding_that_proves_an_access_is_that_access_and_no_start_of_the_secret_that_gave_it(tmp_path):
+    """Default credentials prove a login and nothing before it, and what an upload's finding led to starts at the shell it gave. A
+    secret of unknown start is told beside a recorded start and is no step."""
+    s = _run(tmp_path, HOST, SHOP)
+    call, own = _tools(s), _password(s, "evidence/default.txt", "admin", SHOP)
+    s.apply(finding_event(SHOP, "default-login", "default-login", artifact=own))
+    s.apply(finding_event(SHOP, "upload", "upload"))
+    as_worker(s, session_says("admin", SHOP, cred=own, finding="F-001", service="443/tcp", place="service", accounts=["admin"]), W1)
+    shop, key = {"host": SHOP, "service": "443/tcp", "level": "administers", "account": "admin"}, _password(s, "loot/key.txt", "", FAR, username=None)
+    call("record_chainlink", start=shop, end={"host": HOST, "level": "runs", "account": "www-data"}, via="an upload", finding="F-002", credential=key)
+    call("record_chainlink", start={"finding": "F-002"}, end={"host": HOST, "level": "administers", "account": "root"}, via="sudo")
+    admin, web = FH.Foothold(SHOP, "443/tcp", "administers"), FH.Foothold(HOST, "", "runs")
+    assert _steps(s) == {FH.Secret(own): (None, "", ""), admin: (FH.Secret(own), "record", ""), web: (admin, "link", key),
+                         FH.Foothold(HOST, "", "administers"): (web, "link", "")}
+    assert s.verify()
+
+
+def test_a_link_of_a_code_audit_ends_in_the_repository_or_at_a_finding_and_gives_no_right(tmp_path):
+    s = mk(tmp_path)
+    audited(s)
+    spawn(s, REPO, worker_id=W1)
+    for cls in ("stored-xss", "upload"):
+        s.apply(finding_event(REPO, cls, cls, draft=f"findings/{cls}.md"))
+    call, admin, rce = _tools(s, REPO), {"host": REPO, "level": "administers"}, FH.Effect("F-002")
+    assert "never held `start`" in call("record_chainlink", start=admin, end={"finding": "F-002"}, via="an upload")
+    assert "is no host" in call("record_chainlink", end={**admin, "host": f"{REPO}/other"}, via="x")
+    for start, end, by in (("outside", admin, "F-001"), (admin, {"finding": "F-002"}, None)):
+        said = call("record_chainlink", start=start, end=end, via="a crafted ticket", **({"finding": by} if by else {}))
+        assert said.startswith("chain hop"), said
+    with s.borrowed() as (st, mp):
+        assert [(x.at, x.start, x.by) for x in FH.way(st, mp, rce)] == [
+            (at := FH.Foothold(REPO, "", "administers"), None, "link"), (rce, at, "link")]
+        assert not FH.held(st, mp)
+    assert not s.log.events(kinds=("login.seen",)) and not any(e["gained"] for e in s.log.events(kinds=("chainlink",))) and s.verify()

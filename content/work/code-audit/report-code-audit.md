@@ -39,8 +39,8 @@ One section per accepted finding, in the same order:
 - Impact · Remediation (code-level) · References
 
 ## Chains
-The ledger's chain links in order, each with the number of the finding that makes the hop and its status; then each
-chain finding (a finding composed of others) with the links its draft cites.
+The ledger's chain links in order, each with the number of the finding that makes the hop; then each chain finding (a
+finding composed of others) with the links its draft cites.
 
 ## Affected-version matrix
 | Branch | Commit | <number of the first finding> | <of the second> | … |

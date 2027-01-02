@@ -69,7 +69,7 @@ def _places(target: str) -> list[tuple[str, str, str, dict]]:
     return [
         ("handler", "record_cred", "cred", new),
         ("handler", "record_cred", "derived_from", {"cred": "loot/session.txt", "type": "token", "found_on": target}),
-        ("handler", "record_chainlink", "credential", {"from": target, "to": "root", "via": "ssh"}),
+        ("handler", "record_chainlink", "credential", {"end": {"host": target, "level": "logs-in"}, "via": "ssh"}),
         ("handler", "record_cred", "cred", {"common": True}),
         ("handler", "gate_request", "cred", {"kind": "account-exclusive", "next_step": "a second login ends the first"}),
         ("handler", "lease_account", "cred", {}),

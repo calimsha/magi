@@ -451,7 +451,7 @@ A kind of record the users of an application create, such as an invoice or a tic
 _Avoid_: object (one such record)
 
 **Chain link**:
-One step of the attack path, from one asset, account or level of access to another, with the technique, the finding that makes it where one does, and the credential if one was used. Its *link status* is `hypothesis`, `confirmed` or `failed`; while a finding it names awaits review the link is *waiting*, outside the path until acceptance. One that leads to a state no other reached gives *new rights*, with which its session looks for the goals that are unmet.
+How the run came from one thing it gained to the next, with the technique, the finding that makes it where one does, and the credential if one was used. Each end is an access, a secret that was used or the effect a finding shows. While a finding it names awaits review the link is *waiting*, outside the path until acceptance. A wrong one is *taken back*: its *link status* is then `failed`. A `hypothesis` stands in older ledgers alone.
 _Avoid_: hop (a session's move to another binding)
 
 **Helper booking**:
