@@ -837,9 +837,9 @@ class LeadAdd(_Ev):
         "on a host, always: the topic of the list whose question your claim asks, the flaw's own when it asks what a "
         "proven flaw opens, `other` for none. It says which pages the lead's session is given. On a repository, never"))
     site: str | None = Field(default=None, min_length=3, max_length=FIX_SITE_MAX, pattern=FIX_SITE_RE, description=(
-        "where the flaw is, one token: path:function, or a route; only for a claim of a flaw at a place. On a target "
-        "with source code it is held to what record_finding holds a fix_site to: the finding that proves the lead is "
-        "filed there"))
+        "where the flaw is, one token: path:function, or a route, or `host:port` of a service; only for a claim of a flaw "
+        "at a place. On a target with source code it is held to what record_finding holds a fix_site to: the finding that "
+        "proves the lead is filed there"))
     claim: str = Field(min_length=10, max_length=SAID_MAX, description=(
         "what you think is there or would work, in one sentence that asks one question. The same doubt about several "
         "places is one lead that names them. A place that needs another operation, another account or another technique "

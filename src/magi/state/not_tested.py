@@ -321,7 +321,7 @@ def _step(st: Mapping, f: Mapping, state: str, a: Mapping, effort: str = "", ref
     return Gap(f"{f['name']}: {said}", about.at, _texts(why, effort), (*about.refs, f["id"], *refs))
 
 
-def _host(r: _Read, mp: Mapping, host: str, rows: Sequence[dict], mapped: Iterable[Mapping],
+def _host(r: _Read, mp: Mapping, host: str, rows: Sequence[dict], mapped: Collection[Mapping],
           ran: Sequence[tuple[_About, Run]]) -> HostGaps:
     parts: dict[str, list[Gap]] = {name: [] for name in PARTS}
     accounts: dict[str, Gap] = {}
@@ -461,15 +461,14 @@ def _dead_end(d: dict, steps: Sequence[tuple[dict, str, dict]], lapsed: Collecti
                text=_dead_end_said(d, steps), refs=(d["id"], f"on {d['target']}", *_evidence(steps)))
 
 
-def _ports(mapped: Iterable[Mapping], services: Mapping[str, tuple[str, str]], sites: Sequence[str]) -> list[Gap]:
+def _ports(mapped: Collection[Mapping], services: Mapping[str, tuple[str, str]], sites: Sequence[str]) -> list[Gap]:
     """The open ports that are not web and that nothing asked: no answer names what the port gives, and no lead or
     finding is on it. A port whose question is still open is left out, since that step is told already."""
-    out = []
-    for p in (p for h in mapped for p in h.get("ports") or () if p.get("state", "open") == "open" and not TR.is_web(p)):
-        port = f"{p['port']}/{p.get('proto') or 'tcp'}"
+    out, asked = [], {port for s in sites for port in RW.ports_in(mapped, s)}
+    for p in (p for p in RW.open_ports(mapped) if not TR.is_web(p)):
+        port = RW.port_name(p)
         state, named = services.get(port, (FC.CLOSED, ""))
-        on_port = re.compile(rf"(?<![\w.]){p['port']}(?:/(?:tcp|udp))?(?![\w.])")
-        if state == FC.CLOSED and not named and not any(on_port.search(s) for s in sites if not s.startswith("/")):
+        if state == FC.CLOSED and not named and port not in asked:
             out.append(Gap("not asked: no lead was recorded on this port", port,
                            _texts(" ".join(str(p[k]) for k in ("service", "product", "version") if p.get(k)))))
     return out

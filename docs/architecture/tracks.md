@@ -18,7 +18,7 @@ The host's own row holds everything the checklists ask about the host: its ports
 
 The coordinator opens the row of a lead, and nobody else does. Each pass gives one to every lead of the host that still owes an answer and has none, so a lead that a session records is soon worked by another. It opens none while the host waits for its scout, while the operator has closed it or set it aside, or while the whole host is held. A hold that concerns only the host row's own stage, a stall for example, does not stop its leads.
 
-The first stage of a lead's row is the lead itself: its claim, its place and what it rests on, with the skill pages of its topic. The row closes once the lead has its answer, and it closes without a session when the lead is answered elsewhere before one started.
+The first stage of a lead's row is the lead itself: its claim, its place and what it rests on, with the skill pages of its topic. A lead on a service or a login whose place names an open port of the host by its number has the page of the service there instead, where there is one. The findings it came from add the pages of their topics, and a lead whose topic has no page takes the material of its host's first stage ([`stages.md`](stages.md#where-a-stage-comes-from)). The row closes once the lead has its answer, and it closes without a session when the lead is answered elsewhere before one started.
 
 What the operator does to a host's row (hold, close, set aside, reopen) applies to the rows of its leads as well, except those already closed with an outcome, which he names one by one.
 
@@ -26,7 +26,7 @@ A closed host row reopens by itself when something new bears on it: a port, prod
 
 When the scope entry of a host names its source code, the audit helps the live test. The brief of each of its rows lists the accepted findings of that repository, to be shown on the running application.
 
-*In the code:* `state/tracks.py` (`lead_row`, `works_host`), `coordinator/seeding.py` (`lead_rows`), `coordinator/stages.py` (`_lead_stage`, `close_settled`), `coordinator/live_commands.py` (`fan_out`), `coordinator/checklists.py` (`_reopening`), `state/reactions.py`.
+*In the code:* `state/tracks.py` (`lead_row`, `works_host`), `coordinator/seeding.py` (`lead_rows`), `coordinator/stages.py` (`_lead_stage`, `close_settled`), `skills/topics.py` (`Topic`, `joined`), `coordinator/live_commands.py` (`fan_out`), `coordinator/checklists.py` (`_reopening`), `state/reactions.py`.
 
 ## A picked host
 

@@ -324,10 +324,33 @@ def test_a_lead_made_from_a_finding_starts_with_that_findings_skill_beside_its_o
         assert "  topic: address" in viewed(s, "spawn-brief", f"{SI}#{fetch.lower()}").splitlines()
     given = {_lead_of(x["scope_item"]): (x["skill"], list(x["skill_refs"])) for x in rt.calls}
     skill, refs = given[asked[0]]
-    assert skill == "internal-methodology" and refs[0] == "web-injection-ssrf"
-    assert "web-injection-ssrf/schemes-escalation" in refs
+    assert skill == "internal-methodology" and {"web-injection-ssrf", "web-injection-ssrf/schemes-escalation"} <= {*refs}
     assert given[asked[1]] == ("web-injection-ssti", ["web-injection-ssti/detection-oracle"])
-    assert given[asked[2]] == ("internal-methodology", [])
+    assert given[asked[2]] == ("internal-methodology", ["internal-methodology/recon"])
+
+
+@pytest.mark.parametrize("type_", ["flag-hunt/lab", "pentest/lab"])
+def test_a_lead_on_a_service_or_a_login_opens_on_the_page_of_the_open_port_its_site_names_else_on_its_topics(tmp_path, type_):
+    """Caught: the login of a database worked from the web's login page, and a service from no page."""
+    d = lab(tmp_path, type_=type_, budgets={"max_concurrent_handlers": 12, "max_handlers_per_host": 12})
+    recon, bypass = ("internal-methodology", ["internal-methodology/recon"]), ("web-auth", ["web-auth/bypass"])
+    database = ("internal-methodology", ["internal-methodology/databases-mysql-postgres"])
+    asked = [("login", f"{SI}:3306", database), ("login", f"{SI}:80", bypass), ("login", "/login?next=3306", bypass),
+             ("service", "3306/tcp", database), ("service", "jenkins:8080", ("cicd-methodology", ["cicd-methodology/jenkins"])),
+             ("service", f"{SI}:9100", ("internal-methodology", ["internal-methodology/printers"])),
+             ("service", f"{SI}:5222", recon), ("service", f"{SI}:6379", recon), ("service", f"{SI}:33060", recon),
+             ("service", None, recon), ("role", f"{SI}:5432", ("web-authz", ["web-authz/access-control"]))]
+    with seed(d, SI) as s:
+        s.apply({"kind": "map.upsert_host", "host": SI, "ports": [
+            "80/tcp:http:nginx", "3306/tcp:mysql:MySQL:8.0.32", "5222/tcp:xmpp-client", "5432/tcp:postgresql", "515/tcp:printer",
+            "9100/tcp:jetdirect", "8080/tcp:http:Jenkins httpd:2.440", {"port": 6379, "service": "redis", "state": "closed"}]})
+        ids = [s.apply({"kind": "lead.add", "scope_item": SI, "topic": topic, "claim": f"the service lets question {n} in",
+                        "saw": "an answer it gives to anyone", **({"site": site} if site else {})}, actor="operator").split()[1]
+               for n, (topic, site, _) in enumerate(asked)]
+        lead_rows(s, SI, *ids)
+    rt = _passes(d, handler_script(lambda call: _settled(call["scope_item"]))[0], 2)
+    given = {_lead_of(x["scope_item"]): (x["skill"], list(x["skill_refs"])) for x in rt.calls}
+    assert [(topic, site, given[i]) for i, (topic, site, _) in zip(ids, asked, strict=True)] == asked
 
 
 def test_a_lead_a_session_aside_proved_leaves_its_row_nothing_to_begin_and_it_closes(tmp_path):

@@ -1,6 +1,6 @@
 """Skill triggers: the ledger facts for which the harness gives a coverage row skill material by itself, in a steer
-that `coordinator/skill_triggers.py` records. A start that names no skill opens on the pages of the row's services too
-(`pages`, `coordinator/stages.py`).
+that `coordinator/skill_triggers.py` records. A start for which no record named a skill opens on the pages of the
+services too (`pages`, `coordinator/stages.py`).
 
 A live row's language or stack calls for the injection references of that language, and its services, products and open
 ports for the reference that covers them. A row that is a domain controller calls for the AD methodology; a member of
@@ -227,22 +227,23 @@ def service_refs(said: Iterable[Mention]) -> dict[str, str]:
     return out
 
 
-def port_refs(hosts: list[dict]) -> dict[str, str]:
-    """Each reference that the open ports of a host call for, with those ports, for the steer's line."""
+def port_refs(hosts: list[dict], at: Collection[str] | None = None) -> dict[str, str]:
+    """Each reference that the open ports of a host call for, one of `at` among them when given, with those ports, for
+    the steer's line."""
     out: dict[str, str] = {}
     for h in hosts:
         tcp = {int(p["port"]) for p in h.get("ports") or ()
                if p.get("proto") == "tcp" and (p.get("state") or "open") == "open"}
         for ref, ports in PORT_REFS.items():
-            if ref not in out and ports <= tcp:
+            if ref not in out and ports <= tcp and (at is None or any(f"{p}/tcp" in at for p in ports)):
                 out[ref] = f"{' and '.join(f'{p}/tcp' for p in sorted(ports))} open on {h['host']}"
     return out
 
 
-def pages(hosts: list[dict], facts: list[tuple[str, str, str]]) -> dict[str, str]:
-    """Each page the tables name for what runs on a row's `hosts`, in the map's order, with what calls for it. `facts`
-    are the row's (`row_facts`)."""
-    return service_refs(mentions(hosts, facts)) | port_refs(hosts)
+def pages(hosts: list[dict], facts: list[tuple[str, str, str]], at: Collection[str] | None = None) -> dict[str, str]:
+    """Each page the tables name for what runs on a row's `hosts`, or at the ports `at` (`PORT/proto`) of them, in the
+    map's order, with what calls for it. `facts` are the row's (`row_facts`)."""
+    return service_refs(m for m in mentions(hosts, facts) if at is None or m.port in at) | port_refs(hosts, at)
 
 
 def attachments(st: dict, mp: Mapping, rows: Collection[str] | None = None) -> list[Attachment]:

@@ -102,7 +102,8 @@ one of four words. On a web host each type opens a step of the host's row.
   (`rules/core.md` §7) and link it where it chains (`record_chainlink`) rather than dropping it.
 <!-- row: live -->
 - On your host's own row you look and dispatch: record each thing worth its own session with `record_lead` and go on.
-  A row of its own works it, with the pages of the `topic` you name; you prove a lead only where your objective says so.
+  A row of its own works it, with the pages of the `topic` you name, or of the service whose `host:port` is its `site`;
+  you prove a lead only where your objective says so.
 - Without source in hand, read what the part of the application your assignment covers publishes about itself before
   the first probe against it: first its lines of the inputs table (your brief names the table and the call that reads
   it), then only what the table does not hold — source maps and exposed source control, the API specification, the

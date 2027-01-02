@@ -20,6 +20,7 @@ class Topic(BaseModel):
     topic: str = Field(pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
     asks: str = Field(min_length=1)
     pages: list[str]            # each a skill, or `<skill>/<reference>`
+    by_service: bool = False    # the page of the service at the lead's port, where the map holds one, comes in their place
 
 
 def load(content: Path) -> dict[str, Topic]:
@@ -50,11 +51,6 @@ def joined(groups: Iterable[Sequence[str]]) -> tuple[str | None, list[str]]:
     adds the skill of its own first page and its pages, up to as many as a stage holds."""
     held = list(dict.fromkeys(x for pages in groups if pages for x in (pages[0].partition("/")[0], *pages)))
     return next(iter(held), None), held[1:MEMORY_LIST_MAX + 1]
-
-
-def material(names: Iterable[str | None]) -> tuple[str | None, list[str]]:
-    """The skill and the references of a stage worked from the topics `names` (`joined`)."""
-    return joined(read(n).pages for n in names)
 
 
 def refusal(topic: str | None, on_host: bool) -> str | None:

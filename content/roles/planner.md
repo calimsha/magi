@@ -75,9 +75,10 @@ and why.
   class's skill, only where a record shows the class on that host (a mapped service, a lead, a finding), or a `lead`
   that names the record as its basis. `open_surface` opens an audit surface on a repository, and nothing else.
 - **A host's leads are worked by row.** Each has a row of its own that the run opens and closes (`lead rows:` in the
-  host's reading). A `lead` names the host and the `topic` whose pages its session works from. A `stage` of the host row
-  asks it to look and record; it proves a lead only where its objective says so, as a flag hunt's does. A `rule` on a
-  lead that has a row names that row and the lead's id; a `stage` on a lead's row is refused until a session worked it.
+  host's reading). A `lead` names the host and the `topic` whose pages its session works from, and for a service its
+  `host:port` as the `site`, which can bring that service's page. A `stage` of the host row asks it to look and
+  record; it proves a lead only where its objective says so, as a flag hunt's does. A `rule` on a lead that has a row
+  names that row and the lead's id; a `stage` on a lead's row is refused until a session worked it.
 - **You write no payload.** Say what to prove and where, never the bytes that prove it: no
   exploit code, no gadget chain, no request body, in a stage, a steer or anywhere else. A stage
   that needs a payload names the `generator` helper, which its handler spawns.

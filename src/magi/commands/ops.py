@@ -2078,7 +2078,7 @@ class LeadAddArgs(Args):
                      min_length=10, max_length=SAID_MAX)
     name: str | None = Opt(None, label="Short name", help="a few words to know it by in the lists")
     topic: str | None = Opt(None, of="topic", help="what it is about: its session is given the pages on that")
-    site: str | None = Opt(None, label="Place", help="where the flaw is, without spaces: path:function, or a route")
+    site: str | None = Opt(None, label="Place", help="where the flaw is, without spaces: path:function, or a route, or host:port of a service")
     saw: str = Opt("stated by the operator", label="What you saw", help="what you read that makes you think so")
 
 

@@ -1081,9 +1081,12 @@ def _lead_objective(si: str, f: Mapping[str, Any]) -> str:
 
 def _lead_stage(c: Coordinator, si: str, slug: str) -> Launch:
     """The first stage of lead row `si`: its lead, with the skill pages of the lead's topics, or the material of the
-    host row's first stage when the topics have none."""
+    host row's first stage when the topics have none. The page of the service at the lead's site replaces those of its
+    own topic where that one asks for it."""
     host, lead = TR.host_of(si), FC.lead_of(c.store.state, {"track": slug})
-    skill, refs = _material(c, host, *LT.material(FC.lead_topics(c.store.state, lead)), "a lead's topic")
+    own, *others = map(LT.read, FC.lead_topics(c.store.state, lead))
+    pages = own.by_service and _served(c, host, lead.get("fix_site") or "") or own.pages
+    skill, refs = _material(c, host, *LT.joined((pages, *(t.pages for t in others))), "a lead's topic")
     return Launch(_lead_objective(host, FC.lead_facet(lead)), FACETS_STOP, skill=skill, refs=tuple(refs),
                   facets=(lead["id"],), kind="facets")
 
@@ -1691,13 +1694,15 @@ def _beside(c: Coordinator, first: Launch, refs: Sequence[str]) -> list[str]:
     return [held.get(r.removesuffix(".md"), r) if r in unknown else r for r in refs]
 
 
-def _served(c: Coordinator, si: str) -> list[str]:
-    """The pages the harness's tables name for what the map holds of row `si`'s hosts; none for a repository."""
+def _served(c: Coordinator, si: str, site: str | None = None) -> list[str]:
+    """The pages the harness's tables name for what the map holds of row `si`'s hosts, or of their open ports that a
+    lead's `site` names; none for a repository."""
     with c.store.borrowed() as (st, mp):
         if TR.row_kind(st, si) != TR.LIVE:
             return []
         hosts = RW.hosts_of(mp, si)
-        return list(TRG.pages(hosts, TRG.row_facts(hosts, RW.components_of(st, mp, si))))
+        return list(TRG.pages(hosts, TRG.row_facts(hosts, RW.components_of(st, mp, si)),
+                              None if site is None else RW.ports_in(hosts, site)))
 
 
 # a host's child row is a lead's, a repository's an audit surface's

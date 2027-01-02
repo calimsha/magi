@@ -1,7 +1,8 @@
 # What a lead is about, and the pages it is worked from. A lead names one `topic`; its row's session has the skill of the
 # first page and each page in its brief, and after them the skill and pages of the topic of each finding the lead was made
 # from. A page on what the flaw opens, where that skill has one, is among them. `asks` is the question the lead puts. No
-# page: the material of its host's first stage.
+# page: the material of its host's first stage. Under `by_service`, where the lead's `site` names an open port of its host
+# and the harness has a page for the service there, that page comes in place of the topic's.
 
 # a web input, by what it carries
 - {topic: object-id, asks: whose record may this caller read or change, pages: [web-authz/access-control, web-api/authorization]}
@@ -24,7 +25,7 @@
 - {topic: model-prompt, asks: what can the text make a language model disclose or do, pages: [llm-testing-agents, llm-testing-agents/exfil-execution]}
 
 # a web site, by its part
-- {topic: login, asks: is there a way past the login, pages: [web-auth/bypass]}
+- {topic: login, asks: is there a way past the login, pages: [web-auth/bypass], by_service: true}
 - {topic: reset, asks: who can finish a reset or recovery that is not theirs, pages: [web-auth/reset-recovery]}
 - {topic: registration, asks: what does an account anyone can make give, pages: [web-identity/provisioning]}
 - {topic: session-token, asks: is the token checked before it is trusted, pages: [web-session/tokens-hsts, web-session/lifecycle]}
@@ -35,7 +36,7 @@
 - {topic: error, asks: "what does an error disclose, and does it react to the value", pages: [web-error-handling/stack-triage, web-error-handling/oracles]}
 
 # a host, a network, a directory
-- {topic: service, asks: what does the service allow to whoever connects, pages: [internal-methodology]}
+- {topic: service, asks: what does the service allow to whoever connects, pages: [internal-methodology/recon], by_service: true}
 - {topic: credential, asks: what else does this credential open, pages: [internal-methodology/credential-reuse]}
 - {topic: linux-privilege, asks: what lets this account become root, pages: [linux-host-methodology/linux-privesc]}
 - {topic: windows-privilege, asks: what lets this account become administrator or SYSTEM, pages: [windows-host-methodology/windows-privesc]}

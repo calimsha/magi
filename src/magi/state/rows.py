@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import copy
 import posixpath
+import re
 from collections.abc import Callable, Collection, Hashable, Iterable, Iterator, Mapping
 from functools import lru_cache
 from typing import Any, Final, Protocol
@@ -208,6 +209,20 @@ def port_open(p: Mapping, port: int | None, service: str) -> bool:
 
 def open_ports(hosts_: Iterable[Mapping]) -> list[Mapping]:
     return [p for h in hosts_ for p in h.get("ports") or () if p.get("state", "open") == "open"]
+
+
+def port_name(p: Mapping) -> str:
+    return f"{p['port']}/{p.get('proto') or 'tcp'}"
+
+
+_PORT_WORD = re.compile(r"(?<![\w.])(\d+)(?:/(?:tcp|udp))?(?![\w.])")
+
+
+def ports_in(hosts_: Iterable[Mapping], site: str) -> set[str]:
+    """The open ports of `hosts_` (`port_name`) whose number stands as a word in `site`, where a record says it is. A
+    path names none."""
+    named = set() if site.startswith("/") else set(_PORT_WORD.findall(site))
+    return {port_name(p) for p in open_ports(hosts_) if str(p["port"]) in named}
 
 
 def hostnames(mp: Mapping) -> dict[str, list[str]]:
