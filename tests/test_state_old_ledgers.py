@@ -25,6 +25,7 @@ from magi.state import EventStore, db
 from magi.state import access as AC
 from magi.state import chain_links as CL
 from magi.state import fixtures as FX
+from magi.state import footholds as FH
 from magi.state import intel as IT
 from magi.state import models as M
 from magi.state import placement as PL
@@ -72,14 +73,18 @@ def test_a_ledger_as_the_floor_made_it_opens_in_both_modes_with_every_section_an
         with EventStore(tmp_path, readonly=readonly) as s:
             st, mp = observed(s)
             assert [n for n, x in db.SECTIONS.items() if not (mp if x.in_map else st).get(n)] == [
-                CL.REACHES, "supports", "planner_status", PL.ADDRESSES] and st["gates"]["open"]
+                CL.REACHES, CL.ENDS, "supports", "planner_status", PL.ADDRESSES] and st["gates"]["open"]
             assert [j.id for j in s.runs.jobs()] == ["j1"] and s.runs.cracks() == {} and s.verify()
+            with s.borrowed() as (now, hosts):
+                assert {h.at.host for h in FH.held(now, hosts)} == {r.host for r in AC.held(now, hosts)}
             held.append((st, mp))
         assert not readonly or ledger_digest(tmp_path) == was
     assert held[0] == held[1]
     s, si, worker = EventStore(tmp_path), "10.0.0.5", "worker:w1"
     hop = s.state["attack_chain"][0]
     as_worker(s, {"kind": "chainlink", "from": hop["from"], "to": hop["to"], "via": hop["via"], "reaches": ["*.lab"]}, worker)
+    as_worker(s, {"kind": "chainlink", "from": "outside", "to": f"{si} 80/tcp (reads data)", "via": "a query", "start": "outside",
+                  "end": {"host": si, "service": "80/tcp", "level": "reads"}}, worker)
     change = {"kind": "cleanup.add", "what": "sign-up switched off", "cleanup_kind": "state-change", "host": "shop.lab"}
     as_worker(s, change, worker)
     record = {"kind": "fixture.add", "what": "a DNS record", "where": "the zone", "removal": "delete it", "removable": True}

@@ -35,6 +35,7 @@ from magi.redaction import looks_like_secret, redact_secret_text, secret_place, 
 from . import access as AC
 from . import changes as CH
 from . import db, progress
+from . import footholds as FH
 from . import instances as IN
 from . import inventory as IV
 from . import leases as LS
@@ -209,6 +210,10 @@ class _MapTables:
     def access(self, question: Callable[[Any], _T]) -> _T:
         """`question` of the projection `access`: what came of the logins and of the uses of credentials."""
         return self._ask(lambda _conn, _head: question(self._view(AC.ACCESS)))
+
+    def footholds(self, question: Callable[[Any], _T]) -> _T:
+        """`question` of the projection `footholds`: each place and level a record gave."""
+        return self._ask(lambda _conn, _head: question(self._view(FH.FOOTHOLDS)))
 
     def derived(self, creds: Collection[str]) -> dict[str, str]:
         """Credential -> what it was derived from, up the chains of `creds`."""
@@ -1479,12 +1484,12 @@ class EventStore:
     @staticmethod
     def _observe(conn: sqlite3.Connection, names: FM.HostNames, st: dict, mp: dict, ev: Any) -> None:
         """Load into the dicts the rows of each observation section `ev` names, in place of what they held. A
-        map host is loaded by every name it goes by, so asking which host a name is finds it, and with those of the
-        addresses it holds."""
+        map host is loaded by every name it goes by, so asking which host a name is finds it, and with the rest of its
+        machine (`placement.machine`)."""
         for name, keys in observed_keys(st, mp, ev).items():
             if name == db.HOSTS:
-                found = names.keys({hostname(str(k)) for k in keys})
-                keys = {*found, *(a for k in found for a in PL.addresses(st, k))}
+                named = {hostname(str(k)) for k in keys}
+                keys = PL.machine(st, (*named, *names.keys(named)))
             rows = db.by_key(conn, name, keys)
             doc = mp if db.SECTIONS[name].in_map else st
             if rows or not db.SECTIONS[name].sparse:

@@ -23,6 +23,7 @@ ALLOWED = {
     "state/invariants.py": "audit: `recorded`, what the run's invariants and its account read",
     "state/fold/control.py": "rebuild: the references of the settings and of the requests' table",
     "state/fold/findings.py": "rebuild: the reference of the drafts",
+    "state/fold/footholds.py": "rebuild: the reference of the footholds",
     "state/fold/gates.py": "rebuild: the reference of the gate history",
     "state/fold/handlers.py": "rebuild: the reference of the sessions",
     "state/fold/inventory.py": "rebuild: the reference of where each host was first recorded",
@@ -61,8 +62,6 @@ WALKS = {
     ("state/wakes.py", "_named_anew"): "the credentials recorded, once per reading of the saved stages",
     ("state/wakes.py", "_asks"): "one scope item's \"does not apply\" records, from the last ruling on their step to the "
                                  "first after it, once per look at an owed wake one of them is",
-    ("state/wakes.py", "quiet"): "the hops recorded after the planner's newest turn, once per look at an owed wake that may "
-                                "be quiet",
     ("engagement/briefmarks.py", "_settings"): "the settings recorded, a few per change of the operator's, once per reading of the "
                                                "brief's page",
     ("engagement/briefmarks.py", "_orders"): "the standing orders recorded, a few per run, once per reading of the brief's page",

@@ -26,7 +26,7 @@ from .. import accounts, db
 from .. import chain_links as CL
 from .. import dead_ends as DE
 from .. import facets as FC
-from .. import goals as GL
+from .. import footholds as FH
 from .. import inventory as IV
 from .. import leases as LS
 from .. import models as M
@@ -1702,10 +1702,13 @@ def _cred_set(st, mp, ev: M.CredSet, ts: str) -> str:
     return out
 
 
-@admit("chainlink")
-def _chainlink_admit(st, mp, ev: M.ChainLink) -> M.ChainLink:
-    """A link names its credential by reference, and a finding, accepted or awaiting review, where one makes it.
-    `gains` is stamped only while a result goal is in force, so a hop wakes no planner without one."""
+observes("chainlink", hosts=lambda st, mp, ev: {x.host for x in (ev.start, ev.end) if isinstance(x, M.LinkEnd)})
+
+
+@admit_projected("chainlink", FH.FOOTHOLDS)
+def _chainlink_admit(st, mp, ev: M.ChainLink, projected: Projected) -> M.ChainLink:
+    """A link names its credential by reference, and a finding, accepted or awaiting review, where one makes it. Its ends are what the
+    ledger holds (`footholds.link_refusal`), and it is stamped with what it gives for the first time."""
     if ev.credential:
         check_ref("chainlink.credential", ev.credential)
     if ev.finding is not None:
@@ -1714,15 +1717,18 @@ def _chainlink_admit(st, mp, ev: M.ChainLink) -> M.ChainLink:
             raise Refused(f"no finding {ev.finding} — `finding` names the id (F-n) a finding's record reply gave")
         if f.get("review") in (LEAD, "reject"):
             raise Refused(f"{ev.finding} is {f.get('review')}, not a finding that can make a hop")
-    return ev.model_copy(update={"gains": True if any(g["kind"] == "result" for g in GL.in_force(st))
-                                 and CL.gains(st, ev.model_dump(by_alias=True)) else None})
+    view = projected(FH.FOOTHOLDS)
+    if ev.end is not None and ev.status != "failed" and (why := FH.link_refusal(st, mp, view, ev.start, ev.end)) is not None:
+        raise Refused(why)
+    return ev.model_copy(update={"gained": FH.news(st, mp, view, FH.given(ev))})
 
 
 def _link(st, mp, ev: M.ChainLink) -> tuple[tuple[str, str, str], ...]:
     return ((ev.from_, ev.to, ev.via),)
 
 
-@fold("chainlink", attack_chain=_link, chain_reaches=lambda st, mp, ev: _link(st, mp, ev) if ev.reaches else ())
+@fold("chainlink", attack_chain=_link, chain_reaches=lambda st, mp, ev: _link(st, mp, ev) if ev.reaches else (),
+      chain_ends=lambda st, mp, ev: _link(st, mp, ev) if ev.end else ())
 def _chainlink(st, mp, ev: M.ChainLink, ts: str) -> str:
     """A link is its `from`, `to` and `via`: recorded again, its row is updated in place, and keeps what the record leaves
     out."""
@@ -1743,6 +1749,13 @@ def _chainlink(st, mp, ev: M.ChainLink, ts: str) -> str:
             st.setdefault(CL.REACHES, []).append({"from": ev.from_, "to": ev.to, "via": ev.via, "reaches": list(ev.reaches)})
         else:
             held["reaches"] = list(ev.reaches)
+    if ev.end is not None:
+        at = {"outside": True} if ev.start == "outside" else {"start": ev.start.model_dump(exclude_none=True)} if ev.start else {}
+        row = {"from": ev.from_, "to": ev.to, "via": ev.via, **at, "end": ev.end.model_dump(exclude_none=True)}
+        if (was := CL.ended(st).get(CL.ends(link))) is None:
+            st.setdefault(CL.ENDS, []).append(row)
+        else:
+            was.update(row)
     if ev.facet and (at := handler_row(ev)) is not None:
         _settles(link, [[at, ev.facet]])
     shown = (f"{ev.from_} -> {ev.to} via {ev.via}" + (f" (finding {link['finding']})" if link.get("finding") else "")

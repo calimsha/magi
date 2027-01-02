@@ -545,11 +545,14 @@ scope, gate approval, assignment or tools.
   that names a next stage names in `next_facets` the facets that stage works; no hand-back is refused for a facet.
 - **Your brief holds your stage; the rest of your row is one call away.** Read a section your brief left out
   (`row_read`) before you act on what it may hold: a dead end left out of your brief still closes its route.
-- **Record each hop of the attack chain as you cross it.** A hop is a change in what you hold on the target: an access
-  a flaw gave you, a credential or token put to use, a pivot into another host or network segment, an escalation to
-  another user, container or privilege. `record_chainlink` it when you hold it: `from` and `to` the states before and
-  after, `via` the technique, `credential` the reference you used, `finding` the finding that makes it, where one
-  does, even while its review is pending, and `status` `confirmed`. A hop you plan and have not tried is `hypothesis`.
+- **Record each hop of the attack chain as you cross it.** A hop is something gained: an access that a flaw, a credential
+  or a token gave you, an escalation to another user, container or privilege, a secret you go on to use, or what a
+  finding shows without giving access, such as another customer's data. `record_chainlink` it when you hold it: `end` what
+  you gained, an access by its place and the level you hold there, `start` what you came from in the same form, `via` the
+  technique, `credential` the reference you used, `finding` the finding that makes it, where one does, even while its review
+  is pending. It records the account's right too, so no `record_outcome` follows it. A step you only plan is a lead. In a
+  container whose address you cannot name, the host that publishes it is the place and your level is `runs`, whoever you
+  are in there; leaving it for that host is the next hop.
   A stage that ends on a new foothold, pivot or escalation hands back with its hops recorded.
   What gains rights is looked at for the goal before you go on or hand back: when the reply names goals, look for each
   with the rights you just gained, while the access is open. A goal you reach is an achieved attempt that names it in
@@ -664,7 +667,7 @@ scope, gate approval, assignment or tools.
 
 | tool | records |
 |---|---|
-| `record_cred` | `cred: "evidence/<file>"` (a **reference**, never the value: `evidence/…` or `loot/…` relative path, or `ref:<id>`), `type`, `username`, `found_on`, `suspected_on` (where it may work; each entry starts with a scope item or mapped host, then the service or user if any: `"10.0.0.5 ssh"`; none where nothing says so; where it logged in is `record_outcome`'s); `test_account: true` only when recording an application account you created yourself for testing (on its first record — a captured credential is never one), with `fixture: "fx-N"`, the fixture you registered that account as (on the same first record; the first credential recorded as a fixture takes the approval of its creation, every one its denial); `derived_from: "<source cred>"` (handler only) on a token or api-key you got by logging in with a provided or approved credential — it is approved with its source; re-record the same `cred` to rotate it in place |
+| `record_cred` | `cred: "evidence/<file>"` (a **reference**, never the value: `evidence/…` or `loot/…` relative path, or `ref:<id>`), `type`, `username`, `found_on`, `suspected_on` (where it may work; each entry starts with a scope item or mapped host, then the service or user if any: `"10.0.0.5 ssh"`; none where nothing says so; where it logged in is `record_outcome`'s); `test_account: true` only when recording an application account you created yourself for testing (on its first record — a captured credential is never one), with `fixture: "fx-N"`, the fixture you registered that account as (on the same first record; the first credential recorded as a fixture takes the approval of its creation, every one its denial); `derived_from: "<source cred>"` (handler only) on a token or api-key you got by logging in with a provided or approved credential — it is approved with its source — and on a password you cracked, naming its hash; re-record the same `cred` to rotate it in place |
 <!-- /roles -->
 
 A tool result longer than the session's cap is shaped to it and says how to read the rest: read files in slices

@@ -1319,7 +1319,7 @@ The formats are told in [`worker-tools.md`](architecture/worker-tools.md#parsers
 
 Limits:
 
-- **KL-43.** A file server chooses the names and remarks of its shares, and nxc prints them raw. A remark with line breaks can put hosts, facts and shares of any address into the run's record, and logins that never happened; output of a remote command that nxc runs can imitate a login line too. Such a forged login can name any account on any host in scope. One that claims administrative access can start the work that follows from it, and so can one that claims to run commands, where its command named a recorded credential. One that claims less opens steps only for that credential, and one that reads as a refusal ends nothing. A forged login meets a condition that waits for the right it claims, within the same limits, and the closed row of that dead end reopens once. One odd line can also leave that log unread for the whole range, which the journal says.
+- **KL-43.** A file server chooses the names and remarks of its shares, and nxc prints them raw. A remark with line breaks can put hosts, facts and shares of any address into the run's record, and logins that never happened; output of a remote command that nxc runs can imitate a login line too. Such a forged login can name any account on any host in scope. One that claims administrative access can show a host as held, wake the planner and start the work that follows from it, and so can one that claims to run commands, where its command named a recorded credential. One that claims less opens steps only for that credential, and one that reads as a refusal ends nothing. A forged login meets a condition that waits for the right it claims, within the same limits, and the closed row of that dead end reopens once. One odd line can also leave that log unread for the whole range, which the journal says.
 
 *In the code:* `mcp/results.py::unmarked`, `mcp/results.py::planner_block`, `mcp/results.py::feedback_block`,
 `coordinator/memory.py::render_steers`, `mcp/worker.py::_wrap`, `ingest/web.py::value_text`,
@@ -1529,7 +1529,7 @@ Which records close which step is told in [`stages.md`](architecture/stages.md#a
 `test_lead_rows.py::test_r4_a_row_whose_lead_is_ruled_out_closes_as_unfinished_work_never_clean_and_no_operator_is_asked`,
 `test_lead_rows.py::test_r4_a_hosts_own_row_whose_steps_are_all_ruled_out_stays_open_until_the_operator_closes_it`,
 `test_attempts_section.py::test_a_listed_cves_step_is_closed_by_a_try_on_any_row_of_its_host_and_by_none_of_another_hosts`,
-`test_attempts_section.py::test_r4_a_confirmed_link_closes_the_step_it_names_on_its_host_and_its_session_is_told_when_it_closes_nothing`,
+`test_attempts_section.py::test_r4_a_confirmed_link_closes_the_step_about_the_account_that_runs_commands_where_it_ends`,
 `test_attempts_section.py::test_r4_a_waiting_link_closes_no_facet_or_route_until_its_finding_is_accepted`,
 `test_prop_control.py::test_r4_a_hand_back_is_refused_while_the_row_owes_and_only_the_operator_rules_on_the_facet_he_opened`,
 `test_prop_control.py::test_r4_a_hand_back_is_refused_while_its_session_owes_what_came_of_a_credential_it_used`,

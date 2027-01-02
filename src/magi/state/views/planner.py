@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import json
 from collections import Counter
-from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from itertools import accumulate
@@ -28,6 +28,7 @@ from .. import dead_ends as DE
 from .. import directory as D
 from .. import environment as EN
 from .. import facets as FC
+from .. import footholds as FH
 from .. import gates as GT
 from .. import goals as GL
 from .. import helpers as HS
@@ -50,7 +51,7 @@ from ..models import PRECONDITIONS_MAX, SEVERITIES, UNRATED
 from ..queries import map_component, map_host
 from ..secret_gate import shown_cred
 from ..surfaces import gui_surface
-from ..text import fitted, on_lines, one_line, short_name
+from ..text import cut, fitted, on_lines, one_line, short_name
 from ..tracks import hostkey
 from . import plan as PL
 from .common import bounded, live_grants, some
@@ -88,10 +89,11 @@ def seed_summary(st: dict, mp: Mapping) -> str:
     return on_lines(_seed_line(st, mp, r["scope_item"]) for r in st["coverage"]) or "(no coverage rows)"
 
 
+LINKS_SHOWN = 200        # the chain's links the operator's lens lists
 PLANNER_ROWS = 40        # rows the planner's lens lists of a section, the findings apart
 PLANNER_FINDINGS = 30    # findings it lists, and leads
 CHAIN_LENS = "planner-chain"
-SectionName = Literal["reach", "environment", "inventory", "readings", "findings"]
+SectionName = Literal["footholds", "reach", "environment", "inventory", "readings", "findings"]
 SECTIONS: tuple[str, ...] = get_args(SectionName)    # the sections a planner lens prints alone (`section_page`)
 
 
@@ -126,18 +128,6 @@ def shown_hosts(st: dict, mp: Mapping) -> dict[str, str]:
     return names
 
 
-def _accounts(st: dict) -> dict[str, str]:
-    """The accounts a free text can name, by `neutral.account_key`: the privileged ones and the recorded usernames that
-    do not look like a secret."""
-    out: dict[str, str] = {}
-    for c in st["cred_approvals"]:
-        if (user := c.get("username")) and looks_like_secret(user) is None and (key := N.account_key(user)):
-            out.setdefault(key, user)
-    for key in sorted(N.PRIVILEGED):
-        out.setdefault(key, key)
-    return out
-
-
 def _origin(found_on: str | None, names: dict[str, str]) -> str:
     """The host a credential was found on, or `provided` for one the client gave."""
     if found_on == PROVIDED_FOUND_ON:
@@ -145,45 +135,28 @@ def _origin(found_on: str | None, names: dict[str, str]) -> str:
     return N.end_parts(found_on, names, {})[0] or "?"
 
 
-def _end_text(end: str | None, names: dict[str, str], accounts: dict[str, str]) -> str:
-    host, user = N.end_parts(end, names, accounts)
-    return (host or "?") + (f" as {user}" if user else "")
+FOOTHOLDS_HEAD = "-- footholds (a line a host: what the run holds there and the accounts that do, then what it lost) --"
+HELD_SHOWN, HOLDERS_SHOWN = 8, 4         # the footholds a line names of its host, and the accounts of each
 
 
-def _hop_lines(st: dict, names: dict[str, str], accounts: dict[str, str]) -> list[str]:
-    """The attack chain's standing links, under the numbers `hop_text` gives them. A hypothesis or a failed link is no
-    input for the planner, and the technique is never shown."""
-    creds = {c["cred"]: c for c in st["cred_approvals"]}
+def _foothold_rows(st: dict, mp: Mapping, names: Mapping[str, str]) -> list[str]:
+    """A line for each host on which something was ever held, the oldest first; the strongest of it first."""
+    on: dict[str, list[FH.Held]] = {}
+    for h in FH.held(st, mp):
+        on.setdefault(h.at.host, []).append(h)
     out = []
-    for n, hop in CL.standing(st):
-        line = f"{n}. {_end_text(hop['from'], names, accounts)} > {_end_text(hop['to'], names, accounts)}"
-        if (c := creds.get(hop.get("credential") or "")) is not None:
-            line += f" (credential {shown_cred(c)[0]})"
-        if hop.get("finding"):
-            line += f" (finding {hop['finding']})"
-        if hop.get("status"):
-            line += f" [{hop['status']}]"
-        out.append("  " + line)
+    for host, of in on.items():
+        told = [FH.words(h, HOLDERS_SHOWN) for h in FH.strongest(of)]
+        more = f" (+{len(told) - HELD_SHOWN} more)" if len(told) > HELD_SHOWN else ""
+        out.append(f"  {cut(names.get(host, host), FH.HOST_MAX)}: {'; '.join(told[:HELD_SHOWN])}{more}")
     return out
 
 
-def _right_entry(r: AC.Right) -> str:
-    """One right on a host: the account, the service it stands at where that is not the host, how strongly, and by what."""
-    who = AC.account_label(r._asdict()) if r.account else "account not recorded"
-    at = f" at {AC.service_label(r.service)}" if r.place == AC.SERVICE else ""
-    via = ", ".join(f"credential {shown_cred({'cred': c})[0]}" for c in r.creds) or "no recorded credential"
-    return f"{who}{at} — {AC.strength_text(r)} ({via})"
-
-
-def _access_lines(rights: Iterable[AC.Right], names: dict[str, str]) -> list[str]:
-    held: dict[str, list[str]] = {h: [] for h in names.values()}
-    for r in rights:
-        held.setdefault(names.get(r.host, r.host), []).append(_right_entry(r))
-    quiet = [h for h, entries in held.items() if not entries]
-    out = ["-- accounts per host (the right each holds there: admin, runs, opened) --",
-           *[f"  {h}: {'; '.join(entries)}" for h, entries in held.items() if entries],
-           *([f"  no account recorded: {some(quiet)}"] if quiet else [])]
-    return out if len(out) > 1 else out + ["  none"]
+def _foothold_lines(st: dict, mp: Mapping, names: Mapping[str, str]) -> list[str]:
+    rows = _foothold_rows(st, mp, names)
+    more = len(rows) - PLANNER_ROWS
+    return [FOOTHOLDS_HEAD, *(rows[:PLANNER_ROWS] or ["  none"]),
+            *([f"  (+{more} more: {_read_on(CHAIN_LENS, 'footholds', PLANNER_ROWS)})"] if more > 0 else [])]
 
 
 def _reach_line(st: dict, mp: Mapping, si: str) -> str:
@@ -454,23 +427,15 @@ def _credential_revisit_lines(st: dict) -> list[str]:
                              for r in st["coverage"] if LC.state(r) == LC.REVISIT) or "none")]
 
 
-def _hop_section(st: dict, planner: bool, names: dict[str, str], accounts: dict[str, str]) -> list[str]:
-    """The attack chain's numbered links, in the planner's view the standing ones alone."""
-    lines = _hop_lines(st, names, accounts) if planner else [
-        "  " + CL.fmt_link(n, h) for n, h in CL.links(st, waiting=True)]
-    return ["-- attack chain hops (numbered) --", *lines] if lines else []
-
-
 def chain(st: dict, mp: Mapping, *, planner: bool = False, inventory: Digest | None,
           places: Sequence[FC.FacetPlace] = FC.FACET_ORIGINS, now: datetime | None = None) -> str:
     """The joins across the ledger; the module docstring says how `planner` words them. `places` is the `order.facets`
     of the kind of work, and only the planner's lens reads `inventory`."""
     names = shown_hosts(st, mp) if planner else {}
-    accounts = _accounts(st) if planner else {}
     ways = AC.tried(st, mp)
     held, rights = AC.rights(ways), AC.by_cred(ways)
     return on_lines([
-        *([*_access_lines(held, names), *_reach_lines(st, mp),
+        *([*_foothold_lines(st, mp, names), *_reach_lines(st, mp),
            *_environment_lines(st, mp), *_directory_lines(st, names), *_inventory_lines(st, inventory),
            *_reading_lines(inventory)]
           if planner else []),
@@ -483,7 +448,7 @@ def chain(st: dict, mp: Mapping, *, planner: bool = False, inventory: Digest | N
         *_barren_lines(st, planner, names),
         *_revisit_candidate_lines(st),
         *_credential_revisit_lines(st),
-        *_hop_section(st, planner, names, accounts),
+        *([] if planner else bounded("-- attack chain links (numbered) --", [f"  {CL.fmt_link(n, h)}" for n, h in CL.links(st, waiting=True)], LINKS_SHOWN)),
         *(_finding_lines(st, names) if planner else []),
         "-- ranked next --",
         *fmt_next(st, mp, held, places, SG.closed_words if planner else SG.words, now=now).split("\n"),
@@ -540,8 +505,13 @@ def _findings_section(st: dict, mp: Mapping, digest: Digest | None) -> _Section:
                     PLANNER_FINDINGS)
 
 
+def _footholds_section(st: dict, mp: Mapping, digest: Digest | None) -> _Section:
+    rows = _foothold_rows(st, mp, shown_hosts(st, mp))
+    return _Section(None, (_Part(FOOTHOLDS_HEAD, len(rows), lambda lo, hi: rows[lo:hi]),), PLANNER_ROWS)
+
+
 _SECTION_VIEWS: dict[str, Callable[[dict, Mapping, Digest | None], _Section]] = {
-    "reach": _reach_section, "environment": _environment_section, "inventory": _inventory_section,
+    "footholds": _footholds_section, "reach": _reach_section, "environment": _environment_section, "inventory": _inventory_section,
     "readings": _readings_section,
     "findings": _findings_section}
 
@@ -635,6 +605,9 @@ READING_MAX = 8_000         # characters of one reading
 FACETS_SHOWN = 20           # the facets a row's block lists of each state, and the lead rows
 CONDITIONS_MAX = 4_000      # characters of the dead ends that wait for a condition
 OPEN_MAX = 6_000            # characters of the open facets a fresh session reads
+GAINED_MAX, GOALS_MAX = 6_000, 2_000        # characters of the footholds a turn's records gave, and of the open goals read backwards
+LEGS_SHOWN, STEPS_SHOWN, UNTRIED_SHOWN = 4, 5, 5        # what the line of a foothold names of its way, of the open steps and of the credentials
+GOAL_HOSTS = 4              # the hosts a goal's line names of each standing
 
 
 def _facet_named(f: Mapping) -> str:
@@ -794,6 +767,45 @@ def conditions(st: dict) -> str:
         [*([f"  {len(met)} that the harness meets itself, the oldest first: {oldest}"] if met else []),
          *(f"  {d['target']}: {short_name(d['objective'], d.get('name'))!r}, {DE.waiting_words([d])}" for d in reversed(judged))],
         CONDITIONS_MAX, lambda n: f'  (+{n} older: ledger_view(lens="spawn-brief", target=<row>) lists a row\'s)'))
+
+
+def gained(st: dict, mp: Mapping, news: Sequence[Mapping]) -> str:
+    """The footholds that the records of a turn gave (`news`, the `gained` of each), one a line: who holds it, the last accesses of the
+    way there, the steps open on its host, and the credentials the run holds that nobody tried there. What covers a foothold by now
+    stands for it."""
+    if not news:
+        return ""
+    at, tries = AC.machines(st, mp, {g["host"] for g in news}), AC.tried(st, mp)
+    held, ways, leads = FH.strongest(FH.held(st, mp, at.keys())), FH.Ways(st, mp), FC.leads_by_row(st)
+    untried = _untried(st, mp, tries, AC.by_cred(tries).keys())
+
+    def line(h: FH.Held) -> str:
+        called = next(m for m in at.values() if m.key == h.at.host).called
+        rows = [si for r in st["coverage"] if AC.host_key(TR.host_of(si := r["scope_item"])) in called]
+        legs, steps = FH.legs(ways.way(h.at)), [cut(f["decl"]["title"], FH.HOST_MAX) for si in rows for f, s in FC.states(st, si, mp, leads=leads)
+                                                if s == FC.OPEN and FC.declared(f)]
+        creds = [cut(shown_cred({"cred": c})[0], FH.ACCOUNT_MAX) for c, left in untried.items() if not {*left}.isdisjoint(rows)]
+        before = f"{len(legs) - LEGS_SHOWN} before, " if len(legs) > LEGS_SHOWN else ""
+        return "; ".join((
+            f"  {cut(h.at.host, FH.HOST_MAX)} {FH.words(h, HOLDERS_SHOWN)}",
+            f"way there: {before}{' > '.join(FH.leg_words(st, x, via=False) for x in legs[-LEGS_SHOWN:])}",
+            f"open steps: {some(steps, STEPS_SHOWN) or 'none'}", *([f"held and never tried there: {some(creds, UNTRIED_SHOWN)}"] if creds else [])))
+    shown = dict.fromkeys(next((h for h in held if FH.covers(h.at, FH.Foothold(at[g["host"]].key, g.get("service") or "", g["level"]))), None)
+                          for g in news)
+    return "\n".join(fitted([line(h) for h in shown if h is not None], GAINED_MAX,
+                            lambda n: f"  (+{n} more: {_read_on(CHAIN_LENS, 'footholds', 0)})"))
+
+
+def goals_back(st: dict, mp: Mapping) -> str:
+    """The open goals read backwards: where the run stands on the hosts of each (`footholds.sorted_hosts`), those of its rows or, where
+    it names none, every host that has a row."""
+    hosts, out = [si for r in st["coverage"] if RW.own_host(st, si := r["scope_item"]) is not None], []
+    for g in GL.unmet(st):
+        on = FH.sorted_hosts(st, mp, [si for si in hosts if GL.about(g, si)])
+        by = [(s, [cut(TR.host_of(h), FH.HOST_MAX) for h, now in on.items() if now == s]) for s in FH.STANDINGS]
+        out.append(f"  {g['id']}: " + ("; ".join(f"{len(of)} {s}" + (f" ({some(of, GOAL_HOSTS)})" if of else "") for s, of in by)
+                                       if on else "no host of its own"))
+    return "\n".join(fitted(out, GOALS_MAX, lambda n: f"  (+{n} more goals)"))
 
 
 def open_facets(st: dict, mp: Mapping, *, planner: bool) -> str:

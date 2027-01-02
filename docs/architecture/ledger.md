@@ -180,7 +180,7 @@ A target goes by several names: the name of its row, the key of its host on the 
 
 A row of a range, of a wildcard or of the hosts named one by one stands for its hosts and is no host itself.
 
-Beside the records it names, a row works those of the addresses its host holds ([Mapped hosts](gates.md#mapped-hosts)), as long as such an address is no row of its own. What is open there, the facts and the CVEs are work of the row. Logins and rights stay with the address they were recorded on.
+Beside the records it names, a row works those of the addresses its host holds ([Mapped hosts](gates.md#mapped-hosts)), as long as such an address is no row of its own. What is open there, the facts and the CVEs are work of the row. The rights on a machine are those of each row that works one of its addresses, whichever address a login named ([Credentials and accounts](#credentials-and-accounts)).
 
 A lead that names a host belongs to the row of that host, else to the row of the host that holds the address it names. So one that names a second address is worked with its machine, unless the address has a row of its own. Its record keeps the address, and a lead whose own row is open stays there.
 
@@ -224,7 +224,7 @@ Each command that uses a recorded credential on a target adds a `cred.use` event
 
 One event holds one service and realm and at most 2,000 account entries, and a longer output is split into consecutive events in the order of its lines. NetExec prints no time of a login, so the time of a printed answer is its event's. The event creates, approves and changes no credential ([`security.md`](../security.md) C6).
 
-A **right** is an account at a place with a strength: it logs in, it runs commands, or it administers. The access projection keeps a row for each account, realm, host, service, credential and place under the names the record used, and the names are tied when a right is asked for: a host under every name the map gives it, a domain under every name its directory row does. The realm of a host's own account is that host, so two accounts of one name on two hosts stay two, and an application's `admin` is not the host's. A credential that names no account stands for itself.
+A **right** is an account at a place with a strength: it logs in, it runs commands, or it administers. The access projection keeps a row for each account, realm, host, service, credential and place under the names the record used, and the names are tied when a right is asked for: a host by its machine, under every name the map gives it and every address it holds, a domain under every name its directory row does. So a login on a second address is a right on the machine, also where the address was recorded later. The realm of a host's own account is that host, so two accounts of one name on two hosts stay two, and an application's `admin` is not the host's. A credential that names no account stands for itself.
 
 A right is as strong as the strongest of its ways, the credentials and services it was shown with. A tool's refusal where a login had worked puts the way in doubt and ends nothing. A session's word that it is refused ends the way at that place and for that credential, and a later login makes it stand again. A way does not stand while its credential, or one it derives from, is denied, and a session's word does not count while the finding it names is rejected. A login with no recorded credential gives a right only where a tool showed an administrator or a session said it.
 
@@ -238,10 +238,26 @@ A recorded password policy gives each realm's lockout threshold and observation 
 
 Where a limit on logins holds, the logins themselves are counted before they are sent. A `login.try` event names a realm, how many logins each account of it is about to take, and the limit they are held to. The admission of the event counts again at the head it is written on, and refuses it past that limit. The count of an account takes these tries and its refused logins in their order: a refused login is the outcome of a try before it, and a try of its own where none before it is open. The access projection finds both by the account, so a count reads no other's, however many logins the run holds. Under a set limit every try of the last minutes counts. Under a lockout policy a pause as long as its window forgets those before it, as the directory does. What is counted and what passes is told in [`worker-tools.md`](worker-tools.md#the-login-guard).
 
-A foothold has no event of its own. It is an account's right to run commands on a host or to administer it, read from the outcomes as every right is. How rows share test accounts, with their leases and login turns, is in [`tracks.md`](tracks.md#test-accounts).
+The counts, the password policy a login is held to and the reserved accounts go by the host as the login named it, its address or a name the map gives that address. A record that joins an address to a machine therefore moves rights and no count.
+
+How rows share test accounts, with their leases and login turns, is in [`tracks.md`](tracks.md#test-accounts).
 
 *In the code:* `state/secret_gate.py`, `state/store.py` (`EventStore._gate_secrets`), `state/models.py` (`NO_GATE_KEYS`, `LoginTry`), `state/leases.py`, `state/fold/leases.py` (`_approval_refusal`), `state/fold/findings.py` (`_cred_set_admit`), `coordinator/gates.py` (`_approve_creds`), `coordinator/startup.py` (`install_provided_creds`), `mcp/credguard.py`,
 `coordinator/preflight.py` (`_settle`), `state/access.py` (`held`, `tried`, `unanswered`, `counted`), `state/fold/leases.py` (`p_access`, `p_access_uses`, `p_access_tries`).
+
+### Footholds
+
+A **foothold** is one thing the run holds: a host, a place on it and a level. The host is the machine, whichever of its addresses a record named. The place is the machine itself or one service of it. Three levels are those of a right, which an account holds: it administers, it runs commands, it logs in. Two stand below any account: `reads`, data of the service, and `sends`, requests that leave from there. Two accounts with the same level at one place are one foothold that lists both.
+
+What an account holds comes from the rights alone, so such a foothold begins and ends with them. `reads` and `sends` come from the chain link that reached them. The projection `footholds` adds what neither keeps: each place and level a record ever gave, with the account, the finding and the link it rests on, the row of the session and when it was first recorded. What that history holds and no standing foothold covers is shown as lost, with the reason: a session says it holds no more, its credential is denied, its finding was rejected, or its link was taken back. Administering a machine covers all there is on it, and at one place administering covers running commands, and that covers logging in. While the path to a host is down, every foothold on it is lost too, and is back with the path.
+
+A level that only a session claims is marked as its word. The mark goes once a tool showed the level for one of the accounts, or once the finding it rests on is accepted. A tool's refusal alone puts a foothold in doubt and loses nothing.
+
+Nothing opens by a foothold: the steps of a checklist ask for rights. The planner reads the list in the section `footholds` of its chain lens, a line a host. A session reads in its brief what is held on its own host and the last accesses that led there.
+
+A login or a link is stamped as it is admitted with what it gives for the first time (`gained`): a foothold that none before it covered, and at one that is held a further account of a domain the directory holds. The stamp wakes the planner ([`sessions.md`](sessions.md#the-planners-session)). A record that was rejected or taken back counts for nothing there, so what it claimed is news when it comes true. An older ledger's records have no stamp.
+
+*In the code:* `state/footholds.py` (`held`, `sorted_hosts`, `covers`, `news`), `state/fold/footholds.py` (`p_footholds`), `state/views/planner.py` (`_foothold_rows`, `gained`, `goals_back`), `state/views/spawn.py` (`RowBrief.held`, `_way_rows`).
 
 ## Findings and leads
 
@@ -255,15 +271,40 @@ Which row must work a lead is not stored but computed, by `facets.owing`: for ex
 
 ## Chain links
 
-A chain link is a step of the attack path, identified by where it starts, where it ends and the route between. Recording the same three again updates the link. It names the finding that makes the step, where one does, and may name the facet it settles. A step taken with a recovered credential, for example, may have no finding.
+A chain link tells how the run came from one thing it gained to the next. Each of its ends is one of three: an access, which is a [foothold](#footholds); a secret that was used, by its reference; or the effect a finding shows where it gives no access, by the finding's id. The start can also be the outside, or be left out. Code writes the texts `from` and `to` out of these fields, so equal ends have equal text. They identify the link together with the technique, `via`: recording the same three again updates it. A link names the credential that was used and the finding that makes it, where there is one. One that ends at an effect is made by that finding.
+
+A start is something the ledger holds: a recorded secret or finding, or a foothold that a standing record gave the run, lost since or not. A stronger level at the place stands for a weaker one. Any other start is refused, with what the run holds on that host.
+
+A link to a level that an account holds records that right in the same write, as the session's word, which rests on the link and on its finding. Where a tool showed the account at that level, or the account holds more there, the link is recorded alone. A wrong link is taken back by its number, which records it as `failed`. The right its word gave ends with it, and what a tool showed stays.
 
 A link whose finding awaits review waits with it. Acceptance makes the link count without another record; rejection or merge removes it from the path. A lead, a rejected finding and an unknown one are refused. Recorded again without a finding, a link keeps the one it had, and without `reaches` the targets it reached.
 
-A link stands when it is `confirmed` or has no status, and the finding it names, if any, is accepted. Only standing links count as a route or are shown to the planner. Closing a facet also needs the link to be `confirmed` and the facet to be closed by a chain link. Reports, the debrief and the graph leave waiting links out; the operator's list labels them as waiting. All readers retain each link's original number.
+A link stands when it is `confirmed` or has no status, and the finding it names, if any, is accepted. The checklist step that asks how an account was gained is closed by a standing, `confirmed` link that ends where that account runs commands on the row's machine, whichever row recorded it. Reports, the debrief and the graph leave waiting links out; the operator's list labels them as waiting. All readers retain each link's original number. In an older ledger the two ends are free texts, a link may be a `hypothesis`, and it may name the facet it settles. Such links are listed as they are and join nothing.
 
-A link gives *new rights* when it is recorded as crossed and no other crossed link, accepted or waiting, leads to the same state. While a result goal is unmet, the reply to such a record names the goals of the session's target and of the engagement, and the session looks for them before it goes on. Rights on other targets are the planner's: a link names in `reaches` the targets, the range or the `*.` name they cover, and the planner is woken with those whose goal is open, that of a lead's row or a surface among them ([`sessions.md`](sessions.md#the-planners-session)). States are compared as they are written, so the same state in other words counts as new.
+While a result goal is unmet, the reply to a link that reaches a foothold nobody held names the goals of the session's target and of the engagement, and the session looks for them before it goes on. Rights on other targets are the planner's: a link names in `reaches` the targets, the range or the `*.` name they cover. The planner's next turn lists those with an open goal, that of a lead's row or a surface among them, and the planner picks which are looked at.
 
-*In the code:* `state/chain_links.py` (`gains`), `state/goals.py` (`unmet_results`, `open_targets`), `mcp/tools_ledger.py` (`_link_tool`), `state/fold/findings.py` (`_chainlink_admit`, `_chainlink`), `state/facets.py` (`record_holds`).
+*In the code:* `state/chain_links.py` (`ended`, `crossed`), `state/footholds.py` (`link_refusal`), `state/goals.py` (`unmet_results`, `open_targets`), `mcp/tools_ledger.py` (`_link_tool`, `_ended`), `state/fold/findings.py` (`_chainlink_admit`, `_chainlink`), `state/facets.py` (`_links`).
+
+### Ways
+
+A **way** is the steps that led to something the run gained, back to the outside or to a start that nobody knows. A step is a foothold that none before it covered, a secret that was used, or an effect. Most starts stand in records that exist, so a session types a link only for what no other record tells. Code reads them in this order, and the first that is there holds:
+
+| Step into | Start | Told by |
+|---|---|---|
+| a foothold or an effect | the start of its link | the link |
+| | the credential of the link, or of the foothold's first login | that record |
+| | the strongest foothold then held on the host where its tunnel stands | worked out |
+| a secret | the start of the link that ends at it | the link |
+| | the outside, for one the client gave | its record |
+| | the credential it derives from, such as the hash of a cracked password | its record |
+| | the finding whose proof is the file of the secret | both records |
+| | the start of the first link that used it, where that is on the host it was found on, else the strongest foothold then held there | worked out |
+
+The tunnel comes before a secret whose own start is unknown. Four rules keep one thing one step. A finding that a right or a link names is the foothold, or the end, that it proves. A token or a ticket made from a credential of the same user is that credential. Beside a start that a link records, a secret is a step only where its own start is known. A finding that shows nothing but the login with a secret is no start of that secret.
+
+A start that code works out is read at the position of the record, so nothing gained later changes it. It stands in no record, and every reader says that it was worked out.
+
+*In the code:* `state/footholds.py` (`Ways`, `legs`), `state/fold/footholds.py` (`p_footholds_creds`).
 
 ## Cleanup items and fixtures
 

@@ -14,6 +14,7 @@ from . import directory as _directory  # noqa: F401
 from . import facets as _facets  # noqa: F401
 from . import findings as _findings  # noqa: F401
 from . import fixtures as _fixtures  # noqa: F401
+from . import footholds as _footholds  # noqa: F401
 from . import gates as _gates  # noqa: F401
 from . import goals as _goals  # noqa: F401
 from . import handlers as _handlers  # noqa: F401

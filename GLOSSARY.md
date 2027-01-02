@@ -451,7 +451,7 @@ A kind of record the users of an application create, such as an invoice or a tic
 _Avoid_: object (one such record)
 
 **Chain link**:
-One step of the attack path, from one asset, account or level of access to another, with the technique, the finding that makes it where one does, and the credential if one was used. Its *link status* is `hypothesis`, `confirmed` or `failed`; while a finding it names awaits review the link is *waiting*, outside the path until acceptance. One that leads to a state no other reached gives *new rights*, with which its session looks for the goals that are unmet.
+How the run came from one thing it gained to the next, with the technique, the finding that makes it where one does, and the credential if one was used. Each end is an access, a secret that was used or the effect a finding shows. While a finding it names awaits review the link is *waiting*, outside the path until acceptance. A wrong one is *taken back*: its *link status* is then `failed`. A `hypothesis` stands in older ledgers alone.
 _Avoid_: hop (a session's move to another binding)
 
 **Helper booking**:
@@ -745,6 +745,11 @@ _Avoid_: denied credential (the operator's decision on one credential)
 **Right**:
 What an account may do at a place: log in, run commands, or administer. The place is a host, or one service of it, so an application's administrator has no right on the host the application runs on. A right is in doubt once a tool was refused where the account got in before, and ends when a session says that it no longer holds.
 _Avoid_: capability (what a finding makes possible)
+
+**Foothold**:
+One thing the run holds: a host, a place on it, which is the machine or one service, and a level, such as running commands. It lists every account that has that level there. It is lost when nothing behind it stands any more, or while the path to its host is down.
+The phase `foothold` of a checklist and the facts `foothold.<check>` are named after the word and mean something else: the steps that open with the first attempt, and the answers to the checks an account owes.
+_Avoid_: access, position, shell
 
 **Derived credential**:
 A token or a key a handler got by logging in with another credential. It needs no approval of its own once the first one has it.

@@ -37,7 +37,12 @@ class World:
     def __init__(self, events: Sequence[Mapping[str, Any]], st: Mapping[str, Any], hosts: Iterable[Mapping[str, Any]]) -> None:
         self.told, self.st = told_by(events), st
         self.named = {n.lower(): h for h in hosts for n in (h["host"], *h["hostnames"])}
-        self.keys = {n: h["host"] for n, h in self.named.items()}
+        self.on, held = {n: h["host"] for n, h in self.named.items()}, dict[str, str]()
+        for r in st.get("host_addresses") or ():            # the first that lists an address holds it
+            held.setdefault(r["address"], r["host"])
+        self.keys = self.on | {a: a for a in held}          # a right goes by the machine, a port and the scope by the map host
+        while any(k in held for k in self.keys.values()):
+            self.keys = {n: held.get(k, k) for n, k in self.keys.items()}
         self.domains = {n: d["domain"] for d in st.get("directory") or () for n in (
             d["domain"], d["domain"].partition(".")[0], (d.get("netbios") or d["domain"]).lower())}
         denied, sources = {a["cred"] for a in st["accounts"] if a.get("status") == "denied"}, {}
@@ -85,8 +90,8 @@ class World:
     def bears_out(self, w: Mapping[str, Any], e: Mapping[str, Any]) -> bool:
         """Whether what meeting `e` names shows entry `w`: the host is the entry's, and of a right the record at `login` said it. What
         a database relates has no time, so where that decides, no record is named."""
-        host = e["host"]
-        if w.get("host") and self.keys.get(host, host) != self.keys.get(w["host"], w["host"]):
+        host, on = e["host"], self.keys if e["wait"] == "right" else self.on
+        if w.get("host") and on.get(host, host) != on.get(w["host"], w["host"]):
             return False
         return e["wait"] != "right" or any(
             (t.seq == e["login"] or e["login"] is None and t.basis == "database")

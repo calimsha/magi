@@ -33,12 +33,14 @@ from magi.pods import provisioning as PV
 from magi.pods import requirements as RQ
 from magi.skills import topics
 from magi.skills.service import Open
+from magi.state import access as AC
 from magi.state import accounts
 from magi.state import attempts as AT
 from magi.state import capability as CP
 from magi.state import chain_links as CL
 from magi.state import facets as FC
 from magi.state import fixtures as FX
+from magi.state import footholds as FH
 from magi.state import gate_ask as GA
 from magi.state import gates as GT
 from magi.state import goals as GL
@@ -210,6 +212,20 @@ class Outcome(BaseModel):
                  **({"finding": self.finding} if self.finding else {})} for realm, names in by_realm.items()]
 
 
+class Hop(BaseModel):
+    """A link of the chain as a session tells it, or the number of one it takes back."""
+    kind: Literal["chainlink"] = "chainlink"
+    start: Literal["outside"] | M.End | None = Field(default=None, description=(
+        "what you came from: `outside`, the pod with nothing held; an access as the run holds it, by its place and level; a secret, by "
+        "`credential` alone; or the effect of a finding, by `finding` alone. Left out where you do not know"))
+    end: M.End | None = Field(default=None, description="what you gained, in the same forms")
+    via: str | None = Field(default=None, min_length=1, description="the technique, in a few words, with any caveat")
+    credential: str | None = Field(default=None, description="the reference of the credential it used")
+    finding: str | None = Field(default=None, description=M.ChainLink.model_fields["finding"].description)
+    reaches: list[M.Filled] = Field(default=[], max_length=M.REACHES_MAX, description=M.ChainLink.model_fields["reaches"].description)
+    failed: int | None = Field(default=None, ge=1, description="alone: the number of a link that was wrong, which takes it back")
+
+
 RECORDS: tuple[Record, ...] = (
     Record("record_map", (M.MapUpsertHost, M.MapUpsertComponent), keys=("host", "component"),
            omit=frozenset({"drop_hostnames", "run", "guessed"}), lists=("hosts", "components"), many=M.MAP_ENTRIES_MAX, doc=(
@@ -243,7 +259,7 @@ RECORDS: tuple[Record, ...] = (
         "when it rotates; on a single-session account your login turn goes back once you recorded it. A session of "
         "an exclusive account is used only by the row that holds the account, and a single-session account's "
         "password only by the row holding its login turn: the account guard refuses any other row's use. A "
-        "derived_from leading to another account than the session's is refused. A session recorded before its "
+        "derived_from leading to another account than the session's is refused. On a password you cracked it names the hash. A session recorded before its "
         "account became exclusive is retired until the account's holder, after a fresh login, records it again. "
         "cred=<ref> with common=true alone gives a test account you created to the other rows "
         "of its host; another row's is refused. How rows share an account is the operator's (an exclusive one is "
@@ -306,16 +322,18 @@ RECORDS: tuple[Record, ...] = (
         "credential's reference). The facet keeps the counts it had; a held row, or one set aside with no verdict, waits "
         "for the operator's reopen. Refused, nothing recorded: a dead end of another host, one that is not closed unless a "
         "condition, or a credential that is not recorded, is denied or did not log in.")),
-    Record("record_chainlink", (M.ChainLink,), omit=frozenset({"gains"}), doc=(
-        "Record an attack-chain hop: from one asset to another via a technique, with the credential reference it "
-        "used. `from` and `to` each a host, a credential reference or else a short privilege or capability state of a "
-        "few words with no finding id or caveat in its name (a caveat goes in `via`, the finding's id in `finding` and "
-        "nowhere else), reusing the exact name the chain already has for the same state. Record a hop you have not "
-        "proven yet as status=hypothesis; once you tried it, record the same from, to and via again as confirmed or "
-        "failed: that updates the hop (a credential named again replaces its credential), it never adds one. It is "
-        "recorded whatever `facet` names, and the reply says when that closes nothing. A lead, a rejected finding or "
-        "an unknown finding is refused in `finding`. The reply to a hop that gives more than was held names the unmet "
-        "result goals of your target and of the engagement: look for them with it (rules/core.md §7).")),
+    Record("record_chainlink", (Hop,), doc=(
+        "Record how the run came from one thing it gained to the next, once it has happened: `end`, what was gained, `via` the technique and, "
+        "where you know it, `start`. An end is an access (a host, the service on it where it is not the machine itself, and the level held "
+        "there), a secret that was used (`credential`), or an effect a finding shows that gives no access, such as the data of other customers "
+        "(`finding`). One of an account's levels is recorded as its right by the same call, so give the level you saw and make no second call "
+        "for it; the link's `credential` or the end's `account` says whose it is. A `start` has to be `outside` or something the ledger holds: "
+        "otherwise nothing is recorded, and the refusal lists what the run holds there. Left out, the reply says what the harness works out. "
+        "Recording the same link again updates it. A wrong link is taken back by its number in `failed`, given alone: the right your word gave "
+        "goes with it, and what a tool showed stays. A lead, a rejected finding or an unknown one is refused in `finding`. What is no link: a "
+        "credential you found (record_cred has `found_on` and `derived_from`), a login with a recorded credential (record_outcome), a route or "
+        "a tunnel (the harness sees it), a step you only plan (record_lead). The reply to a link that reaches an access nobody had names the "
+        "unmet result goals of your target and of the engagement: look for them with it (rules/core.md §7).")),
     Record("record_lead", (M.LeadAdd,), omit=frozenset({"id", "scope_item", "by", "source", "origin", "basis", "asset", "on"}), doc=(
         "Record a lead: a claim that owes its proof, `claim` with what you `saw`, and its `site` when it is a flaw at "
         "a place (rules/core.md §7: when, and what a lead owes the row it lands on). On a host it is the host's, "
@@ -375,23 +393,95 @@ def _record_tool(rec: Record, ctx, st):
     return _typed(rec, fn)
 
 
-LOOK = "This hop gives new rights: before anything else, look with them for each goal below (rules/core.md §7)."
-ENDING_LOOK = ("This hop gives new rights and your turn is ending: make the look for each goal below the next stage your "
+LOOK = "This link reaches a foothold nobody had: before anything else, look with it for each goal below (rules/core.md §7)."
+ENDING_LOOK = ("This link reaches a foothold nobody had and your turn is ending: make the look for each goal below the next stage your "
                "hand-back names (rules/core.md §7).")
 
 
+def _ended(st: dict, mp: Mapping, hop: Hop, end: M.End) -> tuple[M.End, list[dict[str, Any]]]:
+    """(the end of `hop`, an access by its machine and with the account its credential is a way to where it names none; the outcomes that
+    record the right there, none where a tool showed it already or the account holds more)."""
+    if isinstance(end, M.SecretEnd):
+        if end.credential == hop.credential:
+            raise ToolRefused("`credential` is what the secret of `end` was got with, and not that secret: leave it out where nothing was used")
+        return end, []
+    if isinstance(end, M.EffectEnd):
+        if hop.finding not in (None, end.finding):
+            raise ToolRefused(f"a link that ends at the effect of {end.finding} is made by that finding: name no other in `finding`")
+        return end, []
+    at = _by_machine(st, mp, end)
+    if end.level not in FH.RANK or FH.in_code(end.host):
+        return at, []
+    if end.level == "runs" and end.service:
+        raise ToolRefused("commands run on a machine: leave `service` out of `end`")
+    if not (end.account or hop.credential):
+        raise ToolRefused(f"`{end.level}` is an account's: name it in the end's `account`, or the `credential` that got in")
+    who, need = end.account, FH.RANK[end.level]
+    if who is None and (c := find(st["cred_approvals"], "cred", hop.credential)) is not None:
+        name, realm = AC.way_to([c])
+        who = (f"{realm}\\{name}" if realm else name) or None
+    at = at.model_copy(update={"account": who})
+    mine = AC.key_named(st, AC.machines(st, mp, (at.host,))[at.host].called, who) if who else None
+    for r in AC.held_at(st, mp, (at.host,))[at.host]:
+        same = mine == f"{'' if r.realm == r.host else f'{r.realm}/'}{r.account.casefold()}" if mine else hop.credential in r.creds
+        if same and (r.service if r.place == AC.SERVICE else "") == end.service and (r.strength > need or r.shown >= need):
+            return at, []
+    word = Outcome(answers={AC.RIGHTS[need]: [end.host]}, place="service" if end.service else "host", service=end.service,      # type: ignore[dict-item]
+                   cred=hop.credential or "", accounts=[end.account] if end.account else [], finding=hop.finding)
+    return at, word.events()
+
+
+def _by_machine(st: dict, mp: Mapping, end: M.LinkEnd) -> M.LinkEnd:
+    """`end` by the key of its machine, so that two sessions that name one place by two addresses write one foothold."""
+    if FH.in_code(end.host):
+        if not TR.is_repo(st, end.host):
+            raise ToolRefused(f"{end.host} is no host: name the host alone and the service in `service`; in a code audit, the repository's row")
+        return end
+    if not (host := AC.host_key(end.host)):
+        raise ToolRefused(f"{end.host!r} is no host: name one, and the service in `service`")
+    return end.model_copy(update={"host": AC.machines(st, mp, (host,))[host].key})
+
+
+_WORKED_OUT = {"credential": "worked out from where the credential was found", "support": "worked out from the tunnel"}
+
+
+def _start_words(st: dict, mp: Mapping, end: M.End) -> str:
+    """What code says of where `end` was gained from, for a link that left its start out."""
+    step = FH.way(st, mp, FH.gain(st, mp, end))[-1]
+    if step.start is None:
+        return ("its start: from outside" if step.by else
+                "its start is unknown: once you know it, record the link again with `start` and take this one back")
+    return f"its start, {_WORKED_OUT.get(step.by, 'as the records join it')}: {FH.gain_text(step.start)}"
+
+
 def _link_tool(rec: Record, ctx, st):
-    """`record_chainlink`: the record, what it did to the facet it names where it closed none (`facets.link_words`), and
-    the unmet goals to look for when it gives more than was held (`chain_links.gains`)."""
+    """`record_chainlink`: the link, with the right it tells of in one write, or the one it takes back; what code works out of a start that
+    was left out, and the unmet goals to look for when it reaches a foothold that nobody had."""
     def fn(**given: Any) -> str:
-        ev, si = rec.event(given, ctx.scope_item), ctx.scope_item
-        fid = ev.get("facet")
-        was = FC.label_state(st.state, si, fid, by=FC.CHAIN_LINK) if fid else ""
-        gained = CL.gains(st.state, ev)
-        lines = [recorded(ctx, st, [ev])[0]]
-        if fid and (words := FC.link_words(st.state, si, fid, was)):
-            lines.append(words)
-        if gained and (goals := GL.unmet_results(st.state, si)):
+        hop, named = Hop.model_validate({k: v for k, v in given.items() if v is not None}), {k for k, v in given.items() if v}
+        if hop.failed is not None:
+            chain = st.state.get("attack_chain") or ()
+            if named != {"failed"} or hop.failed > len(chain):
+                raise ToolRefused(f"`failed` stands alone and names a link by its number, 1 to {len(chain)}: nothing recorded")
+            return recorded(ctx, st, [{"kind": hop.kind, **dict(zip(("from", "to", "via"), CL.ends(chain[hop.failed - 1]), strict=True)),
+                                       "status": "failed"}])[0]
+        if hop.end is None or hop.via is None:
+            raise ToolRefused("a link names its `end` and its `via`: nothing recorded")
+        with st.borrowed() as (state, mp):
+            end, word = _ended(state, mp, hop, hop.end)
+            start = _by_machine(state, mp, hop.start) if isinstance(hop.start, M.LinkEnd) else hop.start
+            fresh = isinstance(end, M.LinkEnd) and not FH.in_code(end.host) and not any(
+                FH.covers(h.at, FH.Foothold(end.host, end.service, end.level)) for h in FH.held(state, mp, (end.host,)))
+        finding = hop.finding or (end.finding if isinstance(end, M.EffectEnd) else None)
+        ev = {"kind": hop.kind, "from": FH.end_text(start), "to": FH.end_text(end), "via": hop.via, "status": "confirmed",
+              "start": start if start is None or isinstance(start, str) else start.model_dump(exclude_none=True), "end": end.model_dump(exclude_none=True),
+              **({"credential": hop.credential} if hop.credential else {}), **({"finding": finding} if finding else {}),
+              **({"reaches": hop.reaches} if hop.reaches else {})}
+        lines = recorded(ctx, st, [ev, *({**x, "link": CL.ends(ev)} for x in word)])      # first the link: its start was held before the right
+        if start is None and not (isinstance(end, M.LinkEnd) and FH.in_code(end.host)):
+            with st.borrowed() as (state, mp):
+                lines.append(_start_words(state, mp, end))
+        if fresh and (goals := GL.unmet_results(st.state, ctx.scope_item)):
             lines += [ENDING_LOOK if ctx.wrapping_up else LOOK, *(f"  {g['id']}: {g['text']}" for g in goals)]
         return "\n".join(lines)
     return _typed(rec, fn)

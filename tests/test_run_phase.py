@@ -46,7 +46,17 @@ from fixtures.coordinator import (
 )
 from fixtures.coordinator_gates import _spend
 from fixtures.engyaml import amend_engagement, scoped
-from fixtures.ledger_seed import as_worker, attempt, came_of, host_lead, lead_rows, ret, row, seed, spawn
+from fixtures.ledger_seed import (
+    as_worker,
+    attempt,
+    finding_event,
+    host_lead,
+    lead_rows,
+    ret,
+    row,
+    seed,
+    spawn,
+)
 from fixtures.planner_session import OTHER, _turn
 from fixtures.planner_session import _direct as _direct_rt
 from fixtures.runtime import fake_hub  # noqa: F401  (autouse: an in-memory hub serves the tools)
@@ -292,9 +302,9 @@ def test_a_skipped_wake_stays_owed_and_a_coordinator_restarted_at_any_head_answe
     st = seed(d, SI)
     planner = FakePlanner()
     c = shadow_coordinator(d, planner)                  # records the operator's goal: the turn below reads it
+    st.apply(finding_event(SI, "key", "exposed-key"))
     _turn(ScriptedRt({"opus": "read"}), d, st)
-    st.apply({"kind": "cred.set", "cred": "ref:c1", "type": "password", "found_on": SI}, actor="coordinator")
-    records = [(came_of("ref:c1", SI),
+    records = [({"kind": "finding.review", "id": "F-001", "verdict": "accept"},
                 "coordinator", []),
                ({"kind": "journal", "category": "run", "text": "a line"}, "coordinator", []),
                ({"kind": "coverage.set", "scope_item": SI, "state": "deferred", "note": "not tonight"}, "operator",

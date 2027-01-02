@@ -39,6 +39,7 @@ from fixtures.ledger_seed import (
     on_a_line,
     ret,
     seed,
+    session_says,
     spawn,
 )
 from fixtures.planner_session import OTHER, _digest, _direct, _ledger, _planner, _seq, _turn, _turns
@@ -48,6 +49,7 @@ from magi.coordinator import turns as TU
 from magi.coordinator.planner import LlmPlanner
 from magi.engagement.layout import turn_lock_path
 from magi.state import EventStore
+from magi.state import goals as GL
 from magi.state import receipts as RC
 from magi.state import requests as RQ
 from magi.state import wakes as W
@@ -207,30 +209,36 @@ def test_a_condition_the_planner_adds_says_what_it_waits_for_and_none_waits_for_
     assert said in seen[2] and on_a_line(viewed(st, "spawn-brief", SI), "DE-1", said) and len(st.state["dead_ends"][0]["unless"]) == 1
 
 
-def test_the_first_login_that_gives_a_credential_a_right_wakes_the_planner_and_no_other_login_does(seeded):
-    """Whoever says it, for a key of an application as for an account; what opened nothing or named no credential does not."""
+def test_a_foothold_nobody_had_wakes_the_planner_whatever_the_plan_rests_on_and_no_other_login_or_link_does(seeded):
+    """An application's second user, a host's own second account and a return after a loss are no news, and a further account of a
+    domain is. What an older ledger holds has no stamp and wakes nobody."""
     d, st = seeded
-    rt, key = ScriptedRt(), "ref:deploy"
+    rt, web, by = ScriptedRt(), {"service": "443/tcp", "place": "service"}, {"cred": "ref:ops"}
     spawn(st, SI, worker_id="worker:w1")
-    st.apply({"kind": "cred.set", "cred": key, "type": "api-key", "found_on": SI})
     st.apply({"kind": "cred.set", "cred": "ref:ops", "type": "password", "username": "ops", "found_on": SI})
+    st.apply({"kind": "directory.upsert", "domain": "corp.test", "netbios": "CORP", "hosts": [OTHER]})
     _turn(rt, d, st)
 
-    def login(answer: str, *names: str, **fields: Any) -> TU.Wake | None:
-        ev = {"kind": "login.seen", "service": "443/tcp", "place": "service", "answers": {answer: {OTHER: [*names]}}, **fields}
-        as_worker(st, ev, "worker:w1") if fields.get("basis") == "word" else st.apply(ev)
-        return TU.pending(st)
-    assert login("refused", "ops", cred="ref:ops") is login("admin", "ops") is login("opened", cred="ref:unknown") is None
-    st.apply({"kind": "order.add", "text": "go on"}, actor="operator")             # what the plan rests on moved, or it stays quiet
-    st.apply({"kind": "goal.set", "goal_kind": "result", "text": "read the invoices"}, actor="operator")
-    assert login("opened", cred=key, basis="word") == TU.Wake("access")
-    at = st.state["last_seq"]
-    _turn(rt, d, st)
-    assert (at, "access") in _digest(rt.texts[-1])
-    assert on_a_line(rt.texts[-1], f"#{at} access", key, f"opened on {OTHER}", "443/tcp alone", "a session says")
-    st.apply({"kind": "goal.set", "goal_kind": "result", "text": "read the payroll"}, actor="operator")
-    assert login("admin", cred=key, basis="word") is None and login("opened", "ops", cred="ref:ops") == TU.Wake("access")
-    assert st.verify()
+    def link(end: dict[str, str]) -> dict[str, Any]:
+        return {"kind": "chainlink", "from": "outside", "to": str(end), "via": "x", "status": "confirmed", "start": "outside", "end": end}
+    shell = {"service": "ssh", "answer": "runs"}
+    for news, event in (
+            (False, came_of("ref:ops", OTHER, answer="refused", accounts=["ops"], **web)),
+            (True, came_of("ref:ops", OTHER, accounts=["ops"], **web)), (False, came_of("ref:ops", OTHER, accounts=["ops"], **web)),
+            (True, session_says("admin", OTHER, accounts=["bob"], **web)), (False, session_says("admin", OTHER, accounts=["eve"], **web)),
+            (True, came_of("ref:ops", OTHER, accounts=["root"], **shell)), (False, came_of("ref:ops", OTHER, accounts=["deploy"], **shell)),
+            (True, came_of("ref:ops", OTHER, accounts=["svc"], realm="CORP", **shell)),
+            (False, came_of("ref:ops", OTHER, accounts=["svc"], realm="corp.test", **shell)),
+            (False, session_says("refused", OTHER, accounts=["root"], **by)), (False, came_of("ref:ops", OTHER, accounts=["root"], **shell)),
+            (False, link({"credential": "ref:ops"})), (True, link({"host": SI, "service": "8080/tcp", "level": "reads"}))):
+        as_worker(st, event, "worker:w1") if event.get("basis", "word") == "word" else st.apply(event)
+        assert TU.pending(st) == (TU.Wake("foothold") if news else None), event
+        if news:
+            _turn(rt, d, st)
+            assert (st.log.last(event["kind"])["seq"], "foothold") in _digest(rt.texts[-1])
+    assert on_a_line("\n".join(rt.texts), "foothold: ref:ops", f"gained {OTHER} 443/tcp logs in")
+    older = [{k: v for k, v in e.items() if k != "gained"} for e in st.log.events(kinds=W.LOGGED)]
+    assert "foothold" not in {r.cause for r in W.logged(older).records} and st.verify()
 
 
 def test_a_row_that_waits_for_an_api_token_reopens_once_when_another_row_recovers_one(tmp_path):
@@ -322,10 +330,9 @@ def test_with_the_switch_off_no_session_starts_and_nothing_is_recorded(tmp_path)
     assert asked.wakes == [TU.Wake("host")]
 
 
-def test_a_hop_tried_first_opens_the_targets_it_named_once_it_is_confirmed_and_a_goal_on_a_child_row_counts(seeded):
-    """The record that confirms a hop need not say again what it reaches; one that names other targets replaces them. The
-    goal names a lead's row of one target, and a surface of a repository."""
-    d, st = seeded
+def test_a_link_tells_the_targets_of_a_goal_that_names_a_child_row_while_it_is_held_as_crossed(seeded):
+    """The goal names a lead's row of one target, and a surface of a repository. A link that names other targets replaces them."""
+    _, st = seeded
     st.apply({"kind": "scope.add", "section": "in", "entry_kind": "host", "value": OTHER, "source": "engagement.yaml"})
     seed(st, "10.0.0.7")
     [surface] = cut(st, "auth-session")
@@ -333,19 +340,14 @@ def test_a_hop_tried_first_opens_the_targets_it_named_once_it_is_confirmed_and_a
     [lead] = lead_rows(st, OTHER, "F-001")
     spawn(st, SI, worker_id="worker:w1")
     st.apply({"kind": "goal.set", "goal_kind": "result", "text": "read the signing key", "rows": [lead, surface]}, actor="operator")
-    rt = ScriptedRt()
-    _turn(rt, d, st)
 
-    def opened(**hop: Any) -> str | None:
-        as_worker(st, {"kind": "chainlink", "from": "outside", "to": "owner of the build service", "via": "a token", **hop}, "worker:w1")
-        if TU.pending(st) is None:
-            return None
-        _turn(rt, d, st)
-        return rt.texts[-1].rpartition("goal open on ")[2]
-    assert opened(status="hypothesis", reaches=["10.0.0.0/29"]) is None
-    assert opened(status="confirmed") == OTHER                         # 10.0.0.7 is no target of the goal
-    assert opened(status="failed") is None
-    assert opened(status="confirmed", reaches=[REPO]) == REPO
+    def opened(**link: Any) -> list[str]:
+        as_worker(st, {"kind": "chainlink", "from": "outside", "to": f"{SI} (administers)", "via": "a token", "start": "outside",
+                       "end": {"host": SI, "level": "administers"}, "status": "confirmed", **link}, "worker:w1")
+        with st.borrowed() as (now, mp):
+            return GL.open_targets(now, mp, st.log.last("chainlink") or {})
+    assert opened(reaches=["10.0.0.0/29"]) == [OTHER]                  # 10.0.0.7 is no target of the goal
+    assert opened(status="failed") == [] and opened(reaches=[REPO]) == [REPO]
     assert st.verify()
 
 
@@ -368,39 +370,31 @@ def test_a_digest_over_its_bound_shows_the_oldest_records_and_the_turns_after_it
     assert [n for text in rt.texts for n, _ in _digest(text)] == owed and TU.pending(st) is None
 
 
-@pytest.mark.parametrize(("hop", "opened"), [
-    ({"to": f"{SI} as root"}, []),
-    ({"to": f"deploy@{OTHER}"}, [OTHER]),
-    ({"to": "administrator of the cluster", "reaches": ["10.0.0.0/29"]}, [OTHER, "10.0.0.7"]),
-    ({"to": "owner of the cloud organisation", "reaches": ["*.apps.example"]}, ["10.0.0.7"]),
-    ({"to": "administrator of the fleet", "reaches": ["node7.apps.example", "192.0.2.9"]}, ["10.0.0.7"]),
-], ids=["own target", "another target", "a range", "a name", "a host"])
-def test_a_hop_wakes_the_planner_for_the_other_targets_it_opens_a_goal_on_and_lists_them(seeded, hop, opened):
-    """A planner whose plan rests on nothing else new is woken too, and only while a result goal is unmet."""
+@pytest.mark.parametrize(("host", "reaches", "opened"), [
+    (SI, [], ""), (OTHER, [], OTHER), (SI, ["10.0.0.0/29"], f"{OTHER}, 10.0.0.7"), (SI, ["*.apps.example"], "10.0.0.7"),
+    (SI, ["node7.apps.example", "192.0.2.9"], "10.0.0.7")], ids=["own target", "another target", "a range", "a name", "a host"])
+def test_a_link_lists_to_the_planner_the_other_targets_it_opens_a_goal_on_and_the_same_place_again_wakes_nobody(seeded, host, reaches, opened):
     d, st = seeded
     seed(st, "10.0.0.7")
     st.apply({"kind": "map.upsert_host", "host": "10.0.0.7", "hostnames": ["node7.apps.example"]})
     spawn(st, SI, worker_id="worker:w1")
     st.apply(finding_event(SI, "key", "exposed-key"))
-    hop = {"kind": "chainlink", "from": "outside", "via": "a leaked key", "finding": "F-001", "status": "confirmed", **hop}
+    st.apply({"kind": "goal.set", "goal_kind": "result", "text": "read the signing key"}, actor="operator")
     rt = ScriptedRt()
     _turn(rt, d, st)
-    as_worker(st, {**hop, "from": "elsewhere"}, "worker:w1")
-    assert TU.pending(st) is None                                   # no result goal: nothing is new to it
-    st.apply({"kind": "goal.set", "goal_kind": "result", "text": "read the signing key"}, actor="operator")
-    st.apply({"kind": "gate.open", "scope_item": SI, "gate_kind": "state-change", "next_step": "write marker"})
-    _turn(rt, d, st)
-    assert "goal open on" not in rt.texts[-1]
-    as_worker(st, {**hop, "to": hop["to"] + " again"}, "worker:w1")
-    at = st.state["last_seq"]
-    assert (TU.pending(st) == TU.Wake("access")) == bool(opened)
-    if opened:
+    link = {"kind": "chainlink", "from": "outside", "to": "the console", "via": "a leaked key", "finding": "F-001", "status": "confirmed",
+            "start": "outside", "end": {"host": host, "service": "443/tcp", "level": "reads"}, "reaches": reaches}
+
+    def told() -> str:
         _turn(rt, d, st)
-        assert _digest(rt.texts[-1]) == [(at, "access")]
-        assert rt.texts[-1].endswith(f"goal open on {', '.join(opened)}")
-        as_worker(st, {**hop, "to": hop["to"] + " again", "via": "another route"}, "worker:w1")
-        assert TU.pending(st) is None                               # the same state by another route
-        as_worker(st, {**hop, "to": hop["to"] + " once more"}, "worker:w1")
-        st.apply({"kind": "finding.review", "id": "F-001", "verdict": "reject"})
-        assert TU.pending(st) is None                               # the hop fell away with its finding
-    assert st.verify()
+        return next((ln.partition("goal open on ")[2] for ln in rt.texts[-1].splitlines() if "to the console" in ln), "no link")
+    as_worker(st, link, "worker:w1")
+    assert TU.pending(st) == TU.Wake("foothold") and told() == opened
+    as_worker(st, {**link, "via": "another route"}, "worker:w1")
+    assert TU.pending(st) is None                                   # … and is read beside what does, where it covers other targets
+    st.apply({"kind": "gate.open", "scope_item": SI, "gate_kind": "state-change", "next_step": "write marker"})
+    assert told() == (opened if reaches else "no link")
+    as_worker(st, {**link, "via": "a third route"}, "worker:w1")
+    st.apply({"kind": "finding.review", "id": "F-001", "verdict": "reject"})
+    st.apply({"kind": "gate.open", "scope_item": SI, "gate_kind": "state-change", "next_step": "write another"})
+    assert told() == ("" if reaches else "no link") and st.verify()       # it fell away with its finding

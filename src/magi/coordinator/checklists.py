@@ -629,9 +629,10 @@ def dirty_rows(st: dict, mp: Mapping, ch: Changes, log: Callable[[int, Collectio
     repos = {TR.host_of(x.get("scope_item") or "") for x in code}
     rows |= {x["value"] for x in st.get("scope") or () if x["section"] == "in" and x.get("code") in repos}
     ends = {d["target"] for key in ch.parts.get("dead_ends") or () if (d := RW.find(st["dead_ends"], "id", key))}
-    if ends or places:
-        names = RW.Names(st, mp, vhosts=RW.vhosts(st))
-        rows.update(ends, *map(names.owners_of, ends | {host for host, _ in places}))
+    joined = {host for key in ch.parts.get(PL.ADDRESSES) or () for host in key}
+    if ends or places or joined:
+        names, at = RW.Names(st, mp, vhosts=RW.vhosts(st)), AC.machines(st, mp, joined | {host for host, _ in places})
+        rows.update(ends, *map(names.owners_of, ends.union(*(m.keys for m in at.values()))))
         if realms := {n for _, realm in places if realm for n in (realm, AC.domain_of(st, realm))}:
             rows |= {si for si, domains in TG.controllers(st, mp, names).items()
                      if any(not realms.isdisjoint(AC.domain_names(st, d)) for d in domains)}

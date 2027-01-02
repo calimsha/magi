@@ -74,13 +74,11 @@ def test_the_planner_lenses_name_hosts_access_and_reach_and_leave_the_technique_
     purposes) stays out of the planner's lenses; the operator's keep it."""
     s = narrated(mk(tmp_path))
     chain, brief = viewed(s, "planner-chain"), viewed(s, "planner-brief")
-    assert "  10.0.0.5: owen — opened (credential evidence/owen.pw)" in chain.splitlines()       # a hop's words give no right
-    assert on_a_line(chain, "no account recorded", "10.0.0.6")
+    assert "  10.0.0.5: logs in: owen" in chain.splitlines()       # a hop's words give no foothold
     assert "admin-root" not in chain
     assert on_a_line(chain, "10.0.0.5", "reach direct", "22/tcp:ssh", "80/tcp:http")
     assert on_a_line(chain, "10.0.0.6", "reach unknown", "445/tcp:microsoft-ds")
-    assert "  1. 10.0.0.5 > 10.0.0.5" in chain and "  3. 10.0.0.5 > 10.0.0.6 as administrator" in chain
-    assert "(credential evidence/owen.pw)" in chain and "payload-notes" not in chain      # a hop's reference only when it is a credential
+    assert "-- attack chain" not in chain and "payload-notes" not in chain
     assert on_a_line(chain, "evidence/root.hash", "hash", "found_on=10.0.0.5", "suspected 10.0.0.6", "pending")
     assert on_a_line(chain, "F-001", "critical", "10.0.0.5:80", "review=pending", "category=injection",
                      "cve=CVE-2026-1111")                                                # a URL is its host:port
@@ -97,28 +95,19 @@ def test_the_planner_lenses_name_hosts_access_and_reach_and_leave_the_technique_
     assert "4444=10.0.0.5(shell)" in ops_brief
 
 
-def _hop_section(text: str) -> list[str]:
-    """The lines of a chain lens's attack chain hops section."""
-    lines = text.splitlines()
-    at = next(i for i, ln in enumerate(lines) if ln.startswith("-- attack chain hops"))
-    end = next(i for i in range(at + 1, len(lines)) if lines[i].startswith("--"))
-    return [ln.strip() for ln in lines[at + 1:end]]
-
-
-def test_the_operators_lenses_show_each_links_status_and_the_planners_only_the_standing_links(tmp_path):
-    """A standing link is confirmed or has no status."""
+def test_the_operators_lenses_list_every_link_with_its_status_and_the_planners_none(tmp_path):
     s = mk(tmp_path)
     seed(s, "h1", "h2", "h3")
     s.apply({"kind": "chainlink", "from": "internet", "to": "h1", "via": "ftp"})
     s.apply({"kind": "chainlink", "from": "h1", "to": "root@h2", "via": "ssh key", "status": "hypothesis"})
     s.apply({"kind": "chainlink", "from": "h1", "to": "root@h3", "via": "spray", "status": "failed"})
     s.apply({"kind": "chainlink", "from": "h1", "to": "h2", "via": "reuse", "status": "confirmed"})
-    assert _hop_section(viewed(s, "chain")) == ["1. internet > h1 via ftp", "2. h1 > root@h2 via ssh key [hypothesis]",
-                                             "3. h1 > root@h3 via spray [failed]", "4. h1 > h2 via reuse [confirmed]"]
+    lens = viewed(s, "chain").split("-- attack chain links (numbered) --\n", 1)[1].split("\n--", 1)[0]
+    assert [ln.strip() for ln in lens.splitlines()] == ["1. internet > h1 via ftp", "2. h1 > root@h2 via ssh key [hypothesis]",
+                                                        "3. h1 > root@h3 via spray [failed]", "4. h1 > h2 via reuse [confirmed]"]
     assert on_a_line(viewed(s, "debrief"), "CHAIN 4 hops", "internet>h1(ftp) ->", "h1>root@h2(ssh key)[hypothesis]",
                      "h1>root@h3(spray)[failed]", "h1>h2(reuse)[confirmed]")
-    planner = viewed(s, "planner-chain")
-    assert _hop_section(planner) == ["1. ? > h1", "4. h1 > h2 [confirmed]"]
+    assert "-- attack chain" not in viewed(s, "planner-chain")
 
 
 @pytest.mark.parametrize("title, category", [
@@ -225,9 +214,7 @@ def test_access_lines_keep_realms_and_a_mixed_case_hosts_confirmation(tmp_path):
     brief = viewed(s, "spawn-brief", "dc01.corp.local")
     assert on_a_line(brief, "loot/old.txt", "holds here dc01.corp.local: opened", "ssh opened")
     assert "works on" not in brief
-    chain = viewed(s, "planner-chain")
-    assert on_a_line(chain, "old\\svc", "loot/old.txt")
-    assert on_a_line(chain, "new\\svc", "loot/new.txt")
+    assert on_a_line(viewed(s, "planner-chain"), "dc01.corp.local: logs in", "old\\svc", "new\\svc")
 
 
 def test_an_account_a_session_gained_keeps_its_own_realm(tmp_path):
@@ -239,8 +226,8 @@ def test_an_account_a_session_gained_keeps_its_own_realm(tmp_path):
     as_worker(s, session_says("runs", host, accounts=["svc"], realm="OLD"), "worker:w1")
     s.apply({"kind": "cred.set", "cred": "loot/new.txt", "type": "password", "found_on": host,
              "username": "NEW\\svc"})
-    chain = viewed(s, "planner-chain").split("-- accounts per host", 1)[1].split("\n--", 1)[0]
-    assert "old\\svc — runs, session says (no recorded credential)" in chain and "NEW\\svc" not in chain
+    chain = viewed(s, "planner-chain").split("-- footholds", 1)[1].split("\n--", 1)[0]
+    assert "runs commands, session says: old\\svc" in chain and "NEW\\svc" not in chain
 
 
 def test_the_credential_summary_reads_the_accounts_once_for_all_its_credentials():
@@ -348,7 +335,7 @@ def test_a_spawn_brief_bounds_the_sibling_rows_and_counts_the_rest():
 def test_every_lens_renders_and_a_lens_that_is_not_one_is_refused(tmp_path):
     s = mk(tmp_path)
     seed(s, "h1")
-    marks = {"brief": "COVERAGE 1:", "next": "cold", "chain": "untried credential reuse", "planner-chain": "accounts per host",
+    marks = {"brief": "COVERAGE 1:", "next": "cold", "chain": "untried credential reuse", "planner-chain": "footholds (a line a host",
              "planner-brief": "COVERAGE 1:", "spawn-brief": "SPAWN BRIEF: h1", "seed-summary": "h1: nothing mapped yet",
              "rehydrate": "COVERAGE 1:", "debrief": "DEBRIEF t", "directory": "DIRECTORY", "products": "PRODUCTS 0",
              "access": "ACCESS 0",

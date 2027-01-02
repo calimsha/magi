@@ -11,6 +11,7 @@ from functools import cached_property
 from typing import Final
 
 from .. import access as AC
+from .. import placement as PL
 from .. import rows as RW
 from ..secret_gate import shown_cred
 from ..text import on_lines
@@ -111,11 +112,11 @@ def accounts(st: dict, mp: Mapping) -> list[Account]:
 
 def hosts(st: dict) -> dict[str, str]:
     """The hosts an account may be tried on, as a pair names them → the row of each: no list, range or repository."""
-    out: dict[str, str] = {}
+    own: dict[str, str] = {}
     for si in live_hosts(st):
         if (host := RW.own_host(st, si)) is not None:
-            out.setdefault(host, si)
-    return out
+            own.setdefault(host, si)
+    return {(top := PL.holder(st, host) or host): own.get(top, si) for host, si in own.items()}
 
 
 def _pair_text(p: Pair) -> str:

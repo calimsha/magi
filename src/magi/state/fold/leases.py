@@ -23,6 +23,7 @@ from magi.clock import parse_stamp
 
 from .. import access as AC
 from .. import db
+from .. import footholds as FH
 from .. import leases as LS
 from .. import models as M
 from .. import tracks as TR
@@ -162,13 +163,13 @@ class Access:
 
     def newest(self, creds: Collection[str], names: Collection[str]) -> list[dict[str, Any]]:
         """By credential of `creds`, account and realm, on a host or in a realm that `names` name: the positions of the newest
-        record that it logged in and of the newest that it was turned away, and the findings its words rest on."""
-        columns = ("cred", "account", "realm", "opened", "refused", "findings")
+        record that it logged in and of the newest that it was turned away, and the (finding, link) its words rest on."""
+        columns = ("cred", "account", "realm", "opened", "refused", "rests")
         among = json.dumps(sorted(names))
         return self.ask(lambda conn: [dict(zip(columns, row, strict=True)) for row in conn.execute(
             f"SELECT cred, account, realm, MAX(MAX({', '.join(AC.SHOWN)}, said_at)), MAX(MAX(doubted_at, ended_at, "
             f"CASE WHEN answer IN ('{AC.REFUSED}', 'locked', 'restricted') THEN last_seq ELSE {AC.NEVER} END)), "
-            "json_group_array(DISTINCT finding) FROM p_access WHERE cred IN (SELECT value FROM json_each(?)) "
+            "json_group_array(json_array(finding, link)) FROM p_access WHERE cred IN (SELECT value FROM json_each(?)) "
             "AND (realm IN (SELECT value FROM json_each(?)) OR host IN (SELECT value FROM json_each(?))) "
             "GROUP BY cred, account, realm", (json.dumps(sorted(creds)), among, among))])
 
@@ -189,11 +190,12 @@ class Access:
         return self._rows("p_access", AC.COLUMNS, "last_seq DESC, host, service, account, realm, cred, place",
                           host=hosts, cred=cred, **{"realm" if hosts is None else "+realm": realms})
 
-    def places(self, creds: Collection[str], findings: Collection[str]) -> set[tuple[str, str]]:
-        """The (host, realm) of each way of one of `creds`, or that a word gave on one of `findings`."""
+    def places(self, creds: Collection[str], findings: Collection[str], links: Collection[str]) -> set[tuple[str, str]]:
+        """The (host, realm) of each way of one of `creds`, or that a word gave on one of `findings` or of `links`."""
         return self.ask(lambda conn: {(host, realm) for sql, names in (
             ("cred IN (SELECT value FROM json_each(?))", creds),
-            ("finding != '' AND finding IN (SELECT value FROM json_each(?))", findings)) if names
+            ("finding != '' AND finding IN (SELECT value FROM json_each(?))", findings),
+            ("link != '' AND link IN (SELECT value FROM json_each(?))", links)) if names
             for host, realm in conn.execute(f"SELECT DISTINCT host, realm FROM p_access WHERE {sql}", (json.dumps(sorted(names)),))})
 
     def uses(self, hosts: Collection[str] | None = None, cred: Collection[str] | str | None = None, worker: str | None = None) -> list[dict[str, Any]]:
@@ -255,7 +257,7 @@ _JOIN = (f"INSERT INTO p_access VALUES ({', '.join('?' * len(AC.COLUMNS))}) "
          "ON CONFLICT(cred, host, service, account, realm, place) DO UPDATE SET "
          + ", ".join((*(f"{k} = CASE WHEN {_NEWER} THEN excluded.{k} ELSE {k} END" for k in ("answer", "basis", "last_seq", "last_ts")),
                       *(f"{k} = CASE WHEN excluded.count AND count = 0 THEN excluded.{k} ELSE {k} END" for k in ("first_seq", "first_ts")),
-                      *(f"{k} = CASE WHEN excluded.said THEN excluded.{k} ELSE {k} END" for k in ("said", "said_at", "finding")),
+                      *(f"{k} = CASE WHEN excluded.said THEN excluded.{k} ELSE {k} END" for k in ("said", "said_at", "finding", "link")),
                       *(f"{k} = MAX({k}, excluded.{k})" for k in ("best", *AC.SHOWN, "doubted_at", "ended_at", "word_at")),
                       "count = count + excluded.count")))
 
@@ -284,17 +286,18 @@ def _access_update(conn: sqlite3.Connection, d: PR.Delta) -> None:
 
 # a change to `access.observed`, `answer_row`, `joined`, `uses_of` or `subject_key` changes the rows a ledger's events give, and
 # bumps `version`
-PR.table(AC.ACCESS, reads=("cred_approvals",), kinds=AC.KINDS, version=10,
+PR.table(AC.ACCESS, reads=("cred_approvals",), kinds=AC.KINDS, version=11,
          ddl=(("CREATE TABLE IF NOT EXISTS p_access(account TEXT NOT NULL, realm TEXT NOT NULL, host TEXT NOT NULL, "
                "service TEXT NOT NULL, cred TEXT NOT NULL, place TEXT NOT NULL, answer TEXT NOT NULL, basis TEXT NOT NULL, "
                "count INTEGER NOT NULL, first_seq INTEGER NOT NULL, first_ts TEXT NOT NULL, last_seq INTEGER NOT NULL, "
                "last_ts TEXT NOT NULL, best INTEGER NOT NULL, opened_at INTEGER NOT NULL, runs_at INTEGER NOT NULL, "
-               "admin_at INTEGER NOT NULL, said INTEGER NOT NULL, said_at INTEGER NOT NULL, finding TEXT NOT NULL, "
+               "admin_at INTEGER NOT NULL, said INTEGER NOT NULL, said_at INTEGER NOT NULL, finding TEXT NOT NULL, link TEXT NOT NULL, "
                "doubted_at INTEGER NOT NULL, ended_at INTEGER NOT NULL, word_at INTEGER NOT NULL, "
                "PRIMARY KEY(cred, host, service, account, realm, place)) WITHOUT ROWID"),
               "CREATE INDEX IF NOT EXISTS p_access_host ON p_access(host)",
               "CREATE INDEX IF NOT EXISTS p_access_realm ON p_access(realm)",
               "CREATE INDEX IF NOT EXISTS p_access_finding ON p_access(finding) WHERE finding != ''",
+              "CREATE INDEX IF NOT EXISTS p_access_link ON p_access(link) WHERE link != ''",
               ("CREATE TABLE IF NOT EXISTS p_access_uses(seq INTEGER NOT NULL, worker TEXT NOT NULL, cred TEXT NOT NULL, "
                "account TEXT NOT NULL, realm TEXT NOT NULL, host TEXT NOT NULL, ts TEXT NOT NULL, settled INTEGER NOT NULL, "
                "PRIMARY KEY(seq, host, account)) WITHOUT ROWID"),
@@ -320,8 +323,17 @@ PR.table(AC.ACCESS, reads=("cred_approvals",), kinds=AC.KINDS, version=10,
 worker_kind("login.seen", target=None, helpers=M.HELPER_ROLES)
 
 
-@admit_projected("login.seen", AC.ACCESS, DERIVED, HOST_NAMES)
-def _login_admit(st, mp, ev: M.LoginSeen, projected: Projected) -> M.LoginSeen | None:
+observes("login.seen", hosts=lambda st, mp, ev: {host for hosts in ev.answers.values() for host in hosts})
+
+
+@admit_projected("login.seen", AC.ACCESS, DERIVED, HOST_NAMES, FH.FOOTHOLDS)
+def _login_admit(st, mp, ev: M.LoginSeen, projected: Projected) -> M.LoginSeen:
+    """A login as `_login_read` takes it, stamped with the footholds it gives that no record before did."""
+    ev = _login_read(st, ev, projected) or ev
+    return ev.model_copy(update={"gained": FH.news(st, mp, projected(FH.FOOTHOLDS), FH.given(ev))})
+
+
+def _login_read(st, ev: M.LoginSeen, projected: Projected) -> M.LoginSeen | None:
     """A session's word and the harness's check are held to the ledger and stamped with the account their credential is a
     way to; what a tool showed is taken as read."""
     access = projected(AC.ACCESS)

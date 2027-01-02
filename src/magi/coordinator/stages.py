@@ -1318,8 +1318,9 @@ def revise_objective(si: str, notes: Sequence[ReviseNote]) -> str:
 # A consolidation stage says nothing about the row's coverage and leaves the row's state as it is.
 CONSOLIDATION_OBJECTIVE = (
     "Consolidate this repository's accepted findings, listed below with their root cause and preconditions. Compose "
-    "them into chains: record each hop with record_chainlink, naming in `finding` the accepted finding that makes it, "
-    "and state the control that would stop each hop. For each precondition, establish who can create it. Draft each "
+    "them into chains: record each hop with record_chainlink, each of its ends a finding or, with the repository's row as its `host`, "
+    "what an attacker would hold in the application, naming in `finding` the accepted finding that makes it, and state the "
+    "control that would stop each hop. For each precondition, establish who can create it. Draft each "
     "chain worth reporting as a finding of its own whose draft cites the links it rests on. Re-test each claimed dead "
     "end listed below and confirm it (record_deadend with `confirms`) or refute it (the finding that disproves it, "
     "naming it in `refutes`). For each dead end your brief lists as closed unless a judgement, look among the "

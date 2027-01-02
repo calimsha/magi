@@ -108,6 +108,10 @@ CLOSED = {
         {"kind": "right", "host": CONSOLE, "right": "runs", "at": "host"}, f"right: any account runs commands on {CONSOLE} itself",
         [_outcome("runs", NAMED[CONSOLE], accounts=["www-data"])], ("www-data", f"{NAMED[CONSOLE]}: runs"),
         {"kind": "right", "host": CONSOLE, "right": "administers"}, NAMED[CONSOLE]),
+    "machine's second address": (
+        {"kind": "right", "host": CONSOLE, "right": "runs", "at": "host"}, f"right: any account runs commands on {CONSOLE} itself",
+        [_outcome("runs", "10.0.0.19", accounts=["www-data"]), ("record_map", {"hosts": [{"host": NAMED[CONSOLE], "addresses": ["10.0.0.19"]}]})],
+        ("www-data", f"{NAMED[CONSOLE]}: runs"), {"kind": "right", "host": CONSOLE, "right": "administers"}, "10.0.0.19"),
     "host's port": (
         {"kind": "port", "host": CONSOLE, "port": 8443}, f"port: 8443/tcp open on {CONSOLE}",
         [("record_map", {"hosts": [{"host": NAMED[CONSOLE], "ports": ["8443/tcp:https"]}]})], (f"8443/tcp is open on {NAMED[CONSOLE]}",),

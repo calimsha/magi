@@ -4,14 +4,15 @@ accounts).
 
 A right is an account at a place with a strength. Its ways are the credentials and services it was shown with, and it is
 as strong as the strongest way that stands (`held`). The projection keeps a row for each account, realm, host, service,
-credential and place under the names the record used (`KEY`). The names are tied when asked (`_Names`), and so is
-whether a way stands, since the map, the directory, an approval and a review may come later. A row holds what the ledger
-said of the credential at its records: a username corrected later makes new ones. What a record does not say is "": the
-service, or the host of a use whose command did not spell it. The realm is the account's domain, else the host, whose own
-account it then is. A use on a range is a try of the range, and of no host in it.
+credential and place under the names the record used (`KEY`). The names are tied when asked (`_Tied`), a host by the machine
+that holds its address (`machines`), and so is whether a way stands, since the map, the directory, an approval and a review
+may come later. A row holds what the ledger said of the credential at its records: a username corrected later makes new ones.
+What a record does not say is "": the service, or the host of a use whose command did not spell it. The realm is the
+account's domain, else the host, whose own account it then is. A use on a range is a try of the range, and of no host in it.
 
 It is the one count of an account's tries too (`counted`): those reserved before they were sent (`login.try`) and the
-refused logins read since."""
+refused logins read since. What a login counts for and what guards it go by the names of its own host (`_names`), so a record
+that joins an address to a host moves no count."""
 from __future__ import annotations
 
 import json
@@ -28,11 +29,13 @@ from magi.clock import parse_stamp, utc_stamp
 from magi.redaction import looks_like_secret
 
 from . import accounts as AC
+from . import chain_links as CL
 from . import directory as D
 from . import facets as FC
 from . import facts as FT
 from . import leases as LS
 from . import models as M
+from . import placement as PL
 from . import rows as RW
 from . import tracks as TR
 from .secret_gate import shown_cred
@@ -53,11 +56,12 @@ WITHHELD: Final = "account withheld"            # an account whose name reads as
 KEY: Final = ("account", "realm", "host", "service", "cred", "place")
 SHOWN: Final = ("opened_at", "runs_at", "admin_at")     # by strength, where a tool, the check or a database last showed it
 COLUMNS: Final = (*KEY, "answer", "basis", "count", "first_seq", "first_ts", "last_seq", "last_ts", "best", *SHOWN,
-                  "said", "said_at", "finding", "doubted_at", "ended_at", "word_at")
+                  "said", "said_at", "finding", "link", "doubted_at", "ended_at", "word_at")
 USE: Final = ("seq", "worker", "cred", "account", "realm", "host", "ts", "settled")
 # the parts of the change feed (`changes.py`) that move what `held` answers. `account.set` alone writes an approval, and a
 # `cred.set` what a credential derives from
-MOVED_BY: Final = frozenset({"login.seen", "cred.set", "account.set", "findings", "directory", "scope", "hosts"})
+MOVED_BY: Final = frozenset({"login.seen", "cred.set", "account.set", "findings", "directory", "scope", "hosts", PL.ADDRESSES,
+                                  "attack_chain"})
 # the position of what no record said, of what a database says without a time, and one after every record
 NEVER, UNDATED, LATER = -1, 0, 1 << 62
 
@@ -112,7 +116,7 @@ def answer_row(pair: tuple[str, ...], answer: str, ev: M.LoginSeen, seq: int, ts
     return dict(zip(COLUMNS, (
         *pair, answer, basis, int(dated), seq, ts if dated else "", seq, ts if dated else "", strength,
         *(at if strength == n and not word else NEVER for n in range(1, len(RIGHTS))),
-        said or 0, seq if said else NEVER, ev.finding or "" if said else "",
+        said or 0, seq if said else NEVER, ev.finding or "" if said else "", CL.key_of(ev.link) if said and ev.link else "",
         seq if refused and not word else NEVER, seq if refused and word else NEVER, seq if word else NEVER), strict=True))
 
 
@@ -127,7 +131,7 @@ def joined(a: Row, b: Row) -> Row:
     new, word = b if _newness(b) > _newness(a) else a, b if b["said_at"] > a["said_at"] else a
     old = min(a, b, key=lambda r: (not r["count"], r["first_seq"]))
     return {**new, "count": a["count"] + b["count"], "first_seq": old["first_seq"], "first_ts": old["first_ts"],
-            "said": word["said"], "said_at": word["said_at"], "finding": word["finding"],
+            "said": word["said"], "said_at": word["said_at"], "finding": word["finding"], "link": word["link"],
             **{k: max(a[k], b[k]) for k in ("best", *SHOWN, "doubted_at", "ended_at", "word_at")}}
 
 
@@ -172,31 +176,54 @@ class _Who(NamedTuple):
     service: str = ""
 
 
+class Machine(NamedTuple):
+    """A host as the rights name it: one machine, whichever of its names and addresses a record used."""
+    key: str                # the map host so called, by the address the map keys it by, else the first; or the one that holds it
+    keys: frozenset[str]    # the name asked about, the map hosts so called, and every address of theirs (`placement.machine`)
+    hosts: tuple[dict, ...]     # the map hosts under `keys`, without their ports and facts
+
+    @property
+    def called(self) -> set[str]:
+        """Every name of it."""
+        return {*self.keys, *(n for h in self.hosts for n in RW.called(h))}
+
+
+def machines(st: Mapping, mp: Mapping, hosts: Iterable[str]) -> dict[str, Machine]:
+    """The machine of each of `hosts`, as a record names it. Only the map's rows of these are read."""
+    asked = {*hosts} - {""}
+    on: dict[str, list[str]] = {n: [] for n in asked}
+    found: dict[str, dict] = {}
+    for h in RW.hosts_naming(mp, asked, lists=False):
+        for n in asked.intersection(RW.called(h)):
+            on[n].append(h["host"])
+            found[h["host"]] = h
+    keys = {n: PL.machine(st, (n, *of)) for n, of in on.items()}
+    if more := set().union(*keys.values()) - found.keys() - asked:
+        found.update((h["host"], h) for h in RW.hosts_naming(mp, {*map(hostname, more)}, lists=False) if h["host"] in more)
+
+    def key(n: str) -> str:
+        first = min(on[n], key=lambda k: (address(k) is None, hostname(k) != n), default=n)
+        return hostname(PL.holder(st, first) or first)
+    return {n: Machine(key(n), frozenset(map(hostname, of)), tuple(found[k] for k in sorted(of) if k in found)) for n, of in keys.items()}
+
+
 class _Tied:
-    """What the hosts and realms of rows stand for: a host under every name the map records for it, a domain under every
-    name the directory does, and `domain`, the one asked about, under every name of it (`domain_names`) though the directory
-    does not hold it yet. A host goes by the address the map keys it by, else by the first map host so called. Only the map's
-    rows of the hosts asked about are read."""
+    """What the hosts and realms of rows stand for: a host by its machine (`machines`), a domain under every name the
+    directory has for it, and `domain`, the one asked about, under every name of it (`domain_names`) though the directory
+    does not hold it yet."""
 
     def __init__(self, st: Mapping, mp: Mapping, hosts: Iterable[str], domain: str | None = None) -> None:
         self._st = st
         self._domain: dict[str, str] = dict.fromkeys(domain_names(st, domain), domain) if domain is not None else {}
         self._domains = {*self._domain.values(), *(d["domain"] for d in st.get("directory") or ())}
-        asked = {*hosts} - {""}
-        keys: dict[str, list[str]] = {}
-        self._called: dict[str, set[str]] = {n: {n} for n in asked}
-        for h in RW.hosts_naming(mp, asked, lists=False):
-            for n in asked.intersection(every := RW.called(h)):
-                keys.setdefault(n, []).append(hostname(h["host"]))
-                self._called[n].update(every)
-        self._hosts = {n: min(on, key=lambda k, n=n: (address(k) is None, k != n)) for n, on in keys.items()}
+        self._hosts = {n: (m.key, m.called) for n, m in machines(st, mp, hosts).items()}
 
     def host(self, host: str) -> str:
-        return self._hosts.get(host, host)
+        return self._hosts[host][0] if host in self._hosts else host
 
     def called(self, host: str) -> set[str]:
         """Every name of the host asked about as `host`."""
-        return self._called.get(host, {host})
+        return self._hosts[host][1] if host in self._hosts else {host}
 
     def _of(self, r: Mapping) -> tuple[str, bool]:
         """The realm of row `r`, and whether it is its host."""
@@ -302,27 +329,35 @@ def _names(st: Mapping, mp: Mapping, si: str) -> set[str]:
     return own_names(si) if held else own_names(si) | RW.row_names(mp, si) - {""}
 
 
+def _machine(st: Mapping, mp: Mapping, si: str) -> set[str]:
+    """`_names`, with every name and address of the machine that the host of row `si` is, whether that address has a row of its
+    own or not."""
+    names = _names(st, mp, si)
+    if not st.get(PL.ADDRESSES) or RW.container_kind(st, TR.host_of(si)) is not None:
+        return names
+    keys = {*own_names(si), *(hostname(h["host"]) for h in RW.hosts_of(mp, si, lists=False))}
+    return names.union(*(m.called for m in machines(st, mp, keys).values()))
+
+
 def names_on(st: Mapping, mp: Mapping, hosts: Collection[str]) -> dict[str, set[str]]:
-    """Each of `hosts`, as a way names it, with every name by which a row is on it (`own_names`): `_names` for all rows,
+    """Each of `hosts`, as a way names it, with every name by which a row is on it (`own_names`): `_machine` for all rows,
     asked in one question."""
     within = {hostname(x["value"]) for x in RW.rows_by(st.get("scope") or (), "kind", "domain") if x["section"] == "in"}
-    out = {h: {h} for h in hosts if h}
-    for h in RW.hosts_naming(mp, out, lists=False):
-        for host in out.keys() & {*RW.called(h)}:
-            out[host] |= {n for n in RW.host_names(h) if n not in within and RW.container(n) is None}
-    return out
+    return {n: {n, *(x for x in (*m.keys, *(x for h in m.hosts for x in RW.host_names(h))) if x not in within and RW.container(x) is None)}
+            for n, m in machines(st, mp, hosts).items()}
 
 
-def _barred(st: Mapping, mp: Mapping, creds: Collection[str]) -> set[str]:
+def denied(st: Mapping, mp: Mapping, creds: Collection[str]) -> set[str]:
     """Those of `creds` that are denied, or derive from one that is."""
     rows = {ref: c for ref in creds if (c := RW.find(st["cred_approvals"], "cred", ref)) is not None}
     links = mp.tables.derived(rows) if rows and isinstance(mp, RW.MapView) else {}
     return {ref for ref, c in rows.items() if LS.denied(st, c) or LS.revoked_source(st, links, ref) is not None}
 
 
-def _rejected(st: Mapping, rows: Iterable[Row]) -> set[str]:
-    """The findings that words of `rows` name and a review rejected."""
-    return {f for f in {r["finding"] for r in rows} - {""} if (RW.find(st["findings"], "id", f) or {}).get("review") == "reject"}
+def _rejected(st: Mapping, rows: Collection[Row]) -> set[str]:
+    """What the words of `rows` rest on and does not stand: the findings a review rejected, the links taken back."""
+    return {f for f in {r["finding"] for r in rows} - {""} if (RW.find(st["findings"], "id", f) or {}).get("review") == "reject"}.union(
+        CL.taken_back(st, {r["link"] for r in rows} - {""}))
 
 
 def gave(r: Row, seq: int) -> int:
@@ -333,16 +368,16 @@ def gave(r: Row, seq: int) -> int:
     return max(r["said"] if r["said_at"] == seq else 0, *(n for n, k in enumerate(SHOWN, 1) if r[k] == seq), 0)
 
 
-def _way(who: _Who, tied: _Tied, of: Sequence[Row], *, barred: bool, rejected: Collection[str]) -> Way:
+def _way(who: _Who, tied: _Tied, of: Sequence[Row], *, barred: bool, rejected: frozenset[str] | set[str]) -> Way:
     """The way of account `who` whose rows are `of`, one under each name. Nothing from before a session's refusal counts, no word
-    whose finding was rejected does, and a way of a `barred` credential does not stand."""
+    whose finding was rejected or whose link was taken back does, and a way of a `barred` credential does not stand."""
     r = reduce(joined, of)
     ended, shown_at, shown, given, stands = r["ended_at"], [r[k] for k in SHOWN], 0, LATER, (0, NEVER)
     if not barred:
         standing = [(at, n) for n, at in enumerate(shown_at, 1) if at > ended]
         if standing:
             shown, given, stands = standing[-1][1], max(standing)[0], standing[-1][::-1]
-    says = not barred and r["said_at"] > ended and r["finding"] not in rejected
+    says = not barred and r["said_at"] > ended and rejected.isdisjoint((r["finding"], r["link"]))
     if says:
         given, stands = max(r["said_at"], given if shown else NEVER), max(stands, (r["said"], r["said_at"]))
     doubt = r["doubted_at"] if r["doubted_at"] > given else 0
@@ -360,13 +395,13 @@ def _way(who: _Who, tied: _Tied, of: Sequence[Row], *, barred: bool, rejected: C
 
 
 def _ways(st: Mapping, mp: Mapping, tied: _Tied, rows: list[Row],
-          fallen: tuple[Collection[str], Collection[str]] | None = None) -> list[tuple[_Who, Way]]:
+          fallen: tuple[set[str], set[str]] | None = None) -> list[tuple[_Who, Way]]:
     """The ways of `rows`, each with the identity of its account. `fallen`: the barred credentials and the rejected findings of
     `rows`, for a caller that asked them of more rows."""
     same: dict[tuple, list[Row]] = {}
     for r in rows:
         same.setdefault((tied.who(r), tied.host(r["host"]), r["place"], r["service"], r["cred"]), []).append(r)
-    barred, rejected = fallen or (_barred(st, mp, {r["cred"] for r in rows}), _rejected(st, rows))
+    barred, rejected = fallen or (denied(st, mp, {r["cred"] for r in rows}), _rejected(st, rows))
     return [(who, _way(who, tied, of, barred=cred in barred, rejected=rejected)) for (who, *_, cred), of in same.items()]
 
 
@@ -396,7 +431,7 @@ def held(st: Mapping, mp: Mapping, where: str | None = None, *, at: str | None =
     of it, at the place `at` (None: anywhere on it), or with DIRECTORY the accounts of domain `where` that hold one
     anywhere, or on one of `hosts` alone. No `where` asks everywhere."""
     if at != DIRECTORY:
-        got = _every(st, mp) if where is None else rights(_on(st, mp, _names(st, mp, where)))
+        got = _every(st, mp) if where is None else rights(_on(st, mp, _machine(st, mp, where)))
         got = [r for r in got if at in (None, r.place)]
     else:
         domains = {where} if where is not None else {d["domain"] for d in st.get("directory") or ()}
@@ -432,7 +467,7 @@ class Held:
         st, mp = self._st, self._mp
 
         def read() -> Mapping[str, tuple[tuple[int, Right], ...]]:
-            got = _every(st, mp) if self._among is None else rights(_on(st, mp, set().union(*(_names(st, mp, si) for si in self._among))))
+            got = _every(st, mp) if self._among is None else rights(_on(st, mp, set().union(*(_machine(st, mp, si) for si in self._among))))
             on: dict[str, list[tuple[int, Right]]] = {}
             for n, r in enumerate(got):
                 on.setdefault(r.host, []).append((n, r))
@@ -457,25 +492,26 @@ class Held:
         return [r for r in got if r.strength >= least]
 
 
-def places(st: Mapping, mp: Mapping, creds: Collection[str], findings: Collection[str]) -> set[tuple[str, str]]:
+def places(st: Mapping, mp: Mapping, creds: Collection[str], findings: Collection[str], links: Collection[str]) -> set[tuple[str, str]]:
     """The (host, realm), as recorded, of each way that rests on one of `creds`, or on one that derives from it, or on one of
-    `findings`."""
+    `findings` or of the chain `links` (`chain_links.key_of`)."""
     if creds and isinstance(mp, RW.MapView):
-        links, creds = mp.tables.derived([c["cred"] for c in st["cred_approvals"]]), {*creds}
-        while below := {c for c, source in links.items() if source in creds} - creds:
+        sources, creds = mp.tables.derived([c["cred"] for c in st["cred_approvals"]]), {*creds}
+        while below := {c for c, source in sources.items() if source in creds} - creds:
             creds |= below
-    return {(host, realm) for host, realm in _asked(mp, lambda view: view.places(creds, findings))} if creds or findings else set()
+    asked = creds or findings or links
+    return {(host, realm) for host, realm in _asked(mp, lambda view: view.places(creds, findings, links))} if asked else set()
 
 
 def moved(st: Mapping, mp: Mapping, ch: Changes, log: Callable[[int, Collection[str]], Iterable[Mapping]]) -> set[tuple[str, str]] | None:
     """The (host, realm), as recorded, of each way that change set `ch` can have moved: by a login of its span, which `log` reads
-    after a position, by its credential's approval or source, or by the finding its word rests on. None for any way."""
-    if ch.whole or any(ch.parts.get(part, ()) is None for part in ("findings", "cred_approvals", "accounts")):
+    after a position, by its credential's approval or source, or by the finding or the link its word rests on. None for any way."""
+    if ch.whole or any(ch.parts.get(part, ()) is None for part in ("findings", "attack_chain", "cred_approvals", "accounts")):
         return None
     creds = {key for kind, part in (("account.set", "accounts"), ("cred.set", "cred_approvals")) if kind in ch.kinds
              for key in ch.parts.get(part) or ()}
     logins = log(ch.after, ("login.seen",)) if "login.seen" in ch.kinds else ()
-    return places(st, mp, creds, ch.parts.get("findings") or ()) | {
+    return places(st, mp, creds, ch.parts.get("findings") or (), {*map(CL.key_of, ch.parts.get("attack_chain") or ())}) | {
         (host, e.get("realm") or "") for e in logins for hosts in e["answers"].values() for host in hosts}
 
 
@@ -492,7 +528,7 @@ def held_at(st: Mapping, mp: Mapping, hosts: Iterable[str]) -> dict[str, list[Ri
     on: dict[str, list[Row]] = {}
     for r in (rows := _asked(mp, lambda view: view.rows(set().union(*called.values())))):
         on.setdefault(r["host"], []).append(r)
-    tied, fallen = _Tied(st, mp, on), (_barred(st, mp, {r["cred"] for r in rows}), _rejected(st, rows))
+    tied, fallen = _Tied(st, mp, on), (denied(st, mp, {r["cred"] for r in rows}), _rejected(st, rows))
     return {h: rights(w for _, w in _ways(st, mp, tied, [r for n in called.get(key, ()) for r in on.get(n, ())], fallen))
             for h, key in named.items()}
 
@@ -554,7 +590,7 @@ def _right(ways: list[Way], realm: str, host: str, place: str, service: str) -> 
 def tried(st: Mapping, mp: Mapping, where: str | None = None, cred: Collection[str] | str | None = None) -> list[Way]:
     """Every way, standing or not, with its newest answer, and every use that no outcome answers, the newest first: all of
     them, or those on the host of row `where` and of `cred` alone, one credential or several."""
-    hosts = None if where is None else _names(st, mp, where)
+    hosts = None if where is None else _machine(st, mp, where)
     rows, uses = (_asked(mp, q) for q in (lambda view: view.rows(hosts, cred), lambda view: view.uses(hosts, cred)))
     tied = _Tied(st, mp, (r["host"] for r in (*rows, *uses)))
     ways = [w for _, w in _ways(st, mp, tied, rows)]
@@ -570,7 +606,7 @@ def unanswered(st: Mapping, mp: Mapping, *, worker: str | None = None, where: st
     """The uses that no outcome answers, of session `worker` and on the host of row `where` alone when given, the oldest
     first: one a session for a credential on a host, or for an account that logged in there with none. One whose command
     spelled no destination owes nothing. `ways`: what `tried` gave of the same hosts, for a caller that holds it."""
-    hosts = None if where is None else _names(st, mp, where)
+    hosts = None if where is None else _machine(st, mp, where)
     uses = [u for u in _asked(mp, lambda view: view.uses(hosts, worker=worker)) if u["host"]]
     if not uses:
         return []
@@ -601,10 +637,10 @@ def nameable(name: str, text: str) -> bool:
 def credentials(st: Mapping, mp: Mapping, si: str) -> list[dict]:
     """The credential rows a session on row `si` is told of: in ledger order those tried on its host or suspected there,
     then those by which an account holds a right in a domain the host is in."""
-    names, here = _names(st, mp, si), {w["cred"] for w in tried(st, mp, si)}
+    names, here = _machine(st, mp, si), {w["cred"] for w in tried(st, mp, si)}
     recorded = {c["cred"]: c for c in st["cred_approvals"]}
     found = {ref: c for ref, c in recorded.items() if ref in here or not names.isdisjoint(map(host_key, c.get("suspected_on") or ()))}
-    hosts = RW.hosts_of(mp, si)
+    hosts = RW.machine(st, mp, si)
     for domain in D.domains_of(st, RW.names_with(si, hosts), hosts):
         for ref in (ref for r in held(st, mp, domain, at=DIRECTORY) for ref in r.creds if ref in recorded):
             found.setdefault(ref, recorded[ref])
@@ -876,9 +912,9 @@ def proven(st: Mapping, mp: Mapping, realm: Realm, account: str, creds: Collecti
         if (subject_key(r["account"] or own.get(r["cred"], "")) or UNNAMED) == account and (
                 r["realm"] in realm.names or realm.own and r["realm"] not in domains):
             of.setdefault(r["cred"], []).append(r)
-    barred = _barred(st, mp, of)
+    barred = denied(st, mp, of)
     return {cred for cred, same in of.items() if cred not in barred and max(r["opened"] for r in same) > max(r["refused"] for r in same)
-            and not _rejected(st, ({"finding": f} for r in same for f in json.loads(r["findings"])))}
+            and not _rejected(st, [{"finding": f, "link": link} for r in same for f, link in json.loads(r["rests"])])}
 
 
 def _names_domain(st: Mapping, realm: str) -> bool:
