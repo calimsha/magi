@@ -45,6 +45,8 @@ class HandlerPart:
     # the earlier sessions of its row, whose running pod work it takes over before its first prompt. A handler's own pod
     # work is not reaped when its session ends
     takes_over: Callable[[str], Sequence[str]]
+    # (workers, jobs): the jobs it takes over from any of these workers beside, a repair's (`coordinator/repairs.py`)
+    takes_jobs: tuple[Sequence[str], Sequence[str]] = ((), ())
 
 
 @dataclass(frozen=True, kw_only=True)

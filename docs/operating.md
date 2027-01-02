@@ -1078,7 +1078,7 @@ A step of a kind that [`roe.refused`](engagement-files.md#steps-refused-for-good
 | The Targets page says | What it means, and what you can do |
 |---|---|
 | **on hold** | a question holds it. Answer `go on` or `set aside` in its pane. A steer is read only once it is released |
-| **Waiting on the run** | another target holds the account or the port it needs or is logging in with the account, a gate of another target decides about it, or the tunnel it is worked through is down; the line below says which. It starts by itself later. Where the account is held, another account lets both run |
+| **Waiting on the run** | another target holds the account or the port it needs or is logging in with the account, a gate of another target decides about it, or the tunnel it is worked through is down, which one target is given to repair; the line below says which. It starts by itself later. Where the account is held, another account lets both run |
 | **Marked stuck** | its stages bring no progress, or its tries are nearly used up. The next session runs on another model when the handler has a `stuck_escalation`; you can steer it |
 
 A worker that finds two targets disturbing each other over an account asks to have it `exclusive`. Once approved, one

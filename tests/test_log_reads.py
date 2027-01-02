@@ -86,6 +86,10 @@ WALKS = {
                                                      "once per handler session's first prompt",
     ("coordinator/loop.py", "Coordinator.stalls"): "one scope item's starts, hand-backs, records on a facet and stall "
                                                     "records, once the change feed names a hand-back of it",
+    ("coordinator/repairs.py", "_sets"): "what was recorded of the supports, a few per tunnel lost, once per look and per repair "
+                                         "started while one is down",
+    ("coordinator/repairs.py", "_spent"): "the handlers' starts and returns since a support's network was lost, once per look "
+                                          "while it is down",
     ("coordinator/reviews.py", "Reviews._joined"): "the positions the drafts' projection keeps of one version",
     ("coordinator/reviews.py", "Reviews._settled"): "the positions the drafts' projection keeps of one version",
     ("state/engagement_rules.py", "_Ledger.__init__"): "the settings and notices recorded, the refusals under a rule and the "

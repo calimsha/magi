@@ -557,10 +557,10 @@ def unmet(st: Mapping, si: str, wait: Wait, *, ix: Index | None = None) -> bool:
 
 def _kept_by(st: Mapping, si: str, wait: Wait | None, *, ix: Index | None = None) -> Wait | None:
     """What keeps row `si` from starting: `wait`, its last hand-back's, while it is unmet, else the support that is down
-    under it, whatever the row handed back."""
+    under it, or whose repair it owes, whatever the row handed back."""
     if wait is not None and unmet(st, si, wait, ix=ix):
         return wait
-    return None if (su := SU.down(st, si)) is None else Wait("support", on={"support": [su]})
+    return None if (su := SU.keeps_back(st, si)) is None else Wait("support", on={"support": [su]})
 
 
 def start_wait(st: Mapping, si: str, waiting: Mapping[str, Wait] | None = None, *,

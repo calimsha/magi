@@ -284,13 +284,13 @@ class CoverageReview(_Ev):
 
 
 # The arm of the coordinator that started a handler. `course` goes on with the stage in course; `owed`,
-# `consolidation` and `revise` run a stage aside; the others begin a stage of the row's own
+# `repair`, `consolidation` and `revise` run a stage aside; the others begin a stage of the row's own
 Producer = Literal["first", "handback", "planner", "operator", "cve", "facets", "again", "replacement", "cleanup",
-                   "owed", "consolidation", "revise", "course"]
+                   "repair", "owed", "consolidation", "revise", "course"]
 BEGINS_STAGE = frozenset({"first", "handback", "planner", "operator", "cve", "facets", "again", "replacement", "cleanup"})
 # The kinds of a stage aside: its hand-back writes no coverage verdict. All but `owed` also keep the row's state and are
 # held to no attempt ceiling (docs/architecture/stages.md)
-SetAside = Literal["revise", "consolidation", "owed", "cleanup"]
+SetAside = Literal["repair", "revise", "consolidation", "owed", "cleanup"]
 # Why a start's session is fresh, or resumed: to begin a stage, or to go on with the one in course
 FreshWhy = Literal["first", "retired", "ending", "binding", "mark", "line"]
 ResumedWhy = Literal["begins", "course"]
@@ -333,8 +333,9 @@ class HandlerSpawn(_Ev):
     stop_condition: str = Field(min_length=1)
     resume: bool = False                 # an existing backend session goes on
     revise: bool = False                 # a revise stage (answers the reviewer): the row's coverage state is kept, no ceiling
-    # `cleanup`: the stage a settling run derives to remove what its row left owed; each keeps the row's state too
-    reason: Literal["consolidation", "cleanup"] | None = None
+    # `cleanup`: the stage a settling run derives to remove what its row left owed; `repair`: the one that brings back the
+    # supports its row answers for, and leaves what the row waits for too; each keeps the row's state
+    reason: Literal["consolidation", "cleanup", "repair"] | None = None
     worker_id: str | None = None
     binding: str | None = None
     session_id: str | None = None

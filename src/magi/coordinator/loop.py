@@ -232,6 +232,7 @@ class Coordinator:
         self._refusals_read = time.time() - 3600
         self.drain_told: set[tuple[str, ...]] = set()      # a row a running job keeps on a drain, told once a run
         self.looked = ((0, 0, False), 0.0)                 # what the last look at the pod followed (`stages.pod_at`), and when it began
+        self.looked_from = 0                               # the ledger's position the last look that told something began at
         self.pod_container = PodManager.container_for(self.eng)
         self.pod_as_created = self.eng.pod                 # the container's ports are those it was created with
         # a failed binding's heal probe (`health.HEAL_FACETS` through the runtime): a real model call
@@ -1000,7 +1001,7 @@ class Coordinator:
         What the look showed is recorded (`stages.looked`), then the sessions of `workers` are marked once the reap left
         nothing alive. A failure, or a job that outlives the kill, is logged at its first try, and journaled with
         `journal`."""
-        st, shut, idle = self.store.state, ST.shut(self), ST.idle_ports(self)
+        st, shut, idle, at = self.store.state, ST.shut(self), ST.idle_ports(self), self.store.head()[1]
         self.looked = ST.pod_at(self), time.monotonic()
         pod, side = self.exec(), self.aside()
         seen: Look | str = ""
@@ -1021,7 +1022,8 @@ class Coordinator:
                 self.telemetry.log_once(f"  the pod could not be asked what it carries and listens on ({seen}): every port "
                                         "stays booked")
             else:
-                ST.looked(self, seen, idle)
+                ST.looked(self, seen, idle, at)
+                self.looked_from = at
             try:
                 ended, left = reaped(work.task.result())
             except Exception as e:  # noqa: BLE001 - a pod that cannot be asked fails no run
@@ -1400,13 +1402,14 @@ class Coordinator:
         return self.apply({"kind": W.IDLE, "reasons": _fitted(self._standstill(), M.IDLE_REASONS_MAX)}) is not None
 
     def _waiting(self, st: dict, down: set[str], *, scouting: bool) -> bool:
-        """Whether a pass that starts nothing waits for what may still come. `st`: the state its allocation left.
+        """Whether a pass that starts nothing waits for what may still come, a look at the pod that is due among it: what it
+        shows may free a port or a path, or call for a repair. `st`: the state its allocation left.
         `down`: the bindings whose runner is down. `scouting`: a row awaits its scout."""
         works = GL.phase(st) == GL.WORKING              # no scout starts once the run settles
         return bool(G.awaited(self) or G.end_hold(self) is not None or self.capacity.inflight
                     or (scouting and works) or self.gate_state.installs
                     or (down and not GL.closes_out(st)) or self.reviews.owed()
-                    or ST.awaiting(self))
+                    or ST.awaiting(self) or ST.look_due(self))
 
     def _row_reasons(self) -> list[tuple[str, str]]:
         """Why rows start nothing, each with its row: those that take no handler, then those their facets hold open."""

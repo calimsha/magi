@@ -18,8 +18,9 @@ deliverables:                # besides analysis.md (GLOSSARY: Deliverable set)
   template: writeup.md
   audience: internal         # the operator's own write-up
 order:
-  # what works the target comes before what settles the records: the next stage's hand-back settles those of its row
-  steps: [told, waited, directed, course, again, first, cve, facets, retry, records, revise, close, consolidation, cleanup]
+  # the path of other targets first; then what works the target, before what settles the records: the next stage's
+  # hand-back settles those of its row
+  steps: [repair, told, waited, directed, course, again, first, cve, facets, retry, records, revise, close, consolidation, cleanup]
   facets: [ranked, lead, foothold, declared]
 first_stage:                 # a host's first stage; `coordinator.default_objectives.host` in harness.yaml replaces it
   objective: >-

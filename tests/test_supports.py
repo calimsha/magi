@@ -123,7 +123,7 @@ def test_the_brief_of_a_row_behind_a_tunnel_and_of_the_one_that_made_it_and_the_
 
 def test_a_row_behind_a_path_that_is_down_is_told_to_wait_by_every_reader_and_the_one_beside_it_is_not(tmp_path):
     """The reply to its session says what the ledger does with the verdict. The row of the host the tunnel stands on lies
-    in the network too."""
+    in the network too. The row that answers for the tunnel starts nothing of its own before the repair."""
     with private(lab(tmp_path)) as s:
         seed(s, SI, INNER, "10.99.6.9", "10.0.0.6")
         at = Job("handler-a", {NET: True}, (8443,), ("10.99.6.9",))
@@ -132,14 +132,15 @@ def test_a_row_behind_a_path_that_is_down_is_told_to_wait_by_every_reader_and_th
         handed = text_caller(mcp_over(context_of(tmp_path, "handler", "handler-b", store=s, scope_item=INNER), FakeExec({})))
         assert not LS.standing_waits(s.state) and not [x for x in rank(s.state, {})[1] if x[0] != INNER]
         _looked(s, {J1: at._replace(nets={}, peers=())})
-        assert LS.standing_waits(s.state) == {}                                      # its session is at work
+        assert set(LS.standing_waits(s.state)) == {SI}                               # INNER's session is at work
         said = handed("handback", summary="no answer", coverage_verdict="exhausted_transient")
         assert "not carried" in said and "down" in said
         ret(s, INNER, ending="handback", coverage_verdict="exhausted_transient", work_calls=3)
         st = s.state
-        assert ("10.99.6.3", "waits for su-1") in rank(st, {})[1] and [x["scope_item"] for x in rank(st, {})[0]] == [SI, "10.99.6.9", "10.0.0.6"]
-        [(si, wait)] = LS.standing_waits(st).items()
-        assert si == INNER and all(x in LS.wait_line(st, si, wait) for x in ("waits for su-1", NET, SI))
+        cands, skipped = rank(st, {})
+        assert skipped == [(SI, "waits for su-1"), (INNER, "waits for su-1")] and [x["scope_item"] for x in cands] == ["10.99.6.9", "10.0.0.6"]
+        waits = LS.standing_waits(st)
+        assert set(waits) == {SI, INNER} and all(x in LS.wait_line(st, INNER, waits[INNER]) for x in ("waits for su-1", NET, SI))
         assert "waits for su-1" in status.brief(st, planner=True, inventory=None)
         assert not st["coverage"][1].get("carried_verdict") and not st["coverage"][1].get("unplanned")
         _looked(s, {J1: at})

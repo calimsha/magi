@@ -1153,7 +1153,7 @@ A pipeline spends no model call, so its bound is time: it is killed after `coord
 
 Limits:
 
-- **KL-39.** What settles a row's work, a revision, a consolidation or a clean-up, passes the row's own ceilings. Close-out's reviews and reporter run past the spend ceiling, within their two rounds. The checks of `conform` and the probes of a failed binding are not counted. What a search service charges is in no budget of the harness: a run sends 200 queries at most, and one that failed is made once more.
+- **KL-39.** What settles a row's work, a revision, a consolidation or a clean-up, passes the row's own ceilings, and so does the repair of what other rows work through, twice at most for each loss. Close-out's reviews and reporter run past the spend ceiling, within their two rounds. The checks of `conform` and the probes of a failed binding are not counted. What a search service charges is in no budget of the harness: a run sends 200 queries at most, and one that failed is made once more.
 - **KL-40.** Only the run's budgets bound some of its work: `budgets.max_cost_usd`, which is off until the operator sets it, and `--max-spawns`. No ceiling counts the failed tries of a host over all its rows, so a host with many leads can spend a row's allowance on each, and a lead that names no site is never refused as already known. A stage that records only a new dead end counts as progress, so no stall holds its row. A closed host reopens when a new port or product shows on it, or when a login with a recorded credential, a session's word or a line that claims administrative access shows a new account on it or in a domain it controls, and the target says what shows. A row closed on a dead end reopens once for that dead end when what one of its conditions waits for shows, and of a right, a port or a name of a host the target says that too. A port that opens and closes reopens its row each time a session records a new dead end on it. The harness's own pipelines are no handler starts: `--max-spawns` does not count them, and a run allowed none still makes them.
 
 *In the code:* `state/holds.py::overspent`, `coordinator/stages.py::start`, `coordinator/stages.py::brake`,
@@ -1296,6 +1296,7 @@ The confined program runs in the pod with the workers' rights, never with Docker
 
 *Tests:* `test_tools_exec.py::test_jobs_and_sessions_are_owned_by_their_worker`,
 `test_row_pod_work.py::test_i4_a_closed_rows_support_is_no_workers_to_end_and_its_end_by_its_id_touches_no_terminal`,
+`test_reaps.py::test_i4_a_repair_alone_takes_a_supports_job_from_the_harness`,
 `test_supports.py::test_i4_no_record_of_a_session_makes_or_ends_a_support`,
 `test_pod_reader.py::test_a_link_at_the_file_or_on_its_way_is_refused_even_one_that_stays_inside`,
 `test_pod_writer.py::test_a_link_at_the_target_or_on_the_way_is_refused_and_nothing_is_written_outside`,

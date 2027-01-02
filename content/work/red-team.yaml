@@ -29,7 +29,7 @@ deliverables:                # besides analysis.md (GLOSSARY: Deliverable set); 
 - file: ledger.md            # the internal ledger document: the key from the report's numbering to the ledger
   view: ledger
 order:
-  steps: [told, waited, directed, course, again, first, facets, retry, records, revise, close, consolidation, cleanup]
+  steps: [repair, told, waited, directed, course, again, first, facets, retry, records, revise, close, consolidation, cleanup]
   facets: [ranked, lead]
 facets:                      # the work's own steps: the checklist named after it, in force on every row
 - id: credential-reach

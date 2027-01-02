@@ -86,7 +86,6 @@ from magi.state.models import (
 from magi.state.runs import INTERRUPTED, WORKING
 from magi.state.secret_gate import shown_cred
 from magi.state.text import on_lines
-from magi.state.triggers import HARNESS
 from magi.state.views import spawn as SV
 from magi.state.views.lease import lease_brief
 from magi.state.views.plan import first_read, start_data
@@ -98,12 +97,12 @@ from . import gate_kinds as GK
 from . import helpers as H
 from . import installs as IN
 from . import launch as LN
-from . import live_commands as LV
 from . import ordering as OR
 from . import owed as OW
 from . import passes as PS
 from . import policy as P
 from . import reach as RP
+from . import repairs as RE
 from . import targets as TG
 from . import tracking as TK
 from .chain import ChainWalk, PassedOver, carried, fallback_event, passed_over
@@ -262,7 +261,7 @@ def start(c: Coordinator, si: str, launch: Launch, asker: HD.Asker) -> LN.Start 
             return None
         if (ask := brake(c, si, aside)) is not None:
             return ask
-    leases = account_leases(c, si)
+    leases = account_leases(c, si) if aside != "repair" else []      # what the row's own stage waits for is no repair's
     return None if leases is None else replace(s, leases=tuple(leases))
 
 
@@ -407,7 +406,8 @@ def _open(c: Coordinator, si: str, start: Mapping[str, Any]) -> None:
                        first_sent=lambda wid, sent: c.inbox.brief_sent(si, wid, sent, brief),
                        steer_claim=c.inbox.poll(si), no_helper=lambda role: H.refusal(c, si, role),
                        planner_reads=c.planner_reads, gate_answer=lambda gate, wid: c.gate_answer(si, gate, wid),
-                       takes_over=lambda wid: earlier_handlers(c, si, wid))
+                       takes_over=lambda wid: earlier_handlers(c, si, wid),
+                       takes_jobs=RE.takes(c, si) if aside == "repair" else ((), ()))
     request = SessionRequest(part=part, objective=start["objective"], stop_condition=start["stop_condition"],
                              scope_item=si, skill=start.get("skill"), skill_refs=start.get("refs") or (),
                              assignment_extra=extra, on_event=c.telemetry.sink(f"handler:{si}"))
@@ -713,13 +713,15 @@ def idle_ports(c: Coordinator) -> dict[int, tuple[str, str]]:
             if (not x.get("purpose") or x["handler"] in over) and ended_sessions(c, x["handler"]) is not None}
 
 
-def looked(c: Coordinator, seen: SU.Look, idle: Mapping[int, tuple[str, str]]) -> None:
-    """Record what a look at the pod showed: what carries rows (`state/supports.py`), with a steer to each session at
-    work whose path it shows lost, the end of each support whose job is gone while nothing uses it, and the release of
-    each port idle as the look began (`idle`, `idle_ports`) that nothing of the pod listens on."""
+def looked(c: Coordinator, seen: SU.Look, idle: Mapping[int, tuple[str, str]], at: int) -> None:
+    """Record what a look at the pod that began at position `at` showed: what carries rows (`state/supports.py`), with a
+    steer to each session at work that a lost path concerns, the networks that no repair brought back, the end of each
+    support whose job is gone while nothing uses it, and the release of each port idle as the look began (`idle`,
+    `idle_ports`) that nothing of the pod listens on."""
     was = c.store.state
     if sets := SU.seen(was, seen, lambda w: _row_of(c, w)):
-        c.apply_many([*(SU.changed(was, s) for s in sets), *_lost_steers(c, was, SU.after(was, sets))])
+        c.apply_many([*(SU.changed(was, s) for s in sets), *RE.lost_steers(started(c, was), was, SU.after(was, sets))])
+    RE.let_go(c, at)
     st, now = c.store.state, idle_ports(c)            # a session that began since the look may listen on one
     events = [{"kind": "support.end", "id": s["id"]} for s in SU.standing(st)
               if s["job"] not in seen.jobs and not SU.users(st, s)]
@@ -727,18 +729,6 @@ def looked(c: Coordinator, seen: SU.Look, idle: Mapping[int, tuple[str, str]]) -
                if p not in seen.listening and now.get(p) == held]
     if events:
         c.apply_many(events)
-
-
-LOST_STEER = ("{lost}. Nothing reaches your target until it is up again, so what fails there now says nothing about the "
-              "target. Go on with what needs no path to it, and build no second one. Then hand back: your row waits, and "
-              "its stage starts again by itself once the path is up.")
-
-
-def _lost_steers(c: Coordinator, was: dict, now: dict) -> list[dict[str, Any]]:
-    """A steer to each session at work on a row whose path is down in state `now` and was not in `was`."""
-    of = {s["id"]: s for s in SU.standing(now)}
-    return [{**LV.steer_event(si, LOST_STEER.format(lost=f"{su}: {SU.lost_words(of[su])}"), trigger=f"{su} down"), "actor": HARNESS}
-            for si in sorted(started(c, was)) if (su := SU.down(now, si)) is not None and SU.down(was, si) is None]
 
 
 def parted(c: Coordinator, st: dict, seen: SU.Look | None, *, shut: bool) -> tuple[list[str], list[str]]:
@@ -1019,12 +1009,12 @@ def _on_handback(c: Coordinator, si: str, r: WorkResult, aside: SetAside | None)
 
 
 def _errored(c: Coordinator, si: str, r: WorkResult, aside: SetAside | None) -> list[dict]:
-    """Count one more error in a row, and past the row's retries hold the row, unless the stage was a cleanup. The stage
-    stays in course."""
+    """Count one more error in a row, and past the row's retries hold the row, unless the stage was a cleanup or a repair,
+    which are tried so many times and no more. The stage stays in course."""
     mem = c.memory.m(si)
     mem.kept.errors += 1
     evs = _consolidated(c, si) if aside == "consolidation" else []
-    if P.retries_spent(mem.kept.errors) and aside != "cleanup":
+    if P.retries_spent(mem.kept.errors) and aside not in ("cleanup", "repair"):
         evs += _fault_ask(c, si, "work", f"its sessions failed {mem.kept.errors} times in a row, the last: "
                                          f"{' '.join((r.error or r.status).split())[:160]}")
     return evs
@@ -1492,6 +1482,7 @@ def _plan(c: Coordinator, si: str, e: Mapping[str, Any], *, source: str,
 def allocate(c: Coordinator) -> None:
     """Start what each row runs next, in the ranking's order, while the run has a place and the row's host has one. The
     places are counted before each start, over the starts recorded and the sessions not settled yet."""
+    RE.hand_on(c)
     if (read := _allocation_state(c)) is None:
         return
     choices = _choices(c, *read)
@@ -1512,7 +1503,8 @@ def terms_of(c: Coordinator) -> OW.Terms:
 
 
 def read_of(c: Coordinator, st: dict, mp: RW.MapView, *, closes_out: bool = False) -> OW.Read:
-    return OW.Read(c.store, st, mp, terms_of(c), datetime.now(UTC), c.began, lambda: DR.stage_cards(c.eng_dir), closes_out)
+    return OW.Read(c.store, st, mp, terms_of(c), datetime.now(UTC), c.began, lambda: DR.stage_cards(c.eng_dir), closes_out,
+                   c.looked_from)
 
 
 def awaiting(c: Coordinator) -> list[str]:
@@ -1602,8 +1594,11 @@ def _allocation_state(c: Coordinator) -> tuple[dict, LS.Index] | None:
 
 
 def _choices(c: Coordinator, st: dict, ix: LS.Index) -> Iterator[tuple[str, Callable[[], None]]]:
-    """Each row allocation may start, with the call that starts it: the open rows by rank, then the finished rows that
-    owe a step. The caller makes a start, or skips it, before it asks for the next."""
+    """Each row allocation may start, with the call that starts it: the rows that owe a repair, the open rows by rank, then
+    the finished rows that owe a step. The caller makes a start, or skips it, before it asks for the next."""
+    for si, s in RE.due(c):
+        yield si, partial(start_step, c, si, s)
+        st, ix = leased_state(c)
     first, first_ix, room = st, ix, queue_room(st)
     cands, _ = c.ranking.of(st, queue=c.planner_on and (room is None or room > 0))     # no queue while none directs
     gated = OW.GatedRows(st)
