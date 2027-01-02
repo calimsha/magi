@@ -118,6 +118,7 @@
     "intake": "Check what was read from the brief",
     "preflight": "A check failed before the start",
     "goals": "Confirm the goals",
+    "proposed-goals": "Goals the planner proposes",
     "standstill": "Nothing left to run",
     "noise": "Risky step: noise",
     "state-change": "Risky step: state change",

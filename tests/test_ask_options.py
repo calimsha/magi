@@ -41,6 +41,8 @@ ASKS: dict[str, tuple[dict[str, Any], list[tuple[str, str]]]] = {
     "inventory": (GK.inventory_gate(2), [("close-out", "approved"), ("keep-open", "denied")]),
     "family": (GK.family_gate(SI, SI, {"anthropic"}, "the row stays unreviewed"),
                [("review", "approved"), ("no-review", "denied")]),
+    "proposed-goals": (GK.proposed_gate([{"id": "G-3", "kind": "result", "text": "the table is read"}], {}),
+                       [("confirm", "approved"), ("turn-down", "denied")]),
     "decompose": (GK.decompose_gate(SI, 3, 5), [("queue", "approved"), ("leave", "denied")]),
     "scope": (GA.gate("scope", SI, "contact 203.0.113.5 (outside the declared scope)", host="203.0.113.5"),
               [("allow", "approved"), ("refuse", "denied")]),
@@ -147,7 +149,7 @@ def test_approve_and_deny_pick_the_option_of_their_status_on_every_two_option_as
     g = _gate(st, ev)
     assert [(o["id"], o["status"]) for o in g["options"]] == offered
     status = "approved" if slug == "approve" else "denied"
-    _run(st, slug, target=g["handler"], step=g["next_step"], note="")
+    _run(st, slug, target=g["handler"], step=g["next_step"], note="not yet" if GA.of_status(g, status)[0].get("note") else "")
     g = _row(st, g["handler"], g["next_step"])
     assert (g["status"], g["choice"]) == (status, next(i for i, s in offered if s == status))
 

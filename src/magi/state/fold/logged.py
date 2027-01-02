@@ -121,7 +121,7 @@ def _wakes_update(conn: sqlite3.Connection, d: PR.Delta) -> None:
                        (ev.scope_item,)).fetchone() if ev.kind == W.MEMORY else None
     # `asks` reads the gates as the write found them: the decision's fold has changed them by now
     shown, cause = W.woken(e, named=lambda: conn.execute("SELECT 1 FROM p_wakes_cred WHERE cred = ?", (ev.cred,)).fetchone() is not None,
-                           asks=lambda: any(GT.session_question(g) for g in d.before.get(db.GATES, {}).values()),
+                           asks=lambda: any(GT.planner_reads(g) for g in d.before.get(db.GATES, {}).values()),
                            landed=lambda: W.lands(e, bool(was and was[0])))
     if was is not None and shown:
         conn.execute("UPDATE p_wakes_opened SET seq = ?, ts = ?, kind = ?, marked = 0 WHERE scope_item = ?",

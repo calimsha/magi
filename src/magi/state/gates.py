@@ -211,6 +211,11 @@ def session_question(g: Mapping[str, Any]) -> bool:
     return bool((g.get("facts") or {}).get(SESSION))
 
 
+def planner_reads(g: Mapping[str, Any]) -> bool:
+    """Whether the planner reads the decision of gate `g`: of its session's question, and of an ask about its proposal."""
+    return session_question(g) or TB.of(g).proposal
+
+
 def choice_mark(si: str) -> str:
     """What the step of row `si`'s choice starts with."""
     return f"choice for {si}: "

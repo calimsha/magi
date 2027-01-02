@@ -172,6 +172,7 @@ documents list one that was not reached, unless you confirmed or reworded it you
 
 In every mode but `ctf`, a goal that the planner or the kind of work stated counts only once the operator has confirmed
 it. While none is in force and one waits for that word, the run asks before it starts any scout or handler.
+What the planner proposes later is asked in Needs you, and nothing waits for the answer.
 `magi goal confirm` confirms them, and the other `magi goal` commands add, reword, withdraw and reopen one.
 `magi goal met` declares a result reached. Coverage is never declared: the run reads it from its targets, and one that
 the coordinator gave up on leaves it unmet.

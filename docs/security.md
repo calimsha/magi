@@ -15,7 +15,7 @@ MAGI runs model workers against systems its operator is authorised to test. The 
 5. Bulk deletes, bursts of requests, password cracking, recovered credentials and fetched exploit code wait for a decision. On a client's and a program's target, a command that destroys a store, stops a machine or a service, or floods waits for the operator in every mode. A crack with a word list the operator's brief names is decided by that brief (G1, G5).
 6. Only the operator, or the policy he set, decides such a question, and the decision covers what it named and no more; that of a worker's change covers its kind of step for one stage (G1, G2, G3).
 7. The ledger holds a reference to a credential and never its value, and a client's document that quotes a registered credential is refused where it is written and kept back where it leaves (C1, C4).
-8. The operator's stop ends a run, only he finishes one whose goals are unmet, and only he raises a ceiling, but for one case in a lab (O1, O2, O5).
+8. The operator's stop ends a run, only he finishes one with a goal unmet that its close-out waits for, and only he raises a ceiling, but for one case in a lab (O1, O2, O5).
 9. A worker acts and records only through the tools its role is served, under its own name (I1, I2).
 10. A finding marked `checked` cites a line the harness found itself in a job's output or in an answer the gateway kept (R2).
 11. What ships was judged by a model of another family than its author's, or says that it was not (R3).
@@ -1064,7 +1064,7 @@ Limits:
 
 **Close-out starts only on the operator's finish or once every goal in force is met, but for a goal the planner stated from what the run found and the operator did not confirm. A goal the operator stated or confirmed changes only by the operator's record.**
 
-*Close-out* writes the run's documents and ends it. A run with no work left and a goal unmet, or with no goal in force, asks the operator and never closes out for him. The store refuses a finish, or its withdrawal, from anyone else; the planner can only propose a finish as a card. A finish withdrawn before close-out sends the run back to work. A run bound to one row never closes out.
+*Close-out* writes the run's documents and ends it. A run with no work left and a goal unmet that its close-out waits for, or with no such goal in force, asks the operator and never closes out for him. The store refuses a finish, or its withdrawal, from anyone else; the planner can only propose a finish as a card. A finish withdrawn before close-out sends the run back to work. A run bound to one row never closes out.
 
 Outside `ctf`, a goal that the planner or the kind of work states is in force only once the operator confirmed it. The planner may declare a goal met only by naming the achieved results, of one row or of several, that together show it. The ledger must hold each of them as achieved, and since the operator last reopened the goal. That they show the whole goal is the planner's judgement: the operator sees what it named and can reopen the goal. It may ask to withdraw a goal that is not the operator's, but not when that would leave none unmet.
 

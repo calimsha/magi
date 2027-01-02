@@ -37,6 +37,7 @@ from magi.redaction import looks_like_secret
 from . import db
 from . import facets as FC
 from . import footholds as FH
+from . import gate_table as TB
 from . import gates as GT
 from . import goals as GL
 from . import landing as LD
@@ -127,7 +128,7 @@ MADE = ("coverage.seed", "coverage.decompose", "coverage.set")     # the records
 MEMORY = "target.memory"    # its `rescout` marks that the row waits for its scout
 LOGGED = tuple(dict.fromkeys((*KINDS, *GT.EVENTS, PICTURE)))       # the kinds `logged` reads, which move WAKES
 WAKES = "wakes"             # the name of the projection
-WAKES_VERSION = 14          # its rows' version: bumped with any change of `woken`, of a kind's cause or of `rows_made`
+WAKES_VERSION = 15          # its rows' version: bumped with any change of `woken`, of a kind's cause or of `rows_made`
 # the kinds of which every record that is not the planner's wakes with one cause
 _CAUSE: Mapping[str, WakeCause] = MappingProxyType({
     "coverage.scouted": "map", "coverage.seed": "host", "coverage.decompose": "host",
@@ -262,8 +263,8 @@ def woken(e: Mapping[str, Any], *, named: Callable[[], bool], asks: Callable[[],
             return (True, "host") if not [k for k, v in e.items() if v is not None and k not in _ROW_QUEUED] \
                 else _UNREAD
         case "gate.open":
-            return True, "stall" if GT.holds(e) else "gate"
-        case "gate.decide":             # of a question the planner's session asked
+            return True, None if TB.of(e).proposal else "stall" if GT.holds(e) else "gate"
+        case "gate.decide":             # `asks`: one the planner reads (`gates.planner_reads`)
             return (True, None) if e["scope_item"] == "coordinator" and asks() else _UNREAD
         case "cred.set":
             return not named(), None
@@ -529,7 +530,7 @@ def logged(events: Iterable[dict]) -> Logged:
 
     def read(e: Mapping[str, Any]) -> tuple[bool, WakeCause | None]:
         return woken(e, named=lambda: e["cred"] in creds,
-                     asks=lambda: any(GT.session_question(g) for g in GT.named(st, e)),
+                     asks=lambda: any(GT.planner_reads(g) for g in GT.named(st, e)),
                      landed=lambda: lands(e, e["scope_item"] in marked))
     for e in events:
         kind = e["kind"]

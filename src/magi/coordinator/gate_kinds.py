@@ -788,7 +788,13 @@ def goals_gate(goals: Sequence[Mapping[str, Any]], held: str = "", records: Mapp
                if held else "")
             + " — confirm puts them in force and the run goes on, stop stops the run; goal add, edit or withdraw "
               "changes them first")
-    ev = GA.gate(GOALS, "coordinator", step, subject=", ".join(ids), goals=ids)
+    return _goals_ask(GOALS, step, goals, records)
+
+
+def _goals_ask(kind: Kind, step: str, goals: Sequence[Mapping[str, Any]], records: Mapping[str, str]) -> dict[str, Any]:
+    """The ask of `kind` about `goals`, each shown with who stated it and the record it rests on."""
+    ids = [str(g["id"]) for g in goals]
+    ev = GA.gate(kind, "coordinator", step, subject=", ".join(ids), goals=ids)
     ev["facts"] |= _goal_facts(goals, {g["id"]: (
         f"{g['kind']}, the {g.get('by') or 'planner'}'s",
         *([f"from {_record_line(r, records.get(r, 'no longer on record'))}"] if (r := GL.record(g)) else ())) for g in goals})
@@ -801,10 +807,51 @@ def ask_goals(c: Coordinator) -> None:
     st = c.store.state
     if GL.in_force(st) or not (waiting := waiting_goals(st)):
         return
-    ask(c, goals_gate(waiting, OR.waiting_text(OR.waiting(c)), GR.said(c.store, filter(None, map(GL.record, waiting)))), again=True)
+    ask(c, goals_gate(waiting, OR.waiting_text(OR.waiting(c)), _rests_on(c, waiting)), again=True)
+
+
+def _rests_on(c: Coordinator, goals: Sequence[Mapping[str, Any]]) -> Mapping[str, str]:
+    return GR.said(c.store, filter(None, map(GL.record, goals)))
 
 
 GOALS = _kind(TB.GOALS, _decide_start)
+
+
+def proposed_goals(st: Mapping[str, Any]) -> list[dict]:
+    """The goals that the planner stated from what the run found and the operator has still to answer. None while the run
+    asks about every goal at its start."""
+    return [] if any(map(GOALS.of, GT.of(st, "coordinator", status="pending"))) else [
+        g for g in GL.found(st) if GL.standing(st, g) == "proposed"]
+
+
+def proposed_gate(goals: Sequence[Mapping[str, Any]], records: Mapping[str, str]) -> dict[str, Any]:
+    """The goals the planner proposes, in one ask that nothing waits for. `records`: as for `goals_gate`."""
+    return _goals_ask(PROPOSED, (
+        f"confirm the goals the planner proposes, or turn them down: {', '.join(str(g['id']) for g in goals)} — each rests on "
+        "the record shown with it. Nothing waits for your answer, and the run may end before it. goal confirm and goal "
+        "withdraw take one of them alone"), goals, records)
+
+
+def ask_proposed(c: Coordinator) -> None:
+    """Ask the operator about the goals the planner proposes, all in one ask."""
+    if goals := proposed_goals(c.store.state):
+        ask(c, proposed_gate(goals, _rests_on(c, goals)), again=True)
+
+
+def _decide_proposed(c: Coordinator, g: dict) -> Effect:
+    """Turned down: the goals that still wait are withdrawn for the operator's reason. `confirm` is its option's command
+    (`option_command`)."""
+    return Effect([] if g["status"] == "approved" else [
+        {"kind": "goal.set", "id": x["id"], "status": "withdrawn", "reason": g["note"]} for x in _asked_goals(c.store.state, g)])
+
+
+def _asked_goals(st: Mapping[str, Any], g: Mapping[str, Any]) -> list[dict]:
+    """The goals ask `g` names that still wait for the operator."""
+    asked = {str(x) for x in facts(g).get("goals") or ()}
+    return [x for x in waiting_goals(st) if str(x["id"]) in asked]
+
+
+PROPOSED = _kind(TB.PROPOSED, _decide_proposed)
 
 
 def standstill_subject(st: Mapping[str, Any]) -> str:
@@ -850,18 +897,20 @@ STANDSTILL = _kind(TB.STANDSTILL, lambda c, g: Effect())    # its effect is its 
 
 
 def withdraw_run_asks(c: Coordinator) -> None:
-    """Close, undecided, each pending `goals`, `standstill` and `inventory` ask of the run that asks about what no
+    """Close, undecided, each pending `goals`, `proposed-goals`, `standstill` and `inventory` ask of the run that asks about what no
     longer stands. The next occasion asks again on what stands then."""
     from .gates import recon_over  # gates imports this module
     st = c.store.state
-    asks = [g for g in GT.of(st, "coordinator", status="pending") if GOALS.of(g) or STANDSTILL.of(g) or INVENTORY.of(g)]
+    asks = [g for g in GT.of(st, "coordinator", status="pending") if GOALS.of(g) or PROPOSED.of(g) or STANDSTILL.of(g)
+            or INVENTORY.of(g)]
     if not asks:
         return
     at = {GT.identity(g): n for g, n in GT.opened(c.store)} if any(STANDSTILL.of(g) for g in asks) else {}
     for g in asks:
         if GOALS.of(g):
-            asked = {str(x) for x in facts(g).get("goals") or ()}
-            stale = not any(str(x["id"]) in asked for x in waiting_goals(st))
+            stale = not _asked_goals(st, g)
+        elif PROPOSED.of(g):
+            stale = facts(g)["goals"] != [x["id"] for x in proposed_goals(st)]
         elif INVENTORY.of(g):
             stale = _goals_restated(c, g) or GL.phase(st) == GL.WORKING and (
                 bool(IV.unfinished_seeds(st)) or any(TR.awaits_scout(st, r["scope_item"]) for r in st["coverage"]))
@@ -924,9 +973,8 @@ def option_command(st: Mapping[str, Any], g: Mapping[str, Any], oid: str, note: 
         return OptionCommand("finish", {"note": note})
     if STANDSTILL.of(g) and oid == "stop":
         return OptionCommand("stop", {}, needed=False)
-    if GOALS.of(g) and oid == "confirm":
-        asked = [str(x) for x in facts(g).get("goals") or ()]
-        ids = [x["id"] for x in waiting_goals(st) if str(x["id"]) in asked]
+    if oid == "confirm" and (GOALS.of(g) or PROPOSED.of(g)):
+        ids = [x["id"] for x in _asked_goals(st, g)]
         return OptionCommand("goal confirm", {"id": ids}) if ids else None
     return None
 

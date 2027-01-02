@@ -457,8 +457,9 @@ class PlannerTools(Bodies):
              reason: Annotated[str | None, Field(min_length=3, max_length=M.SAID_MAX, description=(
                  "why you withdraw it"))] = None) -> str:
         """State a result goal from what the run found (`text` with its `record`), or withdraw one (`withdraw` with
-        `reason`). In ctf mode a goal is in force as recorded; in every other mode it is a proposal, shown as such with its
-        record, that holds nothing and cannot be met until the operator confirms it. The run's end waits only for one that he
+        `reason`). In ctf mode a goal is in force as recorded; in every other mode it is a proposal that the
+        operator is asked about in Needs you, with its record; it holds nothing and cannot be met until he confirms it, and
+        you read his reason where he turns it down. The run's end waits only for one that he
         confirmed, reworded or reopened himself. You reword no goal: withdraw it and state another. A withdrawal is
         your request to the run's pass, which applies it or refuses it: a goal the operator stated or confirmed, or one
         whose withdrawal would leave none unmet that the run's end waits for. Refused: both or neither of `text` and
