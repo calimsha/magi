@@ -22,6 +22,7 @@ from magi.state import leases as LS
 from magi.state import lifecycle as LC
 from magi.state import rows as RW
 from magi.state import standing as SD
+from magi.state import supports as SU
 from magi.state import tracks as TR
 from magi.state.findings import findings, lead_name, leads
 from magi.state.secret_gate import shown_cred
@@ -49,6 +50,12 @@ def _rows(ctx: Ctx, _given: Given) -> Iterator[Candidate]:
 def _workers(ctx: Ctx, _given: Given) -> Iterator[Candidate]:
     for key in ctx.workers:
         yield Candidate(key, key, "at work")
+
+
+@reads("support")
+def _supports(ctx: Ctx, _given: Given) -> Iterator[Candidate]:
+    for s in SU.standing(ctx.state):
+        yield Candidate(s["id"], f"The tunnel to {', '.join(s['nets'])}", f"{s['id']}, {s['state']}")
 
 
 @reads("vhost")

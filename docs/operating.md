@@ -362,7 +362,7 @@ Steering it:
 |---|---|
 | `magi steer <target> "<instruction>"` | reaches the target's session at its next tool result, or its next session. `--interrupt` stops the running turn for it |
 | `magi hold <target>`, `magi reopen <target>` | stops the session of a target and starts no other; its jobs in the pod go on. Reopen takes it up again, and works a finished target once more |
-| `magi cancel <target> --yes` | ends its session and what it runs in the pod, and holds the target; the harness's own scans go on |
+| `magi cancel <target> --yes` | ends its session and what it runs in the pod, and holds the target; the harness's own scans go on, and so does a tunnel that other targets are worked through. With the tunnel's id in place of the target, such as `su-1`, it ends that tunnel for good |
 | `magi defer <target>` | sets a target aside |
 | `magi prioritise <target>`, `magi prioritise-clear <target>` | works it before the others whose next step is of the same kind, or takes that back |
 | `magi close <target> <verdict> "<reason>"` | closes a target whose questions are all ruled out; the verdict is `finding`, `clean`, `exhausted_budget` or `exhausted_transient` |

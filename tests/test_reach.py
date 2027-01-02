@@ -68,43 +68,19 @@ def test_a_successful_connect_is_direct_and_overwrites_unknown_and_unrouted_neve
     assert R.advance(unknown, None) == unknown and R.advance(None, None) is None
 
 
-HOP = {"from": "10.0.0.9 (contractor shell)", "to": "user@10.13.37.1:22", "via": "ligolo relay", "credential": None}
-RELAY = {"port": 11601, "handler": "10.0.0.9", "purpose": R.RELAY_PURPOSE}
-
-
-def _ledger(listeners: list[dict], hops: list[dict]) -> dict:
-    return {"coverage": [{"scope_item": "10.0.0.9"}, {"scope_item": "10.13.37.1"}, {"scope_item": "10.13.37.1#infra"}],
-            "listeners": listeners, "attack_chain": hops}
-
-
-def test_a_booked_relay_listener_plus_a_chain_hop_into_the_host_is_via():
-    hop, relay = HOP, RELAY
-    st = _ledger([relay], [hop])
-    via = R.tunnel(st, "10.13.37.1")
-    assert via is not None and via.state == R.VIA and "10.0.0.9" in via.proxy and "11601" in via.proxy
-    assert R.tunnel(st, "10.13.37.1#infra") == via                                  # a track's host is the row's
-    assert R.current(st, None, "10.13.37.1") == via
+def test_a_host_behind_a_support_is_via_it_while_it_is_up_and_the_one_it_stands_on_is_not():
+    """A track's host is the row's. What the pod shows of a tunnel that is down reaches nothing."""
+    su = {"id": "su-1", "job": "20270101-200934-6770ad", "nets": {"10.13.37.0/24": "up"}, "ports": [11601],
+          "stands_on": ["10.13.37.9"], "by": "10.0.0.9", "state": "up"}
+    st = {"coverage": [{"scope_item": x} for x in ("10.0.0.9", "10.13.37.1", "10.13.37.1#infra")], "supports": [su]}
+    via = R.Reach(R.VIA, "su-1")
+    assert R.tunnel(st, "10.13.37.1") == R.tunnel(st, "10.13.37.1#infra") == R.current(st, None, "10.13.37.1") == via
     assert R.observe(_probe(f"route {TUN_ROUTE}\nconnect 124\n"), via) == via
-    assert R.tunnel(_ledger([relay], []), "10.13.37.1") is None                       # no hop: no tunnel
-    assert R.tunnel(_ledger([{**relay, "purpose": "shell"}], [hop]), "10.13.37.1") is None   # a shell listener is no relay
-    assert R.tunnel(_ledger([relay], [{**hop, "to": "10.0.0.9 (own sshd)"}]), "10.0.0.9") is None   # a hop on one host
-    on_target = {**relay, "handler": "10.13.37.1#infra"}                              # booked by the target's own row
-    assert R.tunnel(_ledger([on_target], [hop]), "10.13.37.1") == via
-
-
-def test_a_hypothesis_or_failed_chain_link_is_never_a_route():
-    """A link recorded without a status stands, as a `confirmed` one does. A newer link that does not stand hides no
-    older one, which keeps its number in the chain."""
-    hop, relay = HOP, RELAY
-    for status in ("hypothesis", "failed"):
-        assert R.tunnel(_ledger([relay], [{**hop, "status": status}]), "10.13.37.1") is None, status
-        assert R.current(_ledger([relay], [{**hop, "status": status}]), None, "10.13.37.1").state == R.UNKNOWN
-    for link in ({**hop, "status": "confirmed"}, hop):
-        via = R.tunnel(_ledger([relay], [link]), "10.13.37.1")
-        assert via is not None and via.state == R.VIA and "chain hop 1" in via.proxy
-    newer = {**hop, "via": "chisel", "status": "hypothesis"}
-    via = R.tunnel(_ledger([relay], [{**hop, "status": "confirmed"}, newer]), "10.13.37.1")
-    assert via is not None and "chain hop 1" in via.proxy
+    assert R.tunnel(st, "10.13.37.9") is None and R.tunnel(st, "10.0.0.9") is None
+    st["supports"] = [su | {"nets": {"10.13.37.0/24": "down"}}]
+    assert R.tunnel(st, "10.13.37.1") is None
+    st["supports"] = [su | {"state": "ended"}]
+    assert R.tunnel(st, "10.13.37.1") is None
 
 
 def test_the_recorded_reach_is_the_newest_fact_that_names_a_state():

@@ -12,7 +12,12 @@ none again.
 
 Who uses a support is read from the ledger at each head and stored nowhere (`users`): an open row, held or not, whose
 host lies in one of its networks, and a started pipeline run whose subject or seed lies there, whatever became of its
-row. A row whose own host the support stands on does not."""
+row. A row whose own host the support stands on does not.
+
+A support outlives the row whose session made it. While that row is open its sessions own the job. Once the row gave its
+pod work up, the harness owns it for as long as another row works through it (`shared`), and ends it after that
+(`unkept`). The record ends once the job is gone and nothing uses it. The operator ends a support for good by its id, and
+the closed window of the rules of engagement ends its job alone."""
 from __future__ import annotations
 
 from collections.abc import Callable, Iterator, Mapping
@@ -26,6 +31,7 @@ from . import tracks as TR
 
 SECTION: Final = "supports"
 UP, DOWN, ENDED = "up", "down", "ended"
+USERS_SHOWN: Final = 6               # what works through a support, as `line` names it
 
 Row = Mapping[str, Any]
 
@@ -89,6 +95,28 @@ def users(st: Mapping, s: Row) -> list[str]:
             *(str(r.job) for r in RN.started(st) if _within(s, r.subject if any(_places(r.subject)) else r.seed))]
 
 
+def line(st: Mapping, s: Row) -> str:
+    """Support `s` on one line: its state, its networks, its job, the row that answers for it and what works through it."""
+    on, by = users(st, s), f" of {s['by']}" if s.get("by") else ""
+    more = f" and {len(on) - USERS_SHOWN} more" if len(on) > USERS_SHOWN else ""
+    return (f"{s['id']} ({s['state']}): {', '.join(f'{net} {state}' for net, state in s['nets'].items())}, job {s['job']}{by}, "
+            f"behind it {', '.join(on[:USERS_SHOWN]) or 'nothing'}{more}")
+
+
+def shared(st: Mapping) -> list[str]:
+    """The jobs of the supports that the work of another row passes through than the one that answers for them."""
+    return [s["job"] for s in standing(st) if any(u != s.get("by") for u in users(st, s))]
+
+
+def unkept(st: Mapping, *, shut: bool) -> list[str]:
+    """The jobs that no support keeps: of each that ended, of each that nothing uses and whose row gave its pod work up
+    or is gone, and of every one when `shut`, the window closed with no session in flight."""
+    from .gates import work_over  # models imports reach, which imports this module, and gates models
+    rows = {r["scope_item"] for r in st["coverage"]} - work_over(st)
+    return [s["job"] for s in st.get(SECTION) or ()
+            if shut or s["state"] == ENDED or s.get("by") not in rows and not users(st, s)]
+
+
 def seen(st: Mapping, look: Look, row_of: Callable[[str], str | None]) -> list[dict[str, Any]]:
     """The supports that `look` changes, each as it then stands. `row_of`: the row of the session a marker names."""
     every = st.get(SECTION) or ()
@@ -116,6 +144,12 @@ def seen(st: Mapping, look: Look, row_of: Callable[[str], str | None]) -> list[d
         if job is not None and up:
             s |= {"ports": list(job.ports), "stands_on": list(job.peers)}
     return [s for id_, s in held.items() if s != was.get(id_)]
+
+
+def after(st: Mapping, look: Look, row_of: Callable[[str], str | None]) -> dict[str, Any]:
+    """State `st` with its supports as `look` shows them (`seen`)."""
+    now = {s["id"]: s for s in seen(st, look, row_of)}
+    return {**st, SECTION: [*(now.pop(s["id"], s) for s in st.get(SECTION) or ()), *now.values()]}
 
 
 def _successor(s: Row, look: Look, job_of: Mapping[str, str]) -> str | None:

@@ -582,6 +582,14 @@ def _ended_row_reaped(s, clock):
     return []
 
 
+def _ended_row_whose_port_a_support_listens_on(s, clock):
+    _ended_row(s, clock)
+    s.runs.mark_reaped(["h1"])
+    s.apply({"kind": "support.set", "id": "su-1", "job": "20270101-200934-6770ad", "nets": {"10.99.6.0/24": "up"},
+             "ports": [443], "stands_on": [SI], "by": SI, "state": "up"})
+    return []
+
+
 _USER = {"cred": "loot/svc.txt", "type": "password", "username": "DARK\\svc", "found_on": SI}
 
 
@@ -811,6 +819,7 @@ CASES = [
     ("bookings-end", _booking_left_open), ("bookings-end", _booking_ended),
     ("starts-returned", _start_never_returned), ("starts-returned", _starts_returned),
     ("ended-rows-hold-nothing", _ended_row_that_kept_its_work), ("ended-rows-hold-nothing", _ended_row_reaped),
+    ("ended-rows-hold-nothing", _ended_row_whose_port_a_support_listens_on),
     ("accounts-typed", _user_with_no_account), ("accounts-typed", _user_typed),
     ("cve-not-staged-again", _cve_staged_again), ("cve-not-staged-again", _cve_staged_once),
 ]

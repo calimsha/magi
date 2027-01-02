@@ -168,10 +168,11 @@ A test account you created is yours alone, with its sessions, until you give it 
   review accepted can be named, by its own id, never an instance's. Until the approval, and after a denial, create
   nothing with that primitive and say in your hand-back what that leaves untested. The approval covers the use of the
   finding; creating the object is still a state change on the fixture.
-- **Clean-up removes unneeded registered fixtures, one by one.** Live sessions, tunnels and fixtures supporting
+- **Clean-up removes unneeded registered fixtures, one by one.** Live sessions and fixtures supporting your
   still-active work stay until that work finishes: they outlive a hand-back while the row stays open, and a verdict
-  that closes the row ends its pod jobs and sessions. While another row works through your tunnel, hand back without a
-  verdict and say so. Remove each unneeded fixture exactly as it was registered: run the removal as a dry run first
+  that closes the row ends its pod jobs and sessions. A tunnel that other rows are worked through goes on without your
+  row, and the harness ends it after the last of them: end none as clean-up, and hold no verdict back for it.
+  Remove each unneeded fixture exactly as it was registered: run the removal as a dry run first
   (list or read what it names and check it is that object and
   nothing else), then remove it, read back that it is gone, and `record_cleanup(id="fx-N", status="resolved")`.
   Never delete by pattern, by date,

@@ -12,8 +12,9 @@ from __future__ import annotations
 
 import shutil
 import sqlite3
+import threading
 from collections.abc import Callable, Collection
-from contextlib import closing
+from contextlib import closing, nullcontext, suppress
 from pathlib import Path
 from typing import Any, NamedTuple
 from unittest.mock import patch
@@ -25,24 +26,38 @@ from magi.state.runs import Runs
 from magi.state.store import DB_NAME
 
 
+def _copied(src: str, dst: str) -> None:
+    """Copies a file, but one that went since the directory was listed: the run goes on while its pod is written."""
+    with suppress(FileNotFoundError):
+        shutil.copy2(src, dst)
+
+
 class Kill(NamedTuple):
     after: str
     dir: Path
 
 
-def kills(d: Path, into: Path, run: Callable[[], Any]) -> list[Kill]:
+def kills(d: Path, into: Path, run: Callable[[], Any], *, pod: type | None = None) -> list[Kill]:
     """The engagement `d` as a kill after each write of `run()` leaves it, each in a directory of its own under
-    `into`. `run` writes no other engagement."""
+    `into`. `run` writes no other engagement. `pod`: the class of a pod that keeps its work in a file of `d`, whose each
+    write of it (`_keep`) is one more kill, `pod written`."""
     made: list[Kill] = []
+    one = threading.RLock()                             # the pod writes on a thread of its own
 
     def kill(after: str) -> None:
-        dest = into / f"kill{len(made)}"
-        WRITER.submit(lambda: None).result()            # no thread write is halfway in the files copied
-        shutil.copytree(d, dest, ignore=shutil.ignore_patterns(f"{DB_NAME}*"))
-        with closing(sqlite3.connect(f"file:{d / DB_NAME}?mode=ro", uri=True)) as live, \
-                closing(sqlite3.connect(dest / DB_NAME)) as left:
-            live.backup(left)
-        made.append(Kill(after, dest))
+        with one:
+            dest = into / f"kill{len(made)}"
+            WRITER.submit(lambda: None).result()        # no thread write is halfway in the files copied
+            shutil.copytree(d, dest, ignore=shutil.ignore_patterns(f"{DB_NAME}*"), copy_function=_copied)
+            with closing(sqlite3.connect(f"file:{d / DB_NAME}?mode=ro", uri=True)) as live, \
+                    closing(sqlite3.connect(dest / DB_NAME)) as left:
+                live.backup(left)
+            made.append(Kill(after, dest))
+
+    def kept(self: Any, *args: Any) -> None:
+        keep(self, *args)
+        kill("pod written")
+    keep: Any = getattr(pod, "_keep", None)
 
     apply, row, usage, turn = EventStore._apply_locked, Runs.upsert_session, Runs.record_usage, LlmPlanner.turn
     mark = Runs.mark_reaped
@@ -75,6 +90,6 @@ def kills(d: Path, into: Path, run: Callable[[], Any]) -> list[Kill]:
 
     with patch.object(EventStore, "_apply_locked", applied), patch.object(Runs, "upsert_session", recorded), \
             patch.object(Runs, "record_usage", used), patch.object(LlmPlanner, "turn", turned), \
-            patch.object(Runs, "mark_reaped", marked):
+            patch.object(Runs, "mark_reaped", marked), nullcontext() if pod is None else patch.object(pod, "_keep", kept):
         run()
     return made

@@ -269,11 +269,11 @@ def test_rows_that_wait_for_a_port_start_once_each_with_it_booked_in_the_order_t
     async def drive() -> None:
         c = coordinator(d, rt, files=dict(DELIV))
         seed(c.store, SI, second, first)
-        c.store.apply({"kind": "listener.alloc", "port": 445, "handler": SI})
 
         def waits(si: str) -> bool:
             return bool((c.store.log.scoped(si, ("handler.return",)) or {}).get("waiting_for"))
         run = await run_until(c, lambda: len(calls_of(rt, "handler")) == 3)
+        c.apply({"kind": "listener.alloc", "port": 445, "handler": SI})       # a port of a row with no session would go back
         for si, at in ((first, "01:00"), (second, "02:00")):
             clock(at)
             go[si].set()

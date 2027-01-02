@@ -19,9 +19,11 @@ from fixtures.ledger_seed import private, ret, seed, spawn
 from fixtures.pod import FakeExec
 
 from magi.exec.service import ExecError, parse_look
-from magi.state import EventStore
+from magi.state import EventStore, Refused
+from magi.state import reach as R
 from magi.state import supports as SU
 from magi.state.supports import Job, Look
+from magi.state.views import status
 
 J1, J2 = "20270101-200934-6770ad", "20270101-221947-919978"
 NET, FAR, INNER = "10.99.6.0/24", "10.99.7.0/24", "10.99.6.3"
@@ -39,8 +41,8 @@ def _out(routes: Iterable[str], *, holds: str = "/proc/14/fdinfo/3:iff:\tlig0\n"
              'LISTEN 0 128 *:445 *:* users:(("smbd",pid=90,fd=4))', "LISTEN 0 128 0.0.0.0:22 0.0.0.0:*"]
     if peer:
         socks.append(f'ESTAB 0 0 172.17.0.2:11601 {peer}:40310 users:(("python3",pid=14,fd=7))')
-    return (f"{J1}.pid:12\n{J1}.owner:handler-a\n{J2}.pid:90\n{J2}.owner:handler-b\n--\n"
-            + "\n".join([_leads(J1, 12), "     14      12 Sl   python3 proxy.py", "     90      90 Ss   smbd -F"])
+    return (f"a job.pid:77\n{J1}.pid:12\n{J1}.owner:handler-a\n{J2}.pid:90\n{J2}.owner:handler-b\n--\n"
+            + "\n".join([_leads(J1, 12), "     14      12 Sl   python3 proxy.py", "     78      77 S    sleep 9", "     90      90 Ss   smbd -F"])
             + f"\n--\n{holds}--\ndefault via 172.17.0.1 dev eth0\n172.17.0.0/16 dev eth0 proto kernel scope link src 172.17.0.2\n"
             + "".join(r + "\n" for r in routes) + "--\n" + "\n".join(socks) + "\n")
 
@@ -52,7 +54,8 @@ def _out(routes: Iterable[str], *, holds: str = "/proc/14/fdinfo/3:iff:\tlig0\n"
     (_out([], holds="", peer=""), {}, ()),                                              # its own, gone with the agent
     (_out(["240.0.0.0/4 dev lig0 scope link", "fe80::/64 dev lig0 proto kernel metric 256"]), {}, ("10.0.0.5",))])
 def test_a_look_reads_what_each_live_job_carries_from_the_pods_own_listing(out, nets, peers):
-    """J2's number was given again to a process of no job, so what that one listens on is the pod's and no job's."""
+    """J2's number was given again to a process of no job, so what that one listens on is the pod's and no job's. A pid
+    file under no job's name tells of none: a reap could not name it."""
     look = parse_look(out)
     assert look == Look({J1: Job("handler-a", nets, (8080, 11601), peers)}, frozenset({445, 8080, 11601}))
 
@@ -102,6 +105,38 @@ def test_an_open_row_behind_the_route_and_a_started_run_of_a_cancelled_row_use_a
         assert SU.users(s.state, su) == ["10.99.6.0/25", J2]
 
 
+def test_the_brief_of_a_row_behind_a_tunnel_and_of_the_one_that_made_it_and_the_status_name_it(tmp_path):
+    with private(lab(tmp_path)) as s:
+        seed(s, SI, INNER, "10.0.0.6")
+        _looked(s, {J1: Job("handler-a", {NET: True}, (8443,), (SI,))})
+        st = s.state
+        for si in (SI, INNER):
+            [told] = [x for x in R.brief_lines(st, None, si) if x.startswith("TUNNEL")]
+            assert all(x in told for x in ("su-1 (up)", f"{NET} up", J1, f"of {SI}", f"behind it {INNER}")), si
+        assert R.brief_lines(st, None, "10.0.0.6") == []
+        for planner in (False, True):
+            assert f"TUNNEL su-1 (up): {NET} up, job {J1} of {SI}, behind it {INNER}" in status.brief(st, planner=planner, inventory=None)
+
+
+@pytest.mark.security
+@pytest.mark.parametrize("actor", ["worker:handler-a", "planner"])
+def test_i4_no_record_of_a_session_makes_or_ends_a_support(tmp_path, actor):
+    """I4: the harness would else keep or end a job on a session's word. The operator's word ends one."""
+    with private(lab(tmp_path)) as s:
+        seed(s, SI, INNER)
+        spawn(s, SI, worker_id="worker:handler-a")
+        su = _looked(s, {J1: Job("handler-a", {NET: True}, (8443,), (SI,))})["su-1"]
+        for ev in ({"kind": "support.set", "id": "su-1", "nets": {FAR: "up"}}, {"kind": "support.set", "id": "su-2", "job": J2},
+                   {"kind": "support.end", "id": "su-1"}):
+            with pytest.raises(Refused):
+                s.apply(ev, actor=actor)
+        assert s.state["supports"] == [su]
+        with pytest.raises(Refused):
+            s.apply({"kind": "support.set", "id": "su-1", "nets": {FAR: "up"}}, actor="operator")
+        s.apply({"kind": "support.end", "id": "su-1"}, actor="operator")
+        assert SU.standing(s.state) == []
+
+
 def test_a_run_records_what_carries_its_rows_once_for_each_change(tmp_path):
     d = lab(tmp_path, hosts=(SI, INNER))
     with private(d) as s:
@@ -112,6 +147,7 @@ def test_a_run_records_what_carries_its_rows_once_for_each_change(tmp_path):
     pod.carried = {J1: Job("handler-a", {NET: True}, (8443,), (SI,))}
     run_coordinator(coordinator(d, FakeRuntime(handler_script(CLEAN)[0]), pod=pod, wait_for_operator=False))
     with EventStore(d) as s:
-        [told] = list(s.log.events(kinds=("support.set",)))
+        told, *after = list(s.log.events(kinds=("support.set", "support.end")))
         assert told["actor"] == "coordinator" and (told["id"], told["job"], told["nets"], told["by"]) == ("su-1", J1, {NET: "up"}, SI)
+        assert [(e["kind"], e.get("nets")) for e in after] == [("support.set", {NET: "down"}), ("support.end", None)]
         assert s.verify()

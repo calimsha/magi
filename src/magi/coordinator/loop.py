@@ -38,7 +38,7 @@ from magi.exec.scope import auto_scopable
 from magi.exec.service import ExecService, reaped
 from magi.exec.side import in_side
 from magi.mcp import datarefresh as DRF
-from magi.mcp.worker import GateAnswer, make_aside, make_exec
+from magi.mcp.worker import DRIVER, GateAnswer, make_aside, make_exec
 from magi.pods.manager import PodManager
 from magi.runtime import health
 from magi.runtime.base import RunnerUnavailable, Usage
@@ -72,6 +72,7 @@ from magi.state.fold.map import CVES
 from magi.state.modes import MODES, undeclared, withdrawn
 from magi.state.runs import WORKING
 from magi.state.store import Written
+from magi.state.supports import Look
 from magi.state.triggers import HARNESS
 
 from . import accounts as AC
@@ -230,8 +231,7 @@ class Coordinator:
         # the time the gateway's record is read up to (`ask_refused`): an hour covers what a run cut short left unasked
         self._refusals_read = time.time() - 3600
         self.drain_told: set[tuple[str, ...]] = set()      # a row a running job keeps on a drain, told once a run
-        self.looking = False                               # the pod is being asked what it carries (`stages.sweep_ports`)
-        self.looked = ((0, 0), 0.0)                        # the calls and records the last look followed, and when it began
+        self.looked = ((0, 0, False), 0.0)                 # what the last look at the pod followed (`stages.pod_at`), and when it began
         self.pod_container = PodManager.container_for(self.eng)
         self.pod_as_created = self.eng.pod                 # the container's ports are those it was created with
         # a failed binding's heal probe (`health.HEAL_FACETS` through the runtime): a real model call
@@ -958,41 +958,70 @@ class Coordinator:
         secs = float({**D.COORDINATOR["inline_wall_seconds"], **own}.get(role, 0))
         return secs if secs > 0 else None
 
-    def reap_left(self) -> list[dict]:
-        """End the pod work the rows gave up (`reconcile.given_up`), one reap at a time beside the pass. A failed one is
-        sent again at each pass, `CUT_TRIES` times, then every `RECUT_S` seconds. Returns the port bookings that stay."""
-        given = given_up(self.store, self.effects.works)
-        booked = self.store.state.get("listeners") or []
-        # a port goes back once nothing of its row's work is left: no late callback reaches the row that books it next
-        for port in [int(x["port"]) for x in booked if given.get(x["handler"]) == []]:
-            self.apply({"kind": "listener.release", "port": port})
-        workers = [w for ws in given.values() for w in ws if self.effects.due(w, CUT_TRIES, RECUT_S)]
-        if workers and REAP not in self.effects.works:
-            self._reap("its row gave it up", workers, lambda ex: ex.reap_owner(*workers))
-        return [x for x in booked if given.get(x["handler"]) != []]
+    def reap_left(self, *, moved: bool = False) -> None:
+        """End the pod work that nothing keeps (`_reap`), one reap at a time beside the pass: when a row gave some up
+        (`reconcile.given_up`), when a look at the pod is due (`stages.look_due`), and once a reap `moved` what the last
+        look saw. A failed one is sent again at each pass, `CUT_TRIES` times, then every `RECUT_S` seconds."""
+        if REAP in self.effects.works:
+            return
+        workers = [w for ws in given_up(self.store, self.effects.works).values() for w in ws
+                   if self.effects.due(w, CUT_TRIES, RECUT_S)]
+        if workers:
+            self._reap("no row keeps it", workers, lambda ex, _shared: ex.reap_owner(*workers))
+        elif moved or ST.look_due(self):
+            self._reap("no row keeps it", ())
 
     async def reap_start(self) -> None:
         """End the pod work nothing keeps, before the run contacts anything. Kept is that of working sessions, handlers
-        whose row did not give it up, started pipeline runs and the operator, and work with no owner."""
+        whose row did not give it up, started pipeline runs, the supports of other rows and the operator, and work with no
+        owner."""
         given = given_up(self.store, self.effects.works)
         keep = [s["worker_id"] for s in self.store.runs.sessions()
                 if s["status"] == WORKING or (s["role"] == "handler" and s["scope_item"] not in given)]
         jobs = [jid for _run, jid in DV.started_jobs(self)]
-        self._reap("run start", [w for ws in given.values() for w in ws], lambda ex: ex.reap_unkept(keep, jobs),
-                   journal=True)
+        self._reap("run start", [w for ws in given.values() for w in ws],
+                   lambda ex, shared: ex.reap_unkept(keep, [*jobs, *shared]), journal=True)
         await self.effects.reaped()
 
     async def reap_pod(self, why: str) -> None:
         """End the pod work of every worker, pipeline jobs included. A pipeline run ended so stays recorded as started,
         and the next run's driver records its end."""
-        self._reap(why, [s["worker_id"] for s in self.store.runs.unreaped()], lambda ex: ex.reap_workers(), journal=True)
+        self._reap(why, [s["worker_id"] for s in self.store.runs.unreaped()], lambda ex, _shared: ex.reap_workers(),
+                   journal=True)
         await self.effects.reaped()
 
-    def _reap(self, why: str, workers: Sequence[str], act: Callable[[ExecService], list[str]], *,
-              journal: bool = False) -> None:
-        """Send the pod the reap `act`. The sessions of `workers` are marked once it left nothing alive. A failure, or a
-        job that outlives the kill, is logged at its first try, and journaled with `journal`."""
+    def _reap(self, why: str, workers: Sequence[str], act: Callable[[ExecService, Sequence[str]], list[str]] | None = None,
+              *, journal: bool = False) -> None:
+        """One look at the pod and the reap it leads to, in one effect. The supports are told apart by what the look
+        shows (`stages.parted`): the harness takes those jobs from `workers` that other rows work through, `act` ends what
+        it names but those (none: nothing else is to end), and the jobs that no support keeps end last. A look that fails
+        holds no reap back: the supports stand as last recorded.
+
+        What the look showed is recorded (`stages.looked`), then the sessions of `workers` are marked once the reap left
+        nothing alive. A failure, or a job that outlives the kill, is logged at its first try, and journaled with
+        `journal`."""
+        st, shut, idle = self.store.state, ST.shut(self), ST.idle_ports(self)
+        self.looked = ST.pod_at(self), time.monotonic()
+        pod, side = self.exec(), self.aside()
+        seen: Look | str = ""
+        jobs: Sequence[str] = ()
+
+        def end() -> list[str]:
+            nonlocal seen, jobs
+            try:
+                seen = pod.look()
+            except Exception as e:  # noqa: BLE001 - told as the reap settles
+                seen = f"{type(e).__name__}: {str(e)[:160]}"
+            shared, jobs = ST.parted(self, st, None if isinstance(seen, str) else seen, shut=shut)
+            pod.take_over(workers, DRIVER, jobs=shared)
+            return [*(act(pod, shared) if act is not None else ()), *pod.reap_jobs(*jobs)]
+
         def settled(work: Work) -> None:
+            if isinstance(seen, str):
+                self.telemetry.log_once(f"  the pod could not be asked what it carries and listens on ({seen}): every port "
+                                        "stays booked")
+            else:
+                ST.looked(self, seen, idle)
             try:
                 ended, left = reaped(work.task.result())
             except Exception as e:  # noqa: BLE001 - a pod that cannot be asked fails no run
@@ -1005,18 +1034,18 @@ class Coordinator:
                 self.log(f"  pod reap ({why}): ended {', '.join(ended)}")
             if not bad:
                 self.store.runs.mark_reaped(workers)
-                for w in workers:
-                    self.effects.tried.pop(w, None)
-                self.reap_left()
-                return
-            if 1 in [self.effects.count(w) for w in workers] or journal:
+                for key in (*workers, *jobs):
+                    self.effects.tried.pop(key, None)
+            elif 1 in [self.effects.count(key) for key in (*workers, *jobs)] or journal:
                 self.log(f"  pod reap ({why}): {bad}")
-            if journal:
+            if bad and journal:
                 self.journal("infra", f"pod reap ({why}): {bad}")
-        pod, side = self.exec(), self.aside()
-        # nobody waits for what runs apart: it holds no account and no way out, and the shell that would answer is the target's
-        threading.Thread(target=in_side, args=(side, act), daemon=True).start()
-        self.effects.reap(lambda: act(pod), settled)
+            if ended:
+                self.reap_left(moved=True)
+        if act is not None:
+            # nobody waits for what runs apart: it holds no account and no way out, and the shell that would answer is the target's
+            threading.Thread(target=in_side, args=(side, lambda ex: act(ex, ())), daemon=True).start()
+        self.effects.reap(end, settled)
 
     # ---------------------------------------------------------------- main loop
 
@@ -1067,7 +1096,7 @@ class Coordinator:
         """One pass: 'continue', or the end it gives the run. The first phase that ends the pass decides which. A
         session queued before a stop was read does not start (`run_worker`)."""
         self.steps.begin()
-        ST.sweep_ports(self, self.reap_left())          # before a hold of the pass: the window's cut ends pod work too
+        self.reap_left()                                # before a hold of the pass: the window's cut ends pod work too
         held = await self._prepare()
         self.post_thread()                              # after the reload, before the gate phase: a held pass's too
         if held:
@@ -1206,8 +1235,8 @@ class Coordinator:
         if self._runner_down_too_long():
             return End("paused", "runner down")
         await CK.follow(self)
-        if (self.running or self.reviewing or self.effects.scouting or self.effects.driving or self.looking
-                or TR.active(st := self.store.state)):
+        if (self.running or self.reviewing or self.effects.scouting or self.effects.driving
+                or REAP in self.effects.works or TR.active(st := self.store.state)):
             await self.effects.drain(self.poll)
             return "continue"
         if self.row is not None:

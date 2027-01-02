@@ -47,30 +47,42 @@ from magi.coordinator import reconcile as R
 from magi.coordinator.commands import append_command
 from magi.exec import side as SD
 from magi.exec.service import REAP_LEFT, ExecError
+from magi.mcp.worker import DRIVER
 from magi.runtime.ending import Limiter
 from magi.state import EventStore
-from magi.state.supports import Look
+from magi.state import lifecycle as LC
+from magi.state import tracks as TR
+from magi.state.supports import Job, Look
 
 OTHER = "10.0.0.6"
+INNER, TUNNEL = "10.99.6.3", "20270101-200934-6770ad"          # a host behind a tunnel, and the job of its proxy
 ONGOING = handback("a shell is up", next_objective="use it", next_stop_condition="user flag")
 
 
 class KeptPod(FakeExec):
-    """A pod whose work is a file of the engagement `d`, so the copy a kill leaves holds it as it stood. `fail`: what
-    the next reaps come to in place of ending anything, an exception raised or a job left alive."""
+    """A pod whose work is a file of the engagement `d`, so the copy a kill leaves holds it as it stood. A shell left
+    with a port listens on it while it lives. `fail`: what the next reaps of rows' work come to in place of ending
+    anything, an exception raised or a job left alive."""
 
     def __init__(self, d: Path):
         super().__init__(dict(DELIV))
         self._kept = d / "pod.json"
-        self.work = json.loads(self._kept.read_text()) if self._kept.exists() else {}
+        kept = json.loads(self._kept.read_text()) if self._kept.exists() else {"work": {}, "ports": {}, "carried": {}}
+        self.work, self.ports = kept["work"], kept["ports"]
+        self.carried = {j: Job(who, nets, tuple(ports), tuple(peers)) for j, (who, nets, ports, peers) in kept["carried"].items()}
         self.fail: list[Exception | str] = []
 
-    def leave(self, worker: str, *items: str) -> None:
+    def leave(self, worker: str, *items: str, port: int | None = None) -> None:
         self.work.setdefault(worker, []).extend(items)
+        self.ports.update({} if port is None else dict.fromkeys(items, port))
+        self._keep()
+
+    def carry(self, jid: str, job: Job) -> None:
+        self.carried[jid] = job
         self._keep()
 
     def _keep(self) -> None:
-        self._kept.write_text(json.dumps(self.work))
+        self._kept.write_text(json.dumps({"work": self.work, "ports": self.ports, "carried": self.carried}))
 
     def _failed(self) -> list[str] | None:
         if not self.fail:
@@ -78,6 +90,15 @@ class KeptPod(FakeExec):
         if isinstance(bad := self.fail.pop(0), Exception):
             raise bad
         return [f"{REAP_LEFT}job {bad}"]
+
+    def look(self) -> Look:
+        got, held = super().look(), {item for items in self.work.values() for item in items}
+        return got._replace(listening=got.listening | {p for item, p in self.ports.items() if item in held})
+
+    def take_over(self, froms: Iterable[str], worker_id: str, *, jobs: Iterable[str] | None = None) -> list[tuple[str, str]]:
+        moved = super().take_over(froms, worker_id, jobs=jobs)
+        self._keep()
+        return moved
 
     def reap_owner(self, *worker_ids: str) -> list[str]:
         if (left := self._failed()) is not None:
@@ -93,11 +114,16 @@ class KeptPod(FakeExec):
         self._keep()
         return ended
 
+    def reap_jobs(self, *jids: str) -> list[str]:
+        ended = super().reap_jobs(*jids)
+        self._keep()
+        return ended
+
 
 def _leaves(pod: KeptPod, ending: Any) -> Callable[[dict], Any]:
-    """A handler session's answer that leaves a shell of its own in `pod`."""
+    """A handler session's answer that leaves a shell of its own in `pod`, listening on the port SI booked."""
     def answer(call: dict) -> Any:
-        pod.leave(call["worker_id"], f"session sh-{len(pod.work)}")
+        pod.leave(call["worker_id"], f"session sh-{len(pod.work)}", port=443)
         return ending
     return answer
 
@@ -279,18 +305,21 @@ def test_a_port_booked_by_its_number_is_free_once_its_row_has_no_session_and_not
         ret(s, OTHER, summary="mapped", ending="handback")
     on_row(d, "prioritise", OTHER)
     looks, pod, rt = list[int](), FakeExec({}), FakeRuntime(handler_script(ONGOING)[0])
+    if "relay" in left:
+        pod.carried = {TUNNEL: Job("handler-n", ports=(445,))}
+    see = pod.look
 
     def look() -> Look:
         looks.append(445)
         if left == "no answer":
             raise ExecError("pod container exegol-e not found")
-        return Look({}, frozenset(() if left == "nothing" else (445,)))
+        return see()
     pod.look = look                                                # type: ignore[method-assign]
     hold_handlers(rt)
 
     async def drive() -> str:
         c = coordinator(d, rt, pod=pod, wait_for_operator=False)
-        run = await run_until(c, lambda: calls_of(rt, "handler") and looks and not c.looking)
+        run = await run_until(c, lambda: calls_of(rt, "handler") and looks and R.REAP not in c.effects.works)
         try:
             [call] = calls_of(rt, "handler")
             assert call["scope_item"] == OTHER
@@ -298,7 +327,9 @@ def test_a_port_booked_by_its_number_is_free_once_its_row_has_no_session_and_not
                 on_row(d, "cancel", SI)
                 await eventually(lambda: _log(d, "listener.release"))
             await asyncio.sleep(0.1)
-            assert looks == [445]                                  # no row waits for it: not at every pass
+            seen = len(looks)
+            await asyncio.sleep(0.1)
+            assert len(looks) == seen                              # no row waits for it: not at every pass
             return await handler_tools(c, call)("listener_request", port=445)
         finally:
             run.cancel()
@@ -387,24 +418,137 @@ def test_a_reap_that_fails_or_leaves_a_job_alive_is_sent_again_and_its_listener_
     assert sent[:3] == [((rt.calls[0]["worker_id"],), True)] * 3 and [w for w, _ in sent].count(sent[0][0]) == 3
 
 
-def test_a_stop_now_admitted_during_the_runs_last_reap_ends_every_rows_pod_work(tmp_path, monkeypatch):
-    """O1: `/stop now` typed while the end of a pausing run waits for a row's reap makes the run end stopped, with the
+def test_a_stop_now_admitted_during_a_rows_reap_ends_every_rows_pod_work(tmp_path, monkeypatch):
+    """O1: `/stop now` typed while a run that would pause waits for a row's reap makes the run end stopped, with the
     held row's shell ended too."""
     d = _held_beside(tmp_path)
     pod = KeptPod(d)
     c = coordinator(d, FakeRuntime(handler_script(_leaves(pod, CLEAN))[0]), pod=pod, wait_for_operator=False)
-    send, ending = pod.reap_owner, list[bool]()
+    send, typed = pod.reap_owner, list[bool]()
 
     def stopped(*workers: str) -> list[str]:
-        if not ending:
-            ending.append(c._drain is not None)
+        if not typed:
+            typed.append(True)
             append_command(d, {"cmd": "stop", "now": True})
             until(lambda: bool(_log(d, "run.stop")), 5)
         return send(*workers)
     monkeypatch.setattr(pod, "reap_owner", stopped)
-    assert run_coordinator(c) == "stopped" and ending == [True]
+    assert run_coordinator(c) == "stopped" and typed
     assert set(pod.work) == {"operator"}
     assert [(e["status"], e["why"]) for e in _log(d, "run.end")] == [("stopped", "stop")]
+
+
+# ---------------------------------------------------------------- what other rows work through (`state/supports.py`)
+
+def _tunnel(tmp_path: Path, **kw: Any) -> Path:
+    """SI's session built a tunnel to INNER's network, its proxy on the port SI booked, and another job beside it."""
+    d = lab(tmp_path, hosts=(SI, INNER), **kw)
+    with private(d) as s:
+        seed(s, SI, INNER)
+        spawn(s, SI, worker_id="worker:handler-a")
+        s.apply({"kind": "listener.alloc", "port": 8443, "handler": SI, "purpose": "c2"})
+        ret(s, SI, summary="mapped", ending="handback")
+    pod = KeptPod(d)
+    pod.carry(TUNNEL, Job("handler-a", {"10.99.6.0/24": True}, (8443,), (SI,)))
+    pod.leave("handler-a", "job 20270101-200934-000001")
+    return d
+
+
+def _works_through(d: Path, rt: FakeRuntime, then: Callable[[Any, asyncio.Event], Any], pod: KeptPod | None = None) -> None:
+    """A run in which SI closes while INNER's session is at work, then `then(c, go)`, whose `go` lets that session end."""
+    pod = pod or KeptPod(d)
+
+    async def drive() -> None:
+        go = hold_target(rt, INNER)
+        c = coordinator(d, rt, pod=pod, wait_for_operator=False)
+        run = await run_until(c, lambda: calls_of(rt, "handler", "scope_item").count(INNER) and "handler-a" not in pod.work
+                              and R.REAP not in c.effects.works)
+        await then(c, go)
+        go.set()
+        await asyncio.wait_for(run, 20)
+    asyncio.run(drive())
+
+
+def _support(d: Path) -> tuple[Any, ...]:
+    """What the ledger holds of the tunnel: its support's id, state and networks, and the ports booked."""
+    with EventStore(d) as s:
+        assert s.verify()
+        return (*((x["id"], x["state"], x["nets"]) for x in s.state.get("supports") or ()),
+                [x["port"] for x in s.state.get("listeners") or ()])
+
+
+def test_a_tunnel_outlives_its_makers_row_and_ends_with_the_last_row_behind_it_a_kill_at_any_write_between_included(tmp_path):
+    """SI closes while INNER's session works through the tunnel: the proxy goes to the harness and SI's other job ends."""
+    d = _tunnel(tmp_path / "live")
+
+    async def kept(c: Any, go: asyncio.Event) -> None:
+        with EventStore(d) as s:
+            assert LC.ended(TR.coverage_row(s.state, SI) or {}) and not LC.done(TR.coverage_row(s.state, INNER) or {})
+        assert _support(d) == (("su-1", "up", {"10.99.6.0/24": "up"}), [8443])
+        assert c.exec().carried[TUNNEL].owner == DRIVER and not _log(d, "listener.release", "support.end")
+    made = kills(d, tmp_path, lambda: _works_through(d, FakeRuntime(handler_script(CLEAN)[0]), kept), pod=KeptPod)
+    over = (("su-1", "ended", {"10.99.6.0/24": "down"}), [])
+    assert _support(d) == over and not KeptPod(d).carried
+    closed = next(i for i, k in enumerate(made) if "coverage.close" in k.after)
+    assert {"pod written", "support.set"} <= {k.after for k in made[closed:]}
+    for k in made[closed:]:
+        pod = KeptPod(k.dir)
+        run_coordinator(coordinator(k.dir, FakeRuntime(handler_script(CLEAN)[0]), pod=pod, wait_for_operator=False))
+        assert _support(k.dir) == over and not pod.carried and not pod.work, k.after
+        assert [e["port"] for e in _log(k.dir, "listener.release")] == [8443], k.after
+
+
+def test_the_operators_cancel_of_a_support_ends_its_job_though_a_row_works_through_it_and_says_so_in_the_journal(tmp_path):
+    """The cancel of the row that made it ended that row's own work alone."""
+    d = _tunnel(tmp_path)
+
+    async def cancels(c: Any, go: asyncio.Event) -> None:
+        assert TUNNEL in c.exec().carried
+        on_row(d, "cancel", "su-1")
+        await eventually(lambda: TUNNEL not in c.exec().carried and _log(d, "listener.release"))
+    _works_through(d, FakeRuntime(handler_script(CLEAN)[0]), cancels)
+    assert _support(d) == (("su-1", "ended", {"10.99.6.0/24": "up"}), [])
+    [end] = _log(d, "support.end")
+    assert end["actor"] == "operator"
+    [said] = [e["text"] for e in _log(d, "journal") if "su-1" in e["text"]]
+    assert TUNNEL in said and "10.99.6.0/24" in said and INNER in said
+
+
+@pytest.mark.security
+@pytest.mark.parametrize("owner", ["the row", "the harness"])
+def test_s5_the_windows_end_ends_every_supports_job_whoever_owns_it_and_keeps_the_record_and_its_rows(tmp_path, owner):
+    """S5: a tunnel's agent would else go on calling the pod through the closed window. The run has no session at work as
+    the window closes, so nothing else of the row's work ends."""
+    d = _tunnel(tmp_path, mode="supervised")
+    amend_engagement(d, roe=WINDOW)
+    for si in (SI, INNER):
+        on_row(d, "hold", si)
+    pod, clock = KeptPod(d), [T_IN]
+    pod.carried[TUNNEL] = pod.carried[TUNNEL]._replace(owner=DRIVER if owner == "the harness" else "handler-a")
+    run_coordinator(coordinator(d, FakeRuntime(handler_script(CLEAN)[0]), pod=pod, clock=lambda: clock[0], wait_for_operator=False))
+    assert TUNNEL in pod.carried and _support(d)[0][1] == "up"
+    clock[0] += timedelta(hours=10)
+    run_coordinator(coordinator(d, FakeRuntime(handler_script(CLEAN)[0]), pod=pod, clock=lambda: clock[0], wait_for_operator=False))
+    assert not pod.carried and pod.work == {"handler-a": ["job 20270101-200934-000001"]}
+    assert _support(d) == (("su-1", "down", {"10.99.6.0/24": "down"}), [8443])
+
+
+def test_a_look_that_fails_holds_no_reap_back_and_the_reap_spares_what_a_support_of_other_rows_names(tmp_path):
+    """The pod stops telling once SI's session began: the support is on record by then."""
+    d = _tunnel(tmp_path)
+    pod, rt = KeptPod(d), FakeRuntime(handler_script(CLEAN)[0])
+    run_worker = rt.run_worker
+
+    async def blind(*a: Any, **kw: Any) -> Any:
+        pod.unreadable = True
+        return await run_worker(*a, **kw)
+    rt.run_worker = blind                                           # type: ignore[method-assign]
+
+    async def kept(c: Any, go: asyncio.Event) -> None:
+        assert pod.unreadable and pod.carried[TUNNEL].owner == DRIVER
+        pod.unreadable = False
+    _works_through(d, rt, kept, pod)
+    assert _support(d)[0][1] == "ended" and not pod.carried
 
 
 def test_the_loop_alone_stops_a_work_or_ends_pod_work():

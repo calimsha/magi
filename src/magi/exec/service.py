@@ -300,7 +300,7 @@ def _sessions_of(jobs: str, processes: str) -> tuple[dict[str, str], dict[str, s
     led: dict[str, str] = {}
     for name in sorted(files):                       # of two jobs that name one session the newer is the one that lives
         jid, _, ext = name.rpartition(".")
-        if ext != "pid" or (sid := files[name]) not in alive.values():
+        if ext != "pid" or not JOB_ID_RE.fullmatch(jid) or (sid := files[name]) not in alive.values():
             continue
         if sid not in alive or not args[sid].strip("[]") or f"/{jid}.pid" in args[sid]:    # else the pid was given again
             led[sid] = jid
@@ -1708,6 +1708,10 @@ class ExecService:
         return self._reap(f'[ -n "$o" ] && [ "$o" != operator ] && ! {{ {_OWNED_BY_ARGS}; }}', args=list(keep),
                           spare=jobs)
 
+    def reap_jobs(self, *jids: str) -> list[str]:
+        """End the live jobs `jids` whoever owns them, but the operator's, and no tmux session."""
+        return self._reap('[ "$o" != operator ]', only=jids) if jids else []
+
     def work_of(self, *worker_ids: str) -> list[tuple[str, str]]:
         """(`job <id>` | `session <name>`, its owner) for each live job and tmux session one of `worker_ids` owns, by
         one look that changes nothing. A job lives while a process of its session does, exit marker written or not."""
@@ -1753,16 +1757,22 @@ class ExecService:
         return moved
 
     def _reap(self, match: str, *, args: Sequence[str] = (), by: str | None = None,
-              spare: Iterable[str] = ()) -> list[str]:
+              spare: Iterable[str] = (), only: Iterable[str] = ()) -> list[str]:
         """End every live job and tmux session whose owner marker (`$o`) passes the shell test `match`, but the jobs
-        `spare`: `job <id>` or `session <name>` for each ended, then `REAP_LEFT` + `job <id>` for each left alive."""
+        `spare`, or with `only` those jobs alone: `job <id>` or `session <name>` for each ended, then `REAP_LEFT` +
+        `job <id>` for each left alive."""
         t0 = time.time()
         left_sh = f"printf '{REAP_LEFT}job %s\\t%s\\n' \"$j\" \"$o\""
         spared = "|".join(_jid(j) for j in dict.fromkeys(spare))
         skip = f"case \"$j\" in {spared}) continue ;; esac; " if spared else ""
+        named = " ".join(f"{_jid(j)}.owner" for j in dict.fromkeys(only))
+        panes = "" if named else (
+            f"if cd {SESSION_LOG_DIR} 2>/dev/null; then for f in *.owner; do [ -f \"$f\" ] || continue; o=$(cat \"$f\"); "
+            f"{match} || continue; s=${{f%.owner}}; tmux kill-session -t \"{_exact(SESSION_PREFIX + '$s')}\" 2>/dev/null 9>&- && "
+            "printf 'session %s\\t%s\\n' \"$s\" \"$o\"; done; fi\n")
         out = self._owners_sh("reap", (
             "js=''\n"
-            f"if cd {JOBS_DIR} 2>/dev/null; then {_PS_ALL}; for f in *.owner; do [ -f \"$f\" ] || continue; j=${{f%.owner}}; "
+            f"if cd {JOBS_DIR} 2>/dev/null; then {_PS_ALL}; for f in {named or '*.owner'}; do [ -f \"$f\" ] || continue; j=${{f%.owner}}; "
             f"o=$(cat \"$f\"); {match} || continue; {skip}[ -f \"$j.pid\" ] || continue; pid=$(cat \"$j.pid\" 2>/dev/null); "
             f"{_ps_scan('$j')}; {_LIVES} || continue; "
             f"case \"$pid\" in ''|*[!0-9]*) {left_sh}; continue ;; esac; "
@@ -1773,10 +1783,7 @@ class ExecService:
             f"for e in $js; do j=${{e%%:*}}; pid=${{e#*:}}; o=$(cat {JOBS_DIR}/$j.owner); "
             f"{_ps_scan('$j')}; if {_LIVES}; then {left_sh}; continue; fi; "
             f"test -f {JOBS_DIR}/$j.exit || echo 137 > {JOBS_DIR}/$j.exit; printf 'job %s\\t%s\\n' \"$j\" \"$o\"; done\n"
-            f"if cd {SESSION_LOG_DIR} 2>/dev/null; then for f in *.owner; do [ -f \"$f\" ] || continue; o=$(cat \"$f\"); "
-            f"{match} || continue; s=${{f%.owner}}; tmux kill-session -t \"{_exact(SESSION_PREFIX + '$s')}\" 2>/dev/null 9>&- && "
-            "printf 'session %s\\t%s\\n' \"$s\" \"$o\"; done; fi\n"
-            "true"), args)
+            f"{panes}true"), args)
         ended: list[str] = []
         for item, owner in _owned_items(out):
             ended.append(item)

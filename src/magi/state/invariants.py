@@ -29,6 +29,7 @@ from . import kinds as K
 from . import lifecycle as LC
 from . import models as M
 from . import rows as RW
+from . import supports as SU
 from .fold.coverage import close_hold
 from .fold.handlers import keeps_state
 from .metrics import answered_messages, counts
@@ -1154,12 +1155,13 @@ def _starts_returned(run: Run) -> tuple[list[Breach], Figures]:
 
 
 def _ended_rows_hold_nothing(run: Run) -> tuple[list[Breach], Figures]:
-    """A row closed with a verdict or cancelled by the operator that, once the run has ended, still holds a listener
-    booking or a handler session no reap marked."""
+    """A row closed with a verdict or cancelled by the operator that, once the run has ended, still holds a handler
+    session no reap marked, or a listener booking that no support listens on."""
     end = ended(run)
-    over = ({r["scope_item"] for r in run.st["coverage"] if LC.ended(r)} | GT.cancelled(run.st)
-            if end is not None else set[str]())
-    ports = [(int(x["port"]), x["handler"]) for x in run.st.get("listeners") or [] if x["handler"] in over]
+    over = GT.work_over(run.st) if end is not None else set[str]()
+    carried = {p for s in SU.standing(run.st) if s["state"] == SU.UP for p in s["ports"]}
+    ports = [(int(x["port"]), x["handler"]) for x in run.st.get("listeners") or []
+             if x["handler"] in over and int(x["port"]) not in carried]
     left = [s for s in run.sessions if s["role"] == "handler" and s["scope_item"] in over and not s.get("reaped")]
     return ([*(Breach(f"port {p} booked by a row that ended", (end or 0,), si) for p, si in ports),
              *(Breach(f"the pod work of {s['worker_id']} not reaped", (end or 0,), s["scope_item"]) for s in left)],

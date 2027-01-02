@@ -1,10 +1,10 @@
 """Callback-listener ports: which port a booking takes, and why one cannot be booked.
 
 A booking is a `listener.alloc` row naming its target and its purpose. A port booked by its number has no purpose, so
-it serves as no stage's callback port. A port is held by one target at a time and a target may hold several, until the
-target is closed with a verdict or cancelled and its pod work is reaped (`coordinator.reconcile.given_up`). One booked
-by its number, which no other can stand in for, goes back earlier: once no session of its target is at work and nothing
-of the pod listens on it (`coordinator.stages.sweep_ports`).
+it serves as no stage's callback port. A port is held by one target at a time and a target may hold several. It goes back
+once a look at the pod shows that nothing listens on it while no session of its target is at work
+(`coordinator.stages.looked`): that of a target closed with a verdict or cancelled, and, whatever became of its target,
+one booked by its number, which no other can stand in for.
 
 Ports come from the purpose's pool, then from the numbers that follow the pool's entries. A pod that receives callbacks
 only on the ports it publishes takes them from those alone, the pool's or not. The denylist applies to the numbers past

@@ -42,7 +42,7 @@ REVIEW = "review:"                      # the key prefix of a row's review, no w
 SCOUT = "scout:"                        # the key prefix of a row's scout, one no handler started
 DRIVE = "drive:"                        # the key prefix of a run a row's declared step asks for
 PLANNER = "planner"                     # the key of a turn of the planner's session
-REAP = "reap"                           # the key of a reap of pod work, which no cut stops
+REAP = "reap"                           # the key of a look at the pod and the reap it leads to, which no cut stops
 WALL_CAPPED = "wall-time cap reached"   # the retire reason of an awaited worker cancelled at its wall-time cap
 
 
@@ -126,11 +126,11 @@ def given_up(store: EventStore, works: Mapping[str, Work]) -> dict[str, list[str
         else:
             left.setdefault(s["scope_item"], []).append(s)
     cut = {f"worker:{s['worker_id']}" for ss in left.values() for s in ss if s["limiter"] == Limiter.ROE_GRACE}
-    over = GT.cancelled(st)
+    over = GT.work_over(st)
     if cut:
         over |= {h["scope_item"] for h in st["handlers"] if h.get("worker_id") in cut}
     return {si: [s["worker_id"] for s in left.get(si, ())] for r in st["coverage"]
-            if (si := r["scope_item"]) not in busy and HANDLER + si not in works and (LC.ended(r) or si in over)}
+            if (si := r["scope_item"]) in over and si not in busy and HANDLER + si not in works}
 
 
 def cuts(store: EventStore, works: Mapping[str, Work], closed: str | None, grace: float,
@@ -352,7 +352,7 @@ class Effects:
         self.start(Work(REAP, lambda: asyncio.to_thread(act), settle=settle))
 
     async def reaped(self) -> None:
-        """Wait for the reap in flight and settle it."""
+        """Wait for the reap in flight, and for those its settling starts, and settle them."""
         while REAP in self.works:
             await self.drain(None)
 
