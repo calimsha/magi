@@ -389,6 +389,13 @@ def steer_blocks(steers: list[dict]) -> str:
     return "\n".join(x for x in (block, render_steers([s for s in steers if s["actor"] != PLANNER])) if x)
 
 
+def stage_start(store: EventStore, handler_row: Mapping[str, Any], *, own: bool = False) -> Mapping[str, Any]:
+    """The `handler.spawn` that began the stage aside in course, else (always with `own`) the row's last own stage, in
+    course or ended. {} when no start of the row began one."""
+    at = (not own and handler_row.get("aside_at")) or handler_row.get("marker")
+    return next(iter(store.log.recorded_at([at])), {}) if at else {}
+
+
 class Memory:
     def __init__(self, store, decide, log):
         self.mem: dict[str, TargetMemory] = {}
@@ -412,10 +419,7 @@ class Memory:
         return self._store.state["control"]["spawns_used"] - self._before
 
     def stage_start(self, handler_row: Mapping[str, Any], *, own: bool = False) -> Mapping[str, Any]:
-        """The `handler.spawn` that began the stage aside in course, else (always with `own`) the row's last own stage,
-        in course or ended. {} when no start of the row began one."""
-        at = (not own and handler_row.get("aside_at")) or handler_row.get("marker")
-        return next(iter(self._store.log.recorded_at([at])), {}) if at else {}
+        return stage_start(self._store, handler_row, own=own)
 
     def needs(self, si: str, launch: Launch, *, goes_on: bool = False) -> tuple[bool, ListenerPurpose | None]:
         """Whether a session of `launch` on row `si` needs a screen, and the purpose of the callback listener it needs.

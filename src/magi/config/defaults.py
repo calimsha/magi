@@ -101,7 +101,7 @@ COORDINATOR: dict[str, Any] = {k: key.default for k, key in COORDINATOR_KEYS.ite
 LISTENER_PORTS: dict[str, list[int]] = {"http": [8000, 8080, 8443, 8888], "shell": [443, 8443, 9443, 2087],
                                         "c2": [443, 8443, 2083]}
 # A host row's default objective where neither harness.yaml nor the kind of work (`WorkProfile.first_stage`) names one;
-# `*_after_scout` holds once a scout mapped the row.
+# `*_after_scout` holds once a scout mapped the row. Its `skill` and `refs` follow the pages of the row's services.
 HOST_OBJECTIVE: dict[str, Any] = {
     "objective": ("Read what the runs recorded for {item}, settle the recon steps they left open, map by hand what no run "
                   "covered, record what stands out."),

@@ -2,7 +2,7 @@
 that the first stage of the lead's row is given. An edit takes effect in a running process."""
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -20,6 +20,7 @@ class Topic(BaseModel):
     topic: str = Field(pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
     asks: str = Field(min_length=1)
     pages: list[str]            # each a skill, or `<skill>/<reference>`
+    by_service: bool = False    # the page of the service at the lead's port, where the map holds one, comes in their place
 
 
 def load(content: Path) -> dict[str, Topic]:
@@ -45,10 +46,10 @@ def read(topic: str | None) -> Topic:
     return held.get(topic or OTHER) or held[OTHER]
 
 
-def material(names: Iterable[str | None]) -> tuple[str | None, list[str]]:
-    """The skill and the references of a stage worked from the topics `names`. The skill is the first page's; each topic
+def joined(groups: Iterable[Sequence[str]]) -> tuple[str | None, list[str]]:
+    """The skill and the references of a stage worked from `groups` of pages. The skill is the first page's; each group
     adds the skill of its own first page and its pages, up to as many as a stage holds."""
-    held = list(dict.fromkeys(x for n in names if (pages := read(n).pages) for x in (pages[0].partition("/")[0], *pages)))
+    held = list(dict.fromkeys(x for pages in groups if pages for x in (pages[0].partition("/")[0], *pages)))
     return next(iter(held), None), held[1:MEMORY_LIST_MAX + 1]
 
 

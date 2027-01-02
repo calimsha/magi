@@ -1,6 +1,7 @@
 """Handler stages: resume or fresh start, a directed stage's limits, listener booking, the hand-back's next skill, the
 first stage, the cleanup waiver, and which row's stage gets a free slot."""
 import asyncio
+import json
 from pathlib import Path
 from typing import Any, cast
 
@@ -37,6 +38,7 @@ from fixtures.ledger_seed import (
 
 from magi.config.defaults import HOST_OBJECTIVE
 from magi.engagement.loader import load_work
+from magi.ingest import ingest
 from magi.runtime.base import Usage
 from magi.state import EventStore
 from magi.state import staged as SG
@@ -223,6 +225,48 @@ def test_a_rows_first_stage_is_its_works_own_on_a_host_and_its_units_objective_e
     script, calls = handler_script(CLEAN)
     run_to_end(scoped(tmp_path, [entry], type_=type_), _runtime(script), max_spawns=1)
     assert calls[0]["objective"] == words.format(item=entry[1])
+
+
+DATABASE = "internal-methodology/databases-mysql-postgres"
+_WEB_AND_DATABASE = [{"kind": "map.upsert_host", "host": SI, "ports": ["80/tcp:http:nginx", "3306/tcp:mysql:MySQL:8.0.32"]}]
+_JENKINS = ingest(json.dumps({"url": f"https://{SI}:8443/", "status_code": 200, "title": "Dashboard [Jenkins]"}), "httpx-json")
+
+
+@pytest.mark.parametrize("type_, mapped, skill, refs", [
+    ("pentest/lab", _WEB_AND_DATABASE, "internal-methodology", [DATABASE, "web-recon", "web-recon/input-tables"]),
+    ("external-surface/lab", _JENKINS, "cicd-methodology", ["cicd-methodology/jenkins", "web-recon", "web-recon/input-tables"]),
+    ("flag-hunt/lab", [*_WEB_AND_DATABASE, *_JENKINS], "internal-methodology",
+     [DATABASE, "cicd-methodology/jenkins", "lab-methodology", "lab-methodology/boot-to-root"]),
+    ("pentest/lab", _WEB_AND_DATABASE[:0], "web-recon", ["input-tables"])],
+    ids=["a database beside a web port", "a product a web reply names", "two services", "nothing mapped"])
+def test_a_hosts_first_stage_opens_on_the_pages_of_its_mapped_services_then_on_its_works_own(tmp_path, type_, mapped, skill, refs):
+    """The objective and the stop stay the work's. Caught: a host that serves a database begins on the web's pages."""
+    d = scoped(tmp_path, [("host", SI)], type_=type_)
+    with seed(d, SI) as s:
+        for ev in mapped:
+            s.apply(ev, actor="coordinator")
+    script, calls = handler_script(CLEAN)
+    run_to_end(d, _runtime(script), max_spawns=1)
+    assert (calls[0]["skill"], list(calls[0]["skill_refs"])) == (skill, refs)
+    first = load_work(type_.split("/")[0]).first_stage
+    assert first is not None and _given(calls[0])[1] == first.stop.format(item=SI)
+    assert real_skills().load(skill) in calls[0]["first"]
+    for ref in refs[:-1]:
+        assert calls[0]["first"].count(next(map(real_skills().read, real_skills().opens(skill, [ref])[0])).strip()) == 1
+
+
+def test_a_stage_without_a_skill_reads_the_map_as_it_starts_and_a_bare_reference_as_one_of_the_works_own_skill(tmp_path):
+    """Caught: a service its first session mapped missing from the next stage, and a page of the web's that the session
+    named without a skill dropped once the database's is the first."""
+    d = lab(tmp_path)
+    script, calls = handler_script(handback("a database", emit=_WEB_AND_DATABASE, next_objective="read the accounts table",
+                                            next_stop_condition="read", next_refs=["metafiles-content", "default-creds"]), CLEAN)
+    assert run_to_end(d, script) == "done"
+    assert [(x["skill"], list(x["skill_refs"])) for x in calls] == [
+        ("web-recon", ["discovery-fingerprinting"]),
+        ("internal-methodology", ["web-recon/metafiles-content", "default-creds", DATABASE, "web-recon",
+                                  "web-recon/discovery-fingerprinting"])]
+    assert EventStore(d).verify()
 
 
 def _stage_chain(*, prefix, progress, rounds=None):

@@ -91,7 +91,7 @@ What a row owes is a list of possible steps in a fixed order, and the row takes 
 
 Only one of these is stored in advance. A row has at most one saved next stage. A hand-back, the planner or the operator names it, and the coordinator can rewrite it in place, for instance to add a skill. The newest stands, except that the planner cannot replace the operator's. When the planner or the operator changes the stage a hand-back named, that stage is kept beneath the new one, and comes back when the operator clears the change. Everything else is worked out from the ledger when the row is about to start, so it is never out of date.
 
-The first stage of a host's row is the `first_stage` of the kind of work, unless `coordinator.default_objectives` in `harness.yaml` names another. The row of a lead starts on its lead, and an audit surface on its class.
+The first stage of a host's row is the `first_stage` of the kind of work, unless `coordinator.default_objectives` in `harness.yaml` names another. That decides its objective, its stop condition and its own skill pages. On a live target the pages of the services the map holds of the row come before those: of each open port by its service, its product and the web replies recorded there, of each product the map names, and of ports that are only open together where a known service runs. Each page is given once, in the map's order, and the whole is cut to the sixteen references a stage holds. A later stage for which nobody named a skill takes the same material, read from the map as it starts. The row of a lead starts on its lead, and an audit surface on its class.
 
 The stage for open facets takes the facet that ranks first: by the planner's rank, then the steps of the foothold, those of the recon, the leads and the other steps. A flag hunt and a red team put the leads earlier. A checklist step brings along the open steps of the same skill and phase, twelve at most; a lead is a stage alone. A step of the kind of work's own has no skill unless its reference names one, and its stage then has the material of the row's first stage.
 
@@ -105,7 +105,7 @@ A stage can wait long for a free slot, and other rows of its host go on meanwhil
 
 The planner cannot queue a row past such a gain. A `queue` that names the row is refused as a whole, and the refusal names each such row with the record to answer. Once the planner has kept, amended or replaced the stage, in the same turn if it likes, the queue passes. The operator's own stage refuses no queue, nor does one the planner cannot answer: its settings leave `stage` out, a card for the row waits for the operator, or a session of the row is at work.
 
-*In the code:* `coordinator/owed.py` (`KINDS`, `step`, `read_first`, `awaited`), `engagement/profile.py` (`StepOrder`), `coordinator/stages.py` (`start_step`, `plan_stages`, `first_stage`, `facets_stage`), `coordinator/directives.py` (`refuse_queue`), `state/wakes.py` (`saved`), `state/staged.py`, `state/fold/stages.py`, `state/facets.py` (`in_order`).
+*In the code:* `coordinator/owed.py` (`KINDS`, `step`, `read_first`, `awaited`), `engagement/profile.py` (`StepOrder`), `coordinator/stages.py` (`start_step`, `plan_stages`, `first_stage`, `facets_stage`), `state/triggers.py` (`pages`), `coordinator/directives.py` (`refuse_queue`), `state/wakes.py` (`saved`), `state/staged.py`, `state/fold/stages.py`, `state/facets.py` (`in_order`).
 
 ## Queued, held and started
 

@@ -6,8 +6,8 @@ from datetime import UTC, datetime
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, cast
 
-from fixtures.content import CONTENT
-from fixtures.coordinator import SI, FakeRuntime, _clean_handler, lab, run_to_end, wids_of
+from fixtures.content import CONTENT, real_skills
+from fixtures.coordinator import SI, FakeRuntime, _clean_handler, handback, lab, run_to_end, wids_of
 from fixtures.ledger_seed import audited, mk, seed
 from fixtures.worker import text_caller, worker_ctx
 from skillmeasure import parse_deliveries
@@ -300,3 +300,31 @@ def test_a_first_spawn_delivery_names_the_session_the_runtime_registered_and_the
              "arguments": {"skill": "linux-host-methodology", "name": "linux-discovery"}}]}}) + "\n")
     (report,) = measure(d, CONTENT)
     assert report.opened == ["skill_ref('linux-host-methodology', 'linux-discovery')"]
+
+
+def test_the_harnesss_steer_brings_no_page_its_session_began_the_stage_with_and_brings_it_to_one_that_took_the_stage_up(tmp_path):
+    """The operator's steer sends the page on purpose. Caught: one page twice in a first message, and a session that takes
+    a stage up, whose first message has no references, left without the page."""
+    d = lab(tmp_path)
+    with seed(d, SI) as s:
+        s.apply({"kind": "map.upsert_host", "host": SI, "ports": ["1433/tcp:ms-sql-s"]})
+    page = real_skills().ref(*MSSQL[0].split("/")).strip()
+    told: list[dict] = []
+
+    def session(role, call):
+        if role != "handler":
+            return _clean_handler(role, call)
+        told.append(call)
+        if len(told) == 1:
+            return {"status": "retired"}
+        if len(told) == 2:
+            EventStore(d).apply(steer_event(SI, "read it again", skill="internal-methodology", refs=MSSQL), actor="operator")
+            return handback("one more", next_objective="read the tables", next_stop_condition="read")
+        return _clean_handler(role, call)
+    rt = FakeRuntime(session)
+    assert run_to_end(d, rt) == "done"
+    assert [(x["first"].count(page), x["extra"].count(page)) for x in told] == [(1, 0), (0, 1), (1, 1)]
+    assert [f"1433/tcp ms-sql-s on {SI}" in x["extra"] for x in told] == [True, True, False]
+    _, second, third = wids_of(rt, SI)
+    assert [(g.worker, g.trigger) for g in parse_deliveries(d / "coordinator.log")] == [
+        (f"worker:{second}", "service=databases-mssql"), (f"worker:{third}", "steer")]

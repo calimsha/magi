@@ -721,6 +721,10 @@ is: `host`, `component` for a repository, `subject` for OSINT. An entry holds an
 An entry with an `objective` replaces the default whole, on every kind of work. One without it changes only the keys it
 names.
 
+On a live target the `skill` and the `refs` of the entry, or of its default, come second. Where the map holds a service that
+MAGI has a page for, such as a database or a Jenkins, the session opens on that page, and the entry's material follows it. So
+does every later stage of the target for which nobody named a skill.
+
 The harness also gives a session skill pages on its own ([the overview](overview.md#steers-and-skills)).
 `coordinator.log` says so (`skill attachment delivered: …`), and it never replaces a steer of yours.
 

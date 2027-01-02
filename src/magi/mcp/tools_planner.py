@@ -252,7 +252,7 @@ class PlannerTools(Bodies):
                                                 description=M.LeadAdd.model_fields["topic"].description)] = None,
              site: Annotated[str | None, Field(min_length=3, max_length=M.FIX_SITE_MAX, pattern=M.FIX_SITE_RE,
                                                description=(
-                 "only for a flaw at a place, one token: path:function, or a route"))] = None,
+                 "only for a flaw at a place, one token: path:function, or a route, or `host:port` of a service"))] = None,
              apart: Annotated[list[str] | None, Field(description=(
                  "the open leads on the same subject that the reply to this call listed, by id (F-NNN), once you read "
                  "them and yours asks another question"))] = None) -> str:

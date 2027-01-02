@@ -60,6 +60,11 @@ class Open:
     ref: str | None = None
 
     @property
+    def name(self) -> str:
+        """What opens it under any skill (`SkillsService.opens`)."""
+        return f"{self.skill}/{self.ref}" if self.ref else self.skill
+
+    @property
     def call(self) -> str:
         return f"skill_ref('{self.skill}', '{self.ref}')" if self.ref else f"skill_load('{self.skill}')"
 
