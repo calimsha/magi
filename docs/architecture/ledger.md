@@ -255,7 +255,9 @@ A level that only a session claims is marked as its word. The mark goes once a t
 
 Nothing opens by a foothold: the steps of a checklist ask for rights. The planner reads the list in the section `footholds` of its chain lens, a line a host. A session reads in its brief what is held on its own host and the last accesses that led there.
 
-*In the code:* `state/footholds.py` (`held`, `sorted_hosts`, `covers`), `state/fold/footholds.py` (`p_footholds`), `state/views/planner.py` (`_foothold_rows`), `state/views/spawn.py` (`RowBrief.held`, `_way_rows`).
+A login or a link is stamped as it is admitted with what it gives for the first time (`gained`): a foothold that none before it covered, and at one that is held a further account of a domain the directory holds. The stamp wakes the planner ([`sessions.md`](sessions.md#the-planners-session)). A record that was rejected or taken back counts for nothing there, so what it claimed is news when it comes true. An older ledger's records have no stamp.
+
+*In the code:* `state/footholds.py` (`held`, `sorted_hosts`, `covers`, `news`), `state/fold/footholds.py` (`p_footholds`), `state/views/planner.py` (`_foothold_rows`, `gained`, `goals_back`), `state/views/spawn.py` (`RowBrief.held`, `_way_rows`).
 
 ## Findings and leads
 
@@ -279,9 +281,9 @@ A link whose finding awaits review waits with it. Acceptance makes the link coun
 
 A link stands when it is `confirmed` or has no status, and the finding it names, if any, is accepted. The checklist step that asks how an account was gained is closed by a standing, `confirmed` link that ends where that account runs commands on the row's machine, whichever row recorded it. Reports, the debrief and the graph leave waiting links out; the operator's list labels them as waiting. All readers retain each link's original number. In an older ledger the two ends are free texts, a link may be a `hypothesis`, and it may name the facet it settles. Such links are listed as they are and join nothing.
 
-While a result goal is unmet, the reply to a link that reaches a foothold nobody held names the goals of the session's target and of the engagement, and the session looks for them before it goes on. Rights on other targets are the planner's: a link names in `reaches` the targets, the range or the `*.` name they cover, and the planner is woken with those whose goal is open, that of a lead's row or a surface among them ([`sessions.md`](sessions.md#the-planners-session)). Only a link that ends where no other crossed link does wakes it so.
+While a result goal is unmet, the reply to a link that reaches a foothold nobody held names the goals of the session's target and of the engagement, and the session looks for them before it goes on. Rights on other targets are the planner's: a link names in `reaches` the targets, the range or the `*.` name they cover. The planner's next turn lists those with an open goal, that of a lead's row or a surface among them, and the planner picks which are looked at.
 
-*In the code:* `state/chain_links.py` (`ended`, `gains`), `state/footholds.py` (`link_refusal`), `state/goals.py` (`unmet_results`, `open_targets`), `mcp/tools_ledger.py` (`_link_tool`, `_ended`), `state/fold/findings.py` (`_chainlink_admit`, `_chainlink`), `state/facets.py` (`_links`).
+*In the code:* `state/chain_links.py` (`ended`, `crossed`), `state/footholds.py` (`link_refusal`), `state/goals.py` (`unmet_results`, `open_targets`), `mcp/tools_ledger.py` (`_link_tool`, `_ended`), `state/fold/findings.py` (`_chainlink_admit`, `_chainlink`), `state/facets.py` (`_links`).
 
 ### Ways
 

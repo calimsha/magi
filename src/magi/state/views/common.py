@@ -70,9 +70,9 @@ def phase_line(st: dict) -> str:
 NAMES_SHOWN = 12         # what one list in a line names, then "(+N more)"
 
 
-def some(texts: Sequence[str]) -> str:
-    more = len(texts) - NAMES_SHOWN
-    return ", ".join(texts[:NAMES_SHOWN]) + (f" (+{more} more)" if more > 0 else "")
+def some(texts: Sequence[str], most: int = NAMES_SHOWN) -> str:
+    more = len(texts) - most
+    return ", ".join(texts[:most]) + (f" (+{more} more)" if more > 0 else "")
 
 
 def tally_line(values: Iterable[object]) -> str:

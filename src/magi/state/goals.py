@@ -83,14 +83,15 @@ def unmet_results(st: Mapping[str, Any], si: str) -> list[dict]:
 
 
 def open_targets(st: Mapping[str, Any], mp: Mapping, hop: Mapping[str, Any]) -> list[str]:
-    """The targets but its session's own that the event `hop` gives rights on and that an unmet result is about: those
-    its `to` names, and those that its link names in `reaches` or covers. None once the hop is no longer held as crossed."""
+    """The targets but its session's own that the link of event `hop` gives rights on and that an unmet result is about: the one it
+    ends on, and those that it names in `reaches` or covers. None once the link is no longer held as crossed."""
     open_ = [g for g in unmet(st) if g["kind"] == "result"]
     if not open_ or CL.ends(hop) not in {CL.ends(x) for _, x in CL.crossed(st)}:
         return []
     own, reaches = host_of((hop.get("stamp") or {}).get("row") or ""), (CL.reaching(st, hop) or {}).get("reaches") or ()
     names = RW.Names(st, mp, vhosts=RW.vhosts(st))
-    named = [names.answering(word) for word in (*hop["to"].split(), *reaches)]
+    end = (CL.ended(st).get(CL.ends(hop)) or {}).get("end") or {}
+    named = [names.answering(word) for word in filter(None, (end.get("host"), *reaches))]
     if terms := [t for x in reaches if (t := pattern_term(x)) is not None]:
         known = {**{hostkey(r["scope_item"]): () for r in st["coverage"]}, **RW.hostnames(mp)}
         named += [names.owners_of(host) for host, also in known.items()

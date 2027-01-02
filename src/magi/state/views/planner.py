@@ -605,6 +605,9 @@ READING_MAX = 8_000         # characters of one reading
 FACETS_SHOWN = 20           # the facets a row's block lists of each state, and the lead rows
 CONDITIONS_MAX = 4_000      # characters of the dead ends that wait for a condition
 OPEN_MAX = 6_000            # characters of the open facets a fresh session reads
+GAINED_MAX, GOALS_MAX = 6_000, 2_000        # characters of the footholds a turn's records gave, and of the open goals read backwards
+LEGS_SHOWN, STEPS_SHOWN, UNTRIED_SHOWN = 4, 5, 5        # what the line of a foothold names of its way, of the open steps and of the credentials
+GOAL_HOSTS = 4              # the hosts a goal's line names of each standing
 
 
 def _facet_named(f: Mapping) -> str:
@@ -764,6 +767,45 @@ def conditions(st: dict) -> str:
         [*([f"  {len(met)} that the harness meets itself, the oldest first: {oldest}"] if met else []),
          *(f"  {d['target']}: {short_name(d['objective'], d.get('name'))!r}, {DE.waiting_words([d])}" for d in reversed(judged))],
         CONDITIONS_MAX, lambda n: f'  (+{n} older: ledger_view(lens="spawn-brief", target=<row>) lists a row\'s)'))
+
+
+def gained(st: dict, mp: Mapping, news: Sequence[Mapping]) -> str:
+    """The footholds that the records of a turn gave (`news`, the `gained` of each), one a line: who holds it, the last accesses of the
+    way there, the steps open on its host, and the credentials the run holds that nobody tried there. What covers a foothold by now
+    stands for it."""
+    if not news:
+        return ""
+    at, tries = AC.machines(st, mp, {g["host"] for g in news}), AC.tried(st, mp)
+    held, ways, leads = FH.strongest(FH.held(st, mp, at.keys())), FH.Ways(st, mp), FC.leads_by_row(st)
+    untried = _untried(st, mp, tries, AC.by_cred(tries).keys())
+
+    def line(h: FH.Held) -> str:
+        called = next(m for m in at.values() if m.key == h.at.host).called
+        rows = [si for r in st["coverage"] if AC.host_key(TR.host_of(si := r["scope_item"])) in called]
+        legs, steps = FH.legs(ways.way(h.at)), [cut(f["decl"]["title"], FH.HOST_MAX) for si in rows for f, s in FC.states(st, si, mp, leads=leads)
+                                                if s == FC.OPEN and FC.declared(f)]
+        creds = [cut(shown_cred({"cred": c})[0], FH.ACCOUNT_MAX) for c, left in untried.items() if not {*left}.isdisjoint(rows)]
+        before = f"{len(legs) - LEGS_SHOWN} before, " if len(legs) > LEGS_SHOWN else ""
+        return "; ".join((
+            f"  {cut(h.at.host, FH.HOST_MAX)} {FH.words(h, HOLDERS_SHOWN)}",
+            f"way there: {before}{' > '.join(FH.leg_words(st, x, via=False) for x in legs[-LEGS_SHOWN:])}",
+            f"open steps: {some(steps, STEPS_SHOWN) or 'none'}", *([f"held and never tried there: {some(creds, UNTRIED_SHOWN)}"] if creds else [])))
+    shown = dict.fromkeys(next((h for h in held if FH.covers(h.at, FH.Foothold(at[g["host"]].key, g.get("service") or "", g["level"]))), None)
+                          for g in news)
+    return "\n".join(fitted([line(h) for h in shown if h is not None], GAINED_MAX,
+                            lambda n: f"  (+{n} more: {_read_on(CHAIN_LENS, 'footholds', 0)})"))
+
+
+def goals_back(st: dict, mp: Mapping) -> str:
+    """The open goals read backwards: where the run stands on the hosts of each (`footholds.sorted_hosts`), those of its rows or, where
+    it names none, every host that has a row."""
+    hosts, out = [si for r in st["coverage"] if RW.own_host(st, si := r["scope_item"]) is not None], []
+    for g in GL.unmet(st):
+        on = FH.sorted_hosts(st, mp, [si for si in hosts if GL.about(g, si)])
+        by = [(s, [cut(TR.host_of(h), FH.HOST_MAX) for h, now in on.items() if now == s]) for s in FH.STANDINGS]
+        out.append(f"  {g['id']}: " + ("; ".join(f"{len(of)} {s}" + (f" ({some(of, GOAL_HOSTS)})" if of else "") for s, of in by)
+                                       if on else "no host of its own"))
+    return "\n".join(fitted(out, GOALS_MAX, lambda n: f"  (+{n} more goals)"))
 
 
 def open_facets(st: dict, mp: Mapping, *, planner: bool) -> str:

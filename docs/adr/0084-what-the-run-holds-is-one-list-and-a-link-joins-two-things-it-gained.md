@@ -30,6 +30,10 @@ as things stood at that record. It writes no such start down, and every reader s
 **A wrong link is taken back with what it gave.** The right rests on the link as it rests on a finding, so both end it by one rule. What
 a tool showed stays.
 
+**A foothold nobody had wakes the planner.** So does a stronger level, and a further account of a domain, since a domain's account
+reaches further than the place it was seen at. A repeat, a second user of an application or a host, and a return after a loss wake
+nobody. The planner then reads the way there, and for each open goal which of its hosts are held, lost, reached, or have no way in.
+
 ## Considered options
 
 - A record for each foothold, with an id that links name: a session knows the place and would have to look the id up, and a second
@@ -41,6 +45,8 @@ a tool showed stays.
 - A start worked out by code and written into the link: nobody could tell it from a session's word afterwards.
 - `reads` and `sends` as rights: no account holds them and no login shows them, so each reader of the rights would have to leave them out.
 - A planned step as a link with a state of its own: it has not happened. A lead says it, and a row works it.
+- The first login of each new credential and each link in new words as what wakes the planner: the first says nothing of a shell, and
+  the second woke it for places it knew.
 
 ## Consequences
 

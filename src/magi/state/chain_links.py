@@ -58,13 +58,6 @@ def ended(st: Mapping) -> dict[tuple[str, str, str], dict]:
     return {ends(x): x for x in st.get(ENDS) or ()}
 
 
-def gains(st: Mapping, hop: Mapping) -> bool:
-    """Whether hop `hop`, not recorded yet, crosses to a state that no crossed link leads to: the same state by another
-    route, or the same hop again, gives nothing more."""
-    known = next((x for x in st.get("attack_chain") or () if ends(x) == ends(hop)), {})
-    return stands({"status": hop.get("status") or known.get("status")}) and hop["to"] not in {x["to"] for _, x in crossed(st)}
-
-
 def key_of(link: Collection[str]) -> str:
     """What `ends` gives as one text, as the projections keep it."""
     return json.dumps([*link], ensure_ascii=False)

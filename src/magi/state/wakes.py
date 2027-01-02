@@ -6,8 +6,9 @@ The causes of a wake, none of them by a record of the planner's own:
 - `host`: the record that created a row;
 - `stall`: a gate that holds a row, a row's stalled facets, or a "does not apply" while its step waits for a ruling;
 - `idle`: the run's standstill, only while the planner directs;
-- `access`: an achieved attempt, a credential's first record as working or first login that gave it a right, the accept
-  of a finding's own draft, a hop that opens an unmet goal on another target than its session's (`goals.open_targets`);
+- `access`: an achieved attempt, or the accept of a finding's own draft;
+- `foothold`: a login or a chain link that gave a foothold no record before gave, or a further account of a directory's domain at
+  one that is held (`gained`, which its admission stamps);
 - `question`: a handler's question about its row;
 - `gate`: any other gate that is left to the operator, once a gate pass has judged it.
 
@@ -33,9 +34,9 @@ from magi.clock import seconds_since
 from magi.config.schema import planner_session
 from magi.redaction import looks_like_secret
 
-from . import access as AC
 from . import db
 from . import facets as FC
+from . import footholds as FH
 from . import gates as GT
 from . import goals as GL
 from . import landing as LD
@@ -61,14 +62,14 @@ DIGEST_MAX = 12_000         # characters
 VALUE_MAX = 300             # characters of one field's value in a line
 SUMMARY_SHOWN = 400         # … of a hand-back's summary
 GOAL_ON = "goal open on"    # the field of a hop's line that lists `goals.open_targets`
-TARGETS_SHOWN = 20          # the targets it names, the rest counted
-GAVE = "got in"             # the field of a login's line that lists the hosts of each right it gave
+TARGETS_SHOWN = 20          # the targets it names, the rest counted, and so the footholds of a login
+GAINED = "gained"           # the field of a login's line that lists what it gave first
 MORE = "({n} later record(s) follow with your next turn)"
 QUIET: frozenset[WakeCause] = frozenset({"gate", "access"})
 LOUD: frozenset[WakeCause] = frozenset(get_args(WakeCause)) - QUIET
 PAUSE_S = 10.0              # seconds after a turn's end
 # the causes that can wait `PAUSE_S`: a hand-back does unless its row begins nothing before the planner read it
-WAITS: frozenset[WakeCause] = frozenset({"gate", "access", "handback"})
+WAITS: frozenset[WakeCause] = frozenset({"gate", "access", "foothold", "handback"})
 AT_ONCE: frozenset[WakeCause] = frozenset(get_args(WakeCause)) - WAITS
 WOKE = "woke"               # the key under which `waking` gives each event its cause
 _ROW_QUEUED = frozenset({"seq", "ts", "kind", "actor", "scope_item", "note"})    # what a row's making sets at most
@@ -105,7 +106,7 @@ SHOWN: Mapping[str, _Shown] = MappingProxyType({
     "attempt": _Shown("attempt", "scope_item", ("facet", "outcome", "goal", "cve", "finding")),
     "chainlink": _Shown("hop", None, ("to", "finding", "reaches", GOAL_ON), cut=TARGETS_SHOWN * 60),
     "cred.set": _Shown("cred", None, ("type", "found_on")),
-    "login.seen": _Shown("login", None, (GAVE,)),
+    "login.seen": _Shown("login", None, (GAINED,), cut=TARGETS_SHOWN * 120),
     "coverage.seed": _Shown("host", None, ("items",)),
     "coverage.decompose": _Shown("host", "scope_item", ("hosts",)),
     "coverage.set": _Shown("host", "scope_item", ("note",)),
@@ -126,7 +127,7 @@ MADE = ("coverage.seed", "coverage.decompose", "coverage.set")     # the records
 MEMORY = "target.memory"    # its `rescout` marks that the row waits for its scout
 LOGGED = tuple(dict.fromkeys((*KINDS, *GT.EVENTS, PICTURE)))       # the kinds `logged` reads, which move WAKES
 WAKES = "wakes"             # the name of the projection
-WAKES_VERSION = 13          # its rows' version: bumped with any change of `woken`, of a kind's cause or of `rows_made`
+WAKES_VERSION = 14          # its rows' version: bumped with any change of `woken`, of a kind's cause or of `rows_made`
 # the kinds of which every record that is not the planner's wakes with one cause
 _CAUSE: Mapping[str, WakeCause] = MappingProxyType({
     "coverage.scouted": "map", "coverage.seed": "host", "coverage.decompose": "host",
@@ -189,13 +190,11 @@ def fingerprint(st: dict, mp: Mapping) -> str:
 
 def quiet(store: EventStore, turn: Mapping[str, Any] | None) -> bool:
     """Whether a wake of a cause in `QUIET` opens no turn: the newest one, `turn`, answered, read all there was, still
-    has its session, what the plan rests on is as it was then, and no hop since opens a goal on another target. The
-    caller holds the pin `turn` was read at."""
+    has its session, and what the plan rests on is as it was then. The caller holds the pin `turn` was read at."""
     if (turn is None or not turn.get("answered") or turn.get("fp") is None
             or turn.get("read_to") != turn["started_at"] or position_of(store, turn).session_id is None):
         return False
-    return turn["fp"] == store.read(fingerprint) and not any(
-        e.get("gains") and _asks(store, e["seq"]) for e in store.log.tail(turn["read_to"], ("chainlink",)))
+    return turn["fp"] == store.read(fingerprint)
 
 
 def usage_worker(cause: str) -> str:
@@ -212,17 +211,9 @@ def _value(name: str, v: object, cut: int) -> str:
         v = LD.sinks_line(v)
     elif name == "recorded" and isinstance(v, Mapping):
         v = v.get("kinds") or {}                    # the count of what a helper recorded, by kind
-    elif name == GOAL_ON and isinstance(v, list):
+    elif name in (GOAL_ON, GAINED) and isinstance(v, list):
         v = ", ".join(v[:TARGETS_SHOWN]) + (f" (+{len(v) - TARGETS_SHOWN} more)" if len(v) > TARGETS_SHOWN else "")
     return (" ".join(v.split()) if isinstance(v, str) else json.dumps(v, ensure_ascii=False))[:cut]
-
-
-def _gave(e: Mapping) -> str:
-    """The rights login record `e` gave, each with its hosts and what it stands on, and whether a session says so."""
-    given = "; ".join(f"{answer} on {_value(GOAL_ON, [*hosts], VALUE_MAX)}" for answer, hosts in e["answers"].items() if AC.right(answer))
-    service = AC.service_label(e.get("service", ""))
-    return (given + (f", {service} alone" if e.get("place") == AC.SERVICE else f" over {service}")
-            + (", a session says" if e.get("basis") == AC.WORD else ""))
 
 
 def _line(e: Mapping, st: Mapping, mp: Mapping) -> str:
@@ -230,7 +221,8 @@ def _line(e: Mapping, st: Mapping, mp: Mapping) -> str:
     has them."""
     w = SHOWN[e["kind"]]
     src = next((f for f in findings(dict(st)) if f["id"] == e["id"]), e) if e["kind"] == "finding.review" else (
-        {**e, GOAL_ON: GL.open_targets(st, mp, e)} if e["kind"] == "chainlink" else {**e, GAVE: _gave(e)} if e["kind"] == "login.seen" else e)
+        {**e, GOAL_ON: GL.open_targets(st, mp, e)} if e["kind"] == "chainlink" else
+        {**e, GAINED: [*map(FH.news_text, e[GAINED])]} if e["kind"] == "login.seen" else e)
     subject = "".join(shown_cred(src)) if e["kind"] in ("cred.set", "login.seen") else str(src.get(w.subject) or "") if w.subject else ""
     shown = [n if src[n] is True else f"{n} {_value(n, src[n], w.cuts.get(n, w.cut))}" for n in w.fields
              if src.get(n) not in (None, "", [], {}, False)]
@@ -246,13 +238,8 @@ def idle_wakes(cfg: Mapping[str, Any]) -> bool:
 _UNREAD: tuple[bool, WakeCause | None] = (False, None)
 
 
-def gives(e: Mapping[str, Any]) -> bool:
-    """Whether `login.seen` record `e` tells of a login that gave a credential a right."""
-    return bool(e.get("cred")) and any(map(AC.right, e["answers"]))
-
-
-def woken(e: Mapping[str, Any], *, named: Callable[[], bool], working: Callable[[], bool],
-          asks: Callable[[], bool], landed: Callable[[], bool]) -> tuple[bool, WakeCause | None]:
+def woken(e: Mapping[str, Any], *, named: Callable[[], bool], asks: Callable[[], bool],
+          landed: Callable[[], bool]) -> tuple[bool, WakeCause | None]:
     """Whether a turn shows event `e`, of a kind in `SHOWN`, and the cause it wakes the planner with, None for none.
     The callables answer for what the log held before `e`, each asked only for the kind it is about."""
     kind = e["kind"]
@@ -280,13 +267,15 @@ def woken(e: Mapping[str, Any], *, named: Callable[[], bool], working: Callable[
             return (True, None) if e["scope_item"] == "coordinator" and asks() else _UNREAD
         case "cred.set":
             return not named(), None
+        case "login.seen" | "chainlink" if e.get(GAINED):
+            return True, "foothold"
         case "login.seen":
-            return (True, "access") if gives(e) and named() and not working() else _UNREAD
+            return _UNREAD
         case "finding.review":          # the finding's own draft: no confirmation, no instance (`F-001.2`)
             return ((True, "access") if e.get("verdict") == "accept" and not e.get("confirms")
                     and "." not in str(e.get("id")) else _UNREAD)
-        case "chainlink":
-            return (True, "access") if e.get("gains") else _UNREAD
+        case "chainlink":               # no other record tells which other targets its rights cover
+            return (True, None) if e.get("reaches") else _UNREAD
         case "attempt":
             return (True, "access") if e.get("outcome") == "achieved" else _UNREAD
     return True, None
@@ -310,11 +299,8 @@ def first(store: EventStore, after: int, *, idle: bool = False, judged: int | No
 
 def _asks(store: EventStore, seq: int) -> bool:
     """Whether the waking record at `seq` still asks something: a "does not apply" does while its step waits for a
-    ruling, and only the first since the last ruling; a hop while it opens a goal on another target; any other record
-    always does. The caller holds a pin."""
+    ruling, and only the first since the last ruling; any other record always does. The caller holds a pin."""
     [e] = store.log.recorded_at((seq,))
-    if e["kind"] == "chainlink":
-        return bool(GL.open_targets(*store.snapshot(), e))
     if e["kind"] != "facet.waive":
         return True
     st, mp = store.snapshot()
@@ -367,6 +353,8 @@ def toucher(st: dict) -> Callable[[Mapping[str, Any]], list[str]]:
             named.append(finding_row.get(str(e.get("id") or "").split(".")[0]))
         if e["kind"] == "login.seen":
             named.extend(host for hosts in e["answers"].values() for host in hosts)
+        if e["kind"] == "chainlink":
+            named.extend(g["host"] for g in e.get(GAINED) or ())
         return [si for si in dict.fromkeys(named) if si in held]
     return rows
 
@@ -501,7 +489,7 @@ def _opening(seq: int, ts: str, kind: str) -> dict:
 class Logged:
     """What the log holds of the planner's wakes. Its methods answer the questions of the view `Wakes`."""
     records: tuple[Woken, ...]                      # oldest first
-    creds: Mapping[str, bool]                       # reference -> whether it was ever recorded as working
+    creds: frozenset[str]                           # the references recorded
     openings: Mapping[str, tuple[int, str, str]]    # row -> position, time and kind of `opening`
     marked: frozenset[str]                          # the rows that wait for their scout
     pictured: tuple[int, ...]                       # the positions of the pictures, oldest first
@@ -536,11 +524,11 @@ class Logged:
 def logged(events: Iterable[dict]) -> Logged:
     """What `events`, those of a kind in LOGGED, oldest first, hold of the planner's wakes. Each is read against what
     the events before it left: the credentials named, the gates open, the rows that wait for a scout."""
-    st, creds, pictured = GT.replay(()), dict[str, bool](), list[int]()
+    st, creds, pictured = GT.replay(()), set[str](), list[int]()
     records, openings, marked = dict[int, Woken](), dict[str, tuple[int, str, str]](), set[str]()
 
     def read(e: Mapping[str, Any]) -> tuple[bool, WakeCause | None]:
-        return woken(e, named=lambda: e["cred"] in creds, working=lambda: creds.get(e["cred"], False),
+        return woken(e, named=lambda: e["cred"] in creds,
                      asks=lambda: any(GT.session_question(g) for g in GT.named(st, e)),
                      landed=lambda: lands(e, e["scope_item"] in marked))
     for e in events:
@@ -554,16 +542,13 @@ def logged(events: Iterable[dict]) -> Logged:
             if shown:
                 records[e["seq"]] = Woken(e["seq"], cause, kind == "gate.open", kind == IDLE)
             if kind == "cred.set":
-                creds.setdefault(e["cred"], False)
-            elif kind == "login.seen" and gives(e) and e["cred"] in creds:
-                creds[e["cred"]] = True
+                creds.add(e["cred"])
             if kind == MEMORY:
                 if shown:
                     openings[e["scope_item"]] = (e["seq"], e["ts"], kind)
                 (marked.add if e.get("rescout") and e["scope_item"] in openings else marked.discard)(e["scope_item"])
         GT.replay((e,), st)
-    return Logged(tuple(records.values()), MappingProxyType(creds), MappingProxyType(openings), frozenset(marked),
-                  tuple(pictured))
+    return Logged(tuple(records.values()), frozenset(creds), MappingProxyType(openings), frozenset(marked), tuple(pictured))
 
 
 def _after(idle: bool) -> str:

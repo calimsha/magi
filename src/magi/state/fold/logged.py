@@ -99,7 +99,7 @@ PR.table(LN.LINES, reads=(), kinds=LN.KINDS, version=LN.VERSION, ddl=_LINES_DDL,
 def _wakes_rows(conn: sqlite3.Connection) -> PR.Rows:
     """The wakes' reference: `wakes.logged` of the ledger's events of `wakes.LOGGED`."""
     w = W.logged(db.events(conn, kinds=W.LOGGED))
-    return {"p_wakes": list(w.records), "p_wakes_cred": list(w.creds.items()),
+    return {"p_wakes": list(w.records), "p_wakes_cred": [(cred,) for cred in w.creds],
             "p_wakes_opened": [(si, *at, si in w.marked) for si, at in w.openings.items()],
             "p_wakes_picture": [(seq,) for seq in w.pictured]}
 
@@ -119,10 +119,8 @@ def _wakes_update(conn: sqlite3.Connection, d: PR.Delta) -> None:
                          [(si, d.seq, d.ts, ev.kind) for si in W.rows_made(e)])
     was = conn.execute("SELECT marked FROM p_wakes_opened WHERE scope_item = ?",
                        (ev.scope_item,)).fetchone() if ev.kind == W.MEMORY else None
-    cred = conn.execute("SELECT working FROM p_wakes_cred WHERE cred = ?",
-                        (ev.cred,)).fetchone() if ev.kind in ("cred.set", "login.seen") else None
     # `asks` reads the gates as the write found them: the decision's fold has changed them by now
-    shown, cause = W.woken(e, named=lambda: cred is not None, working=lambda: bool(cred and cred[0]),
+    shown, cause = W.woken(e, named=lambda: conn.execute("SELECT 1 FROM p_wakes_cred WHERE cred = ?", (ev.cred,)).fetchone() is not None,
                            asks=lambda: any(GT.session_question(g) for g in d.before.get(db.GATES, {}).values()),
                            landed=lambda: W.lands(e, bool(was and was[0])))
     if was is not None and shown:
@@ -131,9 +129,7 @@ def _wakes_update(conn: sqlite3.Connection, d: PR.Delta) -> None:
     elif was is not None and bool(was[0]) != ev.rescout:
         conn.execute("UPDATE p_wakes_opened SET marked = ? WHERE scope_item = ?", (ev.rescout, ev.scope_item))
     if ev.kind == "cred.set":
-        conn.execute("INSERT OR IGNORE INTO p_wakes_cred VALUES (?, 0)", (ev.cred,))
-    elif ev.kind == "login.seen" and W.gives(e):
-        conn.execute("UPDATE p_wakes_cred SET working = 1 WHERE cred = ?", (ev.cred,))
+        conn.execute("INSERT OR IGNORE INTO p_wakes_cred VALUES (?)", (ev.cred,))
     if shown:
         conn.execute("INSERT INTO p_wakes VALUES (?, ?, ?, ?)", (d.seq, cause, ev.kind == "gate.open", ev.kind == W.IDLE))
 
@@ -141,7 +137,7 @@ def _wakes_update(conn: sqlite3.Connection, d: PR.Delta) -> None:
 _WAKES_DDL = (
     ("CREATE TABLE IF NOT EXISTS p_wakes(seq INTEGER PRIMARY KEY, cause TEXT, gate INTEGER NOT NULL, "
      "idle INTEGER NOT NULL)"),
-    "CREATE TABLE IF NOT EXISTS p_wakes_cred(cred TEXT PRIMARY KEY, working INTEGER NOT NULL) WITHOUT ROWID",
+    "CREATE TABLE IF NOT EXISTS p_wakes_cred(cred TEXT PRIMARY KEY) WITHOUT ROWID",
     ("CREATE TABLE IF NOT EXISTS p_wakes_opened(scope_item TEXT PRIMARY KEY, seq INTEGER NOT NULL, ts TEXT NOT NULL, "
      "kind TEXT NOT NULL, marked INTEGER NOT NULL) WITHOUT ROWID"),
     "CREATE TABLE IF NOT EXISTS p_wakes_picture(seq INTEGER PRIMARY KEY)",

@@ -2091,7 +2091,7 @@ class Hop(_Ev):
 
 # Why the planner's session takes a turn (`state/wakes.py`); `said`, the operator's messages, is the cause of no
 # ledger record
-WakeCause = Literal["handback", "map", "host", "stall", "idle", "access", "question", "gate", "said"]
+WakeCause = Literal["handback", "map", "host", "stall", "idle", "access", "foothold", "question", "gate", "said"]
 
 
 # What an operator's message to the planner is, as the turn that answers it classifies it

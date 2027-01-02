@@ -377,7 +377,8 @@
     "host": "woken by a new target",
     "stall": "woken by a target that stalled or is held",
     "idle": "woken by the run's standstill",
-    "access": "woken by an access gained",
+    "access": "woken by an accepted finding or an attempt that succeeded",
+    "foothold": "woken by a new foothold",
     "question": "woken by a worker's question",
     "gate": "woken by an ask left to you"
   },
@@ -387,7 +388,8 @@
     "host": "Looking at a new target",
     "stall": "Looking at a target that stalled or is held",
     "idle": "Looking at why the run stands still",
-    "access": "Looking at what a new access opens",
+    "access": "Looking at what a success opens",
+    "foothold": "Looking at what a new foothold opens",
     "question": "Reading a worker's question",
     "gate": "Reading an ask left to you",
     "looked": "Looked at one thing"
@@ -398,7 +400,8 @@
     "host": "Looking at {n} new targets",
     "stall": "Looking at {n} targets that stalled or are held",
     "idle": "Looking at why the run stands still",
-    "access": "Looking at what {n} new accesses open",
+    "access": "Looking at what {n} successes open",
+    "foothold": "Looking at what {n} new footholds open",
     "question": "Reading the questions of {n} workers",
     "gate": "Reading {n} asks left to you",
     "looked": "Looked at {n} things"

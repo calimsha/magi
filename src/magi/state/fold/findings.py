@@ -27,7 +27,6 @@ from .. import chain_links as CL
 from .. import dead_ends as DE
 from .. import facets as FC
 from .. import footholds as FH
-from .. import goals as GL
 from .. import inventory as IV
 from .. import leases as LS
 from .. import models as M
@@ -1721,9 +1720,7 @@ def _chainlink_admit(st, mp, ev: M.ChainLink, projected: Projected) -> M.ChainLi
     view = projected(FH.FOOTHOLDS)
     if ev.end is not None and ev.status != "failed" and (why := FH.link_refusal(st, mp, view, ev.start, ev.end)) is not None:
         raise Refused(why)
-    return ev.model_copy(update={"gained": FH.news(st, mp, view, FH.given(ev)),
-                                 "gains": True if any(g["kind"] == "result" for g in GL.in_force(st))
-                                 and CL.gains(st, ev.model_dump(by_alias=True)) else None})
+    return ev.model_copy(update={"gained": FH.news(st, mp, view, FH.given(ev))})
 
 
 def _link(st, mp, ev: M.ChainLink) -> tuple[tuple[str, str, str], ...]:

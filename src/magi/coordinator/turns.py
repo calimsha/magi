@@ -166,6 +166,8 @@ class _Read:
     asked: str = ""                 # its own requests settled after the position read up to `through` (`_settled`)
     conditions: str = ""            # the dead ends that wait for a condition, when a record shown is an access or a credential
     unshown: str = ""               # the records from the position read up to `through` that the digest leaves out (`_unshown`)
+    footholds: str = ""             # those that a record shown gave first (`views.planner.gained`)
+    goals: str = ""                 # … and then the open goals read backwards
 
 
 def effective(rt: Any, eng_dir: Path) -> dict[str, Any]:
@@ -408,14 +410,17 @@ def _read(eng_dir: Path, store: EventStore, cause: Wake | Said, idle: bool, *, d
         hosts, running = {TR.host_of(si) for si in gained}, TR.active(st)
         saved = W.saved(store, [si for e in st.get(SG.SECTION) or ()
                                 if TR.host_of(si := e["scope_item"]) in hosts and si not in running])
-        reading, fp = store.read(lambda s, mp: (
+        news = [g for e in waking[:shown] for g in e.get(W.GAINED) or ()]
+        reading, fp, footholds, goals = store.read(lambda s, mp: (
             PV.reading(FC.with_proofs(store, CP.with_decisions(store, s)), mp, store.projected(GT.HISTORY), gained,
-                       saved=saved, planner=directs, now=datetime.now(UTC)), W.fingerprint(s, mp)))
+                       saved=saved, planner=directs, now=datetime.now(UTC)), W.fingerprint(s, mp),
+            PV.gained(s, mp, news), PV.goals_back(s, mp) if news else ""))
         asked = _settled(store.projected(RQ.REQUESTS).settled(DR.ACTOR, at.read_to, through))
-        conditions = PV.conditions(st) if any(r.cause == "access" or r.word == "cred" for r in found[:shown]) else ""
+        conditions = PV.conditions(st) if any(r.cause in ("access", "foothold") or r.word == "cred" for r in found[:shown]) else ""
         unshown = _unshown(store, waking[:shown], at.read_to, through)
     return _Read(upto, at, found, digest, shown, through, gates, questions=_questions(waking[:shown]),
-                 held=held, last=last, reading=reading, fp=fp, asked=asked, conditions=conditions, unshown=unshown)
+                 held=held, last=last, reading=reading, fp=fp, asked=asked, conditions=conditions, unshown=unshown,
+                 footholds=footholds, goals=goals)
 
 
 def _unshown(store: EventStore, shown: Sequence[Mapping[str, Any]], after: int, through: int) -> str:
@@ -452,17 +457,20 @@ def _settled(rows: Sequence[RQ.Row]) -> str:
 
 
 def _woke(cause: Wake | Said, read: _Read) -> list[FR.Part]:
-    """The prompt parts on the ledger: the digest, the rows its records touched, the dead ends an access may open again,
-    the planner's settled requests."""
+    """The prompt parts on the ledger: the digest, the footholds its records gave with the open goals, the rows they touched, the dead
+    ends an access may open again, the planner's settled requests."""
     asked = [(f"YOUR REQUESTS SETTLED SINCE #{read.at.read_to}", read.asked)] if read.asked else []
     if not read.found:
         return asked
     span = f"THE LEDGER SINCE YOU LAST READ (#{read.at.read_to} to #{read.through})"
+    held = [(head, text) for head, text in (
+        ("FOOTHOLDS THESE RECORDS GAVE (the way there, the open steps of the host, the credentials never tried there)", read.footholds),
+        ("THE OPEN GOALS, READ BACKWARDS (where the run stands on the hosts of each)", read.goals)) if text]
     rows = ([(f"THE ROWS THESE RECORDS TOUCHED (what each gained since #{read.at.read_to})", read.reading)]
             if read.reading else [])
     waits = ([("DEAD ENDS THAT WAIT FOR A CONDITION (`meets` records that a judgement is met, by a credential too)", read.conditions)]
              if read.conditions else [])
-    return [(span if isinstance(cause, Said) else f"WOKEN BY {cause.cause}: {span}", read.digest), *rows, *waits, *asked]
+    return [(span if isinstance(cause, Said) else f"WOKEN BY {cause.cause}: {span}", read.digest), *held, *rows, *waits, *asked]
 
 
 def _told(said: Sequence[Mapping[str, Any]]) -> str:

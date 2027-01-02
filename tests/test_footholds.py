@@ -106,7 +106,23 @@ def test_a_lens_page_and_a_brief_keep_their_size_and_count_what_they_leave_out(t
     assert len(brief) == SV.BRIEF_LIMITS["footholds"] and max(map(len, brief)) < 260
 
 
-def test_a_brief_tells_the_last_accesses_on_the_way_to_its_host_the_newest_first_and_keeps_its_size(tmp_path):
+def test_a_turn_reads_who_holds_what_a_record_gave_the_way_there_what_is_open_and_the_goals_backwards(tmp_path):
+    s = _run(tmp_path, HOST, OTHER, SHOP)
+    c = Coord(s, corpus(tmp_path, {"post": [decl("loot", per="account", right="runs", at="host", phase="post-exploitation")]}, live=["post"]))
+    s.apply(came_of(_password(s, "loot/ana.txt", "ana", SHOP), SHOP, service="443/tcp", place="service", accounts=["ana"]))
+    for text, rows in (("read the vault", [OTHER]), ("read the price list", [])):
+        s.apply({"kind": "goal.set", "goal_kind": "result", "text": text, "rows": rows}, actor="operator")
+    _tools(s)("record_chainlink", start={"host": SHOP, "service": "443/tcp", "level": "logs-in", "account": "ana"},
+              end={"host": HOST, "level": "runs", "account": "www-data"}, via="an upload of a plugin")
+    scan(c)
+    with s.borrowed() as (st, mp):
+        told, goals = PV.gained(st, mp, (s.log.last("login.seen") or {})["gained"]), PV.goals_back(st, mp).splitlines()
+    assert told == (f"  {HOST} runs commands, session says: www-data; way there: {SHOP} 443/tcp logs in, with loot/ana.txt (start not recorded) "
+                    f"> {HOST} runs commands; open steps: the loot step; held and never tried there: loot/ana.txt")      # … and not how: `via`
+    assert goals == [f"  G-1: 0 held; 0 lost; 0 reached; 1 no way in ({OTHER})", f"  G-2: 2 held ({HOST}, {SHOP}); 0 lost; 0 reached; 1 no way in ({OTHER})"]
+
+
+def test_a_brief_and_a_turn_tell_the_last_accesses_on_a_way_and_keep_their_size(tmp_path):
     rows, long = [f"{'h' * 60}{n}.example" for n in range(11)], "v" * 200
     s = _run(tmp_path, *rows)
     call, came = _tools(s, rows[0]), "outside"
@@ -124,6 +140,14 @@ def test_a_brief_tells_the_last_accesses_on_the_way_to_its_host_the_newest_first
     assert [ln.split(": ", 1)[1][0] for ln in lines[:-1]] == [*"19876543"] and lines[-1] == "  (3 more)" and "(3 more)" in held
     assert all(ln.startswith(f"  - {'h' * 59}") and ", with loot/kkk" in ln and len(ln) < 275 for ln in lines[:-1])
     assert len(held) + sum(map(len, lines)) < 4_000
+    for n in range(12):
+        s.apply({"kind": "goal.set", "goal_kind": "result", "text": f"read vault {n}"}, actor="operator")
+    with s.borrowed() as (st, mp):
+        news, goals = [g for e in s.log.events(kinds=("login.seen",)) for g in e["gained"]], PV.goals_back(st, mp)
+        told = PV.gained(st, mp, news).splitlines()
+    assert len("\n".join(told)) <= PV.GAINED_MAX and max(map(len, told)) < 1_700 and len(told) >= 4 and "2 before, " in "\n".join(told)
+    assert told[-1] == f"  (+{len(news) - len(told) + 1} more: ledger_view(lens=\"planner-chain\", section=\"footholds\", offset=0))"
+    assert len(goals) <= PV.GOALS_MAX and goals.endswith("more goals)") and len(goals.splitlines()) > 2
 
 
 def _hop(via: str, **fields: Any) -> dict[str, Any]:

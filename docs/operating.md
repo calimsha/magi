@@ -287,7 +287,7 @@ the planner steers it if it thinks otherwise. In `supervised` mode a named stage
 waits while a card with a stage for it is open. The other rows go on.
 
 While sessions are at work, the planner lets ten seconds pass after a turn before it reads what can wait: a gate that is
-yours, a new access, the hand-back of a row that goes on by itself. One turn then reads all that came. Your messages, a
+yours, a new access or foothold, the hand-back of a row that goes on by itself. One turn then reads all that came. Your messages, a
 handler's question, a stalled or held row and a row that waits for the planner are read at once.
 
 Some models refuse a planner's prompt because it reads like an attack. A refusal is never argued with: the turn goes to

@@ -502,15 +502,24 @@ def legs(way: Iterable[Step]) -> list[Leg]:
     return out
 
 
+def at_words(f: Foothold) -> str:
+    """Foothold `f` in a line: the host, the place and the level."""
+    return " ".join(filter(None, (cut(f.host, HOST_MAX), place_text(f), WORDS[f.level])))
+
+
+def news_text(g: Mapping) -> str:
+    """An entry of a record's `gained` (`models.Gained`) as a line names it."""
+    return at_words(Foothold(g["host"], g.get("service") or "", g["level"])) + (f" as {cut(g['account'], ACCOUNT_MAX)}" if g.get("account") else "")
+
+
 def leg_words(st: Mapping, x: Leg, *, via: bool) -> str:
-    """Access `x` of a way on one line: the host, the place and the level, the secret it used or else the effect it came from and,
-    with `via`, the technique its link names. An effect is told by its finding's category, since a title is a worker's words."""
+    """Access `x` of a way in a line, with the secret it used or else the effect it came from and, with `via`, the technique its link
+    names. An effect is told by its finding's category, since a title is a worker's words."""
     f = RW.find(st["findings"], "id", x.effect) or {}
     by = (f", with {cut(shown_cred({'cred': x.secret})[0], SECRET_MAX)}" if x.secret else
           f", from {x.effect} ({N.category(f.get('title'), f.get('scope_item'))})" if x.effect else "")
     told = f": {cut(st['attack_chain'][x.link - 1]['via'], VIA_MAX)}" if via and x.link else ""
-    return " ".join(filter(None, (cut(x.at.host, HOST_MAX), place_text(x.at), WORDS[x.at.level]))) + by + told + (
-        f" ({x.start})" if x.start else "")
+    return at_words(x.at) + by + told + (f" ({x.start})" if x.start else "")
 
 
 def sorted_hosts(st: dict, mp: Mapping, hosts: Collection[str]) -> dict[str, Standing]:
