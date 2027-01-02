@@ -70,7 +70,7 @@ def test_a_ledger_as_the_floor_made_it_opens_in_both_modes_with_every_section_an
     for readonly in (True, False):
         with EventStore(tmp_path, readonly=readonly) as s:
             st, mp = observed(s)
-            assert [n for n, x in db.SECTIONS.items() if not (mp if x.in_map else st).get(n)] == [CL.REACHES, "planner_status"] and st["gates"]["open"]
+            assert [n for n, x in db.SECTIONS.items() if not (mp if x.in_map else st).get(n)] == [CL.REACHES, "supports", "planner_status"] and st["gates"]["open"]
             assert [j.id for j in s.runs.jobs()] == ["j1"] and s.runs.cracks() == {} and s.verify()
             held.append((st, mp))
         assert not readonly or ledger_digest(tmp_path) == was

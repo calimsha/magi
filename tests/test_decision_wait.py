@@ -315,13 +315,13 @@ def test_a_wait_for_a_port_outlasts_a_restart_while_a_relay_listens_or_the_pod_d
     pod.listening = {445}
     for unasked in (False, True):
         if unasked:
-            pod.listens_on = FakeExec.sh.__get__(pod)             # type: ignore[method-assign]  # it runs no such script
+            pod.unreadable = True
         assert run_coordinator(coordinator(d, rt, pod=pod, wait_for_operator=False)) == "paused"
         with EventStore(d) as s:
             told = [e["text"] for e in s.log.events(kinds=("journal",)) if "waiting" in e["text"]][-1]
             assert f"{waits} waits for port 445 of the pod" in told and f"{SI} holds 445 (no session)" in told
             assert not calls_of(rt, "handler") and s.state["listeners"][0]["handler"] == SI
-    del pod.listens_on
+    pod.unreadable = False
     pod.listening.clear()
     run_coordinator(coordinator(d, rt, pod=pod, wait_for_operator=False))
     assert calls_of(rt, "handler", "scope_item")[:1] == [waits]

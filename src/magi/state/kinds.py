@@ -77,6 +77,7 @@ TABLE: tuple[Kind, ...] = (
     _k("guardrail.release", CONTROL, _C),
     _k("account.release", CONTROL, _C),
     _k("listener.release", CONTROL, _C),
+    _k("support.end", CONTROL, _C, _O),     # the operator's: `/cancel su-N`
     _k("receipt", CONTROL, _C),
     _k("notice", CONTROL, _C),
     _k("run.end", CONTROL, _C),
@@ -110,6 +111,7 @@ TABLE: tuple[Kind, ...] = (
     _k("account.lease", CLAIM, _C, _W),
     _k("account.set", CLAIM, _C, _O, _W),      # a worker's: `common`, `renewed` only
     _k("listener.alloc", CLAIM, _C, _W),
+    _k("support.set", CLAIM, _C),
     _k("helper.spawn", CLAIM, _C, _W),         # a handler's booking for its own row; the coordinator's of a research
     _k("fixture.add", CLAIM, _W, tags=(INTEL,)),
     _k("cleanup.add", CLAIM, _W, tags=(INTEL,)),

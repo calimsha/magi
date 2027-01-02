@@ -46,6 +46,7 @@ from magi.mcp import datarefresh as DRF
 from magi.mcp import panes
 from magi.pods import provisioning as PV
 from magi.state.reach import PROBE_SCRIPT
+from magi.state.supports import Job, Look
 
 OWNER_PROBE = S._OWNER_READ     # the pod script that reads an owner marker (its path the first argument)
 
@@ -514,6 +515,7 @@ class FakeExec(PodNet):
         self.unkept: list[tuple[tuple[str, ...], tuple[str, ...]]] = []   # each `reap_unkept` call's arguments
         self.work: dict[str, list[str]] = {}
         self.listening: set[int] = set()             # the ports a process of the pod listens on
+        self.carried: dict[str, Job] = {}            # the pod's live jobs as a look sees them
         self.moved = list(moved)                     # what `take_over` reports
         self.took: list[tuple[list[str], str]] = []  # the (earlier worker ids, worker id) of each `take_over` call
         self.broken = False                          # `take_over` raises
@@ -562,11 +564,11 @@ class FakeExec(PodNet):
     def work_of(self, *worker_ids):
         return [(item, w) for w in worker_ids for item in self.work.get(w, ())]
 
-    def listens_on(self, port):
-        """The answer `listening` holds, or the failure of a pod that cannot be asked (`unreadable`)."""
+    def look(self):
+        """What `carried` and `listening` hold, or the failure of a pod that cannot be asked (`unreadable`)."""
         if self.unreadable:
             raise ExecError("pod container exegol-e not found")
-        return port in self.listening
+        return Look(dict(self.carried), frozenset(self.listening))
 
     def job_status(self, jid):
         """Every job still runs."""

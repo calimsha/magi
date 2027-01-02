@@ -49,6 +49,7 @@ from magi.exec import side as SD
 from magi.exec.service import REAP_LEFT, ExecError
 from magi.runtime.ending import Limiter
 from magi.state import EventStore
+from magi.state.supports import Look
 
 OTHER = "10.0.0.6"
 ONGOING = handback("a shell is up", next_objective="use it", next_stop_condition="user flag")
@@ -279,12 +280,12 @@ def test_a_port_booked_by_its_number_is_free_once_its_row_has_no_session_and_not
     on_row(d, "prioritise", OTHER)
     looks, pod, rt = list[int](), FakeExec({}), FakeRuntime(handler_script(ONGOING)[0])
 
-    def listens_on(port: int) -> bool:
-        looks.append(port)
+    def look() -> Look:
+        looks.append(445)
         if left == "no answer":
             raise ExecError("pod container exegol-e not found")
-        return left != "nothing"
-    pod.listens_on = listens_on                                    # type: ignore[method-assign]
+        return Look({}, frozenset(() if left == "nothing" else (445,)))
+    pod.look = look                                                # type: ignore[method-assign]
     hold_handlers(rt)
 
     async def drive() -> str:

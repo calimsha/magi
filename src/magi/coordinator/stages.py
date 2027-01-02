@@ -15,6 +15,7 @@ from __future__ import annotations
 import asyncio
 import math
 import posixpath
+import time
 from collections.abc import Callable, Collection, Container, Iterable, Iterator, Mapping, Sequence
 from dataclasses import replace
 from datetime import UTC, datetime
@@ -64,6 +65,7 @@ from magi.state import reach as RC
 from magi.state import rows as RW
 from magi.state import staged as SG
 from magi.state import steers as SR
+from magi.state import supports as SU
 from magi.state import tracks as TR
 from magi.state import triggers as TRG
 from magi.state.allocation import queue_room, rank
@@ -122,7 +124,8 @@ if TYPE_CHECKING:
 
 STALL_STAGES = 3          # a row's own stages in a row with no progress before the `stall` gate holds it
 GATE_WAKE_S = 30.0        # how long a row with a decided gate waits for its other gates, so one session reads them together
-PORT_LOOK_S = 30.0        # between two looks at a port that a row waits for and its idle holder keeps
+PORT_LOOK_S = 30.0        # between two looks at the pod while a support is used or a row waits for a port
+JOB_CALLS = ("job_start", "job_wait", "job_kill", "reap")     # the recorded calls after which the pod's jobs are others
 PARKED_LEASE_S = 900.0    # how long a parked row keeps its account lease: the life of an emailed OTP or an mfaToken
 
 # It states no cause, since a decision, a steer or an unfinished session may have made the row due.
@@ -685,39 +688,47 @@ def _numbered(c: Coordinator, listeners: Iterable[Mapping]) -> dict[int, tuple[s
 
 
 def sweep_ports(c: Coordinator, listeners: Iterable[Mapping]) -> None:
-    """Give back each port of `listeners` booked by its number once no session of its row or of a helper of it is at work
-    and nothing of the pod listens on it, whether the row is open, held or set aside. A port is looked at once after its
-    row's last session ended, then every `PORT_LOOK_S` seconds while another row waits for it, one look at a time beside
-    the pass (`Coordinator.looking`). A pod that cannot be asked frees nothing."""
-    if c.looking or not (booked := _numbered(c, listeners)):
+    """Look at the pod, one look at a time beside the pass (`Coordinator.looking`): after a job started or ended, a port
+    was booked or a session returned, and every `PORT_LOOK_S` seconds while a support is used or a row waits for a port.
+    It records what the pod carries (`state/supports.py`) and gives back each port of `listeners` booked by its number
+    that nothing of the pod listens on, once no session of its row or of a helper of it is at work, whether the row is
+    open, held or set aside. A pod that cannot be asked changes nothing."""
+    if c.looking:
         return
-    waited = {p for w in LS.waits(c.store.state).values() for p in w.ports}
-    due = {p: at for p, at in booked.items()
-           if c.effects.due(f"port {p} {at}", 1, PORT_LOOK_S if p in waited else math.inf)
-           and ended_sessions(c, at[0]) is not None}
-    if not due:
+    st, log = c.store.state, c.store.log
+    at = c.store.runs.last_call(JOB_CALLS), log.last_position(("listener.alloc", "handler.return", "helper.return"))
+    again = any(w.ports for w in LS.waits(st).values()) or any(SU.users(st, s) for s in SU.standing(st))
+    now = time.monotonic()
+    if at == c.looked[0] and now - c.looked[1] < (PORT_LOOK_S if again else math.inf):
         return
-    for p, at in due.items():
-        c.effects.count(f"port {p} {at}")
-    c.looking, pod = True, c.exec()
+    idle = {p: held for p, held in _numbered(c, listeners).items() if ended_sessions(c, held[0]) is not None}
+    c.looking, c.looked, pod = True, (at, now), c.exec()
 
-    def look() -> list[int] | str:
+    def look() -> SU.Look | str:
         try:
-            return [p for p in due if not pod.listens_on(p)]
+            return pod.look()
         except Exception as e:  # noqa: BLE001 - a pod that cannot be asked gives no port back
             return f"{type(e).__name__}: {str(e)[:160]}"
 
-    def looked(free: list[int] | str) -> None:
+    def looked(seen: SU.Look | str) -> None:
         c.looking = False
-        if isinstance(free, str):
-            c.log(f"  the pod could not be asked what listens on {', '.join(map(str, due))} ({free}): each stays booked")
-            free = []
-        now = _numbered(c, c.store.state.get("listeners") or ())
-        for p in free:                      # a session that began since the look may have put a listener there
-            if now.get(p) == due[p] and ended_sessions(c, due[p][0]) is not None:
-                c.apply({"kind": "listener.release", "port": p})
-        c.effects.nudge()
-    c.effects.background(look, name="port look", then=looked)
+        if isinstance(seen, str):
+            c.telemetry.log_once(f"  the pod could not be asked what it carries and listens on ({seen}): every port stays "
+                                 "booked")
+            return
+        st, now = c.store.state, _numbered(c, c.store.state.get("listeners") or ())
+        events = [SU.changed(st, s) for s in SU.seen(st, seen, lambda w: _row_of(c, w))]
+        events += [{"kind": "listener.release", "port": p} for p, held in idle.items()      # a session that began since
+                   if p not in seen.listening and now.get(p) == held and ended_sessions(c, held[0]) is not None]
+        if events:
+            c.apply_many(events)
+            c.effects.nudge()
+    c.effects.background(look, name="pod look", then=looked)
+
+
+def _row_of(c: Coordinator, worker: str) -> str | None:
+    """The row of the session that pod work of `worker` came from, None for the operator's and the harness's."""
+    return (c.store.runs.session_for_worker(worker) or {}).get("scope_item")
 
 
 def _tell_kept(c: Coordinator, kept: Mapping[str, Sequence[str]]) -> None:

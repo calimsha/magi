@@ -1605,6 +1605,29 @@ class ListenerRelease(_Ev):
     port: int = Field(ge=1, le=65535)
 
 
+SupportId = Annotated[str, Field(pattern=r"^su-[1-9][0-9]{0,8}$")]
+Carried = Literal["up", "down"]
+
+
+class SupportSet(_Ev):
+    """What the pod showed of a support, or the pass decided about it (`state/supports.py`): each field that changed, as
+    it now stands."""
+    kind: Literal["support.set"] = "support.set"
+    id: SupportId
+    job: Filled | None = None
+    nets: dict[Filled, Carried] | None = None
+    ports: list[Port] | None = None
+    stands_on: list[Filled] | None = None
+    by: Filled | None = None
+    state: Carried | None = None
+
+
+class SupportEnd(_Ev):
+    """A support ends for good, and with it its job."""
+    kind: Literal["support.end"] = "support.end"
+    id: SupportId
+
+
 class Checkpoint(_Ev):
     kind: Literal["checkpoint"] = "checkpoint"
 
@@ -2719,6 +2742,8 @@ AnyEvent = Annotated[
     | CleanupWaive
     | FixtureAdd
     | ListenerAlloc
+    | SupportSet
+    | SupportEnd
     | ListenerRelease
     | ScopeRule
     | ScopeRuleRemove
@@ -2984,7 +3009,7 @@ def parse_recorded(row: dict) -> Any:
 
 # The version this MAGI writes on each event: a new kind, field or value and a changed shape bump it, and an event above
 # it is refused on read
-EVENT_VERSION = 172
+EVENT_VERSION = 173
 # The first version whose ledger holds the refusals under a rule of engagement (`RuleRefused`)
 REFUSALS_FROM = 172
 # The oldest version this MAGI reads: a ledger with an event below it is refused at open, so no model or fold keeps a

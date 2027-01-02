@@ -265,6 +265,9 @@ The jobs and terminals a session started in the pod. Those of a row's handler pa
 **Listener**:
 A port of the pod booked by a worker to receive a connection back from a target. One booked for its purpose stays with the row until the row gives up its pod work. One booked by its number, as SMB needs 445, goes back once no session of the row is at work and nothing listens on it, and a row that was refused it waits for it.
 
+**Support**:
+A job of the pod that holds an interface by which the pod routes a network, such as a tunnel's proxy, and so carries the work of every row whose host lies there. It has an id (`su-1`) and is `up` or `down`, as the pod shows it.
+
 **Reach**:
 What the pod can do toward a host: `direct` (a connection succeeded), `via <proxy>`, `unrouted` or `unknown`.
 _Avoid_: probe (alone, see the inputs' probe)

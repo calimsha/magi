@@ -230,7 +230,8 @@ class Coordinator:
         # the time the gateway's record is read up to (`ask_refused`): an hour covers what a run cut short left unasked
         self._refusals_read = time.time() - 3600
         self.drain_told: set[tuple[str, ...]] = set()      # a row a running job keeps on a drain, told once a run
-        self.looking = False                               # the pod is being asked what listens on a port (`stages.sweep_ports`)
+        self.looking = False                               # the pod is being asked what it carries (`stages.sweep_ports`)
+        self.looked = ((0, 0), 0.0)                        # the calls and records the last look followed, and when it began
         self.pod_container = PodManager.container_for(self.eng)
         self.pod_as_created = self.eng.pod                 # the container's ports are those it was created with
         # a failed binding's heal probe (`health.HEAL_FACETS` through the runtime): a real model call
