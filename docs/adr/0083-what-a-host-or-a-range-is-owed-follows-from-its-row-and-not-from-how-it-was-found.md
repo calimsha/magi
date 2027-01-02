@@ -20,7 +20,9 @@ one range before the operator is asked, and what stands outside every range wait
 scout, since a name is found by looking for names.
 
 **No handler works a network.** Its row owes the sweep, then one scout for what the sweep misses, and closes as enumerated. Hosts
-found later still get their rows.
+found later still get their rows. A scout that could not run, or that ended while the path there was down, closes nothing: the range
+waits, at an ask or for the path, since nobody else would look. It stays open too while the operator is asked about the hosts past its
+bound, and ends set aside where he leaves them out.
 
 **The sweep looks for hosts and not for services.** It asks a short list of ports and then pings each address, so that a host with
 none of these ports open is found too. The ping is held at 50 a second, which a tunnel bears.

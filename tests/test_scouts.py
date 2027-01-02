@@ -479,6 +479,27 @@ def test_a_row_whose_first_scout_cannot_run_goes_on_with_what_is_mapped(tmp_path
     assert set(rows_of(d)) == {ROW} and "handler" in roles_of(rt)
 
 
+@pytest.mark.parametrize("fails", ["start", "provider", "no binding"])
+def test_a_range_whose_first_scout_cannot_run_waits_at_an_ask_for_it_and_is_never_told_as_enumerated(tmp_path, fails):
+    """No handler works a range, so nobody else would look at it. The hosts on its map are worked meanwhile."""
+    d = scoped(tmp_path, [("cidr", NET)], mode="ctf")
+    with private(d) as s:
+        s.apply({"kind": "map.upsert_host", "host": HOSTS[0], "ports": ["22/tcp:ssh"]})
+    rt = FakeRuntime(scout_script(PROVIDER if fails == "provider" else handback("mapped"))[0])
+    if fails == "no binding":
+        own_cfg(rt)["roles"]["scout"] = None
+    elif fails == "start":
+        rt.starting["scout"] = RuntimeError("the runner answered nothing")
+    assert _run(d, rt) == "paused"
+    assert [e["ask"] for e in _holds(d)] == [GT.FAULT] and _marked(d) == {NET}
+    row = rows_of(d)[NET]
+    assert (row["state"], row["verdict"]) == ("untouched", "not_reached") and _on(rt, HOSTS[0]) == ["handler"]
+    on_row(d, "reopen", NET)
+    assert _run(d, FakeRuntime(scout_script(handback("mapped"))[0])) == "done"
+    row = rows_of(d)[NET]
+    assert (row["state"], row["verdict"]) == ("covered", "enumerated")
+
+
 def test_an_ask_the_ledger_refuses_is_asked_in_fixed_words_with_none_of_the_scouts(tmp_path):
     """O1: a scout's `blocked_on` that reads as a secret is refused by a secret-gated ledger; its row is held all the
     same, by an ask that carries none of it, and its scout still runs again once released."""

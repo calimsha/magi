@@ -41,6 +41,7 @@ from magi.state import picks as PK
 from magi.state import placement as PL
 from magi.state import rank as RK
 from magi.state import rows as RW
+from magi.state import supports as SU
 from magi.state import tracks as TR
 from magi.state.findings import findings, needs_revision, review_pending
 from magi.state.fold.coverage import CloseHold, child_refusal, close_hold, close_verdict, operator_held
@@ -248,7 +249,7 @@ async def _scout(c: Coordinator, si: str, binding: str, asker: HD.Asker, hops: l
 
 def _came(c: Coordinator, si: str, hops: Sequence[dict[str, Any]], work: Work) -> Scouted | None:
     """What the ended scout `work` of row `si` came to, once its hops and its summary are recorded. None when it was cut
-    or its chain was not run whole: the row stays as it is, and a scout runs on it again."""
+    its chain was not run whole, or its runner was lost: the row stays as it is, and a scout runs on it again."""
     if hops:
         c.apply_many(hops)
     if work.task.cancelled():
@@ -263,6 +264,8 @@ def _came(c: Coordinator, si: str, hops: Sequence[dict[str, Any]], work: Work) -
     DV.sweep(c, now=True)
     if out.owed:
         c.log(f"  scout {si}: {out.owed} — the rest of its chain is not run, its scout stays owed")
+        return None
+    if out.result is not None and out.result.status is Ending.UNAVAILABLE:       # the next start waits for it
         return None
     if (r := out.result) is not None and r.cause in ("work", "operator"):
         if summary := ((r.handback or {}).get("summary") or r.last_text or "").strip():
@@ -292,7 +295,7 @@ def _closed_group(c: Coordinator, si: str, hb: Mapping[str, Any]) -> bool:
 
 def _scout_ended(c: Coordinator, si: str, asker: HD.Asker, hops: Sequence[dict[str, Any]], work: Work) -> None:
     """Settle the scout `work` of the whole row `si`: it mapped nothing (`_not_scouted`), its target blocked it, which
-    holds the row, or it ends the row's inventory stage or its wait."""
+    holds the row, its path is down, or it ends the row's inventory stage or its wait."""
     if (out := _came(c, si, hops, work)) is None:
         return
     if (why := _unscouted(out)) is not None:
@@ -309,6 +312,8 @@ def _scout_ended(c: Coordinator, si: str, asker: HD.Asker, hops: Sequence[dict[s
     if blocked and not (host and listed):
         if not GK.hold(c, GK.target_block_gate(si, blocked)):       # a row that cannot be held goes on
             _scouting_over(c, si)
+    elif listed and (su := c.store.read(lambda st, mp: SU.down(st, mp, si))) is not None:    # the row stays marked: a scout runs again once the path is up
+        c.log(f"  scout {si}: the path of {su} is down, so what it did not find says nothing")
     elif T.inventory_kind(c, si) is None and not _asks(c, si):
         _scouting_over(c, si, out.told)
     elif r.status is Ending.PARKED or T.inventory_kind(c, si) is None:     # owed until the gate is decided, and nothing failed
@@ -328,17 +333,16 @@ def _asks(c: Coordinator, si: str) -> bool:
 
 
 def _scouting_over(c: Coordinator, si: str, told: Collection[str] | None = None) -> None:
-    """End the wait of row `si` for its scout: the row of a picked host or of a network closes, any other loses its mark
-    and is split if it is a container."""
+    """End the wait of row `si` for its scout: a picked host's row closes, any other loses its mark. A network's then closes
+    once its hosts are placed (`_hosts_placed`), and another container is split."""
     st = c.store.state
     if TR.hostless(st, si):
         _lead_over(c, si, told)
         return
-    if RW.container(si) == "cidr" and not T.by_inventory(c) and LC.takes_work(st, TR.coverage_row(st, si) or {}):
-        _close(c, si)
-        return
     with c.memory.changing(si) as mem:
         mem.kept.rescout = False
+        if RW.container(si) == "cidr":
+            mem.kept.inventory_stages = 1
     T.decompose(c, si)
 
 
@@ -383,6 +387,8 @@ def read_parts(c: Coordinator, si: str) -> bool:
         hops: list[dict[str, Any]] = []
         if (bc := _binding(c, si, hops)) is None:
             return not _not_scouted(c, si, asker, "harness", "no scout binding could serve its scout")
+        if bc.name in c.capacity.unavailable():
+            return True
         hosts = tuple(h.host for h in part)
         c.effects.start(Work(f"{SCOUT}{si}|{hosts[0]}", partial(_scout, c, si, bc.name, asker, hops, partial(_part, c, si, hosts)),
                              slot=bc.name, settle=partial(_part_ended, c, si, hops), hosts=hosts))
@@ -390,6 +396,12 @@ def read_parts(c: Coordinator, si: str) -> bool:
         return True
     _close(c, si)
     return False
+
+
+def _hosts_placed(c: Coordinator, si: str) -> None:
+    """Close network row `si`, whose scout is over, unless hosts of it still wait for a row of their own."""
+    if not T.placing(c, si):
+        _close(c, si)
 
 
 def _part_ended(c: Coordinator, si: str, hops: Sequence[dict[str, Any]], work: Work) -> None:
@@ -412,18 +424,23 @@ def _part_ended(c: Coordinator, si: str, hops: Sequence[dict[str, Any]], work: W
 
 def _close(c: Coordinator, si: str) -> None:
     """Close container row `si` as enumerated, and its wait for a scout with it, set aside while anything of it is open or
-    waiting. Outside an inventory nobody is to settle what is left on a network, so its row ends as a split one does. A close
+    waiting. Outside an inventory nobody is to settle what is left on a network, a host the operator gave no row among it, so
+    its row ends as a split one does. A close
     that the ledger refuses holds the row for the operator."""
     with c.store.borrowed() as (st, mp):
         hold = close_hold(st, mp, si)
     by_map, aside = not T.by_inventory(c), f"; set aside holding {hold.left} open or waiting" if hold.left else ""
-    note = ("each host mapped inside it is a target of its own" if by_map else
+    out = by_map and T.left_out(c, si)
+    note = ("the operator left the hosts mapped inside it past its bound without a row" if out else
+            "each host mapped inside it is a target of its own" if by_map else
             f"{c.store.inventory.tally(RW.own_names(st)).awaiting} asset(s) of the inventory await a promotion (magi inventory promote)")
-    if by_map and (hold.left or hold.alone):
+    if by_map and (hold.left or hold.alone or out):
         closed = T.set_network_aside(c, si, f"{note}{aside}")
     else:
         with c.memory.changing(si) as mem:
             mem.kept.rescout = False
+            if by_map:                      # one opened again is scouted again
+                mem.kept.inventory_stages = 0
             closed = c.memory.write(si, [LC.enumerated_event(si, f"enumerated: {note}{aside}", covered=not hold.left)])
     if not closed:
         why = ("every step of it is ruled out, so its close is the operator's (/close)" if hold.alone
@@ -450,9 +467,10 @@ def _close_aside(c: Coordinator) -> None:
 
 
 def _not_scouted(c: Coordinator, si: str, asker: HD.Asker, cause: M.Cause, why: str) -> bool:
-    """Settle a scout that mapped nothing, and whether that holds the row. A row scouted before, or that owes its
-    inventory, is held with its mark standing, so its release runs the scout. Any other goes on with what is mapped."""
-    if asker is HD.Asker.RESCOUT or TK.inventory_owed(c, si):
+    """Settle a scout that mapped nothing, and whether that holds the row. A row scouted before, or an open one that no
+    handler works, is held with its mark standing, so its release runs the scout. Any other goes on with what is mapped."""
+    st = c.store.state
+    if asker is HD.Asker.RESCOUT or TK.no_handler(c, si, st) and LC.takes_work(st, TR.coverage_row(st, si) or {}):
         return GK.hold(c, GK.fault_gate(si, cause, f"{why}, and the row still waits for it"))
     c.telemetry.log_once(f"  {si}: {why} — the row goes on with what is mapped")
     _scouting_over(c, si)
@@ -471,7 +489,7 @@ async def track_stage(c: Coordinator) -> bool:
         await assign_tracks(c, ready)
     landed = settle_landings(c)
     lead_rows(c)
-    reading = [read_parts(c, si) for si, s in pending.items() if s == "read"]
+    reading = [(read_parts if T.by_inventory(c) else _hosts_placed)(c, si) for si, s in pending.items() if s == "read"]
     _close_aside(c)
     return landed or any(reading) or any(s in ("scout", "wait") and si not in over for si, s in pending.items())
 
@@ -564,6 +582,8 @@ def _scout_hosts(c: Coordinator, items: list[str]) -> list[str]:
             continue
         hops: list[dict[str, Any]] = []
         bc = _binding(c, si, hops)
+        if bc is not None and bc.name in c.capacity.unavailable():
+            continue
         with c.memory.changing(si) as mem:
             mem.kept.rescout = True
         if bc is None:

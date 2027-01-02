@@ -11,7 +11,7 @@ docs/architecture/stages.md ("The first look") tells what a row is owed, and wha
 - A run that a reap of all pod work ended, a stop's, spends none of its attempts: the stop is the operator's act.
 - No run starts while the path it goes by is down and a repair of it is owed (`supports.run_waits`): it waits, and stays
   owed. One whose path went down under it is made again once, and no session of the row starts on its result before a look
-  at the pod told (`_unlooked`)."""
+  at the pod told (`unlooked`)."""
 from __future__ import annotations
 
 import asyncio
@@ -63,7 +63,7 @@ from . import passes as PS
 from . import policy as P
 from . import targets as T
 from .memory import kept_in
-from .reconcile import DRIVE, REAP, Work
+from .reconcile import DRIVE, Work
 
 if TYPE_CHECKING:
     from magi.state import EventStore
@@ -577,17 +577,17 @@ def step(c: Coordinator) -> None:
 
 def holds(c: Coordinator, si: str, of: Callable[[Mapping[str, Any]], bool] = FC.recon) -> bool:
     """Whether a step of row `si` that `of` holds for is owed a run that sessions wait for, or a run of the row may have to
-    be made again (`_unlooked`). A run that goes `aside` holds none back."""
+    be made again (`unlooked`). A run that goes `aside` holds none back."""
     known = load_pipelines()
-    return any(not known[name].aside for name in owed(c, si, of)) or _unlooked(c, si)
+    return any(not known[name].aside for name in owed(c, si, of)) or unlooked(c, si) is not None
 
 
-def _unlooked(c: Coordinator, si: str) -> bool:
-    """Whether a run of row `si` through a support ended and no look at the pod since has told whether its path stood."""
+def unlooked(c: Coordinator, si: str) -> str | None:
+    """The support that a run of row `si` went through, where the run ended and no look at the pod that began since has
+    told whether the path stood."""
     with c.store.borrowed() as (st, mp):
-        return any(
-            r.status == "ended" and (r.seq > c.looked[0][1] or r.seq > c.looked_from and REAP in c.effects.works)
-            and SU.behind(st, mp, si, r.subject) is not None for r in RN.of(st, TR.host_of(si)).values())
+        return next((got[0] for r in RN.of(st, TR.host_of(si)).values() if r.status == "ended" and r.seq > c.looked_from
+                     and (got := SU.behind(st, mp, si, r.subject)) is not None), None)
 
 
 def owed(c: Coordinator, si: str, of: Callable[[Mapping[str, Any]], bool]) -> list[str]:

@@ -1711,7 +1711,7 @@ class TargetMemoryKept(BaseModel):
     audited_whole: bool = False                  # a repo row given no audit surface: its stages run on the repo whole
     # the row waits for its scout before its tracks, its split or its first stage
     rescout: bool = False
-    # a container row under `admission: inventory`: how many of its inventory stages are over
+    # a container row: how many of its inventory stages are over, 1 for the scout of an open network outside an inventory
     inventory_stages: int = Field(default=0, ge=0)
     revise_notes: list[Annotated[ReviseNote, _FREE]] = Field(default_factory=list, max_length=MEMORY_LIST_MAX)
     drafts: list[_MemName] = Field(default_factory=list, max_length=MEMORY_LIST_MAX)

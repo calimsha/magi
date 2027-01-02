@@ -304,7 +304,8 @@ def hold_of(st: Mapping[str, Any], si: str) -> dict | None:
 
 
 def blocked_ask(g: Mapping[str, Any]) -> bool:
-    """Whether gate `g` is an ask its row works past: for an access or accounts, or a blocked hand-back's choice."""
+    """Whether gate `g` is an ask its row works past: for an access or accounts, or a blocked hand-back's choice. The
+    hosts of a range within its bound work past the one for the rest."""
     return TB.of(g).holds == "nothing"
 
 
