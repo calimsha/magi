@@ -10,7 +10,7 @@
 FROM node:26-trixie-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS node
 FROM debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979
 ARG PI_VERSION=1.12.0
-ARG PI_AUTH_VERSION=3.9.1
+ARG PI_AUTH_VERSION=3.10.0
 # libatomic1: Node 26 links it, and the slim image has none.
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl git libatomic1 procps \
  && rm -rf /var/lib/apt/lists/*

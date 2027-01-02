@@ -19,7 +19,7 @@ runtime:
       container: magi-runner-pi
       cli_version: "1.12.0"          # pinned in the image (PI_VERSION); `magi runtime update pi`
       # @gotgenes/pi-anthropic-auth (PI_AUTH_VERSION), in /opt/pi-ext of an image built with MAGI_PI_AUTH_EXTENSION=1
-      extension_version: "3.9.1"     # `magi runtime update pi-auth`
+      extension_version: "3.10.0"    # `magi runtime update pi-auth`
       driver: pi
       # process-wide flags only (the driver appends prompt, model, thinking, session and tool flags): no discovered
       # extensions/skills/prompt templates/context files/themes. An API key needs no extension; an Anthropic login
