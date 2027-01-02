@@ -586,6 +586,8 @@ def unlooked(c: Coordinator, si: str) -> str | None:
     """The support that a run of row `si` went through, where the run ended and no look at the pod that began since has
     told whether the path stood."""
     with c.store.borrowed() as (st, mp):
+        if not SU.standing(st):
+            return None
         return next((got[0] for r in RN.of(st, TR.host_of(si)).values() if r.status == "ended" and r.seq > c.looked_from
                      and (got := SU.behind(st, mp, si, r.subject)) is not None), None)
 
