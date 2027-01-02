@@ -11,6 +11,7 @@ from magi.state import tracks as TR
 from magi.state.fold.findings import fix_site_form, on_host
 from magi.state.rows import same_target
 from magi.state.text import on_lines
+from magi.state.tracks import hostkey
 
 SAME_SUBJECT_MAX = 5           # the open leads on its subject that the author of a lead is shown
 
@@ -25,7 +26,7 @@ def alike(st, si: str, ev: Mapping[str, Any]) -> list[dict]:
             ("class", cls), ("file", fix_site_form(at).partition(":")[0] if at else None))
         return {(what, x) for what, x in given if x}
     own = subject(ev.get("topic"), ev.get("for_class"), site)
-    if not own or site and on_host(state, si, None, site):
+    if not own or site and on_host(state, si, None, site, hostkey(ev.get("host") or "")):
         return []
     here = same_target(state, st.map, ev.get("host") or si)
     found = [f for f in reversed(FC.unanswered(state)) if any(here(x) for x in FC.about(f) if x) and not own.isdisjoint(

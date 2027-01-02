@@ -14,11 +14,13 @@ from fixtures.coordinator import (
     FakeRuntime,
     calls_of,
     coordinator,
+    decide,
     handback,
     hold_role,
     hold_target,
     lab,
     on_row,
+    open_gate,
     open_gates,
     own_cfg,
     roles_of,
@@ -119,9 +121,24 @@ def test_a_scout_is_assigned_what_its_row_is_and_a_host_has_none(tmp_path):
         NET: SCOUT_LIST, ROW: SCOUT_LIST, repo: SCOUT_REPOSITORY}
     assert _on(rt, host) == ["handler"]
 
+@pytest.mark.parametrize("type_", ["lab", "client"])
+def test_a_range_approved_during_a_run_gets_its_scout_and_its_split_and_no_handler_of_its_own(tmp_path, type_):
+    host = "192.168.7.5"
+    d = amend_engagement(scoped(tmp_path, [("host", host)], type_=type_, mode="supervised"), admission="map")
+    with private(d) as s:
+        seed(s, host)
+        decide(s, host, "approved", open_gate(s, host, "new-host", "a network behind it", host=NET))
+    rt = FakeRuntime(scout_script(scout_answer(*({"host": h, "ports": ["22/tcp:ssh"]} for h in HOSTS)))[0])
+    _run(d, rt)
+    rows = rows_of(d)
+    assert {si: rows[si].get("parent") for si in (NET, *HOSTS)} == {NET: None, **dict.fromkeys(HOSTS, NET)}
+    assert _on(rt, NET) == ["scout"] and all("handler" in _on(rt, h) for h in HOSTS)
+
+
 @pytest.mark.parametrize("entry", [("domain", ROW), ("cidr", NET)])
 def test_a_scout_killed_at_any_write_ends_its_row_as_the_live_run_does(tmp_path, entry):
-    """A network's row splits into the hosts its scout mapped: a kill mid-map must not split it by half the map."""
+    """Each host a network's scout mapped ends as a row under it, whenever the kill came. Caught: a kill between a scout's
+    end and its row's leaves the row waiting for a second scout."""
     hosts = [{"host": HOSTS[0], "ports": ["22/tcp:ssh"]}, {"host": HOSTS[1], "ports": ["80/tcp:http"]}]
     answer = SSH if entry[0] == "domain" else scout_answer(*hosts)
     d = scoped(tmp_path / "live", [entry], mode="ctf")
@@ -134,6 +151,9 @@ def test_a_scout_killed_at_any_write_ends_its_row_as_the_live_run_does(tmp_path,
         assert _run(k.dir, again) == "done", k.after
         assert {si: (r["state"], r.get("parent")) for si, r in rows_of(k.dir).items()} == want, k.after
         assert _marked(k.dir) == set() and roles_of(again).count("scout") <= 1, k.after
+        if entry[0] == "cidr":              # its hosts are worked while its scout still maps
+            assert not _on(again, NET) or _on(again, NET) == ["scout"], k.after
+            continue
         spawned = min((e["seq"] for e in _log(k.dir, "handler.spawn")), default=0)
         [*_, down] = [e["seq"] for e in _log(k.dir, "target.memory") if not e.get("rescout") and e["seq"] < spawned]
         assert down < spawned, k.after

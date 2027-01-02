@@ -69,7 +69,7 @@ A target is a row of the coverage, worked on its own. Which hosts become targets
 
 The coordinator seeds the coverage from `scope.in` on a first run. An `asn` or `ad_domain` entry and one made only of special addresses, which name the pod itself or its link, get no row.
 
-**Under `map`** each entry is a row. A range or a `*.x` wildcard is scouted and then split: each mapped host becomes a row, up to 256, and the operator is asked about the rest. A name goes to the row that owns its address, as a virtual host of that row. An address in scope that no row owns opens a `new-host` gate, and in `ctf` a private one becomes a target at once.
+**Under `map`** each entry is a row. A range is swept and scouted, and no handler works it. Each host the map holds inside it becomes a row, whenever it was recorded, up to 256, and the operator is asked about the rest. A range the operator set aside makes no row until he reopens it. A `*.x` wildcard is scouted and then split once, by the same bound. A name goes to the row that owns its address, as a virtual host of that row. An address in scope that no row owns opens a `new-host` gate, and in `ctf` a private one becomes a target at once.
 
 **Under `inventory`** a host becomes a target only when it is promoted. A range, a domain and a repository have a row each, and the hosts the entries name one by one share the row `+hosts`. These rows are never split and no handler works them. Their scouts and the harness's pipelines record the hosts found in the inventory, a list kept apart from the coverage ([`ledger.md`](ledger.md#the-inventory)). A row closes when its pipelines are over and no host is left to read.
 
@@ -79,7 +79,7 @@ A **promotion** makes a host in scope a target. It comes from `magi scope promot
 
 `roe.depth` says how far the run goes. Under `recon` no promotion is taken, no handler starts, and a worker's typed command only looks at a target ([`worker-tools.md`](worker-tools.md)). It stands only under `inventory`. Unset, the kind of work decides it, `recon` for an external surface on a client's or a program's target and `testing` otherwise.
 
-A target declared later, by an edit of the file or by a `scope` command, is seeded at the next pass, or joins `+hosts` under `inventory`. An entry whose name a row already owns makes no second row under `map`.
+A target declared later, by an edit of the file or by a `scope` command, is seeded at the next pass, or joins `+hosts` under `inventory`. A range that the operator approves at a `new-host` gate is seeded with his approval under `map`, and worked like one the file names. An entry whose name a row already owns makes no second row under `map`.
 
 An Active Directory domain is recognised from its machines, wherever hosts are what the work covers. Once a host in scope states its domain, the domain enters the ledger's directory, unless the scope excludes it. That contacts nothing and adds no scope entry. The row of its domain controller then gets the method for such domains.
 
@@ -151,7 +151,7 @@ The tiers hold on a command line, in a script, in a program's source and on a ty
 
 ### What is read as a destination
 
-In a host position any shape counts, a single label included. The place of a URL is one for a word with no scheme where the tool itself puts a scheme before it (`curl dc01`), and not where the word may be a file's or an image's name (`git clone src`), nor in a program's source, where the words beside a tool's name are seldom its arguments. Elsewhere a dotted name counts when its last label is a country code, a common or lab top-level domain, or one that `scope.in` uses, and is not a file extension. An address in full counts nearly anywhere, except as a product version. A reserved name such as `.example` is no destination, nor is the authority of a URL such as `s3://`. In a program's source identifiers name nothing, while quoted names, addresses and URLs are read.
+In a host position any shape counts, a single label included. The place of a URL is one for a word with no scheme where the tool itself puts a scheme before it (`curl dc01`), and not where the word may be a file's or an image's name (`git clone src`), nor in a program's source, where the words beside a tool's name are seldom its arguments. Elsewhere a dotted name counts when its last label is a country code, a common or lab top-level domain, or one that `scope.in` uses, and is not a file extension. An address in full counts nearly anywhere, except as a product version. A reserved name such as `.example` is no destination, nor is a reverse name such as `10.in-addr.arpa`, which only a resolver is asked for, nor the authority of a URL such as `s3://`. In a program's source identifiers name nothing, while quoted names, addresses and URLs are read.
 
 A shell variable in a host position stands for the values the line gave it, and an array for all its elements. A variable whose value the check cannot trace names no destination.
 

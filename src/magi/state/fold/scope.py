@@ -120,7 +120,7 @@ def _rule_refused(st, mp, ev: M.RuleRefused, ts: str) -> str:
 @admit("coverage.decompose")
 def _decompose_admit(st, mp, ev: M.CoverageDecompose) -> None:
     r = _need(st, "coverage", "scope_item", ev.scope_item)
-    if why := LC.decompose_refusal(r):
+    if not ev.standing and (why := LC.decompose_refusal(r)):
         raise Refused(f"{ev.scope_item} {why}")
     if ev.scope_item in ev.hosts:
         raise Refused(f"{ev.scope_item} cannot be one of its own hosts")
@@ -138,7 +138,7 @@ def _decompose_by_map(st, mp, ev: M.CoverageDecompose, projected: Projected) -> 
                       "host becomes a target by a promotion (magi inventory promote)")
 
 
-@fold("coverage.decompose", coverage=lambda st, mp, ev: (ev.scope_item, *ev.hosts))
+@fold("coverage.decompose", coverage=lambda st, mp, ev: (*([] if ev.standing else [ev.scope_item]), *ev.hosts))
 def _decompose(st, mp, ev: M.CoverageDecompose, ts: str) -> str:
     parent = find(st["coverage"], "scope_item", ev.scope_item)
     if parent is None:
@@ -151,7 +151,8 @@ def _decompose(st, mp, ev: M.CoverageDecompose, ts: str) -> str:
         st["coverage"].append(row)
         new += 1
     children = sum(1 for r in st["coverage"] if r.get("parent") == ev.scope_item)
-    parent["state"], parent[LC.DECOMPOSED] = LC.DEFERRED, True
-    parent["note"] = ev.note or f"decomposed into {children} host row(s)"
-    parent["note_ts"] = ts
+    if not ev.standing:
+        parent["state"], parent[LC.DECOMPOSED] = LC.DEFERRED, True
+        parent["note"] = ev.note or f"decomposed into {children} host row(s)"
+        parent["note_ts"] = ts
     return f"decompose {ev.scope_item}: +{new} host row(s) ({children} in all)"

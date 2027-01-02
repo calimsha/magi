@@ -265,7 +265,7 @@ what you would have the operator do goes into your status or is an `ask`. You ma
 - for a live worker: `/handback <target> [note]` (interrupt with the wrap-up prompt), `/budget <target> +N`,
   `/retire <scope item>` (a fresh session continues the stage), `/cancel <target>`;
 - for a coverage row: `/hold <scope item>`, `/reopen <scope item>`, `/defer <scope item>`, `/prioritise <scope item>`
-  (allocation takes it before the other rows of its tier);
+  (allocation takes it before every other row but one a guardrail refusal blocks, which stays last);
 - `/order [--rows=<row>] <text>` (the operator's standing order, binding you and the sessions of the rows it names
   until it is withdrawn) and `/order-withdraw <O-n>`;
 - `/open-surface <repository row> <slug> <reason>`: an audit surface on a repository;

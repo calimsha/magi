@@ -75,8 +75,8 @@ When a handler slot is free, the coordinator starts the first row of a ranked li
 The list is sorted mainly by these questions, the first that tells two rows apart deciding:
 
 1. Did a model refuse the row's work? Such a row comes last.
-2. What would its next stage be about? The order is the kind of work's: a flag hunt and a red team work leads before first stages, the other kinds after. The final sweep comes late. Among rows whose next stage is of one kind, a row that was reopened comes early, and so does one on whose host the run holds a [right](ledger.md#credentials-and-accounts), before one with a credential still to try there. A login that worked is enough for that, whoever says it.
-3. Did the operator give the row priority?
+2. Did the operator give the row priority?
+3. What would its next stage be about? A row that nobody has worked goes before any lead, in every kind of work; the row of a lead counts as that lead. Once a row's first stage is over, the order is the kind of work's: a flag hunt and a red team take leads before every other step, the other kinds take the steps of the recon and the foothold before them. The final sweep comes late. Among rows whose next stage is of one kind, a row that was reopened comes early, and so does one on whose host the run holds a [right](ledger.md#credentials-and-accounts), before one with a credential still to try there. A login that worked is enough for that, whoever says it.
 4. How many tracks of the same host stand before it? This lets every host have its first track before any has a second.
 5. Which one stands first in the planner's queue? The queue lapses once 8 stages have begun, in fresh sessions or resumed ones, and with the planner's next turn.
 6. Which one has used fewer attempts, and which was created first?

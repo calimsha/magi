@@ -362,7 +362,7 @@ def frag_counts(v: TabView, out: dict[str, Any]) -> None:
 
 
 # the list of hosts: `recon` reads a seed's leads with its steps, and what was recorded of a step
-HOSTS = Reads(RK.SECTIONS | {"engagement", "coverage", "findings", "attempts", "dead_ends", "hosts", "scope_rules", IV.READINGS, SC.SCANNED,
+HOSTS = Reads(RK.SECTIONS | {"engagement", "coverage", "findings", "attempts", "dead_ends", "hosts", "host_addresses", "scope_rules", IV.READINGS, SC.SCANNED,
                              SETTINGS, *CL.KINDS},
               inputs={"settings": lambda v: v.settings, "tables": lambda v: v.tables})
 

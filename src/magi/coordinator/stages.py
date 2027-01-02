@@ -1253,7 +1253,7 @@ def owing(c: Coordinator) -> list[tuple[dict, OW.Step]]:
     with c.store.borrowed() as (st, mp):
         read, order = read_of(c, st, mp, closes_out=True), c.work.order
         return [(r, s) for si, r in read.rows.items()
-                if LC.row_held(st, r) is None and si not in read.gated and not TK.inventory_container(c, si, st)
+                if LC.row_held(st, r) is None and si not in read.gated and not TK.no_handler(c, si, st)
                 and (s := OW.step(read, si, order)) is not None]
 
 
@@ -1603,7 +1603,7 @@ def _passed_over(c: Coordinator, st: dict, ix: LS.Index, gated: Container[str], 
     `held_back` those the scope order holds, `gated` those with a pending gate a session parks on."""
     si = x["scope_item"]
     return bool(not AD.bound(c, si) or LC.row_held(st, x["row"]) or si in c.running or si in waiting or DV.holds(c, si)
-                or TR.host_of(si) in held_back or waits_for_toolchain(st, si) or TK.inventory_container(c, si, st)
+                or TR.host_of(si) in held_back or waits_for_toolchain(st, si) or TK.no_handler(c, si, st)
                 or (si in gated and not goes_past(c, si, st)) or LS.start_wait(st, si, ix=ix))
 
 

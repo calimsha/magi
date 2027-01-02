@@ -14,7 +14,7 @@ from fixtures.ledger_seed import held_grant
 from magi.coordinator import checklists as CHK
 from magi.coordinator import passes as PS
 from magi.engagement.loader import load_owner
-from magi.engagement.models import Roe
+from magi.engagement.models import Roe, Scope
 
 if TYPE_CHECKING:
     from magi.coordinator.loop import Coordinator
@@ -66,7 +66,7 @@ class Coord:
     def __init__(self, store, content: Path, *, work: str = "flag-hunt", checklists: list[str] | None = None) -> None:
         self.store = store
         self.rt = SimpleNamespace(content_dir=str(content))
-        self.eng = SimpleNamespace(slug="eng", work=work, checklists=checklists, roe=Roe())
+        self.eng = SimpleNamespace(slug="eng", work=work, checklists=checklists, roe=Roe(), scope=Scope())
         self.owner = load_owner("lab")
         self.work = SimpleNamespace(nuclei_tags=[])
         self.settings = SimpleNamespace(value={"admission": "map"}.get)

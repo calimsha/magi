@@ -303,11 +303,13 @@ The operator's last word wins over his earlier one and over the policy's. `deny 
 
 Under `admission: map`, the hosts a worker records on the map can become targets of their own. Each pass looks at the addresses in scope that no row owns. In `ctf` a private one gets a row at once, and any other gets a journal entry only. In the other modes the coordinator opens one `new-host` gate per address, once in the engagement. A pass makes at most 8 rows and gates, and the rest follow in later passes.
 
-Some addresses are never placed this way: the pod's own, the gateways of its routes, special addresses such as loopback, and addresses inside a range that has a row.
+Some addresses are never placed this way: the pod's own, the gateways of its routes, and special addresses such as loopback.
+
+An address inside a range that has a row asks no gate: under `map` it becomes a row below the narrowest such range in the next pass, for the range was admitted whole. It becomes none where the operator set that range aside, or where the host that holds the address is worked already or about to be.
 
 Which addresses are one host is what the sessions recorded in the field `addresses` of its record, and no text of a fact is read for it. An address that several hosts list is held by the first that listed it. A host that another one holds passes its own on to that one, and a record that would turn such a relation round leaves the address out.
 
-A name on an address that a row owns is a virtual host of that row. It joins the scope and the row's handler is told, but it gets no row. A name with no known address joins the scope without a row until the map gives it one. An approved `new-host` gate follows the same rules, and its `target` option makes the host a row in any case.
+A name on an address that a row owns is a virtual host of that row. It joins the scope and the row's handler is told, but it gets no row. A name with no known address joins the scope without a row until the map gives it one. An approved `new-host` gate follows the same rules, and its `target` option makes the host a row in any case. A range approved at one becomes a row that a scout maps first, as a range of `scope.in` does.
 
 Under `admission: inventory` the map makes no target. The coordinator only attaches names to the rows that own their address, and the host of a worker's approved `new-host` gate joins the scope and the inventory. A row then comes from a promotion alone ([`scope.md`](scope.md#admission-and-promotion)).
 

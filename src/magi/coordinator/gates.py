@@ -149,14 +149,14 @@ def _judged(c: Coordinator, gates: list[dict]) -> list[tuple[dict, GatePolicy]]:
 
 def unsettled(c: Coordinator) -> list[dict]:
     """The decided gates that a handler's start still has to tell its row's session: the run neither stops nor finishes
-    before. A held row's wait for its release, and an inventory row's are read by its scout."""
+    before. A held row's wait for its release, and those of a row no handler works are read by its scout."""
     st = c.store.state
     if GL.stop(st) is not None:
         return []
     lasting = HD.lasting(st)
     return [g for g in GT.of(st, status=GT.DECIDED) if not GK.FAMILY.of(g)
             and (row := TR.coverage_row(st, si := g["handler"])) and not LC.row_held(st, row)
-            and not TK.inventory_container(c, si, st) and (ST.due(c, si, st, lasting) or _starts_later(c, si))]
+            and not TK.no_handler(c, si, st) and (ST.due(c, si, st, lasting) or _starts_later(c, si))]
 
 
 def _starts_later(c: Coordinator, si: str) -> bool:

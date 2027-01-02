@@ -25,11 +25,13 @@ from fixtures.engyaml import edit_doc, scoped, text_of
 from fixtures.ledger_seed import came_of, journal_of, promoted, row, rows_of
 from fixtures.scope_rig import operator
 
+from magi.coordinator import gate_kinds as GK
 from magi.coordinator import seeding as SD
 from magi.coordinator import targets as T
 from magi.exec.scope import ScopeCheck
 from magi.state import EventStore
 from magi.state import facets as FC
+from magi.state import gates as GT
 
 
 @pytest.mark.parametrize("host,deny", [("172.16.5.10", True), ("203.0.113.7", False)])
@@ -241,3 +243,18 @@ def test_a_wildcard_split_makes_no_row_of_a_declared_ad_domains_own_name(tmp_pat
         {"host": "web.corp.acme.test", "addresses": ["10.0.0.10"], "ports": ["80/tcp:http"]}))
     asyncio.run(drive_ticks(coordinator(d, FakeRuntime(script)), 4))
     assert _rows(d) == {"*.acme.test", "web.corp.acme.test"}
+
+
+def test_a_host_found_on_two_networks_is_one_row_and_a_held_range_keeps_its_hold(tmp_path):
+    """The narrowest network's row takes the host, and the address that host holds elsewhere makes no second one."""
+    wide, narrow, other = "10.1.0.0/16", "10.1.2.0/24", "10.2.0.0/24"
+    c = coordinator(lab(tmp_path, hosts=(wide, narrow, other)), idle_runtime())
+    SD.seed(c)
+    assert GK.hold(c, GK.fault_gate(narrow, "work", "its scout failed"))
+    for h in ({"host": "10.1.2.7", "addresses": ["10.2.0.7"]}, {"host": "10.2.0.7"}, {"host": "10.1.9.9"}):
+        c.store.apply({"kind": "map.upsert_host", **h}, actor="coordinator")
+    asyncio.run(drive_ticks(c, 2))
+    rows = {r["scope_item"]: r.get("parent") for r in c.store.state["coverage"]}
+    assert rows == {wide: None, narrow: None, other: None, "10.1.2.7": narrow, "10.1.9.9": wide}
+    assert GT.hold_of(c.store.state, narrow) is not None and c.store.verify()
+    c.close()

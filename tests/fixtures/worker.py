@@ -28,6 +28,7 @@ from magi.mcp.refusal import ToolRefused
 from magi.mcp.registry import TOOLS
 from magi.mcp.worker import WorkerContext, build_worker_mcp, worker_context
 from magi.state import EventStore
+from magi.state import rows as RW
 from magi.state.modes import UnknownHostsPolicy
 
 
@@ -129,9 +130,10 @@ def _context(worker_id: str, role: str, scope_item: str, st: EventStore) -> Work
 
 def worker_ctx(tmp_path, role, worker_id="w1", *, type_="lab", mode="ctf", row="h1"):
     """A `role` session on row `row` of a fresh ledger. The row's handler session runs: `worker:w1`, or
-    `worker:handler-1` beside a session of another role."""
+    `worker:handler-1` beside a session of another role. A network's row has none."""
     st = seeded_store(tmp_path / role, (row,), type_=type_, mode=mode)
-    spawn(st, row, worker_id="worker:w1" if role == "handler" else "worker:handler-1")
+    if RW.container(row) != "cidr":
+        spawn(st, row, worker_id="worker:w1" if role == "handler" else "worker:handler-1")
     if role != "handler":
         st.runs.upsert_session(worker_id=worker_id, role=role, binding="b", session_id="x", status="working",
                                scope_item=row)

@@ -88,7 +88,7 @@ def plan(src: dict, dst: dict, mp: Mapping, ref: str) -> Plan:
             out.left.append((fid, why))
         elif (si := _row(names, src, f)) is None:
             out.left.append((fid, f"no row of this engagement goes by {f.get('scope_item') or f.get('affected') or '-'}"))
-        elif on_host(seen, si, root, site):
+        elif on_host(seen, si, root, site, f.get("affected")):
             out.known.append(fid)
         else:
             ev = _event(f, si, ref)

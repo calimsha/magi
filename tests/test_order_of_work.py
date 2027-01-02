@@ -5,7 +5,6 @@ import asyncio
 import pytest
 from fixtures.coordinator import (
     DELIV,
-    NET,
     SI,
     FakeRuntime,
     coordinator,
@@ -151,20 +150,23 @@ def test_a_decision_the_spent_allowance_keeps_from_its_row_is_told_by_the_next_r
     assert "APPROVED" in own["extra"] and named in (None, own["objective"])
 
 
+WILD = "*.shop.lab"
+
+
 def _marked(tmp_path, *evs: dict):
-    """A network that waits for its scout, with an approval nobody was told, a shell left on it and a stage queued, and what
+    """A wildcard that waits for its scout, with an approval nobody was told, a shell left on it and a stage queued, and what
     the operator recorded since."""
-    d = amend_engagement(lab(tmp_path, hosts=(NET,), type_="pentest/client", mode="supervised"), admission="map")
+    d = amend_engagement(lab(tmp_path, hosts=(WILD,), type_="pentest/client", mode="supervised"), admission="map")
     _goal(d)
     with EventStore(d) as s:
-        seed(s, NET)
-        s.apply({"kind": "target.memory", "scope_item": NET, "rescout": True})
-        s.apply({"kind": "cleanup.add", "what": "a shell", "where": NET, "scope_item": NET,
+        seed(s, WILD)
+        s.apply({"kind": "target.memory", "scope_item": WILD, "rescout": True})
+        s.apply({"kind": "cleanup.add", "what": "a shell", "where": WILD, "scope_item": WILD,
                  "cleanup_kind": "c2-session", "owner": "us"})
-        s.apply({"kind": "coverage.stage", "scope_item": NET, "how": "replace", "objective": NEXT, "stop_condition": "read"},
+        s.apply({"kind": "coverage.stage", "scope_item": WILD, "how": "replace", "objective": NEXT, "stop_condition": "read"},
                 actor="operator")
-        s.apply({"kind": "gate.open", "scope_item": NET, "gate_kind": "state-change", "next_step": "restart the mail host"})
-        s.apply({"kind": "gate.decide", "scope_item": NET, "next_step": "restart the mail host", "status": "approved"},
+        s.apply({"kind": "gate.open", "scope_item": WILD, "gate_kind": "state-change", "next_step": "restart the mail host"})
+        s.apply({"kind": "gate.decide", "scope_item": WILD, "next_step": "restart the mail host", "status": "approved"},
                 actor="operator")
         for ev in evs:
             s.apply(ev, actor="operator")
@@ -194,7 +196,7 @@ def test_a_run_that_starts_no_scout_ends_past_a_decision_its_row_keeps_for_the_n
     assert asyncio.run(asyncio.wait_for(c.run(), timeout=20)) == "done"
     assert not [x for x in rt.calls if x["role"] in ("handler", "scout")]
     with EventStore(d) as s:
-        assert [g["status"] for g in GT.of(s.state, NET)] == ["approved"]
+        assert [g["status"] for g in GT.of(s.state, WILD)] == ["approved"]
         s.apply(again, actor="operator")
     assert _scouts_first(d) == ("scout", True)
 

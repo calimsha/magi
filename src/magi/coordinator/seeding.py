@@ -38,6 +38,7 @@ from magi.state import landing as LD
 from magi.state import lifecycle as LC
 from magi.state import models as M
 from magi.state import picks as PK
+from magi.state import placement as PL
 from magi.state import rank as RK
 from magi.state import rows as RW
 from magi.state import tracks as TR
@@ -319,17 +320,22 @@ def _scout_ended(c: Coordinator, si: str, asker: HD.Asker, hops: Sequence[dict[s
 
 
 def _asks(c: Coordinator, si: str) -> bool:
-    """Whether picked host row `si` has an unanswered lead and a gate that is undecided, or decided with no session
-    told."""
+    """Whether row `si`, a network's or a picked host's with an unanswered lead, has a gate that is undecided, or decided
+    with no session told."""
     st = c.store.state
-    return bool(GT.of(st, si)) and bool(PK.unended(st, si))
+    gates = GT.of(st, si)
+    return any(map(GT.parks, gates)) if RW.container(si) == "cidr" else bool(gates) and bool(PK.unended(st, si))
 
 
 def _scouting_over(c: Coordinator, si: str, told: Collection[str] | None = None) -> None:
-    """End the wait of row `si` for its scout: a picked host's row closes, any other loses its mark and is split if it
-    is a container."""
-    if TR.hostless(c.store.state, si):
+    """End the wait of row `si` for its scout: the row of a picked host or of a network closes, any other loses its mark
+    and is split if it is a container."""
+    st = c.store.state
+    if TR.hostless(st, si):
         _lead_over(c, si, told)
+        return
+    if RW.container(si) == "cidr" and not T.by_inventory(c) and LC.takes_work(st, TR.coverage_row(st, si) or {}):
+        _close(c, si)
         return
     with c.memory.changing(si) as mem:
         mem.kept.rescout = False
@@ -405,17 +411,24 @@ def _part_ended(c: Coordinator, si: str, hops: Sequence[dict[str, Any]], work: W
 
 
 def _close(c: Coordinator, si: str) -> None:
-    """Close container row `si` on its inventory, set aside while anything of it is open or waiting. A close that the
-    ledger refuses holds the row for the operator."""
+    """Close container row `si` as enumerated, and its wait for a scout with it, set aside while anything of it is open or
+    waiting. Outside an inventory nobody is to settle what is left on a network, so its row ends as a split one does. A close
+    that the ledger refuses holds the row for the operator."""
     with c.store.borrowed() as (st, mp):
         hold = close_hold(st, mp, si)
-    waiting = c.store.inventory.tally(RW.own_names(st)).awaiting
-    note = (f"enumerated: {waiting} asset(s) of the inventory await a promotion (magi inventory promote)"
-            + (f"; set aside holding {hold.left} open or waiting" if hold.left else ""))
-    if c.apply(LC.enumerated_event(si, note, covered=not hold.left)) is None:
+    by_map, aside = not T.by_inventory(c), f"; set aside holding {hold.left} open or waiting" if hold.left else ""
+    note = ("each host mapped inside it is a target of its own" if by_map else
+            f"{c.store.inventory.tally(RW.own_names(st)).awaiting} asset(s) of the inventory await a promotion (magi inventory promote)")
+    if by_map and (hold.left or hold.alone):
+        closed = T.set_network_aside(c, si, f"{note}{aside}")
+    else:
+        with c.memory.changing(si) as mem:
+            mem.kept.rescout = False
+            closed = c.memory.write(si, [LC.enumerated_event(si, f"enumerated: {note}{aside}", covered=not hold.left)])
+    if not closed:
         why = ("every step of it is ruled out, so its close is the operator's (/close)" if hold.alone
                else "the ledger refused its close (coordinator.log names the refusal)")
-        GK.hold(c, GK.fault_gate(si, "harness", f"its inventory is recorded and {why}"))
+        GK.hold(c, GK.fault_gate(si, "harness", f"its hosts are recorded and {why}"))
 
 
 CLOSED_ASIDE = PS.Declared(frozenset(K.KINDS))       # what settles a facet may be any record
@@ -465,7 +478,7 @@ async def track_stage(c: Coordinator) -> bool:
 
 # what says which leads owe a row, and whether their host row takes one now
 LEAD_ROWS = PS.Declared(frozenset({"coverage", db.GATES, "findings", "attempts", "dead_ends", "handlers",
-                                   "target_memory", "scope"}), inputs=T.by_inventory)
+                                   "target_memory", "scope", PL.ADDRESSES}), inputs=T.by_inventory)
 
 
 def lead_rows(c: Coordinator) -> None:
@@ -474,7 +487,7 @@ def lead_rows(c: Coordinator) -> None:
     def read(lent: PS.Read, _moved: CH.Changes) -> dict[str, list[str]]:
         st = lent.st
         return {h: ids for h, ids in FC.rows_due(st).items()
-                if child_refusal(st, h) is None and not TK.inventory_container(c, h, st)}
+                if child_refusal(st, h) is None and not TK.no_handler(c, h, st)}
 
     def act(due: dict[str, list[str]]) -> bool:
         made = [c.apply({"kind": "coverage.tracks", "scope_item": h, "tracks": [TR.lead_slug(i) for i in ids],

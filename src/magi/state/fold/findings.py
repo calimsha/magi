@@ -294,18 +294,20 @@ def _refuted_by(st: dict, mp: dict, ev: M.FindingReviewEv) -> list[str]:
     return [] if hit is None else [d["id"] for d in st["dead_ends"] if d.get("refuted_by") == hit[0]["id"]]
 
 
-def _host(st: dict, si: str | None) -> str | None:
-    """The host a finding on row `si` is one root cause on: a target's source repository when it has one."""
-    return TR.finding_host(st, si) if si else None
+def _host(st: dict, si: str | None, about: str | None = None) -> str | None:
+    """The host a finding on row `si`, or a lead there about host `about`, is one root cause on: a target's source
+    repository when it has one."""
+    return TR.finding_host(st, FC.addressee(st, si, about) if about else si) if si else None
 
 
-def on_host(st: dict, si: str | None, root: str | None, fix_site: str | None) -> list[dict]:
-    """The findings and leads, in ledger order, on the host of row `si` whose flaw is the one `root` and
-    `fix_site` declare."""
-    host = _host(st, si)
+def on_host(st: dict, si: str | None, root: str | None, fix_site: str | None, about: str | None = None) -> list[dict]:
+    """The findings and leads, in ledger order, on the host of row `si`, or on that of host `about` which a lead there
+    names, whose flaw is the one `root` and `fix_site` declare."""
+    host = _host(st, si, about)
     if not host:
         return []
-    return [f for f in st["findings"] if same_flaw(f, root, fix_site) and _host(st, f.get("scope_item")) == host]
+    return [f for f in st["findings"] if same_flaw(f, root, fix_site)
+            and _host(st, f.get("scope_item"), f.get("affected") if is_lead(f) else None) == host]
 
 
 def accepted_twin(st: dict, f: dict) -> dict | None:
@@ -786,11 +788,12 @@ def _finding_add(st, mp, ev: M.FindingAdd, ts: str) -> str:
             + (f"; refutes {', '.join(refuted)}" if refuted else ""))
 
 
-def _known(st: dict, si: str, root: str | None, fix_site: str | None) -> str | None:
-    """What refuses a lead whose flaw a row on the host of `si` records already; None when none does."""
-    if not (have := on_host(st, si, root, fix_site)):
+def _known(st: dict, si: str, root: str | None, fix_site: str | None, about: str | None = None) -> str | None:
+    """What refuses a lead on row `si`, or about host `about`, whose flaw a row on that host records already; None when
+    none does."""
+    if not (have := on_host(st, si, root, fix_site, about)):
         return None
-    return (f"{have[0]['id']} already records that flaw on the host of {si} "
+    return (f"{have[0]['id']} already records that flaw on the host of {about or si} "
             f"({'a lead' if is_lead(have[0]) else 'a finding'})")
 
 
@@ -808,7 +811,7 @@ def _finding_lead_admit(st, mp, ev: M.FindingLead) -> M.FindingLead:
         raise Refused("lead ids are allocated by the store — omit `id`")
     if not (ev.root_cause or ev.fix_site):
         raise Refused("a lead names its flaw: a `root_cause` or a `fix_site`")
-    if (known := _known(st, ev.scope_item, ev.root_cause, ev.fix_site)) is not None:
+    if (known := _known(st, ev.scope_item, ev.root_cause, ev.fix_site, ev.affected)) is not None:
         raise Refused(f"{known}: nothing to import")
     return ev.model_copy(update={"id": _next_finding_id(st), "scope_item": _address(st, ev.scope_item)})
 
@@ -943,12 +946,12 @@ def _picked_on(st: dict, host: str) -> str | None:
 def _stamped(st: dict, ev: M.LeadAdd, si: str, by: str, origin: str) -> M.LeadAdd:
     """The lead as recorded, refused when a row of the host records its site already or its recorder holds its
     cap. One made of a picked lead for another host (`asset`) gets `on` from the pick that follows it."""
-    if ev.site is not None and (known := _known(st, si, None, ev.site)) is not None:
+    host = hostkey(ev.host or "") or ev.host
+    if ev.site is not None and (known := _known(st, si, None, ev.site, host)) is not None:
         raise Refused(f"{known}: nothing to hand over. Another doubt about the same place is a lead of its own: leave "
                       "`site` out and name the place in the claim")
     if (why := _cap_refusal(st, ev, si)) is not None:
         raise Refused(why)
-    host = hostkey(ev.host or "") or ev.host
     return ev.model_copy(update={"id": _next_finding_id(st), "by": by, "scope_item": si, "origin": origin, "host": host,
                                  "on": None if ev.asset else _picked_on(st, host or TR.host_of(si))})
 

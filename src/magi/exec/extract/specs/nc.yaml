@@ -132,3 +132,5 @@ examples:
     contacts: [dc01]
     files: {}
     runs: [nc]
+  - line: "nc x.mo 443"
+    contacts: [x.mo]

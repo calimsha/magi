@@ -51,9 +51,12 @@ def test_a_scout_that_ends_on_empty_turns_or_is_refused_is_rerun_on_the_scout_ch
         assert hops == [("ds-flash", "glm")] and metrics(st)["hops"]["fallback"] == 1
 
 
-def test_a_run_allowed_no_handler_scouts_every_network_and_the_next_plain_run_scouts_none_again(tmp_path):
-    """The plain run starts each network's handler though no scout mapped a host inside."""
-    hosts = [NET, "10.0.1.0/24", "10.0.2.0/24"]
+WILD = "*.shop.lab"
+
+
+def test_a_run_allowed_no_handler_scouts_every_wildcard_and_the_next_plain_run_scouts_none_again(tmp_path):
+    """The plain run starts each wildcard's handler though no scout mapped a name inside."""
+    hosts = [WILD, "*.tip.lab", "*.zoo.lab"]
     d = lab(tmp_path, hosts=hosts)
     script, _ = scout_script(scout_answer())
     none, plain = FakeRuntime(script), FakeRuntime(script)
@@ -65,7 +68,7 @@ def test_a_run_allowed_no_handler_scouts_every_network_and_the_next_plain_run_sc
 
 # ---------------------------------------------------------------- a scout no handler started, blocked by its target
 
-WAF = "every request to 10.0.0.0/24 is answered by a WAF block page since the port sweep"
+WAF = "every request to shop.lab is answered by a WAF block page since the port sweep"
 ANSWER = "the client allowlisted the pod: stay under 5 requests a second"
 
 
@@ -98,27 +101,27 @@ def _on(rt, host: str) -> list[tuple[str, str]]:
 
 def test_a_reopen_of_a_row_its_blocked_scout_holds_runs_the_scout_again_before_its_handler(tmp_path):
     """The scout is told that what blocked the last one is dealt with."""
-    d = lab(tmp_path, hosts=(NET,))
-    script, scouts = _blocked_first(NET)
+    d = lab(tmp_path, hosts=(WILD,))
+    script, scouts = _blocked_first(WILD)
     rt = FakeRuntime(script)
     assert _unattended(d, rt) == "paused"
-    submit_live(d, {"cmd": "reopen", "target": NET})
+    submit_live(d, {"cmd": "reopen", "target": WILD})
     assert _unattended(d, rt) == "done"
-    assert _on(rt, NET) == [("scout", NET), ("scout", NET), ("handler", NET)]
+    assert _on(rt, WILD) == [("scout", WILD), ("scout", WILD), ("handler", WILD)]
     assert f"({WAF})" in scouts[1]["objective"]
     assert len(_asks(d)) == 1
 
 
 def test_a_reopen_after_a_denial_runs_the_scout_again_with_no_answer(tmp_path):
-    d = lab(tmp_path, hosts=(NET,))
-    script, scouts = _blocked_first(NET)
+    d = lab(tmp_path, hosts=(WILD,))
+    script, scouts = _blocked_first(WILD)
     rt = FakeRuntime(script)
     assert _unattended(d, rt) == "paused"
-    decide(d, NET, "denied")
+    decide(d, WILD, "denied")
     assert _unattended(d, rt) == "done"
-    submit_live(d, {"cmd": "reopen", "target": NET})
+    submit_live(d, {"cmd": "reopen", "target": WILD})
     assert _unattended(d, rt) == "done"
-    assert _on(rt, NET) == [("scout", NET), ("scout", NET), ("handler", NET)]
+    assert _on(rt, WILD) == [("scout", WILD), ("scout", WILD), ("handler", WILD)]
     assert WAF not in scouts[1]["objective"] and len(_asks(d)) == 1
 
 
@@ -127,16 +130,16 @@ def test_a_reopen_after_a_denial_runs_the_scout_again_with_no_answer(tmp_path):
 
 def test_a_released_row_whose_ask_is_still_pending_waits_for_that_decision_before_its_scout(tmp_path):
     """A release and the ask's answer are two writes: a release alone starts no session on the row."""
-    d = lab(tmp_path, hosts=(NET,))
-    script, scouts = _blocked_first(NET)
+    d = lab(tmp_path, hosts=(WILD,))
+    script, scouts = _blocked_first(WILD)
     rt = FakeRuntime(script)
     assert _unattended(d, rt) == "paused"
-    EventStore(d).apply(LC.reopen_event(NET, "reopened by an operator steer", facets=False))
+    EventStore(d).apply(LC.reopen_event(WILD, "reopened by an operator steer", facets=False))
     assert _unattended(d, rt) == "paused"
-    assert _on(rt, NET) == [("scout", NET)] and [g["status"] for g in open_gates(d)] == ["pending"]
-    decide(d, NET, "approved", note=ANSWER)
+    assert _on(rt, WILD) == [("scout", WILD)] and [g["status"] for g in open_gates(d)] == ["pending"]
+    decide(d, WILD, "approved", note=ANSWER)
     assert _unattended(d, rt) == "done"
-    assert _on(rt, NET) == [("scout", NET), ("scout", NET), ("handler", NET)] and scouts[1]["objective"].endswith(ANSWER)
+    assert _on(rt, WILD) == [("scout", WILD), ("scout", WILD), ("handler", WILD)] and scouts[1]["objective"].endswith(ANSWER)
 
 
 def test_unknown_skills_and_refs_the_planner_names_are_dropped_and_logged(tmp_path):

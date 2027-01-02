@@ -74,7 +74,8 @@ Before a session works a host, the harness runs tools of its own on it. No model
    `vhosts.tsv` holds those answered in a way of their own. That takes about 100 seconds a domain at 50 requests a
    second and over 8 minutes at 10. A host behind a CDN is not asked.
 
-A red team, a code audit and OSINT have no such steps by default. A red team gets them when its `checklists` name
+A red team, a code audit and OSINT have no such steps by default, but for the sweep of a red team's private range. A red
+team gets them when its `checklists` name
 [them](engagement-files.md#the-checklists-a-row-is-held-to).
 
 The row's first session waits until these runs are over, except for the UDP scan and the look for virtual hosts, which go
@@ -117,7 +118,8 @@ a host also act on the rows of its leads that are open or set aside; on a lead's
 
 Up to `budgets.max_handlers_per_host` rows of one host (6) and `budgets.max_concurrent_handlers` in all (8) are worked
 at once. The next row is chosen by the kind of its next step: first look and foothold, then leads, then the other steps,
-then a deeper look at what the inputs stayed silent to. A flag hunt and a red team put leads first.
+then a deeper look at what the inputs stayed silent to. A flag hunt and a red team take the leads right after the first
+look.
 
 A known vulnerability with exploit code is tried on one host of the product first. Proved there, it reopens the hosts
 that run the same product and closed before without an answer on it, with 4 more attempts each.
@@ -364,7 +366,7 @@ Steering it:
 | `magi hold <target>`, `magi reopen <target>` | stops the session of a target and starts no other; its jobs in the pod go on. Reopen takes it up again, and works a finished target once more |
 | `magi cancel <target> --yes` | ends its session and what it runs in the pod, and holds the target; the harness's own scans go on |
 | `magi defer <target>` | sets a target aside |
-| `magi prioritise <target>`, `magi prioritise-clear <target>` | works it before the others whose next step is of the same kind, or takes that back |
+| `magi prioritise <target>`, `magi prioritise-clear <target>` | works it before the others, or takes that back; a target whose work a model refused stays last |
 | `magi close <target> <verdict> "<reason>"` | closes a target whose questions are all ruled out; the verdict is `finding`, `clean`, `exhausted_budget` or `exhausted_transient` |
 | `magi budget <target> <n>` | gives the session at work on a target n more tool calls |
 | `magi handback <target> [<note>]` | ends the running turn of a handler and has it report what it has; the note says what the report should cover |
@@ -689,7 +691,7 @@ flag hunt and a red team, the records the target owes. One handler session start
 
 A new engagement has no rows before its first run, so `--stage` is refused there. Run
 `magi run --row <target> --max-spawns 0` first. The stage is refused too on a finished row (reopen it), on a repository
-cut into surfaces and a range split into hosts (name one of them), and on a row whose session is running.
+cut into surfaces and a range (name one of its hosts), and on a row whose session is running.
 
 To try another model, set it for the run and set it back afterwards:
 
@@ -856,7 +858,7 @@ The hosts the scope names share one row, `+hosts`. A wildcard or a network has a
    does.
 
 The scans and the reading are the steps of the `external-methodology` checklist. A red team does not hold it: there the
-scout of the range starts what scans it finds useful. Name it under
+harness sweeps a private range, and its scout starts what other scans it finds useful. Name it under
 [`checklists`](engagement-files.md#the-checklists-a-row-is-held-to) to have the harness run them all.
 
 Some of these scans tell the names of the scope to others: the archives, Microsoft, the public sources and resolvers, and

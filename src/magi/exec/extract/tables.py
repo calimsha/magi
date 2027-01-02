@@ -35,8 +35,9 @@ SETTING = re.compile(r"\s*([A-Za-z][\w.]*)\s*(?:=\s*|\s+)(.*)", re.DOTALL)
 # Network tools whose row lists every option that takes no value, as the pod's binaries document them. An option it does
 # not list consumes the token after it, which is still a destination when it is a dotted host name.
 NET_TOOLS = _names(lambda r: r.by == "flags")
-# Reserved names (RFC 2606): a hostname under these TLDs resolves nowhere, so it is never a destination.
-RESERVED_TLDS = (".example", ".invalid")
+# How a name ends that is never a destination: a reserved TLD (RFC 2606) resolves nowhere, and a reverse zone holds no
+# host, but the names a resolver is asked for. Not all of `.arpa`: `home.arpa` has hosts.
+RESERVED_TLDS = (".example", ".invalid", "in-addr.arpa", "ip6.arpa")
 # URL schemes whose authority is no network host: a file, a bucket, a browser's own page, a resource an MCP server
 # lists. A compound scheme reads as its last part, its transport (`git+file`).
 NON_NETWORK_SCHEMES = frozenset({"file", "s3", "s3a", "s3n", "gs", "gcs", "az", "memory", "chrome", "chrome-extension",
@@ -79,7 +80,7 @@ FILE_EXT = {
     "gnmap", "sarif", "sast", "req", "burp", "msf", "rc", "hcl", "tf", "sum", "mod", "whl", "egg", "deb", "rpm", "apk",
     "ipa", "img", "iso", "service", "socket", "timer", "pid", "out", "err", "cast", "sess", "cookie", "hash",
     "wav", "mp3", "ogg", "flac", "m4a", "mp4", "webm", "mkv", "avi",
-    "cookies", "har", "headers", "resp", "jsonl", "ndjson", "p12", "pfx", "jks", "csr", "xsl", "kdbx", "map",
+    "cookies", "har", "headers", "resp", "jsonl", "ndjson", "p12", "pfx", "jks", "csr", "xsl", "kdbx", "map", "mo",
 }
 # The command that runs a program file of an extension, which a pane shows for a client that is one (`psexec.py`).
 SCRIPT_RUNNERS = {"py": "python", "rb": "ruby", "pl": "perl", "jar": "java"}

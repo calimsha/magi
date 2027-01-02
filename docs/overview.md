@@ -80,7 +80,7 @@ and a search for further virtual hosts, which goes on beside the sessions. What 
 the first session starts. A pipeline that failed, or that found a name somebody must judge, leaves its step to a session.
 
 The first session on a host is its **handler**, the worker that owns the row. Ranges, wildcard domains and repositories
-get a **scout** first, which maps them. Where the map makes the targets, a range is then split into rows of its hosts;
+get a **scout** first, which maps them. Where the map makes the targets, each host found in a range gets a row of its own;
 where an inventory holds them, it is not ([below](#what-becomes-a-target)). A repository is usually split into **audit
 surfaces**, each one class of weakness or one business module.
 
@@ -310,7 +310,7 @@ check: contact with the subject waits at a gate instead.
 
 Being in scope and being a target are different things. The engagement's **admission** says what makes a host a target:
 
-- `map`: each entry that names a host is a target, and so is every host a scout maps in a range, up to 256 per
+- `map`: each entry that names a host is a target, and so is every host recorded in a range, up to 256 per
   range before a gate asks. A host that turns up elsewhere in scope waits at a `new-host` gate. In `ctf` a private one
   becomes a target at once.
 - `inventory`: scouts and pipelines list the hosts first, in an **inventory** apart from the coverage. A host becomes a

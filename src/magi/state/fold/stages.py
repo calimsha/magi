@@ -17,6 +17,7 @@ from typing import Any
 from .. import facets as FC
 from .. import lifecycle as LC
 from .. import models as M
+from .. import rows as RW
 from .. import staged as SG
 from .. import standing as SDG
 from .. import tracks as TR
@@ -36,6 +37,8 @@ def refusal(st: dict, si: str) -> str | None:
         return "is split into its hosts: set the next stage of one of them"
     if why := LC.shut(r):
         return why
+    if RW.container(si) == "cidr":
+        return "is a network, which no handler works: its scout maps it, and a host found inside it is a row once it is a target"
     h = find(st["handlers"], "scope_item", si)
     if h is not None and h.get("status") == "active":
         return "has a session at work: steer it, or wait for its hand-back"

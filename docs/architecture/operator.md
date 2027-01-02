@@ -72,7 +72,7 @@ With no run live, the command itself applies what it recorded, except a gate dec
 | `hold <row>` | holds the row and ends its session; its shells, tunnels and jobs keep running |
 | `defer <row>` | sets the row aside and ends its session; a row that is closed already stays closed |
 | `reopen <row>` | releases a held row, or puts a deferred or closed one back to work |
-| `prioritise <row>`, `prioritise-clear <row>` | works the row before the others of its tier until it closes, or takes that back |
+| `prioritise <row>`, `prioritise-clear <row>` | works the row before the others until it closes, or takes that back; one a model refused stays last |
 | `steer! <row> <text>` | ends the session's turn and makes the text its next prompt; with no session running the text waits on the row |
 | `handback <row>` | ends the session's turn with the prompt to hand back; a session that then ends its turn without a hand-back, while no gate holds it, is retired |
 | `retire <row>` | ends the handler's session; a fresh one continues the stage from the ledger |

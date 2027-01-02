@@ -4,12 +4,16 @@ import asyncio
 import random
 from unittest.mock import patch
 
+import pytest
 from fixtures.coordinator import (
     NET,
     coordinator,
     cut_coordinator,
+    decide,
     idle_runtime,
     lab,
+    open_gate,
+    run_coordinator,
     tick_at,
     use_pod,
     written,
@@ -104,14 +108,18 @@ def test_a_placement_pass_decides_by_the_scope_its_ledger_records(tmp_path):
     c.close()
 
 
-def test_a_declared_network_is_marked_for_its_scout_in_the_write_that_makes_it_a_row(tmp_path):
+@pytest.mark.parametrize("by", ["an edit of the file", "an approved gate"])
+def test_a_network_that_joins_during_a_run_is_marked_for_its_scout_in_the_write_that_makes_it_a_row(tmp_path, by):
     """A process that died between the two would leave a network no scout maps."""
     d = lab(tmp_path / "live")
     c = coordinator(d, idle_runtime())
     seed(c.store, "10.0.0.5")
     _place(c)
-    with edit_engagement(d, c.store, cfg=frozen_cfg(), source="operator") as ed:
-        add_scope_entry(ed.doc, scope_entry_for("10.0.8.0/24", "late"), "in", work=ed.work)
+    if by == "an approved gate":
+        decide(c.store, "10.0.0.5", "approved", open_gate(c.store, "10.0.0.5", "new-host", "found it", host="10.0.8.0/24"))
+    else:
+        with edit_engagement(d, c.store, cfg=frozen_cfg(), source="operator") as ed:
+            add_scope_entry(ed.doc, scope_entry_for("10.0.8.0/24", "late"), "in", work=ed.work)
     at = c.store.state["last_seq"]
     writes: list[int] = []                                    # the head after each write: where a process can end
     whole = EventStore._write
@@ -121,11 +129,10 @@ def test_a_declared_network_is_marked_for_its_scout_in_the_write_that_makes_it_a
         writes.append(self.state["last_seq"])
         return done
     with patch.object(EventStore, "_write", write):
-        _place(c)
+        run_coordinator(c, once=True)
     made = c.store.log.events(at, ("coverage.seed",))[0]["seq"]
-    cut = cut_coordinator(d, tmp_path / "cut", c.store.state["last_seq"])
-    assert cut.memory.m("10.0.8.0/24").kept.rescout and c.memory.m("10.0.8.0/24").kept.rescout
-    assert writes[-1] > made and made not in writes          # no process ends between the row and its mark
+    cut = cut_coordinator(d, tmp_path / "cut", next(at for at in writes if at >= made))      # the first head that holds the row
+    assert cut.memory.m("10.0.8.0/24").kept.rescout
     cut.close()
     c.close()
 

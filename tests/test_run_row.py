@@ -39,7 +39,7 @@ from magi.engagement.models import Engagement
 from magi.runtime import worker_run
 
 B, C = "10.0.0.6", "10.0.0.7"
-NEXT_NET = "10.0.1.0/24"        # a range: a scout maps it first
+WILD = "*.next.lab"        # a wildcard: a scout maps it first
 FILES = {**DELIV, **{f"/workspace/findings/{si}-weak-config.md": "# weak config\nthe draft" for si in (SI, B, C)}}
 MINE = "Test the mail configuration --stop every setting read"
 STEP = "write a marker file on the target"
@@ -96,7 +96,7 @@ def _owe(d: Path, si: str, debt: str) -> None:
     """What the ledger owes row `si` before the run: its first stage or scout (`none`), a stage of the operator's, the
     stage its hand-back named, the review of a draft, the start a decided gate makes due, or a steer."""
     if debt == "none":
-        if si == NEXT_NET:
+        if si == WILD:
             with private(d) as s:
                 s.apply({"kind": "target.memory", "scope_item": si, "rescout": True}, actor="coordinator")
         return
@@ -121,11 +121,11 @@ def test_whatever_the_rows_are_owed_a_bound_run_starts_the_bound_rows_work_alone
     """O1: for any mix of debts in the ledger, goals met or not,
     every session the run starts is a handler's or a scout's of the bound row."""
     rnd = random.Random(n)
-    rows = [SI, B, NEXT_NET]
+    rows = [SI, B, WILD]
     d = lab(tmp_path, hosts=rows, mode=rnd.choice(("ctf", "supervised")))
     seed(d, *rows).close()
     for si in rows:
-        _owe(d, si, rnd.choice(("none", "stage", "next", "gate", "steer", *(("review",) if si != NEXT_NET else ()))))
+        _owe(d, si, rnd.choice(("none", "stage", "next", "gate", "steer", *(("review",) if si != WILD else ()))))
     head, row, rt = _head(d), rnd.choice(rows), FakeRuntime(_script(rnd.choice((NEXT, CLEAN))))
     res = magi_run(d, rt, "--row", row, "--max-spawns", str(rnd.randint(0, 3)))
     assert res.exit_code in (0, 1) and verdict_said(res) == "paused", res.output
@@ -175,11 +175,11 @@ def test_a_stage_given_beside_a_live_run_is_refused_and_not_recorded(tmp_path, m
 
 def test_the_seed_of_a_bound_run_records_every_row_and_its_scout_runs_alone(tmp_path, magi_run):
     """A new ledger is seeded with every row; `--max-spawns 0` on a network runs its scout alone."""
-    d = lab(tmp_path, hosts=(SI, NEXT_NET, C))
+    d = lab(tmp_path, hosts=(SI, WILD, C))
     rt = FakeRuntime(_script(CLEAN))
-    res = magi_run(d, rt, "--row", NEXT_NET, "--max-spawns", "0")
-    assert (res.exit_code, [(x["role"], x["scope_item"]) for x in rt.calls]) == (0, [("scout", NEXT_NET)]), res.output
-    assert [r["scope_item"] for r in _state(d)["coverage"]] == [SI, NEXT_NET, C]
+    res = magi_run(d, rt, "--row", WILD, "--max-spawns", "0")
+    assert (res.exit_code, [(x["role"], x["scope_item"]) for x in rt.calls]) == (0, [("scout", WILD)]), res.output
+    assert [r["scope_item"] for r in _state(d)["coverage"]] == [SI, WILD, C]
     fresh = lab(tmp_path / "fresh", hosts=(SI,))
     assert magi_run(fresh, rt, "--row", B).exit_code == 2 and len(rt.calls) == 1
 

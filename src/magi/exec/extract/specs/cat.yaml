@@ -11,3 +11,7 @@ examples:
     contacts: []
     files: {shell: [f]}
     runs: [cat, sh]
+  # a message catalogue, though `mo` is a country code too
+  - line: "cat locale/de/LC_MESSAGES/shadow.mo gshadow.mo"
+    contacts: []
+    mentions: []

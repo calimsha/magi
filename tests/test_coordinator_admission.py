@@ -47,6 +47,7 @@ from magi.state import gates as GT
 from magi.state import goals as GL
 from magi.state import inventory as IV
 from magi.state import lifecycle as LC
+from magi.state import not_tested as NT
 from magi.state import rows as RW
 from magi.state import tracks as TR
 from magi.state.fold.control import recorded_settings
@@ -219,8 +220,8 @@ def test_a_seed_opens_the_step_of_a_search_only_where_the_operator_let_it_or_ask
 
 
 @pytest.mark.parametrize(("pair", "names"), [("external-surface/client", "public"), ("external-surface/client", None), ("red-team/client", None)])
-def test_a_seed_opens_the_census_steps_that_fit_it_and_a_work_that_lists_none_opens_none(tmp_path, pair, names):
-    """Each seed opens the shipped census steps that fit its kind, a red team's none; beside a private network, names not
+def test_a_seed_opens_the_census_steps_that_fit_it_and_a_red_team_sweeps_a_private_network_alone(tmp_path, pair, names):
+    """Each seed opens the shipped census steps that fit its kind, a red team's the sweep of a private network alone; beside a private network, names not
     said public get no step that asks a third party."""
     d = amend_engagement(scoped(tmp_path, [("domain", WILD), ("cidr", PRIVATE), ("cidr", PUBLIC), *NAMING], type_=pair),
                          checklists=None, admission="inventory", scope=lambda was: {**was, **({"names": names} if names else {})})
@@ -238,7 +239,7 @@ def test_a_seed_opens_the_census_steps_that_fit_it_and_a_work_that_lists_none_op
                  "ext-exposed"],
         RW.HOSTS: asks(["ext-resolve", "ext-archive", "ext-tenant", "ext-ports", "ext-web", "ext-tls", "ext-js", "ext-archive-check",
                         "int-ssh", "ext-auth-surface", "ext-detect", "ext-takeover", "ext-exposed"])}
-        if pair == "external-surface/client" else {WILD: [], PRIVATE: [], PUBLIC: [], RW.HOSTS: []})
+        if pair == "external-surface/client" else {WILD: [], PRIVATE: ["int-sweep"], PUBLIC: [], RW.HOSTS: []})
 
 
 NAMED, ON_URL, ONE = "portal.other.test", "shop.other.test", "192.0.2.7"
@@ -484,3 +485,27 @@ def test_g4_a_decision_on_an_inventory_row_set_aside_stays_decided_until_its_nex
     with EventStore(rig.d) as s:
         assert [(e["worker_id"], list(e["told"])) for e in s.log.events(kinds=("session.read",)) if e["told"]] == [
             (f"worker:{scout['worker_id']}", [LOGIN_STEP])]
+
+
+@pytest.mark.parametrize("pair", ["flag-hunt/lab", "red-team/client", "pentest/client"])
+def test_a_network_worked_by_the_map_holds_the_sweep_of_a_private_range_and_no_census(tmp_path, pair):
+    d = amend_engagement(scoped(tmp_path, [("cidr", PRIVATE), ("cidr", PUBLIC), ("domain", WILD)], type_=pair), checklists=None, admission="map")
+    c = coordinator(d, FakeRuntime(scout_script()[0]))
+    SD.seed(c)
+    c.scan_checklists()
+    held = {r["scope_item"]: [f["decl"].get("run") for f in FC.of(r)] for r in c.store.state["coverage"]}
+    c.close()
+    assert held == {PRIVATE: ["int-sweep"], PUBLIC: [], WILD: []}
+
+
+def test_a_range_whose_lead_names_no_target_is_set_aside_as_a_split_one_and_the_lead_is_told_as_not_tested(tmp_path):
+    """No handler works a network, so a lead left there would keep the run from ever covering its scope."""
+    def found(call: dict) -> dict:
+        lead = {"kind": "lead.add", "scope_item": SMALL, "claim": "a panel answers", "saw": "a login page", "site": "/panel", "host": "10.99.0.9"}
+        return {**(got := _found(call)), "emit": [*got["emit"], lead]}
+    d, run = _small_range(tmp_path, "lab", "ctf", found)
+    assert run() == ("done", {FIRST, SECOND})
+    with EventStore(d) as s, s.borrowed() as (st, mp):
+        row = row_of(d, SMALL)
+        assert (row["state"], row["verdict"], LC.decomposed(row)) == ("deferred", "not_reached", True) and GL.covered(st)
+        assert [p.id for p in NT.not_tested(s, st, mp).leads[1]] == ["F-001"]

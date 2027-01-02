@@ -314,7 +314,7 @@ The row of a network, a wildcard or the list of named hosts, whose hosts go to t
 _Avoid_: container (the code's word)
 
 **Decomposition parent**:
-The row of a network or a wildcard that a scout maps and whose live hosts then become rows of their own. This is the other way to work a wide scope, without an inventory. More hosts than a set number wait for the operator.
+The row of a network or a wildcard that a scout maps and whose hosts become rows of their own: a network's as each is recorded, a wildcard's once, after its scout. This is the other way to work a wide scope, without an inventory. More hosts than a set number wait for the operator.
 
 **Row names**:
 The names one row answers to: its scope item, its host, and the host names the map places on it. They decide which row a record belongs to.

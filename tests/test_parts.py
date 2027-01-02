@@ -8,7 +8,6 @@ from typing import cast
 import pytest
 from fixtures.commands import operator_ctx
 from fixtures.coordinator import (
-    NET,
     FakeRuntime,
     calls_of,
     coordinator,
@@ -215,10 +214,13 @@ def test_a_steer_to_a_row_read_in_parts_is_refused_with_the_two_ways_that_reach_
         assert execute(ctx, "lead add", {"target": SINGLES[0], "claim": "its export answers without a session"})
 
 
+WILD = "*.shop.lab"
+
+
 def test_a_steer_to_a_row_of_one_scout_is_delivered_by_its_first_prompt_and_told_to_no_later_session(tmp_path):
-    d, said = lab(tmp_path, hosts=(NET,)), "start with the export of the portal"
+    d, said = lab(tmp_path, hosts=(WILD,)), "start with the export of the portal"
     with EventStore(d) as s:
-        execute(operator_ctx(d, s), "steer", {"target": NET, "text": said})
+        execute(operator_ctx(d, s), "steer", {"target": WILD, "text": said})
     c = coordinator(d, FakeRuntime(scout_script(handback("mapped"))[0]), wait_for_operator=False)
     run_coordinator(c)
     first, *later = cast(FakeRuntime, c.rt).calls
