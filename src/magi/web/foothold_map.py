@@ -118,7 +118,7 @@ def path(store: EventStore) -> dict[str, Any]:
     st, mp = store.state, store.map
     p, name = P.paths(st, mp), _Names(st)
     ts = _when(store, [s for x in p.steps for s in (x.step, *x.others[:OTHERS_SHOWN])])
-    effects = {e.reached[0].at: RW.find(st["findings"], "id", e.id) or {} for e in p.ends if e.kind == "effect"}
+    effects = {r.at: RW.find(st["findings"], "id", r.grave) or {} for e in p.ends for r in e.reached if r.grave}
 
     def step(x: P.Shown) -> dict[str, Any]:
         s, end = x.step, effects.get(x.step.at)

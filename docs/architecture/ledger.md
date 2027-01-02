@@ -308,7 +308,7 @@ A start that code works out is read at the position of the record, so nothing ga
 
 ### Ends
 
-An **end** is what a way leads to, and nobody types one. The ends are the goals that were met, the newest first, and below them the steps whose accepted finding of high or critical severity is demonstrated. A goal is joined to its step through the results its declaration names: by the finding that documents a result or, where none does, as with a flag that was read, by the strongest foothold the run then held on that host, which counts as worked out. A goal met by the operator's word alone stands without a way. To administer a machine is a step like any other.
+An **end** is what a way leads to, and nobody types one. The ends are the goals that were met, the newest first, and below them the steps whose accepted finding of high or critical severity is demonstrated. A goal is joined to its step through the results its declaration names: by the finding that documents a result or, where none does, as with a flag that was read, by the strongest foothold the run then held on that host, which counts as worked out. A goal met by the operator's word alone stands without a way. Where the step a goal was reached at also shows such an effect, the goal is the one end there and names the severity and the finding; an effect before or after that step keeps an end of its own. To administer a machine is a step like any other.
 
 At most 12 ends with 24 steps are told. Steps that several ways share are told once, the middle of a way that does not fit is folded, and what is left out is counted. Intel ([`web.md`](web.md#the-chain-page)), the client's report, the ledger document and the debrief tell the same ways.
 

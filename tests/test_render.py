@@ -528,6 +528,16 @@ def test_the_chain_tells_each_end_a_table_a_way_and_names_no_secret_to_a_client(
         assert text.count("is worked out from the records") == 1
     assert "password of keller (loot/keller.txt)" in internal and f"{other} ([V-0" in internal and s.verify()
     assert f"effect {read}" in viewed(s, "debrief") and "1. The customer table can be read" in viewed(s, "debrief")
+    # the effect is shown to be the step that met the goal: one end, and the effect before it keeps its own
+    ways.link(s, "a login at the echo service", ways.at(B, "runs", account="keller"), {"credential": "loot/keller.txt"}, finding=other)
+    for text, said in ((_chain_of(s), "Effect shown where it was met: high, [V-0"), (_chain_of(s, "internal"), f"Effect shown where it was met: high, {other} ([V-0")):
+        goal, effect = text.split("### ")[1:]
+        assert said in goal and "The customer table" in effect.splitlines()[0] and text.count("a login at the echo service") == 1
+        assert "No step before" not in text and "not listed here" not in text
+    told = viewed(s, "debrief")
+    assert f"Run commands on the second host (high effect {other})" in told and f"effect {other}:" not in told and "WAYS to 2 ends" in told
+    [apart] = [d.text for d in render(s, Selection(min_severity="critical")) if "## Attack chain" in d.text]
+    assert "Effect shown where it was met: outside this selection." in apart
 
 
 def test_a_goal_says_how_many_more_ways_to_it_found_no_room(tmp_path):

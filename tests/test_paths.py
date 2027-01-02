@@ -97,6 +97,13 @@ def test_goals_come_first_and_each_is_joined_to_the_step_its_result_shows(tmp_pa
     assert {x.step.at: x.claimed for x in p.steps}[FH.Effect(draft)]
     s.apply({"kind": "finding.review", "id": shell, "verdict": "accept"})
     assert not {x.step.at: x.claimed for x in _paths(s).steps}[FH.Foothold(HOST, "", "runs")]
+    # the finding is proven and grave now: the goals met at its step are the ends, and name it where they were met there
+    deeper = ways.finding(s, "sudo", on=HOST, severity="critical")
+    ways.link(s, "a job that root runs", ways.at(HOST, "administers", account="root"), ways.at(HOST, "runs"), finding=deeper)
+    _met(s, by_both := _goal(s, "read both of them"), (SHOP, third), (HOST, lead))
+    assert [(e.kind, e.id, [r.grave for r in e.reached]) for e in _paths(s).ends] == [
+        ("goal", by_both, ["", shell]), ("goal", by_word, []), ("goal", by_flag, [shell]), ("goal", by_finding, [shell]), ("goal", by_draft, [""]),
+        ("effect", deeper, [deeper]), ("effect", other, [other])]
 
 
 def test_a_step_that_several_findings_show_is_one_end_and_a_rejected_one_takes_its_step_with_it(tmp_path):

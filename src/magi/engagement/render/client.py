@@ -195,6 +195,8 @@ def _chain(r: Report, facts: Facts) -> list[str]:
             continue
         words, of = facts.cell(P.end_words(r.state, end), "", "attack chain"), P.ways(r.state, r.paths, end, refs=False)
         out += [f"### {'Goal met' if end.kind == 'goal' else 'Effect'}: {MD.plain(str(words))}", ""]
+        if met := P.graves_met(r.state, end):
+            out += [f"Effect shown where it was met: {'; '.join(f'{sev}, {finding(fid)}' if r.rendered(fid) else finding(fid) for sev, fid in met)}.", ""]
         for n, way in enumerate(of, 1):
             out += [f"Way {n} of {len(of)}:", ""] if len(of) > 1 else []
             out += MD.table(["#", "Step", "Place", "Technique", "Finding"], [row(i, x) for i, x in enumerate(way.lines, 1)])

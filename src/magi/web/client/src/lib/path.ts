@@ -45,6 +45,9 @@ const NARROWEST = 148 // a column
 export const fromOutside = (s: { start: unknown; by: string }) => s.start === null && s.by !== ''
 export const severalPlaces = (m: PathModel) => new Set(m.steps.map((s) => s.host)).size > 1
 
+/** What ends a way at `s` itself: nothing where a goal was met at it, which is the end then. */
+export const ownEnd = (m: PathModel, s: Step) => (m.goals.some((g) => g.reached.some((r) => r.step === s.id)) ? null : s.end)
+
 /** Where a step stands, in the parts that may break apart. */
 export function placeOf(g: Gained, full: boolean): string[] {
   const on = g.service || (g.kind === 'access' ? 'machine' : '')
@@ -93,7 +96,7 @@ const depthOf = (n: Node): number => 1 + Math.max(0, ...n.kids.map(depthOf))
 
 /** Folds the middle of every way that is longer than `fit` columns. A step where a way ends is folded only where the picture
  * would not fit otherwise, and the fold counts it. */
-function shorten(roots: Node[], fit: number) {
+function shorten(m: PathModel, roots: Node[], fit: number) {
   let ends = false
   const mayFold = (n: Node) => ends || n.kind === 'fold' || !n.step?.end
   for (;;) {
@@ -120,7 +123,7 @@ function shorten(roots: Node[], fit: number) {
     const before = way[best[0] - 1]!
     const fold = node(`fold ${gone[0]!.id}`, 'fold', {
       steps: gone.flatMap((g) => g.steps), count: gone.reduce((sum, g) => sum + (g.kind === 'fold' ? g.count : 1), 0), from: before,
-      ends: gone.reduce((sum, g) => sum + (g.step?.end ? 1 : g.ends), 0),
+      ends: gone.reduce((sum, g) => sum + (g.step && ownEnd(m, g.step) ? 1 : g.ends), 0),
       kids: gone.flatMap((g) => g.kids.filter((k) => !gone.includes(k))),
     })
     for (const k of fold.kids) k.from = fold
@@ -149,7 +152,7 @@ function graph(m: PathModel, fit: number) {
       roots.push(it)
     }
   }
-  shorten(roots, m.goals.length ? fit - 1 : fit)
+  shorten(m, roots, m.goals.length ? fit - 1 : fit)
   const nodes: Node[] = []
   const at = new Map<string, Node>()
   const walk = (it: Node, col: number) => {
@@ -233,8 +236,10 @@ function order(g: Graph): number {
   return rows(g)
 }
 
+export const effectWords = (end: NonNullable<Step['end']>) => `${word('severity', end.severity).toLowerCase()} effect`
+
 export const kindWords = (it: Pick<Node, 'kind' | 'step'>) => {
-  const grave = it.step?.end ? `${word('severity', it.step.end.severity).toLowerCase()} effect` : ''
+  const grave = it.step?.end ? effectWords(it.step.end) : ''
   if (it.kind === 'effect' && grave) return capital(grave)
   return grave ? `${word('step-kind', it.kind)}, ${grave}` : word('step-kind', it.kind)
 }

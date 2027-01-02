@@ -11,7 +11,7 @@ from fixtures.accounts import CredRig
 from fixtures.engyaml import edit_doc, new_engagement, set_scope
 from fixtures.fake_docker import FakeDocker
 from fixtures.frozen import frozen_cfg
-from fixtures.ledger_seed import as_worker, came_of, each_line, journal_of, on_a_line, seed, spawn
+from fixtures.ledger_seed import as_worker, attempt, came_of, each_line, journal_of, on_a_line, seed, spawn
 from fixtures.lifecycle import lifecycle
 from fixtures.trufflehog import script_line, trufflehog_line
 from fixtures.web import (
@@ -404,7 +404,7 @@ def _ways(tmp_path):
 
 
 def test_path_serves_the_steps_by_id_each_with_its_start_what_says_so_and_the_end_it_carries(tmp_path):
-    c, _d, read = _ways(tmp_path)
+    c, d, read = _ways(tmp_path)
     tab = chain_of(c, ENG)
     steps = {x["id"]: x for x in tab["path"]["steps"]}
     assert [(k, x["start"], x["by"], x["how"]) for k, x in steps.items()] == [
@@ -415,6 +415,13 @@ def test_path_serves_the_steps_by_id_each_with_its_start_what_says_so_and_the_en
     assert (shared["via"], shared["claimed"], shared["proof"]) == (f"a share, {HOSTILE_MARKUP}", True, "word")        # as written, drawn as text
     assert (steps[f"runs {DC}"]["accounts"], steps["secret loot/svc.txt"]["type"], steps["secret loot/svc.txt"]["user"]) == (["svc"], "password", "svc")
     assert tab["path"]["goals"] == [] and tab["several"] and tab["hops"] == 0 and "map" not in tab
+    with EventStore(d) as s:            # a goal met at the effect is the end, and the step keeps its mark
+        lead = s.apply({"kind": "lead.add", "claim": "the file can be read", "saw": "it answered", "scope_item": DC}, actor="operator").split()[1]
+        attempt(s, DC, lead, "achieved", actor=None, finding=read)
+        s.apply({"kind": "goal.set", "goal_kind": "result", "text": "Read the file of the service"}, actor="operator")
+        s.apply({"kind": "goal.met", "id": s.state["goals"][-1]["id"], "results": [{"row": DC, "facet": lead}]}, actor="planner")
+    path = chain_of(c, ENG)["path"]
+    assert [[r["step"] for r in g["reached"]] for g in path["goals"]] == [[read]] and {x["id"]: x["end"] for x in path["steps"]}[read] == steps[read]["end"]
 
 
 def test_a_link_that_names_a_credential_nobody_recorded_is_drawn_with_it(tmp_path):

@@ -90,7 +90,8 @@ def _chain(r: Report) -> list[str]:
     for end in r.paths.ends:
         of = P.ways(r.state, r.paths, end, refs=True)
         out += [f"### {'Goal met' if end.kind == 'goal' else 'Effect'} {end.id}: {MD.plain(P.end_words(r.state, end))}", "",
-                *([f"Declared with the words: {MD.plain(end.note)}", ""] if end.note else [])]
+                *([f"Declared with the words: {MD.plain(end.note)}", ""] if end.note else []),
+                *([f"Effect shown where it was met: {'; '.join(f'{sev}, {finding(fid)}' for sev, fid in met)}.", ""] if (met := P.graves_met(r.state, end)) else [])]
         for n, way in enumerate(of, 1):
             out += [f"Way {n} of {len(of)}:", ""] if len(of) > 1 else []
             out += MD.table(["#", "Step", "Place", "Technique", "Start", "Finding"],

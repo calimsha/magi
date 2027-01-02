@@ -2,8 +2,9 @@
 each, and what is left out.
 
 An *end* is a goal that was met or, below the goals, a step whose accepted finding of high or critical severity is demonstrated. A
-*way* is the steps that led to one (`footholds.Ways.way`): of each step its earliest record, back to the outside, to a start that
-nobody knows or to a step it holds already. Ways that share steps hold them once. Nothing here is stored and nobody types an end.
+goal reached at such a step is the one end there and names the finding. A *way* is the steps that led to an end
+(`footholds.Ways.way`): of each step its earliest record, back to the outside, to a start that nobody knows or to a step it holds
+already. Ways that share steps hold them once. Nothing here is stored and nobody types an end.
 
 A goal is joined to its step by the results its declaration names: by the finding that documents a result or, where none does, as with
 a flag that was read, by the strongest foothold the run then held on that host, which is worked out.
@@ -37,6 +38,7 @@ class Reached(NamedTuple):
     at: FH.Gain | None              # the step it was reached at, None where nobody knows
     result: str                     # the finding or the subject of work that shows it
     worked_out: bool                # code named the step, no record does
+    grave: str = ""                 # the gravest finding that would end a way at that step, "" for none
 
 
 class End(NamedTuple):
@@ -88,15 +90,22 @@ def _reached(st: Mapping, w: FH.Ways, r: Mapping[str, str], upto: int) -> Reache
 
 
 def _ends(st: Mapping, w: FH.Ways) -> list[End]:
-    """Every end, in the order they are shown."""
-    met = [(d, g) for g in GL.in_force(st) if g["kind"] == "result" and (d := GL.declared(st, g)) is not None]
-    goals = [End("goal", g["id"], tuple(_reached(st, w, r, d["after_seq"]) for r in GL.results(d)), 0, d.get("note") or "")
-             for d, g in sorted(met, key=lambda x: -x[0]["after_seq"])]
-    effects = dict[FH.Gain, dict]()
+    """Every end, in the order they are shown. A step that several findings show is one end, and none of its own where a goal was
+    reached at it."""
+    def shown(to: FH.Gain) -> FH.Gain:
+        return w.way(to)[-1].at
+    effects = dict[FH.Gain, str]()
     for _, f in sorted(enumerate(graves(st)), key=lambda x: (F.severity_rank(x[1]["severity"]), -x[0])):
         if F.accepted(f) and F.demonstrated(f):
-            effects.setdefault(w.one(FH.Effect(f["id"])), f)            # a step that several findings show is one end
-    return goals + [End("effect", f["id"], (Reached(at, f["id"], False),), 0, "") for at, f in effects.items()]
+            effects.setdefault(shown(FH.Effect(f["id"])), f["id"])
+
+    def at_goal(r: Reached) -> Reached:
+        return r if r.at is None else r._replace(at=(at := shown(r.at)), grave=effects.get(at, ""))
+    met = [(d, g) for g in GL.in_force(st) if g["kind"] == "result" and (d := GL.declared(st, g)) is not None]
+    goals = [End("goal", g["id"], tuple(at_goal(_reached(st, w, r, d["after_seq"])) for r in GL.results(d)), 0, d.get("note") or "")
+             for d, g in sorted(met, key=lambda x: -x[0]["after_seq"])]
+    taken = {r.at for g in goals for r in g.reached}
+    return goals + [End("effect", fid, (Reached(at, fid, False, fid),), 0, "") for at, fid in effects.items() if at not in taken]
 
 
 class _Page:
@@ -270,6 +279,12 @@ def end_words(st: Mapping, end: End) -> str:
     return (row or {}).get("text" if end.kind == "goal" else "title") or end.id
 
 
+def graves_met(st: Mapping, end: End) -> list[tuple[str, str]]:
+    """The severity and the id of each finding that `end`, a goal, names beside it; nothing for an effect, which is its finding."""
+    met = dict.fromkeys(r.grave for r in end.reached if r.grave) if end.kind == "goal" else ()
+    return [(f["severity"], f["id"]) for fid in met if (f := RW.find(st["findings"], "id", fid)) is not None]
+
+
 def more_ways(end: End) -> list[str]:
     """What to say of the ways to `end` that found no room, no line for none."""
     return [f"More ways to it, not listed here: {end.left}."] if end.left else []
@@ -284,7 +299,8 @@ def told(st: Mapping, p: Paths) -> list[str]:
     """Every end with its ways, a line a step, for a reader inside the engagement."""
     out: list[str] = []
     for end in p.ends:
-        out.append(f"{'goal met' if end.kind == 'goal' else 'effect'} {end.id}: {end_words(st, end)}")
+        out.append(f"{'goal met' if end.kind == 'goal' else 'effect'} {end.id}: {end_words(st, end)}"
+                   + (f" ({', '.join(f'{severity} effect {fid}' for severity, fid in of)})" if (of := graves_met(st, end)) else ""))
         if alone(p, end):
             out[-1] += " (no way to it is recorded)"
             continue

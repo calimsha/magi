@@ -8,7 +8,7 @@ import { gainWords, howWords } from '@/lib/draw'
 import { useEngagement } from '@/lib/engagement'
 import { findingPath } from '@/lib/findings'
 import { capital, plural, stamp } from '@/lib/format'
-import { fromOutside, placeOf, rowOf, severalPlaces, stepSub, type PathModel, type Step, type Through } from '@/lib/path'
+import { effectWords, fromOutside, ownEnd, placeOf, rowOf, severalPlaces, stepSub, type PathModel, type Step, type Through } from '@/lib/path'
 import { word } from '@/lib/words'
 
 const props = defineProps<{ id: string; model: PathModel; way: Through }>()
@@ -22,10 +22,19 @@ const began = (w: Step[]) => (fromOutside(w[0]!) ? '' : '; how the first one beg
 const ways = computed(() =>
   props.way.ways.map((w, i) => ({ title: `${props.way.ways.length > 1 ? `Way ${i + 1} of ${props.way.ways.length}` : 'The way there'}, ${plural(w.length, 'step')}${began(w)}`, rows: rows(w) })),
 )
-const ends = computed(() => [
-  ...props.way.goals.map((g) => ({ kind: word('step-kind', 'goal'), text: g.text, finding: null })),
-  ...[step.value, ...props.way.ahead].flatMap((s) => (s?.end ? [{ kind: capital(`${word('severity', s.end.severity).toLowerCase()} effect`), text: s.end.title, finding: s.end.finding }] : [])),
-])
+const ends = computed(() => {
+  const on = step.value ? [step.value, ...props.way.ahead] : []
+  return [
+    ...props.way.goals.map((g) => ({
+      kind: word('step-kind', 'goal'), text: g.text,
+      found: on.flatMap((s) => (s.end && g.reached.some((r) => r.step === s.id) ? [{ id: s.end.finding, says: `${effectWords(s.end)}, ${s.end.finding}` }] : [])),
+    })),
+    ...on.flatMap((s) => {
+      const end = ownEnd(props.model, s)
+      return end ? [{ kind: capital(effectWords(end)), text: end.title, found: [{ id: end.finding, says: end.finding }] }] : []
+    }),
+  ]
+})
 const met = computed(() => (goal.value?.reached ?? []).map((r) => ({ ...r, at: props.model.steps.find((s) => s.id === r.step) })))
 </script>
 
@@ -53,7 +62,7 @@ const met = computed(() => (goal.value?.reached ?? []).map((r) => ({ ...r, at: p
         <ul class="space-y-2">
           <li v-for="(e, i) in ends" :key="i" class="wrap-anywhere">
             <b class="font-semibold">{{ e.kind }}</b>: {{ e.text }}
-            <RouterLink v-if="e.finding" :to="findingPath(eng, e.finding)" class="block text-xs text-primary hover:underline">{{ e.finding }}</RouterLink>
+            <RouterLink v-for="f in e.found" :key="f.id" :to="findingPath(eng, f.id)" class="block text-xs text-primary hover:underline">{{ f.says }}</RouterLink>
           </li>
         </ul>
         <p v-if="!ends.length" class="text-xs text-muted-foreground">None.</p>
@@ -79,6 +88,7 @@ const met = computed(() => (goal.value?.reached ?? []).map((r) => ({ ...r, at: p
         <li v-for="(r, i) in met" :key="i" class="wrap-anywhere">
           {{ r.result }}<template v-if="r.at">: {{ gainWords(r.at) }}</template>
           <span v-if="r.worked_out" class="block text-xs text-muted-foreground">MAGI worked out the step: the strongest access held there then</span>
+          <RouterLink v-if="r.at?.end" :to="findingPath(eng, r.at.end.finding)" class="block text-xs text-primary hover:underline">{{ effectWords(r.at.end) }}, {{ r.at.end.finding }}</RouterLink>
         </li>
       </ul>
       <p v-if="goal?.left" class="mt-2 text-xs text-muted-foreground">{{ plural(goal.left, 'more way', 'more ways') }} had no room in the picture</p>
