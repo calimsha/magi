@@ -166,10 +166,12 @@ def pod_engagement(raw: str, root: Path) -> tuple[Path, Engagement]:
 
 
 def pod_apt(container: str, *apt: str) -> list[str]:
-    """The Docker command that runs `apt-get <apt>` in pod `container`. `timeout` bounds it inside the pod as well,
-    since ending `docker exec` leaves what it started running there."""
+    """The Docker command that runs `apt-get <apt>` in pod `container` over Debian's source alone: a gateway refuses the
+    image's others, and apt fails whole for one. `timeout` bounds it inside the pod as well, since ending `docker exec`
+    leaves what it started running there."""
     return ["docker", "exec", "--env", "DEBIAN_FRONTEND=noninteractive", container, "timeout", "--kill-after",
-            f"{PV.INSTALL_KILL_GRACE:.0f}", f"{POD_INSTALL_TIMEOUT:.0f}", "apt-get", *apt]
+            f"{PV.INSTALL_KILL_GRACE:.0f}", f"{POD_INSTALL_TIMEOUT:.0f}", "apt-get",
+            "-o", "Dir::Etc::sourcelist=/etc/apt/sources.list.d/debian.sources", "-o", "Dir::Etc::sourceparts=-", *apt]
 
 
 def pod_python(container: str, argv: Sequence[str]) -> list[str]:
