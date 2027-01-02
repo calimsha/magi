@@ -347,3 +347,19 @@ def test_the_policys_approval_makes_no_target_of_a_hosts_second_address_and_the_
     assert (f"{SECOND} is an address of 10.0.0.5 (recorded by coordinator): no target of its own. Record what you saw "
             "there with record_map" in told["outcome"]) is (by == "policy")
     c.close()
+
+
+@pytest.mark.parametrize("entry", [("url", f"http://{FIRST}:8080/"), ("host", "app.box.test")], ids=["a URL", "a name with a map host of its own"])
+def test_a_lead_of_a_range_on_an_address_of_a_target_written_otherwise_gets_its_row_below_that_target(tmp_path, entry):
+    """The address is no target of its own, so the lead is worked with the host that holds it."""
+    net, target = "172.16.6.0/24", entry[1]
+    c = coordinator(scoped(tmp_path, [("cidr", net), entry], mode="ctf"), idle_runtime())
+    SD.seed(c)
+    _recorded(c, {"host": FIRST if entry[0] == "url" else target, "addresses": [SECOND]}, {"host": SECOND})
+    _pass(c)
+    assert SECOND not in {r["scope_item"] for r in c.store.state["coverage"]}
+    c.store.apply({"kind": "lead.add", "scope_item": net, "host": SECOND, "topic": "login", "claim": "its login takes a quote",
+                   "saw": "a 500 on a quote"}, actor="operator")
+    SD.lead_rows(c)
+    assert [r["scope_item"] for r in c.store.state["coverage"] if r.get("track")] == [f"{target}#f-001"] and c.store.verify()
+    c.close()

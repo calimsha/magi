@@ -201,7 +201,7 @@ _ROWS = (
     Row(COST_CEILING, "budget", "operator", options=two(
         ("grant", "grant", "the ceiling rises by the amount offered and the run goes on"),
         ("stop", "stop", "the run stops"))),
-    Row("decompose", "operator", "operator", note_answers=True, options=two(
+    Row("decompose", "operator", "operator", holds="nothing", note_answers=True, options=two(
         ("queue", "queue", "the hosts beyond the cap are queued as targets of their own"),
         ("leave", "leave", "they stay unqueued"))),
     Row(RECON_COMPLETE, "operator", "operator", finishing=True, options=two(     # "Recon complete"

@@ -99,10 +99,11 @@ def inventory_owed(c: Coordinator, si: str, st: Mapping | None = None) -> bool:
 
 
 def read_owed(c: Coordinator, si: str, st: Mapping) -> bool:
-    """Whether container row `si`, which owes its inventory, has every stage of it behind it: only the reading of its
-    hosts is left."""
-    kind = inventory_kind(c, si, st)
-    return kind is not None and kept_in(st, si).inventory_stages >= P.inventory_stages(c.cfg, kind)
+    """Whether open container row `si` has every scout of its own behind it, so that only its hosts are left: to be read
+    where it owes its inventory, to get their rows where it is a network's."""
+    kind, network = inventory_kind(c, si, st), RW.container(si) == "cidr"
+    return (kind is not None or network) and kept_in(st, si).inventory_stages >= (
+        1 if kind is None else P.inventory_stages(c.cfg, kind))
 
 
 def set_aside_tracks(c: Coordinator) -> None:
@@ -133,9 +134,9 @@ def set_aside_tracks(c: Coordinator) -> None:
 
 
 def _rescouts(c: Coordinator, st: dict[str, Any], mp: RW.MapView, held_back: Collection[str]) -> dict[str, Status]:
-    """The rows that wait for a scout, or for the reading of the hosts an inventory found, and that nothing else holds:
-    no ask, no pending gate, no path that is down, no scope entry before theirs (`held_back`). The open row of a network
-    waits for one, whoever made it or opened it again."""
+    """The rows that wait for a scout, or for what their hosts are still owed (`read_owed`), and that nothing else holds:
+    no ask, no pending gate, no path that is down or not yet asked about, no scope entry before theirs (`held_back`). The
+    open row of a network waits for either, whoever made it or opened it again."""
     held = rows_with(st, "rescout")
     marked = [si for r in st["coverage"] if (si := r["scope_item"]) in held or TR.awaits_scout(st, si) or RW.container(si) == "cidr"]
     owing = [si for r in st["coverage"] if inventory_owed(c, si := r["scope_item"], st)] if by_inventory(c) else []
@@ -143,13 +144,14 @@ def _rescouts(c: Coordinator, st: dict[str, Any], mp: RW.MapView, held_back: Col
     out: dict[str, Status] = {}
     for si in marked:
         r = TR.coverage_row(st, si)
-        if r is None or TR.host_of(si) in held_back or LC.row_held(st, r) or GT.holding(st, si) or SU.down(st, mp, si) is not None:
+        if (r is None or TR.host_of(si) in held_back or LC.row_held(st, r) or GT.holding(st, si)
+                or SU.down(st, mp, si) is not None or DV.unlooked(c, si) is not None):
             continue
         if LC.done(r):
             continue
         # a session may still run on the row, or on a track of it, from before its admission went by the inventory
         out[si] = ("wait" if si in c.effects.scouting or any(TR.host_of(k) == si for k in c.running)
-                   else "read" if si in owing and read_owed(c, si, st) else "scout")
+                   else "read" if read_owed(c, si, st) else "scout")
     return out
 
 

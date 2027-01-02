@@ -97,7 +97,7 @@ A handler that hands back because something stops it asks in the same write, by 
 
 ### Asks of the run
 
-These stand on `coordinator`. While one is pending no row gets a free handler slot; reviews, scouts, helpers and a consolidation go on. A `scope`, `new-host` or `promote` gate on `coordinator` holds the slots in the same way. A toolchain request, the author-family gate of a document, the planner's question and the question for accounts are the exceptions.
+These stand on `coordinator`. While one is pending no row gets a free handler slot; reviews, scouts, helpers and a consolidation go on. A `scope`, `new-host` or `promote` gate on `coordinator` holds the slots in the same way. A toolchain request, the author-family gate of a document, the planner's question, the question for accounts and `decompose` are the exceptions: the hosts of a range that are targets already are worked while the rest waits for the answer.
 
 | Ask | When it is put | The answers |
 |---|---|---|

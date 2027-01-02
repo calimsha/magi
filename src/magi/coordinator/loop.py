@@ -1021,7 +1021,9 @@ class Coordinator:
             if isinstance(seen, str):
                 self.telemetry.log_once(f"  the pod could not be asked what it carries and listens on ({seen}): every port "
                                         "stays booked")
+                self.effects.count(REAP)
             else:
+                self.effects.tried.pop(REAP, None)
                 ST.looked(self, seen, idle, at, self.looked_from or at)
                 self.looked_from = at
             try:
@@ -1265,7 +1267,7 @@ class Coordinator:
         """What a run bound to `row` does with nothing in flight: 'continue' while the row may still start by itself,
         else 'paused', the log and the journal saying why it starts nothing."""
         if (self.store.head()[1] != began or self.capacity.inflight or self.gate_state.installs
-                or (down and not self.spawns_spent())):
+                or (down and not self.spawns_spent()) or ST.look_comes(self)):
             await self.effects.drain(self.poll)
             return "continue"
         st = self.store.state
@@ -1402,14 +1404,14 @@ class Coordinator:
         return self.apply({"kind": W.IDLE, "reasons": _fitted(self._standstill(), M.IDLE_REASONS_MAX)}) is not None
 
     def _waiting(self, st: dict, down: set[str], *, scouting: bool) -> bool:
-        """Whether a pass that starts nothing waits for what may still come, a look at the pod that is due among it: what it
+        """Whether a pass that starts nothing waits for what may still come, a look at the pod among it (`stages.look_comes`): what it
         shows may free a port or a path, or call for a repair. `st`: the state its allocation left.
         `down`: the bindings whose runner is down. `scouting`: a row awaits its scout."""
         works = GL.phase(st) == GL.WORKING              # no scout starts once the run settles
         return bool(G.awaited(self) or G.end_hold(self) is not None or self.capacity.inflight
                     or (scouting and works) or self.gate_state.installs
                     or (down and not GL.closes_out(st)) or self.reviews.owed()
-                    or ST.awaiting(self) or ST.look_due(self))
+                    or ST.awaiting(self) or ST.look_comes(self))
 
     def _row_reasons(self) -> list[tuple[str, str]]:
         """Why rows start nothing, each with its row: those that take no handler, then those their facets hold open."""

@@ -293,20 +293,20 @@ def held(st: Mapping, mp: Mapping, hosts: Collection[str] | None = None) -> list
         f = Foothold(host := at[r["host"]].key, r["service"], r["level"])
         who = _label(st, r, host, called[r["host"]])
         gave.setdefault(f, {}).setdefault(labels.setdefault(who.casefold(), who), []).append(r)
-    out = [_standing(st, f, whose, gave.get(f, {})) for f, whose in of.items()]
+    out = [_standing(st, mp, f, whose, gave.get(f, {})) for f, whose in of.items()]
     void = _void(st, rows)
     for f, whose in gave.items():
         if f.level not in RANK and (on := [r for rs in whose.values() for r in rs if r["finding"] not in void and r["link"] not in void]):
             claimed = not any(accepted(RW.find(st["findings"], "id", r["finding"]) or {}) for r in on if r["finding"])
-            out.append(Held(f, (), claimed, None, False, on[0]["first_seq"], on[0]["first_ts"], _cut_off(st, f.host)))
+            out.append(Held(f, (), claimed, None, False, on[0]["first_seq"], on[0]["first_ts"], _cut_off(st, mp, f.host)))
     return sorted([*out, *_lost(st, mp, {h.at for h in out}, gave, void)], key=lambda h: h.since)
 
 
-def _cut_off(st: Mapping, host: str) -> str:
-    return f"{su} is down" if (su := SU.down(st, host)) is not None else ""
+def _cut_off(st: Mapping, mp: Mapping, host: str) -> str:
+    return f"{su} is down" if (su := SU.down(st, mp, host)) is not None else ""
 
 
-def _standing(st: Mapping, f: Foothold, whose: Mapping[str, AC.Right], gave: Mapping[str, list[Row]]) -> Held:
+def _standing(st: Mapping, mp: Mapping, f: Foothold, whose: Mapping[str, AC.Right], gave: Mapping[str, list[Row]]) -> Held:
     """Foothold `f`, which the accounts `whose` hold. `gave`: the records of it, by account."""
     rows = sorted((r for who in whose for r in gave.get(who, ())), key=lambda r: r["first_seq"])
     claimed = all(r.claimed for r in whose.values()) and not any(
@@ -314,7 +314,7 @@ def _standing(st: Mapping, f: Foothold, whose: Mapping[str, AC.Right], gave: Map
     shown = max(r.shown for r in whose.values())
     return Held(f, (*whose,), claimed, LEVEL_OF.get(shown) if claimed else None, all(r.doubt for r in whose.values()),
                 rows[0]["first_seq"] if rows else 0, rows[0]["first_ts"] if rows else "",
-                _cut_off(st, f.host))
+                _cut_off(st, mp, f.host))
 
 
 def _lost(st: Mapping, mp: Mapping, stand: Iterable[Foothold], gave: Mapping[Foothold, Mapping[str, list[Row]]],
@@ -407,8 +407,9 @@ class Ways:
         with the smallest network."""
         if not isinstance(g, Foothold):
             return None
+        on = RW.on_addresses(self.st, self.mp, g.host)
         carry = [(net.prefixlen, s["stands_on"]) for s in self.st.get(SU.SECTION) or () for text in s["nets"]
-                 if host_matches(g.host, text) and (net := network(text)) is not None]
+                 if any(host_matches(a, text) for a in on) and (net := network(text)) is not None]
         hosts = map(AC.host_key, max(carry, key=lambda c: c[0])[1] if carry else ())
         return next((f for h in hosts if self._key(h) != g.host and (f := self.strongest_on(h, seq - 1)) is not None), None)
 
@@ -538,7 +539,7 @@ def sorted_hosts(st: dict, mp: Mapping, hosts: Collection[str]) -> dict[str, Sta
     def standing(key: str, h: str) -> Standing:
         if key in was:
             return "held" if key in stands else "lost"
-        return "reached" if RW.open_ports(mapped[h]) or R.current(st, next(iter(mapped[h]), None), h).positive else "no way in"
+        return "reached" if RW.open_ports(mapped[h]) or R.current(st, mp, next(iter(mapped[h]), None), h).positive else "no way in"
     return {h: standing(key, h) for key, h in named.items()}
 
 

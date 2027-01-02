@@ -698,8 +698,8 @@ def test_one_repair_at_a_time_brings_a_path_back_or_two_give_it_up_and_its_rows_
 
 @pytest.mark.parametrize("word", ["hold", "defer", "cancel", "parked"])
 def test_a_row_that_cannot_take_it_hands_the_repair_on_to_the_oldest_row_that_waits_whose_own_stage_goes_on_waiting(tmp_path, word):
-    """INNER had handed back to wait for the path; its own stage runs again after the repair, and the other row behind the
-    tunnel once."""
+    """INNER had handed back to wait for the path; its own stage runs again after the repair, behind the first stage of the
+    other row, which no session has worked."""
     second = "10.99.6.4"
     d = lab(tmp_path, hosts=(SI, INNER, second), mode="supervised")
     with private(d) as s:
@@ -724,8 +724,8 @@ def test_a_row_that_cannot_take_it_hands_the_repair_on_to_the_oldest_row_that_wa
         run.cancel()
         await asyncio.gather(run, return_exceptions=True)
     asyncio.run(drive())
-    assert [(c["scope_item"], c["set_aside"]) for c in calls_of(rt, "handler")[:3]] == [(INNER, "repair"), (INNER, None), (second, None)]
-    first, own = calls_of(rt, "handler")[:2]
+    assert [(c["scope_item"], c["set_aside"]) for c in calls_of(rt, "handler")[:3]] == [(INNER, "repair"), (second, None), (INNER, None)]
+    first, _, own = calls_of(rt, "handler")[:3]
     assert first["owner"] == first["worker_id"] and own["objective"] == "read the share"
     assert [e["by"] for e in _log(d, "support.set") if e.get("by")] == [SI, INNER]
 

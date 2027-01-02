@@ -429,7 +429,7 @@ def _mapped(s, port: str, *hosts: int) -> None:
 
 def test_the_assets_that_never_became_a_target_are_counted_by_range_and_by_group_and_never_listed(tmp_path):
     """A group is a cluster of the list of hosts, said as the list says its first host; one no scan recorded anything on is in
-    none and is counted apart."""
+    none and is counted apart. An asset is one the inventory or the map holds, and an address that a worked host holds was worked."""
     s = _host(tmp_path)
     net = "10.1.0.0/24"
     seed(s, net)
@@ -442,6 +442,8 @@ def test_the_assets_that_never_became_a_target_are_counted_by_range_and_by_group
     spawn(s, "10.1.0.31", worker_id="worker:w9")
     ret(s, "10.1.0.31")
     s.apply({"kind": "coverage.close", "scope_item": "10.1.0.31", "verdict": "clean"})
+    s.apply({"kind": "map.upsert_host", "host": "10.1.0.31", "addresses": ["10.1.0.32"]}, actor="coordinator")
+    s.apply({"kind": "map.upsert_host", "host": "10.1.0.60"}, actor="coordinator")
     _run(s, "int-ssh", net, "empty")
     seed_step = {"per": "seed", "key": "", "label": "the seed"}
     smb, ports = (s.apply({"kind": "facet.open", "scope_item": net, "declared": f"external-methodology/{run}",
@@ -453,14 +455,14 @@ def test_the_assets_that_never_became_a_target_are_counted_by_range_and_by_group
     lines = [x.strip() for x in _debrief(s)]
     at, told = lines.index("Networks and wildcards"), {h.host: h.stands for h in s.ranking().hosts}
     ranges = [re.sub(r"(int|ext):[0-9a-f]{12}", "CLUSTER", x) for x in lines[at + 1:at + 9]]
-    counted = "8 host(s) in 4 group(s)"
-    assert each_line(ranges, (f"{net}: 10 asset(s) found, 9 seen live, 1 worked",),
+    counted = "7 host(s) in 4 group(s)"
+    assert each_line(ranges, (f"{net}: 11 asset(s) found, 9 seen live, 2 worked",),
                      (f"The SMB services read: {NT.STEP_SAID[FC.RULED_OUT]}", "too loud here", f"[{smb}]"),
                      (f"The ports scanned: {NT.STEP_SAID[FC.OPEN]}", f"[{ports}]"), (NT.RUN_SAID["empty"], "[int-ssh: empty]"),
-                     (counted, "1 of the groups", "1 host(s) are in no group"),
+                     (counted, "1 of the groups", "2 host(s) are in no group"),
                      ("none of 3 hosts", "3 seen", told["10.1.0.1"], "[CLUSTER; 10.1.0.1]"),
                      ("none of 2 hosts", "2 seen", told["10.1.0.11"], "[CLUSTER; 10.1.0.11]"),
-                     ("1 of 3 hosts", f"1 {NT.VERDICT_SAID['clean']}", "2 seen", told["10.1.0.31"], "[CLUSTER; 10.1.0.31]"))
+                     ("2 of 3 hosts", f"2 {NT.VERDICT_SAID['clean']}", "1 seen", told["10.1.0.31"], "[CLUSTER; 10.1.0.31]"))
     client = _section(s, "client")
     assert counted in client
     assert "10.1.0.1 " not in client and not re.search(r"int:[0-9a-f]{12}|int-ssh", client)

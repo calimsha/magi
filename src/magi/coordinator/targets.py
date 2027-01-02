@@ -53,6 +53,7 @@ from magi.state.tracks import hostkey
 
 from . import gate_kinds as GK
 from . import passes as PS
+from .memory import TargetMemory
 
 if TYPE_CHECKING:
     from magi.engagement.models import Engagement, ScopeEntry
@@ -673,6 +674,7 @@ class TargetState:
     """What this run keeps about mapped hosts beside the ledger: the pod's last answer and what was said once."""
     pod: tuple[float, frozenset[str]] | None = None   # (monotonic time read, the pod's own addresses)
     told: set[str] = field(default_factory=set)       # what this run told once (`_first_time`): log lines, journal entries
+    waiting: bool = False                             # the last placement pass left hosts to the next (`Left.waiting`)
 
 
 @dataclass(frozen=True)
@@ -870,6 +872,7 @@ def place_mapped(c: Coordinator) -> Left:
         if ts.pod is not None and asked[1] != ts.pod[1]:
             c.steps.whole(PLACEMENT)
         ts.pod = asked if asked[1] else None
+    ts.waiting = left.waiting
     return left
 
 
@@ -1079,17 +1082,15 @@ def _place_inside(p: _Pass, si: str, found: list[str]) -> None:
     """Make mapped addresses `found` children of network row `si`, as many as the pass has room for. Past `DECOMPOSE_MAX`
     children the operator is asked once for the rest, and his approval lifts that bound for the row."""
     c = p.c
-    left = DECOMPOSE_MAX - sum(r.get("parent") == si for r in p.st["coverage"])
+    left = max(DECOMPOSE_MAX - sum(r.get("parent") == si for r in p.st["coverage"]), 0)
     if len(found) > left:
-        def named(gates: list[dict]) -> bool:
-            return any(GK.DECOMPOSE.of(g) and GA.subject(g) == si for g in gates)
-        asked, lifted = GT.recorded(c.store, lambda h: (named(h.opened_as("operator")), named(h.approved(handler="coordinator"))))
+        asked, lifted = GT.recorded(c.store, lambda h: (_about_rest(h.opened_as("operator"), si),
+                                                        _about_rest(h.approved(handler="coordinator"), si)))
         if not lifted:
-            live = _open(p.map)                 # those with an open port first, as the bound cuts the rest
-            found = sorted(found, key=lambda a: a not in live)
             if not asked:
-                GK.ask(c, GK.decompose_gate(si, len(found) - max(left, 0), DECOMPOSE_MAX))
-            found = found[:max(left, 0)]
+                GK.ask(c, GK.decompose_gate(si, len(found) - left, DECOMPOSE_MAX))
+            live = _open(p.map) if left else ()          # those with an open port first, as the bound cuts the rest
+            found = sorted(found, key=lambda a: a not in live)[:left]
     room = max(p.cap - p.made, 0)
     if over := found[room:]:
         p.defer(1, over[0])
@@ -1099,6 +1100,22 @@ def _place_inside(p: _Pass, si: str, found: list[str]) -> None:
                 "note": f"{len(new)} host(s) mapped inside it: a target each"}) is not None:
         p.made += len(new)
         c.log(f"  mapped inside {si}: {', '.join(new)} — queued as targets of their own")
+
+
+def _about_rest(gates: Iterable[Mapping[str, Any]], si: str) -> bool:
+    """Whether one of `gates` asks for the hosts of row `si` past its bound."""
+    return any(GK.DECOMPOSE.of(g) and GA.subject(g) == si for g in gates)
+
+
+def placing(c: Coordinator, si: str) -> bool:
+    """Whether hosts the map holds inside network row `si` may still get a row: by a later pass, or by the operator's
+    answer."""
+    return c.target_state.waiting or _about_rest(GT.pending(c.store.state), si)
+
+
+def left_out(c: Coordinator, si: str) -> bool:
+    """Whether the operator denied the hosts of network row `si` past its bound a row."""
+    return GT.recorded(c.store, lambda h: _about_rest(h.denied(handler="coordinator"), si))
 
 
 def _ask(p: _Pass, a: str, names: str) -> None:
@@ -1217,7 +1234,11 @@ def set_network_aside(c: Coordinator, si: str, note: str) -> bool:
     """Set network row `si` aside as one split into its hosts, which all are rows already, and end its wait for a scout.
     Whether the ledger took it. `note` says what is left of the row."""
     return c.apply_many([{"kind": "coverage.decompose", "scope_item": si, "hosts": [], "note": note[:500]},
-                         *c.memory.changes(si, lambda m: setattr(m.kept, "rescout", False))]) is not None
+                         *c.memory.changes(si, _forget_scout)]) is not None
+
+
+def _forget_scout(m: TargetMemory) -> None:
+    m.kept.rescout, m.kept.inventory_stages = False, 0
 
 
 def decompose_rest(c: Coordinator, si: str) -> None:

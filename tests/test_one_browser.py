@@ -299,8 +299,8 @@ def test_a_line_whose_tool_reads_no_file_gives_the_name_itself_and_the_headers_b
                         assert all(text.count(f"header = {browsers.quoted(h)}\n") == text.count("url = ") for h in HEADERS), name
                     else:                                    # the headers are the target's alone
                         assert after[:3] == ([ODD] if p.contacts == "third-party" else [ODD, *HEADERS]), name
-                elif c.name == "nmap":
-                    assert after == [f"http.useragent={browsers.quoted(ODD)}"], name
+                elif c.name == "nmap":                       # a ping sweep runs no script
+                    assert after == ([] if "-sn" in argv else [f"http.useragent={browsers.quoted(ODD)}"]), name
                 elif c.name == "katana" and after:
                     assert after == [f"User-Agent:{ODD}", *HEADERS, "/workspace/loot/alice.txt"], name
                 elif c.name == "set" and after:                                    # what the `nuclei` line behind it is given

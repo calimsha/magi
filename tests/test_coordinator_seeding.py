@@ -20,10 +20,13 @@ from fixtures.coordinator import (
     submit_live,
 )
 from fixtures.ledger_seed import planned, seed
+from fixtures.tuned import tuned
 
 from magi.coordinator import gate_kinds as GK
 from magi.state import EventStore
+from magi.state import goals as GL
 from magi.state import lifecycle as LC
+from magi.state import not_tested as NT
 from magi.state.metrics import metrics
 
 
@@ -155,3 +158,30 @@ def test_unknown_skills_and_refs_the_planner_names_are_dropped_and_logged(tmp_pa
     assert (h["10.0.0.5"]["skill"], h["10.0.0.5"]["skill_refs"]) == ("web-recon", ["discovery-fingerprinting"])
     assert "# skill: web-recon" in h["10.0.0.5"]["first"]
     assert (h["10.0.0.6"]["skill"], h["10.0.0.6"]["skill_refs"]) == ("web-api", ["graphql"])
+
+
+@pytest.mark.parametrize("answer", ["approved", "denied"])
+def test_the_hosts_of_a_range_within_its_bound_are_worked_while_the_rest_wait_for_the_operator(tmp_path, answer):
+    """The range stays open until he answers, and its scout runs once. Denied, it ends set aside: the host left out is told
+    as not tested, and the goal is settled as for a range split by hand."""
+    tuned("coordinator.targets.DECOMPOSE_MAX", 1)
+    d = lab(tmp_path, hosts=(NET,))
+    EventStore(d).apply_many([{"kind": "map.upsert_host", "host": h} for h in ("10.0.0.5", "10.0.0.6")], actor="coordinator")
+    rt = FakeRuntime(_clean_handler)
+    assert run_to_end(d, rt, wait_for_operator=False) == "paused"
+    assert calls_of(rt, "handler", "scope_item") == ["10.0.0.5"]
+    assert [g["ask"] for g in open_gates(EventStore(d), None)] == ["decompose"]
+    with EventStore(d) as s:
+        row = next(r for r in s.state["coverage"] if r["scope_item"] == NET)
+        assert LC.state(row) == LC.UNTOUCHED and not GL.covered(s.state)
+        [ask] = open_gates(s, None)
+        decide(s, ask["handler"], answer, ask["next_step"])
+    assert run_to_end(d, rt) == "done"
+    assert calls_of(rt, "handler", "scope_item") == ["10.0.0.5", "10.0.0.6"][:1 + (answer == "approved")]
+    assert calls_of(rt, "scout", "scope_item") == [NET]
+    with EventStore(d) as s, s.borrowed() as (st, mp):
+        row = next(r for r in st["coverage"] if r["scope_item"] == NET)
+        assert (LC.state(row), LC.decomposed(row)) == ((LC.COVERED, False) if answer == "approved" else (LC.DEFERRED, True))
+        [told] = NT.not_tested(s, st, mp).seeds
+        assert GL.covered(st) and told.seed == NET
+        assert (told.found, told.worked) == (2, 1 + (answer == "approved"))

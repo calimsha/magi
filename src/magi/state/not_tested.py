@@ -208,8 +208,8 @@ def not_tested(store: EventStore, st: dict, mp: Mapping) -> NotTested:
                  {si: (g["status"], held) for _, g in store.projected(GT.HISTORY).accounts_asks()
                   for si, held in GT.accounts_of(g).items()}, store.runs.cracks())
     mapped = RW.machines(st, mp, rows)
-    verdicts = {n: r["verdict"] for r in units if any(map(worked, rows.get(r["scope_item"], ())))
-                for n in RW.names_of(r["scope_item"])}
+    verdicts = {n: r["verdict"] for r in units if any(map(worked, rows.get(si := r["scope_item"], ())))
+                for n in (*RW.names_of(si), *(h["host"] for h in mapped.get(si, ()) if not RW.is_map_host(h, si)))}
     looked = {p.si: p.host for p in picks if p.state not in PK.UNSEEN or _closed(store, p.si)}
     groups, alone, bare = _groups(store, st, mp, seeds, verdicts, looked.values()) if seeds else ((), 0, 0)
     asks = [Question(p.host, PK.seen(d), q, (p.id, f"on {p.si}", d["id"])) for p in picks for d in p.asks for q in DE.questions(d)]
@@ -524,6 +524,9 @@ def _known(r: _Read, host: str, at: str | None, ran: Sequence[Run]) -> list[Gap]
 def _seeds(store: EventStore, r: _Read, mp: Mapping, seeds: Mapping[str, str],
            verdicts: Mapping[str, str]) -> tuple[SeedGaps, ...]:
     seen = store.inventory.seen() if seeds else []
+    if seeds:       # a range whose hosts come from the map has no entry of them
+        known, live = {host for host, _ in seen}, RW.hosts_open(mp, None, "")
+        seen += [(host, host in live) for host in RW.hostnames(mp) if host not in known]
     out = []
     for si, kind in seeds.items():
         inside = IV.covers(r.st, kind, si)

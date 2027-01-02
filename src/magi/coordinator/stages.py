@@ -114,7 +114,7 @@ from .memory import (
     kept_stage,
     starts_again,
 )
-from .reconcile import HANDLER, Work, failure
+from .reconcile import HANDLER, REAP, Work, failure
 
 if TYPE_CHECKING:
     from magi.state import EventStore
@@ -644,15 +644,19 @@ def account_leases(c: Coordinator, si: str) -> list[dict[str, Any]] | None:
 def unmet_waits(c: Coordinator) -> list[str]:
     """One line per row whose wait keeps it from starting."""
     with c.store.borrowed() as (st, mp):
-        return [LS.wait_line(st, si, wait) for si, wait in LS.standing_waits(st, SU.kept_back(st, mp)).items()]
+        waits = LS.standing_waits(st, SU.kept_back(st, mp))
+        return [*(LS.wait_line(st, si, wait) for si, wait in waits.items()),
+                *(f"{si} waits for a look at the pod: none since its last scan told whether the path of {su} stood"
+                  for r in st["coverage"] if (si := r["scope_item"]) not in waits and si not in c.running
+                  and LC.takes_work(st, r) and (su := DV.unlooked(c, si)) is not None)]
 
 
 def journal_waits(c: Coordinator) -> None:
     """Name the waiting rows in the journal as the run pauses. No ask is open for their wait, so nothing else tells."""
     if lines := unmet_waits(c):
         text = (f"paused with {len(lines)} row(s) waiting: " + " | ".join(lines) + " — each starts by itself once its "
-                "accounts, the session or the port it waits for are free, the gate it waits on is decided, or its path is "
-                "up again")
+                "accounts, the session or the port it waits for are free, the gate it waits on is decided, its path is up "
+                "again, or the pod can be asked")
         c.log(f"  {text}")
         c.journal("run", text)
 
@@ -699,11 +703,21 @@ def pod_at(c: Coordinator) -> tuple[int, int, bool]:
 def look_due(c: Coordinator) -> bool:
     """Whether the pod is looked at now: once after each change of `pod_at`, and every `PORT_LOOK_S` seconds while a
     support is used, its job outlived a kill, or a row waits for a port."""
-    st, (at, when) = c.store.state, c.looked
-    return pod_at(c) != at or time.monotonic() - when >= PORT_LOOK_S and (
-        any(w.ports for w in LS.waits(st).values())
-        or c.store.read(lambda st, mp: any(SU.users(st, mp, s) for s in SU.standing(st)))
-        or any(s["job"] in c.effects.tried for s in st.get(SU.SECTION) or ()))
+    at, when = c.looked
+    return pod_at(c) != at or time.monotonic() - when >= PORT_LOOK_S and _looked_again(c)
+
+
+def _looked_again(c: Coordinator) -> bool:
+    st = c.store.state
+    return (any(w.ports for w in LS.waits(st).values())
+            or c.store.read(lambda st, mp: any(SU.users(st, mp, s) for s in SU.standing(st)))
+            or any(s["job"] in c.effects.tried for s in st.get(SU.SECTION) or ()))
+
+
+def look_comes(c: Coordinator) -> bool:
+    """Whether a run with nothing else to do waits for a look at the pod: one is due, or the last ones failed, fewer than
+    `driver.CUT_TRIES` in a row, and another comes."""
+    return look_due(c) or 0 < c.effects.tried.get(REAP, (0, 0.0))[0] < DV.CUT_TRIES and _looked_again(c)
 
 
 def idle_ports(c: Coordinator) -> dict[int, tuple[str, str]]:

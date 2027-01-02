@@ -60,6 +60,7 @@ from magi.coordinator import gates as G
 from magi.coordinator import seeding as SD
 from magi.coordinator import stages as ST
 from magi.coordinator.memory import kept_in
+from magi.coordinator.reconcile import REAP
 from magi.engagement.loader import sync_ledger
 from magi.engagement.models import ScanPolicy
 from magi.engagement.render import inventory as INV
@@ -1008,16 +1009,16 @@ def path(rig: StepRig) -> list[tuple[str, str]]:
     return [(s["job"], s["state"]) for s in rig.st.get("supports") or ()]
 
 
-def path_down(rig: StepRig) -> None:
-    """The ledger holds a tunnel to 10.0.0.0/24 that the pod lost, as the run begins."""
-    pod_shows(rig)
-    rig.c.store.apply({"kind": "support.set", "id": "su-1", "job": "j1", "nets": {NET: "down"}, "stands_on": ["172.16.0.9"], "state": "down"})
+def path_was(rig: StepRig, state: str) -> None:
+    """The ledger holds a tunnel to 10.0.0.0/24 in `state` as the run begins, and the pod shows it so."""
+    pod_shows(rig, **({"j1": TUNNEL} if state == "up" else {}))
+    rig.c.store.apply({"kind": "support.set", "id": "su-1", "job": "j1", "nets": {NET: state}, "stands_on": ["172.16.0.9"], "state": state})
 
 
 def test_no_run_starts_behind_a_path_that_is_down_and_it_starts_once_the_path_is_up_with_nothing_recorded_meanwhile(make):
     rig = make([INPUTS], {"app-inputs": {}})
     rig.map(SI, "80:http")
-    path_down(rig)
+    path_was(rig, "down")
 
     async def go() -> None:
         await rig.passes(lambda: rig.steps("inputs-listed"))
@@ -1125,7 +1126,7 @@ def test_a_run_goes_by_the_path_to_the_address_its_subject_names_and_not_by_its_
 def test_a_range_behind_a_path_that_is_down_starts_neither_its_sweep_nor_its_scout_and_pauses_the_run_by_name(make):
     rig = make([seed_step("swept", "t-sweep")], {"t-sweep": {"stage": "discovery", "input": "cidrs", "rate": "tcp_pps"}},
                scope=(("cidr", NET),), rt=FakeRuntime(scout_script()[0]), wait_for_operator=False)
-    path_down(rig)
+    path_was(rig, "down")
 
     async def go() -> None:
         ends: list[str] = []
@@ -1137,6 +1138,60 @@ def test_a_range_behind_a_path_that_is_down_starts_neither_its_sweep_nor_its_sco
         await rig.passes(lambda: verdict(rig) == ("covered", "enumerated"))
     asyncio.run(go())
     assert [r[3] for r in rig.runs()] == ["started", "ended 0"] and len(rig.sessions("scout")) == 1
+
+
+@pytest.mark.parametrize("row", [SI, NET])
+def test_no_session_starts_on_a_scan_through_a_tunnel_while_the_pod_cannot_be_asked_and_the_run_pauses_by_name(make, monkeypatch, row):
+    """A look that fails is made again, and only a number of them in a row ends the wait. The next one that is answered
+    lets the row go on."""
+    role, step, name = ("scout", seed_step("swept", "t-run"), {"stage": "discovery", "input": "cidrs", "rate": "tcp_pps"}) if row == NET else (
+        "handler", {**INPUTS, "run": "t-run"}, {})
+    rig = make([step], {"t-run": name}, rt=FakeRuntime(scout_script()[0]), wait_for_operator=False,
+               **({"scope": (("cidr", NET),)} if row == NET else {}))
+    if row == SI:
+        rig.map(SI, "80:http")
+    asked: list[bool] = []
+
+    def fails() -> Look:
+        asked.append(rig.runs()[-1][3] == "ended 0")
+        raise OSError("the pod does not answer")
+
+    async def go() -> None:
+        rig.lay("hold", "t-run")
+        pod_shows(rig, j1=TUNNEL)
+        await rig.passes(lambda: rig.runs() and path(rig) == [("j1", "up")] and REAP not in rig.c.effects.works)
+        monkeypatch.setattr(ST, "PORT_LOOK_S", 0.0)
+        rig.c.exec().look = fails
+        rig.lift("hold", "t-run")
+        for _ in range(1500):
+            if await rig.c.tick() == "paused":
+                break
+        assert asked.count(True) >= DV.CUT_TRIES and rig.sessions(role) == []
+        assert [x for x in ST.unmet_waits(rig.c) if x.startswith(f"{row} waits for a look at the pod") and "su-1" in x]
+        pod_shows(rig, j1=TUNNEL)
+        await rig.passes(lambda: rig.sessions(role))
+    asyncio.run(go())
+    assert len(rig.ran("t-run")) == 1
+
+
+def test_a_range_whose_path_is_down_as_its_scout_ends_is_scouted_again_once_the_path_is_up(make):
+    rt = FakeRuntime(scout_script()[0])
+    rig = make([], {}, scope=(("cidr", NET),), rt=rt)
+
+    async def go() -> None:
+        hold = hold_role(rt, "scout")
+        path_was(rig, "up")
+        await rig.passes(lambda: list(rig.c.effects.scouting))
+        pod_shows(rig)
+        await rig.passes(lambda: path(rig) == [("j1", "down")])
+        hold.set()
+        await rig.passes(lambda: not rig.c.effects.scouting)
+        await ticks(rig, 20)
+        assert verdict(rig) == ("untouched", "not_reached") and len(rig.sessions("scout")) == 1
+        pod_shows(rig, j2=TUNNEL)
+        await rig.passes(lambda: verdict(rig) == ("covered", "enumerated"))
+    asyncio.run(go())
+    assert len(rig.sessions("scout")) == 2
 
 
 @pytest.mark.security

@@ -145,8 +145,10 @@ class StepRig:
         works = self.c.effects
         if works._waker is not None and works._waker.get_loop().is_closed():
             works._waker = None
-        for w in [w for w in works._ended if w.key == REAP and w.task.cancelled()]:
-            works._ended.remove(w)
+        for w in {id(w): w for w in (*works._ended, *works.works.values())
+                  if w.key == REAP and (w.task.get_loop().is_closed() or w.task.done() and w.task.cancelled())}.values():
+            if w in works._ended:
+                works._ended.remove(w)
             works._drop(w)
 
     def ends(self) -> str:
@@ -160,6 +162,9 @@ class StepRig:
         for _ in range(most):
             await self.c.tick()
             if done():
+                if (look := self.c.effects.works.get(REAP)) is not None:       # the end of a loop would cut it
+                    await asyncio.wait({look.task})
+                    await asyncio.sleep(0)
                 return
         raise AssertionError(f"not reached after {most} passes: {self.runs()}\n" + "\n".join(self.log[-25:]))
 

@@ -8,7 +8,6 @@ import pytest
 from fixtures.assistant import ScriptedRt
 from fixtures.commands import launches
 from fixtures.coordinator import (
-    NET,
     FakeRuntime,
     _clean_handler,
     calls_of,
@@ -250,7 +249,7 @@ def test_a_waiting_message_is_answered_with_why_no_model_is_asked_while_the_plan
 def test_a_run_whose_scout_role_is_null_goes_on_without_its_scout_stage_and_says_why(tmp_path, monkeypatch):
     """`scout:` left empty: the run goes on to its handlers, reviews and close-out."""
     monkeypatch.setattr(BH, "read_runners", lambda client, hcfg: BH.Records({"mistral-large": BH.Health.FAILED_ONCE}))
-    d = lab(tmp_path, hosts=(NET,))
+    d = lab(tmp_path, hosts=("*.corp.lab",))
     rt = FakeRuntime(_clean_handler)
     cfg = own_cfg(rt)
     cfg["roles"]["scout"] = None
