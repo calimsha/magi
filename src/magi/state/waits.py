@@ -14,6 +14,7 @@ from magi.addresses import hostname
 from . import access as AC
 from . import closures as CL
 from . import dead_ends as DE
+from . import placement as PL
 from . import rows as RW
 from .secret_gate import shown_cred
 
@@ -154,14 +155,16 @@ def _concerned(st: Mapping, mp: RW.MapView, ch: Changes, log: Callable[[int, Col
     if ways is None or ends is None or mapped is None or domains is None or None in scope:
         return waits, None
     on = [w.entry.get("host") or w.entry["realm"] for w in waits]
-    at, mapped = AC.machines(st, mp, {*on, *(host for host, _ in ways)}), {*map(hostname, mapped)}
-    there = {k for host, _ in ways for k in at[host].keys}
+    asked, mapped = {*on, *(host for host, _ in ways)}, {*map(hostname, mapped)}
+    keyed = mp.tables.named(frozenset(asked))           # the index alone: a wait's host is asked for its keys, never its row
+    at = {n: {*map(hostname, PL.machine(st, (n, *keyed.get(n, ()))))} for n in asked}
+    there = {k for host, _ in ways for k in at[host]}
     realms = {n for _, realm in ways if realm for n in (realm, AC.domain_of(st, realm))}
     named = _names(mp, {w.entry["host"] for w in waits if w.entry["kind"] == "scope"} if any(scope) else ())
     covers = CL.moved(ch)
 
     def concerned(w: Waiting, host: str) -> bool:
-        keys, realm = at[host].keys, w.entry.get("realm")
+        keys, realm = at[host], w.entry.get("realm")
         if w.deadend in ends or not keys.isdisjoint(mapped):
             return True
         if w.entry["kind"] != "right":
