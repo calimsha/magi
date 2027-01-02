@@ -38,7 +38,9 @@ Find secrets/internal info leaked in HTML comments, inline/external JS, source m
 
 What the scripts ask and hold is in `inputs.tsv` (`q="seen=script"`, `q="seen=string"`), and the scripts themselves are files of the run (`references/input-tables.md`): read those, and fetch none again but one that was cut. Comments, inline scripts, source maps, redirect bodies and file metadata are read by hand, as below.
 
-**A `leaked secret` fact of the host** names a kind of key (AWS, GCP, GitHub, Firebase) and the script that holds it; the run records no value. For each: write the value to a file of its own under `loot/` without printing it (`jsluice secrets <script> | jq -c .data > loot/<name>.json`), record it with `record_cred` by that file, read the script around it for whose key it is and what it reaches, and record a lead where it gives access. A Firebase configuration is public by design: what its rules let anyone read is the question.
+**A `leaked secret` fact of the host** names a kind of key (AWS, GCP, GitHub, Firebase) and the script that holds it; the run records no value. For each: write the value to a file of its own under `loot/` without printing it (`jsluice secrets <script> | jq -c .data > loot/<name>.json`), read the script around it for whose key it is and what it reaches, and record it as below. A Firebase configuration is public by design: what its rules let anyone read is the question.
+
+**Each secret found,** in a script, a comment, a source map or a file: `record_cred` by the file that holds it, with where it may work in `suspected_on`, and a lead of the topic `credential`. A key made to be public is no secret (the table below).
 
 **HTML comments** — grep rendered source for `<!--`:
 ```bash

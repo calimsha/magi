@@ -1,6 +1,6 @@
 # The steps every web port is held to: what a run lists and probes of its inputs, its virtual hosts where the map holds a
-# domain of the host, how it says "not found" and what it publishes about itself, then what each input carries and what it
-# answers to an account; and the names of each TLS port's certificate, which the port scan read.
+# domain of the host, how it says "not found" and what it publishes about itself, then what each input carries, what it
+# answers to an account and what the application lets its administrator do; and the names of each TLS port's certificate, which the port scan read.
 # A step with `run` is closed by the harness's run of that pipeline on the port; when the run failed or could not start,
 # or a line of `vhosts.tsv` is `differs`, the step stays open for a worker's answer.
 - id: inputs-listed
@@ -59,7 +59,7 @@
   per: port
   when: {web: true}
   closes: {fact: self-published, shape: names}
-  do: Read the inputs table's robots and script lines, the page comments and each `leaked secret` fact, fetch the source map a script names, record the product, and answer the paths and names they give.
+  do: Read the robots and script lines, page comments, source maps and `leaked secret` facts; record the product, and a `credential` lead with `suspected_on` for each secret; answer the paths and names.
   ref: metafiles-content
 
 - id: inputs
@@ -80,3 +80,14 @@
   closes: {fact: as-account, shape: names}
   do: Log in as this account, start `app-inputs-as`, then `app-access` and `app-react-as`; answer each place `access.tsv` makes a lead, read by who should not or one account's change, else the empty list.
   ref: input-tables
+
+- id: admin-reach
+  title: What the application lets its administrator do
+  phase: foothold
+  per: port
+  right: administers
+  at: service
+  when: {web: true, has: account}
+  closes: {fact: admin-reach, shape: names}
+  do: List by reading alone what its administrator can do (upload, edit templates, run jobs, add users, export, connect out), record a lead for each that gives more, answer their names, else the empty list.
+  ref: admin-reach

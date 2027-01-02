@@ -191,6 +191,46 @@ def test_an_application_a_token_and_a_database_open_the_steps_at_their_service_a
     assert {o.identity for o in OB.owed(*s.snapshot(), ROW)} == {"admin"}
 
 
+ADMIN_REACH = "web-recon/admin-reach"
+
+
+def _says(s, answer: str, account: str, host: str = ROW, **place) -> None:
+    """The word of ROW's session that `account` logged in on `host` with a credential of its own, at the service `place` names."""
+    s.apply({"kind": "cred.set", "cred": f"loot/{account}.pw", "type": "password", "found_on": OTHER, "username": account})
+    as_worker(s, session_says(answer, host, cred=f"loot/{account}.pw", accounts=[account], **place), "worker:w1")
+
+
+def test_what_an_applications_administrator_can_do_is_asked_once_an_application_however_many_administer_it(tmp_path):
+    """The second application of the host is asked for its own, one on an address the host holds under that address."""
+    s = _scoped(_store(tmp_path, ROW), ROW, HELD)
+    s.apply_many([_maps(ports=["443/tcp:https", "8080/tcp:http"], addresses=[HELD]),
+                  {"kind": "map.upsert_host", "host": HELD, "ports": ["443/tcp:https"]}], actor="coordinator")
+    c = Coord(s, CONTENT)
+    opened = []
+    for account, host, service in (("ada", ROW, "443/tcp"), ("bob", ROW, "443/tcp"), ("cleo", ROW, "8080/tcp"), ("dan", HELD, "443/tcp")):
+        _says(s, "admin", account, host, service=service, place="service")
+        scan(c)
+        opened.append({*_of(s, ADMIN_REACH)})
+    assert opened == [{"443/tcp"}, {"443/tcp"}, {"443/tcp", "8080/tcp"}, {"443/tcp", "8080/tcp", f"{HELD}:443/tcp"}] and s.verify()
+
+
+@pytest.mark.parametrize(("answer", "place"), (
+    ("opened", {"service": "443/tcp", "place": "service"}), ("admin", {"service": "3306/tcp", "place": "service"}),
+    ("admin", {"service": "ssh"}), ("admin", {"service": "443/tcp"}),
+), ids=("logs in alone", "a database beside the web port", "the machine", "the machine, by its web port"))
+def test_an_account_that_administers_no_application_opens_no_question_about_one(tmp_path, answer, place):
+    """The application's administrator, who comes after, opens it on the same row."""
+    s = _scoped(_store(tmp_path, ROW), ROW)
+    s.apply(_maps(ports=["22/tcp:ssh", "443/tcp:https", "3306/tcp:mysql"]), actor="coordinator")
+    c = Coord(s, CONTENT)
+    _says(s, answer, "ada", **place)
+    scan(c)
+    assert _of(s, ADMIN_REACH) == {}
+    _says(s, "admin", "bob", service="443/tcp", place="service")
+    scan(c)
+    assert _of(s, ADMIN_REACH) == {"443/tcp": FC.OPEN} and s.verify()
+
+
 @pytest.mark.security
 def test_c6_a_tools_refusal_withdraws_no_step_and_a_sessions_withdraws_the_unanswered_ones_of_that_way_alone(tmp_path):
     s = _store(tmp_path, ROW)

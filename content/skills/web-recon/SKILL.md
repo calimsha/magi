@@ -15,11 +15,12 @@ Confirm the scope and the rules of engagement before running anything active: su
 | New target, unknown stack: search engines/OSINT (INFO-01), server (INFO-02) and framework (INFO-08) fingerprint | `references/discovery-fingerprinting.md` |
 | `robots.txt` (INFO-03), comments, JavaScript, source maps (INFO-05), `/.git/` or `.svn` answering | `references/metafiles-content.md` |
 | One IP with several names or odd ports (INFO-04), parameters to list (INFO-06), execution paths (INFO-07), architecture (INFO-09), virtual-host fuzzing, API and storage hosts | `references/attack-surface-mapping.md` |
+| An account administers the application: what the role can do, and which of it is a lead | `references/admin-reach.md` |
 | The columns and words of `inputs.tsv`, `reactions.tsv`, `access.tsv` and a `known endpoints` table, judging a `differs`, what an input carries, a script that was cut, the signs of a forged request, framing and a cross-origin read | `references/input-tables.md` |
 
 ## Next steps
 
-Mapping phase only. The harness's runs close `inputs-listed`, `inputs-probed`, `not-found` and, where no line of `vhosts.tsv` is `differs`, `vhosts`, and the port scan `tls-names`; `self-published`, `inputs`, `as-account` and what a run left open are the handler's.
+Mapping phase only. The harness's runs close `inputs-listed`, `inputs-probed`, `not-found` and, where no line of `vhosts.tsv` is `differs`, `vhosts`, and the port scan `tls-names`; `self-published`, `inputs`, `as-account`, `admin-reach` and what a run left open are the handler's.
 
 The inputs of a web port and their answers to one value a class are two tables your brief names, `inputs.tsv` and `reactions.tsv`; read one with `artifact_query(artifact=<table>, q="state=differs")`, a column and the text it holds, then `state=echoed`. The `seen=baseline` line of `inputs.tsv` is how an origin answers for a path that does not exist. A `known endpoints` table lists what a document, the source code or a description the port serves names, which the probes send too. The `inputs` step reads them, marks what each input carries and records the leads. A `differs` line is a reaction to judge, not a finding; an `echoed` line, a value given back with its markup whole, is a lead of the topic `echoed`; a `same` line says only that these values drew none. Not in them: lines reading `not probed`, `blocked` or `logged out`, other values, identifiers nothing listed, virtual hosts, routes only a browser renders, what is behind a login no run as an account holds.
 

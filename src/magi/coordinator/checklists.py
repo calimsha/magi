@@ -304,9 +304,11 @@ def evidence_unopened(st: dict, mp: Mapping, si: str, gid: str, decls: list[CL.I
 
 
 def _account_held(_st: dict, _mp: Mapping, si: str, _row: Mapping, f: CL.InForce, s: Subject, hosts: list[dict], shared: Shared) -> bool:
+    """Whether an account holds the right `f` asks for. For a port, one that stands at a service does so at that port alone."""
     d = f.decl
     held = _holders(si, d.at, AC.STRENGTH[d.right or "logs-in"], hosts, shared, s.of if d.per == "domain" else None)
-    return any(held.values())
+    return any(s.port is None or r.place != AC.SERVICE or s.key in RW.ports_in(si, hosts, f"{r.by.host}:{r.service}")
+               for rights in held.values() for r in rights)
 
 
 def _conditional(st: dict, _mp: Mapping, _si: str, _row: Mapping, _f: CL.InForce, s: Subject, *_: object) -> bool:
@@ -352,7 +354,7 @@ class Said:
 def holds(st: dict, mp: Mapping, si: str, row: Mapping, f: CL.InForce, s: Subject, hosts: list[dict],
           said: Said) -> bool:
     """Whether every condition of declaration `f` holds of subject `s`. For a port, `service`, `web` and `tls` read that
-    port alone. `facet` reads the answer of the prerequisite's facet about the same subject."""
+    port alone, and `has: account` the accounts of a service at that port alone. `facet` reads the answer of the prerequisite's facet about the same subject."""
     d = f.decl
     ports = [s.port] if s.port is not None else said.ports
     for k, v in d.when.items():

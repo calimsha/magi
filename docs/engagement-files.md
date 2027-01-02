@@ -722,8 +722,10 @@ A step about accounts is written `per: account`. Two keys say which accounts it 
   the directory the host serves. Left out, any place on the host will do.
 
 Each account that runs commands or administers gets a step of its own. Accounts that only log in share one step for each
-credential. The two keys go with `when: {has: account}` as well, which asks that some account holds that right, and with a
-step about the whole host in the phase `post-exploitation`, which otherwise opens once an account runs commands on it:
+credential. The two keys go with `when: {has: account}` as well, which asks that some account holds that right. On a step
+written `per: port` with `at: service`, the account must hold it at the service on that very port: the step opens once for the
+service, however many accounts hold the right. The keys also go with a step about the whole host in the phase
+`post-exploitation`, which otherwise opens once an account runs commands on it:
 
 ```yaml
 - id: as-account
