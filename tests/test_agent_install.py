@@ -265,7 +265,8 @@ def test_host_agent_tool_install_into_a_pod_runs_apt_get_from_argv_lists_in_its_
     out = r.json()
     assert (out["packages"], out["code"], out["timed_out"], out["unqueued"]) == (["flex", "gperf"], 0, False, "")
     pod = ["docker", "exec", "--env", "DEBIAN_FRONTEND=noninteractive", "exegol-box1", "timeout", "--kill-after", "10",
-           "600", "apt-get"]
+           "600", "apt-get", "-o", "Dir::Etc::sourcelist=/etc/apt/sources.list.d/debian.sources",
+           "-o", "Dir::Etc::sourceparts=-"]
     assert [argv for argv, _ in ran] == [pod + ["update"], pod + ["install", "-y", "--no-install-recommends", "--",
                                                                   "flex", "gperf"]]
     for _argv, kw in ran:

@@ -48,6 +48,10 @@ A worker can ask for three things:
 | at most 20 Debian package names | those packages, by `apt-get` | the running pod |
 | on a code audit, a requirement file of the repository | its Python dependencies, by pip | a venv in the running pod ([below](#a-code-audits-project-venv)) |
 
+An install of Debian packages in a running pod reads Debian's own source alone,
+`/etc/apt/sources.list.d/debian.sources`, and none of the image's other apt sources. A package that only one of those
+carries, a third party's or Debian unstable's, is therefore not found, and an image without that file finds no package.
+
 Debian packages installed in a running pod are also added to the list in My-Resources, so that new pods get them too.
 The outcome of the gate says when that failed.
 

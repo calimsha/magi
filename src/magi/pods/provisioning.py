@@ -447,7 +447,7 @@ def request_step(wanted: ToolSpec | Sequence[str] | ProjectVenv, reason: str) ->
         return (f"{_STEP}{wanted.id} {wanted.pin()} into My-Resources ({METHODS[wanted.method]}; install contacts "
                 f"{', '.join(wanted.hosts)}): {why}" + _APPROVE.format(id=wanted.id))
     what, hosts = ((f"{_STEP}{wanted.id} {wanted.pin()}", ", ".join(wanted.hosts)) if isinstance(wanted, ToolSpec)
-                   else (_PACKAGES + " ".join(wanted), "the pod's apt sources"))
+                   else (_PACKAGES + " ".join(wanted), "the pod's Debian source"))
     return f"{what} into the running pod (Debian packages; install contacts {hosts}): {why}{_IN_POD}"
 
 
