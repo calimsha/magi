@@ -105,7 +105,8 @@ def _reads(st: Mapping, row: Mapping) -> bool:
     return LC.takes_work(st, row) or _closed(st, row)
 
 
-SCAN = PS.Declared(SKT.ROW_PARTS | {"dead_ends", "handlers", "helpers", "findings", "cred_approvals", "accounts", "engagement", PL.ADDRESSES, AC.ACCESS, DERIVED}, inputs=_stamp,
+SCAN = PS.Declared(SKT.ROW_PARTS | AC.MOVED_BY | {"dead_ends", "handlers", "helpers", "cred_approvals", "accounts", "engagement", "chain_ends",
+                                                 AC.ACCESS, DERIVED}, inputs=_stamp,
                    aside={"attempts": "a facet a session's attempts exhausted or achieved, read at its hand-back, which moves the row",
                           RN.SECTION: "the run that closed a step (`facets.held`), whose answer no condition reads",
                           CVES: "a CVE fact, which moves the map host it is recorded on"})
@@ -196,8 +197,8 @@ def _ports(_st: dict, _mp: Mapping, si: str, _row: Mapping, _d: CL.Declared, hos
 
 
 def _accounts(_st: dict, _mp: Mapping, si: str, _row: Mapping, d: CL.Declared, hosts: list[dict], shared: Shared) -> list[Subject]:
-    """The accounts that hold the right `d` asks for, the oldest first. One that runs commands or administers there is a subject
-    of its own. Those that only log in are one a credential, the first each got in with, whose label names them all."""
+    """The accounts that hold the right `d` asks for, the oldest first. One that runs commands or administers there, or that got in
+    with no credential, is a subject of its own. The others are one a credential, the first each got in with, whose label names them."""
     out: dict[str, Subject] = {}
     for domain, held in _holders(si, d.at, AC.STRENGTH[d.right or "logs-in"], hosts, shared).items():
         of: dict[tuple[str, str], list[AC.Right]] = {}
@@ -206,7 +207,7 @@ def _accounts(_st: dict, _mp: Mapping, si: str, _row: Mapping, d: CL.Declared, h
         groups: dict[str, list[str]] = {}
         for (under, name), rights in of.items():
             who = AC.account_text(first := rights[0]._asdict())
-            if who and max(r.strength for r in rights) > AC.LOGS_IN:
+            if who and (max(r.strength for r in rights) > AC.LOGS_IN or not rights[0].creds):
                 out[under + name] = Subject(name, who, under=under, account=True)
                 continue
             ref = rights[0].creds[0]

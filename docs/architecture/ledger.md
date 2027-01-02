@@ -251,7 +251,7 @@ A **foothold** is one thing the run holds: a host, a place on it and a level. Th
 
 What an account holds comes from the rights alone, so such a foothold begins and ends with them. `reads` and `sends` come from the chain link that reached them. The projection `footholds` adds what neither keeps: each place and level a record ever gave, with the account, the finding and the link it rests on, the row of the session and when it was first recorded. What that history holds and no standing foothold covers is shown as lost, with the reason: a session says it holds no more, its credential is denied, its finding was rejected, or its link was taken back. Administering a machine covers all there is on it, and at one place administering covers running commands, and that covers logging in. While the path to a host is down, every foothold on it is lost too, and is back with the path.
 
-A level that only a session claims is marked as its word. The mark goes once a tool showed the level for one of the accounts, or once the finding it rests on is accepted. A tool's refusal alone puts a foothold in doubt and loses nothing.
+A level that only a session claims is marked as its word. The mark goes once a tool showed the level for one of the accounts, or once the finding it rests on is accepted, as long as the link that names the finding stands. A lost foothold is marked by the same rule. A tool's refusal alone puts a foothold in doubt and loses nothing.
 
 Nothing opens by a foothold: the steps of a checklist ask for rights. The planner reads the list in the section `footholds` of its chain lens, a line a host. A session reads in its brief what is held on its own host and the last accesses that led there.
 
@@ -275,7 +275,7 @@ A chain link tells how the run came from one thing it gained to the next. Each o
 
 A start is something the ledger holds: a recorded secret or finding, or a foothold that a standing record gave the run, lost since or not. A stronger level at the place stands for a weaker one. Any other start is refused, with what the run holds on that host.
 
-A link to a level that an account holds records that right in the same write, as the session's word, which rests on the link and on its finding. Where a tool showed the account at that level, or the account holds more there, the link is recorded alone. A wrong link is taken back by its number, which records it as `failed`. The right its word gave ends with it, and what a tool showed stays.
+A link to a level that an account holds records that right in the same write, as the session's word, which rests on the link and on its finding. An end that names no account takes the one its credential is a way to, as an outcome does. An account that a flaw gave needs no credential, also where it only logs in, which `record_outcome` takes with a credential alone. Where a tool showed the account at that level, or the account holds more there, the link is recorded alone. A wrong link is taken back by its number, which records it as `failed`. The right its word gave ends with it, and what a tool showed stays.
 
 A link whose finding awaits review waits with it. Acceptance makes the link count without another record; rejection or merge removes it from the path. A lead, a rejected finding and an unknown one are refused. Recorded again without a finding, a link keeps the one it had, and without `reaches` the targets it reached.
 

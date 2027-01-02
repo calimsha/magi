@@ -449,8 +449,9 @@ def _links(st: Mapping, si: str, f: Mapping, mp: Mapping) -> list[str]:
         end = (ends.get(CL.ends(x)) or {}).get("end") or {}
         if hostname(end.get("host") or "") not in keys or end.get("service") or end["level"] not in ("runs", "administers"):
             return False
-        who = end.get("account")
-        return key == (subject_key(AC.key_named(st, keys, who), who) if who else x.get("credential"))
+        if who := end.get("account"):
+            return key == subject_key(AC.key_named(st, keys, who), who)
+        return bool(ref := x.get("credential")) and key == subject_key(ref, ref)
     return sorted(f"{x['from']}>{x['to']} via {x['via']}" for _, x in CL.standing(st) if x.get("status") == "confirmed" and (
         ends_there(x) or any(i == f["id"] and by in rows for by, i in x.get("facets") or ())))
 

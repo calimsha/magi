@@ -376,11 +376,11 @@ def _word_refusal(st: dict, ev: M.LoginSeen, by: M.Stamp, access: Access, names:
 
 
 def _account_stamped(st: dict, ev: M.LoginSeen, derived: Derivations) -> M.LoginSeen | None:
-    """`ev` with the account its credential is a way to where it names none: the credential's own, else that of the nearest
-    one up its derivation. One that no record can hold is left out, and the credential then stands for itself."""
+    """`ev` with the account its credential is a way to where it names none (`access.whose`). One that no record can hold is left
+    out, and the credential then stands for itself."""
     if all(names for hosts in ev.answers.values() for names in hosts.values()):
         return None
-    account, realm = AC.way_to(find(st["cred_approvals"], "cred", ref) for ref in (ev.cred, *derived.chain(ev.cred)))
+    account, realm = AC.whose(st, ev.cred, derived)
     if not account:
         return None
     try:

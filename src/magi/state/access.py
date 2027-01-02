@@ -94,10 +94,11 @@ def account_of(c: Mapping) -> tuple[str, str]:
     return (username, "") if who is None else (who.name, "" if who.kind == "local" else hostname(who.realm or ""))
 
 
-def way_to(creds: Iterable[Mapping | None]) -> tuple[str, str]:
-    """(account, realm) that the first of credential rows `creds` to name any is a way to; "" for a way to several, and
-    where none names one."""
-    c = next((c for c in creds if c is not None and (c.get("identity") or (c.get("username") or "").strip())), None)
+def whose(st: Mapping, cred: str, derived: Any) -> tuple[str, str]:
+    """(account, realm) that credential `cred` is a way to: its own, else that of the nearest one up its derivation, which `derived`, the
+    view of that projection, tells; "" for a way to several, and where none names one."""
+    rows = (RW.find(st["cred_approvals"], "cred", ref) for ref in (cred, *derived.chain(cred)))
+    c = next((c for c in rows if c is not None and (c.get("identity") or (c.get("username") or "").strip())), None)
     return ("", "") if c is None or not c.get("identity") and AC.named(c["username"]) is None else account_of(c)
 
 

@@ -21,7 +21,7 @@ from fixtures.coordinator import (
     shadow_coordinator,
 )
 from fixtures.engyaml import amend_engagement
-from fixtures.ledger_seed import came_of, gate_open, mk, row, seed
+from fixtures.ledger_seed import came_of, finding_event, gate_open, mk, row, seed
 from fixtures.planner_session import _turn
 from fixtures.planner_thread import OTHER, _lab, _thread
 from fixtures.runtime import fake_hub  # noqa: F401  (autouse: an in-memory hub serves the tools)
@@ -512,11 +512,10 @@ def test_every_row_is_read_in_each_five_minutes_and_a_few_at_a_time_unless_the_t
 def test_a_planner_found_quiet_is_asked_again_only_once_the_ledger_moved(tmp_path, monkeypatch):
     d = lab(tmp_path)
     st = seed(EventStore(d), SI)
+    st.apply(finding_event(SI, "key", "exposed-key"))
     c = shadow_coordinator(d, FakePlanner())
     _turn(ScriptedRt({"opus": "read"}), d, st)
-    st.apply({"kind": "cred.set", "cred": "ref:c1", "type": "password", "found_on": SI},
-             actor="coordinator")
-    st.apply(came_of("ref:c1", SI))
+    st.apply({"kind": "finding.review", "id": "F-001", "verdict": "accept"})
     taken: list[int] = []
     real = W.fingerprint
     monkeypatch.setattr(W, "fingerprint", lambda *a: taken.append(1) or real(*a))

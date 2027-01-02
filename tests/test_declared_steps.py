@@ -17,6 +17,7 @@ from fixtures.ledger_seed import (
     looked,
     product_facet,
     ret,
+    session_says,
     spawn,
     stamp_of,
 )
@@ -40,7 +41,8 @@ PHASES = (GL.WORKING, GL.SETTLING, GL.FINISHING)
 
 def _worked(d: Path) -> Path:
     """Engagement `d` with a row whose stage named a facet of each closer and left them with no record on them, a cve
-    booking among them that came back with nothing researched, a product looked up, and a lead that has no row yet."""
+    booking among them that came back with nothing researched, a product looked up, a lead that has no row yet, and an account
+    that a link of the chain gave."""
     si = "10.7.0.1"
     with EventStore(d) as s:
         seed_rows(s, si)
@@ -61,6 +63,10 @@ def _worked(d: Path) -> Path:
                  "exit": 0, "unreached": ["web.archive.org"]}, actor="coordinator")
         facets = [f["id"] for f in FC.of(FC.row_of(s.state, si))]
         spawn(s, si, worker_id="worker:left", stage="unwritten", facets=facets)
+        s.apply({"kind": "scope.add", "section": "in", "entry_kind": "host", "value": si, "source": "operator"})
+        link = {"kind": "chainlink", "from": "outside", "to": si, "via": "a flaw", "status": "confirmed"}
+        s.apply_many([link, {**session_says("runs", si, accounts=["svc"]), "link": ("outside", si, "a flaw")}], actor="worker:left",
+                     stamp=stamp_of(s, "worker:left"))
         ret(s, si, ending="handback")
         s.apply({"kind": "helper.spawn", "role": "cve", "scope_item": si,
                  "asked": {"task": "look it up", "facets": HS.listed(FC.open_research(s.state, si))}}, actor="coordinator")
