@@ -1,6 +1,8 @@
-"""What a pass that places mapped hosts reads of the map: the hosts' keys and names, the addresses each host's facts
-name as its own, and the pod's side of the recorded routes. docs/architecture/gates.md (Mapped hosts) tells what is
-placed.
+"""The addresses a host holds, and what a pass that places mapped hosts reads: the hosts' keys and names, those addresses,
+and the pod's side of the recorded routes. docs/architecture/gates.md (Mapped hosts) tells what is placed.
+
+The section `host_addresses` keeps each host's list as it was recorded. Where several hosts list one address, the first
+that did holds it (`holder`), and a host whose key another holds passes what it lists on to that one.
 
 A pass over a few hosts reads their component (`component`): the least set of hosts that holds them and is closed under
 mentions. A host mentions its key, the names it lists and its own addresses. Related to a name or an address are the
@@ -15,60 +17,52 @@ from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass
 from typing import Any, Protocol
 
-from magi.addresses import address, address_key, network
+from magi.addresses import address_key
 
-from .frozen import freeze
+from .frozen import freeze, rows_by
 from .reach import ROUTE_FACT
 
-# an IPv4 address with its prefix length, as an interface has it (`10.13.37.182/24`), and not inside a URL or a path
-_PREFIXED = re.compile(r"(?<![\w./@\\])((?:\d{1,3}\.){3}\d{1,3})/(\d{1,2})(?![\w/]|\.\w)")
-# the port index of an interface name (`Gi0/1`, `Te1/0/1`, `ge-0/0/0`, `Gi0/1.100`)
-_PORT_INDEX = re.compile(r"/\d+(?=[/.]\d|\s|$)")
-# a `/` that opens a path segment (`http://h/ip`, `10.0.0.5/ip`, `host/interfaces`), in a text without its prefix
-# lengths and port indexes
-_PATH = re.compile(r"/\S")
-# the words by which a fact's `what` names an address of the host itself (`interface eth1`, `ip`, `wlan2-ip`)
-_ADDRESS_WORDS = frozenset({"interface", "interfaces", "iface", "nic", "inet", "inet6", "ip", "ipv4", "ipv6", "addr",
-                            "address", "addresses"})
-_INTERFACE_NAME = re.compile(r"(?:eth|ens|enp|eno|wlan|wlp|wlo|tun|tap|br|bond|veth|ppp|wg)\d\w*")
+ADDRESSES = "host_addresses"        # a row for each address a host was recorded to hold beside its key
 # the pod's side of a route: its gateway (`via`) and its source address (`src`)
 _ROUTE_ENDS = re.compile(r"\b(?:via|src)\s+([0-9A-Fa-f:.]+)")
 
 
-def _words(text: str) -> set[str]:
-    return set(re.split(r"[^a-z0-9]+", text.lower())) - {""}
+def _listing(st: Mapping, address: str) -> Iterable[str]:
+    """The hosts that list `address`, the first recorded first."""
+    return (r["host"] for r in rows_by(st.get(ADDRESSES) or (), "address", address))
 
 
-def _names_own_address(what: str) -> bool:
-    """Whether a fact labelled `what` is about an interface or an address of its host. A URL or a path never is, and
-    what follows a `|` is no part of the name but the method of a fact written without `=`."""
-    if _PATH.search(_PORT_INDEX.sub(" ", _PREFIXED.sub(" ", what.partition("|")[0]))):
-        return False
-    words = _words(what)
-    return bool(words & _ADDRESS_WORDS) or any(_INTERFACE_NAME.fullmatch(w) for w in words)
+def recorded(st: Mapping, host: str) -> tuple[str, ...]:
+    """The addresses recorded for map host `host` beside its key, the first recorded first."""
+    return tuple(r["address"] for r in rows_by(st.get(ADDRESSES) or (), "host", host))
 
 
-def _standing(text: str) -> str:
-    """`text` without its URLs and share paths, in which no address is the host's own."""
-    return " ".join(t for t in text.split() if "://" not in t and not t.startswith(("//", "\\\\")))
+def own(st: Mapping) -> dict[str, tuple[str, ...]]:
+    """`recorded` of every host that has any."""
+    return {k: recorded(st, k) for k in dict.fromkeys(r["host"] for r in st.get(ADDRESSES) or ())}
 
 
-def own_addresses(h: Mapping) -> list[str]:
-    """The addresses that map host `h`'s facts about an interface or an address name as its own: one with its prefix
-    length, or a fact's whole value. One such a fact only mentions, a gateway or a DNS server, is not the host's."""
-    out: dict[str, None] = {}
-    for f in h.get("facts") or []:
-        what, value = str(f.get("what") or ""), str(f.get("value") or "")
-        if not _names_own_address(what):
-            continue
-        for a, bits in _PREFIXED.findall(_standing(f"{what} {value}")):
-            # a network's own address or its broadcast address is no interface's, but in a /31 or a /32
-            if (net := network(f"{a}/{bits}")) is not None and (
-                    net.prefixlen >= net.max_prefixlen - 1 or address(a) not in (net.network_address, net.broadcast_address)):
-                out[a] = None
-        if (a := address_key(value.strip())) is not None:
-            out[a] = None
-    return list(out)
+def holder(st: Mapping, address: str) -> str | None:
+    """The key of the host that holds `address`, None when no record lists it. The fold keeps no address that would turn
+    the relation round, so the way up ends."""
+    top, at = None, next(iter(_listing(st, address)), None)
+    while at is not None:
+        top, at = at, next(iter(_listing(st, at)), None)
+    return top
+
+
+def addresses(st: Mapping, host: str) -> list[str]:
+    """The addresses of map host `host`: its key, if that is an address, and each one whose `holder` it is. A host that
+    another holds has its key alone."""
+    key = [a] if (a := address_key(host)) is not None else []
+    if holder(st, host) is not None:
+        return key
+    held: list[str] = []
+    for h in (reached := [host]):
+        new = [a for a in recorded(st, h) if next(iter(_listing(st, a))) == h]
+        reached += new
+        held += new
+    return key + held
 
 
 def route_ends(h: Mapping) -> list[str]:
@@ -82,7 +76,7 @@ def route_ends(h: Mapping) -> list[str]:
 class Placement:
     """What a placement pass reads of the map. It is lent to its readers, so it is frozen."""
     hosts: list[dict]                   # each as `narrow` gives it, in map order
-    own: Mapping[str, list[str]]        # a host's own addresses; a host that names none is absent
+    own: Mapping[str, tuple[str, ...]]  # a host's addresses beside its key (`recorded`); a host with none is absent
     routes: frozenset[str]              # the pod's side of the recorded routes
 
     def as_map(self) -> NarrowMap:
@@ -109,16 +103,15 @@ def narrow(h: Mapping) -> dict:
     return {"host": h["host"], "hostnames": h.get("hostnames") or [], "scope_item": h.get("scope_item")}
 
 
-def placement(hosts: Iterable[Mapping], own: Mapping[str, list[str]], routes: Iterable[str]) -> Placement:
-    """The `Placement` of `hosts`, whole or `narrow` rows in map order, with what their facts give."""
-    return Placement(freeze([narrow(h) for h in hosts]), freeze(dict(own)), frozenset(routes))
+def placement(hosts: Iterable[Mapping], own: Mapping[str, tuple[str, ...]], routes: Iterable[str]) -> Placement:
+    """The `Placement` of `hosts`, whole or `narrow` rows in map order."""
+    return Placement(freeze([narrow(h) for h in hosts]), own, frozenset(routes))
 
 
-def of_hosts(hosts: Iterable[Mapping]) -> Placement:
+def of_hosts(st: Mapping, hosts: Iterable[Mapping]) -> Placement:
     """The `Placement` of whole map host rows, in map order: the reference the projection `host_place` has to equal."""
     rows = list(hosts)
-    return placement(rows, {h["host"]: own for h in rows if (own := own_addresses(h))},
-                     (a for h in rows for a in route_ends(h)))
+    return placement(rows, own(st), (a for h in rows for a in route_ends(h)))
 
 
 class Around(Protocol):
@@ -126,16 +119,14 @@ class Around(Protocol):
     def keyed(self, keys: Collection[str]) -> Iterable[tuple[int, dict]]: ...
     def naming(self, values: Collection[str]) -> Iterable[tuple[int, dict]]: ...
     def called(self, h: Mapping) -> Iterable[str]: ...
-    def own_of(self, hosts: Collection[str]) -> Mapping[str, list[str]]: ...
-    def owning(self, addresses: Collection[str]) -> Iterable[str]: ...
     def ends(self, addresses: Collection[str]) -> Iterable[str]: ...
 
 
-def component(seeds: Collection[str], at: Around, limit: int | None = None) -> Placement | None:
+def component(st: Mapping, seeds: Collection[str], at: Around, limit: int | None = None) -> Placement | None:
     """The `Placement` of the component (the module docstring) of the map hosts keyed `seeds`, None once it holds more
     than `limit` hosts. Its routes are the route ends among the names and addresses its hosts mention."""
     found: dict[str, tuple[int, dict]] = {}
-    own: dict[str, list[str]] = {}
+    held: dict[str, tuple[str, ...]] = {}
     mentioned: set[str] = set()
     new = list(at.keyed(seeds))
     while new:
@@ -143,18 +134,18 @@ def component(seeds: Collection[str], at: Around, limit: int | None = None) -> P
         found.update(fresh)
         if limit is not None and len(found) > limit:
             return None
-        own.update(at.own_of(fresh.keys()))
-        values = {v for k, (_, h) in fresh.items() for v in (*at.called(h), *own.get(k, ()))} - mentioned
+        held.update((k, got) for k in fresh if (got := recorded(st, k)))
+        values = {v for k, (_, h) in fresh.items() for v in (*at.called(h), *held.get(k, ()))} - mentioned
         if not values:
             break
         mentioned |= values
-        new = [*at.naming(values), *at.keyed(set(at.owning(values)) - found.keys())]
-    return placement([h for _, h in sorted(found.values(), key=lambda got: got[0])], own, at.ends(mentioned))
+        new = [*at.naming(values), *at.keyed({h for v in values for h in _listing(st, v)} - found.keys())]
+    return placement([h for _, h in sorted(found.values(), key=lambda got: got[0])], held, at.ends(mentioned))
 
 
 def examined(found: Placement, seeds: Collection[str]) -> frozenset[str]:
     """The hosts of component `found` that a pass decides for: the `seeds`, the hosts keyed by an own address of one,
-    and those that name a seed's key as their own address. The others only answer a lookup."""
+    and those that have a seed's key as their own address. The others only answer a lookup."""
     keys = {h["host"] for h in found.hosts}
     held = keys & set(seeds)
     claimed = {a for k in held for a in found.own.get(k, ())}

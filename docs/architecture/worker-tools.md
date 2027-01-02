@@ -315,6 +315,8 @@ A worker writes to the ledger through typed tools, such as the `record_*` tools,
 
 Each record of the `record_*` tools, `ingest_file` and the auto-ingest goes through `mcp/recording.py`; the requests and the guards apply their own events. The events of a call are one write, so if the ledger refuses one of them, none is recorded. Where the entries stand for themselves, as in a list of hosts, each is admitted alone and the reply names those left out. The same place notes whether the record was progress. A session that has ended writes nothing.
 
+A host's record takes the `addresses` of its own interfaces, each with or without its prefix length. The address the host is recorded under and special ones, such as loopback, are left out without a word, since every listing holds them. An entry that gives a network there is refused. What the field decides is told in [`gates.md`](gates.md#mapped-hosts).
+
 A text that a model writes for a reader, such as a reason, a claim, a question or what a session saw, takes up to 1,000 characters, one limit for all of them. It is recorded whole, and a brief or a lens that lists many of them cuts each. Some texts keep a shorter limit of their own, because every prompt of a target prints them whole or because they are compared as a key: a goal, a limit's sentence, a dead end's condition, a precondition, a short name, a place in the code, a path. A text over its limit is refused, and the call says so. Only the reasoning of a review and the reason of an install request are cut instead, with a mark at the end.
 
 What the ledger accepts from whom is told in [`ledger.md`](ledger.md#who-records-what). The inventory of a wide scope is described there too ([The inventory](ledger.md#the-inventory)).

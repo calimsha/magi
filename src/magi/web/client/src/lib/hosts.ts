@@ -53,6 +53,8 @@ export interface Port {
 export interface MapHost {
   host: string
   hostnames: string[] | null
+  /** The addresses recorded for it beside its key. */
+  addresses: string[]
   tags: string[] | null
   os: string | null
   notes: string | null

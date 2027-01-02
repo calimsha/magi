@@ -137,8 +137,7 @@ class Work:
             reactions._closed, "rows_asked",
             lambda st: 0 if reactions._kept is not None and reactions._kept[0] is st["coverage"]
             else len(st["coverage"]))))
-        s.enter_context(mock.patch.object(placement, "own_addresses", _counting(placement.own_addresses,
-                                                                                "facts_scanned")))
+        s.enter_context(mock.patch.object(placement, "route_ends", _counting(placement.route_ends, "facts_scanned")))
         s.enter_context(mock.patch.object(facets, "_walk_leads", _counting(
             facets._walk_leads, "findings_scanned", lambda found: len(found))))
         s.enter_context(mock.patch.object(inventory, "named_hosts", _counting(

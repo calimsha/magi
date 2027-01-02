@@ -2237,6 +2237,10 @@ class MapUpsertHost(_Ev):
     host: str
     hostnames: list[str] = Field(default_factory=list)
     drop_hostnames: list[str] = Field(default_factory=list)  # coordinator-only: names removed from this host
+    addresses: list[str] = Field(default_factory=list, description=(
+        "every address of the host's own interfaces, as `ip addr` or `ipconfig` on it shows them, the prefix length "
+        "allowed; for a host keyed by a name, the addresses the name is on. Never a gateway, a neighbour, a name server "
+        "or an address a NAT shows: each one listed is taken for this host"))
     tags: list[str] = Field(default_factory=list)
     os: str | None = None
     scope_item: str | None = None
@@ -2984,7 +2988,7 @@ def parse_recorded(row: dict) -> Any:
 
 # The version this MAGI writes on each event: a new kind, field or value and a changed shape bump it, and an event above
 # it is refused on read
-EVENT_VERSION = 172
+EVENT_VERSION = 173
 # The first version whose ledger holds the refusals under a rule of engagement (`RuleRefused`)
 REFUSALS_FROM = 172
 # The oldest version this MAGI reads: a ledger with an event below it is refused at open, so no model or fold keeps a

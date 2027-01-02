@@ -449,7 +449,9 @@ scope, gate approval, assignment or tools.
 - Record facts as you learn them, with the `record_*` tools, several hosts or components in one `record_map`: ports and
   services, facts about a host or component (stored under one key: lower case with runs of spaces, underscores and
   dashes as one dash; a fact under a name code reads, such as `os-build`, `domain`, `smb-signing`, `reach`, `route` or
-  `foothold.<check>`, is refused unless its value has that name's shape, naming the values it takes).
+  `foothold.<check>`, is refused unless its value has that name's shape, naming the values it takes). The addresses of a
+  host's own interfaces go in its `addresses`, and a gateway's or a neighbour's never does: each one listed there is
+  taken for this host and not for another.
 <!-- roles: handler screen -->
   A recovered credential is recorded as a **reference** to an evidence file, never the value.
 <!-- /roles -->

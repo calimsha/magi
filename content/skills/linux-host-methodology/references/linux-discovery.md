@@ -39,6 +39,9 @@ cat /etc/resolv.conf
 cat /etc/hosts
 ```
 
+Record each address of the host's own interfaces in its `addresses` (`record_map`), the prefix length allowed. A gateway,
+a neighbour or a name server is another machine: a fact of this host names it.
+
 ### Users and Sessions
 
 ```bash

@@ -297,7 +297,7 @@ def test_s1_an_address_of_the_documentation_ranges_is_no_destination_until_the_e
         assert not is_refused(said := call(tool, **args)) and "NOTE" not in said, (args, said)
     assert is_refused(call("exec", command="nmap 192.0.0.0/22")) and is_refused(call("exec", command="curl http://example.com/"))
     held = {"a mapped host": {"kind": "map.upsert_host", "host": EXAMPLE},
-            "an address of a mapped host": {"kind": "map.upsert_host", "host": SI, "facts": [f"ip={EXAMPLE}"]},
+            "an address of a mapped host": {"kind": "map.upsert_host", "host": SI, "addresses": [EXAMPLE]},
             "an address of the inventory": {"kind": "inventory.upsert", "asset": EXAMPLE},
             "what a listed name resolves to": {"kind": "inventory.upsert", "asset": "dev.acme.com", "resolves_to": [EXAMPLE]}}
     for how, event in held.items():

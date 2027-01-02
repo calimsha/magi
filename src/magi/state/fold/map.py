@@ -5,16 +5,16 @@ A host's names only grow, except by the coordinator's `drop_hostnames`. What a s
 and replaces nothing. An address is recorded in one spelling (`address_key`), so it has one map host.
 
 Three projections derive from the hosts: `HOST_NAMES`, which hosts a name names, the same relation as
-`rows.hosts_naming`; `HOST_PLACE`, what each host's facts say of its place in the network; and `CVES`, which
+`rows.hosts_naming`; `HOST_PLACE`, the pod's ends of the routes each host's facts record; and `CVES`, which
 worker session recorded a CVE fact, which the map's own fact does not say."""
 from __future__ import annotations
 
 import json
 import sqlite3
-from collections.abc import Callable, Collection
+from collections.abc import Callable, Collection, Iterable
 from typing import Any
 
-from magi.addresses import address_key, hostname
+from magi.addresses import address, address_key, hostname, network, special
 
 from .. import db
 from .. import environment as EN
@@ -188,6 +188,18 @@ def _no_drop_hostnames(ev: M.MapUpsertHost) -> None:
 host_facts("map.upsert_host", target="scope_item", fields=_no_drop_hostnames)
 
 
+def _interface(raw: str) -> str | None:
+    """The address an interface has, given alone or with its prefix length, as it is recorded. None for a network, for
+    its broadcast address and for what is no address."""
+    text, slash, _ = raw.strip().partition("/")
+    if (a := address_key(text)) is None or not slash:
+        return a
+    if (net := network(raw.strip())) is None:
+        return None
+    ends = (net.network_address, *((net.broadcast_address,) if net.version == 4 else ()))
+    return None if net.prefixlen < net.max_prefixlen - 1 and address(a) in ends else a
+
+
 @normalise("map.upsert_host")
 def _map_host_key(st, mp, ev: M.MapUpsertHost) -> M.MapUpsertHost:
     addr = address_key(ev.host)
@@ -196,17 +208,23 @@ def _map_host_key(st, mp, ev: M.MapUpsertHost) -> M.MapUpsertHost:
         update["host"] = addr
     if (renamed := _renamed_facts(ev.facts)) != ev.facts:
         update["facts"] = renamed
+    if ev.addresses:
+        read = [(_interface(raw), raw) for raw in ev.addresses]
+        update["addresses"] = list(dict.fromkeys(a or raw for a, raw in read if a is None or a != addr and not special(a)))
     return ev.model_copy(update=update) if update else ev
 
 
 @admit("map.upsert_host")
 def _map_host_admit(st, mp, ev: M.MapUpsertHost) -> None:
+    if (wrong := next((a for a in ev.addresses if address_key(a) != a), None)) is not None:
+        raise Refused(f"{wrong!r} is no address of a host: `addresses` takes each address of the host's own interfaces, "
+                      "alone or with its prefix length; a network the host reaches is a fact")
     for p in ev.ports:
         port_parts(p)
     _admit_facts(st, ev)
 
 
-@fold("map.upsert_host", hosts=key("host"))
+@fold("map.upsert_host", hosts=key("host"), host_addresses=lambda st, mp, ev: [(ev.host, a) for a in ev.addresses])
 def _map_host(st, mp, ev: M.MapUpsertHost, ts: str) -> str:
     h = _host_row(mp, ev.host, ts)
     if ev.hostnames:
@@ -231,6 +249,10 @@ def _map_host(st, mp, ev: M.MapUpsertHost, ts: str) -> str:
             p["service"] = p["service"] or ev.guessed.get(f"{p['port']}/{p['proto']}")
     h["facts"].extend({**x, "timestamp": ts} for x in fact_rows(ev))
     h["last_updated"] = ts
+    if ev.addresses:
+        known = {PL.holder(st, ev.host), *PL.recorded(st, ev.host)}     # one that holds this host is none it holds
+        if new := [{"host": ev.host, "address": a, "by": ev.actor} for a in ev.addresses if a not in known]:
+            st.setdefault(PL.ADDRESSES, []).extend(new)
     return f"map {ev.host}: ports={len(h['ports'])} facts={len(h['facts'])}"
 
 
@@ -334,98 +356,49 @@ HOST_PLACE = "host_place"
 
 
 class HostPlace:
-    """The view of `HOST_PLACE`: the addresses each host's facts name as its own, and the pod's ends of the
-    routes they record, for the whole map or for some hosts and addresses."""
+    """The view of `HOST_PLACE`: the pod's ends of the routes the hosts' facts record."""
     __slots__ = ("_ask",)
 
     def __init__(self, ask: PR.Ask) -> None:
         self._ask = ask
 
-    def inputs(self) -> tuple[dict[str, list[str]], frozenset[str]]:
-        """(host -> its own addresses, a host with none absent; the pod's side of every recorded route)."""
-        def read(conn: sqlite3.Connection) -> tuple[dict[str, list[str]], frozenset[str]]:
-            own: dict[str, list[str]] = {}
-            routes: set[str] = set()
-            for host, addrs, ends in conn.execute("SELECT host, own, routes FROM p_host_place ORDER BY host"):
-                if addrs != "[]":
-                    own[host] = json.loads(addrs)
-                if ends != "[]":
-                    routes.update(json.loads(ends))
-            return own, frozenset(routes)
-        return self._ask(read)
-
-    def own_of(self, hosts: Collection[str]) -> dict[str, list[str]]:
-        """Host -> its own addresses in fact order, for those of `hosts` (map keys) that have any."""
-        if not hosts:
-            return {}
-        wanted = json.dumps(sorted(set(hosts)))
-        return {host: json.loads(addrs) for host, addrs in self._ask(lambda conn: conn.execute(
-            "SELECT host, own FROM p_host_place WHERE host IN (SELECT value FROM json_each(?)) AND own != '[]'",
-            (wanted,)).fetchall())}
-
-    def owning(self, addresses: Collection[str]) -> list[str]:
-        """The map hosts whose facts name one of `addresses` as their own, by key."""
-        return self._ends(addresses, "own", "host")
+    def routes(self) -> list[str]:
+        """The pod's side of every recorded route."""
+        return self._ask(lambda conn: [r[0] for r in conn.execute("SELECT DISTINCT address FROM p_host_place_ends")])
 
     def ends(self, addresses: Collection[str]) -> list[str]:
         """Those of `addresses` that are the pod's side of a route the map records."""
-        return self._ends(addresses, "route", "address")
-
-    def _ends(self, addresses: Collection[str], kind: str, column: str) -> list[str]:
         if not addresses:
             return []
         wanted = json.dumps(sorted(set(addresses)))
         return self._ask(lambda conn: [r[0] for r in conn.execute(
-            f"SELECT DISTINCT {column} FROM p_host_place_ends "
-            "WHERE kind = ? AND address IN (SELECT value FROM json_each(?)) ORDER BY 1", (kind, wanted))])
+            "SELECT DISTINCT address FROM p_host_place_ends "
+            "WHERE address IN (SELECT value FROM json_each(?)) ORDER BY 1", (wanted,))])
 
 
-def _place(h: dict) -> tuple[list[str], list[str]]:
-    """The own addresses and the route ends that map host `h`'s facts give."""
-    return PL.own_addresses(h), PL.route_ends(h)
-
-
-def _place_row(host: str, own: list[str], ends: list[str]) -> tuple:
-    return host, json.dumps(own), json.dumps(ends)
-
-
-def _ends_rows(host: str, own: list[str], ends: list[str]) -> list[tuple]:
-    return [*((a, "own", host) for a in own), *((a, "route", host) for a in ends)]
+def _ends_rows(hosts: Iterable[dict]) -> list[tuple]:
+    return [(a, h["host"]) for h in hosts for a in PL.route_ends(h)]
 
 
 def _place_rows(conn: sqlite3.Connection) -> PR.Rows:
-    place: list[tuple] = []
-    ends: list[tuple] = []
-    for h in db.select(conn, db.HOSTS):
-        if any(got := _place(h)):
-            place.append(_place_row(h["host"], *got))
-            ends += _ends_rows(h["host"], *got)
-    return {"p_host_place": place, "p_host_place_ends": ends}
+    return {"p_host_place_ends": _ends_rows(db.select(conn, db.HOSTS))}
 
 
 def _place_update(conn: sqlite3.Connection, d: PR.Delta) -> None:
     """Replace the rows of every host the event touched, a removed one losing its. A host whose facts gave
-    nothing before the event holds no row in the ends table, so nothing is deleted there."""
-    hosts, was = d.after.get(db.HOSTS, {}), d.before.get(db.HOSTS, {})
-    conn.executemany("DELETE FROM p_host_place WHERE host = ?", [(k,) for k in was.keys() | hosts.keys()])
-    conn.executemany("DELETE FROM p_host_place_ends WHERE host = ?", [(k,) for k, h in was.items() if any(_place(h))])
-    now = {k: got for k, h in hosts.items() if any(got := _place(h))}
-    conn.executemany("INSERT INTO p_host_place(host, own, routes) VALUES (?, ?, ?)",
-                     [_place_row(k, *got) for k, got in now.items()])
-    conn.executemany("INSERT INTO p_host_place_ends(address, kind, host) VALUES (?, ?, ?)",
-                     [row for k, got in now.items() for row in _ends_rows(k, *got)])
+    nothing before the event holds no row, so nothing is deleted there."""
+    conn.executemany("DELETE FROM p_host_place_ends WHERE host = ?",
+                     [(k,) for k, h in d.before.get(db.HOSTS, {}).items() if PL.route_ends(h)])
+    conn.executemany("INSERT INTO p_host_place_ends(address, host) VALUES (?, ?)",
+                     _ends_rows(d.after.get(db.HOSTS, {}).values()))
 
 
-# a change to `placement.own_addresses`, `placement.route_ends` or what they read changes the rows a ledger
-# gives, and bumps `version`
-PR.table(HOST_PLACE, reads=(db.HOSTS,), before=(db.HOSTS,), uses=(HOST_NAMES,), version=2,
-         ddl=(("CREATE TABLE IF NOT EXISTS p_host_place(host TEXT PRIMARY KEY, own TEXT NOT NULL, "
-               "routes TEXT NOT NULL) WITHOUT ROWID"),
-              ("CREATE TABLE IF NOT EXISTS p_host_place_ends(address TEXT NOT NULL, kind TEXT NOT NULL, "
-               "host TEXT NOT NULL, PRIMARY KEY(address, kind, host)) WITHOUT ROWID"),
+# a change to `placement.route_ends` or what it reads changes the rows a ledger gives, and bumps `version`
+PR.table(HOST_PLACE, reads=(db.HOSTS,), before=(db.HOSTS,), uses=(HOST_NAMES,), version=3,
+         ddl=(("CREATE TABLE IF NOT EXISTS p_host_place_ends(address TEXT NOT NULL, host TEXT NOT NULL, "
+               "PRIMARY KEY(address, host)) WITHOUT ROWID"),
               "CREATE INDEX IF NOT EXISTS p_host_place_ends_host ON p_host_place_ends(host)"),
-         tables=(("p_host_place", "host"), ("p_host_place_ends", "address, kind, host")), rows=_place_rows,
-         update=_place_update, view=HostPlace)
+         tables=(("p_host_place_ends", "address, host"),), rows=_place_rows, update=_place_update, view=HostPlace)
 
 
 CVES = "cves"

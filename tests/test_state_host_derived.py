@@ -15,10 +15,10 @@ from magi.state import rows as RW
 from magi.state.fold.map import CVES
 
 
-def _joined(whole: Mapping, seeds: Iterable[str]) -> PL.Placement:
+def _joined(st: Mapping, whole: Mapping, seeds: Iterable[str]) -> PL.Placement:
     """The placement of the hosts joined to map hosts `seeds` through the values they mention (key, names, own
     addresses), computed over the whole map: the reference for `placement_around`."""
-    placing = RW.placement(whole)
+    placing = RW.placement(st, whole)
     mentions = {h["host"]: {*RW.called(h), *placing.own.get(h["host"], ())} for h in placing.hosts}
     parent: dict[str, str] = {}
 
@@ -41,18 +41,20 @@ def _joined(whole: Mapping, seeds: Iterable[str]) -> PL.Placement:
 
 def _component_as_defined(s: EventStore, rnd: random.Random) -> None:
     """For random sets of map hosts, the component the store serves equals `_joined`'s, and a limit under its size
-    refuses it."""
-    with s.borrowed() as (_, mp):
+    refuses it. Each address recorded is among those of its holder, and of no other host."""
+    with s.borrowed() as (st, mp):
+        for a in {a for held in PL.own(st).values() for a in held}:
+            assert [h for h in PL.own(st) if a in PL.addresses(st, h) and h != a] == [PL.holder(st, a)]
         whole = RW.materialised(mp)
         keys = [h["host"] for h in RW.hosts(whole)]
         for _ in range(4):
             seeds = [*rnd.sample(keys, min(len(keys), rnd.randrange(1, 4))), "10.0.9.250"]
-            got = RW.placement_around(mp, seeds)
-            assert got is not None and got == _joined(whole, seeds) == RW.placement_around(whole, seeds)
+            got = RW.placement_around(st, mp, seeds)
+            assert got is not None and got == _joined(st, whole, seeds) == RW.placement_around(st, whole, seeds)
             if got.hosts:
-                assert RW.placement_around(mp, seeds, limit=len(got.hosts)) == got
-                assert RW.placement_around(mp, seeds, limit=len(got.hosts) - 1) is None
-                assert RW.placement_around(whole, seeds, limit=len(got.hosts) - 1) is None
+                assert RW.placement_around(st, mp, seeds, limit=len(got.hosts)) == got
+                assert RW.placement_around(st, mp, seeds, limit=len(got.hosts) - 1) is None
+                assert RW.placement_around(st, whole, seeds, limit=len(got.hosts) - 1) is None
 
 
 _ADDRESSES = [f"10.30.{i // 20}.{i % 20 + 1}" for i in range(80)]      # wide pools: most hosts join none or a few
@@ -69,8 +71,8 @@ def test_a_component_the_store_serves_is_the_hosts_joined_by_what_they_mention_o
     for _ in range(90):
         s.apply(pooled_host(rnd, _ADDRESSES, _NAMES), actor="coordinator")
         _component_as_defined(s, rnd)
-        with s.borrowed() as (_, mp):
-            sizes |= {len(c.hosts) for k in rnd.sample(_ADDRESSES, 3) if (c := RW.placement_around(mp, [k])) is not None}
+        with s.borrowed() as (st, mp):
+            sizes |= {len(c.hosts) for k in rnd.sample(_ADDRESSES, 3) if (c := RW.placement_around(st, mp, [k])) is not None}
     assert {1, 2} <= sizes and max(sizes) > 2
     s.close()
 
@@ -79,16 +81,34 @@ def test_the_hosts_a_pass_decides_for_are_the_seeds_and_the_hosts_their_own_addr
     """A host of the component joined to a seed by a name alone is not decided for; it only answers a lookup."""
     s = mk(tmp_path)
     for ev in ({"kind": "map.upsert_host", "host": "10.0.5.1", "hostnames": ["a.corp.test"]},
-               {"kind": "map.upsert_host", "host": "a.corp.test", "facts": ["interface eth1=10.0.5.2/24|ip a"]},
+               {"kind": "map.upsert_host", "host": "a.corp.test", "addresses": ["10.0.5.2"]},
                {"kind": "map.upsert_host", "host": "10.0.5.2", "hostnames": ["b.corp.test"]},
                {"kind": "map.upsert_host", "host": "10.0.5.7", "hostnames": ["a.corp.test"]}):
         s.apply(ev, actor="coordinator")
-    found = RW.placement_around(s.map, ["10.0.5.1"])
+    found = RW.placement_around(s.state, s.map, ["10.0.5.1"])
     assert found is not None and {h["host"] for h in found.hosts} == {"10.0.5.1", "a.corp.test", "10.0.5.2", "10.0.5.7"}
     assert PL.examined(found, ["10.0.5.1"]) == {"10.0.5.1"}
     assert PL.examined(found, ["a.corp.test"]) == {"a.corp.test", "10.0.5.2"}
     assert PL.examined(found, ["10.0.5.2"]) == {"10.0.5.2", "a.corp.test"}
     assert PL.examined(found, ["10.0.5.1", "10.0.5.7", "no.such.host"]) == {"10.0.5.1", "10.0.5.7"}
+    s.close()
+
+
+def test_an_address_is_held_by_the_first_host_that_listed_it_up_to_the_one_nobody_holds(tmp_path):
+    """Each host keeps its list as recorded. A record that would turn a relation round leaves that address out, and what
+    else it lists is the top host's."""
+    s = mk(tmp_path)
+    for host, listed in (("10.0.5.3", ["10.0.6.3"]), ("10.0.6.3", ["10.0.5.3", "10.0.7.3"]), ("10.0.8.3", ["10.0.7.3"]),
+                         ("a.corp.test", ["10.0.9.3"]), ("b.corp.test", ["10.0.9.3"])):
+        s.apply({"kind": "map.upsert_host", "host": host, "addresses": listed}, actor="coordinator")
+    st = s.state
+    assert PL.own(st) == {"10.0.5.3": ("10.0.6.3",), "10.0.6.3": ("10.0.7.3",), "10.0.8.3": ("10.0.7.3",),
+                          "a.corp.test": ("10.0.9.3",), "b.corp.test": ("10.0.9.3",)}
+    assert [PL.holder(st, a) for a in ("10.0.5.3", "10.0.6.3", "10.0.7.3", "10.0.8.3", "10.0.9.3", "10.0.1.1")] == [
+        None, "10.0.5.3", "10.0.5.3", None, "a.corp.test", None]
+    assert [PL.addresses(st, h) for h in ("10.0.5.3", "10.0.6.3", "10.0.8.3", "a.corp.test", "b.corp.test")] == [
+        ["10.0.5.3", "10.0.6.3", "10.0.7.3"], ["10.0.6.3"], ["10.0.8.3"], ["10.0.9.3"], []]
+    assert s.verify()
     s.close()
 
 

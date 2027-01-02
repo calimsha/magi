@@ -24,6 +24,7 @@ from collections import OrderedDict
 from collections.abc import Callable, Collection, Hashable, Iterable, Iterator, Mapping, Sequence
 from collections.abc import Set as AbstractSet
 from contextlib import contextmanager, nullcontext
+from dataclasses import replace
 from pathlib import Path
 from typing import Any, NamedTuple, Self, TypeVar
 
@@ -187,19 +188,19 @@ class _MapTables:
         return self._ask(asked)
 
     def _placement(self, conn: sqlite3.Connection, head: tuple) -> PL.Placement:
+        """The whole map's placement but for the addresses, which the state holds."""
         def build() -> PL.Placement:
             hosts = [_narrow_host(*r) for r in db.narrow(conn, db.HOSTS, _NARROW)]
-            own, routes = self._view(FM.HOST_PLACE).inputs()
-            return PL.placement(hosts, own, routes)
+            return PL.placement(hosts, {}, self._view(FM.HOST_PLACE).routes())
         key = _memo_key(conn, self._ledger_id, (db.HOSTS,))
         return self._cache.memo("placement", key, build, head=head, file=self._file)
 
-    def placement(self) -> PL.Placement:
-        return self._ask(self._placement)
+    def placement(self, st: Mapping) -> PL.Placement:
+        return replace(self._ask(self._placement), own=PL.own(st))
 
-    def placement_around(self, seeds: frozenset[str], limit: int | None) -> PL.Placement | None:
+    def placement_around(self, st: Mapping, seeds: frozenset[str], limit: int | None) -> PL.Placement | None:
         return self._ask(lambda conn, _: PL.component(
-            seeds, _Around(conn, self._names(), self._view(FM.HOST_PLACE)), limit))
+            st, seeds, _Around(conn, self._names(), self._view(FM.HOST_PLACE)), limit))
 
     def scanned(self, question: Callable[[Any], _T]) -> _T:
         """`question` of the projection `scanned`: what the scans recorded."""
@@ -239,12 +240,6 @@ class _Around:
 
     def called(self, h: Mapping) -> list[str]:
         return RW.called(h)
-
-    def own_of(self, hosts: Collection[str]) -> dict[str, list[str]]:
-        return self._place.own_of(hosts)
-
-    def owning(self, addresses: Collection[str]) -> list[str]:
-        return self._place.owning(addresses)
 
     def ends(self, addresses: Collection[str]) -> list[str]:
         return self._place.ends(addresses)
