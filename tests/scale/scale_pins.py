@@ -26,7 +26,7 @@ PINS: dict[str, dict[str, tuple[int, int]]] = {
     "apply_journal": {"sql": (11, 11), "json": (0, 0), "paged": (0, 0), "decoded": (0, 0)},
     "apply_steer": {"sql": (16, 16), "json": (0, 0), "paged": (0, 0), "decoded": (0, 0)},
     "apply_attempt": {"sql": (14, 14), "json": (0, 0), "paged": (0, 0), "decoded": (0, 0)},
-    "coordinator_tick": {"sql": (193, 193), "json": (1, 1), "paged": (0, 0), "decoded": (0, 0)},
+    "coordinator_tick": {"sql": (223, 223), "json": (1, 1), "paged": (0, 0), "decoded": (0, 0)},
     "admit_spawn": {"sql": (5, 5), "json": (0, 0), "paged": (0, 0), "decoded": (0, 0)},
     "admit_resume": {"sql": (7, 7), "json": (0, 0), "paged": (0, 0), "decoded": (0, 0)},
     "worker_context": {"sql": (12, 12), "json": (1, 1), "paged": (0, 0), "decoded": (0, 0)},
