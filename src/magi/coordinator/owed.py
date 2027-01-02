@@ -570,13 +570,13 @@ def waived(store: EventStore, si: str) -> bool:
 
 
 def _stands_still(r: _Row) -> bool:
-    """Finished row `r` starts nothing: a gate holds it or a step of it, its work is its inventory, or the operator
-    waived what it owes."""
+    """Finished row `r` starts nothing: a gate holds it or a step of it, no handler works it (`tracking.no_handler`), or
+    the operator waived what it owes."""
     st, si = r.read.st, r.si
     if LC.row_held(st, r.row) or si in r.read.gated:
         return True
     host = TR.host_of(si)
-    if r.read.terms.by_inventory and (RW.container(host) or RW.container_kind(st, host)) is not None:
+    if RW.container(host) == "cidr" or r.read.terms.by_inventory and (RW.container(host) or RW.container_kind(st, host)) is not None:
         return True
     return waived(r.read.store, si)
 

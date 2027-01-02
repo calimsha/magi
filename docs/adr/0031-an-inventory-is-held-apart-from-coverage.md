@@ -13,8 +13,8 @@ would test systems nobody had looked at, some of them another company's.
 known, the evidence for that, whether it answers and what it serves. Nothing in it is a target. Workers, the parsers
 of tool output and the coordinator write to it.
 
-**`admission` says how a host becomes a target.** Under `map`, every host a scout maps inside a range or a wildcard
-becomes a coverage row, up to a cap, and a gate holds the rest. Under `inventory`, the range or wildcard stays one
+**`admission` says how a host becomes a target.** Under `map`, every host recorded inside a range, whenever it
+is, and every name a scout maps inside a wildcard becomes a coverage row, up to a cap, and a gate holds the rest. Under `inventory`, the range or wildcard stays one
 row, its *seed*, and a host gets a row that handlers work only by a *promotion*. The kind of work may name the
 setting, and `engagement.yaml` overrides it. Where neither does, a scope with a wildcard or a network of more than one
 address is admitted by its inventory. A `ctf` and a code audit always go by the map.

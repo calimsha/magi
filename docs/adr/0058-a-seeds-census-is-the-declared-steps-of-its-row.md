@@ -32,7 +32,8 @@ waits for his `close`.
   instead, and the operator can ask for it again.
 - A step closed by a fact on the map: a domain without mail servers would leave its mail step open for good.
 - The default-credentials pipelines left to the scout: whether the operator was asked would rest on a session.
-- A census for a red team's range: its hosts get no automated look, and neither does its range.
+- A census for a red team's range: the sweep of a private one is all that the harness runs there, and the rest is its
+  scout's.
 
 ## Consequences
 

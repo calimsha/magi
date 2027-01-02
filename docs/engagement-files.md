@@ -669,7 +669,7 @@ that is both a web domain and an AD domain needs two entries, `domain corp.lab` 
 
 | `admission` | What becomes a target |
 |---|---|
-| `map` | each host the scope names, and each live host a scout finds in a range, up to 256 a range; a gate asks about the rest |
+| `map` | each host the scope names, and each host recorded in a range, up to 256 a range; a gate asks about the rest |
 | `inventory` | only a host that was promoted, whether the scope names it or a scout found it. Until then it is recorded in the inventory |
 
 A range is a wildcard domain or a network of more than one address. An external surface uses `inventory`, and a flag
@@ -742,7 +742,7 @@ The kind of work names the checklists of its live targets, in `content/work/<kin
 | pentest, external surface | every one but `lab-methodology` and `ot-ics-methodology` |
 | flag hunt | every one but `ot-ics-methodology` and `external-methodology`, and its own step for the captured flag |
 | bug bounty | `internal-methodology`, `cve-research`, `web-recon`, `web-business-logic`, `cicd-methodology`, `llm-testing-recon`, `web-methodology`, `external-methodology` |
-| red team | none but its own step: what each account that logs in opens |
+| red team | none but its own steps: what each account that logs in opens, and the sweep of a private range |
 | code audit, OSINT | none |
 
 An engagement can name its own list, which replaces the kind of work's. An empty list leaves only the kind of work's own
@@ -754,7 +754,7 @@ checklists: [internal-methodology, web-recon, ot-ics-methodology]
 
 `external-methodology` holds the steps by which the harness surveys a wide scope under `admission: inventory`. Without
 it the harness starts none of those scans, and what is scanned is left to the scout of the range. A red team does not
-have it by default, so name it there when its scope is a range.
+have it by default and has the sweep of a private range alone, so name it there when its scope is a range.
 
 A step the harness runs itself, such as the port scan, is settled by its run. An edit of a checklist or of this setting
 reaches a live run at its next pass. A name that has no checklist stops the run as `content invalid`, and so does a

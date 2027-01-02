@@ -34,6 +34,7 @@ from magi.exec.scope import ScopeCheck
 from magi.state import Refused
 from magi.state import changes as CH
 from magi.state import directory as DIR
+from magi.state import gate_ask as GA
 from magi.state import gates as GT
 from magi.state import holds as HD
 from magi.state import inventory as IV
@@ -684,7 +685,7 @@ class _Pass:
     owners: dict[str, str]                 # address -> owning row, kept current as the pass makes targets
     names: RW.Names                        # which rows each map host belongs to, `owners` first
     blocked: frozenset[str]                # the rows that can own no address or vhost (`_blocked`)
-    nets: list                             # the CIDR rows' networks: their decomposition decides those addresses
+    nets: list[tuple[Any, dict]]           # each network that is a row, with that row
     own: Mapping[str, Sequence[str]]       # host -> the addresses recorded for it beside its key
     routes: frozenset[str]                 # the pod's gateways and source addresses its recorded routes name
     cap: int
@@ -704,8 +705,24 @@ class _Pass:
         (`pod`)."""
         if a in self.owners or a in self.routes or special(a):
             return False
+        return self.network(a) is None and self.sc.classify(a) == "in"
+
+    def network(self, a: str) -> dict | None:
+        """The row of the narrowest network that holds address `a`, None when no network's row does."""
         ip = ipaddress.ip_address(a)
-        return not any(ip.version == n.version and ip in n for n in self.nets) and self.sc.classify(a) == "in"
+        return max(((n.prefixlen, r) for n, r in self.nets if ip.version == n.version and ip in n),
+                   key=lambda held: held[0], default=(0, None))[1]
+
+    def parent(self, a: str) -> str | None:
+        """The network's row that address `a` becomes a child of, None when it becomes none: no network's row holds it, the
+        operator set that row aside, or the host that holds the address (`placement.holder`) is worked or about to be."""
+        if a in self.owners or a in self.routes or special(a) or (r := self.network(a)) is None or self.sc.classify(a) != "in":
+            return None
+        top = PL.holder(self.st, a)
+        at = None if top is None else address_key(top)
+        worked = at is not None and (at in self.owners or self.parent(at) is not None
+                                     or self.self_scoping and self.free(at) and self.lab(at))
+        return None if worked or LC.done(r) and r.get(LC.BY_OPERATOR) else r["scope_item"]
 
     def lab(self, a: str) -> bool:
         """Whether a self-scoping mode makes in-scope address `a` a target by itself. A public one it never does."""
@@ -757,12 +774,13 @@ def _declared(c: Coordinator, read: PS.Read, moved: CH.Changes) -> Seeds:
 
 def _pass(c: Coordinator, read: PS.Read, moved: CH.Changes) -> _Pass | None:
     """The placement pass over what `moved`, None with no host to decide for. It takes the whole map when the scope, its
-    rules or a setting moved, or when the component of the hosts holds over `COMPONENT_MAX`."""
+    rules, a setting or the row of a network moved, or when the component of the hosts holds over `COMPONENT_MAX`."""
     st, mp = read.st, read.mp
     found = decides = called = None
     hosts = moved.parts.get("hosts", {})
     rows = {} if moved.kinds.keys().isdisjoint(OWNING) else moved.parts.get("coverage", {})
-    terms = "scope" in moved.parts or "scope_rules" in moved.parts or "setting.set" in moved.kinds
+    terms = ("scope" in moved.parts or "scope_rules" in moved.parts or "setting.set" in moved.kinds
+             or any(RW.container(si) == "cidr" for si in rows or ()))
     if not (moved.whole or hosts is None or rows is None or terms):
         seeds = {*hosts, *(h["host"] for named in RW.hosts_of_rows(mp, list(rows), lists=False).values()
                            for h in named)}
@@ -780,7 +798,7 @@ def _pass(c: Coordinator, read: PS.Read, moved: CH.Changes) -> _Pass | None:
     names = RW.Names(st, narrow, owners=owners)
     _claimed(st, narrow, names, owners, blocked, found.own)
     return _Pass(c, st, narrow, ScopeCheck.from_engagement(eng, rules=st), owners, names, blocked,
-                 [n for r in st["coverage"]
+                 [(n, r) for r in st["coverage"]
                   if RW.container(r["scope_item"]) == "cidr" and (n := network(r["scope_item"])) is not None],
                  found.own, found.routes, PASS_MAX,
                  recorded.get(IV.ADMISSION) == IV.BY_INVENTORY, MODES[eng.mode].self_scoping, decides, called)
@@ -990,12 +1008,18 @@ def _rescope(c: Coordinator, name: str, vhost_of: str | None) -> None:
 
 
 def _place_addresses(p: _Pass) -> None:
-    """Make a target of each mapped in-scope address that no row owns: a row at once in a self-scoping mode, for one it
-    takes in (`_Pass.lab`), and a new-host gate in any other mode."""
+    """Make a target of each mapped in-scope address that no row owns: a child of the network's row that holds it
+    (`_Pass.parent`). Outside every such row, a row at once in a self-scoping mode, for one it takes in (`_Pass.lab`), and
+    a new-host gate in any other mode."""
     c = p.c
     ctf = p.self_scoping
+    inside: dict[str, list[str]] = {}
     for h in p.decided():
         a = address_key(h["host"])
+        if a is not None and (si := p.parent(a)) is not None:
+            if a not in p.pod():
+                inside.setdefault(si, []).append(a)
+            continue
         if a is None or not p.free(a) or (not ctf and a in _asked(p)) or a in p.pod():
             continue
         if ctf and not p.lab(a):
@@ -1012,6 +1036,34 @@ def _place_addresses(p: _Pass) -> None:
                            "target of its own" + (f" ({names})" if names else "")}) is not None
         c.log(f"  mapped host {a}: in scope, no target owned it — queued as a target of its own")
         p.owners[a] = a
+    for si, found in inside.items():
+        _place_inside(p, si, found)
+
+
+def _place_inside(p: _Pass, si: str, found: list[str]) -> None:
+    """Make mapped addresses `found` children of network row `si`, as many as the pass has room for. Past `DECOMPOSE_MAX`
+    children the operator is asked once for the rest, and his approval lifts that bound for the row."""
+    c = p.c
+    left = DECOMPOSE_MAX - sum(r.get("parent") == si for r in p.st["coverage"])
+    if len(found) > left:
+        def named(gates: list[dict]) -> bool:
+            return any(GK.DECOMPOSE.of(g) and GA.subject(g) == si for g in gates)
+        asked, lifted = GT.recorded(c.store, lambda h: (named(h.opened_as("operator")), named(h.approved(handler="coordinator"))))
+        if not lifted:
+            live = _open(p.map)                 # those with an open port first, as the bound cuts the rest
+            found = sorted(found, key=lambda a: a not in live)
+            if not asked:
+                GK.ask(c, GK.decompose_gate(si, len(found) - max(left, 0), DECOMPOSE_MAX))
+            found = found[:max(left, 0)]
+    room = max(p.cap - p.made, 0)
+    if over := found[room:]:
+        p.defer(1, over[0])
+    if not (new := found[:room]):
+        return
+    if c.apply({"kind": "coverage.decompose", "scope_item": si, "hosts": new, "standing": True,
+                "note": f"{len(new)} host(s) mapped inside it: a target each"}) is not None:
+        p.made += len(new)
+        c.log(f"  mapped inside {si}: {', '.join(new)} — queued as targets of their own")
 
 
 def _ask(p: _Pass, a: str, names: str) -> None:
@@ -1046,7 +1098,7 @@ def _backlog(p: _Pass) -> None:
         p.c.journal("target", text)
 
 
-# ---------------------------------------------------------------- CIDR / wildcard decomposition
+# ---------------------------------------------------------------- the split of a wildcard or of the named hosts
 
 
 def _open(mp: Mapping) -> set[str]:
@@ -1058,33 +1110,14 @@ def _open(mp: Mapping) -> set[str]:
     return out
 
 
-def _net_members(st: dict, hosts: list[dict], net: ipaddress.IPv4Network | ipaddress.IPv6Network,
-                 sc: ScopeCheck) -> tuple[list[str], list[str]]:
-    """(new host rows by address, excluded hosts) of the map `hosts` inside network `net`."""
-    rows: list[str] = []
-    excluded: list[str] = []
-    found = sorted({ip for a in (address_key(h["host"]) for h in hosts) if a
-                    and (ip := ipaddress.ip_address(a)).version == net.version and ip in net})
-    owned = RW.own_names(st)
-    for ip in map(str, found):
-        if ip in owned or special(ip) or (cls := sc.classify(ip)) == "login-only":
-            continue
-        (excluded if cls == "excluded" else rows).append(ip)
-    return rows, excluded
-
-
 def _members(c: Coordinator, si: str, sc: ScopeCheck) -> tuple[list[str], dict[str, list[tuple[str, str]]], list[str]]:
-    """(new host rows, {owner row: [(virtual host, address)]}, excluded hosts) inside container row `si`. Rows with an
-    open port come first, as a cap may cut the rest. A name with no address known makes no row and no virtual host."""
-    net = network(si) if (kind := RW.container(si)) == "cidr" else None
+    """(new host rows, {owner row: [(virtual host, address)]}, excluded hosts) inside row `si`, a wildcard's or that
+    of the named hosts. Rows with an open port come first, as a cap may cut the rest. A name with no address known makes no row and no virtual host."""
     with c.store.borrowed() as (st, mp):
-        inside = IV.covers(st, kind or "domain", si)
+        inside = IV.covers(st, RW.container(si) or "domain", si)
         mp = RW.materialised(mp)
     hosts = RW.hosts(mp)
     live = _open(mp)
-    if net is not None:
-        net_rows, net_excluded = _net_members(st, hosts, net, sc)
-        return sorted(net_rows, key=lambda a: a not in live), {}, net_excluded
     rows: list[str] = []
     vhosts: dict[str, list[tuple[str, str]]] = {}
     excluded: list[str] = []
@@ -1119,25 +1152,35 @@ def _members(c: Coordinator, si: str, sc: ScopeCheck) -> tuple[list[str], dict[s
 
 
 def decompose(c: Coordinator, only: str | None = None) -> None:
-    """Split each container row that a scout mapped and no handler worked, or row `only` alone, into host rows. An
-    engagement that admits by its inventory splits none."""
+    """Split each container row but a network's that a scout mapped and no handler worked, or row `only` alone, into host
+    rows. An engagement that admits by its inventory splits none."""
     if by_inventory(c):
         return
     for r in c.store.state["coverage"]:
         si = r["scope_item"]
-        if (LC.decomposed(r) or LC.state(r) != LC.UNTOUCHED or not RW.container(si) or si != (only or si)
+        if (LC.decomposed(r) or LC.state(r) != LC.UNTOUCHED or RW.container(si) in (None, "cidr") or si != (only or si)
                 or c.store.runs.helper_count(si) == 0 or c.memory.m(si).kept.rescout):
             continue
         _decompose(c, si, DECOMPOSE_MAX)
 
 
+def set_network_aside(c: Coordinator, si: str, note: str) -> bool:
+    """Set network row `si` aside as one split into its hosts, which all are rows already, and end its wait for a scout.
+    Whether the ledger took it. `note` says what is left of the row."""
+    return c.apply_many([{"kind": "coverage.decompose", "scope_item": si, "hosts": [], "note": note[:500]},
+                         *c.memory.changes(si, lambda m: setattr(m.kept, "rescout", False))]) is not None
+
+
 def decompose_rest(c: Coordinator, si: str) -> None:
-    """Queue every host beyond the cap, which the operator released. Where the inventory admits by then, nothing is
+    """Queue every host beyond the cap, which the operator released; a network's are left to the next placement pass. Where the inventory admits by then, nothing is
     split and the journal says why."""
     if by_inventory(c):
         c.journal("target", f"decompose {si}: its gate was approved, and admission is inventory now — no row is "
                             "split and the hosts beyond the cap stay in the map; one becomes a target by a "
                             "promotion (magi inventory promote)", scope_item=si)
+        return
+    if RW.container(si) == "cidr":
+        c.steps.whole(PLACEMENT)
         return
     _decompose(c, si, None)
 

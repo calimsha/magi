@@ -530,8 +530,9 @@ def _closed_ends(st, mp, ev: M.CoverageClose) -> list[dict]:
 @follows("coverage.decompose")
 def _done_ends(st, mp, ev: M.CoverageSet | M.CoverageTracks | M.CoverageDecompose) -> list[dict]:
     """A move that takes a row out of work ends its hold. A host that gets rows for its leads goes on beside
-    them, so its hold stays."""
+    them, as a network beside the hosts found in it, so its hold stays."""
     if (ev.kind == "coverage.set" and ev.state not in LC.DONE
+            or ev.kind == "coverage.decompose" and ev.standing
             or ev.kind == "coverage.tracks" and not kind_of(st, ev.scope_item).container
             or (g := GT.hold_of(st, ev.scope_item)) is None):
         return []

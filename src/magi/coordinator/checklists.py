@@ -48,6 +48,7 @@ from magi.state import lifecycle as LC
 from magi.state import models as M
 from magi.state import picks as PK
 from magi.state import pipeline_runs as RN
+from magi.state import placement as PL
 from magi.state import products as PD
 from magi.state import rows as RW
 from magi.state import scanned as SC
@@ -104,7 +105,7 @@ def _reads(st: Mapping, row: Mapping) -> bool:
     return LC.takes_work(st, row) or _closed(st, row)
 
 
-SCAN = PS.Declared(SKT.ROW_PARTS | {"dead_ends", "handlers", "helpers", "findings", "cred_approvals", "accounts", "engagement", AC.ACCESS, DERIVED}, inputs=_stamp,
+SCAN = PS.Declared(SKT.ROW_PARTS | {"dead_ends", "handlers", "helpers", "findings", "cred_approvals", "accounts", "engagement", PL.ADDRESSES, AC.ACCESS, DERIVED}, inputs=_stamp,
                    aside={"attempts": "a facet a session's attempts exhausted or achieved, read at its hand-back, which moves the row",
                           RN.SECTION: "the run that closed a step (`facets.held`), whose answer no condition reads",
                           CVES: "a CVE fact, which moves the map host it is recorded on"})
@@ -562,12 +563,13 @@ def may_start(c: Coordinator) -> list[str]:
 
 def _held_to(c: Coordinator, st: dict) -> Callable[[str], list[CL.InForce]]:
     """The declarations in force on a row, by its kind. A container row worked by its inventory holds the seed steps
-    whose pipeline fits it and may run, and one split into its hosts holds none."""
+    whose pipeline fits it and may run, and a network whose hosts come from the map those of them that discover hosts. Any
+    other container holds none."""
     live, repo = c.checklist_scan.decls
     surveys = [f for f in live if f.decl.per == "seed"]
     hosts = [f for f in live if f.decl.per != "seed"]
 
-    def of_seed(si: str) -> list[CL.InForce]:
+    def of_seed(si: str, surveys: list[CL.InForce]) -> list[CL.InForce]:
         if (seed := T.seed_of(c, st, si)) is None:
             return []
         known, policy = load_pipelines(), DV.scan_policy(c)
@@ -589,8 +591,10 @@ def _held_to(c: Coordinator, st: dict) -> Callable[[str], list[CL.InForce]]:
         if TR.row_kind(st, si) == TR.REPOSITORY:
             return repo
         if T.inventory_kind(c, si, st) is not None:
-            return of_seed(si)
-        return hosts if RW.container(si) is None else []
+            return of_seed(si, surveys)
+        if (kind := RW.container(si)) == "cidr":
+            return of_seed(si, [f for f in surveys if load_pipelines()[f.decl.run or ""].stage == "discovery"])
+        return hosts if kind is None else []
     return of
 
 

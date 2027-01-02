@@ -303,7 +303,8 @@ def _network(s: EventStore, rnd: random.Random, i: int) -> Iterator[Recorded]:
     else:
         base = net.rsplit(".", 1)[0]
         yield {"kind": "coverage.decompose", "scope_item": net,
-               "hosts": sorted({f"{base}.{rnd.randrange(1, 15)}" for _ in range(rnd.randrange(1, 4))})}, None
+               "hosts": sorted({f"{base}.{rnd.randrange(1, 15)}" for _ in range(rnd.randrange(1, 4))}),
+               **({"standing": True} if rnd.random() < 0.5 else {})}, None
 
 
 def _draft(st: dict, rnd: random.Random, i: int) -> Recorded | None:

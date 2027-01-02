@@ -303,7 +303,9 @@ The operator's last word wins over his earlier one and over the policy's. `deny 
 
 Under `admission: map`, the hosts a worker records on the map can become targets of their own. Each pass looks at the addresses in scope that no row owns. In `ctf` a private one gets a row at once, and any other gets a journal entry only. In the other modes the coordinator opens one `new-host` gate per address, once in the engagement. A pass makes at most 8 rows and gates, and the rest follow in later passes.
 
-Some addresses are never placed this way: the pod's own, the gateways of its routes, special addresses such as loopback, and addresses inside a range that has a row.
+Some addresses are never placed this way: the pod's own, the gateways of its routes, and special addresses such as loopback.
+
+An address inside a range that has a row asks no gate: under `map` it becomes a row below the narrowest such range in the next pass, for the range was admitted whole. It becomes none where the operator set that range aside, or where the host that holds the address is worked already or about to be.
 
 Which addresses are one host is what the sessions recorded in the field `addresses` of its record, and no text of a fact is read for it. An address that several hosts list is held by the first that listed it. A host that another one holds passes its own on to that one, and a record that would turn such a relation round leaves the address out.
 

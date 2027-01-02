@@ -79,7 +79,7 @@ DELIVERABLES = ("report-render", *POD_UP)       # those the Deliverables offer
 
 # a lead's standing hangs on its row, its records and the scouts at work, and whether it may be picked on the scope and
 # its rules; its pane also asks whether the command takes it (`targets.no_scout`)
-LISTED = Reads(frozenset({"findings", "coverage", "attempts", "dead_ends", "engagement", "scope", "scope_rules", "goals", "gates", "handlers", GL.FINISH}),
+LISTED = Reads(frozenset({"findings", "coverage", "attempts", "dead_ends", "engagement", "scope", "scope_rules", "goals", "gates", "handlers", "host_addresses", GL.FINISH}),
                inputs={RUN: lambda v: sorted(scouted(v.co))})
 LEAD = Reads(LISTED.parts | {"lead.add", "lead.pick", "inventory"}, inputs={**LISTED.inputs, "settings": lambda v: v.settings})
 # what "Not tested" reads beside the snapshot: the map and the list of hosts, the CVEs looked up, the runs, the stages, the

@@ -58,6 +58,7 @@ from magi.state import facets as FC
 from magi.state import lifecycle as LC
 from magi.state import tracks as TR
 from magi.state.allocation import rank
+from magi.state.refusal import Refused
 from magi.state.views import planner as PV
 from magi.state.views import viewed
 from magi.state.views.spawn import spawn_brief
@@ -583,3 +584,23 @@ def test_a_cve_proved_on_one_host_reopens_once_the_closed_hosts_that_run_its_pro
         s.apply({"kind": "coverage.set", "scope_item": OTHER, "state": "covered", "verdict": "clean"})
         s.apply(attempt_event(SI, cve, "achieved", not_a_finding="a lab milestone, again"))
     assert _reopened(d) == []
+
+
+def test_a_lead_recorded_on_a_range_is_owed_by_the_row_of_the_host_it_names_or_of_the_one_that_holds_its_address(tmp_path):
+    net, host, second, late = "10.0.0.0/24", "10.0.0.7", "10.9.0.7", "10.0.0.8"
+    with mk(tmp_path) as s:
+        seed(s, net, host)
+        s.apply({"kind": "map.upsert_host", "host": host, "addresses": [second]}, actor="coordinator")
+
+        def lead(site: str, about: str) -> str:
+            return s.apply({"kind": "lead.add", "scope_item": net, "host": about, "claim": f"{site} is a way in", "saw": "an odd reply",
+                            "site": site}, actor="operator").split()[1]
+        named, held, later = lead("/login", host), lead("/admin", second), lead("/api", late)
+        owes = lambda: {f["id"]: FC.owing(s.state, f) for f in s.state["findings"]}
+        assert owes() == {named: host, held: host, later: net}
+        with pytest.raises(Refused, match=f"{named} already records"):
+            lead("/login", second)
+        seed(s, late)
+        [own] = lead_rows(s, host, held)
+        seed(s, second)
+        assert owes() == {named: host, held: own, later: late} and s.verify()

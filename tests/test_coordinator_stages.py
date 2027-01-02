@@ -39,7 +39,6 @@ from fixtures.ledger_seed import (
     spawn,
 )
 
-from magi.config.defaults import HOST_OBJECTIVE
 from magi.engagement.loader import load_work
 from magi.ingest import ingest
 from magi.runtime.base import Usage
@@ -222,8 +221,7 @@ def test_harness_yamls_own_host_entry_replaces_the_works_first_stage_and_one_wit
 
 @pytest.mark.parametrize("type_, entry, words", [
     ("lab", ("repo", "/workspace/src/app"), CFG["coordinator"]["default_objectives"]["component"]["objective_after_scout"]),
-    ("lab", ("cidr", "10.0.0.0/30"), HOST_OBJECTIVE["objective_after_scout"]),
-    ("pentest/lab", ("host", SI), cast(Any, load_work("pentest").first_stage).objective)], ids=["repository", "network", "pentest"])
+    ("pentest/lab", ("host", SI), cast(Any, load_work("pentest").first_stage).objective)], ids=["repository", "pentest"])
 def test_a_rows_first_stage_is_its_works_own_on_a_host_and_its_units_objective_elsewhere(tmp_path, type_, entry, words):
     script, calls = handler_script(CLEAN)
     run_to_end(scoped(tmp_path, [entry], type_=type_), _runtime(script), max_spawns=1)

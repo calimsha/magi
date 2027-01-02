@@ -120,7 +120,7 @@ SLICED = 5                    # the slices of such a pass come to the last row w
 MORE_ROWS = "and {n} more rows"     # what a standstill's reasons say of the rows past their bound (`run.idle`)
 # a stage's end alone leaves a facet stalled; the rest says which facets it named and what was recorded on them
 STALLS = PS.Declared(frozenset({"handler.return"}),
-                     aside=dict.fromkeys(("handlers", "coverage", "attempts", "dead_ends", "findings", "hosts", "helpers",
+                     aside=dict.fromkeys(("handlers", "coverage", "attempts", "dead_ends", "findings", "hosts", "helpers", "host_addresses", "scope",
                                           "facet.stall", *FC.STAGE_KINDS), "what the stage that ended named and left"))
 QUIET = PS.Declared(frozenset(K.KINDS))       # any event may move the planner's fingerprint, or its newest turn
 # what can meet a condition of a dead end (`state/waits.py`)

@@ -52,6 +52,7 @@ checklists:                  # the skills whose checklists are in force on a liv
   - cloud-azure-methodology
   - cloud-gcp-methodology
   - web-methodology
+  - external-methodology    # the sweep of a range: its steps open on a seed's row alone
 facets:                      # the work's own steps: the checklist named after it, in force on every row
 - id: flag-evidence
   title: The captured flag in evidence

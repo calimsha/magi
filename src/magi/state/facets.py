@@ -27,6 +27,7 @@ from . import helpers as HS
 from . import lifecycle as LC
 from . import models as M
 from . import pipeline_runs as RN
+from . import placement as PL
 from . import replies as RP
 from . import tracks as TR
 from .findings import (
@@ -950,6 +951,16 @@ def next_open(st: dict, si: str, places: Sequence[FacetPlace], leads: Mapping[st
 # ---------------------------------------------------------------- leads
 
 
+def addressee(st: Mapping, si: str, about: str | None) -> str:
+    """The host's row that a lead addressed to row `si` is for: that of host `about`, which it names, else that of the host
+    that holds this address, else `si`'s own. A repository keeps its own."""
+    host = TR.host_of(si)
+    if not TR.kind_of(st, host).leads_home:
+        return host
+    about = about or host
+    return next((name for name in (about, PL.holder(st, about)) if name is not None and row_of(st, name) is not None), host)
+
+
 def owing(st: Mapping, lead: Mapping) -> str | None:
     """The row that owes lead `lead` an answer, read at each ask, so that a row opened for it takes it with no
     record of the lead moved: the first below that holds, None when the ledger has no row of its host."""
@@ -964,11 +975,15 @@ def owing(st: Mapping, lead: Mapping) -> str | None:
     on = by.get("on") or ""
     if by.get("picked") and TR.hostless(st, on) or TR.awaits_scout(st, on):
         return on
-    # the row the host opened for it, open or done: a lead never moves back
-    if (row := TR.lead_row(st, host, lead["id"])) is not None:
+    # the row opened for it, open or done: a lead never moves back
+    if (row := next(iter(rows_by(st["coverage"], "track", TR.lead_slug(lead["id"]))), None)) is not None:
         return row["scope_item"]
     if on and settled(st, on, facet_on(st, on, lead)).state != OPEN:
         return on
+    # the row of the host it is for, unless the row it is addressed to settled it
+    if (at := addressee(st, host, lead.get("affected"))) != host and (
+            row_of(st, host) is None or settled(st, host, facet_on(st, host, lead)).state == OPEN):
+        return at
     return host if row_of(st, host) is not None else None
 
 

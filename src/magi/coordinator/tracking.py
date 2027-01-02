@@ -79,10 +79,10 @@ def rescout_owed(st: Mapping[str, Any], si: str) -> bool:
     return kept_in(st, si).rescout or TR.awaits_scout(st, si)
 
 
-def inventory_container(c: Coordinator, si: str, st: Mapping | None = None) -> bool:
-    """Whether row `si` is a container row whose work is its inventory, or a track of one, in any state. No handler
-    starts on it, it gets no track and it is never split."""
-    return inventory_kind(c, TR.host_of(si), st) is not None
+def no_handler(c: Coordinator, si: str, st: Mapping | None = None) -> bool:
+    """Whether no handler works row `si`, in any state: a network's row, any container row whose work is its inventory, or
+    a track of one. It gets no track."""
+    return RW.container(host := TR.host_of(si)) == "cidr" or inventory_kind(c, host, st) is not None
 
 
 def inventory_owed(c: Coordinator, si: str, st: Mapping | None = None) -> bool:
@@ -133,9 +133,10 @@ def set_aside_tracks(c: Coordinator) -> None:
 
 def _rescouts(c: Coordinator, st: dict[str, Any], held_back: Collection[str]) -> dict[str, Status]:
     """The rows that wait for a scout, or for the reading of the hosts an inventory found, and that nothing else holds:
-    no ask, no pending gate, no scope entry before theirs (`held_back`)."""
+    no ask, no pending gate, no scope entry before theirs (`held_back`). The open row of a network waits for one, whoever
+    made it or opened it again."""
     held = rows_with(st, "rescout")
-    marked = [si for r in st["coverage"] if (si := r["scope_item"]) in held or TR.awaits_scout(st, si)]
+    marked = [si for r in st["coverage"] if (si := r["scope_item"]) in held or TR.awaits_scout(st, si) or RW.container(si) == "cidr"]
     owing = [si for r in st["coverage"] if inventory_owed(c, si := r["scope_item"], st)] if by_inventory(c) else []
     marked += [si for si in owing if si not in marked]
     out: dict[str, Status] = {}

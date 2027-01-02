@@ -161,9 +161,9 @@ Limits:
 
 ### S3. Scope and targets grow only by the terms
 
-**A host enters the scope or becomes a target only by the operator's declaration or decision, or, where the terms say so (a ctf lab), by the pass's rule or the gate policy for what the target led to: a private address that a record of a host in scope names, or a lab name on such an address, on the target's or on none yet. A lab takes in no range, no neighbour of a host the operator declared or of the pod, and not the pod's own address by itself, whoever asks, and no placeholder, metadata service or cluster API server. A link-local address is reached only once the operator declares it. Nothing a worker records makes a target or a scope entry by itself: not a mapped host, an inventory entry, a login-only host or a derived name.**
+**A host enters the scope or becomes a target only by the operator's declaration or decision, or, where the terms say so (a ctf lab), by the pass's rule or the gate policy for what the target led to: a private address that a record of a host in scope names, or a lab name on such an address, on the target's or on none yet. A lab takes in no range, no neighbour of a host the operator declared or of the pod, and not the pod's own address by itself, whoever asks, and no placeholder, metadata service or cluster API server. A link-local address is reached only once the operator declares it. Nothing a worker records makes a target or a scope entry by itself: not a mapped host outside a range the operator admitted, an inventory entry, a login-only host or a derived name.**
 
-**Outside a lab.** A worker that finds a host records it, or asks with a `new-host` or `scope` gate. An address in scope that belongs to no target waits for such a gate too. No approval places a host that is excluded. Where the engagement takes its targets from an inventory, a host becomes a target only when the operator, or an approved gate, promotes it, and only if the scope covers it. Where the map makes the targets, a declared range or wildcard is split into at most 256 targets, and the rest wait at a `decompose` gate.
+**Outside a lab.** A worker that finds a host records it, or asks with a `new-host` or `scope` gate. An address in scope that belongs to no target waits for such a gate too. No approval places a host that is excluded. Where the engagement takes its targets from an inventory, a host becomes a target only when the operator, or an approved gate, promotes it, and only if the scope covers it. Where the map makes the targets, each host the map holds inside a range that is a target becomes a target, whenever it is recorded, at most 256 a range, and the rest wait at a `decompose` gate; a wildcard is split once, after its scout.
 
 **In a `ctf` lab** the run goes on by itself to what the target gave. A foothold's record that names another private address lets the next call reach it, and the coordinator then writes the rule that takes it in. It does not go sideways: a *neighbour*, a machine on the network over which the pod reaches the declared host, may be another player's and waits for the operator. An address that no record names is refused, with what to record first. One call may reach at most 25 undeclared hosts. A host whose rule the operator removed is not taken in again. How a neighbour is told is in [`gates.md`](architecture/gates.md#self-scoping).
 
@@ -201,6 +201,7 @@ Limits:
 `state/fold/handlers.py::_spawn_by_inventory`.
 
 *Tests:*
+`test_auto_scope.py::test_s3_a_host_recorded_in_an_admitted_range_is_a_target_without_a_gate_up_to_the_bound_and_no_barred_address_is`,
 `test_depth.py::test_s3_under_recon_no_target_is_made_and_no_handler_starts_until_the_operator_sets_testing`,
 `test_depth.py::test_s3_a_clients_external_surface_whose_file_names_no_depth_is_under_recon_and_promotes_nothing`,
 `test_depth.py::test_s3_a_scope_edit_that_removes_the_last_range_makes_no_named_host_a_target_under_recon`,

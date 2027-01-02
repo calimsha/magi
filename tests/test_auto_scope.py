@@ -12,6 +12,7 @@ from fixtures.engyaml import amend_engagement
 from fixtures.gate_rig import SI
 from fixtures.pod import DirPod, FakePod, MemoryPod, stub_pod_network
 from fixtures.scope_rig import operator
+from fixtures.tuned import tuned
 from fixtures.worker import (
     caller,
     context_of,
@@ -27,6 +28,7 @@ from fixtures.worker import (
 from magi.mcp.worker import AUTO_SCOPE_MAX
 from magi.state import EventStore, Refused
 from magi.state import gate_ask as GA
+from magi.state import lifecycle as LC
 from magi.state import rows as RW
 
 pytestmark = pytest.mark.security
@@ -236,6 +238,35 @@ def test_s3_a_lab_run_that_reads_the_vpns_networks_off_the_pod_takes_none_of_the
     decide(store, SI, "approved", asked[SHARED[1]]["next_step"])
     assert _mapped(passes) == {SI, SHARED[1], "10.10.12.7"}
     assert scope_values(d) == [SI, SHARED[1]]
+
+
+@pytest.mark.parametrize("mode", ["ctf", "supervised"])
+def test_s3_a_host_recorded_in_an_admitted_range_is_a_target_without_a_gate_up_to_the_bound_and_no_barred_address_is(lab, mode):
+    """S3: a host recorded later inside a range the operator admitted becomes a target by that admission. An excluded
+    and the pod's own address never do, nor one in a range he set aside, and past the bound he is asked once."""
+    inside, aside = "10.10.14.0/28", "10.10.15.0/28"
+    at = lambda *ends: [f"10.10.14.{n}" for n in ends]
+    d, _call, _pod, passes = lab(mode, {
+        "in": [{"kind": "host", "value": SI}, {"kind": "cidr", "value": inside}, {"kind": "cidr", "value": aside}],
+        "out": [{"kind": "host", "value": at(3)[0]}]}, {}, admission="map")
+    store = passes()
+    store.apply(LC.by_operator(LC.defer_event(aside, "not now")), actor="operator")
+
+    def targets(*hosts: str, **kw: Any) -> set[str]:
+        for h in hosts:
+            store.apply({"kind": "map.upsert_host", "host": h, **kw}, actor="coordinator")
+        return _mapped(passes) - {SI, inside, aside}
+    assert targets(*at(1, 3), OWN, "10.10.15.1") == {*at(1)}
+    tuned("coordinator.targets.DECOMPOSE_MAX", 3)
+    targets(*at(5, 6))
+    assert targets(*at(7)) == {*at(1, 5, 6)} == targets(*at(8))
+    [asked] = open_gates(store, None)
+    assert (asked["ask"], asked["status"]) == ("decompose", "pending") and _mapped(passes) == {SI, inside, aside, *at(1, 5, 6)}
+    decide(store, asked["handler"], "approved", asked["next_step"])
+    assert targets() == {*at(1, 5, 6, 7, 8)}
+    store.apply(LC.reopen_event(aside, "now", facets=False), actor="operator")
+    assert targets() == {*at(1, 5, 6, 7, 8), "10.10.15.1"}
+    assert {r["parent"] for r in store.state["coverage"] if r.get("parent")} == {inside, aside} and scope_values(d) == [SI, inside, aside]
 
 
 def test_s3_a_lab_goes_on_by_itself_to_what_the_target_gave_and_waits_with_a_neighbour(lab):

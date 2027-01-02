@@ -2631,12 +2631,14 @@ class ScopeRemove(_Ev):
 
 
 class CoverageDecompose(_Ev):
-    """A CIDR or wildcard-domain row split after its scout: each live host becomes a row naming the parent, which is set
-    aside. Recorded again for hosts beyond the cap the operator released."""
+    """Hosts inside a container's row that become rows naming it as their parent: the whole split of a wildcard after its
+    scout, which sets the parent aside, or with `standing` the hosts mapped inside a network since the last pass. One with
+    no hosts ends a network's row whose hosts all came before."""
     kind: Literal["coverage.decompose"] = "coverage.decompose"
     scope_item: str
-    hosts: list[str] = Field(min_length=1)
+    hosts: list[str]
     note: str | None = None
+    standing: Literal[True] | None = None      # the parent's state, flags and note stay as they are
 
 
 class CoverageTracks(_Ev):

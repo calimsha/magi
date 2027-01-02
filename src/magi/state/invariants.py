@@ -373,11 +373,13 @@ def _failed_set_asides(events: Iterable[Mapping[str, Any]]) -> list[tuple[Mappin
 
 def _moved(e: Mapping[str, Any]) -> tuple[str, ...]:
     """The rows whose lifecycle state event `e` moves. A stage that keeps its row's state moves none (`keeps_state`),
-    and a host stays as it is when its leads get rows of their own."""
+    and a host stays as it is when its leads get rows of their own, as a network when hosts inside it do (`standing`)."""
     if e["kind"] == SPAWN:
         return () if keeps_state(bool(e.get("revise")), e.get("reason")) else (str(e.get("scope_item")),)
     if e["kind"] == "coverage.tracks":
         return () if all(map(is_lead_slug, e["tracks"])) else (str(e.get("scope_item")),)
+    if e.get("standing"):
+        return ()
     if (e["kind"] in ("coverage.close", "coverage.decompose", "coverage.revisit", "lead.pick")
             or (e["kind"] == "coverage.set" and e.get("state"))):
         return (str(e.get("scope_item")),)

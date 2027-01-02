@@ -200,7 +200,7 @@ An entry has one key, however its name was written. A second record of the same 
 
 Whether an entry was promoted is not stored. It is read from the coverage: an entry is promoted once a row goes by its host. Its place in the list is computed by `state/rank.py`.
 
-While the recorded `admission` is `inventory`, the ledger refuses to split the row of a range into its hosts and to start a handler on it. What makes a host a target is told in [`scope.md`](scope.md#admission-and-promotion).
+While the recorded `admission` is `inventory`, the ledger refuses to split the row of a range into its hosts and to start a handler on it. No handler starts on a network's row under `map` either. What makes a host a target is told in [`scope.md`](scope.md#admission-and-promotion).
 
 *In the code:* `state/inventory.py`, `state/fold/inventory.py`, `state/rank.py`, `state/fold/handlers.py` (`_spawn_by_inventory`), ADR-0031.
 

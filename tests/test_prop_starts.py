@@ -73,6 +73,7 @@ from magi.state.allocation import rank
 pytestmark = pytest.mark.security
 
 BESIDE, LATER = "10.0.2.6", "10.0.1.0/24"
+THIRD, WILD = "10.0.1.7", "*.shop.lab"
 T_IN = datetime(2026, 10, 10, 9, 0, tzinfo=UTC)
 WINDOW = {"window": {"start": "2026-10-10T08:00:00Z", "end": "2026-10-10T18:00:00Z"}}
 CEILING = 10.0
@@ -247,17 +248,17 @@ def test_o1_each_asker_starts_its_session_only_where_the_model_admits_it_under_e
 def test_o1_no_handler_starts_on_a_row_while_its_scout_is_owed(tmp_path):
     """O1: while the scout of a row the operator let go on runs again, his steer and his stage start no handler on it.
     The stage starts once that scout landed."""
-    d = lab(tmp_path, hosts=(NET,))
+    d = lab(tmp_path, hosts=(WILD,))
     script, scouts = scout_script(BLOCKED, scout_answer())
     rt = FakeRuntime(script)
 
     async def drive() -> str:
         run = await run_until(coordinator(d, rt, DELIV), lambda: _log(d, "gate.open"))
-        again = hold_target(rt, NET)
-        on_row(d, "reopen", NET)
+        again = hold_target(rt, WILD)
+        on_row(d, "reopen", WILD)
         await eventually(lambda: calls_of(rt, "scout")[1:])
-        _operator(d, "steer", target=NET, text="start with the admin panel")
-        _operator(d, "stage", target=NET, text=f"{NEXT} --stop tried")
+        _operator(d, "steer", target=WILD, text="start with the admin panel")
+        _operator(d, "stage", target=WILD, text=f"{NEXT} --stop tried")
         assert not await _soon(lambda: calls_of(rt, "handler"))
         again.set()
         return await asyncio.wait_for(run, 20)
@@ -475,7 +476,7 @@ def test_o5_a_stage_that_goes_on_after_a_providers_error_counts_as_any_other(tmp
 def test_o5_the_spend_ceiling_holds_through_a_kill_at_any_write_and_one_approval_raises_it_once(tmp_path):
     """O5: no session opens once the ledger's spend reached the ceiling in force, and one approval raises
     that ceiling once, whatever write a coordinator is killed after."""
-    d = lab(tmp_path / "live", hosts=(SI, BESIDE, LATER), mode="supervised",
+    d = lab(tmp_path / "live", hosts=(SI, BESIDE, THIRD), mode="supervised",
             budgets={"max_cost_usd": CEILING, "max_concurrent_handlers": 1})
     opened: list[tuple[float, float]] = []
 

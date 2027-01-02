@@ -32,6 +32,13 @@ order:
   steps: [told, waited, directed, course, again, first, facets, retry, records, revise, close, consolidation, cleanup]
   facets: [ranked, lead]
 facets:                      # the work's own steps: the checklist named after it, in force on every row
+- id: int-sweep              # the harness sweeps a private range before its scout
+  title: The live addresses of the network found
+  phase: recon
+  per: seed
+  closes: {record: run}
+  run: int-sweep
+  do: The harness runs `int-sweep`; the step closes on that run, with or without a result, and no session starts or answers it.
 - id: credential-reach
   title: What the credential opens
   phase: post-exploitation

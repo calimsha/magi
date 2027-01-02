@@ -356,10 +356,16 @@ def _spawn_by_ledger(st, mp, ev: M.HandlerSpawn, projected: Projected) -> M.Hand
 
 
 def _spawn_by_inventory(st, ev: M.HandlerSpawn, projected: Projected) -> None:
-    """No session, fresh or resumed, starts on a container row or a track of one while targets are admitted
-    from the inventory: the row's work is what its scouts record."""
+    """No session, fresh or resumed, starts on a network's row, nor while targets are admitted from the inventory on any
+    container row, or on a track of one: the row's work is what its scouts record."""
     host = TR.host_of(ev.scope_item)
-    if (kind := container_kind(st, host)) is not None and projected(SETTINGS).admission() == IV.BY_INVENTORY:
+    if (kind := container_kind(st, host)) is None:
+        return
+    if projected(SETTINGS).admission() != IV.BY_INVENTORY:
+        if kind == "cidr":
+            raise Refused(f"{host} is a network: its scout maps it and no handler works it, each host mapped inside it is a "
+                          "target of its own")
+    else:
         raise Refused(f"{host} is a {kind} row and admission is inventory: its scouts record its inventory and no "
                       "handler works it — a host under it is tested once promoted (magi inventory promote)")
 

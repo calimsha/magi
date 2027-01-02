@@ -7,7 +7,8 @@ The records that move a row:
   coverage.close      -> covered | deferred (`CloseState`), the grants consumed
   coverage.revisit    -> revisit, for a closed row only (`open_revisit`)
   coverage.tracks     -> deferred for a repository row; a host row stays as it is
-  coverage.decompose  -> deferred and decomposed for the parent, never while it is in progress (`decompose_refusal`)
+  coverage.decompose  -> deferred and decomposed for the parent, never while it is in progress
+                         (`decompose_refusal`); a parent the event leaves `standing` stays as it is
   lead.pick           -> untouched for the row of the picked host
 A move that takes a row out of work ends its hold in the same write."""
 from __future__ import annotations
@@ -24,13 +25,13 @@ IN_PROGRESS: Final = "in_progress"
 COVERED: Final = "covered"         # closed with an outcome
 DEFERRED: Final = "deferred"       # set aside or closed so, or its work is on its child rows
 REVISIT: Final = "revisit"         # a done row the pass reopened under a grant, for a bounded number of attempts
-ENUMERATED: Final = "enumerated"   # the verdict of a container row closed on its inventory: recorded, none of it tested
+ENUMERATED: Final = "enumerated"   # the verdict of a container row closed once its hosts are recorded: none of it tested
 STATES: Final[tuple[str, ...]] = get_args(CovState)
 DONE: Final[tuple[str, ...]] = get_args(CloseState)        # finished: closed, or set aside
 _OPEN: Final = tuple(s for s in STATES if s not in DONE)   # the verdict stays not_reached until close
 
 # The flags of a row. All but `policy_blocked` are present only while true.
-DECOMPOSED: Final = "decomposed"            # a range or wildcard row whose hosts became rows of their own
+DECOMPOSED: Final = "decomposed"            # a container row split whole into rows of its hosts
 POLICY_BLOCKED: Final = "policy_blocked"    # a model refused the work of the row's last session: the row ranks last
 PRIORITISED: Final = "prioritised"          # the operator wants the row worked first; it ends when the row closes
 BY_OPERATOR: Final = "by_operator"          # the row's closed state is the operator's decision; a revisit keeps it
@@ -193,7 +194,7 @@ def reopen_event(si: str, note: str, *, facets: bool) -> dict[str, Any]:
 # ---------------------------------------------------------------- the coordinator's close of a row on its inventory
 
 def enumerated_event(si: str, note: str, *, covered: bool = True) -> dict[str, Any]:
-    """Closes container row `si` on its inventory. The ledger refuses it covered while a facet is open or waiting or a
+    """Closes container row `si` once its hosts are recorded. The ledger refuses it covered while a facet is open or waiting or a
     handed lead owes an answer, so such a row closes deferred."""
     return {"kind": "coverage.close", "scope_item": si, "state": COVERED if covered else DEFERRED,
             "verdict": ENUMERATED, "note": note}
