@@ -81,7 +81,7 @@ def _reached(st: Mapping, w: FH.Ways, r: Mapping[str, str], upto: int) -> Reache
         if f is not None and f.get("review") not in ("lead", "reject"):
             return Reached(w.one(FH.Effect(f["id"])), f["id"], False)
     at = w.strongest_on(AC.host_key(host_of(r["row"])), tries.get("achieved_after") or upto)
-    return Reached(at, (facet and FC.shown_name(facet)) or r["facet"], at is not None)
+    return Reached(at, (FC.shown_name(facet) if facet is not None else None) or r["facet"], at is not None)
 
 
 def _ends(st: Mapping, w: FH.Ways) -> list[End]:
