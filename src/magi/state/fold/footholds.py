@@ -1,5 +1,6 @@
 """The projection `footholds`: each place and level a record gave the run, with its account and what it rests on, when first and by
-whose session, when last and how often; and where each credential was first found. `state/footholds.py` names its rows and is its one reader."""
+whose session, when last and how often a tool showed it; and where each credential was first found. `state/footholds.py` names its rows
+and is its one reader."""
 from __future__ import annotations
 
 import json
@@ -35,8 +36,8 @@ class Footholds:
 
 def _gives(ev: M.LoginSeen | M.ChainLink, seq: int, ts: str) -> list[tuple]:
     """The rows that record `ev` alone gives."""
-    row = ev.stamp.row or "" if ev.stamp is not None else ""
-    return [(*key, seq, ts, ev.cred if isinstance(ev, M.LoginSeen) else ev.credential or "", row, seq, 1) for key in FH.given(ev)]
+    row, tool = ev.stamp.row or "" if ev.stamp is not None else "", isinstance(ev, M.LoginSeen) and ev.basis != AC.WORD
+    return [(*key, seq, ts, ev.cred if isinstance(ev, M.LoginSeen) else ev.credential or "", row, seq, int(tool)) for key in FH.given(ev)]
 
 
 def _found(ev: M.CredSet, seq: int) -> list[tuple[str, str, int]]:
@@ -46,9 +47,9 @@ def _found(ev: M.CredSet, seq: int) -> list[tuple[str, str, int]]:
 
 
 _AT = len(FH.KEY)
-_LAST, _COUNT = FH.COLUMNS.index("last_seq"), FH.COLUMNS.index("count")
+_LAST, _SHOWN = FH.COLUMNS.index("last_seq"), FH.COLUMNS.index("shown")
 _JOIN = (f"INSERT INTO p_footholds VALUES ({', '.join('?' * len(FH.COLUMNS))}) ON CONFLICT({', '.join(FH.KEY)}) DO UPDATE SET "
-         "last_seq = excluded.last_seq, count = count + excluded.count")
+         "last_seq = excluded.last_seq, shown = shown + excluded.shown")
 
 
 def _rows(conn: sqlite3.Connection) -> PR.Rows:
@@ -59,7 +60,7 @@ def _rows(conn: sqlite3.Connection) -> PR.Rows:
             continue
         for row in _gives(ev, e["seq"], e["ts"]):
             was = held.get(row[:_AT])
-            held[row[:_AT]] = row if was is None else (*was[:_LAST], row[_LAST], was[_COUNT] + row[_COUNT])
+            held[row[:_AT]] = row if was is None else (*was[:_LAST], row[_LAST], was[_SHOWN] + row[_SHOWN])
     return {"p_footholds": [*held.values()], "p_footholds_creds": [*found.values()]}
 
 
@@ -72,10 +73,10 @@ def _update(conn: sqlite3.Connection, d: PR.Delta) -> None:
 
 KINDS = ("login.seen", "chainlink", "cred.set")
 # a change to `footholds.given` changes the rows a ledger's events give, and bumps `version`
-PR.table(FH.FOOTHOLDS, reads=(), kinds=KINDS, version=2,
+PR.table(FH.FOOTHOLDS, reads=(), kinds=KINDS, version=3,
          ddl=(("CREATE TABLE IF NOT EXISTS p_footholds(host TEXT NOT NULL, service TEXT NOT NULL, level TEXT NOT NULL, "
                "account TEXT NOT NULL, realm TEXT NOT NULL, finding TEXT NOT NULL, link TEXT NOT NULL, first_seq INTEGER NOT NULL, "
                "first_ts TEXT NOT NULL, cred TEXT NOT NULL, row TEXT NOT NULL, "
-               f"last_seq INTEGER NOT NULL, count INTEGER NOT NULL, PRIMARY KEY({', '.join(FH.KEY)})) WITHOUT ROWID"),
+               f"last_seq INTEGER NOT NULL, shown INTEGER NOT NULL, PRIMARY KEY({', '.join(FH.KEY)})) WITHOUT ROWID"),
               "CREATE TABLE IF NOT EXISTS p_footholds_creds(cred TEXT PRIMARY KEY, host TEXT NOT NULL, seq INTEGER NOT NULL) WITHOUT ROWID"),
          tables=(("p_footholds", ", ".join(FH.KEY)), ("p_footholds_creds", "cred")), rows=_rows, update=_update, view=Footholds)

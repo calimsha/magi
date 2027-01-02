@@ -68,11 +68,13 @@ def footholds(told: list[Told], *, hosts: Mapping[str, str], domains: Mapping[st
               accepted: Collection[str], down: Collection[str]) -> dict[tuple, tuple[frozenset[str], bool, str]]:
     """(host, service, level) -> (its accounts, whether it is a claim nobody checked, a word of why it is lost): what stands by
     `rights`, and what the records gave that nothing of it covers. `down`: the hosts whose path is down."""
-    stand: dict[tuple, dict[str, bool]] = {}
-    for (name, realm, host, place, service), (strength, claimed, *_) in rights(
+    def claimed(ts: list[Told]) -> bool:
+        """Whether no tool showed it and no review accepted a finding it rests on, one on a link taken back left out."""
+        return all(t.basis == "word" and (t.finding not in accepted or t.link in rejected) for t in ts)
+    stand: dict[tuple, set[str]] = {}
+    for (name, realm, host, place, service), (strength, *_) in rights(
             told, hosts=hosts, domains=domains, barred=barred, rejected=rejected).items():
-        who = name if realm == host else f"{realm}\\{name}"
-        stand.setdefault((host, service if place == "service" else "", LEVEL[strength]), {})[who] = claimed
+        stand.setdefault((host, service if place == "service" else "", LEVEL[strength]), set()).add(name if realm == host else f"{realm}\\{name}")
     gave: dict[tuple, dict[str, list[Told]]] = {}
     for t in told:
         if t.answer in STRENGTH and (t.cred or t.basis == "word" or t.answer == "admin"):
@@ -82,12 +84,12 @@ def footholds(told: list[Told], *, hosts: Mapping[str, str], domains: Mapping[st
             gave.setdefault((host, t.service if t.place == "service" else "", LEVEL[STRENGTH[t.answer]]), {}).setdefault(who, []).append(t)
     out = {}
     for at, whose in stand.items():
-        checked = not all(whose.values()) or any(t.finding in accepted for who in whose for t in gave[at].get(who, ()))
-        out[at] = (frozenset(whose), not checked, "down" if at[0] in down else "")
+        out[at] = (frozenset(whose), claimed([t for who in whose for t in gave[at].get(who, ())]), "down" if at[0] in down else "")
     gone = {at: of for at, of in gave.items() if not any(covers(s, at) for s in stand)}
     for at, of in gone.items():
         whose = {who: ts for who, ts in of.items() if not any(g != at and covers(g, at) and who in gone[g] for g in gone)}
         if whose:
-            last = max((t for ts in whose.values() for t in ts), key=lambda t: t.seq)
-            out[at] = (frozenset(whose), False, "rejected" if last.finding in rejected else "taken back" if last.link in rejected else "denied" if last.cred in barred else "no more")
+            last = max((ts_ := [t for ts in whose.values() for t in ts]), key=lambda t: t.seq)
+            out[at] = (frozenset(whose), claimed(ts_), "rejected" if last.finding in rejected else "taken back" if last.link in rejected
+                       else "denied" if last.cred in barred else "no more")
     return out

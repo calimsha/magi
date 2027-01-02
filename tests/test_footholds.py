@@ -20,6 +20,7 @@ from fixtures.ledger_seed import (
 from fixtures.worker import _context, mcp_over, text_caller
 
 from magi.state import EventStore, db
+from magi.state import facets as FC
 from magi.state import footholds as FH
 from magi.state.views import planner as PV
 from magi.state.views import spawn as SV
@@ -69,10 +70,10 @@ def test_the_planner_and_a_session_read_what_is_held_on_a_host_how_far_it_was_ch
     s.apply({"kind": "finding.review", "id": "F-001", "verdict": "reject"})
     s.apply({"kind": "account.set", "cred": "loot/far.txt", "status": "denied"}, actor="operator")
     as_worker(s, session_says("refused", SHOP, cred="loot/ana.txt", service="443/tcp", place="service"), W1)
-    assert told()[0] == [f"  {HOST}: logs in: root; lost: administers: root (F-001 was rejected)",
-                         f"  {SHOP}: lost: 443/tcp logs in: ana (a session says it holds no more)",
-                         f"  {FAR}: lost: runs commands: deploy (credential loot/far.txt is denied)"]
-    assert on_a_line(told()[1], "lost: administers: root (F-001 was rejected)") and s.verify()
+    assert told()[0] == [f"  {HOST}: logs in: root; lost: administers, session says: root (F-001 was rejected)",
+                         f"  {SHOP}: lost: 443/tcp logs in, session says: ana (a session says it holds no more)",
+                         f"  {FAR}: lost: runs commands: deploy (credential loot/far.txt is denied)"]     # a tool showed it while it stood
+    assert on_a_line(told()[1], "lost: administers, session says: root (F-001 was rejected)") and s.verify()
 
 
 def test_each_machine_is_held_lost_reached_or_has_no_way_in_and_counts_once(tmp_path):
@@ -164,14 +165,16 @@ def _write(s, events: list[dict[str, Any]]) -> None:
 
 
 def test_a_link_taken_back_ends_the_right_it_gave_and_keeps_what_a_tool_showed(tmp_path):
-    """The step that the right opened goes with it, and comes back with a new record of the link."""
+    """The step that the right opened goes with it, though nothing else was recorded since, and comes back with a new record of the
+    link. A finding that was accepted on the link checked nothing that is claimed without it."""
     s = _run(tmp_path, HOST)
     c = Coord(s, corpus(tmp_path, {"post": [decl("loot", per="account", right="runs", at="host", phase="post-exploitation"),
                                             decl("reuse", per="account", phase="post-exploitation")]}, live=["post"]))
     s.apply(came_of(_password(s, "loot/root.txt", "root"), HOST, accounts=["root"]))
 
     def told() -> tuple[list[str], set[str]]:
-        scan(c)
+        for _ in range(2):              # the second reads what the first one wrote, so the next runs on what comes after alone
+            scan(c)
         with s.borrowed() as (st, mp):
             return [FH.words(h, 3) for h in FH.held(st, mp)], {f["decl"]["declared"] for f in st["coverage"][0]["facets"] if f.get("state") != "withdrawn"}
     shown = (["logs in: root"], {"post/reuse"})
@@ -181,9 +184,18 @@ def test_a_link_taken_back_ends_the_right_it_gave_and_keeps_what_a_tool_showed(t
     assert told() == gained
     _write(s, [_hop("a kernel flaw", status="failed")])
     lost, steps = told()
-    assert lost == [*shown[0], "lost: administers: root (link 1 was taken back)"] and steps == shown[1]
+    assert lost == [*shown[0], "lost: administers, session says: root (link 1 was taken back)"] and steps == shown[1]
     _write(s, _by_link("a kernel flaw", "admin", HOST, accounts=["root"]))
-    assert told() == gained and len(s.state["attack_chain"]) == 1 and s.verify()
+    assert told() == gained and len(s.state["attack_chain"]) == 1
+    _write(s, [_hop("a kernel flaw", status="failed")])
+    s.apply(finding_event(HOST, "a job", "writable-job"))
+    _write(s, _by_link("a job", "admin", HOST, accounts=["root"], finding="F-001"))
+    s.apply({"kind": "finding.review", "id": "F-001", "verdict": "accept"})
+    assert told()[0] == ["administers: root"]
+    _write(s, [_hop("a job", status="failed")])
+    assert told()[0] == [*shown[0], "lost: administers, session says: root (link 2 was taken back)"]
+    as_worker(s, session_says("admin", HOST, accounts=["root"]), W1)
+    assert told() == gained and s.verify()
 
 
 def test_a_run_killed_between_the_two_events_of_a_link_keeps_neither_and_ends_as_one_that_was_not(tmp_path, monkeypatch):
@@ -278,6 +290,30 @@ def test_one_call_records_the_link_and_the_right_and_its_number_takes_both_back(
     with s.borrowed() as (st, mp):
         now = {h.at: h.lost for h in FH.held(st, mp, (HOST,))}
     assert now == {root: ""}                                                            # the shell is covered by what the tool showed
+    assert s.verify()
+
+
+def test_the_right_of_a_link_is_of_the_account_that_a_flaw_gave_without_a_secret_or_that_a_token_was_made_from(tmp_path):
+    """A bypass gives an application's plain user and no credential to name. A token that names no user is its source's account in the
+    link as in the right, so the link closes the step of that account."""
+    s = _run(tmp_path, HOST, SHOP, OTHER)
+    c = Coord(s, corpus(tmp_path, {"post": [decl("hop", per="account", right="runs", at="host", phase="post-exploitation",
+                                                 closes={"record": "chain-link"}), decl("use", per="account", phase="post-exploitation")]}, live=["post"]))
+    s.apply(finding_event(SHOP, "session", "forged-session"))
+    call, plain = _tools(s), {"answers": {"opened": [SHOP]}, "place": "service", "service": "443/tcp", "accounts": ["mia"]}
+    assert "name the credential that logged in" in call("record_outcome", outcomes=[plain])      # no link tells how it got in
+    call("record_chainlink", start="outside", end={"host": SHOP, "service": "443/tcp", "level": "logs-in", "account": "mia"}, via="a forged session", finding="F-001")
+    token = _password(s, "loot/token.txt", "", username=None, type="token", derived_from=_password(s, "loot/ana.txt", "CORP\\ana"))
+    call("record_chainlink", start="outside", end={"host": HOST, "level": "runs"}, via="the build console", credential=token)
+    key = _password(s, "loot/9f8a7b6c5d4e3f2a1b9f8a7b6c5d4e3f.key", "", username=None)           # nobody's, and a step keeps it as a digest
+    call("record_chainlink", start="outside", end={"host": OTHER, "level": "runs"}, via="a deploy key", credential=key)
+    scan(c)
+    with s.borrowed() as (st, mp):
+        held = [(h.at, h.accounts, h.claimed) for h in FH.held(st, mp, (HOST, SHOP))]
+        steps = {(r["scope_item"], f["decl"]["declared"]): FC.standing(st, r["scope_item"], f, mp) for r in st["coverage"] for f in FC.of(r)}
+    assert held == [(FH.Foothold(SHOP, "443/tcp", "logs-in"), ("mia",), True), (FH.Foothold(HOST, "", "runs"), ("corp\\ana",), True)]
+    assert [x["to"] for x in s.state["attack_chain"]] == [f"{SHOP} 443/tcp as mia (logs in)", f"{HOST} as corp\\ana (runs commands)", f"{OTHER} (runs commands)"]
+    assert steps == {(HOST, "post/hop"): FC.CLOSED, (HOST, "post/use"): FC.OPEN, (SHOP, "post/use"): FC.OPEN, (OTHER, "post/hop"): FC.CLOSED, (OTHER, "post/use"): FC.OPEN}
     assert s.verify()
 
 

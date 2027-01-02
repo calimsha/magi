@@ -70,7 +70,7 @@ from magi.state.fold.findings import (
     verdict_refusal,
 )
 from magi.state.fold.handlers import ASK_INSTEAD, NO_PLANNER
-from magi.state.fold.leases import unusable
+from magi.state.fold.leases import DERIVED, Derivations, unusable
 from magi.state.models import HOST_GATES, OBSERVED_MIN, PROOF_SHOWS, SAID_MAX
 from magi.state.refusal import GateDecided, UseAsked
 from magi.state.rows import container_kind, find, pod_key, pod_path
@@ -398,7 +398,7 @@ ENDING_LOOK = ("This link reaches a foothold nobody had and your turn is ending:
                "hand-back names (rules/core.md §7).")
 
 
-def _ended(st: dict, mp: Mapping, hop: Hop, end: M.End) -> tuple[M.End, list[dict[str, Any]]]:
+def _ended(st: dict, mp: Mapping, hop: Hop, end: M.End, derived: Derivations) -> tuple[M.End, list[dict[str, Any]]]:
     """(the end of `hop`, an access by its machine and with the account its credential is a way to where it names none; the outcomes that
     record the right there, none where a tool showed it already or the account holds more)."""
     if isinstance(end, M.SecretEnd):
@@ -417,8 +417,8 @@ def _ended(st: dict, mp: Mapping, hop: Hop, end: M.End) -> tuple[M.End, list[dic
     if not (end.account or hop.credential):
         raise ToolRefused(f"`{end.level}` is an account's: name it in the end's `account`, or the `credential` that got in")
     who, need = end.account, FH.RANK[end.level]
-    if who is None and (c := find(st["cred_approvals"], "cred", hop.credential)) is not None:
-        name, realm = AC.way_to([c])
+    if who is None:
+        name, realm = AC.whose(st, hop.credential or "", derived)
         who = (f"{realm}\\{name}" if realm else name) or None
     at = at.model_copy(update={"account": who})
     mine = AC.key_named(st, AC.machines(st, mp, (at.host,))[at.host].called, who) if who else None
@@ -468,7 +468,7 @@ def _link_tool(rec: Record, ctx, st):
         if hop.end is None or hop.via is None:
             raise ToolRefused("a link names its `end` and its `via`: nothing recorded")
         with st.borrowed() as (state, mp):
-            end, word = _ended(state, mp, hop, hop.end)
+            end, word = _ended(state, mp, hop, hop.end, st.projected(DERIVED))
             start = _by_machine(state, mp, hop.start) if isinstance(hop.start, M.LinkEnd) else hop.start
             fresh = isinstance(end, M.LinkEnd) and not FH.in_code(end.host) and not any(
                 FH.covers(h.at, FH.Foothold(end.host, end.service, end.level)) for h in FH.held(state, mp, (end.host,)))

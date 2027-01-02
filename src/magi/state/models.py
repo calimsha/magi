@@ -1318,8 +1318,9 @@ class LoginSeen(_Ev):
             raise ValueError("only a session's word names the finding or the link that documents a right")
         if self.basis == "word" and self.job:
             raise ValueError("a session's word is read from no job")
-        if self.basis == "word" and not self.cred and self.answers.keys() & {"opened", "refused"}:
-            raise ValueError("a word with no credential says runs, admin or unseen: name the credential that logged in or was refused")
+        if self.basis == "word" and not self.cred and self.link is None and self.answers.keys() & {"opened", "refused"}:
+            raise ValueError("a word with no credential says runs, admin or unseen: name the credential that logged in or was refused, or "
+                             "record how the account was got without one (record_chainlink)")
         if self.place == "service" and not self.service:
             raise ValueError("a right at a service names the service")
         if self.place == "service" and "runs" in self.answers:

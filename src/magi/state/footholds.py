@@ -35,7 +35,7 @@ from .text import cut
 
 FOOTHOLDS: Final = "footholds"          # the name of the projection
 KEY: Final = ("host", "service", "level", "account", "realm", "finding", "link")       # under the names the record used
-COLUMNS: Final = (*KEY, "first_seq", "first_ts", "cred", "row", "last_seq", "count")
+COLUMNS: Final = (*KEY, "first_seq", "first_ts", "cred", "row", "last_seq", "shown")       # `shown`: how many of its records are a tool's
 RANK: Final[Mapping[M.Level, int]] = {level: n for level, n in AC.STRENGTH.items()}        # the levels an account holds, by strength
 NO_START: Final = "start not recorded"         # the `from` of a link that left its start out
 LEVEL_OF: Final[Mapping[int, M.Level]] = {n: level for level, n in AC.STRENGTH.items()}
@@ -60,8 +60,8 @@ class Held(NamedTuple):
     """A foothold as it stands, or as it was lost."""
     at: Foothold
     accounts: tuple[str, ...]       # the labels of those that hold it, the oldest first; none of a level no account holds
-    claimed: bool                   # a session says it, no tool showed it and no finding it rests on is accepted
-    shown: M.Level | None           # of a claimed one: the strongest level a tool showed of its accounts there
+    claimed: bool                   # a session says it, no tool showed it and no finding it rests on is accepted (`_claimed`)
+    shown: M.Level | None           # of a claimed one that stands: the strongest level a tool showed of its accounts there
     doubt: bool                     # a tool was refused since with each of its accounts
     since: int                      # the position of the first record that gave it
     since_ts: str                   # … and its time
@@ -293,12 +293,11 @@ def held(st: Mapping, mp: Mapping, hosts: Collection[str] | None = None) -> list
         f = Foothold(host := at[r["host"]].key, r["service"], r["level"])
         who = _label(st, r, host, called[r["host"]])
         gave.setdefault(f, {}).setdefault(labels.setdefault(who.casefold(), who), []).append(r)
-    out = [_standing(st, mp, f, whose, gave.get(f, {})) for f, whose in of.items()]
     void = _void(st, rows)
+    out = [_standing(st, mp, f, whose, gave.get(f, {}), void) for f, whose in of.items()]
     for f, whose in gave.items():
         if f.level not in RANK and (on := [r for rs in whose.values() for r in rs if r["finding"] not in void and r["link"] not in void]):
-            claimed = not any(accepted(RW.find(st["findings"], "id", r["finding"]) or {}) for r in on if r["finding"])
-            out.append(Held(f, (), claimed, None, False, on[0]["first_seq"], on[0]["first_ts"], _cut_off(st, mp, f.host)))
+            out.append(Held(f, (), _claimed(st, on, void), None, False, on[0]["first_seq"], on[0]["first_ts"], _cut_off(st, mp, f.host)))
     return sorted([*out, *_lost(st, mp, {h.at for h in out}, gave, void)], key=lambda h: h.since)
 
 
@@ -306,11 +305,17 @@ def _cut_off(st: Mapping, mp: Mapping, host: str) -> str:
     return f"{su} is down" if (su := SU.down(st, mp, host)) is not None else ""
 
 
-def _standing(st: Mapping, mp: Mapping, f: Foothold, whose: Mapping[str, AC.Right], gave: Mapping[str, list[Row]]) -> Held:
+def _claimed(st: Mapping, rows: Iterable[Row], void: Mapping[str, str]) -> bool:
+    """Whether sessions alone say what `rows` gave, read alike of what stands and of what was lost: no tool showed it, and no finding
+    that it rests on is accepted, where the link that names the finding stands."""
+    return not any(r["shown"] or r["finding"] and r["link"] not in void and accepted(RW.find(st["findings"], "id", r["finding"]) or {}) for r in rows)
+
+
+def _standing(st: Mapping, mp: Mapping, f: Foothold, whose: Mapping[str, AC.Right], gave: Mapping[str, list[Row]],
+              void: Mapping[str, str]) -> Held:
     """Foothold `f`, which the accounts `whose` hold. `gave`: the records of it, by account."""
     rows = sorted((r for who in whose for r in gave.get(who, ())), key=lambda r: r["first_seq"])
-    claimed = all(r.claimed for r in whose.values()) and not any(
-        accepted(RW.find(st["findings"], "id", r["finding"]) or {}) for r in rows if r["finding"])
+    claimed = _claimed(st, rows, void)
     shown = max(r.shown for r in whose.values())
     return Held(f, (*whose,), claimed, LEVEL_OF.get(shown) if claimed else None, all(r.doubt for r in whose.values()),
                 rows[0]["first_seq"] if rows else 0, rows[0]["first_ts"] if rows else "",
@@ -329,7 +334,7 @@ def _lost(st: Mapping, mp: Mapping, stand: Iterable[Foothold], gave: Mapping[Foo
     for f, of in gone.items():
         whose = {who: rows for who, rows in of.items() if not any(covers(g, f) and g != f and who in gone[g] for g in gone if g.host == f.host)}
         if rows := sorted((r for rows in whose.values() for r in rows), key=lambda r: r["first_seq"]):
-            out.append(Held(f, (*whose,) if f.level in RANK else (), False, None, False, rows[0]["first_seq"], rows[0]["first_ts"],
+            out.append(Held(f, (*whose,) if f.level in RANK else (), _claimed(st, rows, void), None, False, rows[0]["first_seq"], rows[0]["first_ts"],
                             _why(max(rows, key=lambda r: r["last_seq"]), barred, void)))
     return out
 

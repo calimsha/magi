@@ -285,10 +285,13 @@ def test_the_rights_are_those_of_the_reference_model_whatever_the_order_of_recor
             (account, realm), answer = stamped[cred], rng.choice(("opened", "refused"))
             s.apply({**ev, "cred": cred, "answers": {answer: {host: []}}})
         elif do == "word":
-            (account, realm), answer = stamped[cred], rng.choice(("admin", "opened", "refused", "unseen", *(("runs",) if place == "host" else ())))
+            by_flaw = bool(via) and rng.random() < 0.25         # an account that a flaw gave: no credential, and a link tells how
+            (account, realm), cred = ((account, realm), "") if by_flaw else (stamped[cred], cred)
+            answer = rng.choice(("admin", "opened", *(() if by_flaw else ("refused", "unseen")), *(("runs",) if place == "host" else ())))
             finding = rng.choice((None, fid)) if s.state["findings"][0].get("review") != "reject" else None
             hop = {"kind": "chainlink", "from": "a", "to": "b", "via": via, "status": "confirmed"}
-            word = {**ev, "cred": cred, "finding": finding, "answers": {answer: {host: []}}, **({"link": ("a", "b", via)} if via else {})}
+            word = {**ev, "cred": cred, "finding": finding, "answers": {answer: {host: [account] if by_flaw else []}},
+                    **({"realm": realm} if by_flaw else {}), **({"link": ("a", "b", via)} if via else {})}
             s.apply_many([word, *([hop] if via else [])], actor=W1, stamp=stamp_of(s, W1))
         else:
             if do == "approval":
