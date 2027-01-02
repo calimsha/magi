@@ -29,7 +29,7 @@ from magi.state import picks as PK
 from magi.state import rows as RW
 from magi.state.fold import handlers as HD
 from magi.state.fold.findings import own_draft
-from magi.state.models import FACET_IDS_MAX, NOTES_MAX, OUTCOMES_MAX, SAID_MAX, HandbackChoice, WaitFor
+from magi.state.models import FACET_IDS_MAX, NOTES_MAX, OUTCOMES_MAX, SAID_MAX, HandbackChoice, HandedWait
 from magi.state.secret_gate import secret_gate, shown_cred
 
 from . import registry
@@ -94,7 +94,8 @@ _HANDLER_SLOTS = (
         "ledger shows you worked (a recorded attempt, or a command, job or session line the harness ran): a verdict on "
         "a target with neither is not kept. While a declared facet, a lead or a facet an answer or a record closes is "
         "open or waiting on your target the verdict is recorded and not carried: the reply names those facets, and the "
-        "verdict is carried once each is closed or ruled out.")),
+        "verdict is carried once each is closed or ruled out. While the tunnel to your target is down, "
+        "exhausted_transient is recorded and not carried either, and your stage runs again once it is up.")),
     Slot("blocked_on", str | None, None, (
         f"The access to the target you lack, in at most {SAID_MAX} characters (rules/core.md §7), or, with "
         "`choices`, the question. It replaces coverage_verdict (never both). An access is refused where the answer is "
@@ -103,7 +104,7 @@ _HANDLER_SLOTS = (
         f"With blocked_on as the question, its {CHOICES_MIN} to {CHOICES_MAX} options (rules/core.md §7), each its "
         f"words (at most {CHOICE_MAX} characters) and its effect: `go on`, the stage that starts next is told the "
         "choice, or `set aside`, the row is set aside. Omit it when blocked_on names an access.")),
-    Slot("waiting_for", WaitFor | None, None, (
+    Slot("waiting_for", HandedWait | None, None, (
         "`account`, `session`, `port` or `decision`, as the reply that tells you to wait names it: next_objective "
         "(omitted: this stage again) runs once the account, leased to you, the port, booked for you, or the login turn "
         "is free, or once the gate another row opened is decided, whatever the answer; a stage that "
@@ -298,17 +299,20 @@ def _refusing_host(store: EventStore, scope_item: str | None, named: str) -> str
                       "handed back: name that host, or leave blocked_host out, and call handback again")
 
 
+# what comes of a verdict not carried, by why it is not
+_THEN = {"held": " — it is carried once each is closed or ruled out", "support": " — this stage runs again once it is up"}
+
+
 def _held(store: EventStore, scope_item: str | None, rec: Mapping[str, Any], work_calls: int) -> str:
     """Why the coverage verdict of hand-back `rec` will not be carried, for the reply; "" when it is, or none is stated.
     The return is written once the session ends, so its admission is asked here (`fold/handlers.py::uncarried`)."""
     if not (verdict := rec.get("coverage_verdict")) or not scope_item:
         return ""
     with store.borrowed() as (st, mp):
-        no = HD.uncarried(st, mp, scope_item, refused=bool(rec.get("guardrail_blocked")), work_calls=work_calls)
+        no = HD.uncarried(st, mp, scope_item, verdict, refused=bool(rec.get("guardrail_blocked")), work_calls=work_calls)
     if no is None:
         return ""
-    then = " — it is carried once each is closed or ruled out" if no.why == "held" else ""
-    return f"; coverage_verdict={verdict} is recorded and not carried: {HD.uncarried_words(no)}{then}"
+    return f"; coverage_verdict={verdict} is recorded and not carried: {HD.uncarried_words(no)}{_THEN.get(no.why, '')}"
 
 
 def _dropped(store: EventStore, scope_item: str | None, rec: Mapping[str, Any]) -> str:

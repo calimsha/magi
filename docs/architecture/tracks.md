@@ -70,7 +70,7 @@ A live host is worked by at most `budgets.max_handlers_per_host` handlers at onc
 
 ## Which row goes next
 
-When a handler slot is free, the coordinator starts the first row of a ranked list. A row is not in the list when it is done or already running, when its host has no slot left, or when it waits for a test account, a login session or a decision.
+When a handler slot is free, the coordinator starts the first row of a ranked list. A row is not in the list when it is done or already running, when its host has no slot left, when it waits for a test account, a login session, a port or a decision, or when the tunnel it is worked through is down ([`stages.md`](stages.md#a-row-whose-tunnel-is-down)).
 
 The list is sorted mainly by these questions, the first that tells two rows apart deciding:
 

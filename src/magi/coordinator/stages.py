@@ -86,6 +86,7 @@ from magi.state.models import (
 from magi.state.runs import INTERRUPTED, WORKING
 from magi.state.secret_gate import shown_cred
 from magi.state.text import on_lines
+from magi.state.triggers import HARNESS
 from magi.state.views import spawn as SV
 from magi.state.views.lease import lease_brief
 from magi.state.views.plan import first_read, start_data
@@ -97,6 +98,7 @@ from . import gate_kinds as GK
 from . import helpers as H
 from . import installs as IN
 from . import launch as LN
+from . import live_commands as LV
 from . import ordering as OR
 from . import owed as OW
 from . import passes as PS
@@ -647,7 +649,8 @@ def journal_waits(c: Coordinator) -> None:
     """Name the waiting rows in the journal as the run pauses. No ask is open for their wait, so nothing else tells."""
     if lines := unmet_waits(c):
         text = (f"paused with {len(lines)} row(s) waiting: " + " | ".join(lines) + " — each starts by itself once its "
-                "accounts, the session or the port it waits for are free, or the gate it waits on is decided")
+                "accounts, the session or the port it waits for are free, the gate it waits on is decided, or its path is "
+                "up again")
         c.log(f"  {text}")
         c.journal("run", text)
 
@@ -711,11 +714,12 @@ def idle_ports(c: Coordinator) -> dict[int, tuple[str, str]]:
 
 
 def looked(c: Coordinator, seen: SU.Look, idle: Mapping[int, tuple[str, str]]) -> None:
-    """Record what a look at the pod showed: what carries rows (`state/supports.py`), the end of each support whose job
-    is gone while nothing uses it, and the release of each port idle as the look began (`idle`, `idle_ports`) that
-    nothing of the pod listens on."""
-    if sets := [SU.changed(c.store.state, s) for s in SU.seen(c.store.state, seen, lambda w: _row_of(c, w))]:
-        c.apply_many(sets)
+    """Record what a look at the pod showed: what carries rows (`state/supports.py`), with a steer to each session at
+    work whose path it shows lost, the end of each support whose job is gone while nothing uses it, and the release of
+    each port idle as the look began (`idle`, `idle_ports`) that nothing of the pod listens on."""
+    was = c.store.state
+    if sets := SU.seen(was, seen, lambda w: _row_of(c, w)):
+        c.apply_many([*(SU.changed(was, s) for s in sets), *_lost_steers(c, was, SU.after(was, sets))])
     st, now = c.store.state, idle_ports(c)            # a session that began since the look may listen on one
     events = [{"kind": "support.end", "id": s["id"]} for s in SU.standing(st)
               if s["job"] not in seen.jobs and not SU.users(st, s)]
@@ -725,12 +729,24 @@ def looked(c: Coordinator, seen: SU.Look, idle: Mapping[int, tuple[str, str]]) -
         c.apply_many(events)
 
 
+LOST_STEER = ("{lost}. Nothing reaches your target until it is up again, so what fails there now says nothing about the "
+              "target. Go on with what needs no path to it, and build no second one. Then hand back: your row waits, and "
+              "its stage starts again by itself once the path is up.")
+
+
+def _lost_steers(c: Coordinator, was: dict, now: dict) -> list[dict[str, Any]]:
+    """A steer to each session at work on a row whose path is down in state `now` and was not in `was`."""
+    of = {s["id"]: s for s in SU.standing(now)}
+    return [{**LV.steer_event(si, LOST_STEER.format(lost=f"{su}: {SU.lost_words(of[su])}"), trigger=f"{su} down"), "actor": HARNESS}
+            for si in sorted(started(c, was)) if (su := SU.down(now, si)) is not None and SU.down(was, si) is None]
+
+
 def parted(c: Coordinator, st: dict, seen: SU.Look | None, *, shut: bool) -> tuple[list[str], list[str]]:
     """(the jobs the harness keeps for the rows that work through them, none with `shut`; those no support keeps and whose
     kill is due), of the supports of state `st` as `seen` shows them, None: as last recorded. Of `seen` only live jobs
     end, and never the operator's. The reap's thread asks it."""
     if seen is not None:
-        st = SU.after(st, seen, lambda w: _row_of(c, w))
+        st = SU.after(st, SU.seen(st, seen, lambda w: _row_of(c, w)))
     return [] if shut else SU.shared(st), [
         j for j in SU.unkept(st, shut=shut) if c.effects.due(j, DV.CUT_TRIES, DV.RECUT_S)
         and (seen is None or j in seen.jobs and seen.jobs[j].owner != "operator")]

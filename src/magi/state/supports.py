@@ -14,13 +14,16 @@ Who uses a support is read from the ledger at each head and stored nowhere (`use
 host lies in one of its networks, and a started pipeline run whose subject or seed lies there, whatever became of its
 row. A row whose own host the support stands on does not.
 
+A row behind a path that is down starts nothing (`down`, `leases.start_wait`), and a hand-back of it that states no
+verdict or `exhausted_transient` waits for the support (`fold/handlers.py::_return_admit`).
+
 A support outlives the row whose session made it. While that row is open its sessions own the job. Once the row gave its
 pod work up, the harness owns it for as long as another row works through it (`shared`), and ends it after that
 (`unkept`). The record ends once the job is gone and nothing uses it. The operator ends a support for good by its id, and
 the closed window of the rules of engagement ends its job alone."""
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from typing import Any, Final, NamedTuple
 
 from magi.addresses import address_key, network
@@ -83,6 +86,12 @@ def behind(st: Mapping, si: str) -> tuple[str, bool] | None:
     return None if got is None or _stands_on(next(s for s in standing(st) if s["id"] == got[0]), si) else got
 
 
+def down(st: Mapping, si: str) -> str | None:
+    """The support whose path to row `si` is down, None while it is up and for a row behind none."""
+    got = behind(st, si)
+    return None if got is None or got[1] else got[0]
+
+
 def _stands_on(s: Row, si: str) -> bool:
     return address_key(TR.hostkey(TR.host_of(si))) in s["stands_on"]
 
@@ -101,6 +110,12 @@ def line(st: Mapping, s: Row) -> str:
     more = f" and {len(on) - USERS_SHOWN} more" if len(on) > USERS_SHOWN else ""
     return (f"{s['id']} ({s['state']}): {', '.join(f'{net} {state}' for net, state in s['nets'].items())}, job {s['job']}{by}, "
             f"behind it {', '.join(on[:USERS_SHOWN]) or 'nothing'}{more}")
+
+
+def lost_words(s: Row) -> str:
+    """The networks that support `s` no longer carries, and the row that answers for it."""
+    gone = ", ".join(net for net, state in s["nets"].items() if state == DOWN)
+    return f"the pod's path to {gone} is down" + (f", {s['by']} answers for it" if s.get("by") else "")
 
 
 def shared(st: Mapping) -> list[str]:
@@ -146,9 +161,9 @@ def seen(st: Mapping, look: Look, row_of: Callable[[str], str | None]) -> list[d
     return [s for id_, s in held.items() if s != was.get(id_)]
 
 
-def after(st: Mapping, look: Look, row_of: Callable[[str], str | None]) -> dict[str, Any]:
-    """State `st` with its supports as `look` shows them (`seen`)."""
-    now = {s["id"]: s for s in seen(st, look, row_of)}
+def after(st: Mapping, sets: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
+    """State `st` with each support of `sets` as it then stands (`seen`)."""
+    now = {s["id"]: s for s in sets}
     return {**st, SECTION: [*(now.pop(s["id"], s) for s in st.get(SECTION) or ()), *now.values()]}
 
 

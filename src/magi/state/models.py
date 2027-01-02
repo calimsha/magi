@@ -393,12 +393,14 @@ class HandbackChoice(BaseModel):
     effect: Literal["go on", "set aside"]
 
 
-# what a hand-back may wait for, since the run itself frees it: a test account, a dead login session another row's turn
-# holds, the decision another row's gate waits for, or a port of the pod another row holds
-WaitFor = Literal["account", "session", "decision", "port"]
+# what a session may hand back to wait for, since the run itself frees it: a test account, a dead login session another
+# row's turn holds, the decision another row's gate waits for, or a port of the pod another row holds
+HandedWait = Literal["account", "session", "decision", "port"]
+# what a hand-back may wait for; `support`, the job of the pod that its row is worked through, is the harness's word
+WaitFor = Literal[HandedWait, "support"]
 # what a row waits for a decision on: values another row's gate asks about, by the name of its subject (`gate_ask.py`);
-# or under `port` the ports it waits for
-WaitingOn = Annotated[dict[Literal["burst", "build", "cred", "host", "port"], Annotated[
+# or under `port` the ports it waits for, and under `support` the support
+WaitingOn = Annotated[dict[Literal["burst", "build", "cred", "host", "port", "support"], Annotated[
     list[Annotated[str, Field(min_length=1)]], Field(min_length=1)]], Field(min_length=1)]
 
 
@@ -424,7 +426,8 @@ class HandlerReturn(_Ev):
     notes: str | None = None                      # kept on the handler row until a later hand-back brings its own
     blocked_on: str | None = None                 # the access to the target the session lacks; with `choices`, a question
     choices: list[HandbackChoice] | None = Field(default=None, min_length=2, max_length=6)   # the choice blocked_on puts
-    # the row is not held and nobody is asked. `waiting_on`: what the other row's gate asks about, or the ports
+    # the row is not held and nobody is asked; `support` is stamped. `waiting_on`: what the other row's gate asks about,
+    # the ports, or the support
     waiting_for: WaitFor | None = None
     waiting_on: WaitingOn | None = None
     waiting_accounts: int | None = Field(default=None, ge=1)    # stamped: how many accounts it waits for

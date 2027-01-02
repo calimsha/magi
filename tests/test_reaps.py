@@ -56,6 +56,8 @@ from magi.state.supports import Job, Look
 
 OTHER = "10.0.0.6"
 INNER, TUNNEL = "10.99.6.3", "20270101-200934-6770ad"          # a host behind a tunnel, and the job of its proxy
+CARRIES = Job("handler-a", {"10.99.6.0/24": True}, (8443,), (SI,))
+ALONE = CARRIES._replace(nets={}, peers=())                     # the proxy as its agent's loss leaves it: no interface, no route
 ONGOING = handback("a shell is up", next_objective="use it", next_stop_condition="user flag")
 
 
@@ -449,7 +451,7 @@ def _tunnel(tmp_path: Path, **kw: Any) -> Path:
         s.apply({"kind": "listener.alloc", "port": 8443, "handler": SI, "purpose": "c2"})
         ret(s, SI, summary="mapped", ending="handback")
     pod = KeptPod(d)
-    pod.carry(TUNNEL, Job("handler-a", {"10.99.6.0/24": True}, (8443,), (SI,)))
+    pod.carry(TUNNEL, CARRIES)
     pod.leave("handler-a", "job 20270101-200934-000001")
     return d
 
@@ -531,6 +533,51 @@ def test_s5_the_windows_end_ends_every_supports_job_whoever_owns_it_and_keeps_th
     run_coordinator(coordinator(d, FakeRuntime(handler_script(CLEAN)[0]), pod=pod, clock=lambda: clock[0], wait_for_operator=False))
     assert not pod.carried and pod.work == {"handler-a": ["job 20270101-200934-000001"]}
     assert _support(d) == (("su-1", "down", {"10.99.6.0/24": "down"}), [8443])
+
+
+@pytest.mark.parametrize(("back", "waits"), [({"coverage_verdict": "exhausted_transient"}, True), ({}, True), (CLEAN["handback"], False)],
+                         ids=["used up", "no verdict", "clean"])
+def test_a_row_behind_a_path_that_is_down_hands_back_to_wait_for_it_and_starts_again_once_it_is_up(tmp_path, back, waits):
+    """The maker's session goes on all the while. A web application on its host, which no tunnel carries, starts meanwhile."""
+    tuned("coordinator.stages.PORT_LOOK_S", 0.05)
+    d, web = _tunnel(tmp_path), f"http://{SI}:8080"
+    pod, inner = KeptPod(d), iter([handback("no answer", **{k: v for k, v in back.items() if k != "summary"}), CLEAN])
+    rt = FakeRuntime(handler_script(lambda call: next(inner) if call["scope_item"] == INNER else CLEAN)[0])
+    at_work, go = hold_target(rt, SI), hold_target(rt, INNER)
+
+    def sessions(si: str) -> int:
+        return calls_of(rt, "handler", "scope_item").count(si)
+
+    async def drive() -> None:
+        c = coordinator(d, rt, pod=pod, wait_for_operator=False)
+        run = await run_until(c, lambda: sessions(SI) and sessions(INNER) and _support(d)[0][1:2] == ("up",))
+        pod.carry(TUNNEL, ALONE)
+        await eventually(lambda: _support(d)[0][1] == "down")
+        [told] = [e for e in _log(d, "steer") if e["scope_item"] == INNER]
+        assert told["actor"] == "harness" and "su-1" in told["text"] and "10.99.6.0/24" in told["text"] and SI in told["text"]
+        go.set()
+        seed(c.store, web)
+        await eventually(lambda: sessions(web) and len(_log(d, "handler.return")) >= 2)
+        await asyncio.sleep(0.3)
+        [came] = [e for e in _log(d, "handler.return") if e["scope_item"] == INNER]
+        closed = [e for e in _log(d, "coverage.close") if e["scope_item"] == INNER]
+        assert sessions(INNER) == 1
+        if waits:
+            assert not closed and (came["waiting_for"], came["waiting_on"]) == ("support", {"support": ["su-1"]})
+            assert came.get("coverage_verdict") is None and came.get("uncarried_verdict") == back.get("coverage_verdict")
+        else:
+            assert closed and came["coverage_verdict"] == "clean" and not came.get("waiting_for")
+        if waits:
+            pod.carry(TUNNEL, CARRIES)
+            await eventually(lambda: sessions(INNER) == 2)
+            assert _support(d)[0][1] == "up"
+            first, again = [e for e in _log(d, "handler.spawn") if e["scope_item"] == INNER]
+            assert again["producer"] == "again" and again["objective"] == first["objective"]
+        at_work.set()
+        await asyncio.wait_for(run, 20)
+    asyncio.run(drive())
+    assert [e["verdict"] for e in _log(d, "coverage.close") if e["scope_item"] == INNER] == ["clean"]
+    _support(d)
 
 
 def test_a_look_that_fails_holds_no_reap_back_and_the_reap_spares_what_a_support_of_other_rows_names(tmp_path):
