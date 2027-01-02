@@ -288,21 +288,21 @@ def hosts_of_rows(mp: Mapping, rows: Collection[str], *, lists: bool = True) -> 
     return out
 
 
-def machine(st: Mapping, mp: Mapping, si: str) -> list[dict]:
+def machine(st: Mapping, mp: Mapping, si: str, *, lists: bool = True) -> list[dict]:
     """The map hosts row `si` works: those it names (`hosts_of`), then those keyed by an address one of them holds
     (`placement.addresses`) that is no row of its own."""
-    return machines(st, mp, (si,))[si]
+    return machines(st, mp, (si,), lists=lists)[si]
 
 
-def machines(st: Mapping, mp: Mapping, rows: Collection[str]) -> dict[str, list[dict]]:
+def machines(st: Mapping, mp: Mapping, rows: Collection[str], *, lists: bool = True) -> dict[str, list[dict]]:
     """`machine` for each of `rows`, asked in two questions at most."""
-    out = hosts_of_rows(mp, rows)
+    out = hosts_of_rows(mp, rows, lists=lists)
     if not st.get(PL.ADDRESSES):
         return out
     held = {si: dict.fromkeys(a for h in found for a in PL.addresses(st, h["host"]) if a != h["host"])
             for si, found in out.items()}
     if asked := {a for of in held.values() for a in of} - own_names(st):
-        keyed = {h["host"]: h for h in hosts_naming(mp, asked)}
+        keyed = {h["host"]: h for h in hosts_naming(mp, asked, lists=lists)}
         for si, of in held.items():
             here = {h["host"] for h in out[si]}
             out[si] += [keyed[a] for a in of if a in keyed and a in asked and a not in here]
@@ -506,13 +506,19 @@ def vhosts_by_row(st: Mapping) -> dict[str, list[str]]:
 
 def same_target(st: Mapping, mp: Mapping, si: str) -> Callable[[str], bool]:
     """Tells of a host, a repository or a row, as a record names it, whether it is the target row `si` works on. A host
-    goes by each name the map and the scope give it."""
+    goes by each name the map and the scope give it, those of the addresses it holds among them. An address with no row of
+    its own, given as `si`, stands for the host that holds it."""
     def key(name: str) -> str:
         return handler_host(st, name) or name
     own = host_of(si)
+    if row_named(st, own) is None:
+        own = PL.holder(st, key(own)) or own
     names = {key(own)}
-    if own_host(st, si) is not None:
-        names |= {*row_names(mp, si), *vhosts_by_row(st).get(own, ())}
+    if own_host(st, own) is not None:
+        works = machine(st, mp, own, lists=False)
+        names |= {*names_with(own, works), *vhosts_by_row(st).get(own, ())}
+        if held := {a for h in works for a in PL.addresses(st, h["host"])} - names:
+            names |= held - own_names(st)
     return lambda name: key(name) in names
 
 

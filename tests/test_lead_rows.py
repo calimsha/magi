@@ -32,6 +32,7 @@ from fixtures.ledger_seed import (
     deadend,
     finding_event,
     host_lead,
+    instanced,
     knobs,
     lead_rows,
     looked,
@@ -598,9 +599,23 @@ def test_a_lead_recorded_on_a_range_is_owed_by_the_row_of_the_host_it_names_or_o
         named, held, later = lead("/login", host), lead("/admin", second), lead("/api", late)
         owes = lambda: {f["id"]: FC.owing(s.state, f) for f in s.state["findings"]}
         assert owes() == {named: host, held: host, later: net}
+        assert [x["id"] for x in FC.owed(s.state, host)] == [named, held] and [x["id"] for x in FC.owed(s.state, net)] == [later]
         with pytest.raises(Refused, match=f"{named} already records"):
             lead("/login", second)
+        other = lead("/login", late)                # another host of the range, at a place of the same name
         seed(s, late)
         [own] = lead_rows(s, host, held)
         seed(s, second)
-        assert owes() == {named: host, held: own, later: late} and s.verify()
+        assert owes() == {named: host, held: own, later: late, other: late} and [x["id"] for x in FC.owed(s.state, own)] == [held] and s.verify()
+
+
+def test_a_flaw_of_a_machine_is_one_finding_on_each_of_its_addresses_once_a_record_joins_them(tmp_path):
+    first, second = "10.0.0.7", "10.9.0.7"
+    with mk(tmp_path) as s:
+        seed(s, first, second)
+        s.apply(finding_event(first, "before", "shared-key"))
+        s.apply(finding_event(second, "apart", "shared-key"))
+        s.apply({"kind": "map.upsert_host", "host": first, "addresses": [second]}, actor="coordinator")
+        s.apply(finding_event(first, "export", "sqli-export"))
+        s.apply(finding_event(second, "again", "sqli-export"))
+        assert {k: len(f.get("instances") or ()) for k, f in instanced(s).items()} == {"F-001": 0, "F-002": 0, "F-003": 1} and s.verify()

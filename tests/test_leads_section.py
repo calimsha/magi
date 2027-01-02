@@ -154,6 +154,21 @@ def test_the_author_of_a_lead_reads_the_open_ones_of_its_topic_before_it_is_reco
     assert "owed by h1" in said and len(s.state["findings"]) == had + 2 and s.verify()
 
 
+def test_the_open_leads_of_a_host_are_shown_to_the_author_who_names_an_address_it_holds_until_that_is_a_row(tmp_path):
+    net, host, second = "10.0.0.0/24", "10.0.0.7", "10.9.0.7"
+    s = seed(mk(tmp_path), net, host)
+    s.apply({"kind": "map.upsert_host", "host": host, "addresses": [second]}, actor="coordinator")
+    on_host, on_second = (s.apply({"kind": "lead.add", **at, "topic": "query", "claim": f"{at} takes a quote", "saw": "a 500 on a quote"},
+                                  actor="operator").split()[1] for at in ({"scope_item": host}, {"scope_item": net, "host": second}))
+
+    def alike(si: str, **ev: str) -> list[str]:
+        return [f["id"] for f in leadcheck.alike(s, si, {"topic": "query", **ev})]
+    assert alike(host) == alike(net, host=second) == alike(net, host=host) == [on_second, on_host]
+    assert alike(net, host="10.0.0.8") == []
+    seed(s, second)
+    assert alike(host) == [on_host] and alike(second) == [on_second]
+
+
 def test_on_a_repository_the_subject_of_a_lead_is_its_class_or_the_file_of_its_site(tmp_path):
     s = mk(tmp_path)
     parser, session = cut(s, "xml-parser", "auth-session")

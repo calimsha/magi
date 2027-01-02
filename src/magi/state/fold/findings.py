@@ -30,6 +30,7 @@ from .. import goals as GL
 from .. import inventory as IV
 from .. import leases as LS
 from .. import models as M
+from .. import placement as PL
 from .. import report as RP
 from .. import rows as RW
 from .. import tracks as TR
@@ -294,20 +295,24 @@ def _refuted_by(st: dict, mp: dict, ev: M.FindingReviewEv) -> list[str]:
     return [] if hit is None else [d["id"] for d in st["dead_ends"] if d.get("refuted_by") == hit[0]["id"]]
 
 
-def _host(st: dict, si: str | None, about: str | None = None) -> str | None:
-    """The host a finding on row `si`, or a lead there about host `about`, is one root cause on: a target's source
-    repository when it has one."""
-    return TR.finding_host(st, FC.addressee(st, si, about) if about else si) if si else None
+def flaw_host(st: Mapping, si: str | None, about: str | None = None) -> str | None:
+    """The host a finding on row `si`, or a lead there, is one root cause on: a target's source repository when it has one,
+    else the host that holds its address (`placement.holder`). On a container's row a lead is on the host `about` it names.
+    Which hosts have rows is not asked, since a finding's write reads no coverage."""
+    if not si:
+        return None
+    at = about if about and RW.container_kind(st, TR.host_of(si)) is not None else si
+    return TR.code_of(st, at) or TR.finding_host(st, PL.holder(st, TR.handler_host(st, at)) or at)
 
 
 def on_host(st: dict, si: str | None, root: str | None, fix_site: str | None, about: str | None = None) -> list[dict]:
     """The findings and leads, in ledger order, on the host of row `si`, or on that of host `about` which a lead there
     names, whose flaw is the one `root` and `fix_site` declare."""
-    host = _host(st, si, about)
+    host = flaw_host(st, si, about)
     if not host:
         return []
     return [f for f in st["findings"] if same_flaw(f, root, fix_site)
-            and _host(st, f.get("scope_item"), f.get("affected") if is_lead(f) else None) == host]
+            and flaw_host(st, f.get("scope_item"), f.get("affected") if is_lead(f) else None) == host]
 
 
 def accepted_twin(st: dict, f: dict) -> dict | None:
@@ -378,7 +383,7 @@ def _duplicate_refusal(st: dict, f: dict | None, inst: dict | None, dup: str, si
         return f"duplicate_of {dup!r} names no finding: name the finding by its id (F-NNN), never an instance's"
     if inst is None and f is not None and (target is f or not f.get("draft")):
         return f"duplicate_of {dup} cannot take {f['id']}: " + ("it is that finding" if target is f else "it has no draft")
-    here, there = _host(st, (inst or f or {}).get("scope_item") or si), _host(st, target.get("scope_item"))
+    here, there = flaw_host(st, (inst or f or {}).get("scope_item") or si), flaw_host(st, target.get("scope_item"))
     if here and there and here != there:
         return (f"{dup} is a finding on {there} and this draft is on {here}: a finding is one root cause on one host — "
                 "accept the draft as a finding of its own")

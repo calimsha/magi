@@ -182,7 +182,9 @@ A row of a range, of a wildcard or of the hosts named one by one stands for its 
 
 Beside the records it names, a row works those of the addresses its host holds ([Mapped hosts](gates.md#mapped-hosts)), as long as such an address is no row of its own. What is open there, the facts and the CVEs are work of the row. Logins and rights stay with the address they were recorded on.
 
-*In the code:* `state/rows.py` (`Names`, `names_of`, `row_names`, `machine`, `container_kind`).
+A lead that names a host belongs to the row of that host, else to the row of the host that holds the address it names. So one that names a second address is worked with its machine, unless the address has a row of its own. Its record keeps the address, and a lead whose own row is open stays there.
+
+*In the code:* `state/rows.py` (`Names`, `names_of`, `row_names`, `machine`, `same_target`, `container_kind`), `state/facets.py` (`addressee`, `owing`).
 
 ## Directory objects and shares
 

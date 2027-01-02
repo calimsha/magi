@@ -1109,8 +1109,12 @@ def _leads(st: Mapping) -> _Leads:
 
 
 def leads_of(st: Mapping, si: str) -> list[dict]:
-    """The leads row `si` owes (`owing`), in the order recorded: the findings rows in state `lead` of its host."""
-    return [f for f in _leads(st).host.get(TR.host_of(si), ()) if owing(st, f) == si]
+    """The leads row `si` owes (`owing`), in the order recorded: the findings rows in state `lead` of its host, those
+    that name an address it holds among them."""
+    leads, host = _leads(st), TR.host_of(si)
+    at = {host, *PL.addresses(st, host)} & leads.host.keys()
+    near = leads.host[at.pop()] if len(at) == 1 else [f for f in leads.all if not at.isdisjoint(about(f))] if at else ()
+    return [f for f in near if owing(st, f) == si]
 
 
 def _checked(st: Mapping, rid: str, instances: Instances) -> str | None:

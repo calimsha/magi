@@ -44,6 +44,7 @@ from ..allocation import SWEEP
 from ..attempts import CEILING_GRANTORS, attempt_ceiling, effective_cap
 from ..facets import owed
 from ..findings import accepted, findings, fmt_finding, fmt_lead, handed, is_lead, linked
+from ..fold.findings import flaw_host
 from ..fold.gates import owed_cleanup
 from ..intel import CHANGES_HEAD, change_line, changes, shared_intel
 from ..models import FINDING_HOSTS_MAX, LIMITS_MAX, SAID_MAX
@@ -152,11 +153,11 @@ def _lead_lines(r: RowBrief) -> list[str]:
     own = FC.lead_of(r.st, r.row)
     host, lead = TR.host_of(r.si), FC.lead_facet(own)
     basis = "; ".join(str(b) for b in lead["basis"] if b)
-    at = TR.finding_host(r.st, host)
+    at = flaw_host(r.st, host)
     sites = [f"  - {f['id']} {f['fix_site']}: {'lead' if is_lead(f) else 'finding'}{FC.proven_words(f)}, on "
              f"{(FC.owing(r.st, f) if is_lead(f) else None) or f['scope_item']}" for f in r.st["findings"]
              if f["id"] != lead["id"] and f.get("fix_site") and f.get("scope_item")
-             and TR.finding_host(r.st, f["scope_item"]) == at]
+             and flaw_host(r.st, f["scope_item"], f.get("affected") if is_lead(f) else None) == at]
     return [f"LEAD {lead['id']} of host {host}{FC.proven_words(own)}: {lead['claim']}",
             *([f"  site: {lead['site']}"] if lead.get("site") else []),
             f"  topic: {(own.get('lead_by') or {}).get('topic') or 'other'}",
@@ -345,9 +346,9 @@ def _place_rows(st: dict, si: str) -> list[str]:
     """The open leads and the findings of row `si`'s host that name a place, each by its id, its topic and that place."""
     host = TR.handler_host(st, si)
     named = [(f, f.get("fix_site") or f.get("affected")) for f in (*FC.unanswered(st), *findings(st))
-             if f.get("scope_item") and TR.handler_host(st, f["scope_item"]) == host]
+             if f.get("scope_item") and TR.handler_host(st, (FC.owing(st, f) if is_lead(f) else None) or f["scope_item"]) == host]
     return [f"  - {f['id']} {FC.topic_of(st, f) or 'other'}: {place}" for f, place in named
-            if place and place != TR.host_of(f["scope_item"])]
+            if place and place not in (host, TR.host_of(f["scope_item"]))]
 
 
 def source_findings(st: dict, repo: str) -> list[dict]:
