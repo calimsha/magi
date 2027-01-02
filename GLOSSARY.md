@@ -260,13 +260,13 @@ The calls of a handler session that ran something in the pod, counted by the har
 The last calls of a session, looked at for progress: did the ledger gain a finding, a credential, a step achieved? Where its role allows it, a session that reaches its tool budget with progress in that window gets a *budget extension*, more calls up to a ceiling.
 
 **Pod work**:
-The jobs and terminals a session started in the pod. Those of a row's handler pass to the row's next handler session and are ended when the row gives them up; those of any other worker end once its session is over and will not be resumed.
+The jobs and terminals a session started in the pod. Those of a row's handler pass to the row's next handler session and are ended when the row gives them up, but for a support that another row is worked through; those of any other worker end once its session is over and will not be resumed.
 
 **Listener**:
 A port of the pod booked by a worker to receive a connection back from a target. It goes back once nothing in the pod listens on it while no session of the row is at work: one booked for its purpose only when the row is closed or cancelled, and one booked by its number, as SMB needs 445, whatever became of the row. A row that was refused such a number waits for it.
 
 **Support**:
-A job of the pod that holds an interface by which the pod routes a network, such as a tunnel's proxy, and so carries the work of every row whose host lies there. It has an id (`su-1`) and is `up` or `down`, as the pod shows it. It goes on when the row whose session started it closes, for as long as another row is worked through it. While it is `down` the rows behind it start nothing, and one row, as a rule the one that made it, repairs it.
+A job of the pod that holds an interface by which the pod routes a network, such as a tunnel's proxy, and so carries the work of every row whose host lies there. It has an id (`su-1`) and is `up` or `down`, as the pod shows it. It goes on when the row whose session started it closes, for as long as another row is worked through it. While it is `down` the rows behind it start nothing, and one row, as a rule the one that made it, repairs it. A network that two repairs left down is given up, and each row behind it builds a way of its own.
 
 **Reach**:
 What the pod can do toward a host: `direct` (a connection succeeded), `via <proxy>`, `unrouted` or `unknown`.
@@ -331,7 +331,7 @@ _Avoid_: hold of the run
 A row whose stage no binding is left to run, or whose sessions the harness itself kept breaking. A `fault` gate holds it and names the cause. When every model refused the work, the `blocked` gate holds it instead.
 
 **Place**:
-Two things. Among rows that wait for a handler, a row's place is what its next stage is about: the first steps, a lead or the later steps, in the order its kind of work sets. Among the hosts of an inventory, a host's place is its position in the list of hosts.
+Two things. Among rows that wait for a handler, a row's place is what its next stage is about: the first steps, a lead or the later steps, in the order its kind of work sets. The first stage of a row that nobody worked goes before all of these. Among the hosts of an inventory, a host's place is its position in the list of hosts.
 
 **Stage**:
 One piece of a row's work with one objective, from its start to its hand-back. Several sessions may serve one stage.
@@ -468,7 +468,7 @@ The one thing a scout session is started for: a repository, a network or a list 
 What was found and which of it is a target: [`docs/architecture/scope.md`](docs/architecture/scope.md#admission-and-promotion) and [`docs/architecture/ledger.md`](docs/architecture/ledger.md#the-inventory).
 
 **Map**:
-What the ledger knows of the engagement's hosts and source components: names, ports, facts and entry points.
+What the ledger knows of the engagement's hosts and source components: names, addresses, ports, facts and entry points.
 
 **Fact**:
 One `name=value` pair on a host or a component of the map, such as `reach=direct`. The names the code reads have a fixed form for their value, and other names are taken as written.
@@ -743,11 +743,11 @@ An account the client keeps to himself. Nobody logs in to it or changes it, in a
 _Avoid_: denied credential (the operator's decision on one credential)
 
 **Right**:
-What an account may do at a place: log in, run commands, or administer. The place is a host, or one service of it, so an application's administrator has no right on the host the application runs on. A right is in doubt once a tool was refused where the account got in before, and ends when a session says that it no longer holds.
+What an account may do at a place: log in, run commands, or administer. The place is a host, one service of it, or the directory it serves, so an application's administrator has no right on the host the application runs on. A right is in doubt once a tool was refused where the account got in before, and ends when a session says that it no longer holds.
 _Avoid_: capability (what a finding makes possible)
 
 **Foothold**:
-One thing the run holds: a host, a place on it, which is the machine or one service, and a level, such as running commands. It lists every account that has that level there. It is lost when nothing behind it stands any more, or while the path to its host is down.
+One thing the run holds: a host, a place on it, which is the machine or one service, and a level, such as running commands. It lists every account that has that level there; reading data and sending requests from a place are levels without an account. It is lost when nothing behind it stands any more, or while the path to its host is down.
 The phase `foothold` of a checklist and the facts `foothold.<check>` are named after the word and mean something else: the steps that open with the first attempt, and the answers to the checks an account owes.
 _Avoid_: access, position, shell
 
@@ -756,7 +756,7 @@ The steps that led to something the run gained, from the outside or from a start
 _Avoid_: path (Path is the page that draws the ways), kill chain
 
 **End**:
-What a way leads to: a goal that was met, or a step whose accepted finding of high or critical severity is demonstrated. To administer a machine is a step like any other and no end of its own.
+What a way leads to: a goal for a result that was met, or a step whose accepted finding of high or critical severity is demonstrated. To administer a machine is a step like any other and no end of its own.
 _Avoid_: target, objective
 
 **Derived credential**:

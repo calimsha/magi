@@ -102,8 +102,8 @@ A stage ends with a **hand-back**, the handler's closing report. It says what wa
 for review and what the next stage should be. It may also name what blocks the work, such as an access only the
 operator can give.
 
-Progress is counted in evidence, not in words: a new port, fact, credential, finding or achieved step. Three limits
-hold a row at a gate:
+Progress is counted in evidence, not in words: a new port, fact, credential, right, finding or achieved step. Three
+limits hold a row at a gate:
 
 - 12 attempts that count; a failed one does;
 - 8 sessions ended without progress;

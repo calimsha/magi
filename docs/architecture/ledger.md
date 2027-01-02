@@ -74,7 +74,7 @@ The snapshot is two documents, the state and the map. The map holds the hosts an
 | `goals`, `goals_met`, `finish`, `stop` | the goals, the declarations that one is met, the operator's finish and why the run stops |
 | `gates` | the gates not yet closed ([`gates.md`](gates.md)) |
 | `findings`, `drafts`, `deliverable_reviews`, `report_text` | findings and leads, the versions of each draft, the reviews of documents and the text of the executive summary |
-| `dead_ends`, `attack_chain` | what was tried and does not work; the chain links |
+| `dead_ends`, `attack_chain`, `chain_ends`, `chain_reaches` | what was tried and does not work; the chain links, the ends each joins and the targets it reaches |
 | `cred_approvals`, `accounts` | what is known of each credential; whether it may be used and how rows share it |
 | `cleanup`, `listeners`, `supports`, `helpers` | loose ends and fixtures on targets; the ports booked for listeners; the jobs of the pod that carry several rows; the helper bookings |
 | `scope`, `scope_rules`, `scope_counted` | the entries of `engagement.yaml`; the allow and deny rules; the hosts a call named that `ctf` is about to allow |
