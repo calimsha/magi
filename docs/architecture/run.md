@@ -206,6 +206,8 @@ There are four views. The executive summary and the technical report are for the
 
 Counts, tables, proof grades and reproduction steps come from the ledger. The prose comes from one reporter session, which records a description, the business risk and two remedies for each accepted finding (`record_report`) and an executive summary (`record_summary`). It writes no file. A view that lacks such a text is sent back, and the text is recorded in the next round if there is one.
 
+The attack chain in the technical report and in the ledger document is the [ways](ledger.md#ways) to each [end](ledger.md#ends), a table a way: step, place, technique and finding. A step that no review confirms is told by that alone, and a start that code worked out, or that nobody recorded, is said to be so. The client reads of a secret its kind, its account and where it was found, and never its reference. Links of an older ledger, which join nothing, stand in a table of their own.
+
 Findings are numbered `V-01` onwards when the view is rendered: demonstrated ones first, then by severity and by proof grade. The way to reproduce a finding is the command of the job that proved it, as the ledger recorded the job's start. The pod's own copy of the script is never used. A proof that was not checked, or whose job the ledger did not see start, has no command, and the document says so.
 
 A document for a client must show no internal name: no ledger id (of a finding, a facet or a dead end, for example), no job id, no `evidence/` path of the pod and not the engagement's slug. In a view, a minor detail that holds one is replaced by a note; anywhere else the whole view is refused. The same rule refuses a reporter's written text.

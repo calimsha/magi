@@ -5,6 +5,7 @@
 @import '@fontsource-variable/oswald';
 @import '@fontsource-variable/jetbrains-mono';
 @import './skin.css';
+@import './map.css';
 
 @theme inline {
   --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;

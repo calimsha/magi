@@ -1,0 +1,81 @@
+/* The two pictures of Intel's Chain page (`PathMap.vue`, `HostMap.vue`), in the names of the colour schemes alone. */
+.map {
+  display: block;
+  user-select: none;
+
+  .t { fill: var(--foreground); font-family: 'Inter Variable', ui-sans-serif, system-ui, sans-serif; }
+  .t.mono { font-family: 'JetBrains Mono Variable', ui-monospace, monospace; }
+  .t.name { font-size: 13px; font-weight: 600; }
+  .t.words { font-size: 12.5px; font-weight: 600; }
+  .t.who,
+  .t.line { font-size: 12px; }
+  .t.line { fill: var(--muted-foreground); }
+  .t.line.strong { fill: var(--foreground); }
+  .t.line.top { fill: var(--foreground); font-weight: 600; }
+  .t.net-name { font-size: 12px; font-weight: 600; }
+  .t.chip-text,
+  .t.kind,
+  .t.place,
+  .t.via,
+  .t.none,
+  .t.addr,
+  .t.net-says { font-size: 11px; }
+  .t.chip-text { font-weight: 500; }
+  .t.kind,
+  .t.place,
+  .t.none,
+  .t.addr,
+  .t.net-says { fill: var(--muted-foreground); }
+  .t.gone { fill: var(--faint); font-weight: 400; }
+
+  .net { fill: var(--background); }
+  .frame { fill: var(--card); stroke: var(--border); stroke-width: 1; }
+  .out .frame { stroke: var(--primary); }
+  .hit { fill: transparent; }
+  .rule { stroke: var(--border); fill: none; }
+  .bar { fill: var(--primary); }
+  .mark { fill: none; stroke: var(--muted-foreground); stroke-width: 1.25; }
+  .chip { fill: none; stroke: var(--input); }
+  .arrow path { fill: none; stroke: var(--muted-foreground); stroke-width: 1.5; stroke-opacity: 0.8; }
+  .arrow.dashed path { stroke-dasharray: 5 4; }
+  .tip { fill: var(--muted-foreground); }
+  .tip-lit { fill: var(--primary); }
+  .count rect { fill: var(--card); stroke: var(--input); }
+  .count text { fill: var(--foreground); font: 600 11px 'Inter Variable', ui-sans-serif, system-ui, sans-serif; }
+  .count.lit rect { fill: var(--primary); stroke: var(--primary); }
+  .count.lit text { fill: var(--primary-foreground); }
+
+  .pick { cursor: pointer; outline: none; }
+  .pick:hover .frame { stroke: var(--input); }
+  .pick:focus-visible .frame { stroke: var(--ring); stroke-width: 3; }
+  .lost .frame { fill: var(--background); stroke-dasharray: 3 3; }
+  .lost .t.t { fill: var(--faint); font-weight: 400; }
+
+  /* a way is lit: the rest steps back and can still be read */
+  &.way .arrow:not(.lit) { opacity: 0.25; }
+  &.way .count:not(.lit) { opacity: 0.35; }
+  .arrow.lit path { stroke: var(--primary); stroke-width: 2.25; stroke-opacity: 1; }
+  .lit .frame,
+  .pick.lit:hover .frame { stroke: var(--primary); stroke-width: 1.5; }
+  .picked .frame,
+  .pick.picked:hover .frame { stroke: var(--primary); stroke-width: 2.5; fill: var(--accent); }
+  .dim .frame { fill: var(--background); }
+  .dim .t.t,
+  .t.t.dim { fill: var(--faint); font-weight: 400; }
+  .dim .bar { opacity: 0.3; }
+}
+
+/* the mark of a step: its form and its sign; a filled one ends a way */
+.form { fill: var(--card); stroke: var(--muted-foreground); stroke-width: 1.5; stroke-linejoin: round; }
+.form-icon { fill: none; stroke: var(--foreground); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.end .form { fill: var(--foreground); stroke: var(--foreground); }
+.end .form-icon { stroke: var(--card); }
+.end .frame { stroke: var(--input); }
+.end .t.kind { fill: var(--foreground); font-weight: 600; }
+.lit .form { stroke: var(--primary); stroke-width: 2; }
+.lit.end .form { fill: var(--primary); }
+.lit.end .form-icon { stroke: var(--primary-foreground); }
+.dim .form { stroke: var(--border); }
+.dim .form-icon { stroke: var(--faint); }
+.dim.end .form { fill: var(--faint); stroke: var(--faint); }
+.dim.end .form-icon { stroke: var(--card); }

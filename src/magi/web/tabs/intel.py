@@ -11,12 +11,13 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable, Mapping
+from dataclasses import replace
 from itertools import groupby
 from math import ceil
 from typing import Any
 
 from magi.commands.core import offered_at
-from magi.commands.paging import page_asked, page_window, paginate, whole_number
+from magi.commands.paging import page_asked, page_window, whole_number
 from magi.engagement import artifacts as AF
 from magi.engagement.loader import EngagementError, engagement_in, load_work
 from magi.exec.scope import ScopeCheck
@@ -25,28 +26,24 @@ from magi.state import access as AC
 from magi.state import artifacts as SA
 from magi.state import chain_links as CH
 from magi.state import closures as CL
+from magi.state import footholds as FH
+from magi.state import goals as GL
 from magi.state import leases as LS
 from magi.state import rows as RW
 from magi.state.fold.gates import owed_cleanup
 from magi.state.fold.leases import DERIVED
-from magi.state.models import SEVERITIES
 from magi.state.queries import NOTES
-from magi.state.secret_gate import shown_cred
+from magi.state.secret_gate import ref_text, shown_cred
 from magi.state.views import access as VA
 from magi.state.views.planner import shown_hosts
 
-from .. import chain_paths as CP
-from .. import chain_scope as CS
-from ..chain_graph import build as chain
-from ..chain_graph import find as chain_find
-from ..chain_graph import finding_hosts, shown_end
+from .. import foothold_map as FM
 from . import Fragment, Reads, TabView, stamp
-from .findings import grouped
+from .findings import DEBRIEF, grouped
 
 log = logging.getLogger(__name__)
 
 COMPONENTS_PAGE = 25       # the components of one page of the Components view
-HOSTS_PAGE = 25            # the hosts of one page of the Chain view while no link is recorded
 NOTES_PAGE = 25            # the note lines of one page of the Notes view (with the rest of its oldest event's)
 RESULTS_PAGE = AK.PAGE_SIZE   # the entries of one page of an artifact query, as many as the worker tool returns at once
 NO_SERVICE = "-"           # what `?service=` calls the pairs whose record names none
@@ -67,9 +64,11 @@ def build(v: TabView, out: dict[str, Any]) -> None:
     elif v.sub == "artifacts":
         out["artifacts"] = _artifacts(v)
     elif v.sub == "chain":
-        drawn = chain(state, mp)
-        out.update(chain=drawn, version=FRAGMENTS["chain"].version(v), hops=len(CH.links(state)),
-                   hosts=None if drawn["linked"] else paginate(finding_hosts(state, mp), page_asked(v.q.get("page")), HOSTS_PAGE))
+        out["several"], out["hops"] = FM.several(state, mp), len(FM.undrawn(state))
+        if v.q.get("view") == "hosts":
+            out["map"] = FM.hosts(v.st)
+        else:
+            out["path"] = FM.path(v.st)
     elif v.sub == "creds":
         out["creds"] = _creds(v)
     elif v.sub == "access":
@@ -99,7 +98,8 @@ STANDING = frozenset({AC.ACCESS, "directory", "hosts", "host_addresses", "cred_a
 # what every sub-tab counts, the notes apart
 COUNTS = STANDING | {"components", "artifacts", "cleanup", "listeners", "guardrail_blocks"}
 ACCESS = STANDING | {"coverage", "scope"}
-CHAIN = STANDING | {"attack_chain", "coverage"}
+# what both views of the Chain page are drawn from: beside the rights, the links with their ends, the goals and what shows them met
+CHAIN = ACCESS | {"attack_chain", "chain_ends", FH.FOOTHOLDS, "supports", "attempts", GL.GOALS, GL.GOALS_MET}
 _FILES = {"settings": lambda v: v.settings}
 SUBS = {"notes": Reads(COUNTS, frozenset({NOTES}))} | {sub: Reads(COUNTS | parts, inputs=inputs) for sub, parts, inputs in (
     ("components", frozenset[str](), {}),
@@ -343,6 +343,11 @@ def frag_notes(v: TabView, out: dict[str, Any]) -> None:
     out["notes"] = _notes(v)
 
 
+def shown_end(text: str) -> str:
+    """What a link names, as the page shows it: a credential's reference by `shown_cred`, any other text as recorded."""
+    return text if ref_text(text) is None else shown_cred({"cred": text})[0]
+
+
 def _hop(n: int, h: Mapping[str, Any]) -> dict[str, Any]:
     """Link `h`, the `n`th the ledger recorded; a link keeps its place."""
     return {"id": str(n), **{k: (end := h.get(k)) and shown_end(end) for k in ("from", "to", "credential")},
@@ -350,9 +355,9 @@ def _hop(n: int, h: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def frag_hops(v: TabView, out: dict[str, Any]) -> None:
-    """The links by status, those without one last; in each, by where they start and lead."""
+    """The links that no view draws by status, those without one last; in each, by where they start and lead."""
     by: dict[str, list[dict[str, Any]]] = {k: [] for k in (*CH.SHOWN_STATUSES, "")}
-    for n, h in CH.links(v.state, waiting=True):
+    for n, h in FM.undrawn(v.state):
         by[h.get("status") or ""].append(_hop(n, h))
     for rows in by.values():
         rows.sort(key=lambda h: (h["from"].casefold(), h["to"].casefold()))
@@ -365,27 +370,14 @@ def frag_hop(v: TabView, out: dict[str, Any]) -> None:
     out["hop"] = next((_hop(i, h) for i, h in CH.links(v.state, waiting=True) if i == n), None)
 
 
-def _shown(v: TabView) -> list[str]:
-    """The severities whose findings the chain draws as leaves: the `?findings=` names that are severities."""
-    asked = set(v.q.get("findings", "").split(","))
-    return [s for s in SEVERITIES if s in asked]
+def frag_accesses(v: TabView, out: dict[str, Any]) -> None:
+    """What Path counts and does not draw: the other accesses, and the folded steps of a way."""
+    out.update(grouped(v.q, FM.apart(v.st), lambda _x: True, lambda x: x))
 
 
-def _chain_args(v: TabView) -> dict[str, Any]:
-    """What the request asks the chain fragment to draw, its numbers held to their bounds."""
-    q = v.q
-    return {"show": _shown(v), "focus": q.get("focus") or None,
-            "min_severity": q.get("min_severity") if q.get("min_severity") in SEVERITIES else None,
-            "hops": CS.clamp(q.get("hops"), CP.NEIGHBOURHOOD, 1, CS.HOPS_MAX),
-            "limit": CS.clamp(q.get("limit"), CS.CAP, 1, CS.CAP_MAX)}
-
-
-def frag_chain(v: TabView, out: dict[str, Any]) -> None:
-    out["chain"] = chain(v.state, v.st.map, **_chain_args(v))
-
-
-def frag_chain_nodes(v: TabView, out: dict[str, Any]) -> None:
-    out["nodes"] = chain_find(v.state, v.st.map, v.q.get("find", ""))
+def frag_foothold(v: TabView, out: dict[str, Any]) -> None:
+    """What is left to do on the host `?host=` of Hosts."""
+    out["left"] = FM.left(v.st, v.q.get("host", ""))
 
 
 def _asked(*keys: str) -> dict[str, Callable[[TabView], object]]:
@@ -393,10 +385,10 @@ def _asked(*keys: str) -> dict[str, Callable[[TabView], object]]:
 
 
 FRAGMENTS: dict[str, Fragment] = {
-    "hops": Fragment(frag_hops, Reads(frozenset({"attack_chain", "findings"}), asked=_asked("group", "page"))),
-    "hop": Fragment(frag_hop, Reads(frozenset({"attack_chain", "findings"}), asked=_asked("id"))),
+    "hops": Fragment(frag_hops, Reads(CHAIN, asked=_asked("group", "page"))),
+    "hop": Fragment(frag_hop, Reads(CHAIN, asked=_asked("id"))),
+    "accesses": Fragment(frag_accesses, Reads(CHAIN, asked=_asked("group", "page"))),
+    "foothold": Fragment(frag_foothold, replace(DEBRIEF, asked=_asked("host"))),
     "component": Fragment(frag_component, Reads(frozenset({"components"}), asked=_asked("id"))),
     "account": Fragment(frag_account, Reads(ACCESS, asked=_asked("id", "service", "group", "page"))),
-    "notes": Fragment(frag_notes, Reads(frozenset(), frozenset({NOTES}), asked={"before": _before})),
-    "chain": Fragment(frag_chain, Reads(CHAIN, asked={"query": lambda v: sorted(_chain_args(v).items(), key=str)})),
-    "chain_nodes": Fragment(frag_chain_nodes, Reads(CHAIN, asked={"find": lambda v: v.q.get("find", "")}))}
+    "notes": Fragment(frag_notes, Reads(frozenset(), frozenset({NOTES}), asked={"before": _before}))}

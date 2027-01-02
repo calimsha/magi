@@ -60,7 +60,7 @@ READS = {"console": console_tab.reads, "targets": targets_tab.reads, "findings":
 FRAGMENTS = {**targets_tab.FRAGMENTS, **findings_tab.FRAGMENTS, **activity_tab.FRAGMENTS, **intel_tab.FRAGMENTS, **planner_tab.FRAGMENTS,
              **settings_tab.FRAGMENTS}
 # the fragments an archived engagement answers
-ARCHIVED_FRAGMENTS = frozenset({"counts", "host", "lead", "dead_end", "chain", "chain_nodes", "hops", "hop", "component", "account",
+ARCHIVED_FRAGMENTS = frozenset({"counts", "host", "lead", "dead_end", "accesses", "foothold", "hops", "hop", "component", "account",
                                 "notes", "events", "event", "exchange"})
 # the commands the header offers (the primary action, the pod menu and the archive)
 HEADER = ("start", "stop", "pod-up", "pod-down", "pod-remove", "archive")

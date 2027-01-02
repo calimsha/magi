@@ -10,7 +10,6 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from .. import access as AC
-from .. import chain_links as CL
 from .. import cve_tries as CT
 from .. import dead_ends as DE
 from .. import facets as FC
@@ -20,6 +19,7 @@ from .. import goals as GL
 from .. import holds as HD
 from .. import lifecycle as LC
 from .. import not_tested as NT
+from .. import paths as P
 from .. import picks as PK
 from .. import rank as RK
 from .. import rank_check as RC
@@ -332,13 +332,13 @@ def _debrief_credentials(st: dict, mp: Mapping) -> list[str]:
               for x in used]]
 
 
-def _debrief_chain(st: dict) -> list[str]:
-    ch = CL.links(st)
-    if not ch:
-        return []
-    return ["CHAIN %d hops: %s" % (len(ch), " -> ".join(f"{h['from']}>{h['to']}({h['via']})"
-                                                        + (f"[{h['status']}]" if h.get("status") else "")
-                                                        for _, h in ch[:8]))]
+def _debrief_chain(st: dict, mp: Mapping) -> list[str]:
+    """The ends the run reached with the ways there, then the links on none of them."""
+    p = P.paths(st, mp)
+    ch = P.apart(st, p)
+    return [*(["WAYS to %d ends:" % len(p.ends), *(f"  {x}" for x in P.told(st, p))] if p.ends else []),
+            *(["CHAIN %d hops%s: %s" % (len(ch), " on no way to an end" if p.ends else "", " -> ".join(
+                f"{h['from']}>{h['to']}({h['via']})" + (f"[{h['status']}]" if h.get("status") else "") for _, h in ch[:8]))] if ch else [])]
 
 
 def _debrief_findings(st: dict, picked: Sequence[PK.Host], others: Sequence[PK.Pick]) -> list[str]:
@@ -467,7 +467,7 @@ def debrief(st: dict, mp: Mapping, notes: Sequence[NoteLine] = (), end: Mapping[
         *_debrief_dead_ends(st),
         *_debrief_gates(st),
         *_debrief_credentials(st, mp),
-        *_debrief_chain(st),
+        *_debrief_chain(st, mp),
         *_debrief_findings(st, *left.leads),
         *_debrief_guardrails(st),
         *_debrief_map(mp),

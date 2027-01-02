@@ -48,8 +48,9 @@ from magi.state import holds as HD
 from magi.state import invariants as INV
 from magi.state import lifecycle as LC
 from magi.state import models as M
+from magi.state import paths as P
 from magi.state import report as RP
-from magi.state.chain_links import fmt_link, links
+from magi.state.chain_links import fmt_link
 from magi.state.findings import (
     deliverable_reviews,
     fmt_finding,
@@ -107,7 +108,7 @@ def _finding_line(c: Coordinator, f: dict) -> str:
 
 def _ledger_digest(c: Coordinator) -> str:
     """What the reporter reads of the ledger: the accepted findings, those not demonstrated listed apart with the
-    reason, then coverage, dead ends, the attack chain and the debrief view."""
+    reason, then coverage, dead ends, the chain links on no way to an end and the debrief view, which tells those ways."""
     st = c.store.state
     shown, apart = proof_tiers(st)
     lines = [("Demonstrated findings, highest severity first "
@@ -122,8 +123,10 @@ def _ledger_digest(c: Coordinator) -> str:
         lapsed = DE.unconfirmed(st)
         lines += [f"- {host_of(d['target'])}: {d['objective']} -> {d['failure_signature']} "
                   f"[{d['kind']}, {DE.status_of(d, lapsed)}]" for d in st["dead_ends"]]
-    if chain := links(st):
-        lines.append("Attack chain, the ledger's chain links in order "
+    with c.store.borrowed() as (held, mp):
+        chain = P.apart(held, P.paths(held, mp))
+    if chain:
+        lines.append("Attack chain, the ledger's chain links on no way that the debrief below tells, in order "
                      "(n. from > to via technique (credential) (finding) [status]):")
         lines += [f"- {fmt_link(n, x)}" for n, x in chain]
     return f"{on_lines(lines)}\n\n{viewed(c.store, 'debrief')}"

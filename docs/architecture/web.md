@@ -154,19 +154,25 @@ A read view must ask for an archive by saying so to the context. Every route tha
 
 *In the code:* `web/tabs/__init__.py` (`ARCHIVED`), `web/api/reads.py` (`ARCHIVED_FRAGMENTS`), `WebContext.eng_dir`, `layout.engagement_dir`.
 
-## Appearance and chain graph
+## Appearance
 
 The colour schemes are listed once, in `web/themes.json`, which the server, the client and the client's build read. A browser's choice is a cookie, and one with none gets `web.theme` of `harness.yaml`. The client ships no figure for the schemes that can show one: it appears only when its image is among the client's public files at the build.
 
-The Intel tab reads the attack path three ways: the paths into each goal, the graph, and the links as recorded. Labels are text that a worker wrote and are drawn as text, never as markup.
+*In the code:* `themes.pick`, `web/themes.json`, `client/src/lib/theme.ts`.
 
-The server turns the ledger's links into nodes first. A node that is no host, credential or finding is free text, and its spellings are joined: case, runs of spaces, hyphens and underscores, and what stands in parentheses at the end are ignored. The first spelling is the label, and the others stay with the node.
+## The Chain page
 
-A goal is a state that no link leaves; a chain that has none takes its three most reached states. Each goal lists its simple paths of at most eight links, and the first twenty-five are kept, those of confirmed links before those with a hypothesis or a failed one. The search is bounded, so on a very large chain the list can be incomplete.
+Under Intel the Chain page shows how the run got where it is, in two views. Path opens first. Hosts (`?view=hosts`) is offered once footholds stand or stood on more than one host. What is open on either is in the URL, so it can be shared.
 
-The graph is laid out by the server and draws at most 150 nodes, or up to 600 when asked. It keeps the most relevant ones, by nearness to the focus, then by whether they lie on a path into a goal, then by severity, and says how many it left out. The same ledger always draws the same nodes. Everything that shapes the view, its focus, its width and its filters, is in the URL's query, so a view can be shared.
+**Path** draws the [ways](ledger.md#ways) from left to right, each to an [end](ledger.md#ends). Goals that are open, findings of high or critical severity that await their review and accepted ones without a demonstration are counted in one line. Accesses that led to no end are drawn where every step fits, and otherwise stand in a list that opens under the picture. While there is no end, the newest accesses with their ways fill the page. The client folds the middle of a way once more where the window is narrower than the picture, and shows it whole on a click.
 
-*In the code:* `themes.pick`, `web/themes.json`, `web/chain_graph.py` (`build`, `find`, `layout`, `node_key`), `web/chain_scope.py` (`cap`, `CAP`, `CAP_MAX`), `web/chain_paths.py` (`goals`, `neighbourhood`, `MAX_PATHS`, `MAX_DEPTH`), `web/tabs/intel.py` (`CHAIN`), `client/src/lib/theme.ts`, `client/src/lib/chain.ts`, `client/src/views/intel/ChainView.vue`.
+**Hosts** draws a box for each host on which something is or was held, grouped by network, and an arrow for each pair of hosts of which one led to the other. The network is the smallest that a tunnel or the scope names for the host, else its /24 or /64, or the domain above its name. Each network tells how many of its hosts are held, lost, reached and without a way in, and those without a box are counted under the picture. A host opens with what is still open there and, not counted, what nobody tried.
+
+An arrow is dashed where code worked out where the step started. A small circle marks what only a session says; it goes once a tool showed it or its finding is accepted. A foothold that was lost is pale and says why.
+
+A link that neither view draws is listed under Path by its number: one that was taken back, or one recorded without the things it joins, as in an older engagement. The server decides what is shown and in which order, and the client where it stands. Techniques, titles and accounts are text that a worker or a target wrote and are drawn as text, never as markup. A secret goes by the name it has on the Credentials page.
+
+*In the code:* `state/paths.py` (`paths`), `web/foothold_map.py` (`path`, `hosts`, `apart`, `left`, `undrawn`), `web/tabs/intel.py` (`frag_hops`, `frag_accesses`, `frag_foothold`, `shown_end`), `client/src/lib/path.ts`, `client/src/lib/hostmap.ts`, `client/src/views/intel/ChainView.vue`.
 
 ## The Access page
 

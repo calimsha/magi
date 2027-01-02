@@ -96,7 +96,7 @@ def test_a_write_moves_the_reads_of_the_parts_it_touches_alone(tmp_path):
     """The run's own journal entry moves the events and notes reads, the operator's the Overview too, a finding all but
     the notes."""
     c, _root, d = seeded_client(tmp_path, browser=True)
-    still = [CONSOLE, INBOX, (f"{ENG}/frags/counts", {}), (f"{ENG}/frags/findings", {}), (f"{ENG}/frags/chain", {"findings": "low"})]
+    still = [CONSOLE, INBOX, (f"{ENG}/frags/counts", {}), (f"{ENG}/frags/findings", {}), (f"{ENG}/frags/hops", {})]
     told = [(f"{ENG}/frags/events", {"kind": "finding.add"}), (f"{ENG}/tabs/activity", {"sub": "events"}),
             (f"{ENG}/tabs/intel", {"sub": "notes"}), (f"{ENG}/frags/notes", {})]
     tags, noted = [tag_of(c, r) for r in still], [tag_of(c, r) for r in told]

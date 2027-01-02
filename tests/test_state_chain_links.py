@@ -5,7 +5,6 @@ from fixtures.worker import mcp_over, text_caller, worker_ctx
 
 from magi.state import chain_links as CL
 from magi.state.views import viewed
-from magi.web import chain_graph as CG
 
 LINK = {"kind": "chainlink", "from": "h1", "to": "root@h2", "via": "ssh key"}
 MADE = {**LINK, "finding": "F-001"}
@@ -59,7 +58,6 @@ def test_a_waiting_link_follows_the_findings_review_in_every_path_reader(tmp_pat
     assert "waiting" in reply and CL.standing(s.state)[0][0] == 2
     assert CL.links(s.state, waiting=True)[0][1]["status"] == "waiting"
     assert "[waiting]" in viewed(s, "chain") and "ssh key" not in viewed(s, "debrief")
-    assert not any("ssh key" in e["label"] for e in CG.build(s.state, s.map)["edges"])
     event = {"kind": "finding.review", "id": "F-001", "verdict": "accept" if verdict == "merge" else verdict}
     if verdict == "merge":
         event["duplicate_of"] = "F-002"

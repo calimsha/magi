@@ -4,12 +4,24 @@ import re
 from typing import get_args
 
 import pytest
+from fixtures import ways
 from fixtures.content import own_tables
-from fixtures.ledger_seed import cleaned, finding_event, mk, on_a_line, proof_checked, refused, seed
+from fixtures.ledger_seed import (
+    attempt,
+    came_of,
+    cleaned,
+    finding_event,
+    mk,
+    on_a_line,
+    proof_checked,
+    refused,
+    seed,
+    spawn,
+)
 from fixtures.worker import caller, helper_ctx, mcp_over, refused_text, tool_text
 
 from magi.engagement import render as RD
-from magi.engagement.profile import View
+from magi.engagement.profile import Audience, View
 from magi.engagement.render import AUDIENCE, Selection, render
 from magi.engagement.render.scrub import NOT_PRINTED
 from magi.state import internal_names as IN
@@ -17,6 +29,7 @@ from magi.state import report as RP
 from magi.state.fold.findings import draft_record
 from magi.state.rows import pod_key
 from magi.state.runs import SUMMARY_MAX
+from magi.state.views import viewed
 
 A, B = "10.0.0.5", "10.0.0.6"
 TEXT = {
@@ -466,6 +479,69 @@ def test_report_text_that_holds_an_internal_name_is_refused_at_record_and_told_h
     refused(s, {"kind": "finding.report", "id": "F-001", **TEXT, "business_risk": f"{TEXT['business_risk']} (acme-app-v3)"},
             match="business_risk: it holds engagement slug acme-app-v3")
     refused(s, {"kind": "report.summary", "summary": f"{SUMMARY} This closes ACME-APP-V3."}, match="engagement slug ACME-APP-V3")
+
+
+def _won(tmp_path):
+    """A run with a goal met by commands that a cracked password gave, and an effect nobody knows the way to."""
+    s = mk(tmp_path, slug="acme-app-v3")
+    for host in (A, B):
+        s.apply({"kind": "scope.add", "section": "in", "entry_kind": "host", "value": host, "source": "operator"})
+    seed(s, A, B)
+    spawn(s, A, worker_id="worker:w1")
+    read = ways.finding(s, "customers", on=A, title="The customer table can be read without a login")
+    ways.link(s, "a quote in the search field", {"finding": read}, "outside", finding=read)
+    ways.secret(s, "evidence/customers.txt", "keller", A, type="hash")
+    ways.secret(s, "loot/keller.txt", "keller", A, derived_from="evidence/customers.txt")
+    s.apply(came_of("loot/keller.txt", B, answer="runs", accounts=["keller"]))
+    other = ways.finding(s, "echo", on=B, title="The echo service runs commands")
+    return s, read, other
+
+
+def _goal_met(s, text: str, fid: str | None) -> None:
+    s.apply({"kind": "goal.set", "goal_kind": "result", "text": text}, actor="operator")
+    lead = s.apply({"kind": "lead.add", "claim": text, "saw": "the host answered", "scope_item": B}, actor="operator").split()[1]
+    attempt(s, B, lead, "achieved", actor=None, **({"finding": fid} if fid else {"not_a_finding": "a flag read, the lab's milestone"}))
+    s.apply({"kind": "goal.met", "id": s.state["goals"][-1]["id"], "results": [{"row": B, "facet": lead}]}, actor="planner")
+
+
+def _chain_of(s, audience: Audience = "client") -> str:
+    [text] = [d.text for d in render(s, Selection(audience=audience)) if "## Attack chain" in d.text]
+    return text.split("## Attack chain", 1)[1].split("\n## ", 1)[0]
+
+
+def test_the_chain_tells_each_end_a_table_a_way_and_names_no_secret_to_a_client(tmp_path):
+    s, read, other = _won(tmp_path)
+    _goal_met(s, "Run commands on the second host", None)
+    client, internal = _chain_of(s), _chain_of(s, "internal")
+    goal, effect = client.split("### ")[1:]
+    assert goal.startswith("Goal met: Run commands on the second host\n") and effect.startswith("Effect: The customer table can be read")
+    rows = [line.split(" | ") for line in goal.splitlines() if line[:3] in ("| 1", "| 2", "| 3", "| 4")]
+    assert [(r[1], r[2], r[3]) for r in rows] == [
+        ("The customer table can be read without a login", A, "a quote in the search field"), ("hash of keller", A, "found with the step before"),
+        ("password of keller", A, "derived from the secret before"), ("runs commands, as keller", f"{B} machine", "the secret before was used")]
+    assert "loot/" not in client and "evidence/" not in client and client.count("No step before these effects is recorded: [V-0") == 1
+    assert "password of keller (loot/keller.txt)" in internal and f"{other} ([V-0" in internal and s.verify()
+    assert f"effect {read}" in viewed(s, "debrief") and "1. The customer table can be read" in viewed(s, "debrief")
+
+
+def test_a_step_that_awaits_its_review_is_told_by_that_alone(tmp_path):
+    s, _read, _other = _won(tmp_path)
+    fid = ways.finding(s, "sudo", on=B, verdict=None, severity="medium", title="A job the account may change")
+    ways.link(s, "a job run as root", ways.at(B, "administers", account="root"), ways.at(B, "runs"), finding=fid)
+    _goal_met(s, "Administer the second host", fid)
+    for text in (_chain_of(s), _chain_of(s, "internal")):
+        assert "a job run as root" not in text and text.count("a step that no review confirms") == 1 and "runs commands, as keller" in text
+    s.apply(came_of("", B, answer="admin", accounts=["root"]))           # a tool shows the access; the words of the link still wait
+    assert "a job run as root" not in _chain_of(s) and _chain_of(s).count("a step that no review confirms") == 1
+    s.apply({"kind": "finding.review", "id": fid, "verdict": "accept"})
+    assert "a job run as root" in _chain_of(s) and "no review confirms" not in _chain_of(s)
+
+
+def test_a_run_that_reached_no_end_says_so(tmp_path):
+    s = mk(tmp_path, slug="acme-app-v3")
+    seed(s, A)
+    _finding(s, A, "banner", "version-disclosed", "low")
+    assert "no chain leads to one" in _chain_of(s) and "No end was reached and no link is recorded." in _chain_of(s, "internal")
 
 
 def test_a_waiting_hop_enters_both_reports_only_on_acceptance_and_leaves_on_rejection(tmp_path):

@@ -96,7 +96,7 @@ def test_the_page_stream_names_every_source_first_and_follows_one_engagement(tmp
     assert not CH.names() & {"ledger", "run", "tick"} and not any("/" in name for name in CH.names())    # a client tells them apart
     # an answer that declares what it reads says what of the stream it is asked again on, one that does not says none
     for url in (*(f"tabs/{x}" for x in ("console", "targets", "findings", "activity?sub=events", *(f"intel?sub={k}" for k in SUBTABS["intel"]))),
-                *(f"frags/{x}" for x in ("counts", "findings", "chain", "chain_nodes", "events", "notes", "lead", "dead_end", "host"))):
+                *(f"frags/{x}" for x in ("counts", "findings", "hops", "events", "notes", "lead", "dead_end", "host"))):
         reads = c.get(f"{ENG}/{url}").json()["reads"]
         assert reads and {*reads} <= {*named}, url
     assert {"run", "tick", "coverage", "lines"} <= {*c.get(f"{ENG}/tabs/console").json()["reads"]}

@@ -16,6 +16,7 @@ from magi.engagement.models import has_gateway
 from magi.engagement.profile import Audience
 from magi.state import engagement_rules as ER
 from magi.state import not_tested as NT
+from magi.state import paths as P
 from magi.state.findings import accepted
 
 from . import client, internal, inventory, planner, scrub
@@ -43,24 +44,24 @@ def _finished(doc: Rendered, slug: str) -> Rendered:
     return replace(doc, body="", refused=found) if found else doc
 
 
-def _state(ledger: EventStore, network: ER.Network | None, *, internal: bool) -> tuple[dict, NT.NotTested, ER.Told | None]:
-    """The ledger's snapshot, each accepted finding with its instances, what the run did not test and, for a client, what the
-    ledger shows of the rules of engagement, in one read of the ledger."""
+def _state(ledger: EventStore, network: ER.Network | None, *, internal: bool) -> tuple[dict, NT.NotTested, P.Paths, ER.Told | None]:
+    """The ledger's snapshot, each accepted finding with its instances, what the run did not test, the ways to its ends and, for
+    a client, what the ledger shows of the rules of engagement, in one read of the ledger."""
     # the loader imports this package for the views a kind of work may name
     from magi.engagement.loader import load_work
     with ledger.borrowed() as (st, mp):
         held = {f["id"]: f for f in ledger.instances.attached([f for f in st["findings"] if accepted(f)])}
-        left = NT.not_tested(ledger, st, mp)
+        left, paths = NT.not_tested(ledger, st, mp), P.paths(st, mp)
         rules = None if internal else ER.read(ledger, st, mp, load_work(st["engagement"]["work"]).contact, network,
                                                  has_gateway)
-    return {**st, "findings": [held.get(f["id"], f) for f in st["findings"]]}, left, rules
+    return {**st, "findings": [held.get(f["id"], f) for f in st["findings"]]}, left, paths, rules
 
 
 def render(ledger: EventStore, selection: Selection, network: ER.Network | None = None) -> list[Rendered]:
     """The documents `selection` makes of `ledger`, for its audience. `network`: what the pod's gateway recorded."""
     internal = selection.audience == "internal"
-    st, left, rules = _state(ledger, network, internal=internal)
-    report = build(st, ledger.runs, selection, left=left, ranking=ledger.ranking() if internal else None,
+    st, left, paths, rules = _state(ledger, network, internal=internal)
+    report = build(st, ledger.runs, selection, left=left, paths=paths, ranking=ledger.ranking() if internal else None,
                    inventory=tuple(ledger.inventory.entries()) if internal else (), rules=rules)
     return [_finished(doc, report.slug) for doc in _ADAPTERS[selection.audience](report)]
 

@@ -11,7 +11,9 @@ from collections.abc import Iterable
 
 from magi.state import chain_links as CL
 from magi.state import cve_tries as CT
+from magi.state import footholds as FH
 from magi.state import lifecycle as LC
+from magi.state import paths as P
 from magi.state import report as RP
 from magi.state.findings import severity_rank
 from magi.state.models import CLEANUP_OWED
@@ -176,17 +178,35 @@ def _printed(facts: Facts, texts: Iterable[str]) -> list[str]:
 
 
 def _chain(r: Report, facts: Facts) -> list[str]:
-    """The attack chain's links in the ledger's order, each with the entry of the finding that makes it."""
-    links = CL.links(r.state)
+    """The ways to each end the run reached, a table a way. A secret is told without its reference, and a step that no review confirms
+    by that alone. The links of an older ledger, which join nothing, follow in the ledger's order."""
+    def finding(fid: object, none: str = MD.NONE) -> str:
+        return none if not fid else MD.link(rid) if (rid := r.rendered(str(fid))) else "outside this selection"
 
-    def finding(x: dict) -> str:
-        if not x.get("finding"):
-            return MD.NONE
-        rid = r.rendered(str(x["finding"]))
-        return MD.link(rid) if rid else "outside this selection"
-    rows = [[n, *(facts.cell(x[k], "", f"attack chain link {n}") for k in ("from", "to", "via")), finding(x),
-             x.get("status")] for n, x in links]
-    return ["## Attack chain", "", *MD.table(["#", "From", "To", "Technique", "Finding", "Status"], rows)] if rows else []
+    def row(n: int, x: P.Line) -> list[object]:
+        what = "an effect outside this selection" if isinstance(x.gain, FH.Effect) and x.finding and not r.rendered(x.finding) else x.what
+        what, place, how = (facts.cell(v, "", "attack chain") for v in (what, x.place, x.how))
+        return [n, what, place, f"{how or ''}{f' ({x.start})' if x.start else ''}", finding(x.finding)]
+    loose, out, single = CL.loose(r.state), list[str](), list[str]()
+    ends = [e for e in r.paths.ends if e.kind == "goal" or r.rendered(e.id)]
+    for end in ends:
+        if P.alone(r.paths, end):
+            single.append(finding(end.id))
+            continue
+        words, of = facts.cell(P.end_words(r.state, end), "", "attack chain"), P.ways(r.state, r.paths, end, refs=False)
+        out += [f"### {'Goal met' if end.kind == 'goal' else 'Effect'}: {MD.plain(str(words))}", ""]
+        for n, way in enumerate(of, 1):
+            out += [f"Way {n} of {len(of)}:", ""] if len(of) > 1 else []
+            out += MD.table(["#", "Step", "Place", "Technique", "Finding"], [row(i, x) for i, x in enumerate(way, 1)])
+        out += [] if of else ["How it was reached is not recorded.", ""]
+    if single and not loose:
+        out += [f"No step before these effects is recorded: {', '.join(single)}.", ""]
+    if left := r.paths.more_ends + len(r.paths.ends) - len(ends):
+        out += [f"Ends that are not listed here, since they lie outside this selection or beyond the {P.ENDS_MAX} told: {left}.", ""]
+    links = MD.table(["#", "From", "To", "Technique", "Finding", "Status"], [
+        [n, *(facts.cell(x[k], "", f"attack chain link {n}") for k in ("from", "to", "via")), finding(x.get("finding")), x.get("status")] for n, x in loose])
+    return ["## Attack chain", "", *(out + links or [
+        "No goal was declared met and no finding of critical or high severity was demonstrated, so no chain leads to one.", ""])]
 
 
 def _loose_ends(r: Report, facts: Facts) -> list[str]:

@@ -6,11 +6,12 @@ import json
 import time
 
 import pytest
+from fixtures import ways
 from fixtures.accounts import CredRig
 from fixtures.engyaml import edit_doc, new_engagement, set_scope
 from fixtures.fake_docker import FakeDocker
 from fixtures.frozen import frozen_cfg
-from fixtures.ledger_seed import as_worker, came_of, each_line, journal_of, on_a_line, seed
+from fixtures.ledger_seed import as_worker, came_of, each_line, journal_of, on_a_line, seed, spawn
 from fixtures.lifecycle import lifecycle
 from fixtures.trufflehog import script_line, trufflehog_line
 from fixtures.web import (
@@ -77,7 +78,7 @@ def test_each_intel_sub_view_holds_the_rows_it_shows_and_every_count(tmp_path):
     c, _root, _d = seeded_client(tmp_path, browser=True)
     base = {"type", "slug", "tab", "sub", "subs", "reads", "counts"}
     own = {"components": {"components"}, "artifacts": {"artifacts"},
-           "chain": {"chain", "hops", "hosts", "version"},
+           "chain": {"hops", "several", "path"},
            "creds": {"creds"}, "access": {"access"}, "ops": {"cleanup", "owed", "listeners", "guardrails", "a"},
            "notes": {"notes", "version", "a"}}
     assert set(own) == set(SUBTABS["intel"])
@@ -234,22 +235,21 @@ def test_a_fragment_the_poll_already_shows_answers_204_by_its_version_and_an_unv
 
     def poll(base: str, name: str, v: str) -> int:
         return c.get(f"{base}/frags/{name}", params={"v": v}).status_code
-    versions = {name: c.get(f"{ENG}/frags/{name}").json()["version"] for name in ("notes", "chain")}
+    versions = {name: c.get(f"{ENG}/frags/{name}").json()["version"] for name in ("notes", "hops")}
     for name, shown in versions.items():                                                   # versioned by what they read
         assert poll(ENG, name, shown) == 204 and poll(ENG, name, "stale") == 200, name
     for name in ("sessions", "transcripts", "coordinator", "jobs"):                          # no version: every poll renders
         assert c.get(f"{ENG}/frags/{name}").json()["version"] is None, name
-        assert [poll(ENG, name, versions["chain"]) for _ in range(2)] == [200, 200], name
+        assert [poll(ENG, name, versions["hops"]) for _ in range(2)] == [200, 200], name
     events = c.get(f"{ENG}/frags/events", params={"kind": "finding.add"}).json()["version"]  # the filters it reads under count
     assert c.get(f"{ENG}/frags/events", params={"kind": "finding.add", "v": events}).status_code == 204
     assert c.get(f"{ENG}/frags/events", params={"kind": "gate.open", "v": events}).status_code == 200
     assert c.get(f"{ENG}/frags/events", params={"kind": "finding.add", "before": 5, "v": events}).status_code == 200
-    for sub, name in (("chain", "chain"), ("notes", "notes")):                               # the page shows what its poll sends
-        assert c.get(f"{ENG}/tabs/intel", params={"sub": sub}).json()["version"] == c.get(f"{ENG}/frags/{name}").json()["version"]
+    assert c.get(f"{ENG}/tabs/intel", params={"sub": "notes"}).json()["version"] == versions["notes"]       # the page shows what its poll sends
     with EventStore(d) as st:
         st.apply({"kind": "journal", "category": "operator", "text": "a new note"})
-    assert poll(ENG, "notes", versions["notes"]) == 200 and poll(ENG, "chain", versions["chain"]) == 204     # a note is no link
-    versions = {name: c.get(f"{ENG}/frags/{name}").json()["version"] for name in ("notes", "chain")}
+    assert poll(ENG, "notes", versions["notes"]) == 200 and poll(ENG, "hops", versions["hops"]) == 204     # a note is no link
+    versions = {name: c.get(f"{ENG}/frags/{name}").json()["version"] for name in ("notes", "hops")}
     arc = archived(root, d)
     base = f"/api/e/labs/{arc.name}"
     assert [poll(base, name, v) for name, v in versions.items()] == [204, 204] and poll(base, "events", "stale") == 200
@@ -343,51 +343,7 @@ def chain_of(c, base: str = CHAIN) -> dict:
 
 
 # ---------------------------------------------------------------- Intel: the attack chain
-def test_the_chain_reads_as_nodes_and_labelled_edges_and_polls_by_its_version(tmp_path):
-    c, _d = chain_client(tmp_path)
-    tab = chain_of(c)
-    graph = tab["chain"]
-    assert not graph["empty"]
-    nodes = {n["id"]: n for n in graph["nodes"]}
-    assert {nodes[i]["label"] for i in nodes} >= {"internet", "10.0.0.5", "ref:adm-hash"}
-    assert {"exploit F1 web", "lsass dump", "pass-the-hash"} <= {e["label"] for e in graph["edges"]}
-    assert "chainlink" not in json.dumps(graph)                                            # no raw event kind in what is drawn
-    assert not any("href" in n for n in graph["nodes"])                                    # a node names what it is; the client links it
-    frag = c.get(f"{CHAIN}/frags/chain").json()
-    assert frag["chain"] == graph and frag["version"] == tab["version"]
-    assert c.get(f"{CHAIN}/frags/chain", params={"v": tab["version"]}).status_code == 204
-    assert c.get(f"{CHAIN}/frags/chain", params={"v": "0"}).status_code == 200
-    leaves = c.get(f"{CHAIN}/frags/chain", params={"findings": "high,critical"}).json()["chain"]["nodes"]
-    assert {"RCE in web app", "Domain admin"} <= {n["label"] for n in leaves}                  # a finding is a leaf when asked for
-
-
-def test_a_hostile_finding_id_stays_one_query_value_in_its_nodes_link(tmp_path):
-    """A finding id a worker wrote is carried verbatim: the node's id is `finding:` and the id, its sub line the id as
-    text, its label the title, and no link is built from it."""
-    c, d = chain_client(tmp_path)
-    hostile = '"/../x?y'
-    with EventStore(d) as s:
-        s.apply({"kind": "finding.add", "id": hostile, "title": "href injection", "severity": "low",
-                 "artifact": "findings/FY.md", "scope_item": "10.0.0.5"})
-    nodes = c.get(f"{CHAIN}/frags/chain", params={"findings": "low"}).json()["chain"]["nodes"]
-    node = next(n for n in nodes if n["label"] == "href injection")
-    assert node["id"] == "finding:" + hostile and node["sub"] == f"{hostile} · low" and "href" not in node
-
-
-def test_credentials_are_drawn_as_references_with_their_account_never_a_secret(tmp_path):
-    c, _d = chain_client(tmp_path)
-    graph = chain_of(c)["chain"]
-    creds = [n for n in graph["nodes"] if n["kind"] == "cred"]
-    assert [(n["label"], n["sub"]) for n in creds] == [("ref:adm-hash", "corp/admin · hash")]
-    assert all(n["label"].startswith(("evidence/", "loot/", "ref:")) for n in creds)
-    words = {(e["from"], e["to"], e["label"]) for e in graph["edges"] if "cred:ref:adm-hash" in (e["from"], e["to"])}
-    assert {("host:10.0.0.5", "cred:ref:adm-hash", "found on"), ("cred:ref:adm-hash", "host:10.0.0.9", "opened"),
-            ("cred:ref:adm-hash", "host:10.0.0.20", "suspected on")} <= words
-
-
-def test_a_link_is_drawn_and_listed_by_its_status(tmp_path):
-    """Confirmed is solid, hypothesis dashed, failed led by ✗, no status plain.
-    A link recorded again stays one edge."""
+def test_a_link_is_listed_once_by_its_status(tmp_path):
     c, d = chain_client(tmp_path)
     with EventStore(d) as s:
         s.apply({"kind": "finding.review", "id": "F1", "verdict": "accept"})
@@ -396,19 +352,11 @@ def test_a_link_is_drawn_and_listed_by_its_status(tmp_path):
         s.apply({"kind": "chainlink", "from": "10.0.0.5", "to": "ref:adm-hash", "via": "lsass dump", "status": "confirmed"})
         s.apply({"kind": "chainlink", "from": "ref:adm-hash", "to": "10.0.0.9", "via": "pass-the-hash", "status": "failed"})
         s.apply({"kind": "chainlink", "from": "internet", "to": "10.0.0.9", "via": "phishing", "status": "hypothesis"})
-    tab = chain_of(c)
-    edges = {e["label"]: (e["from"], e["to"], e["dashed"], e["cls"]) for e in tab["chain"]["edges"]}
-    assert edges["F1 · exploit F1 web"] == ("entry:internet", "host:10.0.0.5", False, "")
-    assert edges["lsass dump"] == ("host:10.0.0.5", "cred:ref:adm-hash", False, "cg-confirmed")
-    assert edges["✗ pass-the-hash"] == ("cred:ref:adm-hash", "host:10.0.0.9", False, "cg-failed")
-    assert edges["phishing"] == ("entry:internet", "host:10.0.0.9", True, "")
-    assert [e["cls"] for e in tab["chain"]["edges"]].count("cg-confirmed") == 1
-    assert [e["cls"] for e in tab["chain"]["edges"]].count("cg-failed") == 1
     groups = {g["key"]: g["rows"] for g in c.get(f"{CHAIN}/frags/hops").json()["groups"]}
     assert {k: [h["status"] or "" for h in rows] for k, rows in groups.items()} == {
         "confirmed": ["confirmed"], "hypothesis": ["hypothesis"], "failed": ["failed"], "": [""]}
     hops = {h["via"]: (h["from"], h["to"], h["credential"], h["finding"], h["status"]) for rows in groups.values() for h in rows}
-    assert tab["hops"] == 4
+    assert chain_of(c)["hops"] == 4
     assert hops == {"exploit F1 web": ("internet", "10.0.0.5", None, "F1", None),
                     "lsass dump": ("10.0.0.5", "ref:adm-hash", None, None, "confirmed"),
                     "pass-the-hash": ("ref:adm-hash", "10.0.0.9", None, None, "failed"),
@@ -417,8 +365,7 @@ def test_a_link_is_drawn_and_listed_by_its_status(tmp_path):
 
 def test_the_chains_hops_are_listed_as_recorded_with_credentials_as_references_and_worker_text_as_text(tmp_path):
     c, _root, d = seeded_client(tmp_path, browser=True)
-    first = c.get(f"{ENG}/tabs/intel", params={"sub": "chain"}).json()
-    assert first["hops"] == 0 and [h["host"] for h in first["hosts"]["rows"]] == ["10.0.0.5"]      # no hop recorded: the hosts with a finding
+    assert c.get(f"{ENG}/tabs/intel", params={"sub": "chain"}).json()["hops"] == 0
     evil = HOSTILE_MARKUP
     with EventStore(d) as s:
         s.apply({"kind": "chainlink", "from": "internet", "to": "10.0.0.5", "via": "exploit F1 web"})
@@ -426,7 +373,7 @@ def test_the_chains_hops_are_listed_as_recorded_with_credentials_as_references_a
         s.apply({"kind": "chainlink", "from": evil, "to": "10.0.0.9", "via": f"<b>{evil}</b>"})
     tab = c.get(f"{ENG}/tabs/intel", params={"sub": "chain"}).json()
     [group] = c.get(f"{ENG}/frags/hops").json()["groups"]
-    assert (tab["hops"], tab["hosts"], group["total"]) == (3, None, 3)
+    assert (tab["hops"], group["total"]) == (3, 3)
     recorded = [("internet", "10.0.0.5", "exploit F1 web", None), ("10.0.0.5", "10.0.0.99", "pass-the-hash", "ref:adm-hash"),
                 (evil, "10.0.0.9", f"<b>{evil}</b>", None)]                                  # what workers wrote, verbatim
     assert [(h["from"], h["to"], h["via"], h["credential"]) for h in group["rows"]] == sorted(recorded)
@@ -437,30 +384,54 @@ def test_the_chains_hops_are_listed_as_recorded_with_credentials_as_references_a
     assert [hop(n) for n in (0, 4, "x")] == [None] * 3 and {h["id"] for h in group["rows"]} == {"1", "2", "3"}
 
 
-def test_a_chain_with_no_hop_draws_nothing_and_an_endpoint_the_ledger_does_not_know_is_a_host_node(tmp_path):
-    c, d = chain_client(tmp_path, "empty", "10.0.0.99")
-    base = "/api/e/labs/empty"
-    assert chain_of(c, base)["chain"]["empty"] is True and c.get(f"{base}/frags/chain").json()["chain"]["nodes"] == []
+# ---------------------------------------------------------------- Intel: the ways to the ends, and the hosts
+def _ways(tmp_path):
+    """A run on two hosts and a repository: an effect gave a password that opened the first host, and a tunnel there the second."""
+    c, _root, d = seeded_client(tmp_path, browser=True)
     with EventStore(d) as s:
-        seed(s, "10.0.0.99")
-        s.apply({"kind": "chainlink", "from": "internet", "to": "10.0.0.99", "via": "phishing mail"})
-    graph = c.get(f"{base}/frags/chain").json()["chain"]
-    assert not graph["empty"] and {n["id"]: n["kind"] for n in graph["nodes"]} == {"entry:internet": "entry", "host:10.0.0.99": "host"}
-    assert [e["label"] for e in graph["edges"]] == ["phishing mail"]
+        for host in (DC, FS):
+            s.apply({"kind": "scope.add", "section": "in", "entry_kind": "host", "value": host, "source": "operator"})
+        seed(s, DC, FS)
+        spawn(s, FS, worker_id="worker:w1")
+        read = ways.finding(s, "read", on=DC, severity="critical", title=HOSTILE_MARKUP, artifact="loot/svc.txt")
+        used = ways.secret(s, "loot/svc.txt", "svc", DC)
+        s.apply(came_of(used["credential"], DC, answer="runs", accounts=["svc"]))
+        s.apply({"kind": "support.set", "id": "su-1", "job": "j1", "nets": {f"{FS}/32": "up"}, "ports": [], "stands_on": [DC], "state": "up"})
+        s.apply({"kind": "map.upsert_host", "host": FS, "hostnames": ["files.corp.local"], "ports": ["445/tcp:smb"]}, actor="coordinator")
+        ways.link(s, f"a share, {HOSTILE_MARKUP}", ways.at(FS, "reads", "445/tcp"))
+    return c, d, read
 
 
-def test_a_chain_with_a_labelled_hop_back_draws_both_labels_inside_the_canvas(tmp_path):
-    """A cycle in the attack chain (A -> B via x, B -> A via y) draws the hop back as a loop with its label: every
-    label is placed and the canvas holds it."""
-    c, d = chain_client(tmp_path, "loop", "10.0.0.5", "10.0.0.9")
+def test_path_serves_the_steps_by_id_each_with_its_start_what_says_so_and_the_end_it_carries(tmp_path):
+    c, _d, read = _ways(tmp_path)
+    tab = chain_of(c, ENG)
+    steps = {x["id"]: x for x in tab["path"]["steps"]}
+    assert [(k, x["start"], x["by"], x["how"]) for k, x in steps.items()] == [
+        (read, None, "", ""), ("secret loot/svc.txt", read, "record", "found"), (f"runs {DC}", "secret loot/svc.txt", "record", "used"),
+        (f"reads {FS} 445/tcp", f"runs {DC}", "support", "tunnel")]
+    assert steps[read]["end"] == {"severity": "critical", "title": HOSTILE_MARKUP, "finding": read} and steps[read]["proof"] == "effect"
+    shared = steps[f"reads {FS} 445/tcp"]
+    assert (shared["via"], shared["claimed"], shared["proof"]) == (f"a share, {HOSTILE_MARKUP}", True, "word")        # as written, drawn as text
+    assert (steps[f"runs {DC}"]["accounts"], steps["secret loot/svc.txt"]["type"], steps["secret loot/svc.txt"]["user"]) == (["svc"], "password", "svc")
+    assert tab["path"]["goals"] == [] and tab["several"] and tab["hops"] == 0 and "map" not in tab
+
+
+def test_hosts_serves_a_box_a_host_with_its_way_and_what_is_left_there(tmp_path):
+    c, d, _read = _ways(tmp_path)
+    lead = {"kind": "lead.add", "claim": "the share holds a backup", "saw": "a folder named so", "scope_item": FS}
     with EventStore(d) as s:
-        seed(s, "10.0.0.5", "10.0.0.9")
-        s.apply({"kind": "chainlink", "from": "10.0.0.5", "to": "10.0.0.9", "via": "ssh with leaked key"})
-        s.apply({"kind": "chainlink", "from": "10.0.0.9", "to": "10.0.0.5", "via": "reused password"})
-    graph = chain_of(c, "/api/e/labs/loop")["chain"]
-    assert not graph["empty"] and sorted(e["label"] for e in graph["edges"]) == ["reused password", "ssh with leaked key"]
-    for e in graph["edges"]:
-        assert 0 <= e["lx"] - e["lw"] / 2 and e["lx"] + e["lw"] / 2 <= graph["width"]
+        s.apply(lead, actor="operator")
+    got = c.get(f"{ENG}/tabs/intel", params={"sub": "chain", "view": "hosts"}).json()["map"]
+    boxes = {h["key"]: h for h in got["hosts"]}
+    assert [*boxes] == [DC, FS] and boxes[FS]["names"] == ["files.corp.local"]
+    assert [(f["level"], f["service"], f["accounts"], f["claimed"]) for f in boxes[FS]["footholds"]] == [("reads", "445/tcp", [], True)]
+    [share] = [got["steps"][n] for n in boxes[FS]["way"]]
+    assert boxes[DC]["way"] == [] and not boxes[DC]["footholds"][0]["known"]           # nobody knows where the effect behind it starts
+    assert (share["from"]["host"], share["to"]["host"], share["by"], share["how"]) == (DC, FS, "support", "tunnel")
+    assert sum(n["held"] for n in got["networks"]) == 2 and all(h["network"] in {n["name"] for n in got["networks"]} for h in got["hosts"])
+    left = c.get(f"{ENG}/frags/foothold", params={"host": FS}).json()["left"]
+    assert left["open"] == ["The share holds a backup"] and boxes[FS]["open"] == 1
+    assert left["untried"]["shown"] == [{"cred": "loot/svc.txt", "user": "svc"}] and c.get(f"{ENG}/frags/foothold", params={"host": "no such host"}).json()["left"]["open"] == []
 
 
 # ---------------------------------------------------------------- Intel: the artifacts
@@ -850,16 +821,10 @@ def test_c1_the_credentials_page_withholds_a_reference_and_an_account_name_that_
                            (DC, "loot/svc.txt", "loot/svc.txt")):
             s.apply({"kind": "chainlink", "from": a, "to": b, "via": "a login", **({"credential": used} if used else {})})
     r = c.get(f"{ENG}/tabs/intel", params={"sub": "creds"})
-    drawn = c.get(f"{ENG}/tabs/intel", params={"sub": "chain"})
-    creds = {n["id"]: n for n in drawn.json()["chain"]["nodes"] if n["kind"] == "cred"}
-    near = c.get(f"{ENG}/frags/chain", params={"focus": "cred:withheld 1", "hops": "1"})
-    found = c.get(f"{ENG}/frags/chain_nodes", params={"find": SECRET})
-    pages = [r, drawn, near, found, c.get(f"{ENG}/frags/hops"), *(c.get(f"{ENG}/frags/hop", params={"id": n}) for n in range(1, 5))]
+    pages = [r, *(c.get(f"{ENG}/tabs/intel", params={"sub": "chain", "view": v}) for v in ("", "hosts")), c.get(f"{ENG}/frags/accesses"),
+             c.get(f"{ENG}/frags/foothold", params={"host": DC}), c.get(f"{ENG}/frags/hops"), *(c.get(f"{ENG}/frags/hop", params={"id": n}) for n in range(1, 5))]
     for page in pages:
         assert page.status_code == 200 and not [x for x in (SECRET, SECRET[::-1], SECRET[1:]) if x.lower() in page.text.lower()]
-    assert creds.keys() == {"cred:withheld 1", "cred:withheld 2", "cred:loot/svc.txt"} and found.json()["nodes"]["total"] == 0
-    assert creds["cred:withheld 1"]["sub"] == f"{AC.WITHHELD} · password" and creds["cred:loot/svc.txt"]["sub"] == "svc · password"
-    assert near.json()["chain"]["focus"] == "cred:withheld 1"
     one, two, svc, jar = r.json()["creds"]
     assert one["cred"] == two["cred"] != svc["cred"] and len({x["id"] for x in (one, two, svc, jar)}) == 4
     assert (one["username"], two["username"], jar["username"]) == (AC.WITHHELD, "bob", None)
@@ -880,7 +845,7 @@ def _reads(base: str, *, live: bool) -> list[str]:
     """The Activity and Intel read URLs of an engagement at `base`."""
     out = [base, f"{base}/tabs/activity?sub=events", f"{base}/tabs/intel",
            *(f"{base}/tabs/intel?sub={sub}" for sub in SUBTABS["intel"]), f"{base}/tabs/targets", f"{base}/frags/host?host=10.0.0.5",
-           *(f"{base}/frags/{name}" for name in ("events", "event?id=1", "chain", "hops", "hop?id=1", "component?id=x", "account?id=x",
+           *(f"{base}/frags/{name}" for name in ("events", "event?id=1", "hops", "hop?id=1", "component?id=x", "account?id=x",
                                                  "notes"))]
     if live:
         out += [f"{base}/tabs/activity", *(f"{base}/tabs/activity?sub={sub}" for sub in SUBTABS["activity"]),
@@ -898,7 +863,7 @@ def test_every_activity_and_intel_read_renders_from_a_read_only_engagement_and_a
             assert r.status_code == 200, (url, r.status_code)
 
 
-def test_a_waiting_link_is_listed_not_drawn_and_its_review_invalidates_both_fragments(tmp_path):
+def test_a_waiting_link_is_listed_and_its_review_invalidates_the_list_and_the_link(tmp_path):
     c, d = chain_client(tmp_path)
     with EventStore(d) as s:
         s.apply({"kind": "finding.add", "title": "A leaked deployment key", "severity": "low",
@@ -910,7 +875,7 @@ def test_a_waiting_link_is_listed_not_drawn_and_its_review_invalidates_both_frag
     before = c.get(url).json()
     waiting = next(g for g in before["groups"] if g["key"] == "waiting")
     assert [(h["id"], h["status"]) for h in waiting["rows"]] == [("4", "waiting")]
-    assert chain_of(c)["hops"] == 3
+    assert chain_of(c)["hops"] == 4
     with EventStore(d) as s:
         s.apply({"kind": "finding.review", "id": fid, "verdict": "accept"})
     accepted = c.get(url, params={"v": before["version"]})

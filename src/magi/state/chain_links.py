@@ -58,6 +58,12 @@ def ended(st: Mapping) -> dict[tuple[str, str, str], dict]:
     return {ends(x): x for x in st.get(ENDS) or ()}
 
 
+def loose(st: Mapping) -> list[tuple[int, dict]]:
+    """Those of `links` that join nothing: an older ledger's, whose ends are free texts."""
+    have = ended(st)
+    return [(n, x) for n, x in links(st) if ends(x) not in have]
+
+
 def key_of(link: Collection[str]) -> str:
     """What `ends` gives as one text, as the projections keep it."""
     return json.dumps([*link], ensure_ascii=False)

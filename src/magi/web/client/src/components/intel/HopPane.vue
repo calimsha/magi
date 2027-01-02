@@ -20,6 +20,6 @@ const { data, error } = read
     <section v-if="error" class="text-sm text-bad">{{ error }}</section>
     <section v-else-if="!data" class="text-sm text-muted-foreground">Loading…</section>
     <section v-else-if="!data.hop" class="text-sm text-muted-foreground">The ledger holds no link {{ id }}.</section>
-    <section v-else><ChainHop :from="data.hop.from" :to="data.hop.to" :hop="data.hop" /></section>
+    <section v-else><ChainHop :hop="data.hop" /></section>
   </Pane>
 </template>

@@ -41,7 +41,6 @@ M9 and R14 share a cause: a fold works on a plain copy of each section it touche
 | R11 | Every finding is ranked, grouped and searched, and the page is cut afterwards; a text search can read every instance too | `web/tabs/findings.py` (`_findings_list`) | each read of the findings list not answered 304 | findings, instances |
 | R17 | Every engagement's ledger is opened, and Docker is asked for each pod | `web/viewmodels.py` (`engagements_rows`) | each read of the engagements index | engagements |
 | R23 | Every target's row is built, to name the live workers' rows | `web/console.py` (`run_view`) | each read of the Overview not answered 304 | coverage rows |
-| R24 | A node is made for every host, credential and finding, to find those a text names | `web/chain_graph.py` (`find`) | each search in the chain's node picker | hosts, credentials, findings |
 
 ## Which come first
 

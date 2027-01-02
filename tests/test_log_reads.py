@@ -56,6 +56,7 @@ WALKS = {
     ("mcp/tools_ledger.py", "LedgerTools.spawn_helper"): "the one booking the call recorded, at its position",
     ("coordinator/helpers.py", "_start"): "the one booking it starts, at its position",
     ("coordinator/helpers.py", "_return"): "after its booking's position, once per booking",
+    ("web/foothold_map.py", "_when"): "the records of the steps a page of the Chain view shows, at their positions",
     ("state/wakes.py", "left_by"): "one scope item, back from the log's end to its newest own hand-back or reject",
     ("state/wakes.py", "saved"): "the findings, dead ends, credentials and attempts recorded since the oldest of the saved stages "
                                  "asked about was written or answered, once per planner turn and per queue it asks for",

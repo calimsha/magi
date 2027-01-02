@@ -318,24 +318,6 @@
     "changed": "you changed it since",
     "back": "you took it back"
   },
-  "chain-node": {
-    "entry": "state",
-    "host": "host",
-    "cred": "credential",
-    "finding": "finding"
-  },
-  "chain-nodes": {
-    "entry": "states",
-    "host": "hosts",
-    "cred": "credentials",
-    "finding": "findings"
-  },
-  "chain-node-picked": {
-    "entry": "entry",
-    "host": "host",
-    "cred": "credential reference",
-    "finding": "finding"
-  },
   "min_grade": {
     "reached": "Endpoint answered",
     "accepted": "Request accepted",
@@ -348,6 +330,54 @@
   "audience": {
     "client": "The client: an executive summary and a report, with no internal name in them",
     "internal": "You: the ledger document, with every id and evidence path"
+  },
+  "step-kind": {
+    "access": "Access",
+    "secret": "Secret",
+    "effect": "Effect",
+    "goal": "Goal met"
+  },
+  "step-says": {
+    "access": "an access",
+    "secret": "a secret that was used",
+    "effect": "an effect a finding shows",
+    "goal": "a goal that was met"
+  },
+  "step-by": {
+    "link": "recorded by a session",
+    "record": "one record names both",
+    "credential": "start worked out from the secret",
+    "support": "start worked out from the tunnel"
+  },
+  "step-how": {
+    "given": "given by the client",
+    "made": "derived from it",
+    "found": "found there",
+    "used": "used to get in",
+    "tunnel": "through the tunnel"
+  },
+  "step-proof": {
+    "reached": "endpoint answered, finding accepted",
+    "accepted": "request accepted, finding accepted",
+    "effect": "effect shown, finding accepted",
+    "finding": "finding accepted",
+    "pending": "its finding waits for review",
+    "checked": "seen by a tool",
+    "word": "only a session says so"
+  },
+  "foothold-level": {
+    "administers": "administers",
+    "runs": "runs commands",
+    "logs-in": "logs in",
+    "reads": "reads data",
+    "sends": "sends requests"
+  },
+  "foothold-on": {
+    "administers": "administers",
+    "runs": "runs commands on",
+    "logs-in": "logs in to",
+    "reads": "reads data of",
+    "sends": "sends requests from"
   },
   "link-status": {
     "hypothesis": "hypothesis",

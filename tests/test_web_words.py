@@ -35,7 +35,7 @@ from magi.state import (
 )
 from magi.state import models as M
 from magi.state.views import access as by_account
-from magi.web import assistant, chain_graph
+from magi.web import assistant, foothold_map
 from magi.web.tabs import findings, planner, targets
 from magi.wrapperflags import POD_CAPS
 
@@ -43,6 +43,13 @@ WORDS: dict[str, dict[str, str]] = json.loads((Path(web.__file__).parent / "word
 REST = (*get_args(M.RunStatus), *get_args(layout.RestStatus))
 VOCABULARIES: dict[str, Iterable[str]] = {
     "row-status": lifecycle.STATUSES,
+    "step-kind": foothold_map.KINDS,
+    "step-says": foothold_map.KINDS,
+    "step-by": foothold_map.BYS,
+    "step-how": foothold_map.HOWS,
+    "step-proof": foothold_map.PROOFS,
+    "foothold-level": get_args(M.Level),
+    "foothold-on": get_args(M.Level),
     "verdict": get_args(M.Verdict),
     "pick": picks.STATES,
     "lead-group": findings.LEAD_GROUPS,
@@ -82,9 +89,6 @@ VOCABULARIES: dict[str, Iterable[str]] = {
     "brief-readers": get_args(briefmarks.Readers),
     "brief-held": get_args(briefmarks.Held),
     "brief-lapsed": get_args(briefmarks.Lapsed),
-    "chain-node": chain_graph.KINDS,
-    "chain-nodes": chain_graph.KINDS,
-    "chain-node-picked": chain_graph.KINDS,
     "min_grade": M.PROOF_SHOWS,              # these three by the argument whose choices a form words
     "group": get_args(model.Group),
     "audience": get_args(profile.Audience),

@@ -4,7 +4,9 @@ import { useRoute, type LocationQueryValue } from 'vue-router'
 import type { ChipTone, Segment } from '@/components/ui/list'
 import { num, plural, stamp } from './format'
 import type { Grouped } from './grouped'
+import type { HostsModel } from './hostmap'
 import type { ServerPage } from './paging'
+import type { PathModel } from './path'
 import type { RunningStart } from './plan'
 import type { Availability } from './types'
 import { word } from './words'
@@ -393,146 +395,22 @@ export interface ArtifactsModel extends IntelBase {
   artifacts: ArtifactsPage
 }
 
-/** The severities, worst first (`SEVERITIES` of `state/models.py`). */
-export const CHAIN_SEVERITIES = ['critical', 'high', 'medium', 'low', 'info'] as const
-
-/** The strip of a host's node that counts its findings. */
-export interface ChainBadge {
-  total: number
-  text: string
-  sev: { k: string; n: number; dx: number }[] // the severities present, `dx` from the start of the text
-  w: number
-}
-
-/** A node of the chain as the server laid it out, in the graph's own units. */
-export interface ChainNode {
-  id: string // `<kind>:<name>`
-  kind: string // `entry`, `host`, `cred` or `finding`
-  label: string // the text, cut for the drawing
-  label2: string // the second line of an entry's text
-  text: string
-  aliases: string[] // the other spellings of the same state
-  sub: string
-  cls: string // a finding's severity
-  w: number
-  h: number
-  x: number
-  y: number
-  rx: number
-  tx: number
-  ty: number
-  ty2: number
-  badge?: ChainBadge
-  by?: number // the baseline of the badge's text
-}
-
-export interface ChainEdge {
-  from: string
-  to: string
-  label: string
-  dashed: boolean
-  cls: string // `cg-confirmed`, `cg-failed` or empty
-  sev: string | null // the severity of the finding that makes the link
-  lx?: number
-  ly?: number
-  path: string
-}
-
-export interface ChainFindings {
-  total: number
-  counts: Record<string, number> // by severity
-  shown: string[] // the severities whose findings are drawn as leaves of their hosts
-  off_path: number // the findings on hosts the attack path does not touch
-}
-
-/** A host that holds findings, '' for the findings that name no host. */
-export interface FindingHost {
-  host: string
-  counts: Record<string, number> // by severity
-  worst: string // the title of its worst finding
-}
-
-/** One link of a path. */
-export interface PathHop {
-  finding: string | null // the finding that makes it
-  sev: string | null
-  status: string | null
-  via: string // the technique
-  credential: string | null // a reference
-}
-
-/** A way from a start to a goal: its node ids in order, and the link between each two. */
-export interface ChainPath {
-  nodes: string[]
-  hops: PathHop[]
-}
-
-/** A state no link leaves, or one of the most reached states when the chain has no such state. */
-export interface ChainGoal {
-  node: string
-  starts: number // how many starts reach it
-  total: number // the paths found into it
-  capped: boolean // the search stopped early, so there may be more
-  paths: ChainPath[] // the first of them
-}
-
-/** A node on a path, which the graph may not draw. */
-export interface PathLabel {
-  kind: string
-  text: string
-  aliases: string[]
-}
-
-export interface ChainPaths {
-  goals: ChainGoal[]
-  more: number // the goals the server left out
-  depth: number // the most links a path has
-  limit: number // the most paths kept per goal
-}
-
-/** What the graph was asked to draw, and how many nodes it left out. */
-export interface ChainScope {
-  min_severity: string | null
-  limit: number // the most nodes drawn
-  limit_max: number // the most the operator can ask for
-  hops: number // the links drawn on either side of the focus
-  hidden: { severity: number; cap: number; kinds: Record<string, number> } // `kinds`: those the cap left out, by kind
-}
-
-/** A node that a search found, to focus on. */
-export interface ChainMatch {
-  id: string
-  kind: string
-  text: string
-  aliases: string[]
-  sub: string
-}
-
-export interface Chain {
-  linked: boolean // the ledger holds a link to draw
-  nodes: ChainNode[]
-  edges: ChainEdge[]
-  width: number
-  height: number
-  findings: ChainFindings
-  paths: ChainPaths
-  labels: Record<string, PathLabel> // every node on a listed path
-  focus: string | null // the node whose neighbourhood alone is drawn, null for the whole chain
-  nodes_total: number // the nodes of the whole chain, with the findings drawn as leaves
-  scope: ChainScope
-}
-
 /** A link of the chain as recorded. */
-export interface HopLine extends PathHop {
+export interface HopLine {
   id: string // its place in the ledger's list of links
   from: string
   to: string
+  via: string // the technique
+  finding: string | null // the finding that makes it
+  credential: string | null // a reference
+  status: string | null
 }
 
 export interface ChainModel extends IntelBase {
-  chain: Chain
-  hops: number // the links the ledger holds
-  hosts: ServerPage<FindingHost> | null // the hosts with a finding, while there is no link to draw
+  path?: PathModel
+  map?: HostsModel // in place of the path, for `?view=hosts`
+  several: boolean // footholds stand or stood on more than one host
+  hops: number // the links that neither picture draws
 }
 
 /** What stands for an account at a place, or by one credential. */
@@ -684,6 +562,10 @@ export interface NotesModel extends IntelBase {
 }
 
 // ---- display
+
+/** The tone of a link by its status. One that waits for a review, or has no status, is muted. */
+export const LINK_TONE: Record<string, ChipTone> = { confirmed: 'ok', hypothesis: 'warn', failed: 'bad' }
+export const LINK_DOT: Record<string, string> = { confirmed: 'bg-ok', hypothesis: 'bg-warn', failed: 'bg-bad' }
 
 /** The tone of a login's answer. An answer that is not listed is muted. */
 export const ANSWER_TONE: Record<string, ChipTone> = { admin: 'ok', runs: 'ok', opened: 'ok', restricted: 'warn', locked: 'bad' }
