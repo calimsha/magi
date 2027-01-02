@@ -1,8 +1,10 @@
 name: int-sweep
 description: >-
-  Host discovery of a network seed: one naabu SYN sweep of the whole CIDR, less scope.out, over a short list of
-  management, file, web and database ports at tcp_pps. A host that answers on none is not found (ICMP-only hosts too).
-  The first pipeline on every internal network seed; int-ports runs on what it finds.
+  Host discovery of a network seed, the whole CIDR less scope.out: one naabu SYN sweep over a short list of management,
+  file, web and database ports at tcp_pps, then one ping of every address, at most 50 a second. It finds a host that has
+  one of those ports open or that answers the ping; one that does neither is not found, and a host found by the ping
+  alone is recorded with no port. A /16 takes about 45 minutes for the pings and, at 1,000 a second, an hour and a half
+  for the ports. The first pipeline on every internal network seed; int-ports runs on what it finds.
 words: the automated discovery of live hosts
 stage: discovery
 range: internal
@@ -11,3 +13,5 @@ input: cidrs
 rate: tcp_pps
 steps:
   - run: naabu -list {input} -exclude-file {exclude} -p 21,22,23,25,53,80,110,111,135,139,143,389,443,445,465,587,636,993,995,1433,1521,2049,3306,3389,5432,5900,5985,8080,8443 -rate {rate} -json -silent -o {out}/sweep.json
+  # above 50 a second a tunnel loses answers, and with no floor nmap slows down where nobody answers
+  - run: nmap -sn -PE -n --min-rate "$(({rate}<50?{rate}:50))" --max-rate "$(({rate}<50?{rate}:50))" --excludefile {exclude} -iL {input} -oX {out}/live.xml

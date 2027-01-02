@@ -589,6 +589,24 @@ def test_a_cidr_input_is_the_seed_less_scope_out(tmp_path):
                        "10.0.0.64/26")          # 10.0.0.0/24 less 10.0.0.9 and 10.0.0.128/25
 
 
+@pytest.mark.parametrize("tcp_pps, pings", [(1000, 50), (20, 20)])
+def test_the_sweep_records_a_host_that_answers_the_ping_alone_and_pings_no_faster_than_a_tunnel_bears(tmp_path, monkeypatch, tcp_pps, pings):
+    w = Worker(tmp_path / "w", monkeypatch, role="scout", scope=("cidr 10.0.0.0/24",))
+    live = "".join(f'<host><status state="{state}" reason="echo-reply"/><address addr="{at}" addrtype="ipv4"/></host>'
+                   for at, state in (("10.0.0.5", "up"), ("10.0.0.20", "up"), ("10.0.0.21", "down")))
+    w.tool("naabu", """while [ "$1" != -o ]; do shift; done; echo '{"ip":"10.0.0.5","port":22,"protocol":"tcp"}' > "$2"\n""")
+    w.tool("nmap", f"""echo "$*" > {w.home}/asked; while [ "$1" != -oX ]; do shift; done
+cat {w.fixture('live.xml', f'<nmaprun>{live}</nmaprun>')} > "$2"\n""")
+    check, policy = scope("cidr 10.0.0.0/24", out=("host 10.0.0.9",)), Policy(ScanPolicy(tcp_pps=tcp_pps))
+    run = plan(load_pipelines()["int-sweep"], resolve_seed(check, "10.0.0.0/24"), Built(("10.0.0.0/24",)), check, policy, now=NOW)
+    assert ran_on_pod(w, run) == 0
+    assert {h["host"]: [p["port"] for p in h["ports"]] for h in RW.hosts(w.st.map)} == {"10.0.0.5": [22], "10.0.0.20": []}
+    asked = (w.home / "asked").read_text()
+    assert f" --min-rate {pings} --max-rate {pings} " in asked
+    [left_out] = re.findall(r"--excludefile (\S+)", asked)
+    assert Path(left_out).read_text() == "10.0.0.9\n"
+
+
 def test_archived_input_is_the_urls_the_selection_recorded_on_the_seeds_hosts_in_scope_less_the_redacted_ones(tmp_path):
     _, _, _, b = built(tmp_path, "ext-archive-check", "*.acme.test")
     assert b.items == ("https://docs.acme.test/.env", "https://docs.acme.test/swagger/index.html")
