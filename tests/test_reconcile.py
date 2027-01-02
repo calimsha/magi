@@ -201,6 +201,8 @@ def _controls(monkeypatch) -> list[tuple[str, str]]:
 def test_a_scouts_and_a_helpers_walks_record_nothing_and_their_hops_and_refusals_come_with_their_ends(tmp_path, monkeypatch):
     """The pass records each work's hops and refusals, never the work's own task, and no later helper of the row goes
     to the family that refused."""
+    wild = "*.corp.lab"
+
     def script(role: str, call: dict) -> dict:
         if role == "scout":
             return REFUSED if call["binding"] == "ds-flash" else handback("swept")
@@ -208,18 +210,18 @@ def test_a_scouts_and_a_helpers_walks_record_nothing_and_their_hops_and_refusals
             return _closing(role, call)
         if "again" in call["objective"]:
             return handback("done", coverage_verdict="clean")
-        return handback("on", emit=[BOOKING | {"scope_item": NET}], next_objective="look again", next_stop_condition="done")
-    d, rt = lab(tmp_path, hosts=(NET,)), FakeRuntime(script)
+        return handback("on", emit=[BOOKING | {"scope_item": wild}], next_objective="look again", next_stop_condition="done")
+    d, rt = lab(tmp_path, hosts=(wild,)), FakeRuntime(script)
     c = coordinator(d, rt, DELIV)
     wrote = _controls(monkeypatch)
     assert run_coordinator(c) == "done"
-    works = ("handler:", "scout:", "review", f"{NET}|")
+    works = ("handler:", "scout:", "review", f"{wild}|")
     assert "hop" in [k for _, k in wrote] and [w for w in wrote if w[0].startswith(works)] == []
     scouted, first, *_ = [h for h in EventStore(d).log.events(kinds=("hop",)) if h["binding"] == "glm"]
     assert (scouted["reason"], first["reason"]) == ("scout: refusal", "scout: refusal")
     assert [(x["booking"], x["binding"]) for x in calls_of(rt, "scout")] == [
-        (None, "ds-flash"), (None, "glm"), (f"{NET}|scout-1", "ds-flash"), (f"{NET}|scout-1", "glm")]
-    choice = H._walk(coordinator(d, rt, DELIV), NET, "scout", []).pick()        # a restart's, for the row's next helper
+        (None, "ds-flash"), (None, "glm"), (f"{wild}|scout-1", "ds-flash"), (f"{wild}|scout-1", "glm")]
+    choice = H._walk(coordinator(d, rt, DELIV), wild, "scout", []).pick()        # a restart's, for the row's next helper
     assert choice is not None and choice.name == "glm"
 
 

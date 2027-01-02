@@ -84,7 +84,10 @@ SHAPES: dict[str, Callable[[Path], Path]] = {"empty": _empty, "gates": _gates, "
 
 
 def _tick(c: Coordinator) -> str:
-    return asyncio.run(ticked(c))
+    """What a pass of `c` says, the next one's where it took a look at the pod, as a coordinator's first does."""
+    at = c.looked
+    said = asyncio.run(ticked(c))
+    return said if c.looked == at else asyncio.run(ticked(c))
 
 
 class _Writes:

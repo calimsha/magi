@@ -28,6 +28,7 @@ from magi.state import leases as LS
 from magi.state import lifecycle as LC
 from magi.state import pipeline_runs as RN
 from magi.state import rows as RW
+from magi.state import supports as SP
 from magi.state import tracks as TR
 from magi.state.text import cut
 
@@ -136,7 +137,7 @@ def _provides(c: Coordinator) -> Hashable:
 
 _READ = frozenset({"cred_approvals", "accounts", "account.set", RN.SECTION, SA.SECTION, GT.HISTORY, "hosts", "coverage",
                    "goals", "goals_met", "finish", "stop", "engagement"})
-ASKED = PS.Declared(_READ | {db.GATES}, inputs=_provides)
+ASKED = PS.Declared(_READ | {db.GATES, SP.SECTION}, inputs=_provides)
 GIVEN = PS.Declared(_READ, inputs=_provides)               # no part that `ASKED` leaves out (`moved`)
 
 

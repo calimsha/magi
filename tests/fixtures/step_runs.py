@@ -160,6 +160,9 @@ class StepRig:
         for _ in range(most):
             await self.c.tick()
             if done():
+                if (look := self.c.effects.works.get(REAP)) is not None:       # the end of a loop would cut it
+                    await asyncio.wait({look.task})
+                    await asyncio.sleep(0)
                 return
         raise AssertionError(f"not reached after {most} passes: {self.runs()}\n" + "\n".join(self.log[-25:]))
 

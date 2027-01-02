@@ -79,7 +79,7 @@ from magi.state.rows import pod_path
 
 CFG = frozen_cfg()
 SI = "10.0.0.5"
-NET = "10.0.0.0/24"                # a row a scout maps before its handler, which works it whole where no host was mapped inside
+NET = "10.0.0.0/24"                # a network: a scout maps it, and no handler works it
 RECORDS_FIRST = "pentest/lab"      # a lab worked in the default order: what a row owes is settled before its next stage
 DELIV: Mapping[str, str] = MappingProxyType({"/workspace/analysis.md": "a", "/workspace/writeup.md": "w"})
 
