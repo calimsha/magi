@@ -83,7 +83,7 @@ The snapshot is two documents, the state and the map. The map holds the hosts an
 | `pipeline_runs`, `artifacts`, `known` | the newest run of each pipeline; bulk outputs kept as files; tables of known endpoints |
 | `inventory`, `surface_notes` | the assets a wide scope holds; notes a screen helper leaves for the next one |
 | `directory`, `shares` | objects of Active Directory domains; SMB shares |
-| `hosts`, `components` | the map |
+| `hosts`, `components`, `host_addresses` | the map; the addresses recorded for each of its hosts beside its key, with who recorded each first |
 
 `inventory`, `hosts` and `components` can hold tens of thousands of rows, so no copy of the snapshot holds them. They are asked in their tables, and a write loads only the rows it names. The **instances** of a finding, the places its flaw was seen, are kept apart in the same way. The finding's row has a summary of them, and `EventStore.instances` reads the records.
 

@@ -39,7 +39,9 @@ from magi.mcp.registry import TOOLS
 from magi.mcp.tools_ledger import RECORDS
 from magi.state import EventStore, Refused
 from magi.state import access as AC
+from magi.state import placement as PL
 from magi.state import rows as RW
+from magi.state import views as VW
 from magi.state.fold.registry import records
 from magi.state.models import MAP_ENTRIES_MAX
 
@@ -335,6 +337,23 @@ def test_record_map_records_each_entry_on_its_own_and_tells_the_refused_one_by_i
     refused_text(call("record_map", hosts=[{"host": f"10.0.1.{n}"} for n in range(MAP_ENTRIES_MAX + 1)]))
     refused_text(call("record_map"))
     assert ctx.store.state["last_seq"] == head
+
+
+def test_record_map_keeps_the_addresses_of_a_hosts_interfaces_with_who_recorded_them_and_the_brief_shows_them(tmp_path):
+    """As `ip addr` lists them: the prefix length goes, and the host's own key and the special ones are left out. An entry
+    that names a network, or what is no address, is refused by itself."""
+    ctx = worker_ctx(tmp_path, "handler", row="10.0.0.1")
+    mcp = mcp_over(ctx)
+    call, tell = caller(mcp), text_caller(mcp)
+    said = tell("record_map", hosts=[
+        {"host": "10.0.0.1", "addresses": ["127.0.0.1/8", "10.0.0.1/24", "10.77.2.2/16", "fe80::1%eth1/64", "fd00:2::5/64", "10.77.2.2"]},
+        {"host": "10.0.0.2", "addresses": ["10.77.3.9", "10.77.3.0/24"]}]).splitlines()
+    assert said[0] == "recorded 1 of 2 entries" and said[1].startswith("hosts 2: refused: ") and "10.77.3.0/24" in said[1]
+    for wrong in ("10.77.3.255/24", "eth0", "", "10.0.0.5/99"):
+        refused_text(call("record_map", hosts=[{"host": "10.0.0.2", "addresses": [wrong]}]))
+    assert ctx.store.state[PL.ADDRESSES] == [{"host": "10.0.0.1", "address": a, "by": "worker:w1"}
+                                             for a in ("10.77.2.2", "fd00:2::5")]
+    assert "\n  addresses: 10.77.2.2, fd00:2::5" in VW.view(*ctx.store.snapshot(), "spawn-brief", "10.0.0.1")
 
 
 def _bounty_reporter(root, **kw):

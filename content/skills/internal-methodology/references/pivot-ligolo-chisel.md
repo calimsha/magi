@@ -2,8 +2,8 @@
 # Pivoting — Ligolo-ng (default) & Chisel (fallback)
 
 Re-confirm scope before pivoting into a new segment. In a `ctf` lab a segment waits for the operator and an address the
-foothold gave does not: record it on the foothold's host (`record_map`), then route and scan that address alone
-(`<address>/32` for INTERNAL_RANGE below).
+foothold gave does not: record it as a fact of the foothold's host (`record_map`), then route and scan that address alone
+(`<address>/32` for INTERNAL_RANGE below). The host's `addresses` take those of its own interfaces and no other's.
 
 Method order: Ligolo-ng first — its relay runs on the pod (the TUN interface needs `NET_ADMIN` and
 `/dev/net/tun`, which the pod has), so every tool reaches the segment without a proxy. Chisel with

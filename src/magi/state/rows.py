@@ -145,8 +145,8 @@ class MapTables(Protocol):
     def hosts_open(self, port: int | None, service: str) -> set[str]: ...
     def fact_values(self, what: str, hosts: Collection[str] | None) -> list[tuple[str, str]]: ...
     def kept(self, name: str, of: Hashable, build: Callable[[], Any], reads: frozenset[str] = ...) -> Any: ...
-    def placement(self) -> PL.Placement: ...
-    def placement_around(self, seeds: frozenset[str], limit: int | None) -> PL.Placement | None: ...
+    def placement(self, st: Mapping) -> PL.Placement: ...
+    def placement_around(self, st: Mapping, seeds: frozenset[str], limit: int | None) -> PL.Placement | None: ...
     def scanned(self, question: Callable[[Any], Any]) -> Any: ...
     def access(self, question: Callable[[Any], Any]) -> Any: ...
     def derived(self, creds: Collection[str]) -> dict[str, str]: ...
@@ -313,18 +313,18 @@ def components_keyed(mp: Mapping, paths: Collection[str]) -> list[dict]:
     return [x for x in components(mp) if x["path"] in wanted]
 
 
-def placement(mp: Mapping) -> PL.Placement:
-    """What a placement pass reads of the map. A plain dict's is computed from its rows and equals the view's, which
-    comes from the projection `host_place`."""
-    return mp.tables.placement() if isinstance(mp, MapView) else PL.of_hosts(hosts(PL.whole(mp)))
+def placement(st: Mapping, mp: Mapping) -> PL.Placement:
+    """What a placement pass reads of the state and the map. A plain dict's is computed from its rows and equals the
+    view's, whose route ends come from the projection `host_place`."""
+    return mp.tables.placement(st) if isinstance(mp, MapView) else PL.of_hosts(st, hosts(PL.whole(mp)))
 
 
-def placement_around(mp: Mapping, seeds: Collection[str], *, limit: int | None = None) -> PL.Placement | None:
+def placement_around(st: Mapping, mp: Mapping, seeds: Collection[str], *, limit: int | None = None) -> PL.Placement | None:
     """What a placement pass over the map hosts keyed `seeds` reads: the placement of their component. None once that
     holds more than `limit` hosts."""
     if isinstance(mp, MapView):
-        return mp.tables.placement_around(frozenset(seeds), limit)
-    return PL.component(seeds, _Scan(placement(mp)), limit)
+        return mp.tables.placement_around(st, frozenset(seeds), limit)
+    return PL.component(st, seeds, _Scan(placement(st, mp)), limit)
 
 
 class _Scan:
@@ -345,13 +345,6 @@ class _Scan:
 
     def called(self, h: Mapping) -> list[str]:
         return called(h)
-
-    def own_of(self, hosts: Collection[str]) -> dict[str, list[str]]:
-        return {k: self._whole.own[k] for k in hosts if k in self._whole.own}
-
-    def owning(self, addresses: Collection[str]) -> list[str]:
-        wanted = frozenset(addresses)
-        return [k for k, own in self._whole.own.items() if not wanted.isdisjoint(own)]
 
     def ends(self, addresses: Collection[str]) -> frozenset[str]:
         return self._whole.routes & frozenset(addresses)

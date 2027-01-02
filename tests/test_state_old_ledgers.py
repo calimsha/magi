@@ -27,6 +27,7 @@ from magi.state import chain_links as CL
 from magi.state import fixtures as FX
 from magi.state import intel as IT
 from magi.state import models as M
+from magi.state import placement as PL
 from magi.state import rows as RW
 from magi.state import runs as RN
 from magi.state import standing as SD
@@ -70,7 +71,8 @@ def test_a_ledger_as_the_floor_made_it_opens_in_both_modes_with_every_section_an
     for readonly in (True, False):
         with EventStore(tmp_path, readonly=readonly) as s:
             st, mp = observed(s)
-            assert [n for n, x in db.SECTIONS.items() if not (mp if x.in_map else st).get(n)] == [CL.REACHES, "planner_status"] and st["gates"]["open"]
+            assert [n for n, x in db.SECTIONS.items() if not (mp if x.in_map else st).get(n)] == [
+                CL.REACHES, "planner_status", PL.ADDRESSES] and st["gates"]["open"]
             assert [j.id for j in s.runs.jobs()] == ["j1"] and s.runs.cracks() == {} and s.verify()
             held.append((st, mp))
         assert not readonly or ledger_digest(tmp_path) == was
@@ -94,6 +96,7 @@ def test_a_ledger_as_the_floor_made_it_opens_in_both_modes_with_every_section_an
     s.apply({"kind": "login.try", "realm": si, "accounts": {"root": 2}, "at": utc_stamp()})
     waits = {"kind": "port", "host": si, "port": 8443, "proto": "tcp"}
     as_worker(s, deadend(si, unless=["the console answers"], awaits=[waits], facet="the console", severity="low"), worker)
+    as_worker(s, {"kind": "map.upsert_host", "host": si, "addresses": ["10.0.9.5/24"]}, worker)
     assert s.verify()
     s = reopened(s, tmp_path)
     assert AC.counted(s.projected(AC.ACCESS), (si,), ("root",), M.TryLimit(tries=9, minutes=9), datetime.now(UTC))["root"][0] == 3
@@ -102,5 +105,6 @@ def test_a_ledger_as_the_floor_made_it_opens_in_both_modes_with_every_section_an
     assert s.state["goals_met"][-1]["results"] and CL.reaching(s.state, hop) and s.runs.cracks()["j1"].whole
     assert (SD.status(s.state) or {})["next"] == status["next"]
     assert [d.get("awaits") for d in s.state["dead_ends"]] == [None, [{"condition": 1, **waits}]]
+    assert s.state[PL.ADDRESSES] == [{"host": si, "address": "10.0.9.5", "by": worker}]
     s.rebuild()                                                  # each table written whole
     assert reopened(s, tmp_path).verify()

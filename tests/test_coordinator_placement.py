@@ -1,4 +1,4 @@
-"""Target placement: new-host gates, mapped hosts becoming rows, the addresses a host's facts claim, and AD domains,
+"""Target placement: new-host gates, mapped hosts becoming rows, the addresses recorded for a host, and AD domains,
 recognised from the map or declared."""
 import asyncio
 
@@ -22,7 +22,7 @@ from fixtures.coordinator import (
     scout_script,
 )
 from fixtures.engyaml import edit_doc, scoped, text_of
-from fixtures.ledger_seed import came_of, journal_of, mk, promoted, row, rows_of, seed
+from fixtures.ledger_seed import came_of, journal_of, promoted, row, rows_of
 from fixtures.scope_rig import operator
 
 from magi.coordinator import seeding as SD
@@ -30,8 +30,6 @@ from magi.coordinator import targets as T
 from magi.exec.scope import ScopeCheck
 from magi.state import EventStore
 from magi.state import facets as FC
-from magi.state import placement as PL
-from magi.state.fold.map import fact_row
 
 
 @pytest.mark.parametrize("host,deny", [("172.16.5.10", True), ("203.0.113.7", False)])
@@ -91,91 +89,6 @@ def test_a_mapped_host_no_target_owns_is_asked_about_once_and_the_run_goes_on(tm
 
 def _rows(d) -> set[str]:
     return set(rows_of(d))
-
-
-def test_a_url_a_host_fact_holds_claims_no_address_and_an_interface_fact_still_does(tmp_path):
-    """Only facts about an interface or address name a host's addresses: a URL the target served claims none."""
-    s = mk(tmp_path)
-    seed(s, "10.0.0.5", "app.box.htb")
-    s.apply({"kind": "map.upsert_host", "host": "10.0.0.5", "facts": [
-        "http://10.0.0.5/=status 302, length 0, redirect http://10.0.0.99/1/login|ffuf",
-        "interfaces=eth0 10.0.0.5/24, eth1 172.16.1.5/24|ip addr", "inet=172.16.2.5|ip addr"]})
-    s.apply({"kind": "map.upsert_host", "host": "app.box.htb",
-             "facts": ["http://app.box.htb/=status 301, length 0, redirect http://10.0.0.98/2/|ffuf"]})
-    st, mp = s.snapshot()
-    owners = T.address_owners(st, mp)
-    assert {a: owners.get(a) for a in ("172.16.1.5", "172.16.2.5", "10.0.0.99", "10.0.0.98")} == {
-        "172.16.1.5": "10.0.0.5", "172.16.2.5": "10.0.0.5", "10.0.0.99": None, "10.0.0.98": None}
-    assert T.map_addresses(mp, "app.box.htb") == []
-    # a fuzzing hit whose URL holds an address word or an interface name, redirected to an address written with a
-    # prefix-like path: the URL a target served is no interface fact
-    redirect = "status 302, length 0, redirect http://10.0.0.99/1/login"
-    for url in ("http://10.0.0.5/ip", "http://10.0.0.5/interfaces", "http://10.0.0.5/eth0",
-                "http://app.box.htb/api/address"):
-        host = "app.box.htb" if "app.box.htb" in url else "10.0.0.5"
-        s.apply({"kind": "map.upsert_host", "host": host, "facts": [f"{url}={redirect}|ffuf"]})
-        st, mp = s.snapshot()
-        assert "10.0.0.99" not in T.address_owners(st, mp), url
-        assert T.map_addresses(mp, "app.box.htb") == [], url
-    # every interface-fact form still claims its address, a fact a worker read through curl or a web shell too
-    s.apply({"kind": "map.upsert_host", "host": "10.0.0.5", "facts": [
-        "interface eth1=10.0.0.9|probe", "wlan2-ip=10.13.37.182/24 (DHCP), gateway 10.13.37.1|nmcli",
-        "internal interface=eth0@if11 10.159.143.45/24|ip -br a", "interface eth2=10.0.0.97/24|ssh root@curl ip -br a",
-        "interfaces=eth3 172.16.5.5/24|curl http://t/shell.php?cmd=ip+a",
-        "local-ipv4=10.0.1.5|curl http://169.254.169.254/latest/meta-data/local-ipv4"]})
-    st, mp = s.snapshot()
-    owners = T.address_owners(st, mp)
-    own = ("172.16.1.5", "172.16.2.5", "10.0.0.9", "10.13.37.182", "10.159.143.45", "10.0.0.97", "172.16.5.5",
-           "10.0.1.5")
-    assert {a: owners.get(a) for a in own} == dict.fromkeys(own, "10.0.0.5")
-    assert "10.0.0.99" not in owners
-
-
-_REDIRECT = "status 302, length 0, redirect http://10.0.0.99/1/login"
-
-
-@pytest.mark.parametrize("fact", [
-    f"share ip={_REDIRECT}|nxc", "10.0.0.5/ip=10.0.0.99/24|reported", "//h/ip=10.0.0.99/24|reported",
-    "host/interfaces=10.0.0.99/24|reported", "10.0.0.5/ip=10.0.0.99/24", "http://h/ip=10.0.0.99",
-    "share ip=see //10.0.0.99/1/x|smbclient", "share ip=user@10.0.0.99/1|reported",
-    "share ip=10.0.0.99/1/login|reported", "h/1/ip=10.0.0.99/24|reported",
-    "interface eth1=http://h/?ip=10.0.0.99/24|reported", "interface eth1=http://h/#ip=10.0.0.99/24",
-    "interface eth1=http:\\\\10.0.0.99/24", "interface eth1=\\\\10.0.0.99/24"])
-def test_an_address_in_a_url_label_or_value_is_no_interface_address_of_the_host(fact):
-    """Holds with or without the URL's scheme, under any label and method."""
-    assert PL.own_addresses({"facts": [fact_row(fact, None, "medium")]}) == []
-
-
-@pytest.mark.parametrize(("fact", "own"), [
-    ("wlan2-ip=10.13.37.182/24|nmcli", ["10.13.37.182"]),
-    ("wlan2=wlan2 10.13.37.182/24 brd 10.13.37.255|ip a", ["10.13.37.182"]),
-    ("eth1 addr=inet 10.0.0.9/24 scope global|ip a", ["10.0.0.9"]),
-    ("interfaces=eth0 10.0.0.5/24, eth1 172.16.1.5/24|ip addr", ["10.0.0.5", "172.16.1.5"]),
-    ("ip=10.0.0.9|reported", ["10.0.0.9"]),
-    ("interface eth1=10.0.0.99/24|ssh root@curl ip -br a", ["10.0.0.99"]),
-    ("interfaces=eth1 172.16.5.5/24|curl http://t/shell.php?cmd=ip+a", ["172.16.5.5"]),
-    ("local-ipv4=10.0.1.5|curl http://169.254.169.254/latest/meta-data/local-ipv4", ["10.0.1.5"]),
-    ("wlan2 address: 10.13.37.182/24 (dhcp); routes: 10.13.37.0/24 dev wlan2|ip -4 addr/ip r/resolvectl",
-     ["10.13.37.182"]),
-    ("interface GigabitEthernet0/1=10.0.0.99/24|show ip interface brief", ["10.0.0.99"]),
-    ("interface ge-0/0/0=10.0.0.99/24|show interfaces terse", ["10.0.0.99"]),
-    ("interface Te1/0/1=10.0.0.99/24", ["10.0.0.99"]),
-    ("interface Eth1/1=10.0.0.99/24", ["10.0.0.99"]),
-    ("interface Gi0/1.100=10.0.0.99/24", ["10.0.0.99"]),
-    ("eth1=inet 10.0.0.9/24", ["10.0.0.9"]),
-    ("eth1=addr:10.0.0.9/24", ["10.0.0.9"]),
-    ("ip=eth0:10.0.0.9/24", ["10.0.0.9"]),
-    ("ip=(10.0.0.9/24)", ["10.0.0.9"]),
-    ("ip=10.0.0.9/24.", ["10.0.0.9"]),
-    ("ip=10.0.0.9/24;", ["10.0.0.9"]),
-    ("interfaces=eth0@if11 10.0.0.9/24", ["10.0.0.9"]),
-    ("ip=10.0.0.9/24,10.0.1.9/24", ["10.0.0.9", "10.0.1.9"]),
-    ("ip=10.0.0.9/24\tup", ["10.0.0.9"]),
-    ("ip=10.0.0.9/24\nup", ["10.0.0.9"]),
-    ("eth1=eth1 10.0.0.9/24 gw http://10.0.0.1/", ["10.0.0.9"])])
-def test_an_interface_fact_places_its_address_whatever_tool_it_was_read_through(fact, own):
-    """A port index in an interface name (`Gi0/1.100`) is no path; text after `|` without `=` is the method."""
-    assert PL.own_addresses({"facts": [fact_row(fact, None, "medium")]}) == own
 
 
 def test_the_empty_host_key_of_a_url_entry_with_no_host_is_no_name():
@@ -314,8 +227,8 @@ def test_the_address_of_a_declared_ad_domain_becomes_a_row_and_its_name_never(tm
     SD.seed(c)
     for a in ("10.0.0.9", "10.0.0.10"):
         c.store.apply({"kind": "scope.rule", "host": a, "action": "allow"}, actor="operator")
-    _hosts(c, DOM, facts=["ip=10.0.0.9|dig"])
-    _hosts(c, f"web.{DOM}", facts=["ip=10.0.0.10|dig"])
+    _hosts(c, DOM, addresses=["10.0.0.9"])
+    _hosts(c, f"web.{DOM}", addresses=["10.0.0.10"])
     for _ in range(3):
         c.place_map()
     assert _rows(d) == {MEMBER, "10.0.0.9", f"web.{DOM}"}
@@ -324,7 +237,7 @@ def test_the_address_of_a_declared_ad_domain_becomes_a_row_and_its_name_never(tm
 def test_a_wildcard_split_makes_no_row_of_a_declared_ad_domains_own_name(tmp_path):
     d = scoped(tmp_path, [("domain", "*.acme.test"), ("ad_domain", "corp.acme.test")], mode="ctf")
     script, _ = scout_script(scout_answer(
-        {"host": "corp.acme.test", "facts": ["ip=10.0.0.9|dig"], "ports": ["389/tcp:ldap"]},
-        {"host": "web.corp.acme.test", "facts": ["ip=10.0.0.10|dig"], "ports": ["80/tcp:http"]}))
+        {"host": "corp.acme.test", "addresses": ["10.0.0.9"], "ports": ["389/tcp:ldap"]},
+        {"host": "web.corp.acme.test", "addresses": ["10.0.0.10"], "ports": ["80/tcp:http"]}))
     asyncio.run(drive_ticks(coordinator(d, FakeRuntime(script)), 4))
     assert _rows(d) == {"*.acme.test", "web.corp.acme.test"}

@@ -260,13 +260,11 @@ def _row_of(names: RW.Names, blocked: frozenset[str], h: dict) -> str | None:
     return next((r for r in names.rows_of(h) if r not in blocked), None)
 
 
-def address_owners(st: dict, mp: Mapping, resolved: Mapping[str, set[str]] | None = None,
-                   own: Mapping[str, Sequence[str]] | None = None) -> dict[str, str]:
-    """address -> the row that owns it, by its name, its map hosts, their facts (`own`, by host) or what its name
-    resolves to (`resolved`). A `placement.NarrowMap` holds no facts, so it needs `own` given."""
+def address_owners(st: dict, mp: Mapping, resolved: Mapping[str, set[str]] | None = None) -> dict[str, str]:
+    """address -> the row that owns it, by its name, its map hosts, the addresses they hold or what its name resolves
+    to (`resolved`)."""
     out: dict[str, str] = {}
-    return _claimed(st, mp, RW.Names(st, mp, owners=out), out, _blocked(st),
-                    RW.placement(mp).own if own is None else own, resolved)
+    return _claimed(st, mp, RW.Names(st, mp, owners=out), out, _blocked(st), PL.own(st), resolved)
 
 
 def _claimed(st: dict, mp: Mapping, names: RW.Names, out: dict[str, str], blocked: frozenset[str],
@@ -309,20 +307,19 @@ def name_host(mp: Mapping, name: str) -> dict | None:
     return next((h for h in RW.hosts_naming(mp, (name,)) if hostname(h["host"]) == name), None)
 
 
-def placed(mp: Mapping, own: Mapping[str, Sequence[str]] | None = None) -> dict[str, list[str]]:
-    """name -> the addresses the map places it on: those that list it, then those the facts of its own map host name.
-    `own` is given as to `address_owners`. A special address places no name."""
-    held = RW.placement(mp).own if own is None else own
+def placed(st: Mapping, mp: Mapping) -> dict[str, list[str]]:
+    """name -> the addresses the map places it on: those that list it, then those its own map host holds. A special
+    address places no name."""
     out = {n: kept for n, addrs in listed(mp).items() if (kept := [a for a in addrs if not special(a)])}
     for h in RW.hosts(mp):
-        if address_key(h["host"]) is None and (mine := [a for a in held.get(h["host"], ()) if not special(a)]):
+        if address_key(h["host"]) is None and (mine := PL.recorded(st, h["host"])):
             got = out.setdefault(hostname(h["host"]), [])
             got += [a for a in mine if a not in got]
     return out
 
 
-def map_addresses(mp: Mapping, name: str, own: Mapping[str, Sequence[str]] | None = None) -> list[str]:
-    return placed(mp, own).get(name, [])
+def map_addresses(st: Mapping, mp: Mapping, name: str) -> list[str]:
+    return placed(st, mp).get(name, [])
 
 
 # ---------------------------------------------------------------- placing one name
@@ -341,20 +338,19 @@ def place(c: Coordinator, name: str, address: str | None = None) -> Place:
     resolver. Of the last two, an address that is excluded, login-only or special places nothing."""
     name = hostname(name)
     with c.store.borrowed() as (st, mp):
-        own = RW.placement(mp).own
         mp = RW.materialised(mp)
     if address is not None:
-        return Place(address, address_owners(st, mp, own=own).get(address), "from your gate's address")
+        return Place(address, address_owners(st, mp).get(address), "from your gate's address")
     sc = ScopeCheck.from_engagement(c.eng, rules=st)
 
     def usable(addrs: list[str]) -> list[str]:
         return [a for a in addrs if not special(a) and sc.classify(a) not in ("excluded", "login-only")]
 
-    if found := usable(map_addresses(mp, name, own)):
-        return _pick(found, address_owners(st, mp, own=own), sc, "the map lists it there")
+    if found := usable(map_addresses(st, mp, name)):
+        return _pick(found, address_owners(st, mp), sc, "the map lists it there")
     resolved = resolve(c, [name, *(hostkey(si) for si in _owning_rows(st) if is_name(hostkey(si)))])
     if found := usable(sorted(resolved.get(name, ()))):
-        return _pick(found, address_owners(st, mp, resolved, own), sc, "the pod resolves it there")
+        return _pick(found, address_owners(st, mp, resolved), sc, "the pod resolves it there")
     return Place(None, None, "no address is known for it")
 
 
@@ -657,7 +653,7 @@ def _scope_in(c: Coordinator, host: str, si: str, sc: ScopeCheck) -> None:
 # what makes a coverage row that can own an address, or takes that power from one (`_owns`)
 OWNING: Final = frozenset({"coverage.seed", "coverage.set", "coverage.decompose"})
 PLACEMENT = PS.Declared(
-    frozenset({"scope", "scope_rules", "setting.set", "coverage", "hosts"}),
+    frozenset({"scope", "scope_rules", "setting.set", "coverage", "hosts", PL.ADDRESSES}),
     inputs=lambda c: (by_inventory(c), tuple(c.eng.scope.login_only)),
     aside={"engagement": "its mode, which moves with a setting",
            "directory": "the domains it holds, which only leave one out of what a pass recognises"})
@@ -689,7 +685,7 @@ class _Pass:
     names: RW.Names                        # which rows each map host belongs to, `owners` first
     blocked: frozenset[str]                # the rows that can own no address or vhost (`_blocked`)
     nets: list                             # the CIDR rows' networks: their decomposition decides those addresses
-    own: Mapping[str, Sequence[str]]       # host -> the addresses its facts name as its own
+    own: Mapping[str, Sequence[str]]       # host -> the addresses recorded for it beside its key
     routes: frozenset[str]                 # the pod's gateways and source addresses its recorded routes name
     cap: int
     by_inventory: bool                     # the engagement admits by its inventory, as the ledger records it
@@ -772,11 +768,11 @@ def _pass(c: Coordinator, read: PS.Read, moved: CH.Changes) -> _Pass | None:
                            for h in named)}
         if not seeds:
             return None
-        if (found := RW.placement_around(mp, seeds, limit=COMPONENT_MAX)) is not None:
+        if (found := RW.placement_around(st, mp, seeds, limit=COMPONENT_MAX)) is not None:
             decides = PL.examined(found, seeds)
             called = frozenset(n for h in found.hosts if h["host"] in decides for n in RW.called(h))
     if found is None:
-        found = RW.placement(mp)
+        found = RW.placement(st, mp)
     recorded = recorded_settings(read.store)
     eng = recorded_engagement(c.eng, st, recorded, scope=True, settings=True)
     narrow, blocked = found.as_map(), _blocked(st)
@@ -1083,7 +1079,6 @@ def _members(c: Coordinator, si: str, sc: ScopeCheck) -> tuple[list[str], dict[s
     net = network(si) if (kind := RW.container(si)) == "cidr" else None
     with c.store.borrowed() as (st, mp):
         inside = IV.covers(st, kind or "domain", si)
-        own = None if net is not None else RW.placement(mp).own
         mp = RW.materialised(mp)
     hosts = RW.hosts(mp)
     live = _open(mp)
@@ -1098,10 +1093,10 @@ def _members(c: Coordinator, si: str, sc: ScopeCheck) -> tuple[list[str], dict[s
         for n in (hostname(h["host"]), *RW.listed(h)):
             if is_name(n) and inside(n):
                 names.add(n)
-    mapped = placed(mp, own)
+    mapped = placed(st, mp)
     unmapped = [n for n in sorted(names) if n not in mapped]
     resolved = resolve(c, unmapped + [hostkey(r) for r in _owning_rows(st) if is_name(hostkey(r))])
-    by_addr, owned = address_owners(st, mp, resolved, own), RW.own_names(st)
+    by_addr, owned = address_owners(st, mp, resolved), RW.own_names(st)
     for n in sorted(names):
         if n in owned or (cls := sc.classify(n)) == "login-only":
             continue

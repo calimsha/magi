@@ -43,7 +43,7 @@ from .knobs import KNOBS
 from .modes import DeadEndClaims, Mode, Owner, Pair, Work
 from .refusal import Refused
 
-SCHEMA_VERSION = 114
+SCHEMA_VERSION = 115
 SCHEMA_FLOOR = 110             # the oldest schema this MAGI opens
 LOCK_WAIT_S = 30.0             # how long a connection waits for another's lock on the file before it raises
 # the most events one bounded read of the log returns: its reader keeps a cursor and asks again after a full
@@ -839,6 +839,9 @@ SECTIONS: dict[str, _Section] = {
         "host": TEXT, "notes": TEXT}, sparse=True, layer=KNOWLEDGE),
     "scope_counted": _Section("scope_counted", "host", {
         "host": TEXT, "by": TEXT}, sparse=True, layer=KNOWLEDGE),
+    # the addresses each map host was recorded to hold beside its key, with who recorded each first (`placement`)
+    "host_addresses": _Section("host_addresses", "host", {
+        "host": NAME, "address": NAME, "by": NAME}, key_rest=("address",), sparse=True, layer=KNOWLEDGE),
     "directory": _Section("directory", "domain", {
         "domain": NAME, "netbios": OPT_TEXT, "sid": OPT_TEXT.of(M.SidForm), "hosts": TEXTS0, "source": OPT_TEXT,
         "confidence": TEXT.of(M.Confidence), "last_updated": TEXT, "counts": OPT_MAP.of(dict[str, M.Position])}, children=(

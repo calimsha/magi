@@ -21,7 +21,7 @@ follow(read)
 
 const h = computed(() => read.data.value?.host)
 const listed = computed(() => h.value?.listed)
-const maps = computed(() => (h.value?.maps ?? []).filter((m) => m.ports.length || m.facts_n || m.os || m.notes || m.tags?.length || m.hostnames?.length))
+const maps = computed(() => (h.value?.maps ?? []).filter((m) => m.ports.length || m.facts_n || m.os || m.notes || m.tags?.length || m.hostnames?.length || m.addresses.length))
 const alike = computed(() => (listed.value?.cluster && listed.value.cluster.size > 1 ? listed.value.cluster : null))
 
 const portWords = (p: Port) => [p.service, p.product, p.version].filter(Boolean).join(' ')
@@ -98,9 +98,10 @@ const H3 = 'mb-1.5 text-xs font-semibold text-muted-foreground'
       </section>
       <section v-for="m in maps" :key="m.host" class="space-y-3">
         <h3 :class="H3">On the map<template v-if="m.host !== h.host"> as <span class="font-mono">{{ m.host }}</span></template></h3>
-        <Facts v-if="m.os || m.hostnames?.length || m.tags?.length">
+        <Facts v-if="m.os || m.hostnames?.length || m.addresses.length || m.tags?.length">
           <Fact v-if="m.os" label="System">{{ m.os }}</Fact>
           <Fact v-if="m.hostnames?.length" label="Names"><span class="font-mono text-[13px]">{{ m.hostnames.join(', ') }}</span></Fact>
+          <Fact v-if="m.addresses.length" label="Addresses"><span class="font-mono text-[13px]">{{ m.addresses.join(', ') }}</span></Fact>
           <Fact v-if="m.tags?.length" label="Tags">{{ m.tags.join(', ') }}</Fact>
         </Facts>
         <div v-if="m.ports.length">

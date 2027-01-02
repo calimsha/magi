@@ -609,8 +609,8 @@ class ScopeCheck:
         neither."""
         if self.rules is None or isinstance(self.rules, Mapping):
             return set() if self.rules is None else None
-        with self.rules.borrowed() as (_st, mp):
-            placed = RW.placement(mp)
+        with self.rules.borrowed() as (st, mp):
+            placed = RW.placement(st, mp)
             return {*(n for h in placed.hosts for n in RW.called(h)), *chain.from_iterable(placed.own.values()),
                     *self.rules.inventory.hosts()}
 

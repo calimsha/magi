@@ -26,7 +26,7 @@
   per: row
   when: {os: windows}
   closes: {fact: interfaces, shape: names}
-  do: Read the host's interfaces, routes and neighbours and answer its addresses and the networks it reaches.
+  do: Read the host's interfaces, routes and neighbours, record each address of its own in its `addresses` (`record_map`), and answer its addresses and the networks it reaches.
   ref: windows-discovery
 
 - id: domain-context

@@ -305,10 +305,12 @@ Under `admission: map`, the hosts a worker records on the map can become targets
 
 Some addresses are never placed this way: the pod's own, the gateways of its routes, special addresses such as loopback, and addresses inside a range that has a row.
 
+Which addresses are one host is what the sessions recorded in the field `addresses` of its record, and no text of a fact is read for it. An address that several hosts list is held by the first that listed it. A host that another one holds passes its own on to that one, and a record that would turn such a relation round leaves the address out.
+
 A name on an address that a row owns is a virtual host of that row. It joins the scope and the row's handler is told, but it gets no row. A name with no known address joins the scope without a row until the map gives it one. An approved `new-host` gate follows the same rules, and its `target` option makes the host a row in any case. A range approved at one becomes a row that a scout maps first, as a range of `scope.in` does.
 
 Under `admission: inventory` the map makes no target. The coordinator only attaches names to the rows that own their address, and the host of a worker's approved `new-host` gate joins the scope and the inventory. A row then comes from a promotion alone ([`scope.md`](scope.md#admission-and-promotion)).
 
-*In the code:* `coordinator/targets.py` (`place`, `place_mapped`, `place_new_host`, `map_offer_left`, `promote_approved`, `decompose_rest`), `coordinator/gate_kinds.py` (`new_host_gate`, `_decide_new_host`).
+*In the code:* `coordinator/targets.py` (`place`, `place_mapped`, `place_new_host`, `map_offer_left`, `promote_approved`, `decompose_rest`), `coordinator/gate_kinds.py` (`new_host_gate`, `_decide_new_host`), `state/placement.py` (`holder`, `addresses`).
 
 *Read next:* [`scope.md`](scope.md), [`worker-tools.md`](worker-tools.md), [`stages.md`](stages.md), [`reviews.md`](reviews.md).

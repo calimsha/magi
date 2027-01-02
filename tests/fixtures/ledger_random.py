@@ -611,7 +611,7 @@ def pooled_host(rnd: random.Random, addresses: Sequence[str], names: Sequence[st
     if rows and rnd.random() < 0.1:
         ev["scope_item"] = rnd.choice(rows)
     if rnd.random() < 0.4:
-        ev["facts"] = [f"interface eth{rnd.randrange(2)}={rnd.choice(addresses)}/24|ip a"]
+        ev["addresses"] = [f"{a}/32" for a in rnd.sample(addresses, rnd.randrange(1, 3))]
     elif rnd.random() < 0.1:
         ev["facts"] = [f"route=10.9.0.0/24 via {rnd.choice(addresses)} dev tun0|ip r"]
     return ev

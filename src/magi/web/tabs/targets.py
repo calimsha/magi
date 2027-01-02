@@ -30,6 +30,7 @@ from magi.state import gates as GT
 from magi.state import inventory as IV
 from magi.state import lifecycle as LC
 from magi.state import picks as PK
+from magi.state import placement as HP
 from magi.state import rank as RK
 from magi.state import receipts as RC
 from magi.state import recon as RCN
@@ -287,7 +288,7 @@ def build(v: TabView, out: dict[str, Any]) -> None:
 
 # ---------------------------------------------------------------- one host
 
-def _told(mp: Mapping[str, Any], rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def _told(st: Mapping[str, Any], mp: Mapping[str, Any], rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """The map hosts `rows` with who recorded each fact and port (`by`): the runs that said it, else SESSION. SESSION
     also stands beside the runs of a port on which the map differs from what they said."""
     keys = [h["host"] for h in rows]
@@ -304,8 +305,9 @@ def _told(mp: Mapping[str, Any], rows: list[dict[str, Any]]) -> list[dict[str, A
             at = p["port"], p["proto"]
             alike = at in scans and all((p.get(k) or "") == v for k, v in scans[at].items())
             ports.append({**p, "by": [*ran.get(h["host"], {}).get(at, ()), *(() if alike else (SESSION,))]})
-        out.append({**{k: h.get(k) for k in ("host", "hostnames", "tags", "os", "notes")}, "ports": ports,
-                    "facts_n": len(facts), "fact_groups": fact_groups(facts)})
+        out.append({**{k: h.get(k) for k in ("host", "hostnames", "tags", "os", "notes")},
+                    "addresses": HP.recorded(st, h["host"]), "ports": ports, "facts_n": len(facts),
+                    "fact_groups": fact_groups(facts)})
     return out
 
 
@@ -344,7 +346,7 @@ def frag_host(v: TabView, out: dict[str, Any]) -> None:
     names = dict.fromkeys((host, *at.get(host, ())))
     held = on_host(v, names.keys())
     row = next(filter(None, (RW.row_named(v.state, n) for n in names)), None)
-    maps = _told(mp, _maps(mp, at, [host])[host])
+    maps = _told(v.state, mp, _maps(mp, at, [host])[host])
     if h is not None or maps or row or any(held.values()):
         out["host"] = {"host": host, "listed": _listed(v, ranked, h) if h is not None else None, "addresses": at.get(host, []),
                        "maps": maps, "row": row, **held}
@@ -374,4 +376,4 @@ def reads(_v: TabView) -> Reads:
 
 FRAGMENTS: dict[str, Fragment] = {
     "counts": Fragment(frag_counts, EVERY),
-    "host": Fragment(frag_host, replace(EVERY, asked={"host": lambda v: v.q.get("host", "")}))}
+    "host": Fragment(frag_host, replace(EVERY, parts=EVERY.parts | {HP.ADDRESSES}, asked={"host": lambda v: v.q.get("host", "")}))}

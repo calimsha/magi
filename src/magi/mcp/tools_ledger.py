@@ -214,7 +214,7 @@ RECORDS: tuple[Record, ...] = (
     Record("record_map", (M.MapUpsertHost, M.MapUpsertComponent), keys=("host", "component"),
            omit=frozenset({"drop_hostnames", "run", "guessed"}), lists=("hosts", "components"), many=M.MAP_ENTRIES_MAX, doc=(
         "Record surface facts of several hosts or source components: each object of `hosts` is a `host` with its ports, "
-        "facts, hostnames, os; each of `components` a `component` with its entrypoints, each HTTP route named "
+        "facts, hostnames, os and its other addresses; each of `components` a `component` with its entrypoints, each HTTP route named "
         "`METHOD /path` as the application serves it, and facts. Recording a host or component again merges into it. "
         "Each entry is admitted on its own: the reply names each refused one by its list and position, with the reason, "
         "and the others are recorded.")),

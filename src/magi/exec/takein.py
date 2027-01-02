@@ -99,7 +99,7 @@ def _address(sc: ScopeCheck, store: EventStore, a: str) -> Reading:
         return _unread("its routes and what the scope's names resolve to")
     if (near := _beside(routes, anchors, a)) is not None:
         return Reading(False, f"{a} is beside {near}: as likely as not another person's machine; {BEHIND}")
-    by = "the map holds a declared name on it" if a in mapped else _named(sc, hosts, homes, a)
+    by = "the map holds a declared name on it" if a in mapped else _named(sc, st, hosts, homes, a)
     if by is None:
         return Reading(False, f"no record of a host in scope names {a}, so it is a guess: record where the target gave it "
                               "(record_map: a fact of the host whose answer, file or certificate holds the address), then "
@@ -148,14 +148,15 @@ def _beside(routes: Collection[Route], declared: Iterable[Net], a: str) -> str |
     return None
 
 
-def _named(sc: ScopeCheck, hosts: Iterable[Mapping[str, Any]], homes: Collection[str], a: str) -> str | None:
-    """Which record of a host in scope, by its key, a name it lists or an address in `homes`, names address `a`: a fact
-    of its map host, but for the reach probe's own, which name the pod's side."""
+def _named(sc: ScopeCheck, st: Mapping[str, Any], hosts: Iterable[Mapping[str, Any]], homes: Collection[str], a: str) -> str | None:
+    """Which record of a host in scope, by its key, a name it lists or an address in `homes`, names address `a`: its own
+    addresses, or a fact of its map host, but for the reach probe's own, which name the pod's side."""
     for h in hosts:
-        for f in h.get("facts") or ():
-            if f["what"] not in (R.FACT, R.ROUTE_FACT) and _mentions(f"{f['what']} {f.get('value')}", a) \
-                    and (h["host"] in homes or any(map(sc.holds, RW.called(h)))):
-                return f"a record of {h['host']} names it ({f['what']})"
+        of = "addresses" if a in PL.recorded(st, h["host"]) else next(
+            (f["what"] for f in h.get("facts") or () if f["what"] not in (R.FACT, R.ROUTE_FACT)
+             and _mentions(f"{f['what']} {f.get('value')}", a)), None)
+        if of is not None and (h["host"] in homes or any(map(sc.holds, RW.called(h)))):
+            return f"a record of {h['host']} names it ({of})"
     return None
 
 
@@ -164,6 +165,7 @@ def _mentions(text: str, a: str) -> bool:
 
 
 def mapped_on(store: EventStore, name: str) -> list[str]:
-    """The addresses the map lists `name` on, and those the facts of its own map host name."""
-    return [a for h in RW.hosts_naming(store.map, (name,)) if name in RW.called(h)
-            for a in (address_key(h["host"]), *PL.own_addresses(h)) if a is not None]
+    """The addresses the map lists `name` on, and those its own map host holds."""
+    with store.borrowed() as (st, mp):
+        return [a for h in RW.hosts_naming(mp, (name,)) if name in RW.called(h)
+                for a in (address_key(h["host"]), *PL.recorded(st, h["host"])) if a is not None]

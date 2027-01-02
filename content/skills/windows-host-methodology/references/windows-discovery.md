@@ -153,6 +153,9 @@ Get-NetRoute
 Get-NetTCPConnection | Select-Object LocalAddress,LocalPort,State,RemoteAddress,RemotePort,OwningProcess | Sort-Object State,LocalPort   :: State 'Listen' = local listeners (incl. loopback-only), 'Established' = live sessions
 ```
 
+Record each address of the host's own interfaces in its `addresses` (`record_map`), the prefix length allowed. A gateway,
+a neighbour or a name server is another machine: a fact of this host names it.
+
 ### Domain Context
 
 ```cmd

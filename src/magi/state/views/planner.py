@@ -35,6 +35,7 @@ from .. import landing as LD
 from .. import leases as LS
 from .. import lifecycle as LC
 from .. import neutral as N
+from .. import placement as HP
 from .. import rank as RK
 from .. import reach as R
 from .. import rows as RW
@@ -66,6 +67,8 @@ def _surface(st: dict, mp: Mapping, si: str) -> tuple[dict | None, str]:
                           for p in h.get("ports", [])[:8])
         extra = len(h.get("ports", [])) - 8
         text = (ports or "no ports mapped") + (f" (+{extra} more)" if extra > 0 else "")
+        if held := HP.recorded(st, h["host"]):
+            text += "  addresses: " + ", ".join(held)
         if surf := gui_surface(h.get("ports", [])):
             text += "  screen: " + "; ".join(surf)
     elif comp:

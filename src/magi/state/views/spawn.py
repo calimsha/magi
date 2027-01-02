@@ -34,6 +34,7 @@ from .. import leases as LS
 from .. import lifecycle as LC
 from .. import obligations as OB
 from .. import pipeline_runs as RN
+from .. import placement as HP
 from .. import rank as RK
 from .. import reach as R
 from .. import rows as RW
@@ -194,13 +195,14 @@ def _port_keys(p: dict) -> tuple[str, str]:
     return f"{p['port']}/{p.get('proto') or 'tcp'}", FC.subject_key(product.lower(), product)
 
 
-def _host_lines(h: dict, ports: frozenset[str] | None = None) -> list[str]:
-    """A map host, with only the ports that `ports` names (`_port_keys`) when given. Its business object types are left
-    to a section of their own."""
+def _host_lines(h: dict, addresses: Sequence[str], ports: frozenset[str] | None = None) -> list[str]:
+    """A map host with the `addresses` recorded for it, and with only the ports that `ports` names (`_port_keys`) when
+    given. Its business object types are left to a section of their own."""
     surf = gui_surface(h.get("ports", []))
     shown = [p for p in h.get("ports", []) if ports is None or not ports.isdisjoint(_port_keys(p))]
     return ["surface: %s %s os=%s tags=%s" % (h["host"], ",".join(h.get("hostnames", [])) or "-",
                                               h.get("os") or "?", ",".join(h.get("tags", [])) or "-"),
+            *([f"  addresses: {', '.join(addresses)}"] if addresses else []),
             *bounded(None, [_port_line(p) for p in shown], BRIEF_LIMITS["ports"]),
             *_fact_lines([f for f in h.get("facts", []) if not EN.is_object_fact(f["what"])]),
             *(["screen surfaces: " + "; ".join(surf) + "  (rules/core.md §5b; one entry point among others)"]
@@ -218,10 +220,10 @@ def _component_lines(comp: dict) -> list[str]:
             *_fact_lines(comp.get("facts", []))]
 
 
-def _mapped_lines(h: dict | None, comp: dict | None, ports: frozenset[str] | None = None) -> list[str]:
+def _mapped_lines(st: dict, h: dict | None, comp: dict | None, ports: frozenset[str] | None = None) -> list[str]:
     if not h and not comp:
         return ["surface: nothing mapped yet — cold target, recon first"]
-    return [*(_host_lines(h, ports) if h else []), *(_component_lines(comp) if comp else [])]
+    return [*(_host_lines(h, HP.recorded(st, h["host"]), ports) if h else []), *(_component_lines(comp) if comp else [])]
 
 
 # What reopened a row, by the reason of its grant (`models.RevisitReason`); `{key}` is the grant's `cred` in words
@@ -764,7 +766,7 @@ SECTIONS: tuple[Section, ...] = (
     Section("track", ALWAYS, track_brief),
     Section("lease", ALWAYS, lambda r: lease_brief(r.st, r.si)),
     Section("reach", ALWAYS, lambda r: R.brief_lines(r.st, r.host, r.si)),
-    Section("map", STAGE, lambda r: _mapped_lines(r.host, map_component(r.st, r.mp, r.si), r.ports)),
+    Section("map", STAGE, lambda r: _mapped_lines(r.st, r.host, map_component(r.st, r.mp, r.si), r.ports)),
     Section("tables", ALWAYS, lambda r: _table_lines(r.st, r.si),
             ("tables the harness keeps of this host, its runs' newest first, then the endpoints something else names; "
              'artifact_query(artifact="<artifact>", q="<column>=<text>") reads one:'), "tables"),
