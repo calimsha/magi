@@ -25,9 +25,9 @@ by the number, the page is that of the service there, and the topic's pages stan
 port. Whether a topic asks the table is a key of its row in `content/leads.yaml`; `service` and `login` do. The site is a worker's
 word: it chooses among the ports the map holds open, so it picks a page and never a target.
 
-**The map is read as each stage is made and the choice is stored nowhere else.** The start's record carries the skill and the
-references it came to. A stage that a hand-back left is made in the pass after it, so a service first seen while it waits reaches
-its session by the steer. A service that one session maps is in the material of the next stage for which nobody names a skill.
+**The map is read as each stage is made.** The stage carries the skill and the references it came to, and no record of its own
+keeps the choice. A stage that a hand-back left is made in the pass after it, so a service first seen while it waits reaches its
+session by the steer. A service that one session maps is in the material of the next stage for which nobody names a skill.
 
 **A page reaches a session once.** A steer of the harness carries no page that its session began the stage with: the line that says
 what was seen still comes, alone. A session that took a stage up from another began with the stage's skill and without its
