@@ -145,8 +145,10 @@ class StepRig:
         works = self.c.effects
         if works._waker is not None and works._waker.get_loop().is_closed():
             works._waker = None
-        for w in [w for w in works._ended if w.key == REAP and w.task.cancelled()]:
-            works._ended.remove(w)
+        for w in {id(w): w for w in (*works._ended, *works.works.values())
+                  if w.key == REAP and (w.task.get_loop().is_closed() or w.task.done() and w.task.cancelled())}.values():
+            if w in works._ended:
+                works._ended.remove(w)
             works._drop(w)
 
     def ends(self) -> str:
