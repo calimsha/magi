@@ -184,5 +184,4 @@ def test_the_hosts_of_a_range_within_its_bound_are_worked_while_the_rest_wait_fo
         assert (LC.state(row), LC.decomposed(row)) == ((LC.COVERED, False) if answer == "approved" else (LC.DEFERRED, True))
         [told] = NT.not_tested(s, st, mp).seeds
         assert GL.covered(st) and told.seed == NET
-        assert [g.said for g in told.left if "host(s)" in g.said] == (
-            [] if answer == "approved" else ["1 host(s) found there were made no target, and not tested"])
+        assert (told.found, told.worked) == (2, 1 + (answer == "approved"))

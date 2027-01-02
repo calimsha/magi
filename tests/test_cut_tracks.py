@@ -6,7 +6,6 @@ from unittest.mock import patch
 
 import pytest
 from fixtures.coordinator import (
-    NET,
     coordinator,
     cut_coordinator,
     decide,
@@ -138,9 +137,9 @@ def test_a_network_that_joins_during_a_run_is_marked_for_its_scout_in_the_write_
 
 
 def test_a_row_no_scout_binding_serves_waits_for_none_from_the_pass_that_finds_it_so(tmp_path, monkeypatch):
-    c = coordinator(lab(tmp_path, hosts=(NET,)), idle_runtime())
+    c = coordinator(lab(tmp_path, hosts=("*.corp.lab",)), idle_runtime())
     SD.seed(c)
-    assert TK.pending(c) == {NET: "scout"}
+    assert TK.pending(c) == {"*.corp.lab": "scout"}
     monkeypatch.setattr(c.capacity, "pick", lambda role, **_k: None)
     assert asyncio.run(SD.track_stage(c)) is False
     assert TK.pending(c) == {}

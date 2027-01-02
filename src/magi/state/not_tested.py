@@ -17,11 +17,8 @@ from dataclasses import dataclass
 from functools import cache
 from typing import TYPE_CHECKING, Final, NamedTuple
 
-from magi.addresses import address_key
-
 from . import artifacts as SA
 from . import attempts as AT
-from . import closures as CL
 from . import cve_tries as CT
 from . import dead_ends as DE
 from . import facets as FC
@@ -31,7 +28,6 @@ from . import inventory as IV
 from . import lifecycle as LC
 from . import picks as PK
 from . import pipeline_runs as RN
-from . import placement as PL
 from . import rows as RW
 from . import scanned as SC
 from . import tracks as TR
@@ -539,16 +535,8 @@ def _seeds(store: EventStore, r: _Read, mp: Mapping, seeds: Mapping[str, str],
                  if FC.declared(f) and state not in (FC.CLOSED, FC.WITHDRAWN)]
         runs = [g for about, run in _runs(r.st, si) if (g := _run(r.st, about, run, r.terms)) is not None]
         out.append(SeedGaps(si, len(found), sum(live for _, live in found), sum(host in verdicts for host, _ in found),
-                            (*steps, *runs, *([] if found else _rowless(r.st, mp, inside)))))
+                            (*steps, *runs)))
     return tuple(out)
-
-
-def _rowless(st: Mapping, mp: Mapping, inside: Callable[[str], bool]) -> list[Gap]:
-    """The line on the addresses `inside` a range that the map holds and no row works, those excluded left out."""
-    rows, out = RW.own_names(st), CL.excluded(st)
-    n = sum((a := address_key(h["host"])) is not None and inside(a) and a not in rows and PL.holder(st, a) is None and not out(a)
-            for h in RW.hosts(mp))
-    return [Gap(f"{n} host(s) found there were made no target, and not tested")] if n else []
 
 
 def _groups(store: EventStore, st: Mapping, mp: Mapping, seeds: Mapping[str, str], verdicts: Mapping[str, str],
