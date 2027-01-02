@@ -22,6 +22,8 @@ from . import findings as F
 from . import footholds as FH
 from . import goals as GL
 from . import rows as RW
+from .leases import PROVIDED_FOUND_ON
+from .secret_gate import holds_ref, shown_cred
 from .tracks import host_of
 
 STEPS_MAX: Final = 24           # the steps shown
@@ -201,3 +203,96 @@ def _holding(held: Mapping[FH.Foothold, FH.Held], at: FH.Foothold) -> FH.Held | 
     return held.get(at) or next((h for g, h in held.items() if not h.lost and FH.covers(g, at)), None)
 
 
+# ---------------------------------------------------------------- as a document tells them
+
+UNSURE: Final = "a step that no review confirms"
+ACCOUNTS_TOLD: Final = 4
+
+
+class Line(NamedTuple):
+    """A step of a way in words. One that is not `sure` holds UNSURE alone."""
+    what: str
+    place: str
+    how: str                # the technique as a session wrote it, else what the records say
+    start: str              # what there is to say of where it started, "" for a start that a record names
+    finding: str            # the accepted finding that proves it, "" for none
+    gain: FH.Gain | None    # None for the steps in the folded middle of a way
+
+
+def ways(st: Mapping, p: Paths, end: End, *, refs: bool) -> list[list[Line]]:
+    """The ways to `end`, each from its first step. `refs`: a secret is told by its reference too, which no client reads."""
+    out = list[list[Line]]()
+    for r in end.reached:
+        way = list[Line]()
+        for x in _back(p, r.at):
+            way.append(_line(st, x, refs=refs))
+            if x.skipped:
+                way.append(Line(f"{x.skipped} steps that are not listed here", "", "", "", "", None))
+        if way:
+            out.append(way[::-1])
+    return out
+
+
+def _line(st: Mapping, x: Shown, *, refs: bool) -> Line:
+    s, link = x.step, st["attack_chain"][x.step.link - 1] if x.step.link else {}
+    made = RW.find(st["findings"], "id", x.finding) or {}
+    if x.claimed or link.get("finding") and not F.accepted(RW.find(st["findings"], "id", link["finding"]) or {}):
+        return Line(UNSURE, "", "", "", "", s.at)
+    c = (RW.find(st["cred_approvals"], "cred", s.at.credential) or {"cred": s.at.credential}) if isinstance(s.at, FH.Secret) else {}
+    given = c.get("found_on") == PROVIDED_FOUND_ON
+    if isinstance(s.at, FH.Foothold):
+        who = [a for a in x.accounts if refs or not holds_ref(a)]
+        what = FH.WORDS[s.at.level] + (f", as {', '.join(who[:ACCOUNTS_TOLD])}" if who else "") + (f" and {n} more" if (n := len(who) - ACCOUNTS_TOLD) > 0 else "")
+        place = f"{s.at.host} {FH.place_text(s.at) or 'machine'}"
+    elif isinstance(s.at, FH.Secret):
+        ref, user = shown_cred(c)
+        what = (c.get("type") or "secret").replace("-", " ") + user.replace(", user", " of", 1) + (f" ({ref})" if refs else "")
+        place = "" if given else next(iter((c.get("found_on") or "").split()), "")
+    else:
+        what, place = made.get("title") or s.at.finding, host_of(made.get("scope_item") or "")
+    how = link.get("via") or ("given by the client" if given else "derived from the secret before" if isinstance(s.at, FH.Secret) and isinstance(s.start, FH.Secret)
+                              else "found with the step before" if isinstance(s.at, FH.Secret) and s.start is not None
+                              else "the secret before was used" if isinstance(s.start, FH.Secret) else "")
+    start = ("start worked out from the records" if s.by in ("credential", "support") else "" if s.by else "start not recorded")
+    return Line(what, place, how, start, x.finding if F.accepted(made) else "", s.at)
+
+
+def end_words(st: Mapping, end: End) -> str:
+    """What `end` is called: the goal as the engagement has it, or the title of the finding."""
+    row = GL.find(st, end.id) if end.kind == "goal" else RW.find(st["findings"], "id", end.id)
+    return (row or {}).get("text" if end.kind == "goal" else "title") or end.id
+
+
+def alone(p: Paths, end: End) -> bool:
+    """Whether all that is known of `end`, an effect, is its finding: no step before it and no start."""
+    return end.kind == "effect" and all(x.step.start is None and not x.step.by and not x.step.link for x in p.steps if x.step.at == end.reached[0].at)
+
+
+def told(st: Mapping, p: Paths) -> list[str]:
+    """Every end with its ways, a line a step, for a reader inside the engagement."""
+    out: list[str] = []
+    for end in p.ends:
+        out.append(f"{'goal met' if end.kind == 'goal' else 'effect'} {end.id}: {end_words(st, end)}")
+        if alone(p, end):
+            out[-1] += " (no way to it is recorded)"
+            continue
+        of = ways(st, p, end, refs=True)
+        for n, way in enumerate(of, 1):
+            out += [f"  way {n} of {len(of)}:"] if len(of) > 1 else []
+            out += [f"  {i}. " + "; ".join(filter(None, (" on ".join(filter(None, (x.what, x.place))), x.how, x.start, x.finding))) for i, x in enumerate(way, 1)]
+        out += [] if of else ["  how it was reached is not recorded"]
+    return out + ([f"{p.more_ends} more ends are left out"] if p.more_ends else [])
+
+
+def apart(st: Mapping, p: Paths) -> list[tuple[int, dict]]:
+    """The links that may be told (`chain_links.links`), each with its number, on no way that `told` gives."""
+    on = {x.step.link for end in p.ends for r in end.reached for x in _back(p, r.at)}
+    return [(n, x) for n, x in CL.links(st) if n not in on]
+
+
+def _back(p: Paths, to: FH.Gain | None) -> list[Shown]:
+    at, out = {x.step.at: x for x in p.steps}, list[Shown]()
+    while to is not None and (x := at.get(to)) is not None:
+        out.append(x)
+        to = x.step.start
+    return out

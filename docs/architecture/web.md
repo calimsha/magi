@@ -164,9 +164,7 @@ The colour schemes are listed once, in `web/themes.json`, which the server, the 
 
 Under Intel the Chain page shows how the run got where it is, in two views. Path opens first. Hosts (`?view=hosts`) is offered once footholds stand or stood on more than one host. What is open on either is in the URL, so it can be shared.
 
-**Path** draws the [ways](ledger.md#footholds) from left to right, each to an *end*. The ends are the goals that were met, the newest first, and below them the steps whose accepted finding of high or critical severity is demonstrated. Nobody types an end. A goal is joined to its step through the results its declaration names: by the finding that documents a result or, where none does, as with a flag that was read, by the strongest foothold the run then held on that host, which counts as worked out. A goal met by the operator's word alone stands without a way. Goals that are open, findings that await their review and accepted ones without a demonstration are counted in one line.
-
-A page holds at most 24 steps and 12 ends. Steps that several ways share are drawn once. The middle of a way that does not fit is folded, and the ends that find no room are counted. Accesses that led to no end are drawn where every step fits, and otherwise stand in a list that opens under the picture. While there is no end, the newest accesses with their ways fill the page. The client folds the middle of a way once more where the window is narrower than the picture, and shows it whole on a click.
+**Path** draws the [ways](ledger.md#ways) from left to right, each to an [end](ledger.md#ends). Goals that are open, findings of high or critical severity that await their review and accepted ones without a demonstration are counted in one line. Accesses that led to no end are drawn where every step fits, and otherwise stand in a list that opens under the picture. While there is no end, the newest accesses with their ways fill the page. The client folds the middle of a way once more where the window is narrower than the picture, and shows it whole on a click.
 
 **Hosts** draws a box for each host on which something is or was held, grouped by network, and an arrow for each pair of hosts of which one led to the other. The network is the smallest that a tunnel or the scope names for the host, else its /24 or /64, or the domain above its name. Each network tells how many of its hosts are held, lost, reached and without a way in, and those without a box are counted under the picture. A host opens with what is still open there and, not counted, what nobody tried.
 
@@ -174,7 +172,7 @@ An arrow is dashed where code worked out where the step started. A small circle 
 
 A link that neither view draws is listed under Path by its number: one that was taken back, or one recorded without the things it joins, as in an older engagement. The server decides what is shown and in which order, and the client where it stands. Techniques, titles and accounts are text that a worker or a target wrote and are drawn as text, never as markup. A secret goes by the name it has on the Credentials page.
 
-*In the code:* `state/paths.py` (`paths`, `STEPS_MAX`, `ENDS_MAX`), `web/foothold_map.py` (`path`, `hosts`, `apart`, `left`, `undrawn`), `web/tabs/intel.py` (`frag_hops`, `frag_accesses`, `frag_foothold`, `shown_end`), `client/src/lib/path.ts`, `client/src/lib/hostmap.ts`, `client/src/views/intel/ChainView.vue`.
+*In the code:* `state/paths.py` (`paths`), `web/foothold_map.py` (`path`, `hosts`, `apart`, `left`, `undrawn`), `web/tabs/intel.py` (`frag_hops`, `frag_accesses`, `frag_foothold`, `shown_end`), `client/src/lib/path.ts`, `client/src/lib/hostmap.ts`, `client/src/views/intel/ChainView.vue`.
 
 ## The Access page
 

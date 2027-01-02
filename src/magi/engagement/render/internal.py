@@ -9,9 +9,9 @@ from __future__ import annotations
 
 from typing import get_args
 
-from magi.state import chain_links as CL
 from magi.state import dead_ends as DE
 from magi.state import inventory as IV
+from magi.state import paths as P
 from magi.state import rank as RK
 from magi.state import rows as RW
 from magi.state.findings import claim_reviewed, confirmation_word, findings
@@ -84,15 +84,23 @@ def _not_accepted(r: Report) -> list[str]:
 
 
 def _chain(r: Report) -> list[str]:
-    def finding(x: dict) -> str | None:
-        if not x.get("finding"):
-            return None
-        rid = r.rendered(str(x["finding"]))
-        return f"{x['finding']} ({MD.link(rid)})" if rid else f"{x['finding']} (outside this selection)"
-    rows = [[n, x["from"], x["to"], x["via"], x.get("credential"), finding(x), x.get("status")]
-            for n, x in CL.links(r.state)]
-    return ["## Attack chain", "",
-            *(MD.table(["#", "From", "To", "Via", "Credential", "Finding", "Status"], rows) or ["No link is recorded.", ""])]
+    def finding(fid: object) -> str | None:
+        return None if not fid else f"{fid} ({MD.link(rid) if (rid := r.rendered(str(fid))) else 'outside this selection'})"
+    out: list[str] = []
+    for end in r.paths.ends:
+        of = P.ways(r.state, r.paths, end, refs=True)
+        out += [f"### {'Goal met' if end.kind == 'goal' else 'Effect'} {end.id}: {MD.plain(P.end_words(r.state, end))}", "",
+                *([f"Declared with the words: {MD.plain(end.note)}", ""] if end.note else [])]
+        for n, way in enumerate(of, 1):
+            out += [f"Way {n} of {len(of)}:", ""] if len(of) > 1 else []
+            out += MD.table(["#", "Step", "Place", "Technique", "Start", "Finding"],
+                            [[i, x.what, x.place, x.how, x.start, finding(x.finding)] for i, x in enumerate(way, 1)])
+        out += [] if of else ["How it was reached is not recorded.", ""]
+    if r.paths.more_ends:
+        out += [f"More ends, not listed here: {r.paths.more_ends}.", ""]
+    rows = [[n, x["from"], x["to"], x["via"], x.get("credential"), finding(x.get("finding")), x.get("status")] for n, x in P.apart(r.state, r.paths)]
+    return ["## Attack chain", "", *out, *(["### Links on no way above", ""] if rows and out else []),
+            *(MD.table(["#", "From", "To", "Via", "Credential", "Finding", "Status"], rows) or ([] if out else ["No end was reached and no link is recorded.", ""]))]
 
 
 def _dead_ends(r: Report) -> list[str]:

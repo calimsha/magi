@@ -31,9 +31,10 @@ them: their only prose is the report text you record (see Report text below).
 
 <!-- /has -->
 1. **`analysis.md`** — the internal synthesis: findings grouped by root cause, chains (where
-   one finding enables or amplifies another) built from the ledger's chain links the assignment
-   lists with their status (a `failed` link was taken back, and a `hypothesis`, which older ledgers
-   hold, was never tried: report neither as a working step),
+   one finding enables or amplifies another) built from the ways to each end, which the debrief
+   tells step by step, and from the chain links on no such way, which the assignment lists with
+   their status (a `failed` link was taken back, and a `hypothesis`, which older ledgers hold, was
+   never tried: report neither as a working step),
    ranking by actual impact using the shared severity rubric (`skill_ref('web-methodology', 'severity')`),
    and a coverage section that
    reports the breakdown by verdict (`clean` is high-confidence nothing-here; `exhausted_budget` and

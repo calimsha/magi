@@ -277,7 +277,7 @@ A link to a level that an account holds records that right in the same write, as
 
 A link whose finding awaits review waits with it. Acceptance makes the link count without another record; rejection or merge removes it from the path. A lead, a rejected finding and an unknown one are refused. Recorded again without a finding, a link keeps the one it had, and without `reaches` the targets it reached.
 
-A link stands when it is `confirmed` or has no status, and the finding it names, if any, is accepted. The checklist step that asks how an account was gained is closed by a standing, `confirmed` link that ends where that account runs commands on the row's machine, whichever row recorded it. Reports, the debrief and the graph leave waiting links out; the operator's list labels them as waiting. All readers retain each link's original number. In an older ledger the two ends are free texts, a link may be a `hypothesis`, and it may name the facet it settles. Such links are listed as they are and join nothing.
+A link stands when it is `confirmed` or has no status, and the finding it names, if any, is accepted. The checklist step that asks how an account was gained is closed by a standing, `confirmed` link that ends where that account runs commands on the row's machine, whichever row recorded it. Reports and the debrief leave waiting links out; the operator's pages say that a finding waits for its review. All readers retain each link's original number. In an older ledger the two ends are free texts, a link may be a `hypothesis`, and it may name the facet it settles. Such links are listed as they are and join nothing.
 
 While a result goal is unmet, the reply to a link that reaches a foothold nobody held names the goals of the session's target and of the engagement, and the session looks for them before it goes on. Rights on other targets are the planner's: a link names in `reaches` the targets, the range or the `*.` name they cover, and the planner is woken with those whose goal is open, that of a lead's row or a surface among them ([`sessions.md`](sessions.md#the-planners-session)). Only a link that ends where no other crossed link does wakes it so.
 
@@ -303,6 +303,14 @@ The tunnel comes before a secret whose own start is unknown. Four rules keep one
 A start that code works out is read at the position of the record, so nothing gained later changes it. It stands in no record, and every reader says that it was worked out.
 
 *In the code:* `state/footholds.py` (`Ways`, `legs`), `state/fold/footholds.py` (`p_footholds_creds`).
+
+### Ends
+
+An **end** is what a way leads to, and nobody types one. The ends are the goals that were met, the newest first, and below them the steps whose accepted finding of high or critical severity is demonstrated. A goal is joined to its step through the results its declaration names: by the finding that documents a result or, where none does, as with a flag that was read, by the strongest foothold the run then held on that host, which counts as worked out. A goal met by the operator's word alone stands without a way. To administer a machine is a step like any other.
+
+At most 12 ends with 24 steps are told. Steps that several ways share are told once, the middle of a way that does not fit is folded, and what is left out is counted. Intel ([`web.md`](web.md#the-chain-page)), the client's report, the ledger document and the debrief tell the same ways.
+
+*In the code:* `state/paths.py` (`paths`, `ways`, `told`, `STEPS_MAX`, `ENDS_MAX`).
 
 ## Cleanup items and fixtures
 
