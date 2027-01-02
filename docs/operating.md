@@ -1033,7 +1033,7 @@ A finding opens with its review, its proof and its write-up:
 
 The planner answers in its thread, and what it proposes waits on a card until you approve it:
 
-![The Planner tab with where the run stands, a proposal and a gate that waits](images/planner.png)
+![The Planner tab with a question, its answer and a proposal that waits](images/planner.png)
 
 Under Intel the ways run from left to right to the goals that were met and the grave effects that were proven. A step
 opens under the picture with the technique, the proof and the finding of each step on its way. Where the run holds something
