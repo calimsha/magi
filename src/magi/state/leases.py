@@ -19,6 +19,7 @@ from . import gates as GT
 from . import lifecycle as LC
 from . import listeners as L
 from . import models as M
+from . import supports as SU
 from . import tracks as TR
 from .frozen import freeze
 from .rows import find, names_of
@@ -436,10 +437,10 @@ def exclusive_refusal(st: Mapping, si: str, ref: object, *, ix: Index | None = N
 
 class Wait(NamedTuple):
     """What a row waits for: exclusive accounts or a recorded session of a single-session account of its host, the
-    decision of another row's gate, or ports of the pod that another row holds."""
+    decision of another row's gate, ports of the pod that another row holds, or the support it is worked through."""
     kind: M.WaitFor
     accounts: int = 0                                       # how many it needs at once: those it held and one more
-    # what that gate asks about (`gate_ask.shared`), or under `port` the ports
+    # what that gate asks about (`gate_ask.shared`), or under `port` the ports and under `support` the support
     on: Mapping[str, list[str]] = MappingProxyType({})
 
     @property
@@ -452,7 +453,7 @@ def waiting(h: Mapping) -> Wait | None:
     if n := h.get("waiting_accounts"):
         return Wait("account", int(n))
     if on := h.get("waiting_on"):
-        return Wait("port" if "port" in on else "decision", on=on)
+        return Wait("port" if "port" in on else "support" if "support" in on else "decision", on=on)
     return Wait("session") if h.get("waiting_session") else None
 
 
@@ -547,18 +548,27 @@ def unmet(st: Mapping, si: str, wait: Wait, *, ix: Index | None = None) -> bool:
         return bool(GA.others(st, si, wait.on))
     if wait.kind == "port":
         return bool(L.taken(st, si, wait.ports))
+    if wait.kind == "support":
+        return SU.down(st, si) is not None
     if wait.kind == "session":
         return bool(single(st, si, ix=ix)) and turn_open(st, si, ix=ix) is None
     return len(free_each(st, si, ix=ix)) + len(held(st, si, ix=ix)) < needed(st, si, wait, ix=ix)
+
+
+def _kept_by(st: Mapping, si: str, wait: Wait | None, *, ix: Index | None = None) -> Wait | None:
+    """What keeps row `si` from starting: `wait`, its last hand-back's, while it is unmet, else the support that is down
+    under it, whatever the row handed back."""
+    if wait is not None and unmet(st, si, wait, ix=ix):
+        return wait
+    return None if (su := SU.down(st, si)) is None else Wait("support", on={"support": [su]})
 
 
 def start_wait(st: Mapping, si: str, waiting: Mapping[str, Wait] | None = None, *,
                ix: Index | None = None) -> str | None:
     """What keeps row `si` from starting, None when it waits for nothing. `waiting` is `waits(st)`, for a caller that
     asks of many rows."""
-    if (w := (waits(st) if waiting is None else waiting).get(si)) is not None and unmet(st, si, w, ix=ix):
-        return waiting_text(w)
-    return None
+    w = _kept_by(st, si, (waits(st) if waiting is None else waiting).get(si), ix=ix)
+    return None if w is None else waiting_text(w)
 
 
 def _standing(st: Mapping, si: str, waiting: Mapping[str, Wait]) -> str:
@@ -580,21 +590,29 @@ def waiting_text(wait: Wait) -> str:
         return "waits for a decision another row asked for"
     if wait.kind == "port":
         return f"waits for port {', '.join(map(str, wait.ports))} of the pod"
+    if wait.kind == "support":
+        return f"waits for {', '.join(wait.on['support'])}"
     if wait.kind == "session":
         return "waits for the recorded session of a single-session account of its host"
     return f"waits for {wait.accounts} test account{'' if wait.accounts == 1 else 's'} of its host"
 
 
 def standing_waits(st: Mapping, *, ix: Index | None = None) -> dict[str, Wait]:
-    """Row -> what it waits for, of the rows whose wait keeps them from starting."""
-    return {si: w for si, w in waits(st).items() if unmet(st, si, w, ix=ix)}
+    """Row -> what it waits for, of the rows with no session at work that a wait keeps from starting."""
+    of, active = waits(st), set(TR.active(st))
+    return {si: w for r in st["coverage"] if (si := r["scope_item"]) not in active and LC.takes_work(st, r)
+            and (w := _kept_by(st, si, of.get(si), ix=ix)) is not None}
 
 
 def wait_line(st: Mapping, si: str, wait: Wait, *, ix: Index | None = None) -> str:
     """One line for the operator on row `si`, which waits: since when, and for which gates, or who holds the accounts or
-    the ports and what those rows are doing."""
+    the ports and what those rows are doing, or which support is down and who answers for it."""
     h = find(st["handlers"], "scope_item", si) or {}
     waiting = waits(st)
+    if wait.kind == "support":
+        return f"{si} {waiting_text(wait)}: " + "; ".join(
+            SU.lost_words(s) + (f" ({_standing(st, by, waiting)})" if (by := s.get("by")) else "")
+            for s in SU.standing(st) if s["id"] in wait.on["support"])
     since = f" since {h.get('last_handback_ts') or '?'}"
     if wait.kind == "decision":
         from . import gate_ask as GA  # gate_ask imports this module

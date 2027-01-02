@@ -68,7 +68,7 @@ With no run live, the command itself applies what it recorded, except a gate dec
 | `stop --now` | cancels every worker in flight at once; the stages stay resumable |
 | `stop --signal` | a fallback that sends SIGINT to the coordinator process, which cancels every session in flight |
 | `finish [note]` | closes out with the goals as they stand, in the run that is live or the next one, until `finish-withdraw` takes it back; it needs a confirmation, and its answer names the goals left unmet |
-| `cancel <target>` | ends one worker. Named by its row, a handler ends with its helpers and its shells and jobs, and the row is held until `reopen`. A scout's row is held too. A reviewer, a reporter or a finished row's session is only ended, and a review stays owed |
+| `cancel <target>` | ends one worker. Named by its row, a handler ends with its helpers and its shells and jobs, and the row is held until `reopen`; a tunnel that other rows work through goes on. A scout's row is held too. A reviewer, a reporter or a finished row's session is only ended, and a review stays owed. Named by its id (`su-1`), such a tunnel ends for good, whoever works through it ([`sessions.md`](sessions.md#pod-work)) |
 | `hold <row>` | holds the row and ends its session; its shells, tunnels and jobs keep running |
 | `defer <row>` | sets the row aside and ends its session; a row that is closed already stays closed |
 | `reopen <row>` | releases a held row, or puts a deferred or closed one back to work |

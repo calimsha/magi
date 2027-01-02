@@ -28,6 +28,7 @@ from .. import rules as RU
 from .. import staged as SG
 from .. import standing as SD
 from .. import steers as STR
+from .. import supports as SU
 from .. import tracks as TR
 from ..allocation import rank, skipped_words
 from ..attempts import attempt_ceiling
@@ -219,6 +220,11 @@ def _listener_summary(st: dict, planner: bool) -> list[str]:
         for x in ls)]
 
 
+def _support_summary(st: dict) -> list[str]:
+    """What of the pod carries several targets, a line each."""
+    return [f"TUNNEL {SU.line(st, s)}" for s in SU.standing(st)]
+
+
 def _state_lines(rows: list[PL.HeldRow], state: str, why: Callable[[str, dict], str]) -> list[str]:
     """The facets in `state`, each by its id and what `why` says of it: a facet's name is never shown."""
     held = [(si, f) for si, ps in rows for f, s in ps if s == state]
@@ -316,6 +322,7 @@ def brief(st: dict, *, planner: bool = False, inventory: Digest | None, mp: Mapp
         *_gate_summary(st, planner),
         *_cleanup_summary(st, planner),
         *_listener_summary(st, planner),
+        *_support_summary(st),
     ])
 
 

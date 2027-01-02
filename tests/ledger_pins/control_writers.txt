@@ -8,6 +8,7 @@ commands/ops.py coverage.set                    # via lifecycle.defer_event, lif
 commands/ops.py coverage.tracks                 # via tracks.surface_event
 commands/ops.py gate.close                      # via gate_ask.withdrawal
 commands/ops.py gate.decide
+commands/ops.py support.end
 coordinator/accounts.py gate.close              # the accounts ask, and via gate_ask.settled
 coordinator/accounts.py gate.decide             # via gate_ask.settled, of an ask his no covers
 coordinator/chain.py hop
@@ -32,7 +33,6 @@ coordinator/live_commands.py gate.decide        # /reopen's and /defer's request
 coordinator/loop.py account.release             # via reactions.due
 coordinator/loop.py coverage.revisit            # via reactions.due
 coordinator/loop.py facet.stall
-coordinator/loop.py listener.release
 coordinator/loop.py notice
 coordinator/loop.py receipt                     # via receipts.receipt
 coordinator/loop.py run.end
@@ -55,6 +55,7 @@ coordinator/stages.py guardrail.add
 coordinator/stages.py handler.return
 coordinator/stages.py hop
 coordinator/stages.py listener.release
+coordinator/stages.py support.end
 coordinator/startup.py coverage.set
 coordinator/targets.py coverage.decompose
 coordinator/targets.py coverage.seed

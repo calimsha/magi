@@ -18,6 +18,7 @@ from copy import deepcopy
 from typing import TYPE_CHECKING, Any, Final, Literal, NamedTuple, get_args
 
 from . import gate_table as TB
+from . import lifecycle as LC
 from .frozen import FrozenList
 from .gate_table import (  # noqa: F401  (the names of the kinds and of a hold's options, read through this module)
     ACCESS,
@@ -112,6 +113,11 @@ def cancelled(st: Mapping[str, Any]) -> set[str]:
     """The rows whose pod work a `/cancel` ended or has still to end: from its record to the row's next start, whether
     or not the hold was answered since."""
     return {h["scope_item"] for h in st["handlers"] if h.get(CANCELLED)}
+
+
+def work_over(st: Mapping[str, Any]) -> set[str]:
+    """The rows that gave up their pod work: closed with a verdict, or cancelled by the operator (`cancelled`)."""
+    return cancelled(st) | {r["scope_item"] for r in st["coverage"] if LC.ended(r)}
 
 
 def released(e: Mapping[str, Any]) -> bool:

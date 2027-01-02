@@ -29,6 +29,7 @@ from . import queue as _queue  # noqa: F401
 from . import scanned as _scanned  # noqa: F401
 from . import scope as _scope  # noqa: F401
 from . import stages as _stages  # noqa: F401
+from . import supports as _supports  # noqa: F401
 from .registry import (
     ADMIT,
     ADMIT_PROJECTED,

@@ -364,7 +364,7 @@ Steering it:
 |---|---|
 | `magi steer <target> "<instruction>"` | reaches the target's session at its next tool result, or its next session. `--interrupt` stops the running turn for it |
 | `magi hold <target>`, `magi reopen <target>` | stops the session of a target and starts no other; its jobs in the pod go on. Reopen takes it up again, and works a finished target once more |
-| `magi cancel <target> --yes` | ends its session and what it runs in the pod, and holds the target; the harness's own scans go on |
+| `magi cancel <target> --yes` | ends its session and what it runs in the pod, and holds the target; the harness's own scans go on, and so does a tunnel that other targets are worked through. With the tunnel's id in place of the target, such as `su-1`, it ends that tunnel for good |
 | `magi defer <target>` | sets a target aside |
 | `magi prioritise <target>`, `magi prioritise-clear <target>` | works it before the others, or takes that back; a target whose work a model refused stays last |
 | `magi close <target> <verdict> "<reason>"` | closes a target whose questions are all ruled out; the verdict is `finding`, `clean`, `exhausted_budget` or `exhausted_transient` |
@@ -1080,7 +1080,7 @@ A step of a kind that [`roe.refused`](engagement-files.md#steps-refused-for-good
 | The Targets page says | What it means, and what you can do |
 |---|---|
 | **on hold** | a question holds it. Answer `go on` or `set aside` in its pane. A steer is read only once it is released |
-| **Waiting for an account** | another target holds the account or is logging in with it, or a gate of another target decides about it. It starts by itself later. Where the account is held, another account lets both run |
+| **Waiting on the run** | another target holds the account or the port it needs or is logging in with the account, a gate of another target decides about it, or the tunnel it is worked through is down; the line below says which. It starts by itself later. Where the account is held, another account lets both run |
 | **Marked stuck** | its stages bring no progress, or its tries are nearly used up. The next session runs on another model when the handler has a `stuck_escalation`; you can steer it |
 
 A worker that finds two targets disturbing each other over an account asks to have it `exclusive`. Once approved, one

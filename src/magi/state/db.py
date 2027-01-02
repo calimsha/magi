@@ -37,6 +37,7 @@ from . import models as M
 from . import pipeline_runs as RN
 from . import report as RP
 from . import staged as ST
+from . import supports as SU
 from . import tracks as TR
 from .kinds import KNOWLEDGE, OPERATIONS, TERMS
 from .knobs import KNOBS
@@ -756,6 +757,9 @@ SECTIONS: dict[str, _Section] = {
         _Children("names", "fixture_names", ("name",), {"name": NAME, "address": NAME}, sparse=True)), sparse=True, layer=OPERATIONS),
     "listeners": _Section("listeners", "port", {
         "port": INT, "handler": TEXT, "purpose": TEXT0}, order="port", sparse=True, layer=OPERATIONS),
+    "supports": _Section("supports", "id", {
+        "id": TEXT.of(M.SupportId), "job": TEXT, "nets": MAP.of(dict[M.Filled, M.Carried]), "ports": LIST.of(list[M.Port]),
+        "stands_on": NAMES, "by": OPT_TEXT, "state": TEXT.of(_one(SU.UP, SU.DOWN, SU.ENDED))}, sparse=True, layer=OPERATIONS),
     "scope_rules": _Section("scope_rules", "host", {
         "host": TEXT, "action": TEXT.of(M.RuleAction), "note": TEXT0}, order="host", sparse=True, layer=OPERATIONS),
     "scope": _Section("scope", "id", {

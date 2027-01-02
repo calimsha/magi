@@ -46,6 +46,7 @@ from magi.mcp import datarefresh as DRF
 from magi.mcp import panes
 from magi.pods import provisioning as PV
 from magi.state.reach import PROBE_SCRIPT
+from magi.state.supports import Job, Look
 
 OWNER_PROBE = S._OWNER_READ     # the pod script that reads an owner marker (its path the first argument)
 
@@ -499,7 +500,8 @@ class KeptFiles(dict):
 
 class FakeExec(PodNet):
     """The pod as the coordinator reaches it, over a file map. `work` is the pod work of each worker id (`job <id>`,
-    `session <name>`). Its shell answers the reach probe, the held probe and the data refresh alone."""
+    `session <name>`), and `carried` its live jobs that a look reads something of, each its owner's work too. Its shell
+    answers the reach probe, the held probe and the data refresh alone."""
 
     workspace = "/workspace"
     unreadable = False                               # the pod cannot be asked for its own addresses
@@ -513,7 +515,8 @@ class FakeExec(PodNet):
         self.reaped: list[tuple[str, ...]] = []      # the worker ids of each `reap_owner` call
         self.unkept: list[tuple[tuple[str, ...], tuple[str, ...]]] = []   # each `reap_unkept` call's arguments
         self.work: dict[str, list[str]] = {}
-        self.listening: set[int] = set()             # the ports a process of the pod listens on
+        self.listening: set[int] = set()             # the ports a process of the pod listens on, beside those of `carried`
+        self.carried: dict[str, Job] = {}
         self.moved = list(moved)                     # what `take_over` reports
         self.took: list[tuple[list[str], str]] = []  # the (earlier worker ids, worker id) of each `take_over` call
         self.broken = False                          # `take_over` raises
@@ -540,12 +543,16 @@ class FakeExec(PodNet):
         self.files[at(path)] = content
         return path
 
+    def _ended(self, jids: Iterable[str]) -> list[str]:
+        return [f"job {j}" for j in [*jids] if self.carried.pop(j, None)]
+
     def reap_owner(self, *worker_ids):
         self.reaped.append(worker_ids)
-        return [item for w in worker_ids for item in self.work.pop(w, [])]
+        return [*(item for w in worker_ids for item in self.work.pop(w, [])),
+                *self._ended(j for j, job in self.carried.items() if job.owner in worker_ids)]
 
     def reap_workers(self):
-        return self.reap_owner(*(w for w in self.work if w != "operator"))
+        return self.reap_owner(*(w for w in {**self.work, **{x.owner: [] for x in self.carried.values()}} if w != "operator"))
 
     def reap_unkept(self, keep, jobs):
         """As `ExecService.reap_unkept`: a worker outside `keep` loses its work but the jobs `jobs` names."""
@@ -557,16 +564,21 @@ class FakeExec(PodNet):
                 del self.work[w]
             else:
                 self.work[w] = left
-        return ended
+        return ended + self._ended(j for j, x in self.carried.items() if x.owner not in ("operator", *keep) and j not in jobs)
+
+    def reap_jobs(self, *jids):
+        """As `ExecService.reap_jobs`, of the jobs of `carried`."""
+        return self._ended(j for j in jids if j in self.carried and self.carried[j].owner != "operator")
 
     def work_of(self, *worker_ids):
-        return [(item, w) for w in worker_ids for item in self.work.get(w, ())]
+        return [*((item, w) for w in worker_ids for item in self.work.get(w, ())),
+                *((f"job {j}", x.owner) for j, x in self.carried.items() if x.owner in worker_ids)]
 
-    def listens_on(self, port):
-        """The answer `listening` holds, or the failure of a pod that cannot be asked (`unreadable`)."""
+    def look(self):
+        """What `carried` and `listening` hold, or the failure of a pod that cannot be asked (`unreadable`)."""
         if self.unreadable:
             raise ExecError("pod container exegol-e not found")
-        return port in self.listening
+        return Look(dict(self.carried), frozenset(self.listening).union(*(x.ports for x in self.carried.values())))
 
     def job_status(self, jid):
         """Every job still runs."""
@@ -599,11 +611,16 @@ class FakeExec(PodNet):
             return data if len(data) <= limit else S.OverCap(f"{path}: larger than {limit} bytes, not read", len(data))
         return [read(path) for path in paths]
 
-    def take_over(self, froms, worker_id):
+    def take_over(self, froms, worker_id, *, jobs=None):
+        """As `ExecService.take_over`, of the jobs of `carried`; a take-over of whole workers reports `moved` too."""
         if self.broken:
             raise RuntimeError("pod gone")
-        self.took.append((list(froms), worker_id))
-        return list(self.moved)
+        mine = [(j, x.owner) for j, x in self.carried.items() if x.owner in froms and (jobs is None or j in jobs)]
+        for j, _ in mine:
+            self.carried[j] = self.carried[j]._replace(owner=worker_id)
+        if jobs is None:
+            self.took.append((list(froms), worker_id))
+        return [*((f"job {j}", who) for j, who in mine), *(self.moved if jobs is None else ())]
 
     def shell_env_prelude(self) -> str:
         return ""

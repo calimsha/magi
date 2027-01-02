@@ -43,7 +43,7 @@ STATUSES: Final = ("working", "waiting", "stuck", "account", "idle", REVISIT, UN
 # The client's words are those of a report, which knows no live run.
 WORDS: Final[Mapping[Audience, Mapping[str, str]]] = {
     "operator": {"working": "working", "waiting": "waiting for you", "stuck": "no worker",
-                 "account": "waiting for an account", "idle": "idle", "held": "on hold",
+                 "account": "waiting on the run", "idle": "idle", "held": "on hold",
                  UNTOUCHED: "not started", IN_PROGRESS: "in progress", COVERED: "covered", DEFERRED: "deferred",
                  REVISIT: "reopened for another pass"},
     "client": {UNTOUCHED: "untouched", IN_PROGRESS: "in_progress", COVERED: "covered", DEFERRED: "deferred",

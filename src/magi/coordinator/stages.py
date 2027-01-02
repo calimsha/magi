@@ -13,8 +13,8 @@ ranking, the places on a host and the account leases."""
 from __future__ import annotations
 
 import asyncio
-import math
 import posixpath
+import time
 from collections.abc import Callable, Collection, Container, Iterable, Iterator, Mapping, Sequence
 from dataclasses import replace
 from datetime import UTC, datetime
@@ -64,6 +64,7 @@ from magi.state import reach as RC
 from magi.state import rows as RW
 from magi.state import staged as SG
 from magi.state import steers as SR
+from magi.state import supports as SU
 from magi.state import tracks as TR
 from magi.state import triggers as TRG
 from magi.state.allocation import queue_room, rank
@@ -85,6 +86,7 @@ from magi.state.models import (
 from magi.state.runs import INTERRUPTED, WORKING
 from magi.state.secret_gate import shown_cred
 from magi.state.text import on_lines
+from magi.state.triggers import HARNESS
 from magi.state.views import spawn as SV
 from magi.state.views.lease import lease_brief
 from magi.state.views.plan import first_read, start_data
@@ -96,6 +98,7 @@ from . import gate_kinds as GK
 from . import helpers as H
 from . import installs as IN
 from . import launch as LN
+from . import live_commands as LV
 from . import ordering as OR
 from . import owed as OW
 from . import passes as PS
@@ -122,7 +125,10 @@ if TYPE_CHECKING:
 
 STALL_STAGES = 3          # a row's own stages in a row with no progress before the `stall` gate holds it
 GATE_WAKE_S = 30.0        # how long a row with a decided gate waits for its other gates, so one session reads them together
-PORT_LOOK_S = 30.0        # between two looks at a port that a row waits for and its idle holder keeps
+PORT_LOOK_S = 30.0        # between two looks at the pod while a support is used or a row waits for a port
+JOB_CALLS = ("job_start", "job_wait", "job_kill", "reap")     # the recorded calls after which the pod's jobs are others
+# the records after which a support has other users, or a port another holder
+POD_RECORDS = ("listener.alloc", "handler.return", "helper.return", "coverage.set", "coverage.close", "pipeline.run", "support.end")
 PARKED_LEASE_S = 900.0    # how long a parked row keeps its account lease: the life of an emailed OTP or an mfaToken
 
 # It states no cause, since a decision, a steer or an unfinished session may have made the row due.
@@ -511,7 +517,7 @@ def _resume_brief(c: Coordinator, si: str, steers: str) -> str:
 
 def _port_brief(c: Coordinator, si: str) -> list[str]:
     """The ports row `si` holds now, for a resumed session of a row that booked one by its number, since such a port may
-    have gone back while no session of the row ran (`sweep_ports`); no line for any other row."""
+    have gone back while no session of the row ran (`looked`); no line for any other row."""
     booked = c.store.log.newest(("listener.alloc",), limit=L.RELEASES_READ)
     if not any(e["handler"] == si and not e.get("purpose") for e in booked):
         return []
@@ -643,7 +649,8 @@ def journal_waits(c: Coordinator) -> None:
     """Name the waiting rows in the journal as the run pauses. No ask is open for their wait, so nothing else tells."""
     if lines := unmet_waits(c):
         text = (f"paused with {len(lines)} row(s) waiting: " + " | ".join(lines) + " — each starts by itself once its "
-                "accounts, the session or the port it waits for are free, or the gate it waits on is decided")
+                "accounts, the session or the port it waits for are free, the gate it waits on is decided, or its path is "
+                "up again")
         c.log(f"  {text}")
         c.journal("run", text)
 
@@ -677,47 +684,77 @@ async def sweep_drains(c: Coordinator) -> None:
     _tell_kept(c, kept)
 
 
-def _numbered(c: Coordinator, listeners: Iterable[Mapping]) -> dict[int, tuple[str, str]]:
-    """Each port of `listeners` booked by its number, with the row that holds it and the time of that row's last
-    hand-back. The state is read only when there is one."""
-    return {int(x["port"]): (x["handler"], str(handler_row(c.store.state, x["handler"]).get("last_handback_ts")))
-            for x in listeners if not x.get("purpose")}
+def shut(c: Coordinator) -> bool:
+    """Whether the window of the rules of engagement is closed and no session is in flight any more."""
+    return not (c.running or c.reviewing or c.effects.scouting) and c.roe_hold() is not None
 
 
-def sweep_ports(c: Coordinator, listeners: Iterable[Mapping]) -> None:
-    """Give back each port of `listeners` booked by its number once no session of its row or of a helper of it is at work
-    and nothing of the pod listens on it, whether the row is open, held or set aside. A port is looked at once after its
-    row's last session ended, then every `PORT_LOOK_S` seconds while another row waits for it, one look at a time beside
-    the pass (`Coordinator.looking`). A pod that cannot be asked frees nothing."""
-    if c.looking or not (booked := _numbered(c, listeners)):
-        return
-    waited = {p for w in LS.waits(c.store.state).values() for p in w.ports}
-    due = {p: at for p, at in booked.items()
-           if c.effects.due(f"port {p} {at}", 1, PORT_LOOK_S if p in waited else math.inf)
-           and ended_sessions(c, at[0]) is not None}
-    if not due:
-        return
-    for p, at in due.items():
-        c.effects.count(f"port {p} {at}")
-    c.looking, pod = True, c.exec()
+def pod_at(c: Coordinator) -> tuple[int, int, bool]:
+    """What a look at the pod follows: the last call that changed its jobs, the last of `POD_RECORDS`, and `shut`."""
+    return c.store.runs.last_call(JOB_CALLS), c.store.log.last_position(POD_RECORDS), shut(c)
 
-    def look() -> list[int] | str:
-        try:
-            return [p for p in due if not pod.listens_on(p)]
-        except Exception as e:  # noqa: BLE001 - a pod that cannot be asked gives no port back
-            return f"{type(e).__name__}: {str(e)[:160]}"
 
-    def looked(free: list[int] | str) -> None:
-        c.looking = False
-        if isinstance(free, str):
-            c.log(f"  the pod could not be asked what listens on {', '.join(map(str, due))} ({free}): each stays booked")
-            free = []
-        now = _numbered(c, c.store.state.get("listeners") or ())
-        for p in free:                      # a session that began since the look may have put a listener there
-            if now.get(p) == due[p] and ended_sessions(c, due[p][0]) is not None:
-                c.apply({"kind": "listener.release", "port": p})
-        c.effects.nudge()
-    c.effects.background(look, name="port look", then=looked)
+def look_due(c: Coordinator) -> bool:
+    """Whether the pod is looked at now: once after each change of `pod_at`, and every `PORT_LOOK_S` seconds while a
+    support is used, its job outlived a kill, or a row waits for a port."""
+    st, (at, when) = c.store.state, c.looked
+    return pod_at(c) != at or time.monotonic() - when >= PORT_LOOK_S and (
+        any(w.ports for w in LS.waits(st).values()) or any(SU.users(st, s) for s in SU.standing(st))
+        or any(s["job"] in c.effects.tried for s in st.get(SU.SECTION) or ()))
+
+
+def idle_ports(c: Coordinator) -> dict[int, tuple[str, str]]:
+    """Each port that goes back once nothing of the pod listens on it, with the row that holds it and the time of that
+    row's last hand-back: no session of the row or of a helper of it is at work, and the row booked the port by its
+    number or gave its pod work up."""
+    st, over = c.store.state, GT.work_over(c.store.state)
+    return {int(x["port"]): (x["handler"], str(handler_row(st, x["handler"]).get("last_handback_ts")))
+            for x in st.get("listeners") or ()
+            if (not x.get("purpose") or x["handler"] in over) and ended_sessions(c, x["handler"]) is not None}
+
+
+def looked(c: Coordinator, seen: SU.Look, idle: Mapping[int, tuple[str, str]]) -> None:
+    """Record what a look at the pod showed: what carries rows (`state/supports.py`), with a steer to each session at
+    work whose path it shows lost, the end of each support whose job is gone while nothing uses it, and the release of
+    each port idle as the look began (`idle`, `idle_ports`) that nothing of the pod listens on."""
+    was = c.store.state
+    if sets := SU.seen(was, seen, lambda w: _row_of(c, w)):
+        c.apply_many([*(SU.changed(was, s) for s in sets), *_lost_steers(c, was, SU.after(was, sets))])
+    st, now = c.store.state, idle_ports(c)            # a session that began since the look may listen on one
+    events = [{"kind": "support.end", "id": s["id"]} for s in SU.standing(st)
+              if s["job"] not in seen.jobs and not SU.users(st, s)]
+    events += [{"kind": "listener.release", "port": p} for p, held in idle.items()
+               if p not in seen.listening and now.get(p) == held]
+    if events:
+        c.apply_many(events)
+
+
+LOST_STEER = ("{lost}. Nothing reaches your target until it is up again, so what fails there now says nothing about the "
+              "target. Go on with what needs no path to it, and build no second one. Then hand back: your row waits, and "
+              "its stage starts again by itself once the path is up.")
+
+
+def _lost_steers(c: Coordinator, was: dict, now: dict) -> list[dict[str, Any]]:
+    """A steer to each session at work on a row whose path is down in state `now` and was not in `was`."""
+    of = {s["id"]: s for s in SU.standing(now)}
+    return [{**LV.steer_event(si, LOST_STEER.format(lost=f"{su}: {SU.lost_words(of[su])}"), trigger=f"{su} down"), "actor": HARNESS}
+            for si in sorted(started(c, was)) if (su := SU.down(now, si)) is not None and SU.down(was, si) is None]
+
+
+def parted(c: Coordinator, st: dict, seen: SU.Look | None, *, shut: bool) -> tuple[list[str], list[str]]:
+    """(the jobs the harness keeps for the rows that work through them, none with `shut`; those no support keeps and whose
+    kill is due), of the supports of state `st` as `seen` shows them, None: as last recorded. Of `seen` only live jobs
+    end, and never the operator's. The reap's thread asks it."""
+    if seen is not None:
+        st = SU.after(st, SU.seen(st, seen, lambda w: _row_of(c, w)))
+    return [] if shut else SU.shared(st), [
+        j for j in SU.unkept(st, shut=shut) if c.effects.due(j, DV.CUT_TRIES, DV.RECUT_S)
+        and (seen is None or j in seen.jobs and seen.jobs[j].owner != "operator")]
+
+
+def _row_of(c: Coordinator, worker: str) -> str | None:
+    """The row of the session that pod work of `worker` came from, None for the operator's and the harness's."""
+    return (c.store.runs.session_for_worker(worker) or {}).get("scope_item")
 
 
 def _tell_kept(c: Coordinator, kept: Mapping[str, Sequence[str]]) -> None:

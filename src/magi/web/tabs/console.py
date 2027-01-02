@@ -37,7 +37,7 @@ WAITS_INPUTS = {"settings": lambda v: v.settings, "spend": lambda v: HD.overspen
 # how the last run ended; the cleanup owed; the timeline, whose lines name a finding or a dead end alone
 OVERVIEW = Reads(WAITS | {
     "coverage", "accounts", "cred_approvals", "listeners", "scope", "target_memory", "attempts", "steers",
-    "session_reads", GL.GOALS, GL.GOALS_MET, GL.FINISH, "run.end", "cleanup", "dead_ends"},
+    "session_reads", GL.GOALS, GL.GOALS_MET, GL.FINISH, "run.end", "cleanup", "dead_ends", "supports"},
     frozenset({LINES}), {**WAITS_INPUTS, RUN: lambda v: C.run_version(v.co)})
 
 

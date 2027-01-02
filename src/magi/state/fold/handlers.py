@@ -32,6 +32,7 @@ from .. import refused_slices as RS
 from .. import rules as RU
 from .. import staged as SG
 from .. import steers as SR
+from .. import supports as SU
 from .. import tracks as TR
 from ..attempts import attempt_ceiling, canonical_cve, facet_name
 from ..findings import is_lead
@@ -500,16 +501,23 @@ observes("handler.return", hosts=row_hosts)
 @dataclass(frozen=True)
 class Uncarried:
     """Why the coverage verdict a hand-back states is not carried to its row."""
-    why: str                        # refused | unworked | held | alone (every facet that counts is ruled out)
+    # refused | support (the path to its host is down) | unworked | held | alone (every facet that counts is ruled out)
+    why: str
     held: tuple[str, ...] = ()      # the ids of the facets and leads that hold it
 
 
-def uncarried(st: dict, mp: Mapping | None, si: str, *, refused: bool, work_calls: int) -> Uncarried | None:
-    """Why row `si` does not take the verdict its hand-back states; None when it does. `refused`: a model
+USED_UP = "exhausted_transient"         # the verdict that timeouts or resets stopped the work
+
+
+def uncarried(st: dict, mp: Mapping | None, si: str, verdict: M.CarriedVerdict, *, refused: bool,
+              work_calls: int) -> Uncarried | None:
+    """Why row `si` does not take the `verdict` its hand-back states; None when it does. `refused`: a model
     refused the session. `work_calls` are the session's own, not yet added to the row's."""
     r = _need(st, "coverage", "scope_item", si)
     if refused:
         return Uncarried("refused")
+    if verdict == USED_UP and SU.down(st, si) is not None:
+        return Uncarried("support")
     if not (AT.tried_on(st, si) or r.get("work_calls", 0) + work_calls):
         return Uncarried("unworked")
     kept = FC.keeps(st, si, mp)
@@ -521,13 +529,14 @@ def uncarried(st: dict, mp: Mapping | None, si: str, *, refused: bool, work_call
 def recorded_uncarried(e: Mapping[str, Any]) -> Uncarried:
     """Why recorded return `e` did not carry its verdict, read from the stamps of its admission."""
     held = tuple(e.get("held_by") or ())
-    return Uncarried("refused" if e.get("refused_on") or e.get("guardrail_blocked") else "held" if held
+    return Uncarried("refused" if e.get("refused_on") or e.get("guardrail_blocked")
+                     else "support" if e.get("waiting_for") == "support" else "held" if held
                      else "alone" if e.get("ruled_alone") else "unworked", held)
 
 
 def uncarried_words(why: Uncarried) -> str:
     """The words the return's delta, the hand-back's reply and the event line all use."""
-    return {"refused": "the session was refused", "unworked": "no work observed",
+    return {"refused": "the session was refused", "support": "the path to its host is down", "unworked": "no work observed",
             "alone": "every facet of the row that counts is ruled out"}.get(
         why.why, f"facets open or waiting: {FC.ids_words([{'id': i} for i in why.held])}")
 
@@ -548,10 +557,15 @@ def _return_admit(st, mp, ev: M.HandlerReturn) -> M.HandlerReturn:
     if names != (ev.waiting_for if ev.waiting_for in ("decision", "port") else None):
         raise Refused("waiting_on comes with waiting_for=decision, naming what another row's gate asks about, or with "
                       "waiting_for=port, naming the ports")
+    own = not h.get("aside")
+    # a hand-back that waits for nothing else and states nothing the lost path cannot have caused
+    if (own and ev.ending == M.ENDED_HANDBACK and not (refused or ev.waiting_for or ev.blocked_on)
+            and ev.coverage_verdict in (None, USED_UP) and (su := SU.down(st, ev.scope_item)) is not None):
+        ev = ev.model_copy(update={"waiting_for": "support", "waiting_on": {"support": [su]}})
     # the exclusive accounts the row needs free at once: those it holds and one more
     waiting = len(LS.held(st, ev.scope_item)) + 1 if ev.waiting_for == "account" else None
-    no = (uncarried(st, mp, ev.scope_item, refused=refused, work_calls=ev.work_calls) if ev.coverage_verdict
-          else None)
+    no = (uncarried(st, mp, ev.scope_item, ev.coverage_verdict, refused=refused, work_calls=ev.work_calls)
+          if ev.coverage_verdict else None)
     held = list(no.held) if no is not None else []
     alone = no is not None and no.why == "alone"
     carried = bool(ev.coverage_verdict) and no is None
@@ -559,7 +573,6 @@ def _return_admit(st, mp, ev: M.HandlerReturn) -> M.HandlerReturn:
     spends = bool(h.get("woken") and h.get("authored") is not None and not h.get("aside") and not starts_spent(h)
                   and ev.ending == M.ENDED_HANDBACK and not ev.next_objective and not carried and not refused
                   and not ev.waiting_for)
-    own = not h.get("aside")
     writes = bool(ev.next_objective and own and not refused and not ev.next_live)
     clears = bool(not ev.next_objective and not refused and own)
     ends = bool(clears and ev.ending == M.ENDED_HANDBACK and not ended_already(h)
@@ -724,7 +737,7 @@ def _handback_clauses(ev: M.HandlerReturn) -> str:
     """The delta's clauses on what the session handed back."""
     out = ""
     if ev.uncarried_verdict:
-        why = recorded_uncarried(ev.model_dump(include={"refused_on", "guardrail_blocked", "held_by", "ruled_alone"}))
+        why = recorded_uncarried(ev.model_dump(include={"refused_on", "guardrail_blocked", "waiting_for", "held_by", "ruled_alone"}))
         out += f" {ev.uncarried_verdict} verdict not carried: {uncarried_words(why)}"
     if ev.drafts:
         out += f" drafts={ev.drafts} review=owed"

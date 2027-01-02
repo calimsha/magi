@@ -50,13 +50,10 @@ ip route add INTERNAL_RANGE dev ligolo
 # tools run directly — no proxychains
 nmap -sT -Pn --open --unprivileged -p445,3389 INTERNAL_TARGET
 netexec smb INTERNAL_TARGETS -u user -p pass
-
-# tear down
-pkill -f 'ligolo-ng.*-daemon'
-ip route del INTERNAL_RANGE dev ligolo
-ip link set ligolo down
-ip tuntap del mode tun ligolo
 ```
+
+Other targets may be worked through the tunnel when yours is done: the harness ends the proxy once none is, so tear down
+neither the proxy nor its interface and route.
 
 **Autobind — how a daemon proxy starts the tunnel.** Add an `agent:` section to
 the config keyed by the agent's id (its MAC address by default) with

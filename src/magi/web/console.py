@@ -77,7 +77,7 @@ def timeline(store: EventStore, state: dict[str, Any]) -> list[dict[str, Any]]:
 
 def status_of(x: dict[str, Any], gates: Sequence[dict[str, Any]], alive: bool) -> str:
     """The status of target row `x`, whose pending gates are `gates`; the first that applies wins. "account": it waits
-    for accounts or for another row's decision. "stuck": under a live coordinator no worker runs its active handler."""
+    for what the run itself frees, an account, a port, another row's decision or its path. "stuck": under a live coordinator no worker runs its active handler."""
     if x["held"]:
         return "held"
     if yours(gates):

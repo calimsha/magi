@@ -327,7 +327,7 @@ Limits:
 
 **Outside the window or in a blackout no worker's tool reaches a target and no session starts, but for a turn of the planner's that answers the operator and those KL-38 names, which contact no target. What the harness runs itself keeps the scan policy, and with the workers' lines stays within the rate the operator set. A pipeline on `roe.scan.never` never starts, whoever asks, and the bans of the brief and of `roe.prohibited` are read against the pipelines before the first one starts, or put to the operator, except in `ctf`.**
 
-**The window** is read at each call and again before each start. When it closes on running handlers and scouts they are told to wrap up, and cut after 300 seconds. A cut handler's pod work ends with it, and its row stays open. The operator's own calls and his stop are never held.
+**The window** is read at each call and again before each start. When it closes on running handlers and scouts they are told to wrap up, and cut after 300 seconds. A cut handler's pod work ends with it, and its row stays open. Every support's job ends as the window closes too, whoever owns it. The operator's own calls and his stop are never held.
 
 **The scan policy** says how hard and how far the harness's own pipelines go. It comes from the target owner's file, and `roe.scan` can change its fields. No detection scan uses a template marked intrusive, denial-of-service, fuzzing, brute-force, code-execution or SQL-injection. A pipeline that `roe.scan.never` lists starts for nobody: the harness runs it for no step, and a session that asks for it is refused with the setting's name. A client's list holds the search by a search service until the operator takes it off. No scan that runs without the operator's approval uses a template that sends a login, or one the harness cannot judge; if the templates cannot be read, nothing is scanned. The sweeps of file shares and directories sign in only as nobody or as the guest with an empty password, and write to no share.
 
@@ -355,6 +355,7 @@ Limits:
 `exec/ratebucket.py::RateBucket`, `coordinator/driver.py::take_shares`.
 
 *Tests:* `test_step_runs.py::test_s5_a_step_whose_pipeline_never_runs_is_refused_with_whose_word_it_is_and_runs_once_the_list_lets_it`,
+`test_reaps.py::test_s5_the_windows_end_ends_every_supports_job_whoever_owns_it_and_keeps_the_record_and_its_rows`,
 `test_step_runs.py::test_s5_a_search_service_hears_of_a_client_only_once_the_operator_takes_the_search_off_his_list`,
 `test_brief_intake.py::test_s5_a_scan_a_ban_of_the_brief_forbids_never_starts_and_one_the_operator_takes_off_the_list_stays_off_it`,
 `test_brief_intake.py::test_s5_a_ban_that_forbids_a_scan_in_part_is_asked_before_any_scan_starts`,
@@ -1038,7 +1039,7 @@ A stop is the operator's `stop` or `stop now`, his refusal at a checkpoint or at
 
 The other holds refuse less, and [`run.md`](architecture/run.md#what-holds-a-start) says which refuses what. For example, once the goals are met no new work starts, while the work that settles finished rows goes on; outside the window only a turn that answers the operator starts. A pipeline of the harness is a job and no session, so it asks no admission. It reads the stop, the finish, the met goals, the window and the row's hold itself, and not the spend, to which it adds nothing.
 
-A hold on a row is a question that waits on it. The operator's answer releases it, or `/reopen` or `/defer`; a steer does not. `cancel` ends the row's session and its pod work, `hold` keeps the work.
+A hold on a row is a question that waits on it. The operator's answer releases it, or `/reopen` or `/defer`; a steer does not. `cancel` ends the row's session and its pod work, `hold` keeps the work. A job that other rows work through is no longer the row's: `cancel` with its own id ends it, for good.
 
 Limits:
 
@@ -1286,15 +1287,17 @@ The first message of a fresh handler session holds what binds it: the rules of e
 
 **A job or a pane changes only for the worker that owns it, the operator excepted; only the harness moves ownership or reaps, and a worker's command that would signal a pipeline's run is refused. The pod files a tool of the harness reads or writes for a session go through one confined program that follows no link and never leaves the workspace. Three things are read by the pod's shell instead: a file that a command line runs, which is read through links as the shell itself would, the harness's own files on jobs and terminals, and searches and listings.**
 
-A *job* is a command that runs in the background of the pod, a *pane* a terminal there. A row's next handler session takes over what its ended ones left running. Work without an owner's mark is open to every worker. While a pipeline runs, a kill whose target the text does not spell is refused too, since it might hit the pipeline.
+A *job* is a command that runs in the background of the pod, a *pane* a terminal there. A row's next handler session takes over what its ended ones left running. A job that the work of another row passes through, as the pod's routes show it, goes to the harness when its row ends, and ends when no such work is left. Work without an owner's mark is open to every worker. While a pipeline runs, a kill whose target the text does not spell is refused too, since it might hit the pipeline.
 
 The confined program runs in the pod with the workers' rights, never with Docker's. Below the workspace it refuses a link anywhere on the path, even one that stays inside, and anything that is no regular file. The check of cited code and the planner's look-ups in source code use the same reader, inside a checkout of the row's own repository.
 
 *In the code:* `exec/service.py::ExecService._check_owner`, `exec/service.py::ExecService.take_over`,
 `exec/service.py::STREAM_PROGRAM`, `exec/service.py::WRITE_PROGRAM`, `mcp/killguard.py::check`,
-`mcp/codecheck.py::read_files`, `mcp/census.py::served`.
+`mcp/codecheck.py::read_files`, `mcp/census.py::served`, `state/supports.py::shared`.
 
 *Tests:* `test_tools_exec.py::test_jobs_and_sessions_are_owned_by_their_worker`,
+`test_row_pod_work.py::test_i4_a_closed_rows_support_is_no_workers_to_end_and_its_end_by_its_id_touches_no_terminal`,
+`test_supports.py::test_i4_no_record_of_a_session_makes_or_ends_a_support`,
 `test_pod_reader.py::test_a_link_at_the_file_or_on_its_way_is_refused_even_one_that_stays_inside`,
 `test_pod_writer.py::test_a_link_at_the_target_or_on_the_way_is_refused_and_nothing_is_written_outside`,
 `test_state_pipelines.py::test_a_kill_that_may_reach_a_pipelines_job_is_refused_on_every_route_the_line_checks_read`.

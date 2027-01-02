@@ -2,7 +2,7 @@
 is the fact `route`. `coordinator/reach.py` runs the probe that this module writes and reads.
 
 - `direct`: a TCP connect from the pod to the host succeeded. A route entry never establishes it.
-- `via <proxy>`: a tunnel reaches it, as the ledger shows (`tunnel`) or a worker recorded.
+- `via <proxy>`: a tunnel reaches it, as the pod shows it (`tunnel`) or a worker recorded.
 - `unrouted`: the pod has no route entry for the address. A failed connect is never `unrouted`.
 - `unknown`: nothing was shown yet, or a route exists and no connect has succeeded.
 
@@ -14,8 +14,7 @@ from dataclasses import dataclass
 
 from magi.addresses import address_key
 
-from .chain_links import standing
-from .tracks import hostkey
+from . import supports as SU
 
 FACT = "reach"
 ROUTE_FACT = "route"
@@ -81,29 +80,14 @@ def recorded_route(h: dict | None) -> str | None:
     return next(iter(_latest(h, ROUTE_FACT)), None)
 
 
-def _end(text: str | None) -> str:
-    """The host a chain link's endpoint names: a host, `user@host`, `host:port` or a URL, then free text."""
-    return hostkey((text or "").strip().split(" ", 1)[0])
-
-
 def tunnel(st: dict, si: str) -> Reach | None:
-    """The tunnel the ledger shows into row `si`'s host: the newest standing chain link from another host, while a row
-    of either host has a relay listener booked."""
-    hk = hostkey(si)
-    for n, hop in reversed(standing(st)):
-        frm = _end(hop.get("from"))
-        if _end(hop.get("to")) != hk or not frm or frm == hk:
-            continue
-        rows = {r["scope_item"] for r in st["coverage"] if hostkey(r["scope_item"]) in (frm, hk)}
-        port = next((x["port"] for x in st.get("listeners") or []
-                     if x.get("purpose") == RELAY_PURPOSE and x.get("handler") in rows), None)
-        if port is not None:
-            return Reach(VIA, f"{frm} (chain hop {n}, pod relay listener {port})")
-    return None
+    """What of the pod carries row `si`'s host: the support it is behind (`supports.behind`), none while that is down."""
+    got = SU.behind(st, si)
+    return Reach(VIA, got[0]) if got is not None and got[1] else None
 
 
 def current(st: dict, h: dict | None, si: str) -> Reach:
-    """Row `si`'s reach: the state recorded on its map host `h`, advanced by the ledger's tunnel, else `unknown`."""
+    """Row `si`'s reach: the state recorded on its map host `h`, advanced by the support that carries it, else `unknown`."""
     return advance(recorded(h), tunnel(st, si)) or Reach(UNKNOWN)
 
 
@@ -215,10 +199,18 @@ def annotation(r: Reach) -> str:
 
 
 def brief_lines(st: dict, h: dict | None, si: str) -> list[str]:
-    """The spawn brief's lines on the reach of row `si` with map host `h`, none while nothing has shown it."""
-    if recorded(h) is None and tunnel(st, si) is None:
-        return []
-    out = [f"REACH: {annotation(current(st, h, si))}"]
-    if route := recorded_route(h):
-        out.append(f"  route: {route} (the pod's route selection; never proof of reach)")
+    """The spawn brief's lines on the reach of row `si` with map host `h`, none while nothing has shown it, then the
+    support that carries it and those its own sessions made."""
+    out = []
+    if recorded(h) is not None or tunnel(st, si) is not None:
+        out.append(f"REACH: {annotation(current(st, h, si))}")
+        if route := recorded_route(h):
+            out.append(f"  route: {route} (the pod's route selection; never proof of reach)")
+    on = (SU.behind(st, si) or ("",))[0]
+    for s in SU.standing(st):
+        if s["id"] == on:
+            out.append(f"TUNNEL to your target, which other targets may be worked through too: {SU.line(st, s)}")
+        elif s.get("by") == si:
+            out.append("TUNNEL your target's sessions made, which goes on without you for as long as a target behind it is "
+                       f"worked: {SU.line(st, s)}")
     return out

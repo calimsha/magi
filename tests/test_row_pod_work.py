@@ -14,6 +14,8 @@ from fixtures.runtime import (
     serve_script,
 )
 
+from magi.exec.service import ExecError
+from magi.mcp.worker import DRIVER
 from magi.runtime import turnloop, worker_run
 from magi.state import EventStore
 
@@ -82,6 +84,27 @@ def test_a_rows_handler_session_keeps_its_pod_work_at_every_ending_and_takes_ove
 _needs_local_pod = pytest.mark.skipif(
     not all(shutil.which(t) for t in ("tmux", "flock", "setsid", "pkill")),
     reason="the local pod needs tmux, flock, setsid and pkill")
+
+
+@pytest.mark.security
+@_needs_local_pod
+def test_i4_a_closed_rows_support_is_no_workers_to_end_and_its_end_by_its_id_touches_no_terminal(monkeypatch, tmp_path):
+    """I4: once the harness took the job over, neither its maker nor another worker ends it. The harness ends it by its id,
+    every process of it, and nothing else of its maker's; the operator's job is his though its id is named."""
+    pod = local_pod(monkeypatch, tmp_path)
+    svc, ws = pod.exec(), pod.workspace
+    try:
+        tunnel, other, his = (svc.job_start("timeout 300 sleep 300", cwd=ws, worker_id=w) for w in ("handler-a", "handler-a", "operator"))
+        svc.session_open("shell-a", cwd=ws, worker_id="handler-a")
+        assert svc.take_over(["handler-a"], DRIVER, jobs=[tunnel, his]) == [(f"job {tunnel}", "handler-a")]
+        for who in ("handler-a", "handler-b"):
+            with pytest.raises(ExecError, match="owned by"):
+                svc.job_kill(tunnel, worker_id=who)
+        assert pod.job_running(tunnel) and svc.reap_jobs() == []
+        assert svc.reap_jobs(tunnel, his) == [f"job {tunnel}"] and not pod.job_running(tunnel)
+        assert pod.job_running(other) and pod.job_running(his) and pod.has_session("shell-a")
+    finally:
+        pod.close()
 
 
 @_needs_local_pod

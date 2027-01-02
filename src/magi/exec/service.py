@@ -31,7 +31,7 @@ from typing import Any, Final, Literal, NamedTuple, Self, cast
 from docker.errors import APIError, DockerException, NotFound
 
 import docker
-from magi.addresses import address, address_key, hostname, network, unicast
+from magi.addresses import address, address_key, hostname, network, special_network, unicast
 from magi.callstop import CALL_STOPPED
 from magi.engagement import browsers
 from magi.engagement.models import PROVIDED_EVIDENCE_DIR, ScanPolicy
@@ -41,6 +41,7 @@ from magi.exec.extract.signals import Process
 from magi.redaction import redact_command
 from magi.state.internal_names import JOB_ID
 from magi.state.runs import EVIDENCE_WRITE, SUMMARY_MAX
+from magi.state.supports import Job, Look
 
 log = logging.getLogger(__name__)
 
@@ -276,6 +277,75 @@ def _listen_sh(port: int) -> str:
             f"awk -v p=:{port:04X} -v o=\"$o\" '$1 == \"--\" {{ t = 1; next }} "
             "$1 == \"sl\" || substr($2, length($2) - 4) != p { next } { k = $2 \" \" $3 \" \" $4 \" \" $10 } "
             "!t { u[k] = 1; next } k in u { print $2, $3, $4, (index(o, \" \" $10 \" \") ? 1 : 0) }'")
+
+
+# What `look` runs, its parts apart by a line `--`: the owner marker and the pid of each job; every process with its
+# session; the processes that hold a tunnel interface; the routes; the TCP sockets.
+LOOK_SH = (f"cd {JOBS_DIR} 2>/dev/null && grep -s '' -- *.pid *.owner; echo --\n"
+           # a job's own leader names its pid file in the first words of its command line (`job_start`)
+           "ps -e -o pid=,sid=,stat=,args= | cut -c1-160; echo --\n"
+           "grep -rs '^iff:' /proc/[0-9]*/fdinfo; echo --\n"
+           "ip -o route 2>/dev/null; ip -6 -o route 2>/dev/null; echo --\n"
+           "ss -Htanp")
+_HOLDS = re.compile(r"^/proc/(\d+)/fdinfo/\d+:iff:\s*(\S+)$")
+_SOCKET_PID = re.compile(r"\bpid=(\d+)")
+
+
+def _sessions_of(jobs: str, processes: str) -> tuple[dict[str, str], dict[str, str]]:
+    """({process: the live job whose session it is in}, {live job: its owner}), of the first two parts of a look."""
+    files = {name: value.strip() for name, _, value in (ln.partition(":") for ln in jobs.splitlines())}
+    rows = [ln.split(None, 3) for ln in processes.splitlines()]
+    alive = {r[0]: r[1] for r in rows if len(r) > 2 and not r[2].startswith("Z")}
+    args = {r[0]: r[3] if len(r) > 3 else "" for r in rows if len(r) > 2}
+    led: dict[str, str] = {}
+    for name in sorted(files):                       # of two jobs that name one session the newer is the one that lives
+        jid, _, ext = name.rpartition(".")
+        if ext != "pid" or not JOB_ID_RE.fullmatch(jid) or (sid := files[name]) not in alive.values():
+            continue
+        if sid not in alive or not args[sid].strip("[]") or f"/{jid}.pid" in args[sid]:    # else the pid was given again
+            led[sid] = jid
+    return ({pid: led[sid] for pid, sid in alive.items() if sid in led},
+            {jid: files.get(f"{jid}.owner", "") for jid in led.values()})
+
+
+def _socket_end(text: str) -> tuple[Address | None, int]:
+    """(address, port) of a socket's end as `ss` writes it, (None, port) for every address."""
+    addr, _, port = text.rpartition(":")
+    return address(addr.strip("[]")), int(port) if port.isdigit() else 0
+
+
+def parse_look(out: str) -> Look:
+    """What `LOOK_SH` printed. ExecError when it holds no process: the pod did not tell."""
+    parts = re.split(r"^--\n", out, flags=re.MULTILINE)
+    if len(parts) != 5 or not parts[1].strip():
+        raise ExecError("the look at the pod's jobs, routes and sockets did not answer")
+    job_of, owners = _sessions_of(*parts[:2])
+    held: dict[str, str] = {}                        # interface -> the job that holds it
+    for m in filter(None, map(_HOLDS.match, parts[2].splitlines())):
+        if (jid := job_of.get(m[1])) is not None:
+            held[m[2]] = jid
+    nets: dict[str, dict[str, bool]] = {jid: {} for jid in owners}
+    for line in parts[3].splitlines():
+        for net, dev in parse_routes(line):
+            if dev in held and not special_network(str(net)):
+                nets[held[dev]][str(net)] = "linkdown" not in line.split()
+    listening: set[int] = set()
+    ports: dict[str, set[int]] = {jid: set() for jid in owners}
+    opened: list[tuple[set[str], int, str]] = []
+    for w in (line.split() for line in parts[4].splitlines()):
+        if len(w) < 6 or not (pids := _SOCKET_PID.findall(" ".join(w[5:]))):      # another namespace's has no process
+            continue
+        (at, port), (peer, _) = _socket_end(w[3]), _socket_end(w[4])
+        jobs = {job_of[pid] for pid in pids if pid in job_of}
+        if w[0] == "LISTEN":
+            listening.add(port)
+            for jid in jobs:
+                ports[jid].add(port)
+        elif w[0] == "ESTAB" and peer is not None and peer != at and not peer.is_loopback:
+            opened.append((jobs, port, str(peer)))
+    return Look({jid: Job(owner, nets[jid], tuple(sorted(ports[jid])),
+                          tuple(sorted({peer for jobs, port, peer in opened if jid in jobs and port in ports[jid]})))
+                 for jid, owner in owners.items()}, frozenset(listening))
 
 
 def _address(hexaddr: str) -> tuple[Address, int]:
@@ -1605,12 +1675,13 @@ class ExecService:
                 return peers, who, took
             time.sleep(min(self.poll, max_seconds - took))
 
-    def listens_on(self, port: int) -> bool:
-        """Whether a process of the pod listens on TCP port `port`, by one look. ExecError when the pod did not tell."""
-        code, out, err = self.sh(_listen_sh(port))
+    def look(self) -> Look:
+        """What the pod's live jobs carry and every port it listens on, by one command. ExecError when it did not
+        tell."""
+        code, out, err = self.sh(LOOK_SH)
         if code != 0:
-            raise ExecError(f"look at port {port} failed: {err.strip()[-300:] or _exit_status(code)}")
-        return tcp_peers(out)[1] == "pod"
+            raise ExecError(f"look at the pod failed: {err.strip()[-300:] or _exit_status(code)}")
+        return parse_look(out)
 
     def session_close(self, name: str, *, worker_id: str = "operator") -> None:
         self._check_owner(f"{SESSION_LOG_DIR}/{_safe(name)}.owner", f"session {name!r}", worker_id)
@@ -1636,6 +1707,10 @@ class ExecService:
         operator's work and work under no marker are left too."""
         return self._reap(f'[ -n "$o" ] && [ "$o" != operator ] && ! {{ {_OWNED_BY_ARGS}; }}', args=list(keep),
                           spare=jobs)
+
+    def reap_jobs(self, *jids: str) -> list[str]:
+        """End the live jobs `jids` whoever owns them, but the operator's, and no tmux session."""
+        return self._reap('[ "$o" != operator ]', only=jids) if jids else []
 
     def work_of(self, *worker_ids: str) -> list[tuple[str, str]]:
         """(`job <id>` | `session <name>`, its owner) for each live job and tmux session one of `worker_ids` owns, by
@@ -1682,16 +1757,22 @@ class ExecService:
         return moved
 
     def _reap(self, match: str, *, args: Sequence[str] = (), by: str | None = None,
-              spare: Iterable[str] = ()) -> list[str]:
+              spare: Iterable[str] = (), only: Iterable[str] = ()) -> list[str]:
         """End every live job and tmux session whose owner marker (`$o`) passes the shell test `match`, but the jobs
-        `spare`: `job <id>` or `session <name>` for each ended, then `REAP_LEFT` + `job <id>` for each left alive."""
+        `spare`, or with `only` those jobs alone: `job <id>` or `session <name>` for each ended, then `REAP_LEFT` +
+        `job <id>` for each left alive."""
         t0 = time.time()
         left_sh = f"printf '{REAP_LEFT}job %s\\t%s\\n' \"$j\" \"$o\""
         spared = "|".join(_jid(j) for j in dict.fromkeys(spare))
         skip = f"case \"$j\" in {spared}) continue ;; esac; " if spared else ""
+        named = " ".join(f"{_jid(j)}.owner" for j in dict.fromkeys(only))
+        panes = "" if named else (
+            f"if cd {SESSION_LOG_DIR} 2>/dev/null; then for f in *.owner; do [ -f \"$f\" ] || continue; o=$(cat \"$f\"); "
+            f"{match} || continue; s=${{f%.owner}}; tmux kill-session -t \"{_exact(SESSION_PREFIX + '$s')}\" 2>/dev/null 9>&- && "
+            "printf 'session %s\\t%s\\n' \"$s\" \"$o\"; done; fi\n")
         out = self._owners_sh("reap", (
             "js=''\n"
-            f"if cd {JOBS_DIR} 2>/dev/null; then {_PS_ALL}; for f in *.owner; do [ -f \"$f\" ] || continue; j=${{f%.owner}}; "
+            f"if cd {JOBS_DIR} 2>/dev/null; then {_PS_ALL}; for f in {named or '*.owner'}; do [ -f \"$f\" ] || continue; j=${{f%.owner}}; "
             f"o=$(cat \"$f\"); {match} || continue; {skip}[ -f \"$j.pid\" ] || continue; pid=$(cat \"$j.pid\" 2>/dev/null); "
             f"{_ps_scan('$j')}; {_LIVES} || continue; "
             f"case \"$pid\" in ''|*[!0-9]*) {left_sh}; continue ;; esac; "
@@ -1702,10 +1783,7 @@ class ExecService:
             f"for e in $js; do j=${{e%%:*}}; pid=${{e#*:}}; o=$(cat {JOBS_DIR}/$j.owner); "
             f"{_ps_scan('$j')}; if {_LIVES}; then {left_sh}; continue; fi; "
             f"test -f {JOBS_DIR}/$j.exit || echo 137 > {JOBS_DIR}/$j.exit; printf 'job %s\\t%s\\n' \"$j\" \"$o\"; done\n"
-            f"if cd {SESSION_LOG_DIR} 2>/dev/null; then for f in *.owner; do [ -f \"$f\" ] || continue; o=$(cat \"$f\"); "
-            f"{match} || continue; s=${{f%.owner}}; tmux kill-session -t \"{_exact(SESSION_PREFIX + '$s')}\" 2>/dev/null 9>&- && "
-            "printf 'session %s\\t%s\\n' \"$s\" \"$o\"; done; fi\n"
-            "true"), args)
+            f"{panes}true"), args)
         ended: list[str] = []
         for item, owner in _owned_items(out):
             ended.append(item)

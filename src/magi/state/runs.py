@@ -239,6 +239,13 @@ class Runs:
         with self._read() as conn:
             return int(conn.execute("SELECT COUNT(*) FROM transcripts" + where, args).fetchone()[0])
 
+    def last_call(self, tools: Collection[str]) -> int:
+        """The number of the newest call of one of `tools`, 0 for none."""
+        with self._read() as conn:
+            r = conn.execute(f"SELECT id FROM transcripts WHERE tool IN ({','.join('?' * len(tools))}) "
+                             "ORDER BY id DESC LIMIT 1", tuple(tools)).fetchone()
+        return 0 if r is None else int(r[0])
+
     def indexed(self, tool: str, path: str, *, by: str | None = None) -> bool:
         """Whether a call of `tool` at pod `path` (a job's directory entry, for a job) is indexed, under
         worker `by` when given."""

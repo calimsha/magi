@@ -111,6 +111,7 @@ from magi.state import requests as RQ
 from magi.state import rows as RW
 from magi.state import staged as SG
 from magi.state import standing as SD
+from magi.state import supports as SU
 from magi.state import wakes as W
 from magi.state.findings import HOLDS, accepted, findings, is_lead, leads, own_severity, unconfirmed
 from magi.state.fold import findings as FD
@@ -371,23 +372,28 @@ register(Command("stop", "Stop the run; a later start goes on from there.", Stop
 
 
 class TargetArgs(Args):
-    target: str = Pos(help=_TARGET, metavar="target", min_length=1, of="worker row")
+    target: str = Pos(help=_TARGET + ", or by its id (su-1) a tunnel that several targets are worked through",
+                      metavar="target", min_length=1, of="worker row support")
 
 
 def _cancel(ctx: Ctx, a: TargetArgs) -> str:
     """Hold the rows `target` stands for and end what they run in the pod. Any other worker, a finished row's session
-    among them, is cancelled by the run that runs it."""
+    among them, is cancelled by the run that runs it. A support (`state/supports.py`) ends for good."""
     st = ctx.state
+    if (held := next((s for s in SU.standing(st) if s["id"] == a.target), None)) is not None:
+        said = {"kind": "journal", "category": "operator", "text": f"the operator ended {SU.line(st, held)}"}
+        return _requested(ctx, [{"kind": "support.end", "id": a.target}, said], f"/cancel {a.target}")
     rows = [r for si in LV.fan_out(st, a.target) if (r := coverage_row(st, si)) is not None]
     if is_container(st, a.target) or not all(map(LC.done, rows)):
         return _on_row(ctx, LV.CANCEL, a.target)
     return ctx.runs.cancel(ctx.d, a.target, spawn=ctx.spawn)
 
 
-register(Command("cancel", "End the session at work with its jobs, shells and tunnels in the pod; the open target of a handler "
-                 "or a scout is on hold until you reopen it.", TargetArgs, _cancel, confirm="confirm",
-                 label="Cancel the session", after=PASS,
-                 targets=lambda ctx: Targets({**LV.CANCEL.targets(ctx.state), **dict.fromkeys(ctx.workers, "")},
+register(Command("cancel", "End the session at work with its jobs and shells in the pod; the open target of a handler or a scout "
+                 "is on hold until you reopen it. A tunnel that other targets are worked through goes on until you name its id.",
+                 TargetArgs, _cancel, confirm="confirm", label="Cancel the session", after=PASS,
+                 targets=lambda ctx: Targets({**LV.CANCEL.targets(ctx.state), **dict.fromkeys(ctx.workers, ""),
+                                              **{s["id"]: "" for s in SU.standing(ctx.state)}},
                                              "no session is at work and no target is open", LV.not_a_row)))
 
 

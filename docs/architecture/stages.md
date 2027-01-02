@@ -229,6 +229,16 @@ If a session ends without a hand-back while a gate of another row is pending on 
 
 *In the code:* `mcp/handback.py`, `state/leases.py` (`waiting`, `unmet`), `state/allocation.py` (`rank`), `coordinator/stages.py` (`account_leases`), `state/gate_ask.py`, `runtime/turnloop.py`.
 
+## A row whose tunnel is down
+
+A row that is worked through a tunnel needs more than itself to go on, and a session that finds its target silent cannot tell a dead host from a dead path. The coordinator can, since its look at the pod shows each network of a [support](sessions.md#pod-work) as up or down. While the path to a row's host is down the row starts nothing. A session that is already at work on it is told once, in a steer, that the path is down and who answers for it.
+
+Such a session may still finish what it can read from the records, and a `clean` verdict or a finding counts as always. Two hand-backs say nothing about the target, though: one that states no verdict, and one that says timeouts stopped it, `exhausted_transient`. The harness records these as waiting for the support, whatever the session wrote, unless it is blocked on an ask, waits for something else or was refused by its model. The verdict is kept on record and not carried, so the row is not closed by it. It counts as no lack of progress, and the stage it named, or the same one, starts in the pass after the path is up again. No session can hand back this wait by itself.
+
+The loss is known from the next look on, 30 seconds after it at most. A hand-back that comes before that look counts as it always does.
+
+*In the code:* `state/supports.py` (`down`), `state/leases.py` (`start_wait`, `standing_waits`), `state/fold/handlers.py` (`_return_admit`, `uncarried`), `coordinator/stages.py` (`looked`, `journal_waits`).
+
 ## A stage kept for a live target
 
 A handler that audits source code may name a next stage for the running application. If the scope order still holds that target back, the stage cannot run. It is kept on the row instead, the four newest at most, and the handler of the live target finds them listed in its brief once that target is worked.
