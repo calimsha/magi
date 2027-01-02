@@ -602,6 +602,18 @@ def tried(st: Mapping, mp: Mapping, where: str | None = None, cred: Collection[s
     return sorted(ways, key=lambda w: (-w["last_seq"], *(w[k] for k in ("host", "service", "account", "realm", "cred", "place"))))
 
 
+def untried(st: Mapping, mp: Mapping, ways: Collection[Way], hosts: Mapping[str, Collection[str]]) -> dict[str, list[str]]:
+    """What nobody tried: each recorded credential that a right stands by, with those of `hosts`, each given with the names it goes by,
+    on which it was neither tried nor suspected under any name of the machine. `ways`: every way of the run (`tried`)."""
+    works = {w["cred"] for w in ways if _gives(w)}
+    on = {c["cred"]: {*map(host_key, c.get("suspected_on") or ())} - {""} for c in st["cred_approvals"] if c["cred"] in works}
+    for w in ways:
+        if w["cred"] in on and w["host"]:
+            on[w["cred"]].add(w["host"])
+    names = names_on(st, mp, set().union(*on.values()))
+    return {cred: [h for h, called in hosts.items() if all(names[x].isdisjoint(called) for x in at)] for cred, at in on.items()}
+
+
 def unanswered(st: Mapping, mp: Mapping, *, worker: str | None = None, where: str | None = None,
                ways: Iterable[Way] | None = None) -> list[Use]:
     """The uses that no outcome answers, of session `worker` and on the host of row `where` alone when given, the oldest

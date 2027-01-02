@@ -10,6 +10,7 @@ from fixtures.ledger_seed import (
     audited,
     came_of,
     finding_event,
+    lead_rows,
     mk,
     on_a_line,
     seed,
@@ -25,6 +26,7 @@ from magi.state import footholds as FH
 from magi.state.views import planner as PV
 from magi.state.views import spawn as SV
 from magi.state.views import viewed
+from magi.web import foothold_map as FM
 
 HOST, OTHER, FAR, SHOP = "10.0.0.5", "10.0.0.6", "10.9.0.4", "shop.example"
 W1 = "worker:w1"
@@ -119,8 +121,44 @@ def test_a_turn_reads_who_holds_what_a_record_gave_the_way_there_what_is_open_an
     with s.borrowed() as (st, mp):
         told, goals = PV.gained(st, mp, (s.log.last("login.seen") or {})["gained"]), PV.goals_back(st, mp).splitlines()
     assert told == (f"  {HOST} runs commands, session says: www-data; way there: {SHOP} 443/tcp logs in, with loot/ana.txt (start not recorded) "
-                    f"> {HOST} runs commands; open steps: the loot step; held and never tried there: loot/ana.txt")      # … and not how: `via`
+                    f"> {HOST} runs commands; open steps: the loot step; got in elsewhere, never tried there: loot/ana.txt")      # … and not how: `via`
     assert goals == [f"  G-1: 0 held; 0 lost; 0 reached; 1 no way in ({OTHER})", f"  G-2: 2 held ({HOST}, {SHOP}); 0 lost; 0 reached; 1 no way in ({OTHER})"]
+
+
+def test_the_planners_turn_and_the_page_of_a_host_give_one_answer(tmp_path):
+    """What is held there, what is left and what nobody tried, on a host that a login named by its second address and on one that has
+    no row. The turn names the open steps alone, the page the leads too."""
+    second, got = "10.0.1.5", dict[str, Any]()
+    s = _run(tmp_path, HOST, OTHER, SHOP)
+    c = Coord(s, corpus(tmp_path, {"post": [decl("loot", per="account", right="runs", at="host", phase="post-exploitation")]}, live=["post"]))
+    for value in (second, FAR):
+        s.apply({"kind": "scope.add", "section": "in", "entry_kind": "host", "value": value, "source": "operator"})
+    s.apply({"kind": "map.upsert_host", "host": HOST, "addresses": [second]}, actor="coordinator")
+    refused, suspected, fresh = (_password(s, f"loot/{u}.txt", u, SHOP, **more) for u, more in (
+        ("ana", {}), ("bob", {"suspected_on": [second]}), ("eve", {})))
+    _password(s, "loot/never-worked.txt", "old", SHOP)
+    for ref in (refused, suspected, fresh):
+        s.apply(came_of(ref, SHOP, service="443/tcp", place="service", accounts=[ref[5:8]]))
+    s.apply(came_of(refused, second, answer="refused", accounts=["ana"]))
+    call = _tools(s)
+    for host, service, account in ((HOST, "8080/tcp", "admin"), (HOST, "", "www-data"), (FAR, "", "svc")):
+        call("record_chainlink", end={"host": host, "service": service, "level": "administers" if service else "runs", "account": account}, via="x")
+    lead = s.apply({"kind": "lead.add", "claim": "the share holds a backup", "saw": "a folder named so", "scope_item": HOST}, actor="operator").split()[1]
+    lead_rows(s, HOST, lead)
+    scan(c)
+    with s.borrowed() as (st, mp):
+        for e in s.log.events(kinds=("login.seen",)):
+            got |= {g["host"]: PV.gained(st, mp, [g]) for g in e["gained"]}         # of a host the last: its machine
+    boxes = {b["key"]: b for b in FM.hosts(s)["hosts"]}
+    for host, untried, steps, leads in ((HOST, [fresh], ["the loot step"], ["The share holds a backup"]), (FAR, [refused, suspected, fresh], [], [])):
+        page, top = FM.left(s, host), boxes[host]["footholds"][0]
+        assert [x["cred"] for x in page["untried"]["shown"]] == untried and got[host].endswith(
+            f"open steps: {', '.join(steps) or 'none'}; got in elsewhere, never tried there: {', '.join(untried)}")
+        assert page["open"] == steps + leads and boxes[host]["open"] == len(page["open"])
+        assert (top["service"], top["level"], top["accounts"]) == ("", "runs", ["www-data" if host == HOST else "svc"])
+        assert on_a_line(viewed(s, "planner-chain", section="footholds"), f"{host}: runs commands, session says: {top['accounts'][0]}")
+    assert on_a_line(viewed(s, "planner-chain"), f"{fresh} (eve)", f"-> untried: {HOST}, {OTHER}") and f"{HOST}#" not in viewed(
+        s, "planner-chain").split("-- untried credential reuse")[1].split("\n--")[0]
 
 
 def test_a_brief_and_a_turn_tell_the_last_accesses_on_a_way_and_keep_their_size(tmp_path):

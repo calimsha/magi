@@ -20,6 +20,7 @@ from magi.state import footholds as FH
 from magi.state import goals as GL
 from magi.state import models as M
 from magi.state import not_tested as NT
+from magi.state import obligations as OB
 from magi.state import paths as P
 from magi.state import rows as RW
 from magi.state import supports as SU
@@ -31,7 +32,7 @@ from magi.state.tracks import host_of
 ACCOUNTS_SHOWN: Final = 6           # of one foothold; the rest are counted
 OTHERS_SHOWN: Final = 5             # the other records of a step
 BARE_SHOWN: Final = 4               # the networks named in which nothing is held, those with the most hosts in reach first
-UNTRIED_SHOWN: Final = 10           # of a host: the accounts never tried there, and as many things left untested
+UNTRIED_SHOWN: Final = 10           # of a host: the credentials never tried there, and as many things left untested
 KINDS: Final = ("access", "secret", "effect", "goal")      # of what a way goes through, and what it may end at
 BYS: Final = ("link", "record", "credential", "support")    # who says where a step starts (`footholds.Step.by`)
 # how a step was gained that no session described: the client gave the secret, it was made from another, found with what the step
@@ -200,9 +201,9 @@ def hosts(store: EventStore) -> dict[str, Any]:
     on: dict[str, list[FH.Held]] = {}
     for h in every:
         on.setdefault(h.at.host, []).append(h)
-    on = {host: _by_strength(of) for host, of in on.items()}
+    on = {host: FH.strongest(of) for host, of in on.items()}
     told = [x for x in _hops(w) if x.known]
-    network, owed, machines = _networks(st), _open(st, mp, on), AC.machines(st, mp, on)
+    network, owed, machines = _networks(st), OB.left_on(st, mp, on), AC.machines(st, mp, on)
     known, into = {x.at for x in told}, dict[FH.Gain | None, int]()
     for n, x in sorted(enumerate(told), key=lambda x: x[1].step.by != "link"):
         into.setdefault(x.at, n)
@@ -224,11 +225,6 @@ def hosts(store: EventStore) -> dict[str, Any]:
                              "lost": h.lost, "known": h.at in known} for h in of],
               "way": way(of[0].at)} for host, of in on.items()]
     return {"hosts": boxes, "steps": [step(x) for x in told], **_counted(st, mp, network, [b["key"] for b in boxes])}
-
-
-def _by_strength(of: Iterable[FH.Held]) -> list[FH.Held]:
-    """The footholds of one host: what stands first, then the machine before a service of it, then by strength."""
-    return sorted(FH.strongest(of), key=lambda h: (h.lost != "", h.at.service != ""))
 
 
 def _names(m: AC.Machine) -> list[str]:
@@ -282,28 +278,14 @@ def _counted(st: dict, mp: Mapping, network: Callable[[str], str], drawn: Collec
             "rest": {"networks": len(bare[BARE_SHOWN:]), **told(sum((by for _, by in bare[BARE_SHOWN:]), Counter[str]()))}}
 
 
-def _open(st: dict, mp: Mapping, hosts: Collection[str]) -> dict[str, list[Mapping[str, Any]]]:
-    """What each of `hosts` still owes: the facets, leads among them, that its rows hold open or waiting."""
-    rows = {si: h for r in st["coverage"] if (h := RW.own_host(st, si := r["scope_item"])) is not None}
-    at, leads = AC.machines(st, mp, rows.values()), FC.leads_by_row(st)
-    out: dict[str, list[Mapping[str, Any]]] = {}
-    for si, h in rows.items():
-        if (key := at[h].key) in hosts:
-            out.setdefault(key, []).extend(f for f, s in FC.states(st, si, mp, leads=leads) if s in FC.OWES)
-    return out
-
-
 def left(store: EventStore, host: str) -> dict[str, Any]:
     """What is left on machine `host`, by its key: the names of what is `open`, then what nobody tried, the credentials that got in
     elsewhere (`untried`) and the gaps of its work (`gaps`). A gap that an open thing tells already is left out."""
     st, mp = store.state, store.map
     if (machine := AC.machines(st, mp, (host,)).get(host)) is None:
         return {"open": [], **{k: {"total": 0, "shown": []} for k in ("untried", "gaps")}}
-    owed, names = _open(st, mp, (host,)).get(host, []), AC.cred_names(st)
-    tried = AC.tried(st, mp)
-    here = {w["cred"] for w in tried if AC.host_key(w["host"]) in machine.called}
-    here |= {c["cred"] for c in st["cred_approvals"] if not machine.called.isdisjoint(map(AC.host_key, c.get("suspected_on") or ()))}
-    untried = [{"cred": names[c].ref, "user": names[c].user} for c in AC.by_cred(tried) if c in names and c not in here]
+    owed, names = [f for f, _ in OB.left_on(st, mp, (host,)).get(host, ())], AC.cred_names(st)
+    untried = [{"cred": names[c].ref, "user": names[c].user} for c, at in AC.untried(st, mp, AC.tried(st, mp), {host: machine.called}).items() if at]
     told = {f["id"] for f in owed}
     gaps = [g.line(refs=False) for h in NT.not_tested(store, st, mp).hosts if AC.host_key(h.host) in machine.called
             for part, of in h.parts.items() if part != "tried" for g in of if told.isdisjoint(g.refs)]

@@ -257,7 +257,7 @@ Nothing opens by a foothold: the steps of a checklist ask for rights. The planne
 
 A login or a link is stamped as it is admitted with what it gives for the first time (`gained`): a foothold that none before it covered, and at one that is held a further account of a domain the directory holds. The stamp wakes the planner ([`sessions.md`](sessions.md#the-planners-session)). A record that was rejected or taken back counts for nothing there, so what it claimed is news when it comes true. An older ledger's records have no stamp.
 
-*In the code:* `state/footholds.py` (`held`, `sorted_hosts`, `covers`, `news`), `state/fold/footholds.py` (`p_footholds`), `state/views/planner.py` (`_foothold_rows`, `gained`, `goals_back`), `state/views/spawn.py` (`RowBrief.held`, `_way_rows`).
+*In the code:* `state/footholds.py` (`held`, `sorted_hosts`, `covers`, `news`), `state/fold/footholds.py` (`p_footholds`), `state/access.py` (`untried`), `state/obligations.py` (`left_on`), `state/views/planner.py` (`_foothold_rows`, `gained`, `goals_back`), `state/views/spawn.py` (`RowBrief.held`, `_way_rows`).
 
 ## Findings and leads
 
@@ -300,7 +300,7 @@ A **way** is the steps that led to something the run gained, back to the outside
 | | the finding whose proof is the file of the secret | both records |
 | | the start of the first link that used it, where that is on the host it was found on, else the strongest foothold then held there | worked out |
 
-The tunnel comes before a secret whose own start is unknown. Four rules keep one thing one step. A finding that a right or a link names is the foothold, or the end, that it proves. A token or a ticket made from a credential of the same user is that credential. Beside a start that a link records, a secret is a step only where its own start is known. A finding that shows nothing but the login with a secret is no start of that secret.
+The strongest foothold of a host is one on the machine before one on a service of it, and then by its level. The tunnel comes before a secret whose own start is unknown. Four rules keep one thing one step. A finding that a right or a link names is the foothold, or the end, that it proves. A token or a ticket made from a credential of the same user is that credential. Beside a start that a link records, a secret is a step only where its own start is known. A finding that shows nothing but the login with a secret is no start of that secret.
 
 A start that code works out is read at the position of the record, so nothing gained later changes it. It stands in no record, and every reader says that it was worked out.
 

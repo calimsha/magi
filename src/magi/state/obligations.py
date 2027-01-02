@@ -6,10 +6,12 @@ finding. An account owes its checks once, whichever row gained it. Each check is
 hosts, `foothold.<check>=<identity>|<what it showed, or why it does not apply>`, whose identity names the account with its
 realm. An account no fact can name (`access.nameable`) owes none, and the brief lists it.
 
-`owed` is derived from the ledger alone, so what one session leaves owed reaches the row's next one."""
+`owed` is derived from the ledger alone, so what one session leaves owed reaches the row's next one.
+
+What is left to do on a machine is another question: the steps and leads that its rows hold open or waiting (`left_on`)."""
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -90,6 +92,18 @@ def owed_by(store: EventStore, si: str) -> list[Owed]:
     """`owed` of the ledger as it stands, the snapshot and the map read at one head."""
     with store.borrowed() as (st, mp):
         return owed(st, mp, si)
+
+
+def left_on(st: dict, mp: Mapping, hosts: Collection[str]) -> dict[str, list[tuple[dict, str]]]:
+    """What is left on each machine of `hosts`, by its key: the facets, leads among them, that its rows hold open or waiting, each with
+    that state. One of which nothing is left, or that has no row, is not in it."""
+    rows = {si: h for r in st["coverage"] if (h := RW.own_host(st, si := r["scope_item"])) is not None}
+    at, leads = AC.machines(st, mp, rows.values()), FC.leads_by_row(st)
+    out: dict[str, list[tuple[dict, str]]] = {}
+    for si, h in rows.items():
+        if (key := at[h].key) in hosts and (left := [(f, s) for f, s in FC.states(st, si, mp, leads=leads) if s in FC.OWES]):
+            out.setdefault(key, []).extend(left)
+    return out
 
 
 def words(left: list[Owed]) -> str:

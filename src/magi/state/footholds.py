@@ -405,7 +405,7 @@ class Ways:
     def strongest_on(self, host: str, upto: int) -> Foothold | None:
         """The strongest foothold of the run on `host`, by any name of it, by position `upto`."""
         return max((f for f in self._on.get(self._key(host), ()) if self._first[f]["first_seq"] <= upto),
-                   key=lambda f: (RANK.get(f.level, 0), not f.service, -self._first[f]["first_seq"]), default=None)
+                   key=lambda f: (*_strength(f), -self._first[f]["first_seq"]), default=None)
 
     def _through(self, g: Gain, seq: int) -> Foothold | None:
         """The foothold, held before position `seq`, on a host where the support stands that carries `g`: of several supports the one
@@ -561,6 +561,11 @@ def words(h: Held, most: int) -> str:
         marks + [", in doubt"] * h.doubt) + (f": {who}" if who else "") + (f" ({h.lost})" if h.lost else "")
 
 
+def _strength(f: Foothold) -> tuple[bool, int]:
+    """The one order of the footholds of a host: the machine before a service of it, then by level."""
+    return not f.service, RANK.get(f.level, 0)
+
+
 def strongest(of: Iterable[Held]) -> list[Held]:
     """`of` as a list of one host's footholds tells them: what stands first, and of both the strongest first."""
-    return sorted(of, key=lambda h: (h.lost != "", -RANK.get(h.at.level, 0)))
+    return sorted(of, key=lambda h: (not h.lost, *_strength(h.at)), reverse=True)

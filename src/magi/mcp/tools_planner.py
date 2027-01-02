@@ -475,7 +475,8 @@ class PlannerTools(Bodies):
 
     def goal_met(self, goal: Annotated[str, Field(pattern=M.GOAL_ID_RE, description="the result goal (G-n)")],
                  results: Annotated[list[M.GoalResult], Field(min_length=1, max_length=M.FACET_IDS_MAX, description=(
-                     "the achieved results that together show the goal met, of one row or of several"))]) -> str:
+                     "the achieved results that together show the goal met, of one row or of several: where a finding "
+                     "documents one, name that one, since the way drawn for the operator and the client ends there"))]) -> str:
         """Declare a result goal met by the achieved results that together show it, whether or not a handler named the
         goal on one. That they show the whole goal is your judgement: the operator reads what you named and can reopen
         the goal. Refused: a goal unknown, withdrawn, not confirmed, met already or the coverage goal (it is read from

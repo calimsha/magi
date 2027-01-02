@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import json
 from collections import Counter
-from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from itertools import accumulate
@@ -36,6 +36,7 @@ from .. import landing as LD
 from .. import leases as LS
 from .. import lifecycle as LC
 from .. import neutral as N
+from .. import obligations as OB
 from .. import paths as P
 from .. import placement as HP
 from .. import rank as RK
@@ -350,20 +351,8 @@ def _unused_cred_lines(st: dict, rights: Mapping[str, Sequence[AC.Right]], plann
               for c in st["cred_approvals"] if c["cred"] not in rights]]
 
 
-def _untried(st: dict, mp: Mapping, ways: Sequence[AC.Way], creds: Collection[str]) -> dict[str, list[str]]:
-    """The rows on whose host each of `creds` was neither tried nor suspected, by any name of the host."""
-    at: dict[str, set[str]] = {c["cred"]: {*map(AC.host_key, c.get("suspected_on") or ())} - {""}
-                               for c in st["cred_approvals"] if c["cred"] in creds}
-    for w in ways:
-        if w["cred"] in at and w["host"]:
-            at[w["cred"]].add(w["host"])
-    names, rows = AC.names_on(st, mp, {h for hosts in at.values() for h in hosts}), {r["scope_item"]: AC.own_names(r["scope_item"]) for r in st["coverage"]}
-    known = {cred: {n for h in hosts for n in names[h]} for cred, hosts in at.items()}
-    return {cred: [si for si, own in rows.items() if own.isdisjoint(on)] for cred, on in known.items()}
-
-
 def _reuse_lines(st: dict, mp: Mapping, ways: Sequence[AC.Way], rights: Mapping[str, Sequence[AC.Right]], planner: bool) -> list[str]:
-    untried = _untried(st, mp, ways, rights.keys())
+    untried = AC.untried(st, mp, ways, {si: AC.own_names(si) for si in live_hosts(st)})
     lines = ["  %s (%s) works on %s -> untried: %s" %
              (_cred_ref(c, planner), c.get("username") or "-", some([*dict.fromkeys(r.host for r in rights[c["cred"]])]), some(left))
              for c in st["cred_approvals"] if (left := untried.get(c["cred"]))]
@@ -772,25 +761,24 @@ def conditions(st: dict) -> str:
 
 def gained(st: dict, mp: Mapping, news: Sequence[Mapping]) -> str:
     """The footholds that the records of a turn gave (`news`, the `gained` of each), one a line: who holds it, the last accesses of the
-    way there, the steps open on its host, and the credentials the run holds that nobody tried there. What covers a foothold by now
-    stands for it."""
+    way there, the declared steps open on its host (its leads stand with its rows), and the credentials that got in elsewhere and nobody
+    tried there. What covers a foothold by now stands for it."""
     if not news:
         return ""
-    at, tries = AC.machines(st, mp, {g["host"] for g in news}), AC.tried(st, mp)
-    held, ways, leads = FH.strongest(FH.held(st, mp, at.keys())), FH.Ways(st, mp), FC.leads_by_row(st)
-    untried = _untried(st, mp, tries, AC.by_cred(tries).keys())
+    at = AC.machines(st, mp, {g["host"] for g in news})
+    hosts = {m.key: m.called for m in at.values()}
+    held, ways, owed = FH.strongest(FH.held(st, mp, at.keys())), FH.Ways(st, mp), OB.left_on(st, mp, hosts)
+    untried = AC.untried(st, mp, AC.tried(st, mp), hosts)
 
     def line(h: FH.Held) -> str:
-        called = next(m for m in at.values() if m.key == h.at.host).called
-        rows = [si for r in st["coverage"] if AC.host_key(TR.host_of(si := r["scope_item"])) in called]
-        legs, steps = FH.legs(ways.way(h.at)), [cut(f["decl"]["title"], FH.HOST_MAX) for si in rows for f, s in FC.states(st, si, mp, leads=leads)
-                                                if s == FC.OPEN and FC.declared(f)]
-        creds = [cut(shown_cred({"cred": c})[0], FH.ACCOUNT_MAX) for c, left in untried.items() if not {*left}.isdisjoint(rows)]
+        legs = FH.legs(ways.way(h.at))
+        steps = [cut(f["decl"]["title"], FH.HOST_MAX) for f, s in owed.get(h.at.host, ()) if s == FC.OPEN and FC.declared(f)]
+        creds = [cut(shown_cred({"cred": c})[0], FH.ACCOUNT_MAX) for c, left in untried.items() if h.at.host in left]
         before = f"{len(legs) - LEGS_SHOWN} before, " if len(legs) > LEGS_SHOWN else ""
         return "; ".join((
             f"  {cut(h.at.host, FH.HOST_MAX)} {FH.words(h, HOLDERS_SHOWN)}",
             f"way there: {before}{' > '.join(FH.leg_words(st, x, via=False) for x in legs[-LEGS_SHOWN:])}",
-            f"open steps: {some(steps, STEPS_SHOWN) or 'none'}", *([f"held and never tried there: {some(creds, UNTRIED_SHOWN)}"] if creds else [])))
+            f"open steps: {some(steps, STEPS_SHOWN) or 'none'}", *([f"got in elsewhere, never tried there: {some(creds, UNTRIED_SHOWN)}"] if creds else [])))
     shown = dict.fromkeys(next((h for h in held if FH.covers(h.at, FH.Foothold(at[g["host"]].key, g.get("service") or "", g["level"]))), None)
                           for g in news)
     return "\n".join(fitted([line(h) for h in shown if h is not None], GAINED_MAX,
