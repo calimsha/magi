@@ -38,10 +38,11 @@ def latest_facts(facts: list[dict]) -> list[dict]:
 
 
 def cve_facts(st: dict, mp: Mapping, si: str) -> list[dict[str, str]]:
-    """The latest CVE facts on the map host and the component of coverage row `si`, oldest first."""
-    h = map_host(mp, si)
-    comp = map_component(st, mp, si)
-    facts = latest_facts([*((h or {}).get("facts") or []), *((comp or {}).get("facts") or [])])
+    """The latest CVE facts on the map host of coverage row `si`, on those of the addresses it holds and on its component,
+    oldest first. Of two about one CVE the row's own host's stands."""
+    hosts, comp = RW.machine(st, mp, si), map_component(st, mp, si)
+    held = [h for h in hosts if not RW.is_map_host(h, si)]
+    facts = latest_facts([f for h in (*held, *hosts[:1], comp or {}) for f in h.get("facts") or ()])
     return [x for f in reversed(facts) if (x := recorded_cve(f)) is not None]
 
 

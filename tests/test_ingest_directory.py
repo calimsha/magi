@@ -227,11 +227,11 @@ def test_a_recursive_smbmap_listing_records_the_same_shares():
 # ---------------------------------------------------------------- nxc
 
 NXC_EVENTS = [
-    {"kind": "map.upsert_host", "host": "10.129.231.15", "hostnames": ["dc01.acme.lab"], "drop_hostnames": [],
+    {"kind": "map.upsert_host", "host": "10.129.231.15", "hostnames": ["dc01.acme.lab"], "drop_hostnames": [], "addresses": [],
      "tags": [], "os": "Windows Server 2019 Build 17763 x64", "ports": [],
      "facts": ["domain=acme.lab|nxc", "ldap-signing=not required|nxc", "ldap-channel-binding=never|nxc", "smb-signing=required|nxc",
                "smbv1=disabled|nxc"], "source": SOURCE, "confidence": "high"},
-    {"kind": "map.upsert_host", "host": "10.129.231.22", "hostnames": ["ws01.acme.lab"], "drop_hostnames": [],
+    {"kind": "map.upsert_host", "host": "10.129.231.22", "hostnames": ["ws01.acme.lab"], "drop_hostnames": [], "addresses": [],
      "tags": [], "os": "Windows 10 / Server 2019 Build 19041 x64", "ports": [],
      "facts": ["domain=acme.lab|nxc", "smb-signing=not required|nxc", "smbv1=disabled|nxc"], "source": SOURCE, "confidence": "high"},
     directory(hosts=["10.129.231.15"], users=[{"name": "svc_backup"}], groups=[{"name": "IT Support"}],

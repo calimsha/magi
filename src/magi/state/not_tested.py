@@ -207,7 +207,7 @@ def not_tested(store: EventStore, st: dict, mp: Mapping) -> NotTested:
                  DE.unconfirmed(st), terms, cache(lambda si: _stages(store, si)), cache(lambda: _starts(store)),
                  {si: (g["status"], held) for _, g in store.projected(GT.HISTORY).accounts_asks()
                   for si, held in GT.accounts_of(g).items()}, store.runs.cracks())
-    mapped = RW.hosts_of_rows(mp, rows)
+    mapped = RW.machines(st, mp, rows)
     verdicts = {n: r["verdict"] for r in units if any(map(worked, rows.get(r["scope_item"], ())))
                 for n in RW.names_of(r["scope_item"])}
     looked = {p.si: p.host for p in picks if p.state not in PK.UNSEEN or _closed(store, p.si)}
@@ -375,9 +375,10 @@ def _host(r: _Read, mp: Mapping, host: str, rows: Sequence[dict], mapped: Collec
         parts["silent"].insert(0, Gap("no step that looks more deeply at what stayed silent was in force"))
     if not any(map(worked, rows)):
         parts["recon"].insert(0, Gap("no session worked it"))
-    parts["recon"] += _ports(mapped, services, [f["fix_site"] for f in placed])
+    parts["recon"] += _ports(host, mapped, services, [f["fix_site"] for f in placed])
     parts["runs"] += [g for about, run in ran if (g := _run(r.st, about, run, r.terms)) is not None]
-    parts["runs"] += _known(r, host, [run for _, run in ran])
+    for at in (None, *(h["host"] for h in mapped if not RW.is_map_host(h, host))):
+        parts["runs"] += _known(r, host, at, [run for _, run in ran])
     return HostGaps(host, {name: tuple(gaps) for name, gaps in parts.items()}, tuple(accounts.values()),
                     tuple(checklists), tuple(rests), _unshared(r, host))
 
@@ -461,12 +462,11 @@ def _dead_end(d: dict, steps: Sequence[tuple[dict, str, dict]], lapsed: Collecti
                text=_dead_end_said(d, steps), refs=(d["id"], f"on {d['target']}", *_evidence(steps)))
 
 
-def _ports(mapped: Collection[Mapping], services: Mapping[str, tuple[str, str]], sites: Sequence[str]) -> list[Gap]:
-    """The open ports that are not web and that nothing asked: no answer names what the port gives, and no lead or
-    finding is on it. A port whose question is still open is left out, since that step is told already."""
-    out, asked = [], {port for s in sites for port in RW.ports_in(mapped, s)}
-    for p in (p for p in RW.open_ports(mapped) if not TR.is_web(p)):
-        port = RW.port_name(p)
+def _ports(si: str, mapped: Collection[Mapping], services: Mapping[str, tuple[str, str]], sites: Sequence[str]) -> list[Gap]:
+    """The open ports of row `si`'s hosts `mapped` that are not web and that nothing asked: no answer names what the port
+    gives, and no lead or finding is on it. A port whose question is still open is left out, since that step is told already."""
+    out, asked = [], {port for s in sites for port in RW.ports_in(si, mapped, s)}
+    for port, p in ((RW.port_key(si, h, p), p) for h in mapped for p in RW.open_ports([h]) if not TR.is_web(p)):
         state, named = services.get(port, (FC.CLOSED, ""))
         if state == FC.CLOSED and not named and port not in asked:
             out.append(Gap("not asked: no lead was recorded on this port", port,
@@ -493,13 +493,14 @@ def _run(st: Mapping, about: _About, run: Run, terms: Terms) -> Gap | None:
                refs=(*about.refs, run.pipeline if whole else f"{run.pipeline}: {run.said}{why}", *([table["name"]] if words else [])))
 
 
-def _known(r: _Read, host: str, ran: Sequence[Run]) -> list[Gap]:
-    """The endpoints of `host` that something other than a crawl names (`artifacts.known`) and that were left out when
-    read, or that no probe asked. A probe asked only the tables the ledger held before the probe started."""
-    held = SA.known(r.st, RW.own_host(r.st, host) or "")
-    asked = {run.subject.partition("/")[0]: run for run in ran
-             if run.ran and not run.account and run.pipeline in r.terms.probes}
-    looked = dict.fromkeys(port for run in ran if not run.account and (port := run.subject.partition("/")[0]).isdecimal())
+def _known(r: _Read, host: str, at: str | None, ran: Sequence[Run]) -> list[Gap]:
+    """The endpoints of `host`, or of the address `at` it holds, that something other than a crawl names (`artifacts.known`)
+    and that were left out when read, or that no probe asked. A probe asked only the tables the ledger held before the
+    probe started."""
+    held = SA.known(r.st, at or RW.own_host(r.st, host) or "")
+    on = [(port[1].partition("/")[0], run) for run in ran if not run.account and (port := RW.port_at(run.subject))[0] == at]
+    asked = {port: run for port, run in on if run.ran and run.pipeline in r.terms.probes}
+    looked = dict.fromkeys(port for port, _ in on if port.isdecimal())
     out = []
     for k in held:
         said, counts = KNOWN_SAID.get(re.split("[/ ]", k.what, maxsplit=1)[0], "a document names"), k.row.get("counts") or {}

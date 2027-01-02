@@ -62,7 +62,7 @@ def _checks(st: Mapping, mp: Mapping, si: str, gained: Iterable[AC.Right]) -> tu
             unnamed[AC.account_label({"account": text, "realm": "", "host": ""})] = None
     if not accounts:
         return [], [*unnamed]
-    hosts = RW.hosts_of(mp, si)
+    hosts = RW.machine(st, mp, si)
     names = RW.names_with(si, hosts)
     done = {(f["what"][len(FOOTHOLD):], AC.key_named(st, names, f.get("value") or ""))
             for h in hosts for f in h.get("facts") or () if f.get("what", "").startswith(FOOTHOLD)}

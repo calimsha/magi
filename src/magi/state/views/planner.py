@@ -429,7 +429,8 @@ def _lockout_section(st: dict, mp: Mapping, now: datetime | None) -> list[str]:
 def _unowned_host_lines(st: dict, mp: Mapping) -> list[str]:
     rows = RW.Names(st, mp)
     return ["-- mapped hosts with no coverage row --",
-            "  " + (", ".join(h["host"] for h in RW.hosts(mp) if not rows.rows_of(h)) or "none")]
+            "  " + (", ".join(h["host"] for h in RW.hosts(mp) if not rows.rows_of(h)
+                               and not rows.owners_of(HP.holder(st, h["host"]) or "")) or "none")]
 
 
 def _barren_lines(st: dict, planner: bool, names: dict[str, str]) -> list[str]:

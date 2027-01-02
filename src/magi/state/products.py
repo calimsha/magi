@@ -8,6 +8,7 @@ from typing import NamedTuple
 
 from . import facets as FC
 from . import facts as FT
+from . import placement as PL
 from . import rows as RW
 from . import triggers as TG
 
@@ -85,8 +86,10 @@ def run(hosts: Iterable[Mapping]) -> list[str]:
     return [FC.subject_key(key, words) for key, words in of(hosts).items()]
 
 
-def run_by(mp: Mapping, rows: Collection[str]) -> Mapping[str, Sequence[str]]:
-    """`run` for each of `rows`. A ledger's map keeps the answer for the rows asked last until one of its hosts changes."""
+def run_by(st: Mapping, mp: Mapping, rows: Collection[str]) -> Mapping[str, Sequence[str]]:
+    """`run` for each of `rows`. A ledger's map keeps the answer for the rows asked last until one of its hosts, their
+    addresses or a row changes."""
     def read() -> dict[str, list[str]]:
-        return {si: run(hosts) for si, hosts in RW.hosts_of_rows(mp, rows).items()}
-    return mp.tables.kept("products", frozenset(rows), read) if isinstance(mp, RW.MapView) else read()
+        return {si: run(hosts) for si, hosts in RW.machines(st, mp, rows).items()}
+    return (mp.tables.kept("products", frozenset(rows), read, frozenset({"hosts", "coverage", PL.ADDRESSES}))
+            if isinstance(mp, RW.MapView) else read())

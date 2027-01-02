@@ -3002,3 +3002,21 @@ def test_a_kind_of_work_names_only_template_tags_so_the_condition_built_of_them_
     for bad in ('x") || contains(tags,"y', "two words", "a;b", ""):
         with pytest.raises(ValueError, match="no template tag"):
             WorkProfile.model_validate(work_doc("client", nuclei_tags=["exposure", bad]))
+
+
+def test_a_step_about_a_port_of_an_address_the_host_holds_is_run_there_if_the_scope_lets_it(tmp_path):
+    """The row's seed names the host's own key, so the address comes of the step's subject, under the scope's verdict. The
+    names a virtual host is looked for by are those known there."""
+    ctx = scout(tmp_path, None, "host 10.0.0.5", "host 10.0.1.5", out=())
+    for h, ports, names in (("10.0.0.5", ["3000/tcp:http"], []), ("10.0.1.5", ["3000/tcp:http"], ["inner.box.test"]),
+                            ("10.0.2.5", ["3000/tcp:http"], [])):
+        ctx.store.apply({"kind": "map.upsert_host", "host": h, "ports": ports, "hostnames": names})
+    ctx.store.apply({"kind": "map.upsert_host", "host": "10.0.0.5", "addresses": ["10.0.1.5", "10.0.2.5"]})
+    scope, known = scope_of(ctx), load_pipelines()
+
+    def of(pipeline: str, subject: str) -> Built:
+        return run_input(ctx.store, scope, known[pipeline], resolve_seed(scope, "10.0.0.5"), "10.0.0.5", subject)
+    assert [of("app-inputs", s).items for s in ("3000/tcp", "10.0.1.5:3000/tcp", "10.0.2.5:3000/tcp", "10.0.1.5:81/tcp")] == [
+        ("10.0.0.5:3000",), ("10.0.1.5:3000",), (), ()]
+    there = of("app-vhosts", "10.0.1.5:3000/tcp")
+    assert there.items and "inner.box.test" in there.names and not of("app-vhosts", "3000/tcp").items

@@ -110,7 +110,7 @@ def _conditions(ctx: Ctx, given: Given) -> Iterator[Candidate]:
 def _fact_holders(ctx: Ctx, given: Given) -> Iterator[Candidate]:
     """The hosts and components that hold a fact, first those of the host of the dead end given."""
     d, mp = DE.by_id(ctx.state, given.get("deadend") or ""), ctx.store.map
-    for r in (*(RW.hosts_of(mp, TR.host_of(d["target"])) if d else ()),
+    for r in (*(RW.machine(ctx.state, mp, TR.host_of(d["target"])) if d else ()),
               *RW.map_page(mp, "hosts", offset=0, limit=HOLDERS_MAX), *RW.map_page(mp, "components", offset=0, limit=HOLDERS_MAX)):
         if n := len(r.get("facts") or ()):
             yield Candidate(name := r.get("host") or r["path"], name, f"{n} fact{'' if n == 1 else 's'}")

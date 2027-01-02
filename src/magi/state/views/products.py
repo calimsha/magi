@@ -29,7 +29,7 @@ def _named(st: dict, mp: Mapping) -> dict[str, _Product]:
         for f in FC.of(row):
             if key := FC.product(f):
                 products.setdefault(key, _Product(f["subject"].get("label") or key)).hosts[TR.host_of(row["scope_item"])] = None
-    on = PD.run_by(mp, {h for p in products.values() for h in p.hosts})
+    on = PD.run_by(st, mp, {h for p in products.values() for h in p.hosts})
     for key, p in products.items():
         p.hosts = {h: None for h in p.hosts if key in on[h]}
     return products

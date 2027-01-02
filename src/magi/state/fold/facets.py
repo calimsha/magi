@@ -336,7 +336,7 @@ def _reopen(st: dict, mp: dict, si: str, f: dict, ts: str) -> None:
             sup[section] = sorted({*sup.get(section, ()), *(x["id"] for x in held)})
     if FC.proven(st, f):
         sup["proven"] = True
-    if facts := FC.settling_facts(si, f, mp):
+    if facts := FC.settling_facts(st, si, f, mp):
         sup["facts"] = [*sup.get("facts", ()), *([x["value"], x.get("timestamp")] for x in facts)]
     f.pop("state", None)
     if "pending" in f:

@@ -47,6 +47,11 @@ def _component_as_defined(s: EventStore, rnd: random.Random) -> None:
             assert [h for h in PL.own(st) if a in PL.addresses(st, h) and h != a] == [PL.holder(st, a)]
         whole = RW.materialised(mp)
         keys = [h["host"] for h in RW.hosts(whole)]
+        rows, sought = [r["scope_item"] for r in st["coverage"]], rnd.sample(keys, min(len(keys), 3))
+        found = RW.machines(st, whole, rows)
+        assert found == RW.machines(st, mp, rows)
+        assert RW.rows_with_hosts(st, mp, rows, sought) == RW.rows_with_hosts(st, whole, rows, sought) == {
+            si: got for si, hosts in found.items() if (got := {h["host"] for h in hosts} & {*sought})}
         for _ in range(4):
             seeds = [*rnd.sample(keys, min(len(keys), rnd.randrange(1, 4))), "10.0.9.250"]
             got = RW.placement_around(st, mp, seeds)
@@ -66,6 +71,7 @@ def test_a_component_the_store_serves_is_the_hosts_joined_by_what_they_mention_o
     """On a map whose hosts mostly join few others, after each record the component of random hosts is what the
     whole map's rows give, and the components a run meets are of several sizes, a host alone among them."""
     s = mk(tmp_path)
+    seed(s, *_ADDRESSES[:6], *_NAMES[:4])
     rnd = random.Random(seed_)
     sizes: set[int] = set()
     for _ in range(90):

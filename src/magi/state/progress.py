@@ -30,8 +30,8 @@ Evidence = frozenset[Key]
 
 @dataclass(frozen=True, slots=True)
 class _Target:
-    """A target by its coverage row, its host, the names it goes by (`rows.names_of`), its map hosts and those they add to
-    its names (`rows.row_names`)."""
+    """A target by its coverage row, its host, the names it goes by (`rows.names_of`), its first map host with those of the
+    addresses it holds, and the names its map hosts give it."""
     si: str
     host: str
     names: frozenset[str]
@@ -39,14 +39,15 @@ class _Target:
     called: set[str]
 
     @classmethod
-    def of(cls, mp: Mapping, si: str) -> _Target:
-        hosts = RW.hosts_of(mp, si)
-        return cls(si, hostkey(si), RW.names_of(si), hosts, RW.names_with(si, hosts))
+    def of(cls, st: Mapping, mp: Mapping, si: str) -> _Target:
+        hosts = RW.machine(st, mp, si)
+        return cls(si, hostkey(si), RW.names_of(si), [*hosts[:1], *(h for h in hosts[1:] if not RW.is_map_host(h, si))],
+                   RW.names_with(si, hosts))
 
 
 def _hosts(st: dict, mp: Mapping, t: _Target | None) -> Iterator[Key]:
     """The ports and facts of every map host, or of the target's own."""
-    for h in RW.hosts(mp) if t is None else t.hosts[:1]:
+    for h in RW.hosts(mp) if t is None else t.hosts:
         yield from (("hosts", h["host"], "port", p["port"], p["proto"]) for p in h.get("ports") or [])
         yield from (("hosts", h["host"], "fact", FT.key(f["what"]), f["value"]) for f in h.get("facts") or [])
 
@@ -173,7 +174,7 @@ def evidence(st: dict, mp: Mapping, si: str | None = None, sections: AbstractSet
     """The evidence of target `si`, or of the whole ledger, in all sections or in those named. A snapshot holds neither
     the inventory nor the findings' instances nor the rights: `EventStore.evidence` is the read that loads them into
     `st`."""
-    t = None if si is None else _Target.of(mp, si)
+    t = None if si is None else _Target.of(st, mp, si)
     keys: set[Key] = set()
     for name, rows in _SECTIONS.items():
         if sections is None or name in sections:

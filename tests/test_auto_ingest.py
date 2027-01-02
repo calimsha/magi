@@ -72,6 +72,15 @@ def test_a_handlers_nmap_of_several_hosts_records_its_row_and_journals_the_dropp
     assert "dropped 2 out-of-row hosts (10.0.0.6; 10.0.0.7)" in entry and "nmap-xml recon/sweep.xml" in entry
 
 
+def test_a_handlers_nmap_of_an_address_its_host_holds_is_recorded_and_a_neighbours_is_dropped(tmp_path, monkeypatch):
+    w = Worker(tmp_path, monkeypatch, scope=("cidr 10.0.0.0/24",))
+    w.st.apply({"kind": "map.upsert_host", "host": ROW, "addresses": ["10.0.0.6"]}, actor="coordinator")
+    nmap(w, "10.0.0.6", "10.0.0.7")
+    out = w.call("exec", command="nmap -sS -p 22,80 -oX recon/sweep.xml 10.0.0.0/24")
+    assert receipt(last_line(out)) == ("nmap-xml", {"host": 1, "port": 2, "out-of-row": 1}), out
+    assert [h["host"] for h in RW.hosts(w.st.map)] == [ROW, "10.0.0.6"]
+
+
 def test_a_scouts_sweep_records_every_host(tmp_path, monkeypatch):
     w = Worker(tmp_path, monkeypatch, "scout", scope=("cidr 10.0.0.0/24",))
     nmap(w, ROW, "10.0.0.6", "10.0.0.7")

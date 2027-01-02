@@ -120,7 +120,7 @@ SLICED = 5                    # the slices of such a pass come to the last row w
 MORE_ROWS = "and {n} more rows"     # what a standstill's reasons say of the rows past their bound (`run.idle`)
 # a stage's end alone leaves a facet stalled; the rest says which facets it named and what was recorded on them
 STALLS = PS.Declared(frozenset({"handler.return"}),
-                     aside=dict.fromkeys(("handlers", "coverage", "attempts", "dead_ends", "findings", "hosts", "helpers",
+                     aside=dict.fromkeys(("handlers", "coverage", "attempts", "dead_ends", "findings", "hosts", "host_addresses", "helpers",
                                           "facet.stall", *FC.STAGE_KINDS), "what the stage that ended named and left"))
 QUIET = PS.Declared(frozenset(K.KINDS))       # any event may move the planner's fingerprint, or its newest turn
 # what can meet a condition of a dead end (`state/waits.py`)
@@ -128,7 +128,7 @@ MEETINGS = PS.Declared(WT.MOVED_BY, aside={**dict.fromkeys((ACCESS, "cred_approv
                                            "accounts": "a lease of an account, which gives none"})
 # what makes a reaction due (`state/reactions.py`), and the terms a counted host is added to scope under
 REACTIONS = PS.Declared(frozenset({"coverage", db.GATES, "cred_approvals", "dead_ends", "accounts", "helpers", "findings",
-                                   "attempts", "scope", "scope_rules", "scope_counted", "hosts", CVES}),
+                                   "attempts", "scope", "scope_rules", "scope_counted", "hosts", "host_addresses", CVES}),
                         inputs=lambda c: unknown_hosts_in_force(c.eng, c.owner))
 
 

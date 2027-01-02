@@ -180,7 +180,9 @@ A target goes by several names: the name of its row, the key of its host on the 
 
 A row of a range, of a wildcard or of the hosts named one by one stands for its hosts and is no host itself.
 
-*In the code:* `state/rows.py` (`Names`, `names_of`, `row_names`, `container_kind`).
+Beside the records it names, a row works those of the addresses its host holds ([Mapped hosts](gates.md#mapped-hosts)), as long as such an address is no row of its own. What is open there, the facts and the CVEs are work of the row. Logins and rights stay with the address they were recorded on.
+
+*In the code:* `state/rows.py` (`Names`, `names_of`, `row_names`, `machine`, `container_kind`).
 
 ## Directory objects and shares
 

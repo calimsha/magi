@@ -1479,10 +1479,13 @@ class EventStore:
     @staticmethod
     def _observe(conn: sqlite3.Connection, names: FM.HostNames, st: dict, mp: dict, ev: Any) -> None:
         """Load into the dicts the rows of each observation section `ev` names, in place of what they held. A
-        map host is loaded by every name it goes by, so asking which host a name is finds it."""
+        map host is loaded by every name it goes by, so asking which host a name is finds it, and with those of the
+        addresses it holds."""
         for name, keys in observed_keys(st, mp, ev).items():
-            rows = (db.by_key(conn, db.HOSTS, names.keys({hostname(str(k)) for k in keys})) if name == db.HOSTS
-                    else db.by_key(conn, name, keys))
+            if name == db.HOSTS:
+                found = names.keys({hostname(str(k)) for k in keys})
+                keys = {*found, *(a for k in found for a in PL.addresses(st, k))}
+            rows = db.by_key(conn, name, keys)
             doc = mp if db.SECTIONS[name].in_map else st
             if rows or not db.SECTIONS[name].sparse:
                 doc[name] = rows

@@ -521,7 +521,7 @@ def _terms(c: Coordinator) -> Hashable:
 
 # What tells which runs are asked for: whether a row takes work, its inventory stage, which steps are open, which runs
 # went, and which of them may go.
-RUNS = PS.Declared(frozenset({"coverage", "gates", GT.HISTORY, "attempts", RN.SECTION, "hosts", "helpers", "directory",
+RUNS = PS.Declared(frozenset({"coverage", "gates", GT.HISTORY, "attempts", RN.SECTION, "hosts", "host_addresses", "helpers", "directory",
                               "attack_chain", "queue", "control", "engagement", "goals", "goals_met", "finish", "stop", "scope", "scope_rules", W.MEMORY}),
                    inputs=_terms)
 
