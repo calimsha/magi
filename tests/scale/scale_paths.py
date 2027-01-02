@@ -316,6 +316,7 @@ def _ticking(env, settings: dict[str, int] | None = None, *, reconcile: float = 
     holds = [hold_role(rt, role) for role in ("handler", "scout")]
     c = coordinator(env.d, rt, DELIV)
     tuned("coordinator.loop.RECONCILE_S", reconcile)
+    tuned("coordinator.targets.PASS_MAX", 10_000)         # the hosts of a range get their rows before the steady tick
     loop = asyncio.new_event_loop()
     run, drive = loop.run_until_complete, DV.drive
 
@@ -342,7 +343,7 @@ def _ticking(env, settings: dict[str, int] | None = None, *, reconcile: float = 
         for si, ids in owing.items():
             c.store.apply({"kind": "facet.rule", "scope_item": si,
                            "rule_out": [{"id": i, "reason": "its first look is over"} for i in ids]}, actor="operator")
-    for _ in range(3):
+    for _ in range(5):
         run(c.tick())
     assert c.running or not looked, "a steady tick has handlers in flight"
     return c, lambda: run(c.tick())

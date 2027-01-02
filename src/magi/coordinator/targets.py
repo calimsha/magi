@@ -1082,16 +1082,15 @@ def _place_inside(p: _Pass, si: str, found: list[str]) -> None:
     """Make mapped addresses `found` children of network row `si`, as many as the pass has room for. Past `DECOMPOSE_MAX`
     children the operator is asked once for the rest, and his approval lifts that bound for the row."""
     c = p.c
-    left = DECOMPOSE_MAX - sum(r.get("parent") == si for r in p.st["coverage"])
+    left = max(DECOMPOSE_MAX - sum(r.get("parent") == si for r in p.st["coverage"]), 0)
     if len(found) > left:
         asked, lifted = GT.recorded(c.store, lambda h: (_about_rest(h.opened_as("operator"), si),
                                                         _about_rest(h.approved(handler="coordinator"), si)))
         if not lifted:
-            live = _open(p.map)                 # those with an open port first, as the bound cuts the rest
-            found = sorted(found, key=lambda a: a not in live)
             if not asked:
-                GK.ask(c, GK.decompose_gate(si, len(found) - max(left, 0), DECOMPOSE_MAX))
-            found = found[:max(left, 0)]
+                GK.ask(c, GK.decompose_gate(si, len(found) - left, DECOMPOSE_MAX))
+            live = _open(p.map) if left else ()          # those with an open port first, as the bound cuts the rest
+            found = sorted(found, key=lambda a: a not in live)[:left]
     room = max(p.cap - p.made, 0)
     if over := found[room:]:
         p.defer(1, over[0])
