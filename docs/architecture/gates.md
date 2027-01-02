@@ -305,14 +305,16 @@ Under `admission: map`, the hosts a worker records on the map can become targets
 
 Some addresses are never placed this way: the pod's own, the gateways of its routes, and special addresses such as loopback.
 
-An address inside a range that has a row asks no gate: under `map` it becomes a row below the narrowest such range in the next pass, for the range was admitted whole. It becomes none where the operator set that range aside, or where the host that holds the address is worked already or about to be.
+An address inside a range that has a row asks no gate: under `map` it becomes a row below the narrowest such range in the next pass, for the range was admitted whole. It becomes none where the operator set that range aside.
 
 Which addresses are one host is what the sessions recorded in the field `addresses` of its record, and no text of a fact is read for it. An address that several hosts list is held by the first that listed it. A host that another one holds passes its own on to that one, and a record that would turn such a relation round leaves the address out.
 
-A name on an address that a row owns is a virtual host of that row. It joins the scope and the row's handler is told, but it gets no row. A name with no known address joins the scope without a row until the map gives it one. An approved `new-host` gate follows the same rules, and its `target` option makes the host a row in any case. A range approved at one becomes a row that a scout maps first, as a range of `scope.in` does.
+Such an address becomes no target by itself and asks no gate once the host that holds it has a row, or gets one by itself. The journal says once in a run whose address it is, on whose record, and that `magi scope promote` makes it a target. Where that host can have no row, because it is out of scope, login-only or in a range that was set aside, the address is placed like any other. Two hosts that both have a row when a record joins them both keep it.
+
+A name on an address that a row owns is a virtual host of that row. It joins the scope and the row's handler is told, but it gets no row. A name with no known address joins the scope without a row until the map gives it one. An approved `new-host` gate follows the same rules, and the reporter's session is told whose address it named. The operator's choice of `target` makes the host a row in any case; the gate policy's approval does not. A range approved at one becomes a row that a scout maps first, as a range of `scope.in` does.
 
 Under `admission: inventory` the map makes no target. The coordinator only attaches names to the rows that own their address, and the host of a worker's approved `new-host` gate joins the scope and the inventory. A row then comes from a promotion alone ([`scope.md`](scope.md#admission-and-promotion)).
 
-*In the code:* `coordinator/targets.py` (`place`, `place_mapped`, `place_new_host`, `map_offer_left`, `promote_approved`, `decompose_rest`), `coordinator/gate_kinds.py` (`new_host_gate`, `_decide_new_host`), `state/placement.py` (`holder`, `addresses`).
+*In the code:* `coordinator/targets.py` (`place`, `place_mapped`, `_Pass.held`, `place_new_host`, `map_offer_left`, `promote_approved`, `decompose_rest`), `coordinator/gate_kinds.py` (`new_host_gate`, `_decide_new_host`), `state/placement.py` (`holder`, `addresses`).
 
 *Read next:* [`scope.md`](scope.md), [`worker-tools.md`](worker-tools.md), [`stages.md`](stages.md), [`reviews.md`](reviews.md).

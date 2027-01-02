@@ -1301,8 +1301,8 @@ def new_host_gate(address: str, names: str) -> dict[str, Any]:
 
 
 def _decide_new_host(c: Coordinator, g: dict) -> Effect:
-    """Approved: the host is placed before the decision is written. The `target` option makes it a target; `vhost` and
-    an approval that names no option, the gate policy's, place it as the map does."""
+    """Approved: the host is placed before the decision is written. The operator's choice of `target` makes it a
+    target; `vhost` and the gate policy's approval place it as the map does."""
     from .targets import map_offer_left, place_new_host  # targets imports this module
     host, si, address = g["host"], g["handler"], g.get("address")
     if g["status"] != "approved" or c.work.coverage_unit != "host":
@@ -1311,7 +1311,7 @@ def _decide_new_host(c: Coordinator, g: dict) -> Effect:
         out = left
     else:
         try:
-            picked = GA.chosen(g)
+            picked = None if GT.by_policy(g, g["actor"]) else GA.chosen(g)
             out = place_new_host(c, host, address, si, as_target=picked is not None and picked["id"] == "target")
         except (Refused, EngagementError, ValueError, OSError) as e:
             out = f"{host} was not added to scope ({e}). Continue your assignment."
