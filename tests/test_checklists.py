@@ -1290,6 +1290,10 @@ def test_what_is_open_on_an_address_the_host_holds_is_the_rows_work_until_the_ad
     assert _of(s, "web-recon/inputs-listed").keys() == {"443/tcp", f"{HELD}:443/tcp"}
     assert RW.ports_in(ROW, RW.machine(st, mp, ROW), f"https://{HELD}:443/x") == {f"{HELD}:443/tcp"}
     assert RW.ports_in(ROW, RW.machine(st, mp, ROW), "443/tcp") == {"443/tcp"}
+    s.apply({"kind": "map.upsert_host", "host": HELD, "scope_item": ROW}, actor="coordinator")     # as a session may record it
+    scan(c)
+    assert _of(s, "web-recon/tls-names") == {"443/tcp": FC.OPEN, f"{HELD}:443/tcp": FC.CLOSED}
+    st, mp = s.snapshot()
     assert [x.trigger for x in TG.attachments(st, mp, (ROW,)) if "postgres" in x.trigger]
     brief = SP.spawn_brief(st, mp, ROW)
     assert f"surface: {ROW} " in brief and f"surface: {HELD} " in brief and "5432/tcp" in brief

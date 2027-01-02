@@ -42,7 +42,7 @@ from .findings import (
 )
 from .frozen import FrozenList, freeze, rows_by
 from .refusal import Refused
-from .rows import find, is_map_host, machine, port_at
+from .rows import find, is_map_host, machine, names_of, own_host, port_at
 from .text import cut, short_name
 
 if TYPE_CHECKING:
@@ -952,6 +952,14 @@ def next_open(st: dict, si: str, places: Sequence[FacetPlace], leads: Mapping[st
 # ---------------------------------------------------------------- leads
 
 
+def _row_at(st: Mapping, name: str) -> str | None:
+    """The row of host `name`: the one written so, else the first live host's row that goes by it, as one declared by a URL."""
+    if row_of(st, name) is not None:
+        return name
+    return next((si for r in st.get("coverage") or () if name in names_of(si := r["scope_item"]) and not TR.is_track(r)
+                 and own_host(st, si) is not None), None)
+
+
 def addressee(st: Mapping, si: str, about: str | None) -> str:
     """The host's row that a lead addressed to row `si` is for: that of host `about`, which it names, else that of the host
     that holds this address, else `si`'s own. A repository keeps its own."""
@@ -959,7 +967,7 @@ def addressee(st: Mapping, si: str, about: str | None) -> str:
     if not TR.kind_of(st, host).leads_home:
         return host
     about = about or host
-    return next((name for name in (about, PL.holder(st, about)) if name is not None and row_of(st, name) is not None), host)
+    return next((row for name in (about, PL.holder(st, about)) if name is not None and (row := _row_at(st, name)) is not None), host)
 
 
 def owing(st: Mapping, lead: Mapping) -> str | None:
@@ -1112,7 +1120,7 @@ def leads_of(st: Mapping, si: str) -> list[dict]:
     """The leads row `si` owes (`owing`), in the order recorded: the findings rows in state `lead` of its host, those
     that name an address it holds among them."""
     leads, host = _leads(st), TR.host_of(si)
-    at = {host, *PL.addresses(st, host)} & leads.host.keys()
+    at = {*names_of(host), *PL.addresses(st, TR.hostkey(host))} & leads.host.keys()
     near = leads.host[at.pop()] if len(at) == 1 else [f for f in leads.all if not at.isdisjoint(about(f))] if at else ()
     return [f for f in near if owing(st, f) == si]
 

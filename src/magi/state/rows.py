@@ -290,7 +290,8 @@ def hosts_of_rows(mp: Mapping, rows: Collection[str], *, lists: bool = True) -> 
 
 def machine(st: Mapping, mp: Mapping, si: str, *, lists: bool = True) -> list[dict]:
     """The map hosts row `si` works: those it names (`hosts_of`), then those keyed by an address one of them holds
-    (`placement.addresses`) that is no row of its own."""
+    (`placement.addresses`) that is no row of its own. A host held so is one of these also where it was recorded for the
+    row, and is given with no row recorded, so that `is_map_host` and `port_key` tell it from the row's own."""
     return machines(st, mp, (si,), lists=lists)[si]
 
 
@@ -301,11 +302,14 @@ def machines(st: Mapping, mp: Mapping, rows: Collection[str], *, lists: bool = T
         return out
     held = {si: dict.fromkeys(a for h in found for a in PL.addresses(st, h["host"]) if a != h["host"])
             for si, found in out.items()}
-    if asked := {a for of in held.values() for a in of} - own_names(st):
+    if addresses := {a for of in held.values() for a in of}:
+        asked = addresses - own_names(st)
         keyed = {h["host"]: h for h in hosts_naming(mp, asked, lists=lists)}
         for si, of in held.items():
-            here = {h["host"] for h in out[si]}
-            out[si] += [keyed[a] for a in of if a in keyed and a in asked and a not in here]
+            if of:
+                out[si] = [h for h in out[si] if h["host"] not in of or not _own(si).isdisjoint(called(h))]
+                here = {h["host"] for h in out[si]}
+                out[si] += [{**keyed[a], "scope_item": None} for a in of if a in keyed and a not in here]
     return out
 
 
