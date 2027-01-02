@@ -1298,3 +1298,28 @@ def test_what_is_open_on_an_address_the_host_holds_is_the_rows_work_until_the_ad
     assert _of(s, "web-recon/tls-names") == {"443/tcp": FC.OPEN}
     assert _of(s, "web-recon/inputs-listed").keys() == {"443/tcp"}
     assert "web-recon/inputs-listed 443/tcp" in _states(s, HELD) and s.verify()
+
+
+def test_a_login_on_any_address_of_the_machine_opens_the_steps_of_its_rows_whenever_the_address_is_joined(tmp_path):
+    """A second address that was a row before it was joined stays one, and each of the two gets the steps of the machine's
+    accounts."""
+    s = _scoped(_store(tmp_path, ROW, OTHER), ROW, OTHER)
+    c = Coord(s, corpus(tmp_path, {"post": [decl("loot", per="account", right="runs", at="host", phase="post-exploitation")]}, live=["post"]))
+
+    def opened(*records: dict) -> set[tuple[str, str]]:
+        since = s.state["last_seq"]
+        s.apply_many([*records], actor="coordinator")
+        scan(c)
+        return {(e["scope_item"], e["subject"]["key"]) for e in s.log.events(since, ("facet.open",))}
+
+    def runs(account: str, host: str) -> dict:
+        return came_of("loot/id_rsa", host, answer="runs", accounts=[account])
+
+    def joins(address: str) -> dict:
+        return {"kind": "map.upsert_host", "host": ROW, "addresses": [address]}
+    s.apply({"kind": "cred.set", "cred": "loot/id_rsa", "type": "ssh-key", "found_on": OTHER})
+    assert opened(joins(HELD)) == set() and opened(runs("noah", HELD)) == {(ROW, "noah")}
+    assert opened(runs("mia", "10.0.1.6")) == set() and opened(joins("10.0.1.6")) == {(ROW, "mia")}
+    assert opened(runs("ada", OTHER)) == {(OTHER, "ada")}
+    assert opened(joins(OTHER)) == {(ROW, "ada"), (OTHER, "noah"), (OTHER, "mia")}
+    assert opened(runs("eve", OTHER)) == {(ROW, "eve"), (OTHER, "eve")} and s.verify()

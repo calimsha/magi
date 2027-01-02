@@ -75,7 +75,7 @@ def _names(mp: Mapping, hosts: Collection[str]) -> dict[str, list[str]]:
 def _rights(st: Mapping, mp: Mapping, waits: Collection[Entry], hosts: Collection[str] | None) -> Callable[[Entry], Shown | None]:
     """The oldest right that is what a wait says. With no host it is one of the realm's accounts on any host, or of the host's
     own where the realm is a host."""
-    domain, names = cache(lambda realm: AC.domain_of(st, realm)), cache(lambda host: _names(mp, (host,))[host])
+    domain, names = cache(lambda realm: AC.domain_of(st, realm)), cache(lambda host: AC.machines(st, mp, (host,))[host].called)
     on = AC.held_at(st, mp, {w.get("host") or w["realm"] for w in waits})
     within = {d: AC.held(st, mp, d, at=AC.DIRECTORY, hosts=hosts) for d in {domain(w["realm"]) for w in waits if not w.get("host")}}
 
@@ -119,7 +119,8 @@ def stands(st: Mapping, mp: Mapping, w: Entry, host: str, login: int, ways: Call
     the record at `login` gave there (`ways`: the rows of a host), a host no scope.out entry excludes. An approval, a review and
     the operator's rules are operations, which the write of a fact does not see."""
     key = hostname(host)
-    if w.get("host") and w["host"] not in _names(mp, (key,))[key]:
+    names = AC.machines(st, mp, (key,))[key].called if w["kind"] == "right" else _names(mp, (key,))[key]
+    if w.get("host") and w["host"] not in names:
         return False
     if w["kind"] == "port":
         return (h := RW.host_keyed(mp, host)) is not None and opens(h, w)
@@ -153,20 +154,20 @@ def _concerned(st: Mapping, mp: RW.MapView, ch: Changes, log: Callable[[int, Col
     if ways is None or ends is None or mapped is None or domains is None or None in scope:
         return waits, None
     on = [w.entry.get("host") or w.entry["realm"] for w in waits]
-    keyed = mp.tables.named(frozenset({*on, *(host for host, _ in ways)}))
-    there = {n for host, _ in ways for n in (host, *keyed.get(host, ()))}
+    at, mapped = AC.machines(st, mp, {*on, *(host for host, _ in ways)}), {*map(hostname, mapped)}
+    there = {k for host, _ in ways for k in at[host].keys}
     realms = {n for _, realm in ways if realm for n in (realm, AC.domain_of(st, realm))}
     named = _names(mp, {w.entry["host"] for w in waits if w.entry["kind"] == "scope"} if any(scope) else ())
     covers = CL.moved(ch)
 
     def concerned(w: Waiting, host: str) -> bool:
-        keys, realm = keyed.get(host, ()), w.entry.get("realm")
-        if w.deadend in ends or any(k in mapped for k in keys):
+        keys, realm = at[host].keys, w.entry.get("realm")
+        if w.deadend in ends or not keys.isdisjoint(mapped):
             return True
         if w.entry["kind"] != "right":
             return any(map(covers, named.get(w.entry["host"], ())))
         domain = AC.domain_of(st, realm) if realm else ""
-        return (not there.isdisjoint((host, *keys)) or domain in domains
+        return (not there.isdisjoint(keys) or domain in domains
                 or not w.entry.get("host") and not realms.isdisjoint(AC.domain_names(st, domain)))
     return [w for w, host in zip(waits, on, strict=True) if concerned(w, host)], None if ends or domains else {host for host, _ in ways}
 

@@ -21,6 +21,7 @@ from fixtures.ledger_seed import (  # noqa: F401 (fixture)
 from fixtures.projections import holds
 from fixtures.rights_model import Told, rights
 
+from magi.clock import utc_stamp
 from magi.coordinator.inbox import SessionInbox
 from magi.ingest import FORMATS, ingest
 from magi.mcp import noiseguard
@@ -28,11 +29,13 @@ from magi.state import EventStore, Refused
 from magi.state import access as AC
 from magi.state import gate_ask as GA
 from magi.state import inbox as IB
+from magi.state import models as M
 from magi.state.intel import record_lines
 from magi.state.views import viewed
 
 REF = "loot/svc.txt"
 HOST, OTHER = "10.0.0.5", "10.0.0.6"
+HELD = "10.0.0.7"               # a second address of HOST, once a record says so
 NOW = datetime(2026, 11, 1, 12, 30, tzinfo=UTC)
 
 
@@ -223,22 +226,25 @@ def _judged(s, told: list[Told], hosts: dict[str, str], domains: dict[str, str])
             return {(r.account.lower() or r.creds[0], r.realm, r.host, r.place, r.service): (r.strength, r.claimed, r.doubt, frozenset(r.creds))
                     for r in AC.held(st, mp, *asked)}
         assert got() == want
-        for si in (HOST, OTHER):
-            assert got(si) == {k: v for k, v in want.items() if k[2] == si}
-        for si in (HOST, OTHER, "10.0.0.0/24"):                     # and a scan's, of all rows and of some
+        for si in (HOST, OTHER, HELD):
+            assert got(si) == {k: v for k, v in want.items() if k[2] == hosts.get(si, si)}
+        for si in (HOST, OTHER, HELD, "10.0.0.0/24"):               # and a scan's, of all rows and of some
             assert AC.held(st, mp, si) == AC.Held(st, mp).on(si) == AC.Held(st, mp, (si, HOST)).on(si)
         by_name = AC.by_name(st, mp, AC.held(st, mp))               # the ranking's question, every row at once
-        for si in (HOST, OTHER, "10.0.0.0/24", "corp.test", "b.corp.test"):
+        for si in (HOST, OTHER, HELD, "10.0.0.0/24", "corp.test", "b.corp.test"):
             told_of = {ref for n in AC.own_names(si) for ref in by_name.get(n, ())}
             assert told_of == {ref for r in AC.held(st, mp, si) for ref in r.creds}
 
 
 @pytest.mark.parametrize("seed_", range(12))
 def test_the_rights_are_those_of_the_reference_model_whatever_the_order_of_records_and_of_the_names_learnt(tmp_path, seed_):
-    """Records name a host by its address or its name and a domain by any of its names, and the map and the directory tie
-    them at some later time; approvals and reviews come and go between."""
+    """Records name a host by one of its addresses or its name and a domain by any of its names, and the map and the directory
+    tie them at some later time; approvals and reviews come and go between. The second address is a row of its own in every
+    other run."""
     rng = random.Random(seed_)
     s = _run(tmp_path, (REF, "CORP\\ann"), (KEY, None), ("loot/bob.txt", "bob"))
+    if seed_ % 2:
+        seed(s, HELD)
     s.apply({"kind": "cred.set", "cred": TOKEN, "type": "token", "found_on": HOST, "derived_from": REF})
     s.apply(finding_event(HOST, "rce", "rce"))
     (fid,) = [f["id"] for f in s.state["findings"]]
@@ -247,7 +253,7 @@ def test_the_rights_are_those_of_the_reference_model_whatever_the_order_of_recor
     stamped = {REF: ("ann", "corp"), TOKEN: ("ann", "corp"), "loot/bob.txt": ("bob", ""), KEY: ("", "")}
     told, hosts, domains = list[Told](), dict[str, str](), dict[str, str]()
     for _ in range(60):
-        host, finding = rng.choice((HOST, OTHER, *named)), None
+        host, finding = rng.choice((HOST, OTHER, HELD, *named)), None
         cred = rng.choice((REF, KEY, TOKEN, "loot/bob.txt"))
         do = rng.choice(("read", "read", "word", "word", "check", "database", "approval", "review", "host", "directory"))
         account, realm = rng.choice(("ann", "Ann", "bob")), rng.choice(("corp", "corp.test", host))
@@ -278,6 +284,9 @@ def test_the_rights_are_those_of_the_reference_model_whatever_the_order_of_recor
             elif do == "host" and host in named:
                 s.apply({"kind": "map.upsert_host", "host": named[host], "hostnames": [host]})
                 hosts[host] = named[host]
+            elif do == "host" and host == HELD:
+                s.apply({"kind": "map.upsert_host", "host": HOST, "addresses": [HELD]})
+                hosts[HELD] = HOST
             elif do == "directory" and rng.random() < 0.3:
                 s.apply({"kind": "directory.upsert", "domain": "corp.test", "netbios": "CORP", "hosts": [HOST]})
                 domains = DOMAIN
@@ -292,6 +301,45 @@ def test_the_rights_are_those_of_the_reference_model_whatever_the_order_of_recor
     with EventStore(directory, readonly=True) as s:
         assert s.verify()
         _judged(s, told, hosts, domains)
+
+
+@pytest.mark.parametrize("seed_", range(6))
+def test_a_record_that_joins_an_address_moves_the_rights_and_no_count_of_logins(tmp_path, clock, seed_):  # noqa: F811 (fixture)
+    """Random logins sent, answered and refused under every name of two hosts, one with a second address of its own, and of a
+    domain. What an account may still be sent, what its realm refused and which credential it is known to log in with are told
+    alike before and after the address is joined, while its rights are the machine's from then on."""
+    rng, now = random.Random(seed_), datetime(2026, 11, 1, 12, 0, tzinfo=UTC)
+    s = _run(tmp_path, (REF, "CORP\\ann"), ("loot/bob.txt", "bob"))
+    s.apply({"kind": "directory.upsert", "domain": "corp.test", "netbios": "CORP", "hosts": [OTHER]})
+    for host in (HOST, OTHER, HELD):
+        s.apply({"kind": "map.upsert_host", "host": host, "hostnames": {HOST: ["a.corp.test"], OTHER: ["b.corp.test"]}.get(host, [])})
+        _policy(s, f"lockout-threshold {rng.choice((3, 5))}, lockout-window 30 minutes", host)
+    at = (HOST, OTHER, HELD, "a.corp.test", "b.corp.test")
+    for n in range(50):
+        clock(f"11:{30 + n // 2}")
+        host, realm, account = rng.choice(at), rng.choice(("corp", "corp.test", "")), rng.choice(("ann", "bob"))
+        if rng.random() < 0.3:
+            s.apply({"kind": "login.try", "realm": realm or host, "accounts": {account: rng.randint(1, 2)}, "at": utc_stamp(now)})
+        else:
+            s.apply({"kind": "login.seen", "service": "smb", "realm": realm, "cred": rng.choice((REF, "loot/bob.txt")),
+                     "answers": {rng.choice(("admin", "opened", "refused", "refused")): {host: [account]}}})
+
+    def told() -> tuple[list, dict[str, list[AC.Right]]]:
+        with s.borrowed() as (st, mp):
+            access, every = s.projected(AC.ACCESS), cast(list[Any], [AC.lockouts(st, mp, si, now) for si in (*at, None)])
+            for to in at:
+                for r in AC.realms(st, mp, to, M.TryLimit(tries=4, minutes=60), policy=True):
+                    assert r.limit is not None
+                    every.append([r, AC.counted(access, r.names, ("ann", "bob", AC.ANY), r.limit, now),
+                                  *(AC.proven(st, mp, r, who, (REF, "loot/bob.txt")) for who in ("ann", "bob"))])
+            return every, {si: AC.held(st, mp, si) for si in (HOST, HELD)}
+    before, apart = told()
+    s.apply({"kind": "map.upsert_host", "host": HOST, "addresses": [HELD]})
+    after, joined = told()
+    assert after == before and any(x[1]["ann"][0] for x in before[len(at) + 1:])
+    assert all({r.host for r in held} == {si} for si, held in apart.items())
+    assert joined[HOST] == joined[HELD] and {r.host for r in joined[HELD]} == {HOST}
+    holds(s)
 
 
 def test_a_use_keeps_the_account_its_credential_named_then_and_stands_as_a_try_until_an_outcome_answers_it(tmp_path):

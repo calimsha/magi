@@ -569,14 +569,15 @@ def _other(s: EventStore, rnd: random.Random, i: int) -> Recorded:
 
 def _login(s: EventStore, rnd: random.Random, i: int) -> Recorded:
     """What came of a login on one of ROWS, by its address or its name, or a record that changes what the logins say: a name of
-    a host, the directory's own, an approval, a review."""
+    a host or a second address of it, the directory's own, an approval, a review."""
     st, pick = s.state, rnd.random()
     creds = [c["cred"] for c in st["cred_approvals"]]
     host, name = rnd.choice((*ROWS, *SITED)), rnd.choice((*SITED,))
     if pick < 0.12:
         return {"kind": "map.upsert_host", "host": SITED[name], "hostnames": [name], "run": "host-ports",
                 "ports": ["445/tcp:smb", *(("88/tcp:kerberos-sec", "389/tcp:ldap") if name.startswith("dc") else ())],
-                "facts": [f"domain={rnd.choice((DOMAIN, 'D0'))}|nxc"]}, "coordinator"
+                "facts": [f"domain={rnd.choice((DOMAIN, 'D0'))}|nxc"],
+                **({"addresses": [rnd.choice(ROWS)]} if rnd.random() < 0.3 else {})}, "coordinator"
     if pick < 0.17:
         return {"kind": "directory.upsert", "domain": DOMAIN, "netbios": "D0", "hosts": [ROWS[0]]}, "coordinator"
     if pick < 0.27 and creds:

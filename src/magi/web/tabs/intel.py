@@ -95,7 +95,7 @@ def _artifact_files(v: TabView) -> str:
     return stamp(AF.directory(v.d), *([AF.path_of(v.d, a["hash"], a["kind"])] if a else []))
 
 
-STANDING = frozenset({AC.ACCESS, "directory", "hosts", "cred_approvals", "accounts", "findings", DERIVED})    # what a login's record is read with
+STANDING = frozenset({AC.ACCESS, "directory", "hosts", "host_addresses", "cred_approvals", "accounts", "findings", DERIVED})    # what a login's record is read with
 # what every sub-tab counts, the notes apart
 COUNTS = STANDING | {"components", "artifacts", "cleanup", "listeners", "guardrail_blocks"}
 ACCESS = STANDING | {"coverage", "scope"}

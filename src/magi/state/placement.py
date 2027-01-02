@@ -65,6 +65,14 @@ def addresses(st: Mapping, host: str) -> list[str]:
     return key + held
 
 
+def machine(st: Mapping, hosts: Iterable[str]) -> set[str]:
+    """`hosts`, each the key of a map host or an address, with the host that holds each and every address that one holds."""
+    out = {*hosts}
+    for top in {holder(st, h) or h for h in out} if st.get(ADDRESSES) else ():
+        out |= {top, *addresses(st, top)}
+    return out
+
+
 def route_ends(h: Mapping) -> list[str]:
     """The pod's gateways and source addresses that the `route` facts of map host `h` name, in fact order."""
     return list(dict.fromkeys(a for f in h.get("facts") or [] if f.get("what") == ROUTE_FACT
