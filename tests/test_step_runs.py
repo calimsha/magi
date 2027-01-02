@@ -7,6 +7,7 @@ import asyncio
 import ipaddress
 import re
 import threading
+import time
 from collections.abc import Callable, Iterator, Mapping
 from datetime import UTC, datetime, timedelta
 from functools import partial
@@ -56,6 +57,7 @@ from magi.coordinator import driver as DV
 from magi.coordinator import gate_kinds as GK
 from magi.coordinator import gates as G
 from magi.coordinator import seeding as SD
+from magi.coordinator import stages as ST
 from magi.coordinator.memory import kept_in
 from magi.engagement.loader import sync_ledger
 from magi.engagement.models import ScanPolicy
@@ -66,7 +68,7 @@ from magi.exec import pipelines as PX
 from magi.exec.ratebucket import Part, RateBucket
 from magi.exec.service import ExecService
 from magi.mcp import tools_pipelines as TP
-from magi.mcp.refusal import RateWaits, ToolRefused
+from magi.mcp.refusal import PathWaits, RateWaits, ToolRefused
 from magi.mcp.worker import DRIVER, build_worker_mcp
 from magi.runtime.prompt import SCOUT_LIST
 from magi.skills import checklists as CL
@@ -87,6 +89,7 @@ from magi.state import rank as RK
 from magi.state import recon as RCN
 from magi.state import rows as RW
 from magi.state import tracks as TR
+from magi.state.supports import Job, Look
 from magi.state.views import plan as PLN
 from magi.state.views import spawn as SP
 from magi.state.views import viewed
@@ -988,6 +991,121 @@ def test_a_step_closed_by_the_table_of_a_run_the_gateway_cut_has_it_run_again_on
         await rig.passes(lambda: ended(rig, "app-react"))
     asyncio.run(go())
     assert len(rig.ran("app-inputs")) == 2 and len(rig.ran("app-react")) == 1
+
+
+TUNNEL = Job("handler-a", {"10.0.0.0/24": True}, (8443,), ("172.16.0.9",))
+
+
+def pod_shows(rig: StepRig, **jobs: Job) -> None:
+    """A look at the pod is due, and each from here on shows `jobs` as the jobs that carry something."""
+    rig.c.exec().look = lambda: Look(jobs, frozenset())
+    rig.c.looked = ((0, 0, False), 0.0)
+
+
+def path(rig: StepRig) -> list[tuple[str, str]]:
+    return [(s["job"], s["state"]) for s in rig.st.get("supports") or ()]
+
+
+def path_down(rig: StepRig) -> None:
+    """The ledger holds a tunnel to 10.0.0.0/24 that the pod lost, as the run begins."""
+    pod_shows(rig)
+    rig.c.store.apply({"kind": "support.set", "id": "su-1", "job": "j1", "nets": {NET: "down"}, "stands_on": ["172.16.0.9"], "state": "down"})
+
+
+def test_no_run_starts_behind_a_path_that_is_down_and_it_starts_once_the_path_is_up_with_nothing_recorded_meanwhile(make):
+    rig = make([INPUTS], {"app-inputs": {}})
+    rig.map(SI, "80:http")
+    path_down(rig)
+
+    async def go() -> None:
+        await rig.passes(lambda: rig.steps("inputs-listed"))
+        await ticks(rig, 20)
+        assert rig.runs() == [] and rig.sessions("handler") == [] and not rig.c.effects.driving
+        with pytest.raises(PathWaits, match="10.0.0.0/24 is down"):      # as one whose path went down while it waited for its rate
+            TP.start(TP.PipelineTools(DV.context(rig.c, SI)), PX.load_pipelines()["app-inputs"], WEB)
+        assert rig.runs() == []
+        pod_shows(rig, j2=TUNNEL)
+        await rig.passes(lambda: rig.standing("inputs-listed") == FC.CLOSED)
+    asyncio.run(go())
+    assert rig.runs() == [(SI, "app-inputs", WEB, "started"), (SI, "app-inputs", WEB, "ended 0")]
+
+
+@pytest.mark.parametrize("loss", ["shown after its end", "shown while it runs", "a job in the other's place", "none"])
+def test_a_run_whose_path_went_down_under_it_is_made_again_once_the_path_is_up_and_no_session_starts_on_its_result(make, loss):
+    """What it did see is kept. One whose path stood is the only one."""
+    rig = make([INPUTS], {"app-inputs": {}})
+    rig.map(SI, "80:http")
+
+    async def go() -> None:
+        rig.lay("hold", "app-inputs")
+        pod_shows(rig, j1=TUNNEL)
+        await rig.passes(lambda: rig.runs() and path(rig) == [("j1", "up")])
+        if loss == "shown while it runs":
+            pod_shows(rig)
+            await rig.passes(lambda: path(rig) == [("j1", "down")])
+        if loss in ("shown while it runs", "a job in the other's place"):
+            pod_shows(rig, j2=TUNNEL)
+            await rig.passes(lambda: path(rig) == [("j2", "up")])
+        if loss == "shown after its end":
+            def slow() -> Look:
+                over = ended(rig, "app-inputs")
+                time.sleep(0.3 * over)
+                return Look({} if over else {"j1": TUNNEL}, frozenset())
+            rig.c.exec().look = slow
+        rig.lift("hold", "app-inputs")
+        if loss == "shown after its end":
+            await rig.passes(lambda: path(rig) == [("j1", "down")])
+            await ticks(rig, 20)
+            run = rig.run("app-inputs", subject=WEB)
+            assert run is not None and run.cut and run.table and RN.LOST in RN.stands(run)
+            assert len(rig.ran("app-inputs")) == 1 and rig.sessions("handler") == []
+            pod_shows(rig, j2=TUNNEL)
+        await rig.passes(lambda: rig.sessions("handler"))
+    asyncio.run(go())
+    assert len(rig.ran("app-inputs")) == (1 if loss == "none" else 2)
+    run = rig.run("app-inputs", subject=WEB)
+    assert run is not None and run.settles and not run.cut and rig.standing("inputs-listed") == FC.CLOSED and rig.c.store.verify()
+
+
+@pytest.mark.parametrize(("after", "times"), [("it was lost again", 2), ("the operator ended the support", 1)])
+def test_a_run_is_made_again_for_its_path_once_and_not_where_no_support_leads_there_any_more(make, after, times):
+    """The row goes on with its session, and the run stays told as one that says nothing of what it did not find."""
+    rig = make([INPUTS], {"app-inputs": {}})
+    rig.map(SI, "80:http")
+
+    async def go() -> None:
+        for n in range(1, times + 1):
+            rig.lay("hold", "app-inputs")
+            pod_shows(rig, j1=TUNNEL)
+            await rig.passes(lambda n=n: [r[3] for r in rig.runs()].count("started") == n and path(rig) == [("j1", "up")])
+            if times == 1:
+                rig.c.store.apply({"kind": "support.end", "id": "su-1"}, actor="operator")
+            pod_shows(rig)
+            rig.lift("hold", "app-inputs")
+            await rig.passes(lambda: ended(rig, "app-inputs") and path(rig) != [("j1", "up")])
+        if times == 2:
+            pod_shows(rig, j1=TUNNEL)
+        await rig.passes(lambda: rig.sessions("handler"))
+    asyncio.run(go())
+    run = rig.run("app-inputs", subject=WEB)
+    assert len(rig.ran("app-inputs")) == times and run is not None and run.cut and rig.c.store.verify()
+
+
+def test_a_range_behind_a_path_that_is_down_starts_neither_its_sweep_nor_its_scout_and_pauses_the_run_by_name(make):
+    rig = make([seed_step("swept", "t-sweep")], {"t-sweep": {"stage": "discovery", "input": "cidrs", "rate": "tcp_pps"}},
+               scope=(("cidr", NET),), rt=FakeRuntime(scout_script()[0]), wait_for_operator=False)
+    path_down(rig)
+
+    async def go() -> None:
+        ends: list[str] = []
+        for _ in range(20):
+            ends.append(str(await rig.c.tick()))
+        assert ends[-1] == "paused" and [x for x in ST.unmet_waits(rig.c) if x.startswith(f"{NET} waits for su-1")]
+        assert rig.runs() == [] and rig.sessions("scout") == []
+        pod_shows(rig, j2=TUNNEL)
+        await rig.passes(lambda: verdict(rig) == ("covered", "enumerated"))
+    asyncio.run(go())
+    assert [r[3] for r in rig.runs()] == ["started", "ended 0"] and len(rig.sessions("scout")) == 1
 
 
 @pytest.mark.security

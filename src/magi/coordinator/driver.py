@@ -8,7 +8,9 @@ docs/architecture/stages.md ("The first look") tells what a row is owed, and wha
   worker `DRIVER`, whose `job_wait` ingests what the job left and records the end.
 - A started run is recorded ended only when its job was seen to end, when the pod confirms the kill, or when the pod
   holds no such job. Any other failure leaves it started for a later look.
-- A run that a reap of all pod work ended, a stop's, spends none of its attempts: the stop is the operator's act."""
+- A run that a reap of all pod work ended, a stop's, spends none of its attempts: the stop is the operator's act.
+- No run starts while the pod's path to its row is down (`supports.down`): it waits, and stays owed. One whose path went down
+  under it is made again once, and no session of the row starts on its result before a look at the pod told (`_unlooked`)."""
 from __future__ import annotations
 
 import asyncio
@@ -38,7 +40,7 @@ from magi.exec.scope import ScopeCheck
 from magi.exec.service import POD_FAILURES, ExecResult, NoJob
 from magi.mcp import autoingest
 from magi.mcp.recording import ran
-from magi.mcp.refusal import GateWaits, RateWaits, ToolRefused
+from magi.mcp.refusal import GateWaits, PathWaits, RateWaits, ToolRefused
 from magi.mcp.tools_pipelines import PipelineTools, job_running, start
 from magi.mcp.worker import DRIVER, WorkerContext, worker_context
 from magi.state import allocation as AL
@@ -49,6 +51,7 @@ from magi.state import goals as GL
 from magi.state import holds as HD
 from magi.state import lifecycle as LC
 from magi.state import pipeline_runs as RN
+from magi.state import supports as SU
 from magi.state import tracks as TR
 from magi.state import wakes as W
 from magi.state.pipeline_runs import Run
@@ -59,7 +62,7 @@ from . import passes as PS
 from . import policy as P
 from . import targets as T
 from .memory import kept_in
-from .reconcile import DRIVE, Work
+from .reconcile import DRIVE, REAP, Work
 
 if TYPE_CHECKING:
     from magi.state import EventStore
@@ -174,7 +177,7 @@ def no_share(c: Coordinator, st: Mapping, p: Pipeline) -> str | None:
 
 async def _start(c: Coordinator, p: Pipeline, seed: Seed, si: str, a: Asked) -> tuple[Run, str] | str | None:
     """The run `a` of `p`, started, with its job, or why it left no job. None: a stop was read, its gate waits for the
-    operator, or no rate share came. The rules of engagement and a share that other jobs hold are waited for."""
+    operator, its path is down, or no rate share came. The rules of engagement and a share that other jobs hold are waited for."""
     for _ in range(RATE_TRIES):
         while c.roe_hold() is not None and not c.operator_stopped():
             await asyncio.sleep(WAIT_S)
@@ -186,6 +189,9 @@ async def _start(c: Coordinator, p: Pipeline, seed: Seed, si: str, a: Asked) -> 
             await asyncio.to_thread(start, PipelineTools(ctx), p, a.subject, among=len(c.effects.driving), since=a.since)
         except GateWaits:
             c.log(f"  {seed.listed}: pipeline {p.name} waits for the operator's approval")
+            return None
+        except PathWaits:
+            c.log(f"  {seed.listed}: pipeline {p.name} waits for the pod's path there, which is down")
             return None
         except RateWaits:
             if (never := no_share(c, c.store.state, p)) is not None:
@@ -409,7 +415,10 @@ def _inward(c: Coordinator) -> bool:
 
 
 def _admitted(c: Coordinator, st: Mapping, run: Run) -> bool:
-    """Whether every host the gateway refused while `run` ran is one it opens now."""
+    """Whether every host the gateway refused while `run` ran is one it opens now and, where its path went down, a support
+    still leads there."""
+    if run.lost and SU.behind(st, run.row) is None:
+        return False
     scope, inward = c.eng.scope, _inward(c)
     check = ScopeCheck(scope.in_, scope.out, gateway.beside(c.eng, c.owner, c.cfg), (), st, scope.login_only)
     return all(check.classify(h) not in ("excluded", "unknown")
@@ -425,7 +434,7 @@ def _asks(c: Coordinator, st: Mapping, si: str, seed: Callable[[], Seed | None],
     if run.status == "started":
         return not _given_up(c, run.job or "")
     if run.cut:
-        return not P.retries_spent(run.failed) and _admitted(c, st, run)
+        return not P.retries_spent(max(run.failed, run.lost)) and _admitted(c, st, run)
     if run.status == "ended":
         return not run.ran and (FC.by_run(a.facet) or not _spent(c, run))
     return run.status == "refused" and refusal(c, st, si, seed(), p, a.subject) is None
@@ -456,7 +465,7 @@ def asked(c: Coordinator, st: dict, mp: MapView, si: str) -> list[Asked]:
     owed: dict[tuple[str, str], Asked] = {}
     for f in FC.in_order(steps, (), c.work.order.facets):
         a = Asked(f["decl"]["run"], (f.get("subject") or {}).get("key", ""), f)
-        # a step closed on its run's refusal, or by a run the gateway cut, is asked again once that no longer holds (`_asks`)
+        # a step closed on its run's refusal, or by a run that was cut, is asked again once that no longer holds (`_asks`)
         by = FC.ran(st, si, f)
         if (a.key not in owed and not GT.run_asked(st, si, a.pipeline) and _asks(c, st, si, seed, known[a.pipeline], a)
                 and FC.standing(st, si, f, mp) in (FC.OPEN, *([FC.CLOSED] if FC.by_run(f) or (by is not None and by.cut) else []))):
@@ -465,10 +474,11 @@ def asked(c: Coordinator, st: dict, mp: MapView, si: str) -> list[Asked]:
 
 
 def _waits(c: Coordinator, st: Mapping, si: str, a: Asked, owed: Collection[tuple[str, str]]) -> bool:
-    """Whether run `a` waits: one it follows (`Pipeline.after`), about its subject or the row, is `owed` or going."""
+    """Whether run `a` waits: the path to the row is down, or one it follows (`Pipeline.after`), about its subject or the
+    row, is `owed` or going."""
     def goes(run: Run | None) -> bool:
         return run is not None and run.status == "started" and not _given_up(c, run.job or "")
-    return any((n, on) in owed or goes(RN.get(st, TR.host_of(si), n, on))
+    return SU.down(st, si) is not None or any((n, on) in owed or goes(RN.get(st, TR.host_of(si), n, on))
                for n in load_pipelines()[a.pipeline].after for on in {a.subject, ""})
 
 
@@ -521,7 +531,7 @@ def _terms(c: Coordinator) -> Hashable:
 
 # What tells which runs are asked for: whether a row takes work, its inventory stage, which steps are open, which runs
 # went, and which of them may go.
-RUNS = PS.Declared(frozenset({"coverage", "gates", GT.HISTORY, "attempts", RN.SECTION, "hosts", "helpers", "directory",
+RUNS = PS.Declared(frozenset({"coverage", "gates", GT.HISTORY, "attempts", RN.SECTION, SU.SECTION, "hosts", "helpers", "directory",
                               "attack_chain", "queue", "control", "engagement", "goals", "goals_met", "finish", "stop", "scope", "scope_rules", W.MEMORY}),
                    inputs=_terms)
 
@@ -565,10 +575,18 @@ def step(c: Coordinator) -> None:
 
 
 def holds(c: Coordinator, si: str, of: Callable[[Mapping[str, Any]], bool] = FC.recon) -> bool:
-    """Whether a step of row `si` that `of` holds for is owed a run that sessions wait for. A run that goes `aside`
-    holds none back."""
+    """Whether a step of row `si` that `of` holds for is owed a run that sessions wait for, or a run of the row may have to
+    be made again (`_unlooked`). A run that goes `aside` holds none back."""
     known = load_pipelines()
-    return any(not known[name].aside for name in owed(c, si, of))
+    return any(not known[name].aside for name in owed(c, si, of)) or _unlooked(c, si)
+
+
+def _unlooked(c: Coordinator, si: str) -> bool:
+    """Whether a run of row `si` through a support ended and no look at the pod since has told whether its path stood."""
+    st = c.store.state
+    return SU.behind(st, si) is not None and any(
+        r.status == "ended" and (r.seq > c.looked[0][1] or r.seq > c.seen_at and REAP in c.effects.works)
+        for r in RN.of(st, TR.host_of(si)).values())
 
 
 def owed(c: Coordinator, si: str, of: Callable[[Mapping[str, Any]], bool]) -> list[str]:

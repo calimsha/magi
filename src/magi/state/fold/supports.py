@@ -20,14 +20,16 @@ def _end_standing(st, mp, ev: M.SupportEnd) -> None:
 def _set(st, mp, ev: M.SupportSet, ts: str) -> str:
     row = find_or_add(st.setdefault(SU.SECTION, []), "id", ev.id,
                       {"job": "", "nets": {}, "ports": [], "stands_on": [], "state": SU.DOWN})
-    row.update(ev.model_dump(include={"job", "nets", "ports", "stands_on", "by", "state"}, exclude_none=True))
+    row.update(ev.model_dump(include={"job", "nets", "ports", "stands_on", "by", "state", "lost"}, exclude_none=True))
     nets = ", ".join(f"{net} {state}" for net, state in row["nets"].items()) or "no network"
     return f"{ev.id} {row['state']}: job {row['job']} carries {nets}"
 
 
 @fold(END, supports=key("id"))
 def _end(st, mp, ev: M.SupportEnd, ts: str) -> str:
+    lost = {r.job: r.key for r in SU.through(st, ev.id)}
     for row in st.get(SU.SECTION) or ():
         if row["id"] == ev.id:
             row["state"] = SU.ENDED
+            row |= {"lost": {**(row.get("lost") or {}), **lost}} if lost else {}
     return f"{ev.id} ended"

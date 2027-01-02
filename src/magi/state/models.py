@@ -1623,6 +1623,7 @@ class SupportSet(_Ev):
     stands_on: list[Filled] | None = None
     by: Filled | None = None
     state: Carried | None = None
+    lost: dict[Filled, Filled] | None = None        # the jobs of the pipeline runs its path went down under, each with its run's key
 
 
 class SupportEnd(_Ev):

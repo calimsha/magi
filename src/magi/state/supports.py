@@ -8,7 +8,7 @@ The record holds the job, its networks, each `up` or `down`, the ports the job l
 connect from (`stands_on`), the row that answers for it (`by`) and its state. The job is `down` once it ended, or once it
 has no outside peer left where it had one; a network is `down` with the job, and where no job holds its interface or its
 route has no link. What is down keeps what was last seen of it. A support that `ended` stays on record, and its job is
-none again.
+none again. `lost` names the pipeline runs whose path went down under them, each job with its run's key.
 
 Who uses a support is read from the ledger at each head and stored nowhere (`users`): an open row, held or not, whose
 host lies in one of its networks, and a started pipeline run whose subject or seed lies there, whatever became of its
@@ -23,6 +23,7 @@ pod work up, the harness owns it for as long as another row works through it (`s
 the closed window of the rules of engagement ends its job alone."""
 from __future__ import annotations
 
+import math
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from typing import Any, Final, NamedTuple
 
@@ -104,6 +105,11 @@ def users(st: Mapping, s: Row) -> list[str]:
             *(str(r.job) for r in RN.started(st) if _within(s, r.subject if any(_places(r.subject)) else r.seed))]
 
 
+def through(st: Mapping, id_: str, since: float = math.inf) -> list[RN.Run]:
+    """The pipeline runs of the rows behind support `id_` that go, and those that ended after position `since`."""
+    return [r for r in RN.met(st, since) if (got := behind(st, r.row)) is not None and got[0] == id_]
+
+
 def line(st: Mapping, s: Row) -> str:
     """Support `s` on one line: its state, its networks, its job, the row that answers for it and what works through it."""
     on, by = users(st, s), f" of {s['by']}" if s.get("by") else ""
@@ -132,8 +138,9 @@ def unkept(st: Mapping, *, shut: bool) -> list[str]:
             if shut or s["state"] == ENDED or s.get("by") not in rows and not users(st, s)]
 
 
-def seen(st: Mapping, look: Look, row_of: Callable[[str], str | None]) -> list[dict[str, Any]]:
-    """The supports that `look` changes, each as it then stands. `row_of`: the row of the session a marker names."""
+def seen(st: Mapping, look: Look, row_of: Callable[[str], str | None], since: float = math.inf) -> list[dict[str, Any]]:
+    """The supports that `look` changes, each as it then stands. `row_of`: the row of the session a marker names. `since`:
+    the position of the ledger as the look before began, after which the end of a run may have met a path already lost."""
     every = st.get(SECTION) or ()
     was = {s["id"]: s for s in standing(st)}
     held = {id_: dict(s) for id_, s in was.items()}
@@ -158,6 +165,11 @@ def seen(st: Mapping, look: Look, row_of: Callable[[str], str | None]) -> list[d
         s |= {"state": UP if up else DOWN, "nets": nets}
         if job is not None and up:
             s |= {"ports": list(job.ports), "stands_on": list(job.peers)}
+    now = after(st, held.values())
+    for id_, s in was.items():
+        if lost := {r.job: r.key for r in through(st, id_, since)
+                    if held[id_]["job"] != s["job"] or behind(now, r.row) != (id_, True)}:
+            held[id_]["lost"] = {**(s.get("lost") or {}), **lost}
     return [s for id_, s in held.items() if s != was.get(id_)]
 
 

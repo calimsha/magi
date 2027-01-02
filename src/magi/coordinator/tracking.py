@@ -16,6 +16,7 @@ from magi.state import gates as GT
 from magi.state import landing as LD
 from magi.state import lifecycle as LC
 from magi.state import rows as RW
+from magi.state import supports as SU
 from magi.state import tracks as TR
 
 from . import directives as DR
@@ -133,8 +134,8 @@ def set_aside_tracks(c: Coordinator) -> None:
 
 def _rescouts(c: Coordinator, st: dict[str, Any], held_back: Collection[str]) -> dict[str, Status]:
     """The rows that wait for a scout, or for the reading of the hosts an inventory found, and that nothing else holds:
-    no ask, no pending gate, no scope entry before theirs (`held_back`). The open row of a network waits for one, whoever
-    made it or opened it again."""
+    no ask, no pending gate, no path that is down, no scope entry before theirs (`held_back`). The open row of a network
+    waits for one, whoever made it or opened it again."""
     held = rows_with(st, "rescout")
     marked = [si for r in st["coverage"] if (si := r["scope_item"]) in held or TR.awaits_scout(st, si) or RW.container(si) == "cidr"]
     owing = [si for r in st["coverage"] if inventory_owed(c, si := r["scope_item"], st)] if by_inventory(c) else []
@@ -142,7 +143,7 @@ def _rescouts(c: Coordinator, st: dict[str, Any], held_back: Collection[str]) ->
     out: dict[str, Status] = {}
     for si in marked:
         r = TR.coverage_row(st, si)
-        if r is None or TR.host_of(si) in held_back or LC.row_held(st, r) or GT.holding(st, si):
+        if r is None or TR.host_of(si) in held_back or LC.row_held(st, r) or GT.holding(st, si) or SU.down(st, si) is not None:
             continue
         if LC.done(r):
             continue

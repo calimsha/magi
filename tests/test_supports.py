@@ -22,6 +22,7 @@ from fixtures.worker import context_of, mcp_over, text_caller
 from magi.exec.service import ExecError, parse_look
 from magi.state import EventStore, Refused
 from magi.state import leases as LS
+from magi.state import pipeline_runs as RN
 from magi.state import reach as R
 from magi.state import supports as SU
 from magi.state.allocation import rank
@@ -106,6 +107,32 @@ def test_an_open_row_behind_the_route_and_a_started_run_of_a_cancelled_row_use_a
         s.apply({"kind": "coverage.close", "scope_item": INNER, "verdict": "clean"})
         s.apply({"kind": "coverage.close", "scope_item": SI, "verdict": "clean"})
         assert SU.users(s.state, su) == ["10.99.6.0/25", J2]
+
+
+def test_a_loss_names_the_runs_it_cut_by_the_row_behind_the_path_and_not_one_that_ended_before(tmp_path):
+    """A look later than a run's end tells of it only where the look before began earlier. 10.99.6.9 is the host the tunnel
+    stands on; the wide range lies behind no path, as the support carries a part of it alone."""
+    with private(lab(tmp_path)) as s:
+        rows = (INNER, "10.99.6.0/25", "10.99.6.9", "10.99.0.0/16", "10.99.7.4")
+        seed(s, SI, *rows)
+        both = Job("handler-a", {NET: True, FAR: True}, (8443,), ("10.99.6.9",))
+        _looked(s, {J1: both})
+        run = lambda row, pipeline, status, **kw: s.apply({
+            "kind": "pipeline.run", "scope_item": row, "pipeline": pipeline, "seed": row, "status": status, "job": f"{pipeline}-{row}", **kw})
+        run(INNER, "early", "started")
+        run(INNER, "early", "ended", exit=0)
+        before = s.state["last_seq"]
+        run(INNER, "late", "started")
+        run(INNER, "late", "ended", exit=0)
+        for row in rows:
+            run(row, "going", "started")
+        [lost] = SU.seen(s.state, Look({J1: both._replace(nets={FAR: True})}, frozenset()), lambda w: SI, before)
+        s.apply(SU.changed(s.state, lost))
+        st = s.state
+        assert {*st["supports"][0]["lost"]} == {f"late-{INNER}", f"going-{INNER}", "going-10.99.6.0/25"}
+        assert [(r.pipeline, r.lost, r.cut) for r in RN.of(st, INNER).values()] == [
+            ("early", 0, False), ("late", 1, True), ("going", 1, False)]
+        assert s.verify()
 
 
 def test_the_brief_of_a_row_behind_a_tunnel_and_of_the_one_that_made_it_and_the_status_name_it(tmp_path):

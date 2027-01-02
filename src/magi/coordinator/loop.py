@@ -245,6 +245,7 @@ class Coordinator:
         self._lock.acquire()                              # a live coordinator owns this ledger: fail before anything touches it
         try:
             self.store = EventStore(self.eng_dir)
+            self.seen_at = int(self.store.state["last_seq"])   # the ledger's position as the last look that told anything began
             self.grant = self.store.grant()                # the pass's grant: held with the lock, voided as it is released
             self.at = self.store.head()                    # the head the pass decides at (`gates.process_gates`)
             # collaborators, each owning its state; the flow modules use them directly
@@ -1001,7 +1002,7 @@ class Coordinator:
         nothing alive. A failure, or a job that outlives the kill, is logged at its first try, and journaled with
         `journal`."""
         st, shut, idle = self.store.state, ST.shut(self), ST.idle_ports(self)
-        self.looked = ST.pod_at(self), time.monotonic()
+        self.looked, began = (ST.pod_at(self), time.monotonic()), int(st["last_seq"])
         pod, side = self.exec(), self.aside()
         seen: Look | str = ""
         jobs: Sequence[str] = ()
@@ -1021,7 +1022,8 @@ class Coordinator:
                 self.telemetry.log_once(f"  the pod could not be asked what it carries and listens on ({seen}): every port "
                                         "stays booked")
             else:
-                ST.looked(self, seen, idle)
+                ST.looked(self, seen, idle, self.seen_at)
+                self.seen_at = began
             try:
                 ended, left = reaped(work.task.result())
             except Exception as e:  # noqa: BLE001 - a pod that cannot be asked fails no run

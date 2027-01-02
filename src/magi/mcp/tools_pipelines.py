@@ -57,6 +57,7 @@ from magi.state import facets as FC
 from magi.state import gates as GT
 from magi.state import pipeline_runs as RN
 from magi.state import rows as RW
+from magi.state import supports as SU
 from magi.state import tracks as TR
 from magi.state.models import PipelineRunStatus
 from magi.state.pipeline_runs import Run
@@ -67,7 +68,7 @@ from . import artifacts as MA
 from . import loginguard as LG
 from .autoingest import cut, summary
 from .recording import journal, of_run, ran, recorded, recorded_each
-from .refusal import GateWaits, RateWaits, ToolRefused
+from .refusal import GateWaits, PathWaits, RateWaits, ToolRefused
 from .registry import Bodies
 
 STEP_CHARS = 300          # the characters of a rendered step the start's result shows
@@ -264,6 +265,10 @@ class PipelineTools(Bodies):
             chosen = own.outside if p.asks_outside else own
             if (resumed := self._resume(p, chosen, subject, account, since)) is not None:
                 return resumed
+            if (su := SU.down(self.st.state, self._row)) is not None:
+                raise PathWaits(f"{su}: {SU.lost_words(next(s for s in SU.standing(self.st.state) if s['id'] == su))}, and a "
+                                f"scan would read every port behind it as closed. Nothing is recorded, {p.name} stays owed: "
+                                "start it once the path is up")
             if (why := gate_refusal(p, ctx.pipeline_policy, ctx.recon, "approved")) is not None:     # no gate opens for it
                 raise PipelineError(why)
             self._prerequisites(p, chosen, subject, account)

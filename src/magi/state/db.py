@@ -759,7 +759,8 @@ SECTIONS: dict[str, _Section] = {
         "port": INT, "handler": TEXT, "purpose": TEXT0}, order="port", sparse=True, layer=OPERATIONS),
     "supports": _Section("supports", "id", {
         "id": TEXT.of(M.SupportId), "job": TEXT, "nets": MAP.of(dict[M.Filled, M.Carried]), "ports": LIST.of(list[M.Port]),
-        "stands_on": NAMES, "by": OPT_TEXT, "state": TEXT.of(_one(SU.UP, SU.DOWN, SU.ENDED))}, sparse=True, layer=OPERATIONS),
+        "stands_on": NAMES, "by": OPT_TEXT, "state": TEXT.of(_one(SU.UP, SU.DOWN, SU.ENDED)),
+        "lost": OPT_MAP.of(dict[M.Filled, M.Filled])}, sparse=True, layer=OPERATIONS),
     "scope_rules": _Section("scope_rules", "host", {
         "host": TEXT, "action": TEXT.of(M.RuleAction), "note": TEXT0}, order="host", sparse=True, layer=OPERATIONS),
     "scope": _Section("scope", "id", {

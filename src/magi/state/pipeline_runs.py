@@ -22,6 +22,7 @@ UNROUTED: Final = "no way but the VPN, which is down or does not lead there"
 UNREACHED: Final = {"unlisted": UNLISTED, "shared": UNLISTED, "unrouted": UNROUTED}    # a refusal's kind that cuts a run -> why
 CLOSED: Final = "the gateway closed while it ran, its rules older than a minute"
 GONE: Final = "the gateway was down or silent for a part of it"
+LOST: Final = "the pod's path there went down while it ran: what it did not find says nothing"
 LOOKS: Final = "waits for testing: the run only looks (roe.depth: recon)"
 DENIED: Final = "the operator denied it, for good"
 
@@ -50,6 +51,13 @@ class Run(NamedTuple):
     account: str = ""
     failed: int = 0                     # the last ends in a row at its key that had no exit 0 or were cut (`cut`)
     unreached: tuple[str, ...] = ()     # the hosts the pod's gateway refused while it ran
+    # the runs at its key whose path went down under them, as the supports hold them (`supports.seen`); 0 where its own stood
+    lost: int = 0
+
+    @property
+    def key(self) -> str:
+        """What names it among the runs a support lost."""
+        return f"{self.row}|{self.pipeline}|{self.subject}|{self.account}"
 
     @property
     def ran(self) -> bool:
@@ -58,8 +66,9 @@ class Run(NamedTuple):
 
     @property
     def cut(self) -> bool:
-        """Whether it ran to its end while the gateway kept it off some hosts, so what it did not find says nothing."""
-        return self.ran and bool(self.unreached)
+        """Whether it ran to its end while the gateway kept it off some hosts or its path went down, so what it did not
+        find says nothing."""
+        return self.ran and bool(self.unreached or self.lost)
 
     @property
     def settles(self) -> bool:
@@ -78,15 +87,19 @@ class Run(NamedTuple):
         return self.status if self.exit is None else f"{self.status} {self.exit}"
 
 
-def _run(r: Mapping) -> Run:
-    return Run(r["seed"], r["pipeline"], r["status"], r.get("job"), r.get("exit"), r["seq"], r.get("share"),
-               r.get("table"), r.get("path"), r.get("reason"), r["row"], r["subject"], r["account"], r.get("failed", 0),
-               tuple(r.get("unreached") or ()))
+def _run(st: Mapping, r: Mapping) -> Run:
+    run = Run(r["seed"], r["pipeline"], r["status"], r.get("job"), r.get("exit"), r["seq"], r.get("share"),
+              r.get("table"), r.get("path"), r.get("reason"), r["row"], r["subject"], r["account"], r.get("failed", 0),
+              tuple(r.get("unreached") or ()))
+    lost = {job: key for s in st.get("supports") or () for job, key in (s.get("lost") or {}).items()}
+    if run.job not in lost:
+        return run
+    return run._replace(lost=list(lost.values()).count(run.key), reason="; ".join(filter(None, (LOST, run.reason))))
 
 
 def _by(st: Mapping, field: str, value: str) -> list[Run]:
     """The runs whose `field` is `value`, oldest first."""
-    return sorted(map(_run, rows_by(st.get(SECTION) or (), field, value)), key=lambda r: r.seq)
+    return sorted((_run(st, r) for r in rows_by(st.get(SECTION) or (), field, value)), key=lambda r: r.seq)
 
 
 def of(st: Mapping, row: str) -> dict[Key, Run]:
@@ -104,7 +117,7 @@ def at(st: Mapping, row: str, subject: str = "", account: str = "") -> dict[str,
 def get(st: Mapping, row: str, pipeline: str, subject: str = "", account: str = "") -> Run | None:
     """The run at one key."""
     named = {"pipeline": pipeline, "subject": subject, "account": account}
-    return next((_run(r) for r in rows_by(st.get(SECTION) or (), "row", row) if named.items() <= r.items()), None)
+    return next((_run(st, r) for r in rows_by(st.get(SECTION) or (), "row", row) if named.items() <= r.items()), None)
 
 
 def job(st: Mapping, jid: str) -> Run | None:
@@ -115,6 +128,11 @@ def job(st: Mapping, jid: str) -> Run | None:
 def started(st: Mapping) -> list[Run]:
     """The runs started with a job whose end is not recorded, oldest first."""
     return [r for r in _by(st, "status", "started") if r.job]
+
+
+def met(st: Mapping, since: float) -> list[Run]:
+    """The runs with a job that go, and those whose end was recorded after position `since`."""
+    return [*started(st), *(r for r in _by(st, "status", "ended") if r.job and r.seq > since)]
 
 
 def refused(hosts: Iterable[str], why: str = UNLISTED) -> str:

@@ -19,6 +19,10 @@ class RateWaits(ToolRefused):
     finds. The share never comes where the rate is too low for any."""
 
 
+class PathWaits(ToolRefused):
+    """A pipeline's start refused only while the pod's path to its row is down (`supports.down`)."""
+
+
 class FormatRefused(ToolRefused):
     """A hand-back refused only until its form is mended or what it owes is recorded. The model reads it as any refusal,
     but it ends the session's refusal streak instead of extending it."""

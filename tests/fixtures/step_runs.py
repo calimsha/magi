@@ -17,6 +17,7 @@ from fixtures.pod import local_pod, stub_pod_network
 from magi.coordinator import driver as DV
 from magi.coordinator import seeding as SD
 from magi.coordinator.loop import Coordinator
+from magi.coordinator.reconcile import REAP
 from magi.exec import pipelines as PX
 from magi.mcp import worker as W
 from magi.state import EventStore
@@ -115,7 +116,7 @@ class StepRig:
     async def killed(self, *, reap: bool = False) -> None:
         """The coordinator's process gone: its tasks end where they stand, and its lock is free. `reap`: it ended as a
         stop ends it, the pod's work reaped."""
-        works = [w.task for w in self.c.effects.works.values()]
+        works = [w.task for w in self.c.effects.works.values() if not w.task.done()]
         for t in works:
             t.cancel()
         await asyncio.gather(*works, return_exceptions=True)
@@ -146,6 +147,9 @@ class StepRig:
         for _ in range(most):
             await self.c.tick()
             if done():
+                if (look := self.c.effects.works.get(REAP)) is not None:       # the end of a loop would cut it
+                    await asyncio.wait({look.task})
+                    await asyncio.sleep(0)
                 return
         raise AssertionError(f"not reached after {most} passes: {self.runs()}\n" + "\n".join(self.log[-25:]))
 

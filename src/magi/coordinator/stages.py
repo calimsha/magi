@@ -713,12 +713,13 @@ def idle_ports(c: Coordinator) -> dict[int, tuple[str, str]]:
             if (not x.get("purpose") or x["handler"] in over) and ended_sessions(c, x["handler"]) is not None}
 
 
-def looked(c: Coordinator, seen: SU.Look, idle: Mapping[int, tuple[str, str]]) -> None:
+def looked(c: Coordinator, seen: SU.Look, idle: Mapping[int, tuple[str, str]], since: int) -> None:
     """Record what a look at the pod showed: what carries rows (`state/supports.py`), with a steer to each session at
     work whose path it shows lost, the end of each support whose job is gone while nothing uses it, and the release of
-    each port idle as the look began (`idle`, `idle_ports`) that nothing of the pod listens on."""
+    each port idle as the look began (`idle`, `idle_ports`) that nothing of the pod listens on. `since`: the ledger's
+    position as the last look before it that told anything began."""
     was = c.store.state
-    if sets := SU.seen(was, seen, lambda w: _row_of(c, w)):
+    if sets := SU.seen(was, seen, lambda w: _row_of(c, w), since):
         c.apply_many([*(SU.changed(was, s) for s in sets), *_lost_steers(c, was, SU.after(was, sets))])
     st, now = c.store.state, idle_ports(c)            # a session that began since the look may listen on one
     events = [{"kind": "support.end", "id": s["id"]} for s in SU.standing(st)
