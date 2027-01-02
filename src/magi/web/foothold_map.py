@@ -24,6 +24,7 @@ from magi.state import paths as P
 from magi.state import rows as RW
 from magi.state import supports as SU
 from magi.state.leases import PROVIDED_FOUND_ON
+from magi.state.secret_gate import shown_cred
 from magi.state.store import EventStore
 from magi.state.tracks import host_of
 
@@ -45,19 +46,27 @@ class _Names:
     """What the steps of one page are called: each thing's id, and what the page says of it."""
 
     def __init__(self, st: Mapping) -> None:
-        self.st, self.creds = st, AC.cred_names(st)
+        self.st, self._creds = st, AC.cred_names(st)
+
+    def cred(self, ref: str) -> AC.CredName:
+        """The name of credential `ref`. One that only a link names is withheld by the number of the first that does."""
+        if ref not in self._creds:
+            shown = shown_cred({"cred": ref})[0]
+            n = next((n for n, x in enumerate(self.st["attack_chain"], 1) if x.get("credential") == ref), 0)
+            self._creds[ref] = AC.CredName(shown if shown == ref else f"withheld link {n}", shown, None)
+        return self._creds[ref]
 
     def id(self, g: FH.Gain) -> str:
         if isinstance(g, FH.Foothold):
             return f"{g.level} {g.host} {g.service}".rstrip()
-        return f"secret {self.creds[g.credential].id}" if isinstance(g, FH.Secret) else g.finding
+        return f"secret {self.cred(g.credential).id}" if isinstance(g, FH.Secret) else g.finding
 
     def of(self, g: FH.Gain) -> dict[str, Any]:
         """`service` is "" for the machine itself, and for what stands on no service."""
         if isinstance(g, FH.Foothold):
             return {"kind": "access", "host": g.host, "service": FH.place_text(g), "level": g.level}
         if isinstance(g, FH.Secret):
-            c, name = RW.find(self.st["cred_approvals"], "cred", g.credential) or {}, self.creds[g.credential]
+            c, name = RW.find(self.st["cred_approvals"], "cred", g.credential) or {}, self.cred(g.credential)
             return {"kind": "secret", "host": _place_of(c.get("found_on") or ""), "service": "", "type": c.get("type"), "user": name.user, "ref": name.ref}
         f = RW.find(self.st["findings"], "id", g.finding) or {}
         return {"kind": "effect", "host": (f.get("hosts") or [host_of(f.get("scope_item") or "")])[0], "service": "", "title": f.get("title") or g.finding}
@@ -74,7 +83,7 @@ class _Names:
         """Who says where step `s` starts and how it was gained."""
         link = self.st["attack_chain"][s.link - 1] if s.link else {}
         return {"by": s.by, "via": link.get("via") or "", "how": self.how(s), "finding": finding or None,
-                "used": self.creds[s.credential].ref if s.credential else None}
+                "used": self.cred(s.credential).ref if s.credential else None}
 
 
 def _place_of(found_on: str) -> str:

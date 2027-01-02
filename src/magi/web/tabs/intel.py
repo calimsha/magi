@@ -29,11 +29,12 @@ from magi.state import closures as CL
 from magi.state import footholds as FH
 from magi.state import goals as GL
 from magi.state import leases as LS
+from magi.state import paths as P
 from magi.state import rows as RW
 from magi.state.fold.gates import owed_cleanup
 from magi.state.fold.leases import DERIVED
 from magi.state.queries import NOTES
-from magi.state.secret_gate import ref_text, shown_cred
+from magi.state.secret_gate import shown_cred
 from magi.state.views import access as VA
 from magi.state.views.planner import shown_hosts
 
@@ -343,21 +344,15 @@ def frag_notes(v: TabView, out: dict[str, Any]) -> None:
     out["notes"] = _notes(v)
 
 
-def shown_end(text: str) -> str:
-    """What a link names, as the page shows it: a credential's reference by `shown_cred`, any other text as recorded."""
-    return text if ref_text(text) is None else shown_cred({"cred": text})[0]
-
-
 def _hop(n: int, h: Mapping[str, Any]) -> dict[str, Any]:
-    """Link `h`, the `n`th the ledger recorded; a link keeps its place."""
-    return {"id": str(n), **{k: (end := h.get(k)) and shown_end(end) for k in ("from", "to", "credential")},
-            **{k: h.get(k) for k in ("via", "finding", "status")}}
+    """Link `h` of `paths.shown_links`, the `n`th the ledger recorded; a link keeps its place."""
+    return {"id": str(n), **{k: h.get(k) for k in ("from", "to", "credential", "via", "finding", "status")}}
 
 
 def frag_hops(v: TabView, out: dict[str, Any]) -> None:
     """The links that no view draws by status, those without one last; in each, by where they start and lead."""
     by: dict[str, list[dict[str, Any]]] = {k: [] for k in (*CH.SHOWN_STATUSES, "")}
-    for n, h in FM.undrawn(v.state):
+    for n, h in P.shown_links(v.state, FM.undrawn(v.state)):
         by[h.get("status") or ""].append(_hop(n, h))
     for rows in by.values():
         rows.sort(key=lambda h: (h["from"].casefold(), h["to"].casefold()))
@@ -367,7 +362,7 @@ def frag_hops(v: TabView, out: dict[str, Any]) -> None:
 def frag_hop(v: TabView, out: dict[str, Any]) -> None:
     """The link `?id=` whole, by its place in the ledger; None for a place that holds none."""
     n = whole_number(v.q.get("id")) or 0
-    out["hop"] = next((_hop(i, h) for i, h in CH.links(v.state, waiting=True) if i == n), None)
+    out["hop"] = next((_hop(i, h) for i, h in P.shown_links(v.state, (x for x in CH.links(v.state, waiting=True) if x[0] == n))), None)
 
 
 def frag_accesses(v: TabView, out: dict[str, Any]) -> None:

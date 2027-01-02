@@ -10,6 +10,7 @@ from .. import chain_links as CL
 from .. import dead_ends as DE
 from .. import fixtures as FX
 from .. import goals as GL
+from .. import paths as P
 from .. import refused_slices as RS
 from ..findings import entry_points, fmt_entry
 from ..metrics import counts
@@ -106,7 +107,7 @@ def bounded(head: str | None, lines: list[str], limit: int) -> list[str]:
 
 
 def hop_text(st: dict, n: int) -> str:
-    link = next((h for i, h in CL.links(st, waiting=True) if i == n), None)
+    link = next((h for _, h in P.shown_links(st, ((i, h) for i, h in CL.links(st, waiting=True) if i == n))), None)
     return CL.fmt_link(n, link) if link is not None else f"hop {n} (not recorded)"
 
 

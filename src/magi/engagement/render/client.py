@@ -197,14 +197,16 @@ def _chain(r: Report, facts: Facts) -> list[str]:
         out += [f"### {'Goal met' if end.kind == 'goal' else 'Effect'}: {MD.plain(str(words))}", ""]
         for n, way in enumerate(of, 1):
             out += [f"Way {n} of {len(of)}:", ""] if len(of) > 1 else []
-            out += MD.table(["#", "Step", "Place", "Technique", "Finding"], [row(i, x) for i, x in enumerate(way, 1)])
+            out += MD.table(["#", "Step", "Place", "Technique", "Finding"], [row(i, x) for i, x in enumerate(way.lines, 1)])
+            out += [way.says, ""] if way.says else []
         out += [] if of else ["How it was reached is not recorded.", ""]
+        out += [*more, ""] if (more := P.more_ways(end)) else []
     if single and not loose:
         out += [f"No step before these effects is recorded: {', '.join(single)}.", ""]
     if left := r.paths.more_ends + len(r.paths.ends) - len(ends):
         out += [f"Ends that are not listed here, since they lie outside this selection or beyond the {P.ENDS_MAX} told: {left}.", ""]
     links = MD.table(["#", "From", "To", "Technique", "Finding", "Status"], [
-        [n, *(facts.cell(x[k], "", f"attack chain link {n}") for k in ("from", "to", "via")), finding(x.get("finding")), x.get("status")] for n, x in loose])
+        [n, *(facts.cell(x[k], "", f"attack chain link {n}") for k in ("from", "to", "via")), finding(x.get("finding")), x.get("status")] for n, x in P.shown_links(r.state, loose)])
     return ["## Attack chain", "", *(out + links or [
         "No goal was declared met and no finding of critical or high severity was demonstrated, so no chain leads to one.", ""])]
 

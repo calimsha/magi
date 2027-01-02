@@ -6,7 +6,7 @@ import { gainWords, type Measure } from '@/lib/draw'
 import { lights, kindWords, numberOn, OUT, OUT_W, placeOf, R, severalPlaces, type Node, type PathLayout, type PathModel, type Through } from '@/lib/path'
 
 const props = defineProps<{ model: PathModel; drawn: PathLayout; width: number; measure: Measure; picked: string | null; way: Through | null }>()
-const emit = defineEmits<{ pick: [id: string | null]; unfold: [] }>()
+const emit = defineEmits<{ pick: [id: string | null]; unfold: [first: string] }>()
 
 const wide = computed(() => Math.max(props.width, props.drawn.width))
 const lit = (id: Node | typeof OUT) => {
@@ -38,7 +38,7 @@ function says(it: Node): string {
   ].filter(Boolean).join('. ')
 }
 const opens = (it: Node) => it.kind !== 'fold' || it.steps.length > 0
-const press = (it: Node) => (it.kind === 'fold' ? it.steps.length && emit('unfold') : emit('pick', it.id === props.picked ? null : it.id))
+const press = (it: Node) => (it.kind === 'fold' ? it.steps.length && emit('unfold', it.steps[0]!) : emit('pick', it.id === props.picked ? null : it.id))
 </script>
 
 <template>

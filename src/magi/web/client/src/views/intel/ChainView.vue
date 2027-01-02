@@ -9,6 +9,7 @@ import HopPane from '@/components/intel/HopPane.vue'
 import { Groups, Segments, Split, type LineGroup } from '@/components/ui/list'
 import { LINK_DOT, type ChainModel, type HopLine, type IntelCounts } from '@/lib/activity'
 import { engPath, get } from '@/lib/api'
+import { pickAt } from '@/lib/draw'
 import { useEngagement } from '@/lib/engagement'
 import { useGrouped, type Grouped } from '@/lib/grouped'
 import { readIntel, useIntel } from '@/lib/intel'
@@ -38,13 +39,24 @@ const views = computed(() => {
 
 const link = computed(() => (view.value === 'path' && open.value && /^\d+$/.test(open.value) ? open.value : null))
 const picked = computed(() => (link.value ? null : open.value))
-const pick = (id: string | null) => router.replace(to(id ?? undefined))
-useEventListener('keydown', async (ev: KeyboardEvent) => {
+/** Opens `id`. Null closes what is open, and the keyboard goes on where it stands in the picture. */
+async function pick(id: string | null) {
   const was = picked.value
-  if (ev.key !== 'Escape' || !was || ev.defaultPrevented) return
-  await pick(null)
+  await router.replace(to(id ?? undefined))
+  if (id || !was) return
   await nextTick()
-  document.querySelector<SVGGElement>(`[data-pick="${CSS.escape(was)}"]`)?.focus()
+  pickAt(was)?.focus()
+}
+useEventListener('keydown', (ev: KeyboardEvent) => {
+  if (ev.key === 'Escape' && picked.value && !ev.defaultPrevented) void pick(null)
+})
+// a refresh may move what has the focus to another place in the picture, which takes the focus from it
+watch(data, async () => {
+  const id = document.activeElement?.getAttribute('data-pick')
+  if (!id) return
+  await nextTick()
+  const at = pickAt(id)
+  if (at !== document.activeElement) at?.focus({ preventScroll: true })
 })
 
 const hops = useGrouped<HopLine, Grouped<HopLine>>((asked) => get(`${engPath(eng)}/frags/hops`, asked))

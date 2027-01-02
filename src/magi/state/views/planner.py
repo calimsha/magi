@@ -36,6 +36,7 @@ from .. import landing as LD
 from .. import leases as LS
 from .. import lifecycle as LC
 from .. import neutral as N
+from .. import paths as P
 from .. import placement as HP
 from .. import rank as RK
 from .. import reach as R
@@ -448,7 +449,7 @@ def chain(st: dict, mp: Mapping, *, planner: bool = False, inventory: Digest | N
         *_barren_lines(st, planner, names),
         *_revisit_candidate_lines(st),
         *_credential_revisit_lines(st),
-        *([] if planner else bounded("-- attack chain links (numbered) --", [f"  {CL.fmt_link(n, h)}" for n, h in CL.links(st, waiting=True)], LINKS_SHOWN)),
+        *([] if planner else bounded("-- attack chain links (numbered) --", [f"  {CL.fmt_link(n, h)}" for n, h in P.shown_links(st, CL.links(st, waiting=True))], LINKS_SHOWN)),
         *(_finding_lines(st, names) if planner else []),
         "-- ranked next --",
         *fmt_next(st, mp, held, places, SG.closed_words if planner else SG.words, now=now).split("\n"),

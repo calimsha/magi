@@ -754,12 +754,12 @@ The reference format of C1 holds on every engagement. The secret detector of C2 
 
 **The ledger takes a credential as a reference and never as its value, on every engagement. The guards read no value, and a refusal, a gate and a brief name a credential by its reference alone.**
 
-A reference is a pod path under `evidence/` or `loot/`, or `ref:` and an id. A tool that is given a value in its place refuses the call without repeating it, and the journal keeps only the tool and the reason. A `ref:` id that itself reads as a secret is shown as withheld in refusals, in gates, in a brief's lines on accounts and on the web's Access, Credentials, Path, Hosts and Notes pages. The credential lines of a row's brief print it as recorded. A form of the web that asks which provided credential is meant lists each by its user name and the file its secret stands in.
+A reference is a pod path under `evidence/` or `loot/`, or `ref:` and an id. A tool that is given a value in its place refuses the call without repeating it, and the journal keeps only the tool and the reason. A `ref:` id that itself reads as a secret is shown as withheld in refusals, in gates, in a brief's lines on accounts, where a text lists the chain links and on the web's Access, Credentials, Path, Hosts and Notes pages. The credential lines of a row's brief print it as recorded. A form of the web that asks which provided credential is meant lists each by its user name and the file its secret stands in.
 
 The harness's own tools keep to this. A secret found in a script or by a leak scan is recorded as its kind and the place it stands in. The login check hands the secret to curl on its standard input, so no event, gate or log line holds it. What is read of an endpoint document or an API description has a neutral value in place of anything that looks like a secret.
 
 *In the code:* `state/secret_gate.py::check_ref`, `state/secret_gate.py::shown_cred`, `state/access.py::cred_names`,
-`web/tabs/intel.py::shown_end`, `mcp/credguard.py::read`,
+`state/paths.py::shown_links`, `mcp/credguard.py::read`,
 `mcp/worker.py::_journal_line`, `state/models.py::ShareAccess`, `ingest/nxc.py::NXC_QUERY`,
 `coordinator/preflight.py::LOGIN_SCRIPT`, `ingest/jsluice.py::parse_jsluice_secrets`, `engagement/endpoints.py::read`,
 `commands/ops.py::_credentials`.

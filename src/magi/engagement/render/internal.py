@@ -94,8 +94,10 @@ def _chain(r: Report) -> list[str]:
         for n, way in enumerate(of, 1):
             out += [f"Way {n} of {len(of)}:", ""] if len(of) > 1 else []
             out += MD.table(["#", "Step", "Place", "Technique", "Start", "Finding"],
-                            [[i, x.what, x.place, x.how, x.start, finding(x.finding)] for i, x in enumerate(way, 1)])
+                            [[i, x.what, x.place, x.how, x.start, finding(x.finding)] for i, x in enumerate(way.lines, 1)])
+            out += [way.says, ""] if way.says else []
         out += [] if of else ["How it was reached is not recorded.", ""]
+        out += [*more, ""] if (more := P.more_ways(end)) else []
     if r.paths.more_ends:
         out += [f"More ends, not listed here: {r.paths.more_ends}.", ""]
     rows = [[n, x["from"], x["to"], x["via"], x.get("credential"), finding(x.get("finding")), x.get("status")] for n, x in P.apart(r.state, r.paths)]

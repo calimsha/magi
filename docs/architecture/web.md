@@ -168,11 +168,11 @@ Under Intel the Chain page shows how the run got where it is, in two views. Path
 
 **Hosts** draws a box for each host on which something is or was held, grouped by network, and an arrow for each pair of hosts of which one led to the other. The network is the smallest that a tunnel or the scope names for the host, else its /24 or /64, or the domain above its name. Each network tells how many of its hosts are held, lost, reached and without a way in, and those without a box are counted under the picture. A host opens with what is still open there and, not counted, what nobody tried.
 
-An arrow is dashed where code worked out where the step started. A small circle marks what only a session says; it goes once a tool showed it or its finding is accepted. A foothold that was lost is pale and says why.
+An arrow is dashed where code worked out where the step started, or which access met a goal. A small circle marks what only a session says; it goes once a tool showed it or its finding is accepted. A foothold that was lost is pale and says why.
 
 A link that neither view draws is listed under Path by its number: one that was taken back, or one recorded without the things it joins, as in an older engagement. The server decides what is shown and in which order, and the client where it stands. Techniques, titles and accounts are text that a worker or a target wrote and are drawn as text, never as markup. A secret goes by the name it has on the Credentials page.
 
-*In the code:* `state/paths.py` (`paths`), `web/foothold_map.py` (`path`, `hosts`, `apart`, `left`, `undrawn`), `web/tabs/intel.py` (`frag_hops`, `frag_accesses`, `frag_foothold`, `shown_end`), `client/src/lib/path.ts`, `client/src/lib/hostmap.ts`, `client/src/views/intel/ChainView.vue`.
+*In the code:* `state/paths.py` (`paths`), `web/foothold_map.py` (`path`, `hosts`, `apart`, `left`, `undrawn`), `web/tabs/intel.py` (`frag_hops`, `frag_accesses`, `frag_foothold`), `client/src/lib/path.ts`, `client/src/lib/hostmap.ts`, `client/src/views/intel/ChainView.vue`.
 
 ## The Access page
 

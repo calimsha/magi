@@ -25,6 +25,7 @@ from magi.engagement.profile import Audience, View
 from magi.engagement.render import AUDIENCE, Selection, render
 from magi.engagement.render.scrub import NOT_PRINTED
 from magi.state import internal_names as IN
+from magi.state import paths as P
 from magi.state import report as RP
 from magi.state.fold.findings import draft_record
 from magi.state.rows import pod_key
@@ -497,11 +498,14 @@ def _won(tmp_path):
     return s, read, other
 
 
-def _goal_met(s, text: str, fid: str | None) -> None:
+def _goal_met(s, text: str, fid: str | None, *on: str) -> None:
     s.apply({"kind": "goal.set", "goal_kind": "result", "text": text}, actor="operator")
-    lead = s.apply({"kind": "lead.add", "claim": text, "saw": "the host answered", "scope_item": B}, actor="operator").split()[1]
-    attempt(s, B, lead, "achieved", actor=None, **({"finding": fid} if fid else {"not_a_finding": "a flag read, the lab's milestone"}))
-    s.apply({"kind": "goal.met", "id": s.state["goals"][-1]["id"], "results": [{"row": B, "facet": lead}]}, actor="planner")
+    goal, results = s.state["goals"][-1]["id"], []
+    for host in on or (B,):
+        lead = s.apply({"kind": "lead.add", "claim": text, "saw": "the host answered", "scope_item": host}, actor="operator").split()[1]
+        attempt(s, host, lead, "achieved", actor=None, **({"finding": fid} if fid else {"not_a_finding": "a flag read, the lab's milestone"}))
+        results.append({"row": host, "facet": lead})
+    s.apply({"kind": "goal.met", "id": goal, "results": results}, actor="planner")
 
 
 def _chain_of(s, audience: Audience = "client") -> str:
@@ -520,8 +524,37 @@ def test_the_chain_tells_each_end_a_table_a_way_and_names_no_secret_to_a_client(
         ("The customer table can be read without a login", A, "a quote in the search field"), ("hash of keller", A, "found with the step before"),
         ("password of keller", A, "derived from the secret before"), ("runs commands, as keller", f"{B} machine", "the secret before was used")]
     assert "loot/" not in client and "evidence/" not in client and client.count("No step before these effects is recorded: [V-0") == 1
+    for text in (client, internal, viewed(s, "debrief")):                # no finding names what met the goal
+        assert text.count("is worked out from the records") == 1
     assert "password of keller (loot/keller.txt)" in internal and f"{other} ([V-0" in internal and s.verify()
     assert f"effect {read}" in viewed(s, "debrief") and "1. The customer table can be read" in viewed(s, "debrief")
+
+
+def test_a_goal_says_how_many_more_ways_to_it_found_no_room(tmp_path):
+    """Two results, each at the end of a way that fills all there is to tell."""
+    hosts = [f"10.0.1.{n + 1}" for n in range(2 * P.STEPS_MAX)]
+    s = mk(tmp_path, slug="acme-app-v3")
+    for h in hosts:
+        s.apply({"kind": "scope.add", "section": "in", "entry_kind": "host", "value": h, "source": "operator"})
+    seed(s, *hosts)
+    spawn(s, hosts[0], worker_id="worker:w1")
+    for n, h in enumerate(hosts):
+        ways.link(s, f"step {n}", ways.at(h, "runs", account="svc"), "outside" if n % P.STEPS_MAX == 0 else ways.at(hosts[n - 1], "runs"))
+    _goal_met(s, "Reach both", None, hosts[P.STEPS_MAX - 1], hosts[-1])
+    for text in (_chain_of(s), _chain_of(s, "internal"), viewed(s, "debrief")):
+        assert text.count("More ways to it, not listed here: 1.") == 1
+
+
+def test_an_access_that_only_a_session_told_is_not_confirmed_by_its_loss(tmp_path):
+    s, _read, _other = _won(tmp_path)
+    ways.link(s, "a token of the console", ways.at(A, "administers", account="admin"), "outside", credential="loot/keller.txt")
+    _goal_met(s, "Administer the first host", None, A)
+    for lost in (False, True):
+        if lost:
+            s.apply({"kind": "account.set", "cred": "loot/keller.txt", "status": "denied"}, actor="operator")
+        with s.borrowed() as (st, mp):
+            [x] = [x for x in P.paths(st, mp).steps if x.step.at == (A, "", "administers")]
+        assert (x.lost != "", x.claimed) == (lost, True) and "a token of the console" not in _chain_of(s) and P.UNSURE in _chain_of(s)
 
 
 def test_a_step_that_awaits_its_review_is_told_by_that_alone(tmp_path):

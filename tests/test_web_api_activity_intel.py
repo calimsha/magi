@@ -30,6 +30,7 @@ from fixtures.worker import context_of, mcp_over, text_caller
 from magi.commands import lifecycle as LC
 from magi.engagement import artifacts as AF
 from magi.engagement.loader import sync_ledger
+from magi.engagement.render import Selection, render
 from magi.ingest import bloodhound as BH
 from magi.state import EventStore
 from magi.state import access as AC
@@ -414,6 +415,16 @@ def test_path_serves_the_steps_by_id_each_with_its_start_what_says_so_and_the_en
     assert (shared["via"], shared["claimed"], shared["proof"]) == (f"a share, {HOSTILE_MARKUP}", True, "word")        # as written, drawn as text
     assert (steps[f"runs {DC}"]["accounts"], steps["secret loot/svc.txt"]["type"], steps["secret loot/svc.txt"]["user"]) == (["svc"], "password", "svc")
     assert tab["path"]["goals"] == [] and tab["several"] and tab["hops"] == 0 and "map" not in tab
+
+
+def test_a_link_that_names_a_credential_nobody_recorded_is_drawn_with_it(tmp_path):
+    c, d, _read = _ways(tmp_path)
+    with EventStore(d) as s:
+        ways.link(s, "a key of the backup", ways.at(DC, "reads", "443/tcp"), None, credential="loot/unrecorded.key")
+    steps = {x["id"]: x for x in chain_of(c, ENG)["path"]["steps"]}
+    key = steps["secret loot/unrecorded.key"]
+    assert (key["ref"], key["user"], key["start"], steps[f"reads {DC} 443/tcp"]["start"]) == ("loot/unrecorded.key", None, None, key["id"])
+    assert all(c.get(f"{ENG}/{at}").status_code == 200 for at in ("tabs/intel?sub=chain&view=hosts", "frags/accesses", f"frags/foothold?host={DC}"))
 
 
 def test_hosts_serves_a_box_a_host_with_its_way_and_what_is_left_there(tmp_path):
@@ -820,9 +831,25 @@ def test_c1_the_credentials_page_withholds_a_reference_and_an_account_name_that_
         for a, b, used in (("internet", f"ref:{SECRET}", None), (f"ref:{SECRET}", DC, f"ref:{SECRET[::-1]}"), (other, FS, other),
                            (DC, "loot/svc.txt", "loot/svc.txt")):
             s.apply({"kind": "chainlink", "from": a, "to": b, "via": "a login", **({"credential": used} if used else {})})
+        for host in (DC, FS):
+            s.apply({"kind": "scope.add", "section": "in", "entry_kind": "host", "value": host, "source": "operator"})
+        seed(s, DC, FS)
+        spawn(s, FS, worker_id="worker:w1")
+        ways.link(s, "read in a file", {"credential": f"ref:{SECRET}"}, "outside")                 # … and name its ends by their fields
+        ways.link(s, "read beside it", {"credential": f"ref:{SECRET[::-1]}"}, {"credential": f"ref:{SECRET}"})
+        ways.link(s, "read with it", ways.at(FS, "reads", "445/tcp"), None, credential=other)
+        ways.link(s, "a login", ways.at(FS, "runs", account=SECRET), "outside", credential=f"ref:{SECRET}")
+        ways.link(s, "a login", ways.at("git.example/app", "logs-in", account=SECRET), "outside")
+        for n in (6, 8):                                                       # the page lists what was taken back
+            x = s.state["attack_chain"][n - 1]
+            s.apply({"kind": "chainlink", **{k: x[k] for k in ("from", "to", "via")}, "status": "failed"})
+        told = [viewed(s, "debrief").split("\nCHAIN ")[1].split("\n")[0], viewed(s, "chain").split("-- attack chain links")[1].split("\n-- ")[0],
+                *(x.text.split("## Attack chain")[1].split("\n## ")[0] for x in render(s, Selection(audience="internal")) if "## Attack chain" in x.text)]
+        assert len(told) == 3 and all("credential (reference withheld)" in x for x in told)
+        assert not [x for x in told for y in (SECRET, SECRET[::-1], SECRET[1:]) if y.lower() in x.lower()]
     r = c.get(f"{ENG}/tabs/intel", params={"sub": "creds"})
     pages = [r, *(c.get(f"{ENG}/tabs/intel", params={"sub": "chain", "view": v}) for v in ("", "hosts")), c.get(f"{ENG}/frags/accesses"),
-             c.get(f"{ENG}/frags/foothold", params={"host": DC}), c.get(f"{ENG}/frags/hops"), *(c.get(f"{ENG}/frags/hop", params={"id": n}) for n in range(1, 5))]
+             c.get(f"{ENG}/frags/foothold", params={"host": DC}), c.get(f"{ENG}/frags/hops"), *(c.get(f"{ENG}/frags/hop", params={"id": n}) for n in range(1, 10))]
     for page in pages:
         assert page.status_code == 200 and not [x for x in (SECRET, SECRET[::-1], SECRET[1:]) if x.lower() in page.text.lower()]
     one, two, svc, jar = r.json()["creds"]

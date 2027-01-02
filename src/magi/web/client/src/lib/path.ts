@@ -82,6 +82,9 @@ export interface Arrow {
   mid: { x: number; y: number }
 }
 
+/** Whether code worked out that the goal `it` was met at a step that `from` stands for. */
+const guessed = (from: Node, it: Node) => !!it.goal && it.goal.reached.filter((r) => r.step !== null && from.steps.includes(r.step)).every((r) => r.worked_out)
+
 const node = (id: string, kind: string, rest: Partial<Node> = {}): Node => ({
   id, kind, steps: [], count: 0, ends: 0, kids: [], from: null, col: 1, row: 0, x: 0, y: 0, bottom: 0, card: { texts: [], ring: null, h: 0 }, unknownAt: null, ...rest,
 })
@@ -302,7 +305,7 @@ export function layout(m: PathModel, width: number, whole: boolean, measure: Mea
     const how = it.step ? howWords(it.step) : ''
     legs.push({
       id: `${from === OUT ? OUT : from.id}>${it.id}`, from, to: it, col, row, straight, x1, x2, path: '', mid: { x: 0, y: 0 }, title: title(from, it, how),
-      dashed: !!it.step && workedOut(it.step.by), lines: how ? wrap(how, x2 - x1 - 8, 5, (t) => measure(t, 11, 400)) : [],
+      dashed: it.step ? workedOut(it.step.by) : from !== OUT && guessed(from, it), lines: how ? wrap(how, x2 - x1 - 8, 5, (t) => measure(t, 11, 400)) : [],
     })
   }
 
@@ -354,7 +357,7 @@ export function layout(m: PathModel, width: number, whole: boolean, measure: Mea
     const s = y1 < y2 ? 6 : -6
     const start = x.lane ? turn(x.from.x, x.from.bottom, y1) : `M${r(x.from.x + R + 4)} ${y1}`
     return {
-      id: `${x.from.id}>${x.to.id}`, from: x.from, to: x.to, dashed: false, lines: [], x1: x.from.x, mid: { x: 0, y: 0 }, title: title(x.from, x.to, ''),
+      id: `${x.from.id}>${x.to.id}`, from: x.from, to: x.to, dashed: guessed(x.from, x.to), lines: [], x1: x.from.x, mid: { x: 0, y: 0 }, title: title(x.from, x.to, ''),
       path: `${start}H${r(gutter - 6)}Q${gutter} ${y1} ${gutter} ${y1 + s}V${y2 - s}Q${gutter} ${y2} ${r(gutter + 6)} ${y2}H${r(x.to.x - R - 4)}`,
     }
   })

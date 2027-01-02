@@ -22,6 +22,9 @@ export function useMeasure() {
   return measure
 }
 
+/** What stands for `id` in the picture on the page. */
+export const pickAt = (id: string) => document.querySelector<SVGGElement>(`[data-pick="${CSS.escape(id)}"]`)
+
 /** The start of `text` that fits, ending in "…" where that is not all of it. */
 export function clip(text: string, width: number, wide: (t: string) => number): string {
   if (wide(text) <= width) return text
@@ -55,7 +58,7 @@ export function wrap(text: string, width: number, most: number, wide: (t: string
     }
     lines[lines.length - 1] = rest
   }
-  return lines.length <= most ? lines : [...lines.slice(0, most - 1), clip(`${lines[most - 1]} ${lines[most]}`, width, wide)]
+  return lines.length <= most ? lines : [...lines.slice(0, most - 1), clip(`${lines[most - 1]}…`, width, wide)]
 }
 
 /** A thing the run gained, as `web/foothold_map.py` names it. */
