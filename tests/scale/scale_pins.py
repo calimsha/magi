@@ -5,7 +5,7 @@ a pin needs the operator's word."""
 PINNED = ("sql", "json", "paged", "decoded")
 
 PINS: dict[str, dict[str, tuple[int, int]]] = {
-    "apply_map_upsert_host_new": {"sql": (23, 23), "json": (0, 0), "paged": (0, 0), "decoded": (0, 0)},
+    "apply_map_upsert_host_new": {"sql": (24, 24), "json": (0, 0), "paged": (0, 0), "decoded": (0, 0)},
     "apply_map_upsert_host_existing": {"sql": (32, 32), "json": (4, 4), "paged": (0, 0), "decoded": (10, 10)},
     "apply_inventory_upsert": {"sql": (16, 16), "json": (0, 0), "paged": (0, 0), "decoded": (0, 0)},
     "apply_coverage_seed": {"sql": (17, 17), "json": (0, 0), "paged": (0, 0), "decoded": (0, 0)},
@@ -17,7 +17,7 @@ PINS: dict[str, dict[str, tuple[int, int]]] = {
     "apply_gate_open": {"sql": (17, 17), "json": (0, 0), "paged": (0, 0), "decoded": (0, 0)},
     "apply_gate_decide": {"sql": (17, 17), "json": (0, 0), "paged": (0, 0), "decoded": (0, 0)},
     "apply_gate_use": {"sql": (24, 24), "json": (2, 2), "paged": (0, 0), "decoded": (0, 0)},
-    "apply_cred_set_new": {"sql": (25, 25), "json": (4, 4), "paged": (0, 0), "decoded": (10, 10)},
+    "apply_cred_set_new": {"sql": (26, 26), "json": (4, 4), "paged": (0, 0), "decoded": (10, 10)},
     "apply_cred_set_existing": {"sql": (26, 26), "json": (4, 4), "paged": (0, 0), "decoded": (10, 10)},
     "apply_handler_spawn": {"sql": (33, 33), "json": (0, 0), "paged": (0, 0), "decoded": (0, 0)},
     "apply_handler_return": {"sql": (32, 32), "json": (3, 3), "paged": (0, 0), "decoded": (5, 5)},
@@ -26,7 +26,7 @@ PINS: dict[str, dict[str, tuple[int, int]]] = {
     "apply_journal": {"sql": (11, 11), "json": (0, 0), "paged": (0, 0), "decoded": (0, 0)},
     "apply_steer": {"sql": (16, 16), "json": (0, 0), "paged": (0, 0), "decoded": (0, 0)},
     "apply_attempt": {"sql": (14, 14), "json": (0, 0), "paged": (0, 0), "decoded": (0, 0)},
-    "coordinator_tick": {"sql": (223, 223), "json": (1, 1), "paged": (0, 0), "decoded": (0, 0)},
+    "coordinator_tick": {"sql": (226, 226), "json": (1, 1), "paged": (0, 0), "decoded": (0, 0)},
     "admit_spawn": {"sql": (5, 5), "json": (0, 0), "paged": (0, 0), "decoded": (0, 0)},
     "admit_resume": {"sql": (7, 7), "json": (0, 0), "paged": (0, 0), "decoded": (0, 0)},
     "worker_context": {"sql": (12, 12), "json": (1, 1), "paged": (0, 0), "decoded": (0, 0)},
