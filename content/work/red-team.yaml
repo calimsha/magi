@@ -39,6 +39,13 @@ facets:                      # the work's own steps: the checklist named after i
   closes: {record: run}
   run: int-sweep
   do: The harness runs `int-sweep`; the step closes on that run, with or without a result, and no session starts or answers it.
+- id: host-ports             # a service on another port is a session's to find
+  title: The 1,000 most common TCP ports of the host scanned
+  phase: recon
+  per: row
+  closes: {fact: common-tcp-scan, shape: one-of, values: [all, partial]}
+  run: host-ports
+  do: Scan the 1,000 most common TCP ports and answer `all`, or `partial` when some of them were left unscanned, with the scan's output as evidence.
 - id: credential-reach
   title: What the credential opens
   phase: post-exploitation

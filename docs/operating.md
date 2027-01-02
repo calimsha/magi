@@ -74,8 +74,8 @@ Before a session works a host, the harness runs tools of its own on it. No model
    `vhosts.tsv` holds those answered in a way of their own. That takes about 100 seconds a domain at 50 requests a
    second and over 8 minutes at 10. A host behind a CDN is not asked.
 
-A red team, a code audit and OSINT have no such steps by default, but for the sweep of a red team's private range. A red
-team gets them when its `checklists` name
+A red team, a code audit and OSINT have no such steps by default, but for the sweep of a red team's private range
+and the scan of its hosts' 1,000 most common ports. A red team gets the others when its `checklists` name
 [them](engagement-files.md#the-checklists-a-row-is-held-to).
 
 The row's first session waits until these runs are over, except for the UDP scan and the look for virtual hosts, which go

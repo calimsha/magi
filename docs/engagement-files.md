@@ -742,7 +742,7 @@ The kind of work names the checklists of its live targets, in `content/work/<kin
 | pentest, external surface | every one but `lab-methodology` and `ot-ics-methodology` |
 | flag hunt | every one but `ot-ics-methodology` and `external-methodology`, and its own step for the captured flag |
 | bug bounty | `internal-methodology`, `cve-research`, `web-recon`, `web-business-logic`, `cicd-methodology`, `llm-testing-recon`, `web-methodology`, `external-methodology` |
-| red team | none but its own steps: what each account that logs in opens, and the sweep of a private range |
+| red team | none but its own steps: the sweep of a private range, the scan of a host's 1,000 most common ports, and what each account that logs in opens |
 | code audit, OSINT | none |
 
 An engagement can name its own list, which replaces the kind of work's. An empty list leaves only the kind of work's own

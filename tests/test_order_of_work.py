@@ -202,7 +202,7 @@ def test_a_run_that_starts_no_scout_ends_past_a_decision_its_row_keeps_for_the_n
 
 
 @pytest.mark.parametrize(("work", "opens"), [("red-team", False), ("flag-hunt", True)])
-def test_a_red_team_opens_no_facet_from_a_checklist_and_starts_what_is_directed(tmp_path, work, opens):
+def test_a_red_team_holds_its_own_port_scan_and_no_checklists_step_and_starts_what_is_directed(tmp_path, work, opens):
     d = amend_engagement(new_engagement(tmp_path / "e", "e", f"{work}/lab", "supervised"),
                          scope={"in": [{"kind": "host", "value": SI}]})
     with EventStore(d) as s:
@@ -214,7 +214,8 @@ def test_a_red_team_opens_no_facet_from_a_checklist_and_starts_what_is_directed(
     c = coordinator(d, FakeRuntime(script), DELIV)
     asyncio.run(ticked(c))
     assert [x["objective"] for x in calls] == [NEXT]
-    assert bool(row_of(d, SI).get("facets")) is opens
+    held = {f["decl"]["declared"] for f in row_of(d, SI)["facets"]}
+    assert ("red-team/host-ports" in held) is not opens and any(not x.startswith("red-team/") for x in held) is opens
 
 
 def test_the_stage_of_a_step_of_the_works_own_has_the_skill_of_the_rows_first_stage(tmp_path):
