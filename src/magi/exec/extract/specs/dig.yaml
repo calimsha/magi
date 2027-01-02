@@ -23,3 +23,15 @@ examples:
     mentions: ["10.10.0.2"]
     files: {}
     runs: [dig]
+  # the name of a reverse zone is asked of the resolver and is no host
+  - line: "dig @10.10.0.2 -q 10.in-addr.arpa SOA"
+    contacts: ["10.10.0.2"]
+    mentions: []
+  - line: "dig @10.10.0.2 -q in-addr.arpa SOA"
+    contacts: ["10.10.0.2"]
+    mentions: []
+  - line: "dig @10.10.0.2 -q 8.b.d.0.1.0.0.2.ip6.arpa NS"
+    contacts: ["10.10.0.2"]
+    mentions: []
+  - line: "dig @10.10.0.2 -q nas.home.arpa"
+    contacts: ["10.10.0.2", nas.home.arpa]
