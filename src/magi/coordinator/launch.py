@@ -28,7 +28,8 @@ MAX_HOPS = 2     # the stuck-escalation hops a row takes
 # the stages aside that keep their row's state, a finished row's too, and meet none of its brakes, each with how its
 # spawn says so
 KEEPS: Mapping[SetAside | None, Mapping[str, Any]] = {
-    "revise": {"revise": True}, "consolidation": {"reason": "consolidation"}, "cleanup": {"reason": "cleanup"}}
+    "repair": {"reason": "repair"}, "revise": {"revise": True}, "consolidation": {"reason": "consolidation"},
+    "cleanup": {"reason": "cleanup"}}
 
 
 @dataclass(frozen=True)

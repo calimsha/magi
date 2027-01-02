@@ -149,8 +149,15 @@ def _consolidation(s: EventStore) -> None:
     s.apply({"kind": "coverage.close", "scope_item": REPO})
 
 
+def _lost(s: EventStore) -> None:
+    """A tunnel that the row answers for lost its agent, and a row behind it waits."""
+    seed(s, "10.99.6.3")
+    s.apply({"kind": "support.set", "id": "su-1", "job": "20270101-200934-6770ad", "nets": {"10.99.6.0/24": "down"}, "by": SI})
+
+
 # a case: its name, the step the row owes, the ledger, the starts that step makes one after the other, the row
 CASES: list[tuple[str, StepKind, Build, list[Start], str]] = [
+    ("repair", "repair", _lost, [_aside("repair")], SI),
     ("records", "records", _ends({}, OWN, attempt_event(SI, "login", "achieved")), [_aside("owed", keeps=False)], SI),
     ("waited", "waited", _ends({**NAMED, "waiting_for": "session"}), [_written("handback")], SI),
     ("told", "told", _ends(PARKED, steered=True), [ON], SI),

@@ -126,10 +126,11 @@ and why.
   what the session lacks besides craft: a value, a priority, a row to leave. Attach only the material that fits the
   records you read; it changes no scope, gate, stage or binding. `interrupt` takes the same selection when a session
   making no calls needs its turn stopped. A later steer may resend material the session no longer holds.
-- **One owner repairs a shared path.** When records show multiple previously reachable hosts behind the same pivot
-  failing new TCP connections, assign repair to the row whose session started the pivot, with
-  `skill="internal-methodology", refs=["pivot-ligolo-chisel"]`. Direct dependent rows to wait for verified TCP or
-  work elsewhere, rather than send each to diagnose the same outage.
+- **One owner repairs a shared path.** A tunnel your lens shows as `su-N` is the harness's to watch: once it is down one
+  row is given its repair, the rows behind it wait, and one nobody brings back is given up. Stage and steer nothing for
+  it. When several hosts behind a path the lens does not show, such as a SOCKS proxy, fail new TCP connections together,
+  assign its repair to the row whose session built it, with `skill="internal-methodology",
+  refs=["pivot-ligolo-chisel"]`, and direct the dependent rows to work elsewhere until TCP through it is verified.
 - **Stopping a running session is dear.** A session that makes tool calls reads a plain `steer`
   at its next one; only a session that makes none (a long wait, a loop) needs to be stopped.
   `interrupt` stops its turn for your steer, which is its next prompt. `wrap_up` stops it and has

@@ -34,6 +34,7 @@ from magi.state import refused_slices as RS
 from magi.state import rows as RW
 from magi.state import staged as SG
 from magi.state import steers as SR
+from magi.state import supports as SU
 from magi.state import tracks as TR
 from magi.state import wakes as W
 from magi.state.fold import findings as FD
@@ -50,6 +51,7 @@ from . import directives as DR
 from . import gate_kinds as GK
 from . import launch as LN
 from . import policy as P
+from . import repairs as RE
 from . import stages as ST
 from .memory import Launch, Memory, TargetMemory, kept_in
 
@@ -150,6 +152,7 @@ class Read:
     began: str                                      # when this run started, a UTC stamp
     cards: Callable[[], Collection[str]]            # the rows whose stage's card waits for the operator in the thread
     closes_out: bool = False                        # the run closes out: a repository's consolidation may start
+    looked: int = 0                                 # the ledger's position the last look at the pod began at
 
     @cached_property
     def rows(self) -> dict[str, dict]:
@@ -189,6 +192,12 @@ class Read:
     @cached_property
     def waits(self) -> dict[str, LS.Wait]:
         return LS.waits(self.st)
+
+    @cached_property
+    def answering(self) -> frozenset[str]:
+        """The rows that answer for a support that open rows wait for."""
+        waited = SU.waited(self.st)
+        return frozenset(s["by"] for s in SU.standing(self.st) if s["id"] in waited and s.get("by"))
 
     @cached_property
     def revising(self) -> dict[str, dict]:
@@ -274,10 +283,19 @@ class _Row:
         asks as `SETTLING`, which is still admitted once the run settles."""
         aside = SR.aside(self.h) if stage is None else None
         names = stage.cleanup if stage is not None else self.read.memory.stage_start(self.h).get("cleanup") or ()
-        settles = (aside in ("revise", "consolidation") or aside == "owed" and bool(self.left)
+        settles = (aside in ("repair", "revise", "consolidation") or aside == "owed" and bool(self.left)
                    or self.read.terms.removes_cleanup and (
                        aside == "cleanup" or bool(names) and not set(names).isdisjoint(self.cleanup_ids())))
         return Asker.SETTLING if settles else Asker.STAGE
+
+    # ---- what it owes to other rows
+
+    @cached_property
+    def repairs(self) -> bool:
+        """Rows wait for a support that this one answers for, as a look since the row's last session showed: what that
+        session did is known."""
+        return self.si in self.read.answering and (
+            self.read.store.log.scoped(self.si, ("handler.return",)) or {"seq": 0})["seq"] <= self.read.looked
 
     # ---- what it owes to the records
 
@@ -521,6 +539,7 @@ _READING, _SAVED = (_Row.reading,), (_Row.saved,)
 SETTLING = Asker.SETTLING
 
 KINDS: Mapping[StepKind, Kind] = {
+    "repair": Kind(lambda r: r.repairs, lambda c, si: RE.stage(c, si), asker=SETTLING, aside="repair"),
     # an owed-records stage in course that has something to read goes on in their place
     "records": Kind(lambda r: bool(r.left) and not r.revisions and not (SR.aside(r.h) == "owed" and r.told),
                     lambda c, si: ST.owed_launch(si, OB.owed_by(c.store, si)), asker=SETTLING, aside="owed"),

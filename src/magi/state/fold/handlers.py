@@ -81,7 +81,7 @@ def _notes_fit(field: str, notes: str | None) -> None:
 @admit("handler.spawn")
 def _spawn_admit(st, mp, ev: M.HandlerSpawn) -> M.HandlerSpawn | None:
     """One owner per target, and no start on a held row or on a spent stage. A resume that goes on with its
-    stage meets no attempt ceiling; revise, consolidation and cleanup stages pass it."""
+    stage meets no attempt ceiling; revise, consolidation, cleanup and repair stages pass it."""
     r = _need(st, "coverage", "scope_item", ev.scope_item)
     if (hold := LC.row_held(st, r)) is not None:
         raise Refused(f"{ev.scope_item} is held: {hold['next_step'][:200]!r} waits for the operator")
@@ -401,7 +401,8 @@ def _spawn(st, mp, ev: M.HandlerSpawn, ts: str) -> str:
     h = find_or_add(st["handlers"], "scope_item", ev.scope_item,
                     {"status": "idle", "last_summary": "", "objective": "", "stop_condition": ""})
     h["status"] = "active"
-    _waits_no_more(h)
+    if ev.reason != "repair":
+        _waits_no_more(h)
     h.pop(GT.CANCELLED, None)              # what its earlier sessions left in the pod is this one's
     # a stage aside writes no objective, and a resume that goes on with its stage keeps the one the row has
     if ev.stage != "aside" and not (ev.resume and not ev.begins and (h.get("objective") or "").strip()):
@@ -448,8 +449,8 @@ def _spawn(st, mp, ev: M.HandlerSpawn, ts: str) -> str:
 
 
 def keeps_state(revise: bool, reason: str | None) -> bool:
-    """Whether a spawn leaves its coverage row's state where it is: a revise, consolidation or cleanup stage
-    does; any other moves the row to in progress."""
+    """Whether a spawn leaves its coverage row's state where it is: a revise, consolidation, cleanup or repair
+    stage does; any other moves the row to in progress."""
     return revise or reason is not None
 
 
@@ -726,7 +727,10 @@ def _return_coverage(r: dict, ev: M.HandlerReturn) -> None:
 
 
 def _return_waits(h: dict, ev: M.HandlerReturn) -> None:
-    """Handler row `h` names what this return waits for, or nothing when it waits for nothing."""
+    """Handler row `h` names what this return waits for, or nothing when it waits for nothing. A repair's return leaves
+    what the row's own stage waits for."""
+    if ev.aside and h.get("aside") == "repair":
+        return
     _waits_no_more(h)
     waited = {"waiting_session": ev.waiting_for == "session", "waiting_accounts": ev.waiting_accounts,
               "waiting_on": ev.waiting_on}

@@ -7,7 +7,8 @@ is the fact `route`. `coordinator/reach.py` runs the probe that this module writ
 - `unknown`: nothing was shown yet, or a route exists and no connect has succeeded.
 
 `direct` and `via` need positive evidence, and what the harness observes moves a host out of them only to `direct`
-(`advance`)."""
+(`advance`). Giving up the tunnel that carried a host records it `unrouted`
+(`coordinator/repairs.py`)."""
 from __future__ import annotations
 
 from dataclasses import dataclass

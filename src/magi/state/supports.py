@@ -15,7 +15,9 @@ host lies in one of its networks, and a started pipeline run whose subject or se
 row. A row whose own host the support stands on does not.
 
 A row behind a path that is down starts nothing (`down`, `leases.start_wait`), and a hand-back of it that states no
-verdict or `exhausted_transient` waits for the support (`fold/handlers.py::_return_admit`).
+verdict or `exhausted_transient` waits for the support (`fold/handlers.py::_return_admit`). The row in `by` owes the
+repair, and until then no stage of its own (`keeps_back`); `coordinator/repairs.py` holds when it is given and when a
+network is let go.
 
 A support outlives the row whose session made it. While that row is open its sessions own the job. Once the row gave its
 pod work up, the harness owns it for as long as another row works through it (`shared`), and ends it after that
@@ -93,6 +95,22 @@ def down(st: Mapping, si: str) -> str | None:
     return None if got is None or got[1] else got[0]
 
 
+def waited(st: Mapping) -> dict[str, list[str]]:
+    """Each support with a path that is down under an open row -> those rows, oldest first."""
+    out: dict[str, list[str]] = {}
+    if any(DOWN in s["nets"].values() for s in standing(st)):
+        for r in st["coverage"]:
+            if not LC.done(r) and (su := down(st, r["scope_item"])) is not None:
+                out.setdefault(su, []).append(r["scope_item"])
+    return out
+
+
+def keeps_back(st: Mapping, si: str) -> str | None:
+    """The support that keeps row `si` from a stage of its own: the one it is behind while the path is down, else one it
+    answers for while other rows wait for that."""
+    return down(st, si) or next((s["id"] for s in standing(st) if s.get("by") == si and s["id"] in waited(st)), None)
+
+
 def _stands_on(s: Row, si: str) -> bool:
     return address_key(TR.hostkey(TR.host_of(si))) in s["stands_on"]
 
@@ -114,7 +132,8 @@ def line(st: Mapping, s: Row) -> str:
     """Support `s` on one line: its state, its networks, its job, the row that answers for it and what works through it."""
     on, by = users(st, s), f" of {s['by']}" if s.get("by") else ""
     more = f" and {len(on) - USERS_SHOWN} more" if len(on) > USERS_SHOWN else ""
-    return (f"{s['id']} ({s['state']}): {', '.join(f'{net} {state}' for net, state in s['nets'].items())}, job {s['job']}{by}, "
+    nets = ", ".join(f"{net} {state}" for net, state in s["nets"].items()) or "no network"
+    return (f"{s['id']} ({s['state']}): {nets}, job {s['job']}{by}, "
             f"behind it {', '.join(on[:USERS_SHOWN]) or 'nothing'}{more}")
 
 

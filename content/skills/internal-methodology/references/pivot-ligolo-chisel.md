@@ -96,20 +96,28 @@ timeout 6 nc -n -z -w 5 KNOWN_LIVE_INTERNAL_IP KNOWN_OPEN_PORT
 That is Ligolo's form, whose route carries the packet. Through a SOCKS pivot (Chisel, `ssh -D`) put `proxychains4 -q`
 before `nc`; through a single forwarded port, connect to its local end.
 
-When multiple previously reachable hosts behind the same pivot fail new TCP
-connections, report the shared path failure with `ask_planner`, naming the pivot,
-the row that started it and the failures observed. That row repairs it; dependent rows wait or
-work elsewhere rather than each diagnosing their target or repeating scans.
-A single failed connect alone does not establish a shared outage or a target dead
-end.
+### Repair a path that went down
 
-If the agent is connected but the proxy is unresponsive, the row that started it
-stops the pod proxy job and starts it once with its stored configuration
-(`job_kill`, `job_start`; a Chisel server in its tmux session), then verifies with
-the bounded connect above. The agent's retry reconnects it: keep its process
-retry loop. Resume dependent work
-only once forwarded TCP succeeds; if it still fails, report that result to the
-planner.
+A tunnel whose job holds an interface with a route (Ligolo-ng, `ssh -w`) is watched by the harness. When its path is lost
+a steer says so, the rows behind it wait, and one row is given a stage that repairs it. In any other session build no
+second tunnel: do what needs no path, then hand back.
+
+A SOCKS proxy or a single forwarded port is not watched. When several hosts that answered before fail new TCP connections
+through one, report it with `ask_planner`, naming the pivot, the row that started it and the failures observed. One failed
+connect alone establishes neither an outage nor a dead end.
+
+In the repair:
+
+1. **See which end failed.** The proxy job's output (`job_tail`) says whether the agent left, `ip route` whether the route
+   is gone or reads `linkdown`. Then look at the agent's process on the pivot host, by the access your notes hold.
+2. **Agent gone:** start it again under the retry loop above, with the address and the port it had.
+3. **Start the proxy afresh whenever its agent was lost**, even if the agent connected again: the old one answers that the
+   tunnel is already running and carries nothing. End its job and start it with the same configuration, port and
+   interface (`job_kill`, `job_start`; a Chisel server in its tmux session). The agent's retry reconnects it, and autobind
+   starts the tunnel. At a prompt instead: `session`, choose the agent, `tunnel_start --tun ligolo`.
+4. **Another port** only when the old one cannot be booked again (`listener_request("c2")`): the agent then has to be
+   started with it too.
+5. **Prove it** with the bounded connect above. If it still fails, say in the hand-back which end fails and how.
 
 **Pre-0.8:** requires driving the proxy's TUI through `tmux send-keys`; upgrade
 to 0.8+ daemon mode.

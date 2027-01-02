@@ -250,6 +250,7 @@ def reopened(rig: StepRig) -> list[tuple[str, str, str]]:
 
 
 async def ticks(rig: StepRig, n: int = 5) -> None:
+    rig.one_loop()
     for _ in range(n):
         await rig.c.tick()
 
@@ -1514,13 +1515,13 @@ def test_s3_under_recon_a_seeds_check_for_default_logins_waits_for_testing_and_a
 def test_an_unattended_run_reads_the_hosts_past_the_gate_of_a_check_for_default_logins_and_pauses_at_it(logins):
     """An unattended run reads the hosts, pauses at the pending gate and takes up the answer at its next run."""
     rig = logins(wait_for_operator=False)
-    assert asyncio.run(rig.c.run()) == "paused"
+    assert rig.ends() == "paused"
     assert [g["status"] for g in _logins_gate(rig)] == ["pending"] and _checks(rig) == []
     assert part_of(rig.sessions("scout", NET)[-1]) == [HOST]
     operator(rig.d, "approve", target=NET)
     rig.c.close()
     rig.again(FakeRuntime(scout_script(reads_part)[0]))
-    asyncio.run(rig.c.run())
+    rig.ends()
     assert _checks(rig) == ["started", "ended 0"] and verdict(rig) == ("covered", "enumerated")
 
 
@@ -2121,7 +2122,7 @@ echo '{{"SourceMetadata":{{"Data":{{"Filesystem":{{"file":"/w/{stored}/66854f78a
     asyncio.run(named.passes(lambda: _checkpoint(named)))
     assert not (named.d / "inventory.md").exists()
     operator(named.d, "approve", target="coordinator")
-    assert asyncio.run(named.c.run()) in ("done", "stopped")
+    assert named.ends() in ("done", "stopped")
     text = (named.d / "inventory.md").read_text()
     wrong, rest = text.split("## Hosts\n")
     assert "`AWS`, unverified, in `script 66854f78a6b2 line 21`" in wrong and f"`{PORTAL}`" in wrong
@@ -2179,7 +2180,7 @@ def test_r6_the_clients_inventory_tells_what_the_scans_say_by_family_and_nothing
     unclassed = [u.line() for u in FAM.unclassed(named.c.store.map)]
     assert unclassed == ["javascript/novel: 1 host(s), novel-thing for one"] and unclassed[0] in viewed(named.c.store, "debrief")
     operator(named.d, "approve", target="coordinator")
-    assert asyncio.run(named.c.run()) in ("done", "stopped")
+    assert named.ends() in ("done", "stopped")
     text = (named.d / "inventory.md").read_text()
     wrong, posture = text.split("## What looks wrong\n")[1].split("## Weak encryption and missing headers\n")
     posture, entries = posture.split("## Hosts\n")

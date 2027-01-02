@@ -18,6 +18,7 @@ from magi.exec.service import ExecError
 from magi.mcp.worker import DRIVER
 from magi.runtime import turnloop, worker_run
 from magi.state import EventStore
+from magi.state.supports import Job
 
 JOB = "job 20260101-000000-abcdef"
 EARLIER = "handler-earlier"
@@ -76,6 +77,11 @@ def test_a_rows_handler_session_keeps_its_pod_work_at_every_ending_and_takes_ove
     pod.broken = False
     handler(takes_over=lambda wid: [])
     assert len(pod.took) == len(endings) and line not in firsts[-1]     # nobody named: no pod call
+    tunnel, other = "20270101-200934-6770ad", "20270101-200934-000001"
+    pod.carried = {j: Job(DRIVER) for j in (tunnel, other)}
+    r = handler(takes_over=lambda wid: [], takes_jobs=([DRIVER], [tunnel]))                 # a repair's
+    assert pod.carried[tunnel].owner == r.worker_id and pod.carried[other].owner == DRIVER
+    assert tunnel in firsts[-1] and len(pod.took) == len(endings)
 
 
 # ---------------------------------------------------------------- end to end on a local pod

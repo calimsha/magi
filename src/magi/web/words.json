@@ -136,6 +136,7 @@
     "again": "its own stage again",
     "replacement": "the stage that replaces a spent one",
     "cleanup": "a cleanup stage",
+    "repair": "the repair of a tunnel",
     "owed": "the owed records",
     "revise": "a revise stage",
     "consolidation": "a consolidation stage",

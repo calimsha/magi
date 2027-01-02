@@ -131,7 +131,7 @@ class FirstStage(StrictModel):
 
 
 # the kinds of step a row may owe (`coordinator/owed.py::KINDS` says when it owes each), in the default order
-StepKind = Literal["records", "waited", "told", "revise", "directed", "course", "again", "first", "cve",
+StepKind = Literal["repair", "records", "waited", "told", "revise", "directed", "course", "again", "first", "cve",
                    "facets", "review", "close", "retry", "consolidation", "cleanup"]
 OptionalStep = Literal["cve", "review"]     # a work may leave these out; the rest settle what is owed (security.md, R4)
 

@@ -10,7 +10,7 @@ A stage and a session are different things. A stage may need several sessions, w
 
 ![A host from the scope to covered: the first look, stage by stage, and what a hand-back brings](../images/host.svg)
 
-Some stages are not about the target's coverage. They settle something the row owes, and the code calls them stages *aside*: the revise stage, the consolidation stage, the owed-records stage and the cleanup stage. A stage aside does not replace the row's own stage; when it ends, the row's own work goes on where it was.
+Some stages are not about the target's coverage. They settle something the row owes, and the code calls them stages *aside*: the revise stage, the consolidation stage, the owed-records stage and the cleanup stage. The repair stage is one too, though what it settles is owed to other rows: it brings back the tunnel they are worked through. A stage aside does not replace the row's own stage; when it ends, the row's own work goes on where it was.
 
 A worker session is given two texts. The *system prompt* holds the shared rules and the role's own, with the parts left out that do not concern the session, by its role, its kind of row, its assignment or the kind of work. The *first message* holds the objective, the stop condition, the skill files and the row's brief, which is written from the ledger. The coordinator checks the files these texts come from when the run starts and again whenever one changes, and one that no longer reads stops the run. Skill files are read when a session starts, and one that is missing is only named to it.
 
@@ -75,6 +75,7 @@ What a row owes is a list of possible steps in a fixed order, and the row takes 
 
 | Name in `order.steps` | The row runs |
 |---|---|
+| `repair` | the repair of a tunnel that other rows wait for, when the row answers for it ([A row whose tunnel is down](#a-row-whose-tunnel-is-down)) |
 | `records` | a stage that records what an earlier success still owes ([Owed records](#owed-records)) |
 | `waited` | the stage a waiting hand-back named, once what it waited for is there |
 | `told` | its stage in course, to read a gate's decision or another message that waits for it |
@@ -180,7 +181,7 @@ Three limits stop a row that uses much and gives little. When a start meets one,
 | spawn budget, an `operator` gate | the spawn budget count reaches 8 |
 | stall, an `operator` gate | the stall count reaches 3 |
 
-Going on with a stage in a resumed session meets none of them, and neither do the revise, consolidation and cleanup stages, which settle finished work. The owed-records stage meets the first two.
+Going on with a stage in a resumed session meets none of them, and neither do the revise, consolidation and cleanup stages, which settle finished work, nor the repair stage, which runs twice at most for each loss. The owed-records stage meets the first two.
 
 A row with no usable binding left is held too: by a `blocked` ask when every model family refused its work, by a `fault` ask otherwise.
 
@@ -235,13 +236,15 @@ A row that is worked through a tunnel needs more than itself to go on, and a ses
 
 Such a session may still finish what it can read from the records, and a `clean` verdict or a finding counts as always. Two hand-backs say nothing about the target, though: one that states no verdict, and one that says timeouts stopped it, `exhausted_transient`. The harness records these as waiting for the support, whatever the session wrote, unless it is blocked on an ask, waits for something else or was refused by its model. The verdict is kept on record and not carried, so the row is not closed by it. It counts as no lack of progress, and the stage it named, or the same one, starts in the pass after the path is up again. No session can hand back this wait by itself.
 
+One row repairs the tunnel, the one that answers for its support, whether it is closed or not. Its repair is a stage aside that starts before every ranked row, and until it is done the row begins no stage of its own. A repair does not wait for what its row waits for: a row that is itself behind the tunnel can be given one, and its own stage goes on waiting. How the row is chosen, what its session may end and when a path is given up is told in [`sessions.md`](sessions.md#pod-work).
+
 A scan of the harness is told apart in the same way, since one on a dead path ends well and reads every host as having no open port. It does not start while the path is down: it stays owed, and nothing is recorded as refused. A scan that was running when the path went down, or that ended since the look before the one that shows the loss, is marked as lost. So is one whose tunnel another job has replaced meanwhile. What a lost scan did see stays on the map, but what it did not find says nothing, and it is made again once the path is up. That happens once. If the path goes down under the second scan too, or if the operator ended the tunnel for good, the row goes on, and the scan stands among what was not tested. No session starts on the result of a scan through a tunnel before a look at the pod has told whether the path stood.
 
 Only a row that lies behind a tunnel whole is treated so. A wider range that holds the tunnel's network is not behind it. Its scan goes on, and the part behind a dead tunnel reads as empty; the hosts already known there have rows and scans of their own.
 
 The loss is known from the next look on, 30 seconds after it at most. A hand-back that comes before that look counts as it always does.
 
-*In the code:* `state/supports.py` (`down`, `seen`), `state/leases.py` (`start_wait`, `standing_waits`), `state/fold/handlers.py` (`_return_admit`, `uncarried`), `coordinator/stages.py` (`looked`, `journal_waits`), `state/pipeline_runs.py` (`Run.cut`), `coordinator/driver.py` (`_waits`, `_asks`, `_unlooked`), `coordinator/tracking.py` (`_rescouts`).
+*In the code:* `state/supports.py` (`down`, `seen`), `state/leases.py` (`start_wait`, `standing_waits`), `state/fold/handlers.py` (`_return_admit`, `uncarried`), `coordinator/stages.py` (`looked`, `journal_waits`), `state/pipeline_runs.py` (`Run.cut`), `coordinator/driver.py` (`_waits`, `_asks`, `_unlooked`), `coordinator/tracking.py` (`_rescouts`), `coordinator/repairs.py`.
 
 ## A stage kept for a live target
 

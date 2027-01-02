@@ -174,6 +174,8 @@ class FakeRuntime:
                                     limiter=limiter, cause=cause), scope_item, stored, note=str(e), before=before)
         if handler is not None:
             call["took_over_from"] = list(handler.takes_over(wid))
+            if handler.takes_jobs[1]:
+                self.pod.take_over(handler.takes_jobs[0], wid, jobs=handler.takes_jobs[1])
         if isinstance(part, HandlerPart | ScoutPart):
             part.first_sent(wid, True)
         self.concurrent += 1

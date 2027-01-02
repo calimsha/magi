@@ -283,15 +283,17 @@ async def _end_session(eng_dir: Path, wid: str, session: WorkerSession, emit: Ca
                 emit(SessionEvent("status", "reaped at session end: " + ", ".join(reaped)))
 
 
-async def _take_over(ctx: WorkerContext, takes_over: Callable[[str], Sequence[str]],
-                     emit: Callable[[SessionEvent], None]) -> str:
-    """Give the session the pod work its row's earlier sessions left; the line that tells it so, '' for none. When this
-    fails the session runs on, and the work stays with its holders for the row's next session."""
+async def _take_over(ctx: WorkerContext, part: HandlerPart, emit: Callable[[SessionEvent], None]) -> str:
+    """Give the session the pod work its row's earlier sessions left, and the jobs its stage is about; the line that tells
+    it so, '' for none. When this fails the session runs on, and the work stays with its holders for the row's next
+    session."""
+    def taken(ex: ExecService) -> list[tuple[str, str]]:
+        return [*(ex.take_over(froms, ctx.worker_id) if froms else ()),
+                *(ex.take_over(owners, ctx.worker_id, jobs=jobs) if jobs else ())]
     try:
-        froms = list(takes_over(ctx.worker_id))
-        moved = (await asyncio.wait_for(asyncio.to_thread(SD.in_both, ctx.exec, ctx.aside,
-                                                          lambda ex: ex.take_over(froms, ctx.worker_id)),
-                                        timeout=REAP_TIMEOUT_S)) if froms else []
+        froms, (owners, jobs) = list(part.takes_over(ctx.worker_id)), part.takes_jobs
+        moved = (await asyncio.wait_for(asyncio.to_thread(SD.in_both, ctx.exec, ctx.aside, taken),
+                                        timeout=REAP_TIMEOUT_S)) if froms or jobs else []
     except Exception as e:  # noqa: BLE001 - a failed take-over never fails the session
         emit(SessionEvent("status", f"pod work of this row's earlier sessions not taken over: {type(e).__name__}: "
                                     f"{e}"))
@@ -642,7 +644,7 @@ class Runtime(RuntimeBase):
         """The first message. The notes file is read and the pod work taken over before the session gets any prompt."""
         handler = w.request.handler
         w.notes = await _notes_state(ctx, w.emit)
-        taken = await _take_over(ctx, handler.takes_over, w.emit) if handler is not None else ""
+        taken = await _take_over(ctx, handler, w.emit) if handler is not None else ""
         # `planner`: one directs, so the brief holds its standing orders and its rank
         return self._first_message(w.prep, w.eng_dir, w.emit, w.request, taken=taken, tools=ctx.tools,
                                    opened=holds,

@@ -116,7 +116,8 @@ class StepRig:
     async def killed(self, *, reap: bool = False) -> None:
         """The coordinator's process gone: its tasks end where they stand, and its lock is free. `reap`: it ended as a
         stop ends it, the pod's work reaped."""
-        works = [w.task for w in self.c.effects.works.values() if not w.task.done()]
+        self.one_loop()
+        works = [w.task for w in self.c.effects.works.values()]
         for t in works:
             t.cancel()
         await asyncio.gather(*works, return_exceptions=True)
@@ -139,17 +140,26 @@ class StepRig:
             {"port": int(n), "state": "open", **dict(zip(("service", "product"), named, strict=False))}
             for n, *named in (p.split(":", 2) for p in ports)]})
 
+    def one_loop(self) -> None:
+        """Drop what the end of the test's last `asyncio.run` left, a nudge and a look it cut: a run has one loop."""
+        works = self.c.effects
+        if works._waker is not None and works._waker.get_loop().is_closed():
+            works._waker = None
+        for w in [w for w in works._ended if w.key == REAP and w.task.cancelled()]:
+            works._ended.remove(w)
+            works._drop(w)
+
+    def ends(self) -> str:
+        """The coordinator's run to its end, and its status."""
+        self.one_loop()
+        return asyncio.run(self.c.run())
+
     async def passes(self, done: Callable[[], object], most: int = 1500) -> None:
         """Passes of the coordinator until `done()`; fails the test after `most`."""
-        left = self.c.effects._waker
-        if left is not None and left.get_loop().is_closed():       # a nudge of the test's last `asyncio.run`: a run has one loop
-            self.c.effects._waker = None
+        self.one_loop()
         for _ in range(most):
             await self.c.tick()
             if done():
-                if (look := self.c.effects.works.get(REAP)) is not None:       # the end of a loop would cut it
-                    await asyncio.wait({look.task})
-                    await asyncio.sleep(0)
                 return
         raise AssertionError(f"not reached after {most} passes: {self.runs()}\n" + "\n".join(self.log[-25:]))
 

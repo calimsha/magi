@@ -585,7 +585,7 @@ def _unlooked(c: Coordinator, si: str) -> bool:
     """Whether a run of row `si` through a support ended and no look at the pod since has told whether its path stood."""
     st = c.store.state
     return SU.behind(st, si) is not None and any(
-        r.status == "ended" and (r.seq > c.looked[0][1] or r.seq > c.seen_at and REAP in c.effects.works)
+        r.status == "ended" and (r.seq > c.looked[0][1] or r.seq > c.looked_from and REAP in c.effects.works)
         for r in RN.of(st, TR.host_of(si)).values())
 
 
