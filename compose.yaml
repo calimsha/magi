@@ -43,7 +43,7 @@ services:
 
   magi-core:
     restart: unless-stopped
-    build: { context: ., dockerfile: docker/magi-core/Dockerfile }
+    build: { context: ., dockerfile: docker/magi-core/Dockerfile, provenance: false }   # false: see runner-proxy
     container_name: magi-core
     init: true
     user: "${MAGI_UID:-1000}:${MAGI_GID:-1000}"     # files it writes under ./engagements belong to you, not root
@@ -117,7 +117,9 @@ services:
   # their consumers into every container of that name.
   runner-proxy:
     restart: unless-stopped
-    build: ./docker/runner-proxy
+    # a build record holds the time, so the same image built again would take another id and leave the running container
+    # with an image that has no name
+    build: { context: ./docker/runner-proxy, provenance: false }
     container_name: magi-egress-proxy
     environment:
       MAGI_LOCAL_MODEL: ${MAGI_LOCAL_MODEL:-}         # host:port of a model server of your own network; empty: none
@@ -129,6 +131,7 @@ services:
     depends_on: [runner-proxy]
     build:
       context: ./docker/runner-pi
+      provenance: false                                   # see runner-proxy
       args:
         PI_AUTH_EXTENSION: ${MAGI_PI_AUTH_EXTENSION:-0}   # 1: the image holds the Anthropic auth extension
     container_name: magi-runner-pi
