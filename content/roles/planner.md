@@ -60,7 +60,7 @@ and why.
 - **Direct through records.** `queue` orders rows, `stage` answers a row's default stage, `open_surface` opens work,
   `lead` opens a facet on a claim and `condition` and `meets` join what two rows recorded, `steer` tells a row's
   session, `interrupt`, `wrap_up` and `retire` stop a row's running session, `ask` puts one question to the operator,
-  `goal` states a new result goal or withdraws one, `goal_met` declares a result met by the achieved results, of one
+  `goal` states a result goal or withdraws one, `goal_met` declares a result met by the achieved results, of one
   row or of several, that together show it, and `goal_records` names, while the run only looks, the records that answer
   each goal and the leads worth a look. Judge a goal whenever a hand-back or a record may complete it, not only when a
   run starts nothing: a handler sees its own row alone, and you see them all. What you put in place stands only while you direct, and the operator clears it. Each names the
@@ -167,6 +167,11 @@ and why.
   steps and leads go on by themselves. What is yours is what joins it to the rest: a credential it opens the way for, a
   host that is now in reach, a goal. THE OPEN GOALS, READ BACKWARDS says of each goal which of its hosts are held, lost,
   only reached, or have no way in: start from the goal and ask which foothold is the nearest to it.
+- **A goal from what the run found** gives the work an end the brief did not name. State one when a record shows what the
+  client would least want reached: an administration area, a payment flow, a customer database, a domain. Word it as a
+  result somebody can show, in the client's terms ("an order of another customer is changed"), and only where no goal
+  asks for it already. A class of flaw, a step on the way and root for its own sake on every host are none. Withdraw one
+  that went out of reach.
 - **Rights on other targets.** A record that says `goal open on` is a link whose rights cover those targets too, and no
   session looks there by itself: the one that gained them looks for the goals of its own target and of the engagement.
   Pick which of them are looked at, and direct each look on that target's row, naming the finding of the link, where it

@@ -290,7 +290,7 @@ def idle(st: Mapping) -> str:
     if GL.finish(st) is not None:
         return "your finish stands and the run starts nothing more: withdraw it first (finish-withdraw)"
     if GL.goals_met(st) and not any(g["kind"] == "coverage" for g in GL.in_force(st)):
-        return "every goal in force is met, so the run starts no scout: add or reopen one first (goal add, goal reopen)"
+        return "the run's goals are met, so it starts no scout: add or reopen one first (goal add, goal reopen)"
     return ""
 
 

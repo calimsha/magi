@@ -92,6 +92,123 @@ def test_the_planners_withdrawal_is_a_request_the_pass_admits_while_it_leaves_a_
     assert withdrawn[0]["actor"] == "coordinator" and s.verify()
 
 
+LEAD = {"kind": "lead.add", "topic": "other", "claim": "the shop keeps its customers in one database", "saw": "a login page of the database"}
+
+
+def _leads(s, si: str, n: int = 1) -> list[str]:
+    s.apply_many([{**LEAD, "scope_item": si, "claim": f"{LEAD['claim']}, part {x}"} for x in range(n)], actor="operator")
+    return [f["id"] for f in s.state["findings"]][-n:]
+
+
+def _stated(d, s, *given: dict) -> list[str]:
+    """What the planner reads of each of its `goal` calls, made in the turn that a hand-back wakes."""
+    spawn(s, SI, worker_id="worker:w1")
+    ret(s, SI, ending="handback")
+    seen: list[str] = []
+    _turn(_direct(ScriptedRt({"opus": called(*(("goal", x) for x in given), seen=seen)}), "goal"), d, s)
+    assert len(seen) == len(given)
+    return seen
+
+
+@pytest.mark.parametrize("mode, standing", [("ctf", "unmet"), ("supervised", "proposed")])
+def test_the_planner_states_three_open_goals_from_records_the_ledger_holds_beside_those_of_the_brief(tmp_path, mode, standing):
+    """A goal of the brief names no record and takes no place of the three. One that is met, withdrawn or made the operator's
+    frees its place."""
+    d = lab(tmp_path, mode=mode)
+    s = seed(d, SI)
+    brief = [_goal(s, text=f"flag {n} of the box is read") for n in range(4)]
+    lead, other = _leads(s, SI, 2)
+    s.apply({"kind": "map.upsert_host", "host": SI, "facts": [{"what": "shop-admin", "value": "a login page"}]})
+    text = "the customers' table is read, part {}"
+    said = _stated(d, s, {"text": text.format(0)}, {"text": text.format(0), "record": "F-404"}, {"text": text.format(0), "record": "FT-404"},
+                   {"text": text.format(0), "record": f"{SI} no-such-fact"},
+                   *({"text": text.format(n), "record": r} for n, r in enumerate((lead, other, f"{SI} shop-admin", SI))))
+    assert [x.startswith("REFUSED") for x in said] == [True] * 4 + [False] * 3 + [True], said
+    assert "names the `record`" in said[0] and all("holds no such record" in x for x in said[1:4])
+    own = [g["id"] for g in GL.found(s.state)]
+    assert len(own) == 3 and ", ".join(own) in said[-1] and not {*own} & {*brief}
+    assert [(GL.record(g), GL.standing(s.state, g)) for g in GL.found(s.state)] == [
+        (r, standing) for r in (lead, other, f"{SI} shop-admin")]
+    assert f"the planner's from {lead}: {text.format(0)}" in viewed(s, "brief")
+    s.apply({"kind": "goal.confirm", "ids": own} if mode != "ctf" else {"kind": "journal", "category": "run", "text": "a lab confirms none"},
+            actor="operator")
+    s.apply({"kind": "goal.met", "id": own[0], "note": "read by hand"}, actor="operator")
+    s.apply({"kind": "goal.set", "id": own[1], "status": "withdrawn", "reason": "the host is gone"}, actor="operator")
+    s.apply({"kind": "goal.set", "id": own[2], "text": "the shop is administered"}, actor="operator")
+    said = _stated(d, s, *({"text": text.format(n), "record": other} for n in range(4, 8)))
+    assert [x.startswith("REFUSED") for x in said] == [False] * 3 + [True] and GL.find(s.state, own[2]) not in GL.found(s.state), said
+    assert _goal(s, text="flag 5 of the box is read") and s.verify()
+    s.close()
+
+
+def test_a_goal_from_a_record_stands_in_for_none_the_run_was_given_and_is_withdrawn_while_one_is_unmet(tmp_path):
+    """O2: in a lab the planner could else withdraw the coverage for a goal of its own, and the run end once that is met."""
+    s = _store(tmp_path, mode="ctf")
+    s.apply({"kind": "goal.set", "goal_kind": "coverage", "text": "every target is covered"})
+    given, own, last = GL.goals(s.state)[-1]["id"], *(_goal(s, record=r) for r in _leads(s, "h1", 2))
+    asked = [_withdrawal(s, given), _withdrawal(s, own)]
+    _pass(s)
+    assert [_came(s, a)[0] for a in asked] == ["refused", "applied"] and given in str(_came(s, asked[0])[1])
+    s.apply({"kind": "goal.met", "id": last, "note": "read by hand"}, actor="operator")
+    assert GL.phase(s.state) == GL.WORKING
+
+
+def test_a_run_whose_targets_are_covered_asks_about_an_open_goal_from_a_record_once_it_is_in_force(tmp_path):
+    """The question and the answer of the operator show the record the goal rests on. Once he withdraws the goal the next run
+    closes out."""
+    d = lab(tmp_path, type_="client", mode="supervised")
+    with EventStore(d) as s:
+        s.apply({"kind": "map.upsert_host", "host": SI, "ports": ["5432/tcp:postgresql"]})
+        gid = _goal(s, record=SI)
+    assert _started(d)[:2] == ("paused", 0)
+    with EventStore(d) as s:
+        [ask] = GT.of(s.state, "coordinator", status="pending")
+        assert f"from {SI} — " in str({c["label"]: c["value"] for c in GA.shown(ask)}[gid])
+        assert f"{gid} from {SI}" in str(execute(operator_ctx(d, s), "goal confirm", {}))
+    assert _started(d)[:2] == ("paused", 1)
+    with EventStore(d) as s:
+        [ask] = GT.of(s.state, "coordinator", status="pending")
+        assert GA.subject(ask) == gid
+        execute(operator_ctx(d, s), "goal withdraw", {"id": gid, "reason": "nobody gets there"}, confirm="yes")
+    assert _started(d)[:2] == ("done", 0)
+
+
+@pytest.mark.security
+@pytest.mark.parametrize("act", [None, {"text": "the customers' table is read and shown"}, {"status": "open", "reason": "I want to see it"}],
+                         ids=["untouched", "reworded", "reopened"])
+def test_o2_an_open_goal_from_a_record_holds_the_run_only_by_the_operators_own_act(tmp_path, act):
+    """O2: a lab run with its flag read closes out beside such a goal, which its debrief lists as not reached. Where no other
+    goal is in force it ends by none, met or not."""
+    d = lab(tmp_path)
+    with EventStore(d) as s:
+        s.apply({"kind": "map.upsert_host", "host": SI, "ports": ["5432/tcp:postgresql"]})
+        flag, gid = _goal(s), _goal(s, record=SI, text="the customers' table is read")
+        assert GL.standing(s.state, GL.find(s.state, gid) or {}) == "unmet"
+        s.apply({"kind": "goal.met", "id": flag, "note": "read by hand"}, actor="operator")
+        if act:
+            s.apply({"kind": "goal.set", "id": gid, **act}, actor="operator")
+    assert _started(d)[:2] == (("paused", 1) if act else ("done", 0))
+    with EventStore(d) as s:
+        told = viewed(s, "debrief")
+        assert "UNMET" in next(x for x in told.splitlines() if x.startswith(f"  {gid} result"))
+        assert (f"CLOSED goals met; not reached: {gid}" in told) is (act is None)
+        s.apply({"kind": "goal.set", "id": flag, "status": "withdrawn", "reason": "not this run"}, actor="operator")
+        s.apply({"kind": "goal.met", "id": gid, "note": "read by hand"}, actor="operator")
+        assert GL.phase(s.state) == (GL.SETTLING if act else GL.WORKING)
+
+
+def test_a_proposal_from_a_record_keeps_no_run_from_ending(tmp_path):
+    d = lab(tmp_path, type_="client", mode="supervised")
+    _started(d)
+    with EventStore(d) as s:
+        execute(operator_ctx(d, s), "goal confirm", {})
+        s.apply({"kind": "map.upsert_host", "host": SI, "ports": ["5432/tcp:postgresql"]})
+        gid = _goal(s, record=SI)
+    assert _started(d)[:2] == ("done", 1)
+    with EventStore(d) as s:
+        assert GL.standing(s.state, GL.find(s.state, gid) or {}) == "proposed"
+
+
 def test_a_flag_goal_is_met_only_once_the_flag_is_in_evidence(tmp_path):
     """The planner's `goal_met` on a flag goal is refused until the goal's evidence facet, on the second row it names, is
     answered with the file that holds the flag."""
@@ -125,9 +242,9 @@ def test_a_flag_goal_is_met_only_once_the_flag_is_in_evidence(tmp_path):
     s.close()
 
 
-def test_a_declaration_of_one_row_and_facet_replays_as_recorded_and_a_ledger_without_the_results_table_opens(tmp_path):
+def test_a_declaration_of_one_row_and_facet_replays_as_recorded_and_a_ledger_without_the_later_tables_of_goals_opens(tmp_path):
     """A declaration that names its one result by `row` and `facet` folds to the same state and shows that result. The
-    ledger it stands in may be of a schema that has no table of the results: it is read as it is, then written."""
+    ledger it stands in may be of a schema that has no table of the results, nor of the records goals rest on: it is read as it is, then written."""
     s = _store(tmp_path, mode="ctf")
     gid, attempted = _goal(s), s.state["last_seq"]
     attempt(s, "h1", "root flag", "achieved", actor=None, not_a_finding="a flag read, the lab's milestone")
@@ -137,7 +254,7 @@ def test_a_declaration_of_one_row_and_facet_replays_as_recorded_and_a_ledger_wit
     held = {"id": gid, "by": "planner", "row": "h1", "facet": "root flag", "cites": attempted, "ts": "2026-12-30T00:00:00Z",
             "after_seq": attempted + 1}
     s.close()
-    tamper(tmp_path / DB_NAME, "DROP TABLE goal_results", "UPDATE meta SET value='110' WHERE key='schema_version'")
+    tamper(tmp_path / DB_NAME, "DROP TABLE goal_results", "DROP TABLE goal_rests_on", "UPDATE meta SET value='110' WHERE key='schema_version'")
     for readonly in (True, False):
         with EventStore(tmp_path, readonly=readonly) as s:
             assert s.state["goals_met"] == [held] and GL.goals_met(s.state) and s.verify()
@@ -148,6 +265,9 @@ def test_a_declaration_of_one_row_and_facet_replays_as_recorded_and_a_ledger_wit
         attempt(s, "h1", "root flag", "achieved", actor=None, not_a_finding="the new flag read")
         s.apply({"kind": "goal.met", "id": gid, "results": [{"row": "h1", "facet": "root flag"}]}, actor="planner")
         assert GL.goals_met(s.state) and s.verify()
+        own = _goal(s, record="F-001")
+    with EventStore(tmp_path) as s:
+        assert GL.record(GL.find(s.state, own) or {}) == "F-001" and s.verify()
 
 
 @pytest.mark.parametrize("field", ["text", "reason"])
@@ -276,7 +396,8 @@ def test_a_random_goal_history_replays_to_the_goals_the_store_holds(tmp_path, se
         pick, actor = rnd.random(), rnd.choice(("planner", "operator", "coordinator"))
         if pick < 0.35 or not ids:
             ev = {"kind": "goal.set", "goal_kind": rnd.choice(("result", "result", "coverage")),
-                  "text": f"goal number {i} of the run", "rows": rnd.choice(([], ["h1"]))}
+                  "text": f"goal number {i} of the run", "rows": rnd.choice(([], ["h1"])),
+                  **({"record": "F-001"} if actor == "planner" and i % 2 else {})}
         elif pick < 0.55:
             ev = {"kind": "goal.set", "id": rnd.choice(ids), "status": rnd.choice(("open", "withdrawn")),
                   "reason": f"reason {i}"}

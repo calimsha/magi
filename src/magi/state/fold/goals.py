@@ -4,7 +4,8 @@ while it is newer than the operator's last reopen of that goal.
 
 - A goal is in force as recorded when it is the operator's or the mode is `ctf`, else once the operator
   confirms it. This is stamped at admission, so a later change of mode moves no goal.
-- The planner states new goals and changes none. It asks for a withdrawal with `goal.withdraw`, and the write
+- The planner states the brief's goals, which name no record, and goals of its own from what the run found, each with the
+  record it rests on and few of them open at once. It changes none. It asks for a withdrawal with `goal.withdraw`, and the write
   that admits it records the change of the goal as the coordinator's.
 - The planner shows a result met only by achieved results, of one row or of several; that they show the whole goal is
   its judgement. The operator's word needs only a note. The coverage goal is read from the rows and never declared met."""
@@ -93,6 +94,8 @@ def _change_refusal(st: dict, g: dict, ev: M.GoalSet) -> str | None:
 
 @admit("goal.set")
 def _set_admit(st, mp, ev: M.GoalSet) -> None:
+    """Whether the ledger holds the goal's `record`, and how many such goals are open, is not checked here, since neither the
+    records nor the goals met are part of `st`: `coordinator/directives.py::refuse_goal` does."""
     g = GL.find(st, ev.id or "")
     why = _new_refusal(st, ev) if g is None else _change_refusal(st, g, ev)
     if why:
@@ -108,8 +111,9 @@ def _set(st, mp, ev: M.GoalSet, ts: str) -> str:
     if g is None:
         rows.append({"id": ev.id, "kind": ev.goal_kind or "result", "text": ev.text or "", "rows": list(ev.rows),
                      "by": ev.by or "operator", "status": ev.status or "open",
-                     **({"confirmed": "recorded"} if ev.confirmed else {})})
-        return f"goal {ev.id} ({ev.goal_kind}, the {ev.by}'s): {ev.text}" + ("" if ev.confirmed else " — to confirm")
+                     **({"confirmed": "recorded"} if ev.confirmed else {}),
+                     **({"rests_on": [{"record": ev.record}]} if ev.record else {})})
+        return f"goal {ev.id} ({ev.goal_kind}, the {ev.by}'s{f', from {ev.record}' if ev.record else ''}): {ev.text}" + ("" if ev.confirmed else " — to confirm")
     if ev.text is not None:
         g["text"] = ev.text
         if ev.by is not None:
@@ -126,13 +130,13 @@ def _set(st, mp, ev: M.GoalSet, ts: str) -> str:
 @admit("goal.withdraw")
 def _withdraw_admit(st, mp, ev: M.GoalWithdraw) -> None:
     """The planner never withdraws a goal the operator stated or confirmed, nor one whose withdrawal would
-    leave no goal in force unmet."""
+    leave none unmet that the run's end waits for."""
     g = GL.find(st, ev.id)
     why = (f"no goal {ev.id}" if g is None else f"{ev.id} is withdrawn already" if g["status"] == "withdrawn"
            else f"{ev.id} is the operator's: the planner changes it no more"
            if g["by"] == "operator" or g.get("confirmed") == "operator"
-           else f"withdrawing {ev.id} would leave no goal in force unmet"
-           if not [u for u in GL.unmet(st) if u["id"] != ev.id] else None)
+           else f"withdrawing {ev.id} would leave no goal unmet that the run's end waits for"
+           if not [u for u in GL.holding(st) if u["id"] != ev.id] else None)
     if why:
         raise Refused(f"goal.withdraw: {why}")
 

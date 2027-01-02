@@ -1623,7 +1623,8 @@ def _unconfirmed(ctx: Ctx) -> list[str]:
 def _goal_confirm(ctx: Ctx, a: GoalConfirmArgs) -> str:
     ids = list(dict.fromkeys(a.id)) or _unconfirmed(ctx)
     ctx.store.apply(_event(GoalConfirm, ids=ids), actor=ctx.actor)
-    return f"goals confirmed: {', '.join(ids)} — in force"
+    told = (f"{g['id']} from {r}" if (r := GL.record(g)) else g["id"] for g in GL.goals(ctx.store.state) if g["id"] in ids)
+    return f"goals confirmed: {', '.join(told)} — in force"
 
 
 register(Command("goal confirm", "Put the goals the planner or the kind of work proposed in force.", GoalConfirmArgs,

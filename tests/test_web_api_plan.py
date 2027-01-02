@@ -94,7 +94,7 @@ def test_a_decision_on_a_goal_names_it_by_its_text(plan):
     with EventStore(d) as s:
         before = s.state["last_seq"]
         s.apply({"kind": "goal.set", "goal_kind": "result", "text": order}, actor="operator")
-        s.apply({"kind": "goal.set", "goal_kind": "result", "text": export}, actor="planner")
+        s.apply({"kind": "goal.set", "goal_kind": "result", "text": export, "record": "F-001"}, actor="planner")
         attempt(s, ROW, "read the order of another customer", "achieved", goal="G-1", not_a_finding="a milestone", actor=WORKER)
         s.apply({"kind": "goal.withdraw", "id": "G-2", "reason": "the shop has no export"}, actor="planner")
         s.apply({"kind": "goal.met", "id": "G-1", "results": [{"row": ROW, "facet": "read the order of another customer"}]},
@@ -103,6 +103,7 @@ def test_a_decision_on_a_goal_names_it_by_its_text(plan):
     assert [(r["did"], r["target"], r["why"]) for r in rows] == [
         ("goal_met", order, ""), ("goal", export, "the shop has no export"), ("goal", "", export)]
     assert [[x["value"] for x in r["says"] if x["name"] == "goal"] for r in rows] == [[order], [export], []]
+    assert {"name": "record", "value": "F-001"} in rows[-1]["says"]
 
 
 @pytest.mark.security

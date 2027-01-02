@@ -51,7 +51,7 @@ _Avoid_: mode (who answers the gates)
 Two things. The engagement's brief is `brief.md`, the operator's description of the work, which the planner reads at the start of a run; once it has, no other session reads it whole. A row's brief is the part of a session's first prompt that says what the ledger holds about its row.
 
 **Goal**:
-What the engagement is for, one sentence on the ledger (`G-1`). A *result* goal, such as reading a flag, is met when it is declared; the *coverage* goal is met by itself once the work on every row is over.
+What the engagement is for, one sentence on the ledger (`G-1`). A *result* goal, such as reading a flag, is met when it is declared; the *coverage* goal is met by itself once the work on every row is over. The brief, the kind of work and the operator state goals, and so does the planner from a record of what the run found.
 _Avoid_: objective (a stage's), flag (one kind of result)
 
 ## The run

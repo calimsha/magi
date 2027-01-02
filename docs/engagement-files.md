@@ -166,6 +166,10 @@ coverage, was ever stated:
 A pentest whose brief asks for one result therefore goes on once that is reached, until every target is tested. To have
 it end at the result, withdraw the coverage goal. It does not come back.
 
+The planner also states goals from what the run finds, such as an administration area, a payment flow or a customer
+database. Each names the record it rests on, and three at most are open at once. A run ends without them, and its
+documents list one that was not reached, unless you confirmed or reworded it yourself: then the run goes on until it is met.
+
 In every mode but `ctf`, a goal that the planner or the kind of work stated counts only once the operator has confirmed
 it. While none is in force and one waits for that word, the run asks before it starts any scout or handler.
 `magi goal confirm` confirms them, and the other `magi goal` commands add, reword, withdraw and reopen one.

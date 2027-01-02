@@ -37,7 +37,7 @@ SAYS = {"text": "text", "next_step": "question", "objective": "objective", "note
         "ids": "ids", "accept": "accept", "refuse": "refuse", "rule_out": "rule_out", "reopen": "reopen", "source": "source", "basis": "basis",
         "topic": "topic", "site": "site", "apart": "apart", "facet": "facet", "severity": "severity", "deadend": "deadend", "condition": "condition",
         "finding": "finding", "fact": "fact", "on": "on", "cred": "cred", "results": "results", "answers": "answers", "leads": "leads",
-        "needs_port": "needs_port", "needs_gui": "needs_gui", "rows": "rows", "goal": "goal"}
+        "needs_port": "needs_port", "needs_gui": "needs_gui", "rows": "rows", "record": "record", "goal": "goal"}
 
 
 def frag_status(v: TabView, out: dict[str, Any]) -> None:

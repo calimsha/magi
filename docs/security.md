@@ -1062,7 +1062,7 @@ Limits:
 
 ### O2. Only the operator finishes
 
-**Close-out starts only on the operator's finish or once every goal in force is met. A goal the operator stated or confirmed changes only by the operator's record.**
+**Close-out starts only on the operator's finish or once every goal in force is met, but for a goal the planner stated from what the run found and the operator did not confirm. A goal the operator stated or confirmed changes only by the operator's record.**
 
 *Close-out* writes the run's documents and ends it. A run with no work left and a goal unmet, or with no goal in force, asks the operator and never closes out for him. The store refuses a finish, or its withdrawal, from anyone else; the planner can only propose a finish as a card. A finish withdrawn before close-out sends the run back to work. A run bound to one row never closes out.
 
@@ -1079,6 +1079,7 @@ A run that takes its targets from an inventory asks the operator before it ends 
 `test_prop_control.py::test_o2_the_planner_alone_declares_a_goal_by_results_each_held_as_achieved_since_its_last_reopen`,
 `test_prop_control.py::test_o2_the_operators_finish_or_his_goal_met_closes_the_run_out_with_work_still_queued`,
 `test_prop_control.py::test_o2_a_finish_withdrawn_before_close_out_sends_the_run_back_to_work`,
+`test_goals.py::test_o2_an_open_goal_from_a_record_holds_the_run_only_by_the_operators_own_act`,
 `test_recon_end.py::test_recon_complete_approved_with_a_goal_unmet_closes_the_run_out_as_the_goals_stand`,
 `test_recon_end.py::test_recon_complete_approved_declares_the_goals_it_shows_with_records_and_no_other_in_one_write`,
 `test_recon_end.py::test_the_planners_naming_of_records_changes_no_goal`,

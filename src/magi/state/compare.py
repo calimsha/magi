@@ -60,8 +60,8 @@ class Sample:
 
     @cached_property
     def goals(self) -> dict[str, str]:
-        """The sentence of each result goal in force, by id."""
-        return {g["id"]: g["text"] for g in GL.in_force(self.run.st) if g["kind"] == "result"}
+        """The sentence of each result goal in force that the run was given, by id: none that its planner stated from a record."""
+        return {g["id"]: g["text"] for g in GL.in_force(self.run.st) if g["kind"] == "result" and not GL.record(g)}
 
     @cached_property
     def starts(self) -> list[dict[str, Any]]:

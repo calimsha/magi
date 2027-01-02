@@ -779,8 +779,9 @@ def waiting_goals(st: Mapping[str, Any]) -> list[dict]:
     return [g for g in GL.goals(st) if GL.standing(st, g) == "proposed"]
 
 
-def goals_gate(goals: Sequence[Mapping[str, Any]], held: str = "") -> dict[str, Any]:
-    """The goals to confirm, in one ask. `held`: the targets the scope order holds back."""
+def goals_gate(goals: Sequence[Mapping[str, Any]], held: str = "", records: Mapping[str, str] = MappingProxyType({})) -> dict[str, Any]:
+    """The goals to confirm, in one ask. `held`: the targets the scope order holds back. `records`: what the ledger holds of
+    each record that a goal rests on."""
     ids = [str(g["id"]) for g in goals]
     step = (f"confirm the goals before any scout or handler starts: {', '.join(ids)}"
             + (f" — nothing starts on a target the scope order holds back (`after` in engagement.yaml): {held[:600]}"
@@ -788,7 +789,9 @@ def goals_gate(goals: Sequence[Mapping[str, Any]], held: str = "") -> dict[str, 
             + " — confirm puts them in force and the run goes on, stop stops the run; goal add, edit or withdraw "
               "changes them first")
     ev = GA.gate(GOALS, "coordinator", step, subject=", ".join(ids), goals=ids)
-    ev["facts"] |= _goal_facts(goals, {g["id"]: (f"{g['kind']}, the {g.get('by') or 'planner'}'s",) for g in goals})
+    ev["facts"] |= _goal_facts(goals, {g["id"]: (
+        f"{g['kind']}, the {g.get('by') or 'planner'}'s",
+        *([f"from {_record_line(r, records.get(r, 'no longer on record'))}"] if (r := GL.record(g)) else ())) for g in goals})
     return ev
 
 
@@ -798,15 +801,15 @@ def ask_goals(c: Coordinator) -> None:
     st = c.store.state
     if GL.in_force(st) or not (waiting := waiting_goals(st)):
         return
-    ask(c, goals_gate(waiting, OR.waiting_text(OR.waiting(c))), again=True)
+    ask(c, goals_gate(waiting, OR.waiting_text(OR.waiting(c)), GR.said(c.store, filter(None, map(GL.record, waiting)))), again=True)
 
 
 GOALS = _kind(TB.GOALS, _decide_start)
 
 
 def standstill_subject(st: Mapping[str, Any]) -> str:
-    """The subject of a standstill ask: the ids of the goals in force left unmet."""
-    return ", ".join(str(g["id"]) for g in GL.unmet(st)) or "none in force"
+    """The subject of a standstill ask: the ids of the goals that keep the run from settling."""
+    return ", ".join(str(g["id"]) for g in GL.holding(st)) or "none in force"
 
 
 def _facet_lines(st: dict, mp: Mapping, planner: bool) -> list[str]:
@@ -825,7 +828,7 @@ def _facet_lines(st: dict, mp: Mapping, planner: bool) -> list[str]:
 def standstill_gate(st: dict, mp: Mapping, reasons: Sequence[str], *, planner: bool) -> dict[str, Any]:
     """The run that cannot go on, with the unmet goals, the facets owed and the held rows.
     `reasons`: why nothing starts. `planner`: whether the planner directs the run, whose rank then counts."""
-    unmet = GL.unmet(st)
+    unmet = GL.holding(st)
     step = ("Nothing left to run: finish, go on or stop? Finish closes out as things stand, go on takes the run up again once "
             "you changed what holds it, stop ends the run. Nothing starts, and "
             + (f"{_many(len(unmet), 'goal')} left unmet." if unmet else "no goal is in force (goal confirm, goal add)."))
@@ -916,7 +919,7 @@ def option_command(st: Mapping[str, Any], g: Mapping[str, Any], oid: str, note: 
     # with no row left to work, only an unmet goal that the ask does not declare met keeps the run from closing out
     if INVENTORY.of(g) and oid == "close-out" and GL.phase(st) == GL.WORKING and LC.all_done(st):
         met = _answered(g)
-        return None if met and met.keys() >= {x["id"] for x in GL.unmet(st)} else OptionCommand("finish", {"note": note})
+        return None if met and met.keys() >= {x["id"] for x in GL.holding(st)} else OptionCommand("finish", {"note": note})
     if STANDSTILL.of(g) and oid == "finish":
         return OptionCommand("finish", {"note": note})
     if STANDSTILL.of(g) and oid == "stop":

@@ -144,7 +144,8 @@ def _recorded_credentials(ctx: Ctx, _given: Given) -> Iterator[Candidate]:
 @reads("goal")
 def _goals(ctx: Ctx, _given: Given) -> Iterator[Candidate]:
     for g in GL.goals(ctx.state):
-        yield Candidate(g["id"], g["text"], f"{g['id']}, {GL.standing(ctx.state, g)}")
+        rests = f", from {r}" if (r := GL.record(g)) else ""
+        yield Candidate(g["id"], g["text"], f"{g['id']}, {GL.standing(ctx.state, g)}{rests}")
 
 
 @reads("order")

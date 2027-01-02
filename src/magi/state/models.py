@@ -186,6 +186,7 @@ GoalConfirmed = Literal["recorded", "operator"]    # how a goal came to be in fo
 DirectedBy = Literal["planner", "operator"]        # who recorded a rank, a ruling or a goal met
 OrderStatus = Literal["active", "withdrawn"]       # a standing order's (`state/standing.py`)
 GOALS_MAX = 12                                # the goals not withdrawn an engagement holds at once
+GOALS_FOUND_MAX = 3                           # and of those the planner stated from a record (`goals.found`), the open ones
 GOAL_TEXT_MIN = 10                            # a goal's one sentence, in characters
 GOAL_TEXT_MAX = 300                           # every session's brief and every turn of the planner's prints each goal whole
 GOAL_ID_RE = r"^G-[0-9]+$"
@@ -1856,6 +1857,8 @@ class GoalSet(_Ev):
     rows: list[Annotated[str, Field(min_length=1)]] = Field(default_factory=list)
     status: GoalStatus | None = None
     reason: str | None = Field(default=None, min_length=1, max_length=SAID_MAX)
+    # the record a goal of the planner's rests on, as `goal_records.said` reads it; none on one it read in the brief
+    record: str | None = Field(default=None, min_length=1, max_length=GOAL_RECORD_MAX)
     by: GoalBy | None = None                  # stamped
     confirmed: bool | None = None             # stamped: in force as recorded, else once the operator confirms it
 
@@ -1909,15 +1912,18 @@ class GoalMet(_Ev):
         return _spaced(v)
 
 
+# how a record is named for a goal (`goal_records.said`)
+RECORD_NAMES = ("a finding or a lead (F-3), a dead end (DE-2), a recon step with a result (FT-7), a host (a.example.com), a fact "
+                "as its host and its name (`a.example.com tls:443`)")
+
+
 class GoalAnswer(BaseModel):
     """A goal with the records that answer it, as the planner names them."""
     model_config = ConfigDict(extra="forbid")
     goal: GoalId = Field(description="the result goal (G-n)")
     records: list[Annotated[str, Field(min_length=1, max_length=GOAL_RECORD_MAX)]] = Field(
         default_factory=list, max_length=GOAL_RECORDS_MAX, description=(
-            "the records that answer it best, each by its name in the ledger: a finding or a lead (F-3), a dead end "
-            "(DE-2), a recon step with a result (FT-7), a host of the inventory (a.example.com), a fact as its host and "
-            "its name (`a.example.com tls:443`); empty when none does"))
+            f"the records that answer it best, each by its name in the ledger: {RECORD_NAMES}; empty when none does"))
 
 
 class LeadWorth(BaseModel):

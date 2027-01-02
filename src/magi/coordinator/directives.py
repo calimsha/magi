@@ -29,6 +29,7 @@ from magi.state import EventStore, Refused
 from magi.state import gate_ask as GA
 from magi.state import gates as GT
 from magi.state import goal_records as GR
+from magi.state import goals as GL
 from magi.state import interrupts as IR
 from magi.state import inventory as IV
 from magi.state import kinds as K
@@ -454,11 +455,29 @@ def roe_keys(eng: Engagement) -> frozenset[str]:
 
 
 def build_goal(args: Mapping[str, Any], store: EventStore, cfg: Mapping[str, Any]) -> dict[str, Any]:
-    """`goal(text[, rows])` as the planner's new result goal, whose author and confirmation the store stamps, or
+    """`goal(text, record[, rows])` as the planner's new result goal, whose author and confirmation the store stamps, or
     `goal(withdraw, reason)` as the withdrawal of one."""
     if args.get("withdraw"):
         return {"kind": "goal.withdraw", "id": args["withdraw"], "reason": args["reason"]}
-    return {"kind": "goal.set", "goal_kind": "result", "text": args["text"], "rows": list(args.get("rows") or ())}
+    return {"kind": "goal.set", "goal_kind": "result", "text": args["text"], "record": args["record"], "rows": list(args.get("rows") or ())}
+
+
+def _unheld(store: EventStore, names: Sequence[str]) -> str | None:
+    """Which of `names` name no record of the ledger for a goal, None when each does."""
+    held = GR.said(store, names)
+    gone = [r for r in names if r not in held]
+    return f"{', '.join(gone)}: the ledger holds no such record: name {M.RECORD_NAMES}" if gone else None
+
+
+def refuse_goal(store: EventStore, args: Mapping[str, Any], said: bool, eng: Engagement) -> str | None:
+    """Why the planner's new goal is refused: the ledger does not hold the record it rests on, or as many of its goals as may
+    be are open. A withdrawal is the store's to judge."""
+    if not args.get("record"):
+        return None
+    if len(found := GL.found(store.state)) >= M.GOALS_FOUND_MAX:
+        return (f"{', '.join(g['id'] for g in found)}, which you stated from what the run found, are open, and {M.GOALS_FOUND_MAX} "
+                "are the most at once: state another once one of them is met or withdrawn")
+    return _unheld(store, [args["record"]])
 
 
 # The planner's events that are its request to the pass, as those of the control kinds are: the pass admits them as the
@@ -498,16 +517,13 @@ def refuse_goal_records(store: EventStore, args: Mapping[str, Any], said: bool, 
     """Why the planner's `goal_records` is refused: the ledger does not hold a record it names, or no scout may settle
     one of its leads on that lead's host."""
     ev = M.GoalRecords.model_validate(args)
-    named = list(dict.fromkeys(r for a in ev.answers for r in a.records))
-    held = GR.said(store, named)
-    if gone := [r for r in named if r not in held]:
-        return (f"{', '.join(gone)}: the ledger holds no such record: name a finding, a lead or a dead end by its id, a recon "
-                "step that has a result by its FT-n, a host as the inventory lists it, a fact as `<host> <its name>`")
+    if why := _unheld(store, list(dict.fromkeys(r for a in ev.answers for r in a.records))):
+        return why
     return "; ".join(filter(None, (TG.no_scout(store, eng, x.lead, PK.host_for(store.state, x.lead, x.host or "")) for x in ev.leads))) or None
 
 
 _BUILT: dict[D.PlannerDirective, Directive] = {
-    "goal": Directive(build_goal), "goal_met": Directive(build_goal_met, refusal=refuse_goal_met),
+    "goal": Directive(build_goal, refusal=refuse_goal), "goal_met": Directive(build_goal_met, refusal=refuse_goal_met),
     "goal_records": Directive(build_goal_records, refusal=refuse_goal_records),
     "queue": Directive(build_queue, refusal=refuse_queue, cleared_by="stage"), "lead": Directive(build_lead),
     "rule": Directive(build_rule), "rank": Directive(build_rank),

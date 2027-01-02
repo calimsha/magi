@@ -128,6 +128,14 @@ def test_a_group_is_better_or_worse_only_when_each_of_its_runs_lies_beyond_every
     assert verdict.strip().startswith(said)
 
 
+def test_a_goal_the_planner_stated_from_a_record_is_no_difference_in_what_the_runs_were_asked(tmp_path, clock):
+    def found(s):
+        s.apply({"kind": "goal.set", "goal_kind": "result", "text": "the customers' table is read", "record": SI}, actor="planner")
+    runs = [CMP.Sample(d.name, INV.recorded(EventStore(d, readonly=True)), {}) for d in (
+        _box(tmp_path, clock, "plain"), _box(tmp_path, clock, "found", during=found))]
+    assert [list(x.goals.values()) for x in runs] == [[USER, ROOT]] * 2
+
+
 def test_a_run_that_broke_and_was_taken_up_to_its_end_counts(tmp_path, clock):
     """Caught: a provider's outage in the night takes a run out of its group although it went on and finished."""
     def broke(s):

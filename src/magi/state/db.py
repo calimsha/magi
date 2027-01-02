@@ -808,7 +808,8 @@ SECTIONS: dict[str, _Section] = {
         "ids": LIST.of(list[M.FacetId]), "reason": TEXT, "by": TEXT.of(M.DirectedBy), "ts": TEXT}, sparse=True, rewrite=True, one=True, layer=OPERATIONS),
     "goals": _Section("goals", "id", {
         "id": TEXT.of(M.GoalId), "kind": TEXT.of(M.GoalKind), "text": TEXT, "rows": NAMES, "by": TEXT.of(M.GoalBy),
-        "status": TEXT.of(M.GoalStatus), "confirmed": OPT_TEXT.of(M.GoalConfirmed), "reopened_after": OPT_POS}, sparse=True, layer=TERMS),
+        "status": TEXT.of(M.GoalStatus), "confirmed": OPT_TEXT.of(M.GoalConfirmed), "reopened_after": OPT_POS}, children=(
+        _Children("rests_on", "goal_rests_on", ("record",), {"record": NAME}, sparse=True, parent="goal"),), sparse=True, layer=TERMS),
     "goals_met": _Section("goals_met", "id", {
         "id": TEXT.of(M.GoalId), "by": _Column("TEXT", M.DirectedBy, null=True), "row": OPT_TEXT, "facet": OPT_TEXT, "cites": OPT_POS,
         "note": OPT_TEXT, "ts": TEXT, "after_seq": POS}, children=(

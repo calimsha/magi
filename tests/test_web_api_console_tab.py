@@ -268,12 +268,12 @@ def test_the_overview_confirms_a_goal_counts_the_cleanup_and_takes_a_finish_back
         return a["choices"].get(a["on"]["goal"], [])
     with EventStore(d) as s:
         s.apply({"kind": "setting.set", "key": "mode", "value": "supervised", "source": "operator"}, actor="operator")
-        s.apply({"kind": "goal.set", "goal_kind": "result", "text": "the admin panel is reached"}, actor="planner")
+        s.apply({"kind": "goal.set", "goal_kind": "result", "text": "the admin panel is reached", "record": "F-001"}, actor="planner")
     assert view()["cleanup"] == 1
     assert command(c, "cleanup-waive", note="the lab resets", confirm="yes").json()["ok"] is True
     assert view()["cleanup"] == 0
     [goal] = view()["goals"]
-    assert goal["standing"] == "proposed" and taken("goal-confirm") == [goal["id"]]
+    assert (goal["standing"], goal["record"]) == ("proposed", "F-001") and taken("goal-confirm") == [goal["id"]]
     assert command(c, "goal-confirm", id=[goal["id"]]).json()["ok"] is True
     assert view()["goals"][0]["standing"] == "unmet" and taken("goal-confirm") == [] and taken("goal-met") == [goal["id"]]
 

@@ -757,7 +757,7 @@
     "wrap_up": "Wrapping up: a session hands its work back now",
     "ask": "Questions: ask you what the ledger cannot answer",
     "promote": "Promotions: ask that hosts of the inventory become targets",
-    "goal": "Goals: propose a result goal, which holds once you confirm it (at once in CTF), or ask that one be withdrawn",
+    "goal": "Goals: propose a result goal from what the run found, which holds once you confirm it (at once in CTF), or ask that one be withdrawn",
     "goal_met": "Goals met: declare one met by what shows it",
     "goal_records": "Goal records: under recon, name the records that answer a goal, for you to approve",
     "order": "Standing orders: a restriction on the workers' sessions, until you lift it"
@@ -803,6 +803,7 @@
     "question": "Question",
     "assets": "Hosts",
     "withdraw": "Withdraw",
+    "record": "Rests on",
     "goal": "Goal",
     "results": "Results that show it",
     "answers": "Goals and their records",

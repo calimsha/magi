@@ -217,7 +217,7 @@ the table are off until you add them:
 | `condition`, `meets` | say what would reopen a dead end, and that it has happened |
 | `steer` | gives the sessions of one row an instruction |
 | `order` | records a standing order that binds its own directing and the rows it names |
-| `goal`, `goal_met` | propose a goal or withdraw one, and declare a result goal met |
+| `goal`, `goal_met` | propose a goal from something the run found, three open at most, or withdraw one, and declare a result goal met |
 | `goal_records` | name, at the end of a recon, the records that answer each goal and the leads worth a look |
 | `ask` | asks you one question, in the conversation and in Needs you |
 | `interrupt`, `wrap_up` | stop the running turn of a handler to steer it, or to have it hand back |
@@ -351,7 +351,7 @@ Its [goals](engagement-files.md#goals), 12 at most that are not withdrawn:
 
 | Command | What it does |
 |---|---|
-| `magi goal confirm` | puts the goals that wait for your word in force; `--id <id>` takes one of them |
+| `magi goal confirm` | puts the goals that wait for your word in force; `--id <id>` takes one of them. `magi status` shows them, each that the planner stated from a find with its record |
 | `magi goal add "<sentence>"` | states a goal of yours, in force at once. It is a result, about the targets `--row <target>` names if any; `--kind coverage` makes it the one that every target is covered |
 | `magi goal edit <id> "<sentence>"` | words a goal anew; the planner changes it no more |
 | `magi goal withdraw <id> "<reason>" --yes` | takes a goal out of force: the run works toward it no more, and can end without it |

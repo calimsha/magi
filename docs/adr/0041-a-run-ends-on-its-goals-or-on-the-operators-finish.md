@@ -11,9 +11,10 @@ aside. And a run whose goal is reached need not work every row left.
 
 **The ledger holds the goals.** A *result* goal is a thing to show, such as an access gained. A *coverage* goal is
 read from the rows: none is open, and each that takes work is covered or was set aside by the operator or by the rules
-of admission. The planner states the goals of the brief. The kind of work gives its own where the ledger has none of the
-same kind, so that a pentest whose brief asks for one result still works every target. The operator can add, change and
-withdraw any. Outside `ctf`, a goal the planner or the coordinator states counts once the operator confirms it.
+of admission. The planner states the goals of the brief, and goals of its own from what the run finds, each on a record
+and three open at most. The kind of work gives its own where the ledger has none of the same kind, so that a pentest
+whose brief asks for one result still works every target. The operator can add, change and withdraw any. Outside `ctf`,
+a goal the planner or the coordinator states counts once the operator confirms it.
 
 **A result is met by records.** The planner declares it met by naming the achieved results, of one row or of several,
 that together show it. The ledger must hold each as achieved, and since the operator last reopened the goal. That they
@@ -21,7 +22,8 @@ show the whole goal is the planner's judgement, which the operator can read and 
 declare it on his own word. Under `roe.depth: recon` no handler runs. The planner then names the records that answer a
 goal, and the operator's approval of the checkpoint declares it met.
 
-**A run closes out in two cases only**: every goal in force is met, or the operator says `finish`. The states of the
+**A run closes out in two cases only**: every goal in force is met, or the operator says `finish`. A goal the planner
+stated from a find counts here only once the operator confirmed it himself, in `ctf` too. The states of the
 rows end no run. A run started for one row never closes out.
 
 **The run has a phase, and the phase says what may start.** While *working*, the phase holds nothing back. Once the

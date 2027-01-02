@@ -38,7 +38,7 @@ export const isYours = (g: Gate) => g.waits !== false && !g.answered
 export const boundTo = (g: Gate) => ({ target: g.handler, step: g.next_step, opening: g.opening, ledger: g.ledger })
 
 export function goalWords(g: EngagementGoal): string {
-  const what = `${g.kind === 'coverage' ? 'Coverage of every target' : 'A result'}${g.rows.length ? ` on ${g.rows.join(', ')}` : ''}, ${word('goal-by', g.by)}`
+  const what = `${g.kind === 'coverage' ? 'Coverage of every target' : 'A result'}${g.rows.length ? ` on ${g.rows.join(', ')}` : ''}, ${word('goal-by', g.by)}${g.record ? `, from ${g.record}` : ''}`
   if (g.standing === 'proposed') return `${what}: proposed, waits for your confirmation`
   if (g.standing === 'withdrawn') return `${what}: the run works toward it no more`
   if (g.standing === 'unmet') return `${what}: not met yet`

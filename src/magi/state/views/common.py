@@ -40,7 +40,8 @@ def goal_line(st: dict, g: dict, *, planner: bool = False) -> str:
     words = {"met": "MET" + _met_words(st, g, planner), "unmet": "UNMET", "withdrawn": "withdrawn",
              "proposed": "proposed: waits for the operator's confirmation"}[s]
     rows = f" on {', '.join(g['rows'])}" if g.get("rows") else ""
-    return f"  {g['id']} {g['kind']}{rows}, {_GOAL_BY.get(g['by'], g['by'])}: {g['text']} — {words}"
+    rests = f" from {r}" if (r := GL.record(g)) else ""
+    return f"  {g['id']} {g['kind']}{rows}, {_GOAL_BY.get(g['by'], g['by'])}{rests}: {g['text']} — {words}"
 
 
 def goal_lines(st: dict, *, planner: bool = False, waiting: bool = False) -> list[str]:
@@ -62,8 +63,8 @@ def phase_line(st: dict) -> str:
         note = (GL.finish(st) or {}).get("note")
         return "PHASE finishing: the operator's finish stands" + (f" ({note})" if note else "")
     if phase == GL.SETTLING:
-        return "PHASE settling: every goal in force is met"
-    unmet = ", ".join(g["id"] for g in GL.unmet(st))
+        return "PHASE settling: every goal the run's end waits for is met"
+    unmet = ", ".join(g["id"] for g in GL.holding(st))
     return f"PHASE working: goals unmet {unmet}" if unmet else "PHASE working: no goal in force"
 
 

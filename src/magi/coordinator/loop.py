@@ -364,7 +364,7 @@ class Coordinator:
         if phase == GL.FINISHING:
             return phase, "finish"
         if phase == GL.SETTLING:
-            return phase, "goals met: " + ", ".join(g["id"] for g in GL.in_force(st))
+            return phase, "goals met: " + ", ".join(g["id"] for g in GL.deciding(st))
         return phase, None
 
     def poll_commands(self) -> None:
@@ -1316,7 +1316,7 @@ class Coordinator:
             return self._stop_with_work_left()
         reasons = self._standstill()
         why = "; ".join(reasons)
-        goals = ", ".join(f"{g['id']} ({g['text'][:80]})" for g in GL.unmet(self.store.state)) or "none in force"
+        goals = ", ".join(f"{g['id']} ({g['text'][:80]})" for g in GL.holding(self.store.state)) or "none in force"
         GK.ask_standstill(self, reasons)
         waits = self.wait_for_operator and any(GK.STANDSTILL.of(g) for g in GT.pending(self.store.state))
         self.log(f"  standstill: nothing starts and the goals are not met — {'waiting' if waits else 'pausing'} at "

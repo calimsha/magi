@@ -7,7 +7,10 @@ whose result it names (`evidence`).
 
 The coverage goal is never declared. It is met once no row is open and every row that takes work of its own is covered,
 or was set aside by the operator, by an inventory admission or by a split into its hosts. A row the coordinator set
-aside for another reason leaves it unmet."""
+aside for another reason leaves it unmet.
+
+The run's end waits for the goals in force, but for those the planner stated from what the run found: of these it waits for
+the ones the operator confirmed, reworded or reopened alone (`deciding`)."""
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -37,9 +40,20 @@ def find(st: Mapping[str, Any], gid: str) -> dict | None:
     return next((g for g in goals(st) if g["id"] == gid), None)
 
 
+def record(g: Mapping[str, Any]) -> str | None:
+    """The record that goal `g` rests on, None for one that the planner did not state from what the run found."""
+    return next((x["record"] for x in g.get("rests_on") or ()), None)
+
+
 def in_force(st: Mapping[str, Any]) -> list[dict]:
     """The goals confirmed and not withdrawn."""
     return [g for g in goals(st) if g.get("confirmed") and g["status"] != "withdrawn"]
+
+
+def deciding(st: Mapping[str, Any]) -> list[dict]:
+    """The goals in force that the run's end waits for (the module docstring). `confirmed` holds `operator` by his own act, and
+    `recorded` where the mode took the goal as stated."""
+    return [g for g in in_force(st) if not record(g) or g["confirmed"] == "operator"]
 
 
 def _settled(r: Mapping[str, Any]) -> bool:
@@ -70,6 +84,11 @@ def met(st: Mapping[str, Any], g: Mapping[str, Any]) -> bool:
 
 def unmet(st: Mapping[str, Any]) -> list[dict]:
     return [g for g in in_force(st) if not met(st, g)]
+
+
+def holding(st: Mapping[str, Any]) -> list[dict]:
+    """The goals that keep the run from settling."""
+    return [g for g in deciding(st) if not met(st, g)]
 
 
 def about(g: Mapping[str, Any], si: str) -> bool:
@@ -135,6 +154,11 @@ def standing(st: Mapping[str, Any], g: Mapping[str, Any]) -> Standing:
     return "met" if met(st, g) else "unmet"
 
 
+def found(st: Mapping[str, Any]) -> list[dict]:
+    """The planner's goals that rest on a record and are open, those that wait for the operator among them."""
+    return [g for g in goals(st) if g["kind"] == "result" and g["by"] == "planner" and record(g) and standing(st, g) in ("proposed", "unmet")]
+
+
 Phase = Literal["working", "settling", "finishing"]
 WORKING: Final = "working"
 SETTLING: Final = "settling"
@@ -142,9 +166,8 @@ FINISHING: Final = "finishing"
 
 
 def goals_met(st: Mapping[str, Any]) -> bool:
-    """Whether every goal in force is met, and there is one."""
-    force = in_force(st)
-    return bool(force) and all(met(st, g) for g in force)
+    """Whether every goal that the run's end waits for is met, and there is one."""
+    return bool(deciding(st)) and not holding(st)
 
 
 def finish(st: Mapping[str, Any]) -> dict | None:

@@ -448,23 +448,30 @@ class PlannerTools(Bodies):
     def goal(self, text: Annotated[str | None, Field(min_length=M.GOAL_TEXT_MIN, max_length=M.GOAL_TEXT_MAX, description=(
                  "a new goal of the engagement in one sentence: a result a record will show (a flag read, an access "
                  "gained, an impact demonstrated)"))] = None,
+             record: Annotated[str | None, Field(min_length=1, max_length=M.GOAL_RECORD_MAX, description=(
+                 f"with `text`: the record of what the run found that the goal rests on, by its name in the ledger: {M.RECORD_NAMES}"))] = None,
              rows: Annotated[list[Row] | None, Field(description=(
                  "the rows a new result is about (none: the engagement)"))] = None,
              withdraw: Annotated[str | None, Field(pattern=M.GOAL_ID_RE, description=(
                  "the goal (G-n) to withdraw instead, yours or the kind of work's"))] = None,
              reason: Annotated[str | None, Field(min_length=3, max_length=M.SAID_MAX, description=(
                  "why you withdraw it"))] = None) -> str:
-        """State a new result goal of the engagement (`text`), or withdraw one (`withdraw` with `reason`). In ctf mode
-        a goal is in force as recorded; in every other mode it is a proposal, shown as such, that holds nothing and
-        cannot be met until the operator confirms it. You reword no goal: withdraw it and state another. A withdrawal is
+        """State a result goal from what the run found (`text` with its `record`), or withdraw one (`withdraw` with
+        `reason`). In ctf mode a goal is in force as recorded; in every other mode it is a proposal, shown as such with its
+        record, that holds nothing and cannot be met until the operator confirms it. The run's end waits only for one that he
+        confirmed, reworded or reopened himself. You reword no goal: withdraw it and state another. A withdrawal is
         your request to the run's pass, which applies it or refuses it: a goal the operator stated or confirmed, or one
-        whose withdrawal would leave no goal in force unmet. Refused: both or neither of `text` and `withdraw`, a
-        withdrawal without a reason, a row the scope does not name, more than 12 goals standing."""
+        whose withdrawal would leave none unmet that the run's end waits for. Refused: both or neither of `text` and
+        `withdraw`, a `text` without a `record`, a record the ledger does not hold, a fourth goal from a record while three
+        are neither met nor withdrawn, a withdrawal without a reason, a row the scope does not name, more than 12 goals
+        standing."""
         if (text is None) == (withdraw is None):
             raise ToolRefused("name a new goal's `text`, or the goal to `withdraw`, not both")
+        if text is not None and not record:
+            raise ToolRefused("a new goal names the `record` it rests on")
         if withdraw is not None and not reason:
             raise ToolRefused("a withdrawal names its `reason`")
-        return self._directed("goal", text=text, rows=list(rows or ()), withdraw=withdraw, reason=reason)
+        return self._directed("goal", text=text, record=record, rows=list(rows or ()), withdraw=withdraw, reason=reason)
 
     def goal_met(self, goal: Annotated[str, Field(pattern=M.GOAL_ID_RE, description="the result goal (G-n)")],
                  results: Annotated[list[M.GoalResult], Field(min_length=1, max_length=M.FACET_IDS_MAX, description=(

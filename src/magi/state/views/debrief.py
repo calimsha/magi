@@ -109,10 +109,11 @@ def closed_as(end: Mapping[str, Any] | None) -> str | None:
 
 
 def goal_data(st: dict, g: dict) -> dict:
-    """Goal `g` as data; `met` is the declaration that it is met with the `results` it names, absent while
-    none stands."""
+    """Goal `g` as data; `record` is the one it rests on, and `met` the declaration that it is met with the `results` it
+    names, each absent where there is none."""
     return {"id": g["id"], "kind": g["kind"], "text": g["text"], "rows": list(g.get("rows") or ()), "by": g["by"],
-            "standing": GL.standing(st, g), **({"met": {**d, "results": GL.results(d)}} if (d := GL.declared(st, g)) else {})}
+            "standing": GL.standing(st, g), **({"record": r} if (r := GL.record(g)) else {}),
+            **({"met": {**d, "results": GL.results(d)}} if (d := GL.declared(st, g)) else {})}
 
 
 def _debrief_goals(st: dict, end: Mapping[str, Any] | None) -> list[str]:
@@ -127,7 +128,7 @@ def _debrief_goals(st: dict, end: Mapping[str, Any] | None) -> list[str]:
         note = (GL.finish(st) or {}).get("note")
         closed = "CLOSED finished by the operator" + (f" ({note})" if note else "") + (f"; goals left unmet: {left}" if left else "")
     elif how:
-        closed = "CLOSED goals met"
+        closed = "CLOSED goals met" + (f"; not reached: {left}" if left else "")
     else:
         closed = "NOT CLOSED" + (f" goals unmet: {left}" if left else "")
     return [*lines, closed, ""]
