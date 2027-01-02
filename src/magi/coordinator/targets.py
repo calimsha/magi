@@ -591,7 +591,11 @@ def place_new_host(c: Coordinator, host: str, address: str | None, si: str, *, a
                 "tested once the operator promotes it. Do not take it over; continue your assignment.")
     if not known:
         try:
-            c.apply(_promotion(c.store.state, c.store.inventory, scope_check(c), hostname(host), f"new-host from {si}", None))
+            made = _promotion(c.store.state, c.store.inventory, scope_check(c), hostname(host), f"new-host from {si}", None)
+            if RW.container(host) is None:
+                c.apply(made)
+            else:               # a container's row is a scout's first
+                seed_rows(c, Seeds(rows=(host,)))
         except Refused as e:
             c.log(f"  new host {host}: in scope, not made a target: {e}")
             return f"{host} is in scope now and no target: {e}. Do not take it over; continue your assignment."

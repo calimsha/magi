@@ -79,7 +79,7 @@ A **promotion** makes a host in scope a target. It comes from `magi scope promot
 
 `roe.depth` says how far the run goes. Under `recon` no promotion is taken, no handler starts, and a worker's typed command only looks at a target ([`worker-tools.md`](worker-tools.md)). It stands only under `inventory`. Unset, the kind of work decides it, `recon` for an external surface on a client's or a program's target and `testing` otherwise.
 
-A target declared later, by an edit of the file or by a `scope` command, is seeded at the next pass, or joins `+hosts` under `inventory`. An entry whose name a row already owns makes no second row under `map`.
+A target declared later, by an edit of the file or by a `scope` command, is seeded at the next pass, or joins `+hosts` under `inventory`. A range that the operator approves at a `new-host` gate is seeded with his approval under `map`, and scouted and split like one the file names. An entry whose name a row already owns makes no second row under `map`.
 
 An Active Directory domain is recognised from its machines, wherever hosts are what the work covers. Once a host in scope states its domain, the domain enters the ledger's directory, unless the scope excludes it. That contacts nothing and adds no scope entry. The row of its domain controller then gets the method for such domains.
 

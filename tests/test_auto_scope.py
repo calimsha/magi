@@ -234,7 +234,7 @@ def test_s3_a_lab_run_that_reads_the_vpns_networks_off_the_pod_takes_none_of_the
     assert {h: g["status"] for h, g in asked.items()} == dict.fromkeys((TUN, *SHARED), "pending")
     assert all("256 addresses" in GA.shown_line(g) for g in asked.values()) and _rules(store) == []
     decide(store, SI, "approved", asked[SHARED[1]]["next_step"])
-    assert _mapped(passes) == {SI, SHARED[1]}
+    assert _mapped(passes) == {SI, SHARED[1], "10.10.12.7"}
     assert scope_values(d) == [SI, SHARED[1]]
 
 

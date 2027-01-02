@@ -14,11 +14,13 @@ from fixtures.coordinator import (
     FakeRuntime,
     calls_of,
     coordinator,
+    decide,
     handback,
     hold_role,
     hold_target,
     lab,
     on_row,
+    open_gate,
     open_gates,
     own_cfg,
     roles_of,
@@ -118,6 +120,20 @@ def test_a_scout_is_assigned_what_its_row_is_and_a_host_has_none(tmp_path):
     assert {x["scope_item"]: x["assignment"] for x in calls_of(rt, "scout")} == {
         NET: SCOUT_LIST, ROW: SCOUT_LIST, repo: SCOUT_REPOSITORY}
     assert _on(rt, host) == ["handler"]
+
+@pytest.mark.parametrize("type_", ["lab", "client"])
+def test_a_range_approved_during_a_run_gets_its_scout_and_its_split_and_no_handler_of_its_own(tmp_path, type_):
+    host = "192.168.7.5"
+    d = amend_engagement(scoped(tmp_path, [("host", host)], type_=type_, mode="supervised"), admission="map")
+    with private(d) as s:
+        seed(s, host)
+        decide(s, host, "approved", open_gate(s, host, "new-host", "a network behind it", host=NET))
+    rt = FakeRuntime(scout_script(scout_answer(*({"host": h, "ports": ["22/tcp:ssh"]} for h in HOSTS)))[0])
+    _run(d, rt)
+    rows = rows_of(d)
+    assert {si: rows[si].get("parent") for si in (NET, *HOSTS)} == {NET: None, **dict.fromkeys(HOSTS, NET)}
+    assert _on(rt, NET) == ["scout"] and all("handler" in _on(rt, h) for h in HOSTS)
+
 
 @pytest.mark.parametrize("entry", [("domain", ROW), ("cidr", NET)])
 def test_a_scout_killed_at_any_write_ends_its_row_as_the_live_run_does(tmp_path, entry):
