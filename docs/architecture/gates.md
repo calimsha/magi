@@ -97,12 +97,13 @@ A handler that hands back because something stops it asks in the same write, by 
 
 ### Asks of the run
 
-These stand on `coordinator`. While one is pending no row gets a free handler slot; reviews, scouts, helpers and a consolidation go on. A `scope`, `new-host` or `promote` gate on `coordinator` holds the slots in the same way. A toolchain request, the author-family gate of a document, the planner's question, the question for accounts and `decompose` are the exceptions: the hosts of a range that are targets already are worked while the rest waits for the answer.
+These stand on `coordinator`. While one is pending no row gets a free handler slot; reviews, scouts, helpers and a consolidation go on. A `scope`, `new-host` or `promote` gate on `coordinator` holds the slots in the same way. A toolchain request, the author-family gate of a document, the planner's question, the question for accounts, `proposed-goals` and `decompose` are the exceptions: the hosts of a range that are targets already are worked while the rest waits for the answer.
 
 | Ask | When it is put | The answers |
 |---|---|---|
 | `intake` | the reading of the brief left something out or recorded a rule in other words, a ban may forbid a scan of the harness, or the bans were not read | go on as things stand; stop the run |
 | `goals` | no goal is in force and some wait for a confirmation | confirm them; stop the run |
+| `proposed-goals` | the planner stated goals from what the run found, outside `ctf` | confirm them; turn them down, with a reason |
 | `preflight` | a check at the start of the run failed | go on as things are; stop the run |
 | `checkpoint` | the count of handler stages and fresh sessions is reached | carry on; stop the run |
 | `cost-ceiling` | the spend reached `budgets.max_cost_usd` | raise the ceiling by the amount shown; stop the run |
@@ -110,11 +111,13 @@ These stand on `coordinator`. While one is pending no row gets a free handler sl
 | `inventory` | the recon is over and hosts wait for a promotion, or the recon left something open | close out; keep the run open |
 | `standstill` | nothing can start and nothing is awaited | finish; go on; stop |
 
-The first three are put before the coverage is seeded ([`run.md`](run.md#from-start-to-the-first-worker)). The operator's last decision on a set of failed checks holds at later starts. An approved set is asked about again only when an account that logged in fails anew.
+`intake`, `goals` and `preflight` are put before the coverage is seeded ([`run.md`](run.md#from-start-to-the-first-worker)). The operator's last decision on a set of failed checks holds at later starts. An approved set is asked about again only when an account that logged in fails anew.
 
 An approved `cost-ceiling` sets the ceiling to the spend plus the amount offered and writes it to `engagement.yaml`. The amount is `budgets.cost_unit_usd`, else the ceiling it replaces; the first approval writes it there, so each later one grants the same. If that write fails, the decision is not recorded and each gate pass tries it again.
 
 **`inventory`**, which the operator reads as "Recon complete", exists only where targets come from the inventory by promotion ([ADR-0038](../adr/0038-an-inventory-run-ends-at-the-operators-checkpoint.md)). It is put where the run would otherwise end or stand still. It shows the goals with the records that answer them, the hosts, what the recon left, and the leads worth a look. `close out` tests what was already promoted first, declares met each goal it showed with records, and runs `finish` when nothing is left to work and another goal is unmet. `keep open` leads to the same ask at the run's next end. The ask closes by itself when the operator picks a host or when what it shows no longer stands.
+
+**`proposed-goals`** lists every such goal that waits, each with its record. No run waits for it, at its end neither, and an opening wakes no turn of the planner's. Once the goals that wait are others, because the planner proposed or withdrew one or the operator answered for one by a command, the ask closes and one on the rest is opened. A run that asks `goals` at its start asks for these too, so this ask closes then. Turned down, the goals are withdrawn for the operator's reason, and the planner reads the decision at its next turn.
 
 **`standstill`** names the goals that are unmet and why each open row starts nothing. Its `go on` is refused until something changed that lets work start, for example a row reopened or a goal added. The ask closes by itself once that happened, or once the unmet goals are others.
 

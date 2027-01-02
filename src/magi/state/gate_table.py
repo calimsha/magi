@@ -18,7 +18,7 @@ BULK_DELETE, DESTROY, STOP, FLOOD, PIPELINE_RUN = "bulk-delete", "destroy", "sto
 HOLD, FAULT, TARGET_BLOCK, BLOCKED, STALL = "hold", "fault", "target-block", "blocked", "stall"
 SPAWN_BUDGET, ATTEMPT_CEILING, COST_CEILING = "spawn-budget", "attempt-ceiling", "cost-ceiling"
 CHOICE, CRACK, REVIEW_FAMILY = "choice", "crack", "family"
-RECON_COMPLETE, GOALS, STANDSTILL = "inventory", "goals", "standstill"
+RECON_COMPLETE, GOALS, PROPOSED, STANDSTILL = "inventory", "goals", "proposed-goals", "standstill"
 
 GO_ON, SET_ASIDE = "go-on", "set-aside"       # the options of an ask that holds its row
 
@@ -74,6 +74,9 @@ class Row:
     # worker goes on without; nothing; its row, either with the rows of the host's leads or its own stage alone
     holds: Literal["run", "asker", "step", "nothing", "host", "stage"] = "run"
     finishing: bool = False                   # a run that finishes still waits for it
+    # it asks about what the planner proposed: no run waits for it, its opening wakes no turn of the planner's, and the
+    # planner reads the decision
+    proposal: bool = False
     note_answers: bool = False                # the operator's note is told as his answer
     options: Options = ()                     # what it offers the operator, stamped on its opening (`gate_ask.options`)
     answers: Options = _STEP                  # what approve and deny do where it offers none
@@ -198,6 +201,11 @@ _ROWS = (
         ("confirm", "confirm", ("runs /goal confirm on each goal the ask names that still waits for it: "
                                 "they are in force and the run goes on to its seed")),
         ("stop", "stop", "the run stops; the next run asks again"))),
+    Row(PROPOSED, "operator", "operator", "nothing", proposal=True, options=(
+        option_row("confirm", "confirm", ("runs /goal confirm on each goal the ask names that still waits for it: they are "
+                                          "in force and the run goes on until they are met"), "approved"),
+        option_row("turn-down", "turn down", "each goal the ask names that still waits is withdrawn for your reason, which the "
+                                             "planner reads", "denied", note=True))),
     Row(COST_CEILING, "budget", "operator", options=two(
         ("grant", "grant", "the ceiling rises by the amount offered and the run goes on"),
         ("stop", "stop", "the run stops"))),

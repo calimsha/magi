@@ -133,7 +133,7 @@ When the loop ends, the coordinator lets handlers, scouts and reviews finish for
 
 ## How a run ends
 
-A run works toward its *goals*, the results the operator wants, kept in the ledger ([`ledger.md`](ledger.md)). Those of the brief and of the kind of work stand from the start. The planner adds goals from what the run finds, each with the record it rests on, at most three of them open at once. Of these, only one that the operator confirmed, reworded or reopened himself counts for the phase, and in `ctf` none does until he takes it up. It is in one of three phases:
+A run works toward its *goals*, the results the operator wants, kept in the ledger ([`ledger.md`](ledger.md)). Those of the brief and of the kind of work stand from the start. The planner adds goals from what the run finds, each with the record it rests on, at most three of them open at once. Of these, only one that the operator confirmed, reworded or reopened himself counts for the phase, and in `ctf` none does until he takes it up. Elsewhere the run asks him about each and waits for no answer ([`gates.md`](gates.md#asks-of-the-run)). It is in one of three phases:
 
 - **Working**: a goal that counts is unmet, or none is in force. Anything may start.
 - **Settling**: at least one goal that counts is in force and all of them are met. No new work starts. Sessions in flight go on, and what finished work still owes is done: records, revisions, consolidation and, where the target owner's file says `cleanup_at_end: remove`, cleanup.

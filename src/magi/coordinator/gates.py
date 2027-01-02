@@ -68,6 +68,7 @@ async def process_gates(c: Coordinator) -> bool:
     not wait for the operator, and a gate that only he decides is pending."""
     GK.close_left_gates(c)
     GK.withdraw_run_asks(c)
+    GK.ask_proposed(c)
     c.at = c.store.head()           # the head the pass decides at, after the operator's requests were admitted
     _approve_creds(c)
     _decide_accounts(c)
@@ -267,7 +268,9 @@ def _stops_for(c: Coordinator) -> list[dict]:
 def awaited_of(pending: list[dict], wait_for_operator: bool,
                on_path: Callable[[Mapping[str, Any]], bool] = lambda g: False) -> list[dict]:
     """Of `pending`, the gates a run waits on. One that does not wait for the operator works past those that hold one
-    row or one step, those on a high or critical path (`on_path`) and the planner's question."""
+    row or one step, those on a high or critical path (`on_path`) and the planner's question. None waits for an ask about
+    what the planner proposed."""
+    pending = [g for g in pending if not TB.of(g).proposal]
     return pending if wait_for_operator else [
         g for g in pending if TB.of(g).holds in ("run", "asker") and not (
             GK.row_question(g) or GT.session_question(g) or on_path(g))]
@@ -276,7 +279,7 @@ def awaited_of(pending: list[dict], wait_for_operator: bool,
 def paused_idle(c: Coordinator) -> bool:
     """Whether a run that does not wait for the operator pauses at the gates it worked past, asked once nothing else can
     run. The log names each."""
-    if c.wait_for_operator or not (asks := _pending(c)):
+    if c.wait_for_operator or not (asks := awaited_of(_pending(c), True)):
         return False
     c.log(f"  nothing else can run: {len(asks)} gate(s) await the operator — pausing (magi approve|deny): "
           + "; ".join(str(g["next_step"])[:160] for g in asks))

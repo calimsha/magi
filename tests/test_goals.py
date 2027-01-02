@@ -1,6 +1,7 @@
 """The engagement's goals (GLOSSARY: Goal): who states, confirms, changes and declares met a goal, each refusal of the
 store's (`state/fold/goals.py`) and of a handler's `record_attempt` naming one, the defaults of the kind of
 work recorded at a run's start, and a goal history replayed to the goals the store holds."""
+import asyncio
 import contextlib
 import random
 from collections.abc import Callable
@@ -10,7 +11,16 @@ from fixtures.assistant import ScriptedRt, called
 from fixtures.checklists import Coord, scan
 from fixtures.commands import operator_ctx
 from fixtures.content import CONTENT
-from fixtures.coordinator import CLEAN, SI, FakePlanner, FakeRuntime, handler_script, lab, run_to_end
+from fixtures.coordinator import (
+    CLEAN,
+    SI,
+    FakePlanner,
+    FakeRuntime,
+    coordinator,
+    handler_script,
+    lab,
+    run_to_end,
+)
 from fixtures.ledger_seed import attempt, gated_store, mk, refused, ret, seed, spawn
 from fixtures.planner_session import _direct, _turn
 from fixtures.pod import MemoryPod
@@ -18,13 +28,14 @@ from fixtures.raw_ledger import recorded, tamper
 from fixtures.runtime import fake_hub  # noqa: F401 -- the planner's turn is served from the in-memory hub
 from fixtures.worker import context_of, mcp_over, text_caller
 
-from magi.commands import execute
+from magi.commands import CommandError, execute
 from magi.coordinator.commands import Commands
 from magi.state import DB_NAME, EventStore, Refused
 from magi.state import gate_ask as GA
 from magi.state import gates as GT
 from magi.state import goals as GL
 from magi.state import requests as RQ
+from magi.state import wakes as W
 from magi.state.views import viewed
 
 FLAG = "the root flag of the box is read"
@@ -197,16 +208,122 @@ def test_o2_an_open_goal_from_a_record_holds_the_run_only_by_the_operators_own_a
         assert GL.phase(s.state) == (GL.SETTLING if act else GL.WORKING)
 
 
-def test_a_proposal_from_a_record_keeps_no_run_from_ending(tmp_path):
+def _proposing(tmp_path, n: int = 1) -> tuple:
+    """A client's engagement whose goals he confirmed, and `n` goals the planner proposed since, each on host SI."""
     d = lab(tmp_path, type_="client", mode="supervised")
     _started(d)
     with EventStore(d) as s:
         execute(operator_ctx(d, s), "goal confirm", {})
         s.apply({"kind": "map.upsert_host", "host": SI, "ports": ["5432/tcp:postgresql"]})
-        gid = _goal(s, record=SI)
-    assert _started(d)[:2] == ("done", 1)
+        return d, [_goal(s, record=SI, text=f"part {x} of the customers' table is read") for x in range(n)]
+
+
+def _proposals(s, status: str | None = "pending") -> list[dict]:
+    return [g for g in GT.of(s.state, "coordinator", status=status) if g.get("ask") == "proposed-goals"]
+
+
+def _openings(s) -> list[list[str]]:
+    return [e["facts"]["goals"] for e in s.log.events(kinds=["gate.open"]) if e.get("ask") == "proposed-goals"]
+
+
+def _said(d, option: str, note: str = "") -> str:
     with EventStore(d) as s:
-        assert GL.standing(s.state, GL.find(s.state, gid) or {}) == "proposed"
+        [g] = _proposals(s)
+        return str(execute(operator_ctx(d, s), "answer", {"target": "coordinator", "option": option, "note": note, "step": g["next_step"]}))
+
+
+@pytest.mark.parametrize("waits", [False, True], ids=["unattended", "waiting"])
+def test_the_goals_the_planner_proposes_are_asked_once_in_one_question_that_no_run_waits_for(tmp_path, waits):
+    d, goals = _proposing(tmp_path, 2)
+    script, calls = handler_script(CLEAN)
+    assert run_to_end(d, FakeRuntime(script), type_goals=True, wait_for_operator=waits) == "done" and len(calls) == 1
+    with EventStore(d) as s:
+        [ask] = _proposals(s)
+        shown = {c["label"]: c["value"] for c in GA.shown(ask)}
+        assert all(f"from {SI} — " in str(shown[x]) for x in goals) and _openings(s) == [goals]
+    assert _started(d)[0] == "done"
+    with EventStore(d) as s:
+        assert _openings(s) == [goals]
+
+
+@pytest.mark.parametrize("waits", [False, True], ids=["unattended", "waiting"])
+def test_a_run_with_another_goal_unmet_comes_to_its_standstill_beside_the_question(tmp_path, waits):
+    """It neither pauses at the question nor waits for it: the operator is asked what to do about the goal left unmet."""
+    d, _ = _proposing(tmp_path)
+    with EventStore(d) as s:
+        _goal(s, actor="operator")
+
+    def heard(line: str) -> None:
+        if waits and "standstill: nothing starts" in line:
+            execute(operator_ctx(d, c.store), "finish", {}, confirm="yes")
+    c = coordinator(d, FakeRuntime(handler_script(CLEAN)[0]), type_goals=True, wait_for_operator=waits, log=heard)
+    assert asyncio.run(asyncio.wait_for(c.run(), 20)) == ("done" if waits else "paused")
+    with EventStore(d) as s:
+        end = s.log.last("run.end") or {}
+        assert end["why"] == ("finish" if waits else "standstill") and len(_proposals(s)) == 1
+
+
+def test_a_proposal_confirmed_by_its_question_holds_the_run_until_it_is_met(tmp_path):
+    d, goals = _proposing(tmp_path)
+    assert _started(d)[0] == "done"
+    assert goals[0] in _said(d, "confirm")
+    assert _started(d)[0] == "paused"
+    with EventStore(d) as s:
+        assert not _proposals(s, None) and [x["id"] for x in GL.holding(s.state)] == goals
+        s.apply({"kind": "goal.met", "id": goals[0], "note": "read by hand"}, actor="operator")
+    assert _started(d)[0] == "done"
+
+
+def test_a_proposal_turned_down_is_withdrawn_for_the_operators_reason_which_the_planner_reads(tmp_path):
+    d, goals = _proposing(tmp_path, 2)
+    _started(d)
+    with pytest.raises(CommandError, match="needs your text"):
+        _said(d, "turn-down")
+    _said(d, "turn-down", "the table is another team's")
+    assert _started(d)[0] == "done"
+    with EventStore(d) as s:
+        assert {GL.standing(s.state, GL.find(s.state, x) or {}) for x in goals} == {"withdrawn"}
+        assert [e["reason"] for e in s.log.events(kinds=["goal.set"]) if e.get("status") == "withdrawn"] == ["the table is another team's"] * 2
+        assert not _proposals(s, None) and _openings(s) == [goals]
+        read = W.waking(s, 0, s.state["last_seq"])
+        [asked] = [e for e in read if e.get("ask") == "proposed-goals"]
+        [told] = [e for e in read if e["kind"] == "gate.decide" and e["next_step"] == asked["next_step"]]
+        assert told["note"] == "the table is another team's" and asked[W.WOKE] is told[W.WOKE] is None
+
+
+@pytest.mark.parametrize("act", ["goal confirm", "goal withdraw"])
+def test_the_question_follows_the_goals_that_still_wait(tmp_path, act):
+    """One of two goals answered for by a command, or withdrawn: the next pass asks about the other alone, and closes the
+    question with the last."""
+    d, (one, two) = _proposing(tmp_path, 2)
+    _started(d)
+    for gid, left in ((one, [[two]]), (two, [])):
+        with EventStore(d) as s:
+            args = {"id": [gid]} if act == "goal confirm" else {"id": gid, "reason": "out of reach"}
+            execute(operator_ctx(d, s), act, args, confirm="yes")
+        _started(d)
+        with EventStore(d) as s:
+            assert [g["facts"]["goals"] for g in _proposals(s, None)] == left
+    with EventStore(d) as s:
+        assert _openings(s) == [[one, two], [two]]
+
+
+def test_the_question_of_a_runs_start_takes_the_proposals_in_and_a_lab_asks_nothing(tmp_path):
+    d, goals = _proposing(tmp_path / "client")
+    _started(d)
+    with EventStore(d) as s:
+        for g in GL.in_force(s.state):
+            s.apply({"kind": "goal.set", "id": g["id"], "status": "withdrawn", "reason": "not this one"}, actor="operator")
+    assert _started(d)[:2] == ("paused", 0)
+    with EventStore(d) as s:
+        assert [(g["ask"], g["facts"]["goals"]) for g in GT.of(s.state, "coordinator", status="pending")] == [("goals", goals)]
+    box = lab(tmp_path / "box")
+    with EventStore(box) as s:
+        s.apply({"kind": "map.upsert_host", "host": SI, "ports": ["5432/tcp:postgresql"]})
+        _goal(s, record=SI)
+    _started(box)
+    with EventStore(box) as s:
+        assert not _openings(s)
 
 
 def test_a_flag_goal_is_met_only_once_the_flag_is_in_evidence(tmp_path):
