@@ -25,6 +25,7 @@ from fixtures.coordinator import (
     handback,
     handler_script,
     hold_role,
+    hold_target,
     on_row,
     own_cfg,
     part_of,
@@ -1090,6 +1091,35 @@ def test_a_run_is_made_again_for_its_path_once_and_not_where_no_support_leads_th
     asyncio.run(go())
     run = rig.run("app-inputs", subject=WEB)
     assert len(rig.ran("app-inputs")) == times and run is not None and run.cut and rig.c.store.verify()
+
+
+@pytest.mark.parametrize("waits", [True, False], ids=["another row waits for the path", "nobody does"])
+def test_a_run_goes_by_the_path_to_the_address_its_subject_names_and_not_by_its_rows(make, waits):
+    """SI, which the tunnel stands on, holds an address behind it with no row of its own. The run there waits for the path with
+    the other row behind it, which has it repaired. Alone it would wait for good: it goes twice, and is told as lost."""
+    held, there, at = "10.99.6.7", f"10.99.6.7:{WEB}", Job("handler-a", {"10.99.6.0/24": True}, (8443,), (SI,))
+    rig = make([INPUTS], {"app-inputs": {}}, scope=(("host", SI), ("cidr", "10.99.6.0/24"), *([("host", "10.99.6.8")] if waits else [])))
+    hold_target(rig.c.rt, "10.99.6.8")                                 # its repair stays at work
+    rig.c.store.apply({"kind": "coverage.close", "scope_item": "10.99.6.0/24", "verdict": "enumerated"})
+    rig.map(SI, "80:http", addresses=[held])
+    rig.map(held, "80:http")
+    rig.c.store.apply({"kind": "support.set", "id": "su-1", "job": "j1", "nets": {"10.99.6.0/24": "down"}, "stands_on": [SI], "state": "down"})
+    pod_shows(rig, j1=at._replace(nets={}, peers=()))
+
+    async def go() -> None:
+        if waits:
+            await rig.passes(lambda: ended(rig, "app-inputs"))
+            await ticks(rig, 20)
+            assert [r[2] for r in rig.runs()] == [WEB, WEB]
+            with pytest.raises(PathWaits, match="10.99.6.0/24 is down"):
+                TP.start(TP.PipelineTools(DV.context(rig.c, SI)), PX.load_pipelines()["app-inputs"], there)
+            pod_shows(rig, j1=at)
+        await rig.passes(lambda: (run := rig.run("app-inputs", subject=there)) is not None and run.status == "ended"
+                         and (waits or run.lost == 2))
+        await rig.passes(lambda: rig.sessions("handler", SI))
+    asyncio.run(go())
+    run, own = rig.run("app-inputs", subject=there), rig.run("app-inputs", subject=WEB)
+    assert run is not None and own is not None and (run.lost, own.lost) == (0 if waits else 2, 0) and rig.c.store.verify()
 
 
 def test_a_range_behind_a_path_that_is_down_starts_neither_its_sweep_nor_its_scout_and_pauses_the_run_by_name(make):

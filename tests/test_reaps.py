@@ -446,10 +446,11 @@ def test_a_stop_now_admitted_during_a_rows_reap_ends_every_rows_pod_work(tmp_pat
 # ---------------------------------------------------------------- what other rows work through (`state/supports.py`)
 
 def _tunnel(tmp_path: Path, hosts: tuple[str, ...] = (SI, INNER), **kw: Any) -> Path:
-    """SI's session built a tunnel to INNER's network, its proxy on the port SI booked, and another job beside it."""
+    """SI's session built a tunnel to INNER's network, its proxy on the port SI booked, and another job beside it. The last of
+    `hosts` is worked through it."""
     d = lab(tmp_path, hosts=hosts, **kw)
     with private(d) as s:
-        seed(s, SI, INNER)
+        seed(s, SI, INNER if INNER in hosts else hosts[-1])
         spawn(s, SI, worker_id="worker:handler-a")
         s.apply({"kind": "listener.alloc", "port": 8443, "handler": SI, "purpose": "c2"})
         ret(s, SI, summary="mapped", ending="handback")
@@ -610,6 +611,49 @@ def _mending(pod: KeptPod, mends: bool) -> FakeRuntime:
             pod.carry(AGAIN, CARRIES._replace(owner=call["worker_id"]))
         return handback("the agent is back" if mends else "the host is gone")
     return FakeRuntime(handler_script(answer)[0])
+
+
+NAMED, ASIDE = "files.corp.test", "web.corp.test"
+
+
+@pytest.mark.parametrize("at", [{"host": INNER, "hostnames": [NAMED]}, {"host": NAMED, "addresses": [INNER]}], ids=["an address", "a name"])
+def test_a_row_known_by_its_name_keeps_the_tunnel_its_host_is_behind_waits_for_it_and_has_it_repaired(tmp_path, at):
+    """The map has the host keyed by `at`. The maker's row closes first, so the named row alone keeps the tunnel. ASIDE has an
+    address that no tunnel carries beside one that this carries, so it starts while the path is down."""
+    tuned("coordinator.stages.PORT_LOOK_S", 0.05)
+    d = _tunnel(tmp_path, hosts=(SI, NAMED))
+    with private(d) as s:
+        s.apply({"kind": "map.upsert_host", **at}, actor="coordinator")
+        s.apply({"kind": "map.upsert_host", "host": ASIDE, "addresses": ["10.99.6.4", OTHER]}, actor="coordinator")
+    pod = KeptPod(d)
+    rt = _mending(pod, True)
+    go = hold_target(rt, NAMED)
+
+    def rows(aside: str | None = None) -> list[str]:
+        return [x["scope_item"] for x in calls_of(rt, "handler") if x["set_aside"] == aside]
+
+    async def drive() -> None:
+        c = coordinator(d, rt, pod=pod, wait_for_operator=False)
+        run = await run_until(c, lambda: NAMED in rows() and "handler-a" not in pod.work and R.REAP not in c.effects.works)
+        assert LC.ended(TR.coverage_row(c.store.state, SI) or {}) and pod.carried[TUNNEL].owner == DRIVER
+        mend = hold_target(rt, SI)
+        pod.carry(TUNNEL, ALONE._replace(owner=DRIVER))
+        await eventually(lambda: rows("repair") == [SI])
+        assert [e["scope_item"] for e in _log(d, "steer")] == [NAMED]
+        go.set()
+        seed(c.store, ASIDE)
+        await eventually(lambda: ASIDE in rows() and len([e for e in _log(d, "handler.return") if e["scope_item"] == NAMED]) == 1)
+        await asyncio.sleep(0.3)
+        assert rows().count(NAMED) == 1
+        mend.set()
+        await asyncio.wait_for(run, 20)
+    answer = rt.script
+    first = iter([handback("no answer", coverage_verdict="exhausted_transient")])
+    rt.script = lambda role, call: next(first, None) or answer(role, call) if call["scope_item"] == NAMED else answer(role, call)
+    asyncio.run(drive())
+    assert rows().count(NAMED) == 2 and rows("repair") == [SI]
+    assert [e["nets"] for e in _log(d, "support.set") if e.get("nets")][:3] == [{"10.99.6.0/24": x} for x in ("up", "down", "up")]
+    assert _support(d)[0][1] == "ended"
 
 
 @pytest.mark.parametrize("mends", [True, False], ids=["mended", "given up"])

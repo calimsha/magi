@@ -542,32 +542,30 @@ def needed(st: Mapping, si: str, wait: Wait, *, ix: Index | None = None) -> int:
 
 
 def unmet(st: Mapping, si: str, wait: Wait, *, ix: Index | None = None) -> bool:
-    """Whether what row `si` waits for (`wait`) is still missing."""
+    """Whether what row `si` waits for (`wait`) is still missing. Of a path that is down `supports` tells (`_kept_by`)."""
     if wait.kind == "decision":
         from . import gate_ask as GA  # gate_ask imports this module
         return bool(GA.others(st, si, wait.on))
     if wait.kind == "port":
         return bool(L.taken(st, si, wait.ports))
-    if wait.kind == "support":
-        return SU.down(st, si) is not None
     if wait.kind == "session":
         return bool(single(st, si, ix=ix)) and turn_open(st, si, ix=ix) is None
     return len(free_each(st, si, ix=ix)) + len(held(st, si, ix=ix)) < needed(st, si, wait, ix=ix)
 
 
-def _kept_by(st: Mapping, si: str, wait: Wait | None, *, ix: Index | None = None) -> Wait | None:
+def _kept_by(st: Mapping, si: str, wait: Wait | None, kept_back: Mapping[str, str], *, ix: Index | None = None) -> Wait | None:
     """What keeps row `si` from starting: `wait`, its last hand-back's, while it is unmet, else the support that is down
     under it, or whose repair it owes, whatever the row handed back."""
-    if wait is not None and unmet(st, si, wait, ix=ix):
+    if wait is not None and wait.kind != "support" and unmet(st, si, wait, ix=ix):
         return wait
-    return None if (su := SU.keeps_back(st, si)) is None else Wait("support", on={"support": [su]})
+    return None if (su := kept_back.get(si)) is None else Wait("support", on={"support": [su]})
 
 
-def start_wait(st: Mapping, si: str, waiting: Mapping[str, Wait] | None = None, *,
+def start_wait(st: Mapping, si: str, kept_back: Mapping[str, str], waiting: Mapping[str, Wait] | None = None, *,
                ix: Index | None = None) -> str | None:
-    """What keeps row `si` from starting, None when it waits for nothing. `waiting` is `waits(st)`, for a caller that
-    asks of many rows."""
-    w = _kept_by(st, si, (waits(st) if waiting is None else waiting).get(si), ix=ix)
+    """What keeps row `si` from starting, None when it waits for nothing. `kept_back` is `supports.kept_back`, `waiting`
+    `waits(st)`, for a caller that asks of many rows."""
+    w = _kept_by(st, si, (waits(st) if waiting is None else waiting).get(si), kept_back, ix=ix)
     return None if w is None else waiting_text(w)
 
 
@@ -597,11 +595,11 @@ def waiting_text(wait: Wait) -> str:
     return f"waits for {wait.accounts} test account{'' if wait.accounts == 1 else 's'} of its host"
 
 
-def standing_waits(st: Mapping, *, ix: Index | None = None) -> dict[str, Wait]:
+def standing_waits(st: Mapping, kept_back: Mapping[str, str], *, ix: Index | None = None) -> dict[str, Wait]:
     """Row -> what it waits for, of the rows with no session at work that a wait keeps from starting."""
     of, active = waits(st), set(TR.active(st))
     return {si: w for r in st["coverage"] if (si := r["scope_item"]) not in active and LC.takes_work(st, r)
-            and (w := _kept_by(st, si, of.get(si), ix=ix)) is not None}
+            and (w := _kept_by(st, si, of.get(si), kept_back, ix=ix)) is not None}
 
 
 def wait_line(st: Mapping, si: str, wait: Wait, *, ix: Index | None = None) -> str:

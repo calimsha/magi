@@ -771,7 +771,7 @@ SECTIONS: tuple[Section, ...] = (
     Section("orders", ALWAYS, lambda r: SDG.brief_lines(r.st, r.si, planner=r.planner)),
     Section("track", ALWAYS, track_brief),
     Section("lease", ALWAYS, lambda r: lease_brief(r.st, r.si)),
-    Section("reach", ALWAYS, lambda r: R.brief_lines(r.st, r.host, r.si)),
+    Section("reach", ALWAYS, lambda r: R.brief_lines(r.st, r.mp, r.host, r.si)),
     Section("map", STAGE, _mapped_lines),
     Section("tables", ALWAYS, lambda r: _table_lines(r.st, r.si),
             ("tables the harness keeps of this host, its runs' newest first, then the endpoints something else names; "

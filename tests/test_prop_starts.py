@@ -564,7 +564,7 @@ def test_o5_the_rows_of_one_host_run_together_up_to_the_hosts_ceiling_whichever_
         at_work = [x["scope_item"] for x in rt.calls]
         assert BESIDE in at_work and len(at_work) == 3
         assert [si for si in at_work if si in rows] == ([*leads[:2]] if idle else [SI, leads[0]])
-        assert "host at max_handlers_per_host=2" in dict(rank(c.store.state, {})[1])[leads[2]]
+        assert "host at max_handlers_per_host=2" in dict(rank(c.store.state, {}, {})[1])[leads[2]]
         refused_spawn(c.store, leads[2], match="host at max_handlers_per_host=2")
         held.set()
         await c.effects.drain(None)

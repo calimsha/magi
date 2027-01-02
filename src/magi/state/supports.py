@@ -12,11 +12,13 @@ none again. `lost` names the pipeline runs whose path went down under them, each
 
 Who uses a support is read from the ledger at each head and stored nowhere (`users`): an open row, held or not, whose
 host lies in one of its networks, and a started pipeline run whose subject or seed lies there, whatever became of its
-row. A row whose own host the support stands on does not.
+row. A row whose own host the support stands on does not. A host known by its name lies where its addresses do
+(`rows.on_addresses`), and behind supports only when each of them is carried: one that is not is another way to it. A run
+goes where its subject says, which may be another address that the host holds, else to its row.
 
-A row behind a path that is down starts nothing (`down`, `leases.start_wait`), and a hand-back of it that states no
+A row behind a path that is down starts nothing (`kept_back`, `leases.start_wait`), and a hand-back of it that states no
 verdict or `exhausted_transient` waits for the support (`fold/handlers.py::_return_admit`). The row in `by` owes the
-repair, and until then no stage of its own (`keeps_back`); `coordinator/repairs.py` holds when it is given and when a
+repair, and until then no stage of its own (`kept_back`); `coordinator/repairs.py` holds when it is given and when a
 network is let go.
 
 A support outlives the row whose session made it. While that row is open its sessions own the job. Once the row gave its
@@ -26,7 +28,7 @@ the closed window of the rules of engagement ends its job alone."""
 from __future__ import annotations
 
 import math
-from collections.abc import Callable, Iterable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from typing import Any, Final, NamedTuple
 
 from magi.addresses import address_key, network
@@ -61,76 +63,102 @@ def standing(st: Mapping) -> list[Row]:
     return [s for s in st.get(SECTION) or () if s["state"] != ENDED]
 
 
-def _places(target: str) -> Iterator[Any]:
-    """The network that `target`, a row's key, a host, an address or a network, names; none for a name."""
+def _on(st: Mapping, mp: Mapping, target: str, subject: str = "") -> Sequence[str]:
+    """Where `target`, a row's key, a host or a network, lies: a network itself, else the addresses it is on. Of a run there
+    about `subject`, the address that this names."""
+    from . import rows as RW  # rows imports placement and that reach, which imports this module
+    if (at := address_key(TR.hostkey(subject))) is not None:
+        return (at,)
     key = TR.host_of(target)
-    if (net := network(key) or network(TR.hostkey(key))) is not None:
-        yield net
+    return (key,) if RW.container(key) == "cidr" else RW.on_addresses(st, mp, key)
 
 
-def _within(s: Row, target: str) -> str | None:
-    """The smallest network of support `s` that holds `target` whole."""
+def _within(s: Row, at: str) -> str | None:
+    """The smallest network of support `s` that holds the address or the network `at` whole."""
+    place: Any = network(at)
     held = [(n.prefixlen, text) for text in s["nets"] if (n := network(text)) is not None
-            for at in _places(target) if at.version == n.version and at.subnet_of(n)]
+            and place.version == n.version and place.subnet_of(n)]
     return max(held)[1] if held else None
 
 
-def carrying(st: Mapping, target: str) -> tuple[str, bool] | None:
-    """(the support that carries `target`, whether both its job and the network are up), None when none does. A network
-    is carried only when one of the support's networks holds it whole."""
+def carrying(st: Mapping, at: str) -> tuple[str, bool] | None:
+    """(the support that carries the address or the network `at`, whether both its job and the network are up), None when
+    none does. A network is carried only when one of the support's networks holds it whole."""
     held = [(n.prefixlen, s["id"], s["nets"][text] == UP) for s in standing(st)
-            if (text := _within(s, target)) is not None and (n := network(text)) is not None]
+            if (text := _within(s, at)) is not None and (n := network(text)) is not None]
     return max(held)[1:] if held else None
 
 
-def behind(st: Mapping, si: str) -> tuple[str, bool] | None:
-    """`carrying` for the host of row `si`, None too for a row whose own host the support stands on."""
-    got = carrying(st, si)
-    return None if got is None or _stands_on(next(s for s in standing(st) if s["id"] == got[0]), si) else got
+def behind(st: Mapping, mp: Mapping, si: str, subject: str = "") -> tuple[str, bool] | None:
+    """`carrying` for the host of row `si`, or for where a run of the row about `subject` goes, by the first path that is up
+    where there are several addresses. None while one of them is carried by nothing, and where the support stands itself."""
+    if not (of := standing(st)):
+        return None
+    at = _on(st, mp, si, subject)
+    ways = [carrying(st, a) for a in at]
+    if None in ways:
+        return None
+    own = {s["id"] for s in of if _stands_on(s, at)}
+    return max((w for w in ways if w is not None and w[0] not in own), key=lambda w: w[1], default=None)
 
 
-def down(st: Mapping, si: str) -> str | None:
-    """The support whose path to row `si` is down, None while it is up and for a row behind none."""
-    got = behind(st, si)
+def down(st: Mapping, mp: Mapping, si: str, subject: str = "") -> str | None:
+    """The support whose path to row `si`, or to `subject` of a run there, is down, None while it is up and behind none."""
+    got = behind(st, mp, si, subject)
     return None if got is None or got[1] else got[0]
 
 
-def waited(st: Mapping) -> dict[str, list[str]]:
+def run_waits(st: Mapping, mp: Mapping, si: str, subject: str) -> str | None:
+    """The support a run of row `si` about `subject` waits for: its path is down, and open rows wait for it, so that a repair
+    is owed. A run alone behind a lost path would wait for good: it goes, and `seen` tells of the loss."""
+    su = down(st, mp, si, subject)
+    return su if su is not None and su in waited(st, mp) else None
+
+
+def waited(st: Mapping, mp: Mapping) -> dict[str, list[str]]:
     """Each support with a path that is down under an open row -> those rows, oldest first."""
     out: dict[str, list[str]] = {}
     if any(DOWN in s["nets"].values() for s in standing(st)):
         for r in st["coverage"]:
-            if not LC.done(r) and (su := down(st, r["scope_item"])) is not None:
+            if not LC.done(r) and (su := down(st, mp, r["scope_item"])) is not None:
                 out.setdefault(su, []).append(r["scope_item"])
     return out
 
 
-def keeps_back(st: Mapping, si: str) -> str | None:
-    """The support that keeps row `si` from a stage of its own: the one it is behind while the path is down, else one it
-    answers for while other rows wait for that."""
-    return down(st, si) or next((s["id"] for s in standing(st) if s.get("by") == si and s["id"] in waited(st)), None)
+def kept_back(st: Mapping, mp: Mapping) -> dict[str, str]:
+    """Each row that a support keeps from a stage of its own -> that support: the one an open row is behind while the path
+    is down, else one the row answers for while rows wait for that."""
+    of = waited(st, mp)
+    out = {si: su for su, rows in of.items() for si in rows}
+    for s in standing(st):
+        if s["id"] in of and s.get("by"):
+            out.setdefault(s["by"], s["id"])
+    return out
 
 
-def _stands_on(s: Row, si: str) -> bool:
-    return address_key(TR.hostkey(TR.host_of(si))) in s["stands_on"]
+def _stands_on(s: Row, at: Iterable[str]) -> bool:
+    return not set(s["stands_on"]).isdisjoint(at)
 
 
-def users(st: Mapping, s: Row) -> list[str]:
+def users(st: Mapping, mp: Mapping, s: Row) -> list[str]:
     """What works through support `s`: the open rows behind it, then the jobs of the started pipeline runs there."""
     if not s["nets"]:
         return []
-    return [*(si for r in st["coverage"] if not LC.done(r) and _within(s, si := r["scope_item"]) and not _stands_on(s, si)),
-            *(str(r.job) for r in RN.started(st) if _within(s, r.subject if any(_places(r.subject)) else r.seed))]
+
+    def there(at: Sequence[str]) -> bool:
+        return any(_within(s, a) for a in at) and all(carrying(st, a) for a in at)
+    return [*(si for r in st["coverage"] if not LC.done(r) and there(at := _on(st, mp, si := r["scope_item"])) and not _stands_on(s, at)),
+            *(str(r.job) for r in RN.started(st) if there(_on(st, mp, r.seed, r.subject)))]
 
 
-def through(st: Mapping, id_: str, since: float = math.inf) -> list[RN.Run]:
-    """The pipeline runs of the rows behind support `id_` that go, and those that ended after position `since`."""
-    return [r for r in RN.met(st, since) if (got := behind(st, r.row)) is not None and got[0] == id_]
+def through(st: Mapping, mp: Mapping, id_: str, since: float = math.inf) -> list[RN.Run]:
+    """The pipeline runs behind support `id_` that go, and those that ended after position `since`."""
+    return [r for r in RN.met(st, since) if (got := behind(st, mp, r.row, r.subject)) is not None and got[0] == id_]
 
 
-def line(st: Mapping, s: Row) -> str:
+def line(st: Mapping, mp: Mapping, s: Row) -> str:
     """Support `s` on one line: its state, its networks, its job, the row that answers for it and what works through it."""
-    on, by = users(st, s), f" of {s['by']}" if s.get("by") else ""
+    on, by = users(st, mp, s), f" of {s['by']}" if s.get("by") else ""
     more = f" and {len(on) - USERS_SHOWN} more" if len(on) > USERS_SHOWN else ""
     nets = ", ".join(f"{net} {state}" for net, state in s["nets"].items()) or "no network"
     return (f"{s['id']} ({s['state']}): {nets}, job {s['job']}{by}, "
@@ -143,21 +171,21 @@ def lost_words(s: Row) -> str:
     return f"the pod's path to {gone} is down" + (f", {s['by']} answers for it" if s.get("by") else "")
 
 
-def shared(st: Mapping) -> list[str]:
+def shared(st: Mapping, mp: Mapping) -> list[str]:
     """The jobs of the supports that the work of another row passes through than the one that answers for them."""
-    return [s["job"] for s in standing(st) if any(u != s.get("by") for u in users(st, s))]
+    return [s["job"] for s in standing(st) if any(u != s.get("by") for u in users(st, mp, s))]
 
 
-def unkept(st: Mapping, *, shut: bool) -> list[str]:
+def unkept(st: Mapping, mp: Mapping, *, shut: bool) -> list[str]:
     """The jobs that no support keeps: of each that ended, of each that nothing uses and whose row gave its pod work up
     or is gone, and of every one when `shut`, the window closed with no session in flight."""
     from .gates import work_over  # models imports reach, which imports this module, and gates models
     rows = {r["scope_item"] for r in st["coverage"]} - work_over(st)
     return [s["job"] for s in st.get(SECTION) or ()
-            if shut or s["state"] == ENDED or s.get("by") not in rows and not users(st, s)]
+            if shut or s["state"] == ENDED or s.get("by") not in rows and not users(st, mp, s)]
 
 
-def seen(st: Mapping, look: Look, row_of: Callable[[str], str | None], since: float = math.inf) -> list[dict[str, Any]]:
+def seen(st: Mapping, mp: Mapping, look: Look, row_of: Callable[[str], str | None], since: float = math.inf) -> list[dict[str, Any]]:
     """The supports that `look` changes, each as it then stands. `row_of`: the row of the session a marker names. `since`:
     the position of the ledger as the look before began, after which the end of a run may have met a path already lost."""
     every = st.get(SECTION) or ()
@@ -186,8 +214,8 @@ def seen(st: Mapping, look: Look, row_of: Callable[[str], str | None], since: fl
             s |= {"ports": list(job.ports), "stands_on": list(job.peers)}
     now = after(st, held.values())
     for id_, s in was.items():
-        if lost := {r.job: r.key for r in through(st, id_, since)
-                    if held[id_]["job"] != s["job"] or behind(now, r.row) != (id_, True)}:
+        if lost := {r.job: r.key for r in through(st, mp, id_, since)
+                    if held[id_]["job"] != s["job"] or behind(now, mp, r.row, r.subject) != (id_, True)}:
             held[id_]["lost"] = {**(s.get("lost") or {}), **lost}
     return [s for id_, s in held.items() if s != was.get(id_)]
 

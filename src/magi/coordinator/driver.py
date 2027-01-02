@@ -9,8 +9,9 @@ docs/architecture/stages.md ("The first look") tells what a row is owed, and wha
 - A started run is recorded ended only when its job was seen to end, when the pod confirms the kill, or when the pod
   holds no such job. Any other failure leaves it started for a later look.
 - A run that a reap of all pod work ended, a stop's, spends none of its attempts: the stop is the operator's act.
-- No run starts while the pod's path to its row is down (`supports.down`): it waits, and stays owed. One whose path went down
-  under it is made again once, and no session of the row starts on its result before a look at the pod told (`_unlooked`)."""
+- No run starts while the path it goes by is down and a repair of it is owed (`supports.run_waits`): it waits, and stays
+  owed. One whose path went down under it is made again once, and no session of the row starts on its result before a look
+  at the pod told (`_unlooked`)."""
 from __future__ import annotations
 
 import asyncio
@@ -414,10 +415,10 @@ def _inward(c: Coordinator) -> bool:
     return said is not None and said["vpn"]["state"] == "up"
 
 
-def _admitted(c: Coordinator, st: Mapping, run: Run) -> bool:
+def _admitted(c: Coordinator, st: Mapping, mp: MapView, run: Run) -> bool:
     """Whether every host the gateway refused while `run` ran is one it opens now and, where its path went down, a support
     still leads there."""
-    if run.lost and SU.behind(st, run.row) is None:
+    if run.lost and SU.behind(st, mp, run.row, run.subject) is None:
         return False
     scope, inward = c.eng.scope, _inward(c)
     check = ScopeCheck(scope.in_, scope.out, gateway.beside(c.eng, c.owner, c.cfg), (), st, scope.login_only)
@@ -425,7 +426,7 @@ def _admitted(c: Coordinator, st: Mapping, run: Run) -> bool:
                and (inward or (net := network(h)) is None or not private(net)) for h in run.unreached)
 
 
-def _asks(c: Coordinator, st: Mapping, si: str, seed: Callable[[], Seed | None], p: Pipeline, a: Asked) -> bool:
+def _asks(c: Coordinator, st: Mapping, mp: MapView, si: str, seed: Callable[[], Seed | None], p: Pipeline, a: Asked) -> bool:
     """Whether the harness owes row `si` the run `a` of `p`. A step that its run alone closes asks past the retries too,
     so that `drive` records the run failed."""
     run = FC.run_of(st, si, a.facet)
@@ -434,7 +435,7 @@ def _asks(c: Coordinator, st: Mapping, si: str, seed: Callable[[], Seed | None],
     if run.status == "started":
         return not _given_up(c, run.job or "")
     if run.cut:
-        return not P.retries_spent(max(run.failed, run.lost)) and _admitted(c, st, run)
+        return not P.retries_spent(max(run.failed, run.lost)) and _admitted(c, st, mp, run)
     if run.status == "ended":
         return not run.ran and (FC.by_run(a.facet) or not _spent(c, run))
     return run.status == "refused" and refusal(c, st, si, seed(), p, a.subject) is None
@@ -467,18 +468,18 @@ def asked(c: Coordinator, st: dict, mp: MapView, si: str) -> list[Asked]:
         a = Asked(f["decl"]["run"], (f.get("subject") or {}).get("key", ""), f)
         # a step closed on its run's refusal, or by a run that was cut, is asked again once that no longer holds (`_asks`)
         by = FC.ran(st, si, f)
-        if (a.key not in owed and not GT.run_asked(st, si, a.pipeline) and _asks(c, st, si, seed, known[a.pipeline], a)
+        if (a.key not in owed and not GT.run_asked(st, si, a.pipeline) and _asks(c, st, mp, si, seed, known[a.pipeline], a)
                 and FC.standing(st, si, f, mp) in (FC.OPEN, *([FC.CLOSED] if FC.by_run(f) or (by is not None and by.cut) else []))):
             owed[a.key] = a
     return list(owed.values())
 
 
-def _waits(c: Coordinator, st: Mapping, si: str, a: Asked, owed: Collection[tuple[str, str]]) -> bool:
-    """Whether run `a` waits: the path to the row is down, or one it follows (`Pipeline.after`), about its subject or the
-    row, is `owed` or going."""
+def _waits(c: Coordinator, st: Mapping, mp: MapView, si: str, a: Asked, owed: Collection[tuple[str, str]]) -> bool:
+    """Whether run `a` waits: for the path it goes by (`supports.run_waits`), or for one it follows (`Pipeline.after`),
+    about its subject or the row, that is `owed` or going."""
     def goes(run: Run | None) -> bool:
         return run is not None and run.status == "started" and not _given_up(c, run.job or "")
-    return SU.down(st, si) is not None or any((n, on) in owed or goes(RN.get(st, TR.host_of(si), n, on))
+    return SU.run_waits(st, mp, si, a.subject) is not None or any((n, on) in owed or goes(RN.get(st, TR.host_of(si), n, on))
                for n in load_pipelines()[a.pipeline].after for on in {a.subject, ""})
 
 
@@ -561,7 +562,7 @@ def step(c: Coordinator) -> None:
             if (si := r["scope_item"]) not in held_back and (asks := asked(c, st, lent.mp, si)):
                 owed = {a.key for a in asks}
                 due += [(key, si, a) for a in asks
-                        if (key := "|".join((si, *a.key))) not in driving and not _waits(c, st, si, a, owed)]
+                        if (key := "|".join((si, *a.key))) not in driving and not _waits(c, st, lent.mp, si, a, owed)]
         known = load_pipelines()
         return sorted(due, key=lambda d: (not FC.recon(d[2].facet), known[d[2].pipeline].aside, place.get(d[1], len(place))))[:free]
 
@@ -583,10 +584,10 @@ def holds(c: Coordinator, si: str, of: Callable[[Mapping[str, Any]], bool] = FC.
 
 def _unlooked(c: Coordinator, si: str) -> bool:
     """Whether a run of row `si` through a support ended and no look at the pod since has told whether its path stood."""
-    st = c.store.state
-    return SU.behind(st, si) is not None and any(
-        r.status == "ended" and (r.seq > c.looked[0][1] or r.seq > c.looked_from and REAP in c.effects.works)
-        for r in RN.of(st, TR.host_of(si)).values())
+    with c.store.borrowed() as (st, mp):
+        return any(
+            r.status == "ended" and (r.seq > c.looked[0][1] or r.seq > c.looked_from and REAP in c.effects.works)
+            and SU.behind(st, mp, si, r.subject) is not None for r in RN.of(st, TR.host_of(si)).values())
 
 
 def owed(c: Coordinator, si: str, of: Callable[[Mapping[str, Any]], bool]) -> list[str]:

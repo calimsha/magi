@@ -95,11 +95,11 @@ def _owes_words(by_state: Mapping[str, int] | None) -> str:
     return f" facets: {counted(owes, FC.WORDS)}" if owes else ""
 
 
-def _brief_rows(st: dict, cov: list[dict], facets: Mapping[str, Mapping[str, int]]) -> list[str]:
+def _brief_rows(st: dict, cov: list[dict], facets: Mapping[str, Mapping[str, int]], kept_back: Mapping[str, str]) -> list[str]:
     """The coverage rows not done, each with what it waits for and the facets it owes, then the rows whose review is
     outstanding. `cov` carries the rollups; `facets` counts each row's facets by state."""
     active = set(TR.active(st))
-    waiting = LS.standing_waits(st)
+    waiting = LS.standing_waits(st, kept_back)
     owed = [r["scope_item"] for r in cov if LC.review_outstanding(r)]
     return [*(_row_line(st, r, active) + (f" {LS.waiting_text(n)}" if (n := waiting.get(r["scope_item"])) else "")
               + _owes_words(facets.get(r["scope_item"])) for r in cov if not LC.done(r)),
@@ -220,9 +220,9 @@ def _listener_summary(st: dict, planner: bool) -> list[str]:
         for x in ls)]
 
 
-def _support_summary(st: dict) -> list[str]:
+def _support_summary(st: dict, mp: Mapping) -> list[str]:
     """What of the pod carries several targets, a line each."""
-    return [f"TUNNEL {SU.line(st, s)}" for s in SU.standing(st)]
+    return [f"TUNNEL {SU.line(st, mp, s)}" for s in SU.standing(st)]
 
 
 def _state_lines(rows: list[PL.HeldRow], state: str, why: Callable[[str, dict], str]) -> list[str]:
@@ -299,10 +299,10 @@ def _citable_lines(st: dict, mp: Mapping | None) -> list[str]:
 
 def brief(st: dict, *, planner: bool = False, inventory: Digest | None, mp: Mapping | None = None) -> str:
     """The ledger at a glance; the module docstring says what `planner` changes. Without the map `mp`, a facet that a
-    map fact closes reads open."""
+    map fact closes reads open, and a target known by its name is behind no tunnel."""
     c, e = st["control"], st["engagement"]
     cov = TR.with_rollup(st)            # the rollups once for the line and the rows
-    facets = PL.held(st, mp)
+    facets, at = PL.held(st, mp), {} if mp is None else mp
     return on_lines([
         _eng_line(e),
         phase_line(st),
@@ -310,7 +310,7 @@ def brief(st: dict, *, planner: bool = False, inventory: Digest | None, mp: Mapp
         *(_citable_lines(st, mp) if planner else ()),
         _control_line(c, st["handlers"]),
         _coverage_line(cov),
-        *_brief_rows(st, cov, {si: PL.counts(ps) for si, ps in facets}),
+        *_brief_rows(st, cov, {si: PL.counts(ps) for si, ps in facets}, SU.kept_back(st, at)),
         *_facet_summary(facets, st, planner),
         *_order_summary(st),
         *_steer_lines(st, planner),
@@ -322,7 +322,7 @@ def brief(st: dict, *, planner: bool = False, inventory: Digest | None, mp: Mapp
         *_gate_summary(st, planner),
         *_cleanup_summary(st, planner),
         *_listener_summary(st, planner),
-        *_support_summary(st),
+        *_support_summary(st, at),
     ])
 
 
@@ -334,7 +334,7 @@ def fmt_next(st: dict, mp: Mapping, rights: Sequence[AC.Right], places: Sequence
              stage: Callable[[Mapping[str, Any]], str] = SG.words, *, now: datetime | None = None) -> str:
     """The allocation order, each candidate with the stage saved for its next session as `stage` words it, and its age
     at `now` when given. `rights` are those the run holds, `places` is the `order.facets` of the kind of work."""
-    cands, skipped = rank(st, AC.by_name(st, mp, rights), places=places)
+    cands, skipped = rank(st, AC.by_name(st, mp, rights), SU.kept_back(st, mp), places=places)
     out = []
     for i, c in enumerate(cands, 1):
         cr = ", ".join(f"{x['cred']}({x.get('username') or '-'},{x.get('status')})" for x in c["creds"][:3]) or "-"
@@ -356,7 +356,7 @@ def run_now(st: dict, mp: Mapping, places: Sequence[FC.FacetPlace], began: Mappi
     """Where the run stands, in the lines of the planner's lens: the slots, the rows by state, the gates that wait, the first
     rows of the allocation order and the rows a handler works, each with the age of its stage, which began at `began`.
     `fresh`: a prompt that lists the gates and the handlers elsewhere takes neither from here."""
-    cands, _ = rank(st, AC.by_name(st, mp, AC.held(st, mp)), places=places)
+    cands, _ = rank(st, AC.by_name(st, mp, AC.held(st, mp)), SU.kept_back(st, mp), places=places)
     active, cov = set(TR.active(st)), TR.with_rollup(st)
     return "\n".join(fitted([
         _control_line(st["control"], st["handlers"]),

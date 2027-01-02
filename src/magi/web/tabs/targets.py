@@ -36,6 +36,7 @@ from magi.state import receipts as RC
 from magi.state import recon as RCN
 from magi.state import rows as RW
 from magi.state import scanned as SC
+from magi.state import supports as SU
 from magi.state import tracks as TR
 from magi.state.allocation import rank
 from magi.state.db import TAIL_MAX
@@ -65,7 +66,7 @@ def rows_of(st: EventStore, co: dict[str, Any]) -> tuple[dict[str, Any], list[di
     with st.pinned():
         state, leases, _ = st.leased()
         t = st.projected(SESSIONS).tally()
-        return state, targets(state, t.fresh, t.resumes, st.runs.sessions(), co, leases=leases,
+        return state, targets(state, t.fresh, t.resumes, st.runs.sessions(), co, kept_back=SU.kept_back(state, st.map), leases=leases,
                               picked=PK.of(state, scouted(co)))
 
 
@@ -155,7 +156,8 @@ def detail(ctx, t: str, s: str, st: EventStore, d: Path, si: str) -> dict[str, A
     x = next((r for r in rows if r["si"] == si), None)
     if x is None:
         return None
-    cands, _ = rank(state, st.read(lambda snap, mp: AC.by_name(snap, mp, AC.held(snap, mp, si))), leases=st.leased()[1], places=facet_places(st))
+    held, kept_back = st.read(lambda snap, mp: (AC.by_name(snap, mp, AC.held(snap, mp, si)), SU.kept_back(snap, mp)))
+    cands, _ = rank(state, held, kept_back, leases=st.leased()[1], places=facet_places(st))
     x["rank_why"] = next((c["why"] for c in cands if c["scope_item"] == si), None)
     with ctx.listing(t, s, pod=False, store=st, state=state) as c:
         a = ctx.records(c, slugs=DETAIL_COMMANDS, target=si)

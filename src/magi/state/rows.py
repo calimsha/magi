@@ -20,8 +20,8 @@ from collections.abc import Callable, Collection, Hashable, Iterable, Iterator, 
 from functools import lru_cache
 from typing import Any, Final, Protocol
 
+from magi.addresses import address_key, hostname, network
 from magi.addresses import host_of as host_named
-from magi.addresses import hostname, network
 
 from . import placement as PL
 from .frozen import FrozenList, rows_by
@@ -482,6 +482,17 @@ def own_host(st: Mapping, si: str) -> str | None:
     """The one host that row `si` is on, as hosts compare; None for a repository's row and a container's."""
     row = host_of(si)
     return hostkey(row) if row_kind(st, row) == LIVE and container_kind(st, row) is None else None
+
+
+def on_addresses(st: Mapping, mp: Mapping, host: str) -> tuple[str, ...]:
+    """The addresses that `host`, a row or a host as a record names it, is on: an address is itself, and no map is read. A
+    name is on those of the map hosts called by it: the key where that is an address, else each one recorded of it."""
+    if (at := address_key(hostkey(host_of(host)))) is not None:
+        return (at,)
+    if not (name := own_host(st, host)):
+        return ()
+    return tuple(dict.fromkeys(a for h in hosts_naming(mp, (name,), lists=False) if name in called(h)
+                               for a in ((h["host"],) if address_key(h["host"]) is not None else PL.recorded(st, h["host"]))))
 
 
 def listed_seed(text: str, *, domain: bool) -> str:

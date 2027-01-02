@@ -30,7 +30,7 @@ type Tier = tuple[bool, int, bool, int]
 
 
 def _skipped(st: dict, live: dict, active: set, hosts, r: dict, waiting: Mapping[str, LS.Wait],
-             ix: LS.Index) -> str | None:
+             kept_back: Mapping[str, str], ix: LS.Index) -> str | None:
     """Why row `r` takes no handler next, None when it is a candidate.
     `waiting`: the rows whose hand-back waited (`leases.waits`); `ix`: the lease index of `st`."""
     si = r["scope_item"]
@@ -38,7 +38,7 @@ def _skipped(st: dict, live: dict, active: set, hosts, r: dict, waiting: Mapping
         return "tracks"
     if LC.done(r):
         return LC.state(r)
-    return ("handler active" if si in active else TR.admits(st, live, si)) or LS.start_wait(st, si, waiting, ix=ix) or None
+    return ("handler active" if si in active else TR.admits(st, live, si)) or LS.start_wait(st, si, kept_back, waiting, ix=ix) or None
 
 
 def skipped_words(skipped: tuple[str, str]) -> str:
@@ -158,11 +158,11 @@ def queue_room(st: dict) -> int | None:
     return None if q is None else q["spawns"] - (st["control"]["spawns_used"] - q["at_spawn"])
 
 
-def rank(st: dict, held: Mapping[str, Collection[str]], *, queue: bool = True, leases: LS.Index | None = None,
-         places: Sequence[FC.FacetPlace] = FC.FACET_ORIGINS):
-    """(The candidates in order, the skipped rows with why), from `st`, the rights the run holds (`access.by_name`)
-    and the lease index alone: the result is kept while none of them changes. `queue` False: the planner's queue is used
-    up."""
+def rank(st: dict, held: Mapping[str, Collection[str]], kept_back: Mapping[str, str], *, queue: bool = True,
+         leases: LS.Index | None = None, places: Sequence[FC.FacetPlace] = FC.FACET_ORIGINS):
+    """(The candidates in order, the skipped rows with why), from `st`, the rights the run holds (`access.by_name`), the
+    rows a support keeps back (`supports.kept_back`) and the lease index alone: the result is kept while none of them
+    changes. `queue` False: the planner's queue is used up."""
     ix = LS.index(st) if leases is None else leases
     live = TR.live_by_host(st)
     active = {si for sis in live.values() for si in sis}
@@ -178,7 +178,7 @@ def rank(st: dict, held: Mapping[str, Collection[str]], *, queue: bool = True, l
     ended = {h["scope_item"] for h in st["handlers"] if h.get("ended") is not None}
     leads = FC.leads_by_row(st)
     for r in st["coverage"]:
-        if skip := _skipped(st, live, active, hosts, r, waiting, ix):
+        if skip := _skipped(st, live, active, hosts, r, waiting, kept_back, ix):
             skipped.append((r["scope_item"], skip))
         else:
             cands.append(_candidate(st, r, idle, struct, held, ix, _next_stage(st, r, ended, leads, places)))

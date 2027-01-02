@@ -30,7 +30,7 @@ if TYPE_CHECKING:
 
 def reach_of(c: Coordinator, si: str) -> R.Reach:
     """Row `si`'s reach as the ledger records it."""
-    return c.store.read(lambda st, mp: R.current(st, map_host(mp, si), si))
+    return c.store.read(lambda st, mp: R.current(st, mp, map_host(mp, si), si))
 
 
 def probe(c: Coordinator, si: str) -> R.Reach:
@@ -85,10 +85,10 @@ def _run(c: Coordinator, si: str) -> tuple[str, R.Probe]:
 def _record(c: Coordinator, si: str, key: str, seen: R.Probe) -> None:
     """Record on map host `key` what probe `seen` changed of the row's reach and route. A row whose reach nothing has
     shown yet records `unknown`."""
-    st = c.store.state
-    h = map_host(c.store.map, si)
-    before = R.current(st, h, si)
-    after = R.advance(before, R.observe(seen, R.tunnel(st, si))) or before
+    with c.store.borrowed() as (st, mp):
+        h = map_host(mp, si)
+        before, via = R.current(st, mp, h, si), R.tunnel(st, mp, si)
+    after = R.advance(before, R.observe(seen, via)) or before
     facts = []
     if after != R.recorded(h):
         facts.append(f"{R.FACT}={after.text}|coordinator reach probe: {seen.why}")

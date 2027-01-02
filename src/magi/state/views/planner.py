@@ -188,7 +188,7 @@ def _access_lines(rights: Iterable[AC.Right], names: dict[str, str]) -> list[str
 
 def _reach_line(st: dict, mp: Mapping, si: str) -> str:
     h, surface = _surface(st, mp, si)
-    return f"  {si}: " + (f"reach {R.current(st, h, si).text}; " if h else "") + surface
+    return f"  {si}: " + (f"reach {R.current(st, mp, h, si).text}; " if h else "") + surface
 
 
 REACH_HEAD = "-- mapped services and reach (per host row) --"

@@ -2,10 +2,11 @@
 from __future__ import annotations
 
 from .. import models as M
+from .. import pipeline_runs as RN
 from .. import supports as SU
 from ..refusal import Refused
-from ..rows import find_or_add
-from .registry import admit, fold, key
+from ..rows import find_or_add, names_of
+from .registry import admit, fold, key, observes
 
 SET, END = "support.set", "support.end"
 
@@ -27,9 +28,12 @@ def _set(st, mp, ev: M.SupportSet, ts: str) -> str:
 
 @fold(END, supports=key("id"))
 def _end(st, mp, ev: M.SupportEnd, ts: str) -> str:
-    lost = {r.job: r.key for r in SU.through(st, ev.id)}
+    lost = {r.job: r.key for r in SU.through(st, mp, ev.id)}
     for row in st.get(SU.SECTION) or ():
         if row["id"] == ev.id:
             row["state"] = SU.ENDED
             row |= {"lost": {**(row.get("lost") or {}), **lost}} if lost else {}
     return f"{ev.id} ended"
+
+
+observes(END, hosts=lambda st, mp, ev: [n for r in RN.started(st) for n in names_of(r.row)])

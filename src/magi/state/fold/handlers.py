@@ -37,7 +37,7 @@ from .. import tracks as TR
 from ..attempts import attempt_ceiling, canonical_cve, facet_name
 from ..findings import is_lead
 from ..refusal import Refused
-from ..rows import container_kind, find, find_or_add
+from ..rows import container_kind, find, find_or_add, names_of
 from ..surfaces import surface_host
 from . import projection as PR
 from . import queue as QU
@@ -58,7 +58,7 @@ from .registry import (
     observes,
     worker_kind,
 )
-from .rows import _need, row_hosts, subject
+from .rows import _need, subject
 
 # why no session starts on a spent stage
 SPENT = ("{si}: a gate's decision or a steer reached that stage and its hand-back named no next one — no session "
@@ -496,7 +496,8 @@ def _stage_of(st: Mapping[str, Any], h: dict, ev: M.HandlerSpawn, at: int) -> No
         h["stage_objective"], h["stage_stop_condition"] = ev.objective, ev.stop_condition
 
 
-observes("handler.return", hosts=row_hosts)
+# every name of the row: the path to one written as a URL is read by its host's (`supports.down`)
+observes("handler.return", hosts=lambda st, mp, ev: names_of(ev.scope_item))
 
 
 @dataclass(frozen=True)
@@ -517,7 +518,7 @@ def uncarried(st: dict, mp: Mapping | None, si: str, verdict: M.CarriedVerdict, 
     r = _need(st, "coverage", "scope_item", si)
     if refused:
         return Uncarried("refused")
-    if verdict == USED_UP and SU.down(st, si) is not None:
+    if verdict == USED_UP and SU.down(st, {} if mp is None else mp, si) is not None:
         return Uncarried("support")
     if not (AT.tried_on(st, si) or r.get("work_calls", 0) + work_calls):
         return Uncarried("unworked")
@@ -561,7 +562,7 @@ def _return_admit(st, mp, ev: M.HandlerReturn) -> M.HandlerReturn:
     own = not h.get("aside")
     # a hand-back that waits for nothing else and states nothing the lost path cannot have caused
     if (own and ev.ending == M.ENDED_HANDBACK and not (refused or ev.waiting_for or ev.blocked_on)
-            and ev.coverage_verdict in (None, USED_UP) and (su := SU.down(st, ev.scope_item)) is not None):
+            and ev.coverage_verdict in (None, USED_UP) and (su := SU.down(st, mp, ev.scope_item)) is not None):
         ev = ev.model_copy(update={"waiting_for": "support", "waiting_on": {"support": [su]}})
     # the exclusive accounts the row needs free at once: those it holds and one more
     waiting = len(LS.held(st, ev.scope_item)) + 1 if ev.waiting_for == "account" else None

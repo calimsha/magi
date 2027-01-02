@@ -212,7 +212,7 @@ def test_a_right_on_a_host_puts_its_row_first_at_the_next_pass_and_a_pass_that_m
         asked.clear()
         c.steps.begin()
         ranked = [x["scope_item"] for x in c.ranking.of(ST.leased_state(c)[0])[0]]
-        assert [x["scope_item"] for x in AL.rank(c.store.state, c.store.read(lambda st, mp: ACC.by_name(st, mp, real(st, mp))), places=c.ranking.places)[0]] == ranked
+        assert [x["scope_item"] for x in AL.rank(c.store.state, c.store.read(lambda st, mp: ACC.by_name(st, mp, real(st, mp))), {}, places=c.ranking.places)[0]] == ranked
         return ranked, len(asked)
     assert order() == ([SI, OTHER], 1)
     login = {"kind": "login.seen", "realm": OTHER, "service": "ssh", "cred": key, "answers": {"runs": {OTHER: ["deploy"]}}}

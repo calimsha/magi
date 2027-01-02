@@ -132,7 +132,7 @@ def set_aside_tracks(c: Coordinator) -> None:
         c.journal("target", text[:900], scope_item=host)
 
 
-def _rescouts(c: Coordinator, st: dict[str, Any], held_back: Collection[str]) -> dict[str, Status]:
+def _rescouts(c: Coordinator, st: dict[str, Any], mp: RW.MapView, held_back: Collection[str]) -> dict[str, Status]:
     """The rows that wait for a scout, or for the reading of the hosts an inventory found, and that nothing else holds:
     no ask, no pending gate, no path that is down, no scope entry before theirs (`held_back`). The open row of a network
     waits for one, whoever made it or opened it again."""
@@ -143,7 +143,7 @@ def _rescouts(c: Coordinator, st: dict[str, Any], held_back: Collection[str]) ->
     out: dict[str, Status] = {}
     for si in marked:
         r = TR.coverage_row(st, si)
-        if r is None or TR.host_of(si) in held_back or LC.row_held(st, r) or GT.holding(st, si) or SU.down(st, si) is not None:
+        if r is None or TR.host_of(si) in held_back or LC.row_held(st, r) or GT.holding(st, si) or SU.down(st, mp, si) is not None:
             continue
         if LC.done(r):
             continue
@@ -156,9 +156,9 @@ def _rescouts(c: Coordinator, st: dict[str, Any], held_back: Collection[str]) ->
 def pending(c: Coordinator) -> dict[str, Status]:
     """The rows that wait for their scout and the repositories that wait for their audit surfaces, each with what it
     waits for. A row the operator holds, or whose scope entry waits for others to close, is left out."""
-    st = c.store.state
-    held_back = OR.waiting(c, st)
-    out = _rescouts(c, st, held_back)
+    with c.store.borrowed() as (st, mp):
+        held_back = OR.waiting(c, st)
+        out = _rescouts(c, st, mp, held_back)
     # with no repository of the scope cut into surfaces, no row is held against the whole scope below
     if not (enabled(c) and any(x["kind"] == "repo" for x in st.get("scope") or ())):
         return out

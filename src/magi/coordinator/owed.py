@@ -196,7 +196,7 @@ class Read:
     @cached_property
     def answering(self) -> frozenset[str]:
         """The rows that answer for a support that open rows wait for."""
-        waited = SU.waited(self.st)
+        waited = SU.waited(self.st, self.mp)
         return frozenset(s["by"] for s in SU.standing(self.st) if s["id"] in waited and s.get("by"))
 
     @cached_property

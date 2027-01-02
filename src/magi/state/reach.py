@@ -11,6 +11,7 @@ is the fact `route`. `coordinator/reach.py` runs the probe that this module writ
 (`coordinator/repairs.py`)."""
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 from magi.addresses import address_key
@@ -81,15 +82,15 @@ def recorded_route(h: dict | None) -> str | None:
     return next(iter(_latest(h, ROUTE_FACT)), None)
 
 
-def tunnel(st: dict, si: str) -> Reach | None:
+def tunnel(st: Mapping, mp: Mapping, si: str) -> Reach | None:
     """What of the pod carries row `si`'s host: the support it is behind (`supports.behind`), none while that is down."""
-    got = SU.behind(st, si)
+    got = SU.behind(st, mp, si)
     return Reach(VIA, got[0]) if got is not None and got[1] else None
 
 
-def current(st: dict, h: dict | None, si: str) -> Reach:
+def current(st: Mapping, mp: Mapping, h: dict | None, si: str) -> Reach:
     """Row `si`'s reach: the state recorded on its map host `h`, advanced by the support that carries it, else `unknown`."""
-    return advance(recorded(h), tunnel(st, si)) or Reach(UNKNOWN)
+    return advance(recorded(h), tunnel(st, mp, si)) or Reach(UNKNOWN)
 
 
 def open_port(h: dict | None) -> int | None:
@@ -199,19 +200,19 @@ def annotation(r: Reach) -> str:
     return _ANNOTATION[r.state].format(reach=r.text, owner=OWNER)
 
 
-def brief_lines(st: dict, h: dict | None, si: str) -> list[str]:
+def brief_lines(st: Mapping, mp: Mapping, h: dict | None, si: str) -> list[str]:
     """The spawn brief's lines on the reach of row `si` with map host `h`, none while nothing has shown it, then the
     support that carries it and those its own sessions made."""
     out = []
-    if recorded(h) is not None or tunnel(st, si) is not None:
-        out.append(f"REACH: {annotation(current(st, h, si))}")
+    if recorded(h) is not None or tunnel(st, mp, si) is not None:
+        out.append(f"REACH: {annotation(current(st, mp, h, si))}")
         if route := recorded_route(h):
             out.append(f"  route: {route} (the pod's route selection; never proof of reach)")
-    on = (SU.behind(st, si) or ("",))[0]
+    on = (SU.behind(st, mp, si) or ("",))[0]
     for s in SU.standing(st):
         if s["id"] == on:
-            out.append(f"TUNNEL to your target, which other targets may be worked through too: {SU.line(st, s)}")
+            out.append(f"TUNNEL to your target, which other targets may be worked through too: {SU.line(st, mp, s)}")
         elif s.get("by") == si:
             out.append("TUNNEL your target's sessions made, which goes on without you for as long as a target behind it is "
-                       f"worked: {SU.line(st, s)}")
+                       f"worked: {SU.line(st, mp, s)}")
     return out

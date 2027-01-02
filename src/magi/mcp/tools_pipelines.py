@@ -265,7 +265,7 @@ class PipelineTools(Bodies):
             chosen = own.outside if p.asks_outside else own
             if (resumed := self._resume(p, chosen, subject, account, since)) is not None:
                 return resumed
-            if (su := SU.down(self.st.state, self._row)) is not None:
+            if (su := self.st.read(lambda st, mp: SU.run_waits(st, mp, self._row, subject))) is not None:
                 raise PathWaits(f"{su}: {SU.lost_words(next(s for s in SU.standing(self.st.state) if s['id'] == su))}, and a "
                                 f"scan would read every port behind it as closed. Nothing is recorded, {p.name} stays owed: "
                                 "start it once the path is up")
