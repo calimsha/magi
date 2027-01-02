@@ -8,7 +8,7 @@ The same code runs four kinds of review: of a row's finding drafts, of an accept
 
 ## Findings and severity
 
-A finding is one root cause on one host. Its text is a draft the worker writes in the pod under `/workspace/findings/`, and `record_finding` refuses a record that names no draft, no severity or no root cause, or whose evidence is no file of the pod's evidence directory. When a live target runs source code that the engagement also audits, both count as the same host here, so a flaw found in the code and then shown on the running application is one finding.
+A finding is one root cause on one host. Its text is a draft the worker writes in the pod under `/workspace/findings/`, and `record_finding` refuses a record that names no draft, no severity or no root cause, or whose evidence is no file of the pod's evidence directory. The addresses recorded for one machine are one host here, whichever of them have a row. When a live target runs source code that the engagement also audits, both count as the same host here, so a flaw found in the code and then shown on the running application is one finding.
 
 A later draft of the same flaw does not open a second finding. It is the same flaw when, on that host, it declares the finding's root cause or its fix site. The ledger then files the draft under the finding, in one of two ways:
 

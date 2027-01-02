@@ -132,7 +132,7 @@ class Shared:
 
     def __init__(self, st: dict, mp: Mapping, rows: Collection[str], *, every: bool = False, tries: CT.Tries = CT.NONE) -> None:
         self.tries = tries
-        self.hosts = RW.hosts_of_rows(mp, rows)
+        self.hosts = RW.machines(st, mp, rows)
         self.held = AC.Held(st, mp, None if every else rows)
         self.comps: Callable[[], list[dict]] = cache(lambda: RW.components(mp))
         self.depth: Callable[[str | None], str | None] = cache(_depth)
@@ -190,10 +190,9 @@ def _itself(st: dict, _mp: Mapping, si: str, row: Mapping, d: CL.Declared, hosts
     return [Subject("", "the row")] if _phase_reached(st, si, row, d, hosts, shared) else []
 
 
-def _ports(_st: dict, _mp: Mapping, _si: str, _row: Mapping, _d: CL.Declared, hosts: list[dict],
+def _ports(_st: dict, _mp: Mapping, si: str, _row: Mapping, _d: CL.Declared, hosts: list[dict],
            *_: object) -> list[Subject]:
-    return [Subject(f"{p['port']}/{p.get('proto') or 'tcp'}", f"{p['port']}/{p.get('proto') or 'tcp'}", p)
-            for p in RW.open_ports(hosts)]
+    return [Subject(key := RW.port_key(si, h, p), key, p) for h in hosts for p in RW.open_ports([h])]
 
 
 def _accounts(_st: dict, _mp: Mapping, si: str, _row: Mapping, d: CL.Declared, hosts: list[dict], shared: Shared) -> list[Subject]:
@@ -347,7 +346,7 @@ class Said:
     @cached_property
     def services(self) -> list[TG.Mention]:
         """What the map calls the row's services."""
-        return TG.mentions(self.hosts, TG.row_facts(self.hosts, RW.components_among(self.st, self.shared.comps(), self.si)))
+        return TG.mentions(self.si, self.hosts, TG.row_facts(self.hosts, RW.components_among(self.st, self.shared.comps(), self.si)))
 
 
 def holds(st: dict, mp: Mapping, si: str, row: Mapping, f: CL.InForce, s: Subject, hosts: list[dict],

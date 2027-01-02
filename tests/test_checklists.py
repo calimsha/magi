@@ -47,6 +47,8 @@ from magi.state import lifecycle as LC
 from magi.state import models as M
 from magi.state import obligations as OB
 from magi.state import products as PD
+from magi.state import rows as RW
+from magi.state import triggers as TG
 from magi.state.views import spawn as SP
 
 ROW, OTHER, SHUT = "10.0.0.5", "10.0.0.6", "10.0.0.7"
@@ -1267,3 +1269,32 @@ def test_a_type_named_once_its_host_is_closed_opens_and_reopens_nothing(tmp_path
     s.apply({"kind": "map.upsert_host", "host": ROW, "facts": ["object:order=named"]}, actor="coordinator")
     scan(c)
     assert _states(s, ROW) == {} and row(s, ROW)["state"] == "covered"
+
+
+HELD = "10.0.1.5"
+
+
+def test_what_is_open_on_an_address_the_host_holds_is_the_rows_work_until_the_address_is_a_row(tmp_path):
+    """Each address's port is a step of its own, closed by what was read at that address. A promotion of the address hands
+    its steps over, and both rows are read again for it."""
+    s = _store(tmp_path, ROW, OTHER)
+    c = Coord(s, CONTENT)
+    s.apply({"kind": "map.upsert_host", "host": ROW, "ports": ["443/tcp:https"], "addresses": [HELD]}, actor="coordinator")
+    scan(c)
+    assert _of(s, "web-recon/tls-names") == {"443/tcp": FC.OPEN}
+    s.apply({"kind": "map.upsert_host", "host": HELD, "ports": ["443/tcp:https:nginx:1.26.2", "5432/tcp:postgresql"],
+             "facts": ["tls:443=issuer R11, subject-cn inner.box.test|nmap"]}, actor="coordinator")
+    scan(c)
+    assert _of(s, "web-recon/tls-names") == {"443/tcp": FC.OPEN, f"{HELD}:443/tcp": FC.CLOSED}
+    st, mp = s.snapshot()
+    assert _of(s, "web-recon/inputs-listed").keys() == {"443/tcp", f"{HELD}:443/tcp"}
+    assert RW.ports_in(ROW, RW.machine(st, mp, ROW), f"https://{HELD}:443/x") == {f"{HELD}:443/tcp"}
+    assert RW.ports_in(ROW, RW.machine(st, mp, ROW), "443/tcp") == {"443/tcp"}
+    assert [x.trigger for x in TG.attachments(st, mp, (ROW,)) if "postgres" in x.trigger]
+    brief = SP.spawn_brief(st, mp, ROW)
+    assert f"surface: {ROW} " in brief and f"surface: {HELD} " in brief and "5432/tcp" in brief
+    s.apply({"kind": "coverage.seed", "items": [HELD]})
+    scan(c)
+    assert _of(s, "web-recon/tls-names") == {"443/tcp": FC.OPEN}
+    assert _of(s, "web-recon/inputs-listed").keys() == {"443/tcp"}
+    assert "web-recon/inputs-listed 443/tcp" in _states(s, HELD) and s.verify()

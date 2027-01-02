@@ -147,8 +147,14 @@ def test_a_lead_rows_first_message_holds_its_lead_the_hosts_sites_and_whose_work
     assert all([x for x in text.splitlines() if x in places] == places and "an odd reply" not in text for text in told())
     others = (said, _first(tmp_path, s, facets=(step,)), _first(tmp_path, s, facets=("F-002",), row=login))
     assert not any(x in text for text in others for x in places)
+    s.apply({"kind": "map.upsert_host", "host": SI, "addresses": ["10.9.0.5"]}, actor="coordinator")
+    s.apply({"kind": "lead.add", "scope_item": "10.9.0.0/24", "host": "10.9.0.5", "site": "/api", "claim": "the API is open",
+             "saw": "a key in its answer", "topic": "role"}, actor="operator")          # of a range, at an address the host holds
+    places.insert(2, "  - F-005 role: /api")
+    assert all([x for x in text.splitlines() if x in places] == places for text in told())
+    assert f"F-005 /api: lead, on {SI}\n" in _first(tmp_path, s, facets=("F-002",), row=login)
     monkeypatch.setitem(SV.BRIEF_LIMITS, "leads", 3)
-    assert all("  (1 more)" in text.splitlines() and places[2] in text and places[3] not in text for text in told())
+    assert all("  (2 more)" in text.splitlines() and places[2] in text and places[3] not in text for text in told())
 
 
 def test_a_stage_about_one_domain_account_is_sent_the_directory_and_one_about_a_port_is_not(tmp_path):

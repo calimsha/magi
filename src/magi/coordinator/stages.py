@@ -1732,9 +1732,9 @@ def _served(c: Coordinator, si: str, site: str | None = None) -> list[str]:
     with c.store.borrowed() as (st, mp):
         if TR.row_kind(st, si) != TR.LIVE:
             return []
-        hosts = RW.hosts_of(mp, si)
-        return list(TRG.pages(hosts, TRG.row_facts(hosts, RW.components_of(st, mp, si)),
-                              None if site is None else RW.ports_in(hosts, site)))
+        hosts = RW.machine(st, mp, si)
+        return list(TRG.pages(si, hosts, TRG.row_facts(hosts, RW.components_of(st, mp, si)),
+                              None if site is None else RW.ports_in(si, hosts, site)))
 
 
 # a host's child row is a lead's, a repository's an audit surface's

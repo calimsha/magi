@@ -42,7 +42,7 @@ from .findings import (
 )
 from .frozen import FrozenList, freeze, rows_by
 from .refusal import Refused
-from .rows import find, hosts_of
+from .rows import find, is_map_host, machine, port_at
 from .text import cut, short_name
 
 if TYPE_CHECKING:
@@ -234,7 +234,7 @@ def standing(st: dict, si: str, f: Mapping, mp: Mapping | None = None) -> str:
         if not closed and product_ruling(st, product(f)) is not None:
             return RULED_OUT
     else:
-        closed = (answers(si, f, a.get("answer"), at) or (mp is not None and _fact_on_map(si, f, mp))
+        closed = (answers(si, f, a.get("answer"), at) or (mp is not None and _fact_on_map(st, si, f, mp))
                   or ran(st, si, f) is not None)
     if closed:
         return CLOSED
@@ -428,9 +428,9 @@ def record_holds(st: dict, si: str, f: Mapping, mp: Mapping | None) -> bool:
     if record == "run":
         return (run := run_of(st, si, f)) is not None and run.closes and run.seq > since(f)
     if record == "certificate" and mp is not None:
-        return bool(_certificates(si, f, mp))
+        return bool(_certificates(st, si, f, mp))
     if record == "ports-versioned" and mp is not None:
-        ports = [p for h in hosts_of(mp, si) for p in h.get("ports") or () if p.get("state") == "open"]
+        ports = [p for h in machine(st, mp, si) for p in h.get("ports") or () if p.get("state") == "open"]
         return bool(ports) and all((p.get("service") and (p.get("product") or p.get("version")))
                                    or _UNIDENTIFIED.search(p.get("notes") or "") for p in ports)
     return False
@@ -444,11 +444,12 @@ def _links(st: Mapping, si: str, f: Mapping) -> list[str]:
                   if x.get("status") == "confirmed" and any(i == f["id"] and by in rows for by, i in x.get("facets") or ()))
 
 
-def _certificates(si: str, f: Mapping, mp: Mapping) -> list[str]:
+def _certificates(st: Mapping, si: str, f: Mapping, mp: Mapping) -> list[str]:
     """What the map's facts say of the certificate of the port facet `f` is about, whoever read it (`replies.certificate`)."""
-    port = f["subject"]["key"].partition("/")[0]
-    return sorted(x["value"] for h in hosts_of(mp, si) for x in h.get("facts") or ()
-                  if (held := RP.certificate(x["what"], x["value"])) is not None and str(held[0]) == port)
+    at, name = port_at(f["subject"]["key"])
+    return sorted(x["value"] for h in machine(st, mp, si) if (is_map_host(h, si) if at is None else h["host"] == at)
+                  for x in h.get("facts") or ()
+                  if (held := RP.certificate(x["what"], x["value"])) is not None and str(held[0]) == name.partition("/")[0])
 
 
 def _looked_up_by(st: Mapping, f: Mapping) -> list[str]:
@@ -492,10 +493,10 @@ def record_evidence(st: dict, si: str, f: Mapping, mp: Mapping | None) -> str:
     elif record == "run":
         held = [run.seq] if (run := run_of(st, si, f)) is not None else []
     elif record == "certificate" and mp is not None:
-        held = _certificates(si, f, mp)
+        held = _certificates(st, si, f, mp)
     elif record == "ports-versioned" and mp is not None:
         held = sorted(f"{p.get('port')}/{p.get('service')}/{p.get('product')}/{p.get('version')}/{p.get('notes')}"
-                      for h in hosts_of(mp, si) for p in h.get("ports") or () if p.get("state") == "open")
+                      for h in machine(st, mp, si) for p in h.get("ports") or () if p.get("state") == "open")
     else:
         held = []
     return repr(held)
@@ -508,20 +509,20 @@ def _record_superseded(st: dict, si: str, f: Mapping, mp: Mapping | None) -> boo
     return seen is not None and seen == record_evidence(st, si, f, mp)
 
 
-def _fact_on_map(si: str, f: Mapping, mp: Mapping) -> bool:
+def _fact_on_map(st: Mapping, si: str, f: Mapping, mp: Mapping) -> bool:
     """For a facet about the row: its map host holds a fact of its name in its shape, whoever recorded it. One
     about a port or a product takes its own answer alone, so one subject's answer closes no other."""
-    return bool(settling_facts(si, f, mp))
+    return bool(settling_facts(st, si, f, mp))
 
 
-def settling_facts(si: str, f: Mapping, mp: Mapping) -> list[dict]:
+def settling_facts(st: Mapping, si: str, f: Mapping, mp: Mapping) -> list[dict]:
     """The map facts that close facet `f` of row `si` (`_fact_on_map`), those a reopen superseded left out."""
     c = f.get("closes") or {}
     if (f.get("subject") or {}).get("per") != "row" or not c.get("fact"):
         return []
     want = FT.key(c.get("fact") or "")
     old = [list(x) for x in (f.get("superseded") or {}).get("facts") or ()]
-    return [x for h in hosts_of(mp, si) for x in h.get("facts") or ()
+    return [x for h in machine(st, mp, si) for x in h.get("facts") or ()
             if FT.key(x.get("what") or "") == want and shape_refusal(c, x.get("value") or "") is None
             and [x.get("value"), x.get("timestamp")] not in old]
 
@@ -1108,8 +1109,12 @@ def _leads(st: Mapping) -> _Leads:
 
 
 def leads_of(st: Mapping, si: str) -> list[dict]:
-    """The leads row `si` owes (`owing`), in the order recorded: the findings rows in state `lead` of its host."""
-    return [f for f in _leads(st).host.get(TR.host_of(si), ()) if owing(st, f) == si]
+    """The leads row `si` owes (`owing`), in the order recorded: the findings rows in state `lead` of its host, those
+    that name an address it holds among them."""
+    leads, host = _leads(st), TR.host_of(si)
+    at = {host, *PL.addresses(st, host)} & leads.host.keys()
+    near = leads.host[at.pop()] if len(at) == 1 else [f for f in leads.all if not at.isdisjoint(about(f))] if at else ()
+    return [f for f in near if owing(st, f) == si]
 
 
 def _checked(st: Mapping, rid: str, instances: Instances) -> str | None:

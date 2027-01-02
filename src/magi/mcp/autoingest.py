@@ -483,13 +483,14 @@ class Held:
 
 
 def _out_of_row(ctx, ev: dict) -> bool:
-    """Whether `ev` is of a host that is not the handler's row's own map host as the map will hold it
-    (`queries.map_host`'s rule)."""
+    """Whether `ev` is of a host that is neither the handler's row's own map host as the map will hold it
+    (`queries.map_host`'s rule) nor an address that one holds (`rows.machine`)."""
     if ctx.role != "handler" or not ctx.scope_item or ev["kind"] not in ("map.upsert_host", "shares.upsert"):
         return False
     known = RW.host_keyed(ctx.store.map, ev["host"]) or {"host": ev["host"]}
     probe = {**known, "hostnames": sorted({*(known.get("hostnames") or ()), *(ev.get("hostnames") or ())})}
-    return map_host({"hosts": [probe]}, str(ctx.scope_item)) is None
+    return (map_host({"hosts": [probe]}, str(ctx.scope_item)) is None
+            and not RW.rows_with_hosts(ctx.store.state, ctx.store.map, (str(ctx.scope_item),), (ev["host"],)))
 
 
 # the fields of an observation that hold a target's texts, which `cut` reads

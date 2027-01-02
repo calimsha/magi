@@ -1015,11 +1015,18 @@ def _mx(g: Given) -> Found:
 
 def _about(g: Given) -> Found:
     """What a step of the row is about: the row's own name or address where `subject` is "", else the endpoints of its open
-    port `N/proto`."""
-    return _themselves([g.seed.text]) if not g.subject else Found(
-        [pair for h in _seed_hosts(g.seed, g.hosts) for p in h.get("ports") or ()
-         if p.get("state") == "open" and f"{p['port']}/{p.get('proto') or 'tcp'}" == g.subject
-         for pair in _port_endpoints(g.seed, h, p)])
+    port `N/proto`, or that port of an address its host holds (`rows.port_key`)."""
+    if not g.subject:
+        return _themselves([g.seed.text])
+    at, name = RW.port_at(g.subject)
+    return Found([pair for h in _subject_hosts(g.seed, g.hosts, at) for p in h.get("ports") or ()
+                  if p.get("state") == "open" and RW.port_name(p) == name
+                  for pair in (_port_endpoints(g.seed, h, p) if at is None else [(_endpoint(at, p["port"]), at)])])
+
+
+def _subject_hosts(seed: Seed, hosts: Iterable[Mapping], at: str | None) -> list[Mapping]:
+    """The map hosts of the seed, or the one of the held address `at` that a step is about."""
+    return _seed_hosts(seed, hosts) if at is None else [h for h in hosts if h.get("host") == at]
 
 
 _DOTTED = re.compile(r"[a-z0-9-]+(?:\.[a-z0-9-]+)+")
@@ -1160,7 +1167,7 @@ def _build(p: Pipeline, given: Given, rows: Sequence[Mapping[str, str]], reader:
     kept = set(items)
     pages = _answering(Given(seed, scope, hosts=hosts)).pairs if "answering" in p.uses else ()
     whole = _admitted(scope, [pair for pair in found.pairs if pair[0] in kept])[0] if "urls" in p.uses else ()
-    names = host_names(_seed_hosts(seed, hosts)) if "names" in p.uses else ()
+    names = host_names(_subject_hosts(seed, hosts, RW.port_at(given.subject)[0])) if "names" in p.uses else ()
     sent = [found.logins[i] for i in items if i in found.logins]
     if "names" in p.uses and not names:
         items = []
@@ -1241,8 +1248,9 @@ def _tables(store: Any, p: Pipeline, row: str, subject: str, account: str) -> li
                        and subject in ("", run.subject)),
                       key=lambda run: (run.account != account, p.reads.index(run.pipeline)))
         held = [(run.account, SA.find(store.state, run.table or "")) for run in runs]
-        about = subject.partition("/")[0]
-        known = [k.row for k in SA.known(store.state, TR.hostkey(row)) if about in ("", k.port) or k.port == SA.ANY]
+        at, name = RW.port_at(subject)
+        about = name.partition("/")[0]
+        known = [k.row for k in SA.known(store.state, at or TR.hostkey(row)) if about in ("", k.port) or k.port == SA.ANY]
 
     listed = [(by, line) for by, a in held for line in _read(store, p, a)]
     origins = tuple(dict.fromkeys(line["origin"] for _, line in listed))       # a known line with no origin is one for each of these

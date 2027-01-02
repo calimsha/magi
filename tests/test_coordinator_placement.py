@@ -21,8 +21,8 @@ from fixtures.coordinator import (
     scout_answer,
     scout_script,
 )
-from fixtures.engyaml import edit_doc, scoped, text_of
-from fixtures.ledger_seed import came_of, journal_of, promoted, row, rows_of
+from fixtures.engyaml import amend_engagement, edit_doc, scoped, text_of
+from fixtures.ledger_seed import came_of, journal_of, promoted, row, rows_of, scope_promoted
 from fixtures.scope_rig import operator
 
 from magi.coordinator import gate_kinds as GK
@@ -31,7 +31,9 @@ from magi.coordinator import targets as T
 from magi.exec.scope import ScopeCheck
 from magi.state import EventStore
 from magi.state import facets as FC
+from magi.state import gate_ask as GA
 from magi.state import gates as GT
+from magi.state import lifecycle as LC
 
 
 @pytest.mark.parametrize("host,deny", [("172.16.5.10", True), ("203.0.113.7", False)])
@@ -257,4 +259,91 @@ def test_a_host_found_on_two_networks_is_one_row_and_a_held_range_keeps_its_hold
     rows = {r["scope_item"]: r.get("parent") for r in c.store.state["coverage"]}
     assert rows == {wide: None, narrow: None, other: None, "10.1.2.7": narrow, "10.1.9.9": wide}
     assert GT.hold_of(c.store.state, narrow) is not None and c.store.verify()
+    c.close()
+
+
+
+# ---------------------------------------------------------------- an address a host holds
+
+FIRST, SECOND = "172.16.5.10", "172.16.6.10"
+HOLDS = {"host": FIRST, "addresses": [SECOND]}
+
+
+def _recorded(c, *hosts: dict) -> None:
+    for h in hosts:
+        c.store.apply({"kind": "map.upsert_host", **h}, actor="coordinator")
+
+
+def _allowed(tmp_path, *hosts: str, mode: str = "ctf", **scope):
+    """A coordinator of an engagement on 10.0.0.5 whose operator allowed `hosts`, and its engagement's directory."""
+    d = amend_engagement(lab(tmp_path, mode=mode), scope=lambda was: {**was, **scope})
+    c = coordinator(d, idle_runtime())
+    SD.seed(c)
+    for h in hosts:
+        c.store.apply({"kind": "scope.rule", "host": h, "action": "allow"}, actor="operator")
+    return c, d
+
+
+@pytest.mark.parametrize("hosts", [({"host": SECOND}, HOLDS), (HOLDS, {"host": SECOND})], ids=["second-first", "holder-first"])
+def test_a_host_and_its_second_address_mapped_in_one_pass_are_one_target(tmp_path, hosts):
+    """In a self-scoping mode, whichever was recorded first. The journal says it once, on whose word and how to undo it."""
+    c, d = _allowed(tmp_path, FIRST, SECOND)
+    _recorded(c, *hosts)
+    for _ in range(2):
+        _pass(c)
+        _recorded(c, {"host": SECOND, "ports": ["22/tcp:ssh"]})
+    assert _rows(d) == {"10.0.0.5", FIRST} and not open_gates(d, "new-host")
+    assert [e["text"] for e in journal_of(d, "target") if SECOND in e["text"]] == [
+        (f"{SECOND} is an address of {FIRST} (recorded by coordinator): no target of its own; the operator can make it "
+         f"one (`magi scope promote {SECOND}`)")]
+    scope_promoted(c.store, c.eng, SECOND)
+    _pass(c)
+    assert _rows(d) == {"10.0.0.5", FIRST, SECOND} and c.store.verify()
+    c.close()
+
+
+def test_the_second_address_of_a_target_is_not_asked_about_and_is_the_first_hosts_that_listed_it(tmp_path):
+    """Outside a self-scoping mode. `other` stands first on the map and lists the address second."""
+    other, unknown = "172.16.7.9", "172.16.6.11"
+    c, d = _allowed(tmp_path, SECOND, other, unknown, mode="supervised")
+    _recorded(c, {"host": other}, {"host": "10.0.0.5", "addresses": [SECOND]}, {"host": other, "addresses": [SECOND]},
+              {"host": SECOND}, {"host": unknown})
+    _pass(c)
+    assert {g["host"] for g in open_gates(d, "new-host")} == {other, unknown}
+    c.store.apply({"kind": "coverage.seed", "items": [other]}, actor="coordinator")
+    assert T.address_owners(c.store.state, c.store.map)[SECOND] == "10.0.0.5"
+    c.close()
+
+
+@pytest.mark.parametrize("mode", ["ctf", "supervised"])
+@pytest.mark.parametrize("holder", ["out of scope", "login-only", "set aside"])
+def test_an_address_whose_holder_can_have_no_row_is_placed_by_itself(tmp_path, mode, holder):
+    ranged = "172.16.5.0/24"
+    hosts = [{"kind": "host", "value": "10.0.0.5"}]
+    scope = {"out of scope": {}, "login-only": {"login_only": [FIRST]},
+             "set aside": {"in": [*hosts, {"kind": "cidr", "value": ranged}]}}[holder]
+    c, d = _allowed(tmp_path, SECOND, mode=mode, **scope)
+    if holder == "set aside":
+        c.store.apply(LC.by_operator(LC.defer_event(ranged, "not now")), actor="operator")
+    _recorded(c, HOLDS, {"host": SECOND})
+    _pass(c)
+    assert FIRST not in _rows(d) and (SECOND in _rows(d)) is (mode == "ctf")
+    assert [g["host"] for g in open_gates(d, "new-host")] == ([] if mode == "ctf" else [SECOND])
+    c.close()
+
+
+@pytest.mark.parametrize("by", ["policy", "operator"])
+def test_the_policys_approval_makes_no_target_of_a_hosts_second_address_and_the_operators_does(tmp_path, by):
+    """A worker reports the address, which joins the scope either way. The session is told whose address it is."""
+    c, d = _allowed(tmp_path, mode="ctf" if by == "policy" else "supervised")
+    _recorded(c, {"host": "10.0.0.5", "addresses": [SECOND]})
+    c.store.apply({"kind": "gate.open", "scope_item": "10.0.0.5", "gate_kind": "new-host", "next_step": "found it", "host": SECOND,
+                   "facts": {GA.TAKEN: "a record of 10.0.0.5 names it"}}, actor="coordinator")
+    if by == "operator":
+        decide(d, "10.0.0.5", "approved")
+    asyncio.run(drive_ticks(c, 2))
+    [told] = c.store.log.events(kinds=("gate.decide",))
+    assert SECOND in scope_values(d) and (SECOND in _rows(d)) is (by == "operator")
+    assert (f"{SECOND} is an address of 10.0.0.5 (recorded by coordinator): no target of its own. Record what you saw "
+            "there with record_map" in told["outcome"]) is (by == "policy")
     c.close()

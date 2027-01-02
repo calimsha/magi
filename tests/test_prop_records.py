@@ -79,6 +79,7 @@ from magi.state.views import LENSES, viewed
 from magi.state.views.spawn import surface_notes_brief
 
 HOST_ROW, TRACK, VHOST, OTHER = "10.0.0.5", f"{REPO}#auth-session", "portal.box.htb", "10.0.0.6"
+HELD = "10.9.0.5"            # an address HOST_ROW holds once a test records it
 
 
 # ---------------------------------------------------------------- R1: the ledger is the run's whole state
@@ -556,6 +557,11 @@ def test_i2_a_lead_any_session_of_a_host_records_is_the_hosts_and_one_site_is_re
     assert len(rows.state["findings"]) == had + 1
     assert not other("record_lead", **signal("/search?q")).startswith("REFUSED")
     assert rows.state["findings"][-1]["scope_item"] == OTHER and rows.verify()
+    rows.apply({"kind": "map.upsert_host", "host": HOST_ROW, "addresses": [HELD]}, actor="coordinator")
+    there = {**signal("/export"), "kind": "lead.add", "scope_item": "10.9.0.0/24", "host": HELD}
+    rows.apply(there, actor="operator")
+    assert [x["id"] for x in FC.owed(rows.state, HOST_ROW)] == [lead["id"], rows.state["findings"][-1]["id"]]
+    refused(rows, {**there, **signal("/search?q"), "actor": "operator"}, match="already records that flaw")
 
 
 def test_i2_a_screen_helper_records_a_credential_and_what_came_of_its_login_on_its_own_target_alone(rows):

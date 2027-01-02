@@ -129,7 +129,7 @@ MEETINGS = PS.Declared(WT.MOVED_BY, aside={**dict.fromkeys((ACCESS, "cred_approv
                                            "accounts": "a lease of an account, which gives none"})
 # what makes a reaction due (`state/reactions.py`), and the terms a counted host is added to scope under
 REACTIONS = PS.Declared(frozenset({"coverage", db.GATES, "cred_approvals", "dead_ends", "accounts", "helpers", "findings",
-                                   "attempts", "scope", "scope_rules", "scope_counted", "hosts", CVES}),
+                                   "attempts", "scope", "scope_rules", "scope_counted", "hosts", "host_addresses", CVES}),
                         inputs=lambda c: unknown_hosts_in_force(c.eng, c.owner))
 
 

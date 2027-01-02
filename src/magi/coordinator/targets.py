@@ -6,8 +6,8 @@ resolver. On an address that a row owns, the name is a virtual host of that row.
 without a row, until the map places it.
 
 `place_mapped` is the placement pass. It decides for the map hosts that changed since the last one and for those that
-their own addresses relate to them, and reads the rest of the component only to look names up. An address inside the
-row of a network is never placed by it, since the split of that row (`decompose`) decides it.
+their own addresses relate to them, and reads the rest of the component only to look names up. An address that a worked
+host holds (`_Pass.held`) gets no row from it.
 
 Where the engagement admits by its inventory (`by_inventory`), no row is split and a host becomes a target by a
 promotion alone."""
@@ -17,7 +17,7 @@ import ipaddress
 import time
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any, Final
+from typing import TYPE_CHECKING, Any, Final, NamedTuple
 
 from magi.addresses import address_key, hostname, network, special, special_network
 from magi.engagement.loader import (
@@ -45,6 +45,7 @@ from magi.state import rows as RW
 from magi.state import tracks as TR
 from magi.state.fold.control import recorded_settings
 from magi.state.fold.scope import scope_id
+from magi.state.frozen import rows_by
 from magi.state.models import NO_TARGET, Journal, Origin, ScopeSource, is_hostname
 from magi.state.modes import MODES
 from magi.state.queries import map_host
@@ -265,12 +266,14 @@ def address_owners(st: dict, mp: Mapping, resolved: Mapping[str, set[str]] | Non
     """address -> the row that owns it, by its name, its map hosts, the addresses they hold or what its name resolves
     to (`resolved`)."""
     out: dict[str, str] = {}
-    return _claimed(st, mp, RW.Names(st, mp, owners=out), out, _blocked(st), PL.own(st), resolved)
+    return _claimed(st, mp, RW.Names(st, mp, owners=out), out, _blocked(st),
+                    (x["address"] for x in st.get(PL.ADDRESSES) or ()), resolved)
 
 
 def _claimed(st: dict, mp: Mapping, names: RW.Names, out: dict[str, str], blocked: frozenset[str],
-             own: Mapping[str, Sequence[str]], resolved: Mapping[str, set[str]] | None = None) -> dict[str, str]:
-    """`address_owners`, filled into `out`, which `names` reads as it grows. `blocked` rows own nothing."""
+             recorded: Iterable[str], resolved: Mapping[str, set[str]] | None = None) -> dict[str, str]:
+    """`address_owners`, filled into `out`, which `names` reads as it grows. `blocked` rows own nothing. An address
+    among `recorded`, those the hosts list, goes to the row of its `placement.holder`."""
     rows = _owning_rows(st)
 
     def owner(name: str) -> str | None:
@@ -279,10 +282,11 @@ def _claimed(st: dict, mp: Mapping, names: RW.Names, out: dict[str, str], blocke
     for a in dict.fromkeys(address_key(k) for k in [*map(hostkey, rows), *(h["host"] for h in RW.hosts(mp))]):
         if a is not None and (si := owner(a)) is not None:
             out.setdefault(a, si)
-    for h in RW.hosts(mp):
-        if (row := _row_of(names, blocked, h)) is not None:
-            for a in own.get(h["host"], ()):
-                out.setdefault(a, row)
+    keyed = {h["host"]: h for h in RW.hosts(mp)}
+    for a in dict.fromkeys(recorded):
+        top = PL.holder(st, a)
+        if top in keyed and (row := _row_of(names, blocked, keyed[top])) is not None:
+            out.setdefault(a, row)
     for k in dict.fromkeys(map(hostkey, rows)):
         if (addrs := (resolved or {}).get(k)) and (si := owner(k)) is not None:
             for a in sorted(addrs):
@@ -586,6 +590,10 @@ def place_new_host(c: Coordinator, host: str, address: str | None, si: str, *, a
         c.log(f"  new host {host}: in scope and in the inventory, no target until it is promoted (from {si})")
         return (f"{host} is in scope now and no target: admission is inventory, so it is surveyed with the scope and "
                 "tested once the operator promotes it. Do not take it over; continue your assignment.")
+    if not (known or as_target) and (kept := _held(c, host)) is not None:
+        said = _held_back(c, host, kept)
+        c.log(f"  new host {host}: in scope, no new target: {said}")
+        return f"{said}. Record what you saw there with record_map and continue your assignment."
     if not known:
         try:
             made = _promotion(c.store.state, c.store.inventory, scope_check(c), hostname(host), f"new-host from {si}", None)
@@ -674,6 +682,12 @@ class Left:
     oversized: tuple[str, ...] = ()     # the units that fit no pass's room
 
 
+class Held(NamedTuple):
+    """Why an address becomes no target of its own."""
+    host: str       # the map host that holds it
+    row: str        # the row that works that host, or the host itself while its row is still to be made
+
+
 @dataclass
 class _Pass:
     """One placement pass over a ledger snapshot. Its map `mp` holds the keys and names of hosts alone, and a question
@@ -703,9 +717,25 @@ class _Pass:
     def free(self, a: str) -> bool:
         """Whether address `a` may become a target, as far as the ledger tells. The pod's own are asked apart
         (`pod`)."""
-        if a in self.owners or a in self.routes or special(a):
-            return False
-        return self.network(a) is None and self.sc.classify(a) == "in"
+        return a not in self.owners and self.network(a) is None and self.admits(a) and self.held(a) is None
+
+    def admits(self, a: str) -> bool:
+        """Whether the scope holds address `a`, and it is neither a special address nor the pod's side of a route."""
+        return a not in self.routes and not special(a) and self.sc.classify(a) == "in"
+
+    def held(self, a: str) -> Held | None:
+        """The host that holds address `a`, which has no row of its own, once that host is worked: it has a row, or gets
+        one as a network's child or from a self-scoping mode. None for any other address, which is placed by itself."""
+        if (top := PL.holder(self.st, a)) is None:
+            return None
+        if (row := self.owners.get(a)) is not None:
+            return None if a in RW.names_of(row) else Held(top, row)
+        if (at := address_key(top)) is None:
+            return None
+        row = self.owners.get(at) or self.parent(at)
+        if row is None and self.self_scoping and self.free(at) and self.lab(at) and at not in self.pod():
+            row = at
+        return None if row is None else Held(top, row)
 
     def network(self, a: str) -> dict | None:
         """The row of the narrowest network that holds address `a`, None when no network's row does."""
@@ -715,14 +745,10 @@ class _Pass:
 
     def parent(self, a: str) -> str | None:
         """The network's row that address `a` becomes a child of, None when it becomes none: no network's row holds it, the
-        operator set that row aside, or the host that holds the address (`placement.holder`) is worked or about to be."""
-        if a in self.owners or a in self.routes or special(a) or (r := self.network(a)) is None or self.sc.classify(a) != "in":
+        operator set that row aside, or the host that holds the address is worked (`held`)."""
+        if a in self.owners or (r := self.network(a)) is None or not self.admits(a):
             return None
-        top = PL.holder(self.st, a)
-        at = None if top is None else address_key(top)
-        worked = at is not None and (at in self.owners or self.parent(at) is not None
-                                     or self.self_scoping and self.free(at) and self.lab(at))
-        return None if worked or LC.done(r) and r.get(LC.BY_OPERATOR) else r["scope_item"]
+        return None if LC.done(r) and r.get(LC.BY_OPERATOR) or self.held(a) is not None else r["scope_item"]
 
     def lab(self, a: str) -> bool:
         """Whether a self-scoping mode makes in-scope address `a` a target by itself. A public one it never does."""
@@ -789,14 +815,18 @@ def _pass(c: Coordinator, read: PS.Read, moved: CH.Changes) -> _Pass | None:
         if (found := RW.placement_around(st, mp, seeds, limit=COMPONENT_MAX)) is not None:
             decides = PL.examined(found, seeds)
             called = frozenset(n for h in found.hosts if h["host"] in decides for n in RW.called(h))
-    if found is None:
-        found = RW.placement(st, mp)
-    recorded = recorded_settings(read.store)
+    return _over(c, st, RW.placement(st, mp) if found is None else found, decides, called)
+
+
+def _over(c: Coordinator, st: dict, found: PL.Placement, decides: frozenset[str] | None = None,
+          called: frozenset[str] | None = None) -> _Pass:
+    """The pass that reads `found` and decides for the hosts `decides` and the names `called`, None for every one."""
+    recorded = recorded_settings(c.store)
     eng = recorded_engagement(c.eng, st, recorded, scope=True, settings=True)
     narrow, blocked = found.as_map(), _blocked(st)
     owners: dict[str, str] = {}
     names = RW.Names(st, narrow, owners=owners)
-    _claimed(st, narrow, names, owners, blocked, found.own)
+    _claimed(st, narrow, names, owners, blocked, (a for of in found.own.values() for a in of))
     return _Pass(c, st, narrow, ScopeCheck.from_engagement(eng, rules=st), owners, names, blocked,
                  [(n, r) for r in st["coverage"]
                   if RW.container(r["scope_item"]) == "cidr" and (n := network(r["scope_item"])) is not None],
@@ -1015,12 +1045,17 @@ def _place_addresses(p: _Pass) -> None:
     ctf = p.self_scoping
     inside: dict[str, list[str]] = {}
     for h in p.decided():
-        a = address_key(h["host"])
-        if a is not None and (si := p.parent(a)) is not None:
+        if (a := address_key(h["host"])) is None:
+            continue
+        if (kept := p.held(a)) is not None:
+            if p.admits(a):
+                _held_back(c, a, kept)
+            continue
+        if (si := p.parent(a)) is not None:
             if a not in p.pod():
                 inside.setdefault(si, []).append(a)
             continue
-        if a is None or not p.free(a) or (not ctf and a in _asked(p)) or a in p.pod():
+        if not p.free(a) or (not ctf and a in _asked(p)) or a in p.pod():
             continue
         if ctf and not p.lab(a):
             _public(p, a)
@@ -1067,13 +1102,11 @@ def _place_inside(p: _Pass, si: str, found: list[str]) -> None:
 
 
 def _ask(p: _Pass, a: str, names: str) -> None:
-    """Open a new-host gate for in-scope address `a`, which no row owns and no gate named yet. The pass holds `a` as
-    owned from then on."""
+    """Open a new-host gate for in-scope address `a`, which no row owns and no gate named yet."""
     c = p.c
     p.made += c.apply(GK.new_host_gate(a, names)) is not None
     _asked(p).add(a)
     c.log(f"  mapped host {a}: in scope, no target owned it — new-host gate opened")
-    p.owners[a] = a
 
 
 def _asked(p: _Pass) -> set[str]:
@@ -1082,6 +1115,22 @@ def _asked(p: _Pass) -> set[str]:
         p.asked = {x for g in GT.recorded(p.c.store, lambda h: h.opened_as("new-host"))
                    for x in (g.get("host"), g.get("address")) if x}
     return p.asked
+
+
+def _held(c: Coordinator, host: str) -> Held | None:
+    """`_Pass.held` of `host`, a name or a range among them, on the ledger as it stands."""
+    with c.store.borrowed() as (st, mp):
+        return _over(c, st, RW.placement(st, mp)).held(host)
+
+
+def _held_back(c: Coordinator, a: str, kept: Held) -> str:
+    """The clause that says why address `a` is no target of its own, which the journal gets once in a run."""
+    by = next(x["by"] for x in rows_by(c.store.state[PL.ADDRESSES], "address", a))
+    said = (f"{a} is an address of {kept.host}" + (f", which {kept.row} works" if kept.row != kept.host else "")
+            + f" (recorded by {by}): no target of its own")
+    if _first_time(c, f"held {a}"):
+        c.journal("target", f"{said}; the operator can make it one (`magi scope promote {a}`)", scope_item=kept.row)
+    return said
 
 
 def _public(p: _Pass, a: str) -> None:

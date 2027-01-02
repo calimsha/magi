@@ -205,7 +205,7 @@ RESEARCH_TASK = ("Look up the advisories of the product your brief lists under a
 
 # The clock, the spend and the bindings' health are not declared: they tell only whether an owed lookup is booked, and
 # the step runs at every pass until it is.
-RESEARCH = PS.Declared(frozenset({"coverage", "gates", "helpers", "attempts", "hosts"}),
+RESEARCH = PS.Declared(frozenset({"coverage", "gates", "helpers", "attempts", "hosts", "host_addresses"}),
                        inputs=lambda c: not unbound(c.cfg, ("cve",)),
                        aside={CVES: "a lookup's records are complete when its return moves `helpers`"})
 
@@ -241,7 +241,7 @@ def _listed_cves(read: PS.Read) -> list[tuple[str, list[Mapping[str, Any]]]]:
     recorded = read.store.projected(CVES).by_session([w for k in keys for w in HS.sessions(looked[k])])
     cves = {k: HS.exploitable(looked[k], recorded).values() for k in keys}
     out = []
-    for si, hosts in RW.hosts_of_rows(read.mp, [si for si, ks in products.items() if any(cves[k] for k in ks)]).items():
+    for si, hosts in RW.machines(st, read.mp, [si for si, ks in products.items() if any(cves[k] for k in ks)]).items():
         runs, named = PD.run(hosts), {f["what"] for h in hosts[:1] for f in h["facts"]}
         if left := [f for k in products[si] if k in runs for f in cves[k] if f["what"] not in named]:
             out.append((si, left))

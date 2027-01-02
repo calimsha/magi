@@ -14,7 +14,9 @@ from typing import TYPE_CHECKING
 from magi.mcp import results as R
 from magi.state import Refused
 from magi.state import lifecycle as LC
+from magi.state import placement as PL
 from magi.state import rows as RW
+from magi.state import tracks as TR
 from magi.state import triggers as TG
 from magi.state.changes import Changes
 from magi.state.triggers import HARNESS
@@ -40,7 +42,7 @@ class _Scan:
 
 
 ALL_ROWS = frozenset({"scope", "directory"})          # parts every row's attachments read
-ROW_PARTS = frozenset({"coverage", "gates", "hosts", "components"}) | ALL_ROWS
+ROW_PARTS = frozenset({"coverage", "gates", "hosts", PL.ADDRESSES, "components"}) | ALL_ROWS
 
 
 # a skill file edited is no input: the reconcile reads it
@@ -57,10 +59,12 @@ def dirty_rows(st: dict, mp: Mapping, ch: Changes,
     if any(p in ALL_ROWS or keys is None for p, keys in touched.items()):
         return None
     rows: set[str] = {*(touched.get("coverage") or ()), *(si for si, _step in touched.get("gates") or ())}
-    read = ([r["scope_item"] for r in st["coverage"] if reads(st, r)]
-            if "hosts" in touched or "components" in touched else [])
-    if keys := touched.get("hosts"):
-        rows |= RW.rows_with_hosts(mp, read, keys).keys()
+    # a row of an address that another host holds takes its record from the row of that host
+    hosts = {*(touched.get("hosts") or ()), *(top for si in touched.get("coverage") or ()
+                                              if (top := PL.holder(st, TR.hostkey(si))) is not None)}
+    read = [r["scope_item"] for r in st["coverage"] if reads(st, r)] if hosts or "components" in touched else []
+    if hosts:
+        rows |= RW.rows_with_hosts(st, mp, read, hosts).keys()
     if keys := touched.get("components"):
         for x in RW.components_keyed(mp, keys):
             rows.update(si for si in read if RW.is_component(st, x, si))

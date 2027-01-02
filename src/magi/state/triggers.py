@@ -20,6 +20,7 @@ from typing import NamedTuple
 from . import directory as D
 from . import facts as FT
 from . import lifecycle as LC
+from . import placement as PL
 from . import replies as RP
 from . import rows as RW
 from . import scanned as SC
@@ -150,8 +151,9 @@ def controlled(st: Mapping, names: Collection[str], hosts: Collection[Mapping]) 
 def controllers(st: Mapping, mp: Mapping, rows: RW.Names) -> dict[str, list[str]]:
     """Each row of `rows` that is a controller, with the domains it is one of (`controlled`)."""
     out: dict[str, list[str]] = {}
-    for si in {si for h in SC.showing(mp, _KERBEROS, "ldap-") for si in rows.owners_of(h)}:
-        hosts = RW.hosts_of(mp, si)
+    for si in {si for h in SC.showing(mp, _KERBEROS, "ldap-")
+               for si in rows.owners_of(h) or rows.owners_of(PL.holder(st, h) or "")}:
+        hosts = RW.machine(st, mp, si)
         if domains := controlled(st, RW.names_with(si, hosts), SC.hosts(mp, hosts)):
             out[si] = domains
     return out
@@ -191,9 +193,9 @@ class Mention(NamedTuple):
     where: str           # the host or the component that holds it
 
 
-def mentions(hosts: list[dict], facts: list[tuple[str, str, str]]) -> list[Mention]:
-    """What the map calls the services of a row: its open ports by service and product and by the web replies recorded
-    at them, then the product facts of `facts` (`row_facts`)."""
+def mentions(si: str, hosts: list[dict], facts: list[tuple[str, str, str]]) -> list[Mention]:
+    """What the map calls the services of row `si`, whose hosts are `hosts`: its open ports by service and product and by
+    the web replies recorded at them, then the product facts of `facts` (`row_facts`)."""
     out: list[Mention] = []
     for h in hosts:
         replies: dict[str, list[tuple[str, str]]] = {}
@@ -203,10 +205,10 @@ def mentions(hosts: list[dict], facts: list[tuple[str, str, str]]) -> list[Menti
         for p in h.get("ports") or ():
             if (p.get("state") or "open") != "open":
                 continue
-            port = f"{p['port']}/{p['proto']}"
+            port = RW.port_key(si, h, p)
             if named := " ".join(x for x in (p.get("service"), p.get("product")) if x):
-                out.append(Mention(named.lower(), port, f"{port} {named}", h["host"]))
-            out += [Mention(n.lower(), port, url, h["host"]) for n, url in replies.get(port, ())]
+                out.append(Mention(named.lower(), port, f"{RW.port_name(p)} {named}", h["host"]))
+            out += [Mention(n.lower(), port, url, h["host"]) for n, url in replies.get(RW.port_name(p), ())]
     return out + [Mention(value.lower(), None, f"{what}={value}", where) for what, value, where in facts
                   if what in FT.PRODUCT]
 
@@ -227,23 +229,23 @@ def service_refs(said: Iterable[Mention]) -> dict[str, str]:
     return out
 
 
-def port_refs(hosts: list[dict], at: Collection[str] | None = None) -> dict[str, str]:
-    """Each reference that the open ports of a host call for, one of `at` among them when given, with those ports, for
-    the steer's line."""
+def port_refs(si: str, hosts: list[dict], at: Collection[str] | None = None) -> dict[str, str]:
+    """Each reference that the open ports of a host of row `si` call for, one of `at` among them when given, with those
+    ports, for the steer's line."""
     out: dict[str, str] = {}
     for h in hosts:
-        tcp = {int(p["port"]) for p in h.get("ports") or ()
+        tcp = {int(p["port"]): RW.port_key(si, h, p) for p in h.get("ports") or ()
                if p.get("proto") == "tcp" and (p.get("state") or "open") == "open"}
         for ref, ports in PORT_REFS.items():
-            if ref not in out and ports <= tcp and (at is None or any(f"{p}/tcp" in at for p in ports)):
+            if ref not in out and ports <= tcp.keys() and (at is None or any(tcp[p] in at for p in ports)):
                 out[ref] = f"{' and '.join(f'{p}/tcp' for p in sorted(ports))} open on {h['host']}"
     return out
 
 
-def pages(hosts: list[dict], facts: list[tuple[str, str, str]], at: Collection[str] | None = None) -> dict[str, str]:
-    """Each page the tables name for what runs on a row's `hosts`, or at the ports `at` (`PORT/proto`) of them, in the
-    map's order, with what calls for it. `facts` are the row's (`row_facts`)."""
-    return service_refs(m for m in mentions(hosts, facts) if at is None or m.port in at) | port_refs(hosts, at)
+def pages(si: str, hosts: list[dict], facts: list[tuple[str, str, str]], at: Collection[str] | None = None) -> dict[str, str]:
+    """Each page the tables name for what runs on the `hosts` of row `si`, or at the ports `at` (`rows.port_key`) of them,
+    in the map's order, with what calls for it. `facts` are the row's (`row_facts`)."""
+    return service_refs(m for m in mentions(si, hosts, facts) if at is None or m.port in at) | port_refs(si, hosts, at)
 
 
 def attachments(st: dict, mp: Mapping, rows: Collection[str] | None = None) -> list[Attachment]:
@@ -252,7 +254,7 @@ def attachments(st: dict, mp: Mapping, rows: Collection[str] | None = None) -> l
     asked = None if rows is None else frozenset(rows)
     sis = [r["scope_item"] for r in st.get("coverage") or ()
            if LC.takes_work(st, r) and (asked is None or r["scope_item"] in asked)]
-    hosts_by_row = RW.hosts_of_rows(mp, sis)
+    hosts_by_row = RW.machines(st, mp, sis)
     scanned = {h["host"]: h for h in SC.hosts(mp, {h["host"]: h for hs in hosts_by_row.values() for h in hs}.values())}
     comps = RW.components(mp) if sis else []
     out: list[Attachment] = []
@@ -273,7 +275,7 @@ def attachments(st: dict, mp: Mapping, rows: Collection[str] | None = None) -> l
                 if refs:
                     out.append(Attachment(si, f"language={lang}", refs[0].split("/")[0], refs,
                                           f"language={lang} of {where}: the injection references for it are attached"))
-            for ref, seen in pages(hosts, facts).items():
+            for ref, seen in pages(si, hosts, facts).items():
                 skill, name = ref.split("/")
                 out.append(Attachment(si, f"service={name}", skill, (ref,),
                                       f"{seen}: the {name} reference is attached"))

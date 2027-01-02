@@ -67,7 +67,7 @@ def _products(st: Mapping[str, Any], mp: Mapping, cves: Cves) -> list[_Product]:
         for f in FC.of(r):
             if (key := FC.product(f)) in held:
                 held[key].append((r["scope_item"], f))
-    on = PD.run_by(mp, {TR.host_of(si) for found in held.values() for si, _ in found})
+    on = PD.run_by(st, mp, {TR.host_of(si) for found in held.values() for si, _ in found})
     out = []
     for key, found in held.items():
         booked = [x.booking["scope_item"] for x in sorted(looked[key], key=lambda x: not x.answered)]
@@ -134,7 +134,7 @@ def by_state(came: Mapping[str, int], hosts: Collection[str]) -> dict[int, tuple
 def _own(st: dict, mp: Mapping, hosts: Collection[str], beside: Mapping[str, set[str]]) -> set[tuple[str, str]]:
     """(host, CVE) for each CVE a session of its own recorded on one of `hosts`: on its map host (`beside`: map host -> the
     CVEs a session that looked up no product alone recorded there), or on a map component of it."""
-    keyed = RW.rows_with_hosts(mp, hosts, beside) if beside else {}
+    keyed = RW.rows_with_hosts(st, mp, hosts, beside) if beside else {}
     listed = [(c, cves) for c in RW.components(mp) if (cves := [f["what"] for f in c.get("facts") or () if recorded_cve(f)])]
     return ({(host, cve) for host, keys in keyed.items() for k in keys for cve in beside[k]}
             | {(host, cve) for c, cves in listed for host in hosts if RW.is_component(st, c, host) for cve in cves})
